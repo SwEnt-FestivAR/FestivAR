@@ -21,6 +21,8 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.pickDays
@@ -362,13 +364,13 @@ class EditEventScreenTest {
             description = "Original notes",
             startDate = ZonedDateTime.of(startDate, LocalTime.of(16, 0), zone),
             endDate = ZonedDateTime.of(endDate, LocalTime.of(10, 0), zone),
-            location = "Parc de Vidy",
+            location = Location("Parc de Vidy", GeoPosition(46.5191, 6.5668)),
         )
     return EditEventUIState(
         event = event,
         name = event.title,
         range = DateTimeRange(startDate, LocalTime.of(16, 0), endDate, LocalTime.of(10, 0)),
-        venue = event.location,
+        venue = event.location?.name.orEmpty(),
         notes = "Updated notes",
         zone = zone,
         endZone = zone,
