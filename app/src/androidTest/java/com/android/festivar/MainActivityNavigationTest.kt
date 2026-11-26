@@ -49,6 +49,7 @@ import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.TaskOrigin
 import com.android.festivar.ui.announcement.create.CreateAnnouncementScreenTestTags
 import com.android.festivar.ui.announcement.feed.AnnouncementFeedScreenTestTags
+import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
@@ -675,6 +676,44 @@ class MainActivityNavigationTest {
     waitUntilTagExists(AnnouncementFeedScreenTestTags.TITLE)
     // The feed shows the announcements of the event whose details were open
     waitUntilTagExists(AnnouncementFeedScreenTestTags.announcementRow(announcement))
+  }
+
+  /**
+   * Breaks if the AR row of the event details opens nothing or another screen, or if the way into
+   * AR cannot be left: whatever the phone can do, its back arrow returns to the event.
+   */
+  @Test
+  fun arRowOfTheEventDetailsOpensTheWayIntoArAndBackReturns() {
+    val start = ZonedDateTime.now().plusDays(1)
+    val event =
+        Event(
+            eventId = "e1",
+            ownerId = testUserId,
+            title = "Balelec & co",
+            startDate = start,
+            endDate = start.plusHours(2),
+        )
+    EventsRepositoryProvider.repository = EventsRepositoryLocal(listOf(event))
+    composeTestRule.setContent {
+      FestivAR(
+          credentialManager = mockk<CredentialManager>(relaxed = true),
+          dataRepository =
+              DataRepositoryFirebase(
+                  authRepository = FakeAuthRepository(currentUser = firebaseUser)
+              ),
+          startDestinationOverride = AppScreens.eventDetails(event.eventId),
+      )
+    }
+
+    waitUntilTagExists(EventDetailsScreenTestTags.AR_ROW)
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).performClick()
+
+    // The camera is not granted to the tests, so the way in stops before the camera view.
+    waitUntilTagExists(ArEntryTestTags.BACK)
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ArEntryTestTags.BACK).performClick()
+
+    waitUntilTagExists(EventDetailsScreenTestTags.AR_ROW)
   }
 
   @Test
