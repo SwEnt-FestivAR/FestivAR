@@ -72,10 +72,10 @@ class ArEntryViewModelTest {
   fun aPhoneThatLacksTheArServicesIsAskedToInstallThemWhateverTheCamera() {
     val granted = viewModel(ArAvailability.NEEDS_INSTALL)
     granted.onCameraChecked(granted = true)
-    val unknown = viewModel(ArAvailability.NEEDS_INSTALL)
+    val cameraNotKnown = viewModel(ArAvailability.NEEDS_INSTALL)
 
     assertEquals(ArEntryUiState.NeedsInstall, granted.uiState.value)
-    assertEquals(ArEntryUiState.NeedsInstall, unknown.uiState.value)
+    assertEquals(ArEntryUiState.NeedsInstall, cameraNotKnown.uiState.value)
   }
 
   /** Breaks if coming back from the install with the AR services there does not go on. */
@@ -333,6 +333,50 @@ class ArEntryViewModelTest {
     )
 
     vm.onCameraChecked(granted = true)
+
+    assertEquals(ArEntryUiState.Ready, vm.uiState.value)
+  }
+
+  /**
+   * Breaks if a camera granted in the settings after a refusal for good, then taken away again,
+   * still sends to the settings: the grant read on the way back ends the refusal for good.
+   */
+  @Test
+  fun aGrantReadFromTheSettingsForgetsARefusalForGood() {
+    val vm = viewModel(ArAvailability.SUPPORTED)
+    vm.onCameraAnswered(
+        granted = false,
+        rationaleBefore = true,
+        rationaleAfter = false,
+        answeredAtOnce = false,
+    )
+    vm.onCameraChecked(granted = true)
+
+    vm.onCameraChecked(granted = false)
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), vm.uiState.value)
+  }
+
+  /**
+   * Breaks if an older check that answers late replaces the answer of the newest one: a second
+   * check is started while the first still runs, and the first is slower.
+   */
+  @Test
+  fun aSlowOlderCheckDoesNotReplaceTheAnswerOfTheNewestOne() {
+    val first = CompletableDeferred<ArAvailability>()
+    val second = CompletableDeferred<ArAvailability>()
+    var checks = 0
+    val vm =
+        ArEntryViewModel(
+            object : ArSupport {
+              override suspend fun check() = (if (checks++ == 0) first else second).await()
+            }
+        )
+    vm.onCameraChecked(granted = true)
+    vm.retry()
+
+    second.complete(ArAvailability.SUPPORTED)
+    first.complete(ArAvailability.UNSUPPORTED)
 
     assertEquals(ArEntryUiState.Ready, vm.uiState.value)
   }
