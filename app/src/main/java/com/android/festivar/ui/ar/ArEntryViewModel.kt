@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.ar.ArAvailability
 import com.android.festivar.model.ar.ArSupport
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,8 +65,10 @@ class ArEntryViewModel(private val arSupport: ArSupport) : ViewModel() {
   /** The one state of the screen. */
   val uiState: StateFlow<ArEntryUiState> = _uiState.asStateFlow()
 
+  private var checkJob: Job? = null
+
   init {
-    check()
+    checkAvailability()
   }
 
   /**
@@ -75,11 +78,16 @@ class ArEntryViewModel(private val arSupport: ArSupport) : ViewModel() {
   fun retry() {
     availability = null
     publish()
-    check()
+    checkAvailability()
   }
 
-  private fun check() {
-    viewModelScope.launch {
+  /**
+   * Asks [arSupport] and publishes its answer. A check still running is cancelled first, so that
+   * the answer on show is always the one of the newest check, whichever finishes last.
+   */
+  private fun checkAvailability() {
+    checkJob?.cancel()
+    checkJob = viewModelScope.launch {
       availability =
           try {
             arSupport.check()
@@ -95,10 +103,12 @@ class ArEntryViewModel(private val arSupport: ArSupport) : ViewModel() {
 
   /**
    * Whether the camera is granted right now, read by the route when the screen shows or comes back
-   * from the settings. It keeps an earlier refusal for good while the camera is still not granted.
+   * from the settings. It keeps an earlier refusal for good while the camera is still not granted,
+   * and forgets it once the camera is granted: a permission taken away later is asked for again.
    */
   fun onCameraChecked(granted: Boolean) {
     cameraGranted = granted
+    if (granted) refusedForGood = false
     publish()
   }
 
