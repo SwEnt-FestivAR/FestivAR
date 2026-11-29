@@ -348,7 +348,8 @@ fun ArEntryContent(
                   titleTag = ArEntryTestTags.UNAVAILABLE_TITLE,
               )
             }
-        ArEntryUiState.Ready -> Unit
+        // Ready: the route shows the AR content in place of this screen.
+        else -> Unit
       }
     }
   }
@@ -372,6 +373,7 @@ private fun ArNeedsCameraBottomBar(
             ),
         tag = ArEntryTestTags.ALLOW_CAMERA,
         onClick = onAllowCamera,
+        colors = ButtonDefaults.buttonColors(),
     )
     TextButton(
         onClick = onNotNow,
@@ -390,6 +392,7 @@ private fun ArNeedsInstallBottomBar(onInstall: () -> Unit) {
         text = stringResource(R.string.ar_install_action),
         tag = ArEntryTestTags.INSTALL,
         onClick = onInstall,
+        colors = ButtonDefaults.buttonColors(),
     )
   }
 }
@@ -411,6 +414,7 @@ private fun ArUnavailableBottomBar(
           text = stringResource(R.string.ar_try_again),
           tag = ArEntryTestTags.TRY_AGAIN,
           onClick = onTryAgain,
+          colors = ButtonDefaults.buttonColors(),
       )
     }
     if (onOpenMap != null) {
@@ -428,13 +432,13 @@ private fun ArUnavailableBottomBar(
   }
 }
 
-/** A filled button of the way into AR, as wide as the screen, tagged [tag]. */
+/** A filled button of the way into AR, as wide as the screen, in [colors] and tagged [tag]. */
 @Composable
 private fun ArEntryButton(
     text: String,
     tag: String,
     onClick: () -> Unit,
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    colors: ButtonColors,
 ) {
   Button(
       onClick = onClick,
