@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
+import android.util.Log
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.LocationRepositoryProvider
@@ -89,7 +90,8 @@ class LocationSearch(
             val found = repository.search(query)
             if (found.isEmpty()) LocationSearchState.NoResult
             else LocationSearchState.Results(found)
-          } catch (_: IOException) {
+          } catch (e: IOException) {
+            Log.e(TAG, "The search for a place failed", e)
             LocationSearchState.Error
           }
     }
@@ -107,6 +109,7 @@ class LocationSearch(
   }
 
   private companion object {
+    const val TAG = "LocationSearch"
     const val DEBOUNCE_MILLIS = 400L
   }
 }
