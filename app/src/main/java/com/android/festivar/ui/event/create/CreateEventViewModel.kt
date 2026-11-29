@@ -20,6 +20,7 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
@@ -252,23 +253,16 @@ class CreateEventViewModel(
   }
 
   private suspend fun onSaveFailed(eventId: String, error: Exception) {
-    Log.w(TAG, "Creating the event failed, checking whether it was stored", error)
-    val alreadySaved =
-        try {
-          // Note: Firebase throws an error when the event doesn't exist, so this is fine,
-          // but if a mock or stub sends null instead of throwing, alreadySaved would be true
-          // even though the value is null (keep in mind if testing that behavior).
-          withTimeout(saveTimeoutMs) { dataRepository.eventsRepository.getEvent(eventId) }
-          true
-        } catch (e: TimeoutCancellationException) {
-          Log.e(TAG, "The event could not be checked in time, so it may not be stored")
-          false
-        } catch (e: CancellationException) {
-          throw e
-        } catch (checkError: Exception) {
-          Log.e(TAG, "The event could not be checked, so it may not be stored", checkError)
-          false
-        }
+    val storedEvent =
+        checkStoredEventOnSaveFailed(
+            eventId = eventId,
+            eventsRepository = dataRepository.eventsRepository,
+            saveTimeoutMs = saveTimeoutMs,
+            logTag = TAG,
+            error = error,
+        )
+    val alreadySaved = storedEvent != null
+
     updateState {
       if (alreadySaved) it.copy(isSaving = false, createdEventId = eventId)
       else it.copy(isSaving = false, errorMsg = R.string.create_event_error_save_failed)

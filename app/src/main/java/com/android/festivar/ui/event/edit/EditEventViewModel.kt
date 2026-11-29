@@ -1,7 +1,8 @@
 package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot App
-// Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini
 
 import android.content.ContentResolver
 import android.net.Uri
@@ -18,6 +19,7 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError as validateEndDateError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
@@ -357,20 +359,14 @@ class EditEventViewModel(
   }
 
   private suspend fun onSaveFailed(updatedEvent: Event, error: Exception) {
-    Log.w(LOG_TAG, "Saving event failed; checking whether it was stored", error)
     val storedEvent =
-        try {
-          withTimeout(saveTimeoutMs) { eventsRepository.getEvent(updatedEvent.eventId) }
-        } catch (e: TimeoutCancellationException) {
-          Log.e(LOG_TAG, "Could not verify event save before timeout", e)
-          null
-        } catch (e: CancellationException) {
-          updateState { it.copy(isSaving = false) }
-          throw e
-        } catch (e: Exception) {
-          Log.e(LOG_TAG, "Could not verify event save", e)
-          null
-        }
+        checkStoredEventOnSaveFailed(
+            eventId = updatedEvent.eventId,
+            eventsRepository = eventsRepository,
+            saveTimeoutMs = saveTimeoutMs,
+            logTag = LOG_TAG,
+            error = error,
+        )
 
     if (storedEvent != null && storedEvent.hasSameFormValuesAs(updatedEvent)) {
       updateState { it.load(storedEvent).copy(savedEventId = storedEvent.eventId) }

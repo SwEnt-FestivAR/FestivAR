@@ -2,8 +2,12 @@ package com.android.festivar.ui.event
 
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
@@ -12,10 +16,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeout
 
 abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
   private val _uiState = MutableStateFlow(initialState)
@@ -79,3 +86,25 @@ internal fun isEventFormValid(
         endDateTime != null &&
         nameError == null &&
         endDateError == null
+
+/** Checks whether the event was successfully stored despite an exception during save/create. */
+internal suspend fun checkStoredEventOnSaveFailed(
+    eventId: String,
+    eventsRepository: EventsRepository,
+    saveTimeoutMs: Long,
+    logTag: String,
+    error: Exception,
+): Event? {
+  Log.w(logTag, "Saving event failed; checking whether it was stored", error)
+  return try {
+    withTimeout(saveTimeoutMs) { eventsRepository.getEvent(eventId) }
+  } catch (e: TimeoutCancellationException) {
+    Log.e(logTag, "Could not verify event save before timeout", e)
+    null
+  } catch (e: CancellationException) {
+    throw e
+  } catch (checkError: Exception) {
+    Log.e(logTag, "Could not verify event save", checkError)
+    null
+  }
+}
