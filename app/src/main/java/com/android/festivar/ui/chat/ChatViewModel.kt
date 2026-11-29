@@ -256,7 +256,9 @@ class ChatViewModel(
         tempFile.outputStream().use { output -> inputStream.copyTo(output) }
         val storedImage = StoredImage(tempFile)
         val imageUrl = imageStorage.upload(storedImage, "chat")
-        tempFile.delete()
+        if (!tempFile.delete()) {
+          Log.w(LOG_TAG, "Could not delete temporary chat image file")
+        }
 
         val messageId = chatRepository.getNewUid()
         val messageContent = MessageContent.Text(text = text, imageUrls = listOf(imageUrl))
