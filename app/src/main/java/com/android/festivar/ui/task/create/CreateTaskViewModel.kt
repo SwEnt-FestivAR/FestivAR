@@ -187,7 +187,8 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
  *   give an in-memory one.
  * @param saveTimeoutMs How long a save may last before it is reported as failed, so that the form
  *   never stays stuck in the saving state. A failed save is followed by a read of the task under
- *   the same timeout, so the saving state lasts at most twice this long.
+ *   the same timeout, so the saving state lasts at most twice this long. It also bounds the role
+ *   check when the screen opens, and the one at the tap counts as part of the save.
  * @param zone The time zone of the created task's start and end. The device's one by default.
  */
 class CreateTaskViewModel
@@ -234,7 +235,7 @@ private constructor(
 
   /**
    * Reads the event and sets [CreateTaskUiState.canActTask] from the role of the current user. A
-   * failed read gives no permission and shows the check error, since the role is then unknown.
+   * failed read only shows the check error (see [onPermissionCheckFailed]).
    */
   private fun checkPermission() {
     viewModelScope.launch {
