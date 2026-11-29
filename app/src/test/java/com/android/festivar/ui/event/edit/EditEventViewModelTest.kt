@@ -186,8 +186,8 @@ class EditEventViewModelTest {
     assertTrue(loadedState.isValid)
     assertFalse(loadedState.hasChanges)
     assertNotNull(event.location)
-    // The form saves no location: its venue is a text without coordinates.
-    assertEquals(event.copy(location = null), loadedState.toEvent())
+    // The venue is untouched, so the event keeps its location.
+    assertEquals(event, loadedState.toEvent())
     assertTrue(updatedState.hasChanges)
     assertEquals("Updated festival", updatedState.toEvent().title)
     assertEquals("New notes", updatedState.toEvent().description)
@@ -314,12 +314,26 @@ class EditEventViewModelTest {
     assertEquals(FieldError.END_BEFORE_START, state.endDateError)
   }
 
-  /** Breaks if the form saves a location from its venue text, which has no coordinates. */
+  /** Breaks if editing something other than the venue erases the location of the event. */
   @Test
-  fun saveChanges_savesNoLocation() = runTest {
+  fun saveChangesOfTheTitleKeepsTheLocation() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
+    assertNotNull(initialEvent.location)
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(initialEvent.location, eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /** Breaks if a venue typed by hand, which has no coordinates, keeps the old location. */
+  @Test
+  fun saveChangesOfTheVenueClearsTheLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateVenue("Somewhere else")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     viewModel.saveChanges()

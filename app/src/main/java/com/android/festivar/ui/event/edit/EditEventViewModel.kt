@@ -128,8 +128,9 @@ data class EditEventUIState(
         description = notes,
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        // The venue is a text without coordinates: the search of the place will set the location.
-        location = null,
+        // A venue typed by hand has no coordinates: only an untouched venue keeps the location.
+        // The search of the place (#705) replaces this.
+        location = if (venue == original.venue) original.location else null,
     )
   }
 
