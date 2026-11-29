@@ -10,6 +10,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.user.User
+import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import io.mockk.mockk
 import java.io.IOException
@@ -218,10 +219,161 @@ class ChatViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if sendMessage reports a send failure when refreshing the chat or users fails after the
+   * message has already been successfully added.
+   */
+  @Test
+  fun sendMessageSucceedsEvenIfPostAddRefreshFails() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.getFailure = null
+    localChatRepo.refreshFailure = IOException("refresh offline")
+
+    vm.sendMessage(MessageContent.Text("Hello again"))
+
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    localChatRepo.refreshFailure = null
+    localChatRepo.getCallCount = 0
+  }
+
+  /** Breaks if isMember is false for chat members or true for non-members. */
+  @Test
+  fun isMemberStateIsCorrect() {
+    val memberVm = viewModel()
+    memberVm.loadChat()
+    assertTrue(memberVm.uiState.value.isMember)
+    assertTrue(memberVm.uiState.value.canSend)
+
+    val nonMemberVm = ChatViewModel("c1", dataRepository(), "u99")
+    nonMemberVm.loadChat()
+    assertFalse(nonMemberVm.uiState.value.isMember)
+    assertFalse(nonMemberVm.uiState.value.canSend)
+  }
+
+  /**
+   * Breaks if sendMessage does not handle exceptions from getUsers after adding a message
+   * successfully.
+   */
+  @Test
+  fun sendMessageHandlesGetUsersExceptionAfterAdd() {
+    val repo = ScriptedChatRepository(chat)
+    var throwInGetListUsers = false
+    val dynamicUsersRepo =
+        object : UsersRepository by users {
+          override suspend fun getListUsers(uIds: List<String>): List<User> {
+            if (throwInGetListUsers) {
+              throw IOException("users offline")
+            }
+            return users.getListUsers(uIds)
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = dynamicUsersRepo,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    assertNull(vm.uiState.value.errorMsg)
+
+    throwInGetListUsers = true
+    vm.sendMessage(MessageContent.Text("Hello dynamic users exception"))
+
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /**
+   * Breaks if canSend computed property does not correctly evaluate chat, loading, sending, and
+   * membership states.
+   */
+  @Test
+  fun canSendStateEvaluations() {
+    val vm = viewModel()
+    assertFalse(vm.uiState.value.canSend)
+
+    vm.loadChat()
+    assertTrue(vm.uiState.value.canSend)
+  }
+
+  /**
+   * Breaks if CancellationException during user fetch after add sets error or leaves isSending
+   * true.
+   */
+  @Test
+  fun sendMessageCancellationDuringUserFetchDoesNotSetError() {
+    val repo = ScriptedChatRepository(chat)
+    var throwCancellation = false
+    val dynamicUsersRepo =
+        object : UsersRepository by users {
+          override suspend fun getListUsers(uIds: List<String>): List<User> {
+            if (throwCancellation) {
+              throw CancellationException("cancelled users fetch")
+            }
+            return users.getListUsers(uIds)
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = dynamicUsersRepo,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    assertNull(vm.uiState.value.errorMsg)
+
+    throwCancellation = true
+    vm.sendMessage(MessageContent.Text("Cancel users fetch"))
+
+    assertFalse(vm.uiState.value.isSending)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if CancellationException during chat refresh after send sets error or leaves isSending
+   * true.
+   */
+  @Test
+  fun sendMessageCancellationDuringRefreshDoesNotSetError() {
+    val repo = ScriptedChatRepository(chat)
+    var getCallCount = 0
+    val refreshingRepo =
+        object : ChatRepository by repo {
+          override suspend fun getChat(chatId: String): Chat {
+            getCallCount++
+            if (getCallCount > 1) {
+              throw CancellationException("cancelled refresh")
+            }
+            return repo.getChat(chatId)
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = refreshingRepo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+
+    vm.sendMessage(MessageContent.Text("Cancel refresh"))
+
+    assertFalse(vm.uiState.value.isSending)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
     var getFailure: Exception? = null
+    var refreshFailure: Exception? = null
     var addMessageFailure: Exception? = null
+    var getCallCount = 0
     var beforeGet: suspend () -> Unit = {}
     var uidCounter = 10
 
@@ -231,6 +383,10 @@ class ChatViewModelTest {
 
     override suspend fun getChat(chatId: String): Chat {
       beforeGet()
+      getCallCount++
+      if (getCallCount > 1 && refreshFailure != null) {
+        throw refreshFailure!!
+      }
       getFailure?.let { throw it }
       require(chatId == chatState.chatId) { "Chat not found" }
       return chatState

@@ -33,6 +33,7 @@ private const val LOG_TAG = "ChatViewModel"
  * @property isLoading Whether the chat is currently being loaded.
  * @property isSending Whether a message is currently being sent.
  * @property errorMsg The string resource of the latest load or send failure, or null.
+ * @property isMember Whether the current user is a member of the chat.
  */
 data class ChatUiState(
     val chat: Chat? = null,
@@ -40,10 +41,11 @@ data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
     @param:StringRes val errorMsg: Int? = null,
+    val isMember: Boolean = false,
 ) {
   /** Whether messages can be sent. */
   val canSend: Boolean
-    get() = (chat != null) && (!isLoading && !isSending)
+    get() = chat != null && !isLoading && !isSending && isMember
 }
 
 /**
@@ -80,13 +82,15 @@ class ChatViewModel(
 
   /** Loads the chat and the user profiles of its members and message authors. */
   fun loadChat() {
-    if (_uiState.value.isSending || (loadJob?.isActive == true)) return
+    if (_uiState.value.isSending || loadJob?.isActive == true) return
     loadJob = viewModelScope.launch {
       _uiState.update { it.copy(isLoading = true) }
       try {
-        val chat = fetchOrCreateChat(chatId, currentUserId)
+        val chat = chatRepository.getChat(chatId)
         val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
-        val authorsMap = fetchUserMap(userIds)
+        val users = usersRepository.getListUsers(userIds)
+        val authorsMap = users.associateBy { it.uid }
+        val isMember = chat.members.contains(currentUserId)
 
         _uiState.update {
           it.copy(
@@ -94,6 +98,7 @@ class ChatViewModel(
               authors = authorsMap,
               isLoading = false,
               errorMsg = null,
+              isMember = isMember,
           )
         }
       } catch (e: CancellationException) {
@@ -105,29 +110,6 @@ class ChatViewModel(
     }
   }
 
-  private suspend fun fetchOrCreateChat(chatId: String, currentUserId: String): Chat {
-    return try {
-      chatRepository.getChat(chatId)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      chatRepository.getChatsForEvent(chatId).firstOrNull()
-          ?: createInitialChat(chatId, currentUserId)
-    }
-  }
-
-  private suspend fun createInitialChat(chatId: String, currentUserId: String): Chat {
-    val newChat = Chat(chatId = chatId, eventId = chatId, members = listOf(currentUserId))
-    runCatching { chatRepository.addChat(newChat) }
-    return newChat
-  }
-
-  private suspend fun fetchUserMap(userIds: List<String>): Map<String, User> {
-    if (userIds.isEmpty()) return emptyMap()
-    val users = runCatching { usersRepository.getListUsers(userIds) }.getOrElse { emptyList() }
-    return users.associateBy { it.uid }
-  }
-
   /**
    * Sends a message with the given [content] to the chat.
    *
@@ -136,55 +118,70 @@ class ChatViewModel(
   fun sendMessage(content: MessageContent) {
     if (!_uiState.value.canSend) return
 
-    val currentChat = _uiState.value.chat ?: return
-    val targetChatId = currentChat.chatId
-
     _uiState.update { it.copy(isSending = true, errorMsg = null) }
     viewModelScope.launch {
+      val messageId = chatRepository.getNewUid()
+      val message =
+          ChatMessage(
+              messageId = messageId,
+              authorId = currentUserId,
+              sentAt = ZonedDateTime.now(clock),
+              content = content,
+          )
       try {
-        val messageId = chatRepository.getNewUid()
-        val message =
-            ChatMessage(
-                messageId = messageId,
-                authorId = currentUserId,
-                sentAt = ZonedDateTime.now(clock),
-                content = content,
-            )
-        try {
-          chatRepository.addMessage(targetChatId, message)
-        } catch (_: NoSuchElementException) {
-          chatRepository.addChat(currentChat.addMessage(message))
-        }
+        chatRepository.addMessage(chatId, message)
+      } catch (e: CancellationException) {
+        _uiState.update { it.copy(isSending = false) }
+        throw e
+      } catch (e: Exception) {
+        Log.e(LOG_TAG, "Error sending message to chat $chatId", e)
+        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
+        return@launch
+      }
 
-        val updatedChat =
-            try {
-              chatRepository.getChat(targetChatId)
-            } catch (_: Exception) {
-              currentChat.addMessage(message)
-            }
+      val currentChat = checkNotNull(_uiState.value.chat)
+      val updatedChat = currentChat.addMessage(message)
+      val userIds = (updatedChat.members + updatedChat.messages.map { it.authorId }).distinct()
+      val users =
+          try {
+            usersRepository.getListUsers(userIds)
+          } catch (e: CancellationException) {
+            _uiState.update { it.copy(isSending = false) }
+            throw e
+          } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error fetching users after adding message", e)
+            emptyList()
+          }
+      val authorsMap = _uiState.value.authors + users.associateBy { it.uid }
 
-        val userIds = (updatedChat.members + updatedChat.messages.map { it.authorId }).distinct()
-        val users =
-            try {
-              usersRepository.getListUsers(userIds)
-            } catch (_: Exception) {
-              emptyList()
-            }
-        val authorsMap = users.associateBy { it.uid }
+      _uiState.update {
+        it.copy(
+            chat = updatedChat,
+            authors = authorsMap,
+            isSending = false,
+            isMember = updatedChat.members.contains(currentUserId),
+        )
+      }
+
+      try {
+        val refreshedChat = chatRepository.getChat(chatId)
+        val refreshedUserIds =
+            (refreshedChat.members + refreshedChat.messages.map { it.authorId }).distinct()
+        val refreshedUsers = usersRepository.getListUsers(refreshedUserIds)
+        val refreshedAuthorsMap = refreshedUsers.associateBy { it.uid }
 
         _uiState.update {
           it.copy(
-              chat = updatedChat,
-              authors = authorsMap,
-              isSending = false,
+              chat = refreshedChat,
+              authors = refreshedAuthorsMap,
+              isMember = refreshedChat.members.contains(currentUserId),
           )
         }
       } catch (e: CancellationException) {
         _uiState.update { it.copy(isSending = false) }
         throw e
       } catch (e: Exception) {
-        Log.e(LOG_TAG, "Error sending message to chat $targetChatId", e)
-        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
+        Log.w(LOG_TAG, "Error refreshing chat $chatId after sending message", e)
       }
     }
   }

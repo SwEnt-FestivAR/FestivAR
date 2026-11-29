@@ -147,7 +147,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false),
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
             currentUserId = "u2",
             onSendMessage = { sentMessage = it },
         )
