@@ -34,6 +34,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TaskRepositoryFirebaseTest {
+  private val runId = UUID.randomUUID().toString()
+  private val user1 = "user-1-$runId"
+  private val user2 = "user-2-$runId"
   private lateinit var repository: TaskRepositoryFirebase
   private lateinit var task: Task
 
@@ -43,8 +46,8 @@ class TaskRepositoryFirebaseTest {
     runBlocking {
       Firebase.auth.signInAnonymously().await()
       val userRepo = UsersRepositoryFirebase(Firebase.firestore)
-      userRepo.addUser(User("user-1"))
-      userRepo.addUser(User("user-2"))
+      userRepo.addUser(User(user1))
+      userRepo.addUser(User(user2))
     }
     task = newTask()
     repository = TaskRepositoryFirebase(Firebase.firestore)
@@ -57,8 +60,8 @@ class TaskRepositoryFirebaseTest {
         Firebase.firestore.collection(TASK_COLLECTION_PATH).document(task.taskId).delete().await()
       }
       val userRepo = UsersRepositoryFirebase(Firebase.firestore)
-      runCatching { userRepo.deleteUser("user-1") }
-      runCatching { userRepo.deleteUser("user-2") }
+      runCatching { userRepo.deleteUser(user1) }
+      runCatching { userRepo.deleteUser(user2) }
       Firebase.auth.signOut()
     }
   }
@@ -178,7 +181,7 @@ class TaskRepositoryFirebaseTest {
             mapOf(
                 "eventId" to "event-2",
                 "title" to "Minimal task",
-                "assignees" to listOf("user-2"),
+                "assignees" to listOf(user2),
                 "ownerId" to currentUid,
                 "voiceNote" to null,
             )
@@ -192,7 +195,7 @@ class TaskRepositoryFirebaseTest {
               taskId = documentId,
               eventId = "event-2",
               title = "Minimal task",
-              assignees = listOf(User("user-2")),
+              assignees = listOf(User(user2)),
           ),
           invokeDocumentToTask(document.get().await()),
       )
@@ -205,10 +208,10 @@ class TaskRepositoryFirebaseTest {
   @Test
   fun takenAt_survivesTheRoundTrip() = runBlocking {
     val at = ZonedDateTime.parse("2037-05-12T09:12:00+02:00[Europe/Zurich]")
-    val taken = task.copy(assignees = emptyList()).addAssignee(User("user-1"), at)
+    val taken = task.copy(assignees = emptyList()).addAssignee(User(user1), at)
     repository.addTask(taken)
 
-    val stored = repository.getTask(taken.taskId).takenAt.getValue("user-1")
+    val stored = repository.getTask(taken.taskId).takenAt.getValue(user1)
 
     assertEquals(at.toInstant(), stored.toInstant())
     assertEquals(at.zone, stored.zone)
@@ -227,8 +230,8 @@ class TaskRepositoryFirebaseTest {
             mapOf(
                 "eventId" to "event-2",
                 "title" to "Old task",
-                "assignees" to listOf("user-2"),
-                "takenAt" to mapOf("user-2" to 1234),
+                "assignees" to listOf(user2),
+                "takenAt" to mapOf(user2 to 1234),
                 "ownerId" to currentUid,
             )
         )
@@ -414,7 +417,7 @@ class TaskRepositoryFirebaseTest {
           location = "EPFL",
           priority = Priority.MEDIUM,
           maxAssign = 2,
-          assignees = listOf(User("user-1")),
+          assignees = listOf(User(user1)),
           completed = false,
       )
 
