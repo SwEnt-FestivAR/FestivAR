@@ -19,9 +19,8 @@ service cloud.firestore {
                     && (resource.data.ownerId == request.auth.uid
                         || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignees', 'takenAt', 'completed']));
       allow delete: if request.auth != null
-                    && resource != null
-                    && 'ownerId' in resource.data
-                    && resource.data.ownerId == request.auth.uid;
+                    && (resource == null
+                        || ('ownerId' in resource.data && resource.data.ownerId == request.auth.uid));
     }
 
     match /{collection}/{document=**} {
