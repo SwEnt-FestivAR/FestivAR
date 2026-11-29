@@ -207,8 +207,7 @@ class ChatViewModel(
         tempFile.delete()
 
         val messageId = chatRepository.getNewUid()
-        val caption = text.ifBlank { "Image" }
-        val messageContent = MessageContent.Text(text = caption, imageUrls = listOf(imageUrl))
+        val messageContent = MessageContent.Text(text = text, imageUrls = listOf(imageUrl))
         val message =
             ChatMessage(
                 messageId = messageId,

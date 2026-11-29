@@ -120,7 +120,7 @@ data class ChatMessage(
           when (val value = content) {
             is MessageContent.Text ->
                 mapOf(
-                    "type" to "TEXT",
+                    "type" to if (value.imageUrls.isNotEmpty()) "IMAGE" else "TEXT",
                     "text" to value.text,
                     "imageUrls" to value.imageUrls,
                 )
@@ -173,6 +173,16 @@ data class ChatMessage(
                   } ?: emptyList()
               MessageContent.Text(text, imageUrls)
             }
+            "IMAGE" -> {
+              val text = (map["text"] as? String) ?: ""
+              val imageUrls =
+                  map["imageUrls"]?.let { value ->
+                    requireNotNull((value as? List<*>)?.map { field("imageUrls", it as? String) }) {
+                      "Invalid chat message data: 'imageUrls' is missing or invalid."
+                    }
+                  } ?: emptyList()
+              MessageContent.Text(text, imageUrls)
+            }
             "VOICE" -> {
               val voiceNote = field("voiceNote", map["voiceNote"] as? Map<*, *>)
               MessageContent.Voice(VoiceNote.fromMap(voiceNote))
@@ -198,7 +208,7 @@ sealed interface MessageContent {
       val imageUrls: List<String> = emptyList(),
   ) : MessageContent {
     init {
-      require(text.isNotBlank()) { "The text cannot be empty." }
+      require(text.isNotBlank() || imageUrls.isNotEmpty()) { "The text cannot be empty." }
     }
   }
 

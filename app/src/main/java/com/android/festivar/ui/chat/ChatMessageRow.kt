@@ -187,7 +187,7 @@ private fun MessageContentColumn(
           GlideImage(
               model = imageUrl,
               contentDescription = "Chat image",
-              contentScale = ContentScale.Crop,
+              contentScale = ContentScale.Fit,
               failure =
                   placeholder {
                     Box(

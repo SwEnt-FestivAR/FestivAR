@@ -84,11 +84,11 @@ object ChatScreenTestTags {
 /**
  * Screen displaying the conversation for a chat, driven by [ChatViewModel].
  *
- * @property viewModel The [ChatViewModel] managing chat loading and sending messages.
- * @property modifier The [Modifier] to apply to the screen layout.
- * @property onBack Callback invoked when the user taps the back button.
- * @property chatTitle The title displayed in the top bar (defaults to "General").
- * @property launchPhotoPicker Optional lambda for launching photo picker in tests.
+ * @param viewModel The [ChatViewModel] managing chat loading and sending messages.
+ * @param modifier The [Modifier] to apply to the screen layout.
+ * @param onBack Callback invoked when the user taps the back button.
+ * @param chatTitle The title displayed in the top bar (defaults to "General").
+ * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
  */
 @Composable
 fun ChatScreen(
@@ -109,7 +109,9 @@ fun ChatScreen(
       chatTitle = chatTitle,
       onBack = onBack,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
-      onSendImageMessage = { uri -> viewModel.sendImageMessage(uri, context.contentResolver) },
+      onSendImageMessage = { uri, text ->
+        viewModel.sendImageMessage(uri, context.contentResolver, text)
+      },
       onRetry = viewModel::loadChat,
       launchPhotoPicker = launchPhotoPicker,
   )
@@ -124,7 +126,7 @@ fun ChatScreen(
  * @param chatTitle Title shown in the top navigation bar.
  * @param onBack Callback invoked on back button tap.
  * @param onSendMessage Callback invoked when the user sends a message.
- * @param onSendImageMessage Callback invoked when the user sends an image message.
+ * @param onSendImageMessage Callback invoked when the user sends an image message with caption.
  * @param onRetry Callback invoked to retry loading the chat.
  * @param clockToday Current date used for relative "TODAY" date headers.
  * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
@@ -138,14 +140,15 @@ fun ChatContent(
     chatTitle: String = stringResource(R.string.chat_default_title),
     onBack: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
-    onSendImageMessage: (Uri) -> Unit = {},
+    onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
+  var pendingText by remember { mutableStateOf("") }
   val photoPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { onSendImageMessage(it) }
+        uri?.let { onSendImageMessage(it, pendingText) }
       }
   val launchPicker = launchPhotoPicker ?: { mimeType -> photoPicker.launch(mimeType) }
 
@@ -183,7 +186,10 @@ fun ChatContent(
         ChatInputBar(
             canSend = state.canSend,
             onSendMessage = onSendMessage,
-            onAttachImageClick = { launchPicker("image/*") },
+            onAttachImageClick = { text ->
+              pendingText = text
+              launchPicker("image/*")
+            },
         )
       },
   ) { innerPadding ->
@@ -306,13 +312,13 @@ fun ChatContent(
  *
  * @param canSend Whether sending messages is enabled in current state.
  * @param onSendMessage Callback invoked when sending text.
- * @param onAttachImageClick Callback invoked when tapping the attach image button.
+ * @param onAttachImageClick Callback invoked with typed text when tapping the attach image button.
  */
 @Composable
 private fun ChatInputBar(
     canSend: Boolean,
     onSendMessage: (String) -> Unit,
-    onAttachImageClick: () -> Unit,
+    onAttachImageClick: (String) -> Unit,
 ) {
   var textInput by remember { mutableStateOf("") }
   val sendEnabled = canSend && textInput.isNotBlank()
@@ -322,7 +328,12 @@ private fun ChatInputBar(
       verticalAlignment = Alignment.CenterVertically,
   ) {
     IconButton(
-        onClick = onAttachImageClick,
+        onClick = {
+          if (canSend) {
+            onAttachImageClick(textInput)
+            textInput = ""
+          }
+        },
         enabled = canSend,
         modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
     ) {

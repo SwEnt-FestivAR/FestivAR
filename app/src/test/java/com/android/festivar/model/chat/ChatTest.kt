@@ -111,6 +111,14 @@ class ChatTest {
     assertInvalid("The text cannot be empty.") { MessageContent.Text(" \t") }
   }
 
+  /** Breaks if text content with an image rejects blank text. */
+  @Test
+  fun textContentAllowsBlankTextWhenImagePresent() {
+    val content =
+        MessageContent.Text(text = "   ", imageUrls = listOf("https://example.com/img.png"))
+    assertEquals("   ", content.text)
+  }
+
   /**
    * Breaks if addMessage accepts duplicate IDs or an older message is not inserted chronologically.
    */
@@ -178,7 +186,7 @@ class ChatTest {
             "messageId" to "m1",
             "authorId" to "u1",
             "sentAt" to sentAt.toString(),
-            "type" to "TEXT",
+            "type" to "IMAGE",
             "text" to "Hello",
             "imageUrls" to
                 listOf(
