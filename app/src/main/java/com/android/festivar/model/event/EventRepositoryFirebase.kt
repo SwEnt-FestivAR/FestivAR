@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini
 package com.android.festivar.model.event
 
 import android.util.Log
@@ -228,6 +229,7 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
   private fun toFirestoreData(event: Event): Map<String, Any?> {
     return mapOf(
         "eventId" to event.eventId,
+        "chatIds" to event.chatIds,
         "ownerId" to event.ownerId,
         "title" to event.title,
         "description" to event.description,
@@ -241,6 +243,7 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
         // Stored so a join can be a single query instead of a download of the whole collection
         "joinCode" to joinCodeOf(event),
         ANNOUNCEMENTS_FIELD to event.announcements.map { it.toMap() },
+        "imageUrl" to event.imageUrl,
     )
   }
 
@@ -266,6 +269,12 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
 
     return Event(
         eventId = document.getString("eventId") ?: document.id,
+        chatIds =
+            document.get("chatIds")?.let { stored ->
+              (stored as? List<*>)?.map { value ->
+                value as? String ?: throw IllegalArgumentException("Invalid chatId data: $value")
+              }
+            } ?: listOf(document.getString("chatId") ?: document.id),
         ownerId = ownerId,
         title =
             document.getString("title")
@@ -280,6 +289,7 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
         tasks = tasks,
         closed = document.getBoolean("closed") ?: false,
         announcements = readAnnouncements(document),
+        imageUrl = document.getString("imageUrl") ?: "",
     )
   }
 }
