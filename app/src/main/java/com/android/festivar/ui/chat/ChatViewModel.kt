@@ -49,7 +49,7 @@ data class ChatUiState(
 ) {
   /** Whether messages can be sent. */
   val canSend: Boolean
-    get() = chat != null && !isLoading && !isSending && isMember
+    get() = chat != null && !isLoading && !isSending && (chat.members.isEmpty() || isMember)
 }
 
 /**

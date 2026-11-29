@@ -43,6 +43,7 @@ object ChatMessageTestTags {
   const val MESSAGE_ROW = "chatMessageRow"
   const val MESSAGE_TEXT = "chatMessageText"
   const val MESSAGE_IMAGE = "chatMessageImage"
+  const val MESSAGE_IMAGE_FAILURE = "chatMessageImageFailure"
   const val AUTHOR_TIME = "chatMessageAuthorTime"
   const val AVATAR = "chatMessageAvatar"
 }
@@ -193,7 +194,8 @@ private fun MessageContentColumn(
                         modifier =
                             Modifier.fillMaxWidth()
                                 .height(160.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant),
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                                .testTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE),
                         contentAlignment = Alignment.Center,
                     ) {
                       Icon(
