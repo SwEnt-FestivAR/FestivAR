@@ -108,6 +108,7 @@ fun ChatScreen(
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadChat() }
+  LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
 
   val context = LocalContext.current
   ChatContent(

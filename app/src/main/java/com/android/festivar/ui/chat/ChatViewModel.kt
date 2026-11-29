@@ -20,7 +20,9 @@ import java.io.File
 import java.time.Clock
 import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,12 +86,13 @@ class ChatViewModel(
   val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
   private var loadJob: Job? = null
+  private var pollJob: Job? = null
 
   /** Loads the chat and the user profiles of its members and message authors. */
   fun loadChat() {
     if (_uiState.value.isSending || loadJob?.isActive == true) return
     loadJob = viewModelScope.launch {
-      _uiState.update { it.copy(isLoading = true) }
+      _uiState.update { it.copy(isLoading = (_uiState.value.chat == null)) }
       try {
         val chat = chatRepository.getChat(chatId)
         val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
@@ -106,6 +109,7 @@ class ChatViewModel(
               isMember = isMember,
           )
         }
+        startPolling()
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -113,6 +117,50 @@ class ChatViewModel(
         _uiState.update { it.copy(isLoading = false, errorMsg = R.string.chat_load_failed) }
       }
     }
+  }
+
+  /** Starts periodic polling for new messages in the background while viewing the chat. */
+  fun startPolling() {
+    if (pollJob?.isActive == true) return
+    pollJob = viewModelScope.launch {
+      while (true) {
+        delay(3.seconds)
+        try {
+          if (_uiState.value.isSending) continue
+          val chat = chatRepository.getChat(chatId)
+          val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
+          val users = usersRepository.getListUsers(userIds)
+          val authorsMap = users.associateBy { it.uid }
+          val isMember = chat.members.contains(currentUserId)
+
+          _uiState.update { state ->
+            if (state.chat != chat) {
+              state.copy(
+                  chat = chat,
+                  authors = authorsMap,
+                  isMember = isMember,
+              )
+            } else {
+              state
+            }
+          }
+        } catch (e: CancellationException) {
+          throw e
+        } catch (_: Exception) {
+          // Ignore network errors during background polling
+        }
+      }
+    }
+  }
+
+  /** Stops periodic polling. */
+  fun stopPolling() {
+    pollJob?.cancel()
+    pollJob = null
+  }
+
+  override fun onCleared() {
+    stopPolling()
   }
 
   /**
