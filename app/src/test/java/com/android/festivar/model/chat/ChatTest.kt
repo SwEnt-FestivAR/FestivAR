@@ -251,4 +251,23 @@ class ChatTest {
       ChatMessage.fromMap(stored - "voiceNote")
     }
   }
+
+  /** Breaks if chat message fromMap rejects or accepts IMAGE type correctly. */
+  @Test
+  fun fromMapParsesImageMessageType() {
+    val map =
+        mapOf(
+            "messageId" to "m1",
+            "authorId" to "u1",
+            "sentAt" to sentAt.toString(),
+            "type" to "IMAGE",
+            "text" to "Photo",
+            "imageUrls" to listOf("https://example.com/img.png"),
+        )
+    val msg = ChatMessage.fromMap(map)
+    assertEquals("m1", msg.messageId)
+    val content = msg.content as MessageContent.Text
+    assertEquals("Photo", content.text)
+    assertEquals(listOf("https://example.com/img.png"), content.imageUrls)
+  }
 }

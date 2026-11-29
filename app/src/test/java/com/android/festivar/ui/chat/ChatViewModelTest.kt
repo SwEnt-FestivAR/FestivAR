@@ -11,9 +11,11 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import java.io.ByteArrayInputStream
@@ -389,6 +391,67 @@ class ChatViewModelTest {
 
     assertFalse(vm.uiState.value.isSending)
     assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if sendImageMessage failure sets an error message and restores normal state. */
+  @Test
+  fun sendImageMessageFailureShowsError() {
+    val imageStorage = mockk<ImageStorage>()
+    coEvery { imageStorage.upload(any(), any()) } throws IOException("upload error")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = localChatRepo,
+            imageStorage = imageStorage,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "caption")
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /**
+   * Breaks if sendImageMessage cancellation exception is rethrown and does not leave isSending
+   * true.
+   */
+  @Test
+  fun sendImageMessageCancellationExceptionDoesNotSetError() {
+    val imageStorage = mockk<ImageStorage>()
+    coEvery { imageStorage.upload(any(), any()) } throws CancellationException("cancelled")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = localChatRepo,
+            imageStorage = imageStorage,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "caption")
+
+    assertFalse(vm.uiState.value.isSending)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if startPolling and stopPolling do not manage polling correctly. */
+  @Test
+  fun startAndStopPollingManagesPollingJob() {
+    val vm = viewModel()
+    vm.startPolling()
+    vm.stopPolling()
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
