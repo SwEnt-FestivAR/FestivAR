@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import android.util.Log
@@ -17,6 +18,9 @@ import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +41,8 @@ private const val PLACEHOLDER_CHAT_NAME = "General"
  * @property name The name shown for the chat. "General" for every chat until `Chat` has a name.
  * @property lastMessage The most recent message of the chat, with its `sentAt` in the time zone of
  *   the ViewModel's clock, or `null` if nobody wrote yet.
- * @property lastMessageAuthor The stored [User] who sent [lastMessage], or `null` without message.
+ * @property lastMessageAuthor The stored [User] who sent [lastMessage], or `null` without message
+ *   or when the author no longer exists.
  * @property isLastMessageOwn Whether the signed-in user sent [lastMessage], so that the row can say
  *   "You" instead of their name.
  */
@@ -146,7 +151,7 @@ class ChatsOverviewViewModel(
             (listOfNotNull(generalChat) + memberChats)
                 .mapNotNull { it.messages.lastOrNull()?.authorId }
                 .distinct()
-        val authors = usersRepository.getListUsers(authorIds).associateBy { it.uid }
+        val authors = getAuthors(authorIds)
         // A newer fetch may have cancelled this one while the repositories were fetching. A
         // repository that ignores cancellation still returns its data, so stop here before these
         // stale chats reach the UI state.
@@ -178,6 +183,24 @@ class ChatsOverviewViewModel(
       }
     }
   }
+
+  /**
+   * Fetches the stored users with these [ids] in parallel, by their uid. A user who no longer
+   * exists, e.g. one who deleted their account after writing, is left out instead of failing the
+   * overview: their chat is still shown, without author. Any other failure fails the fetch.
+   */
+  private suspend fun getAuthors(ids: List<String>): Map<String, User> = coroutineScope {
+    ids.map { id -> async { getAuthorOrNull(id) } }.awaitAll().filterNotNull().associateBy { it.uid }
+  }
+
+  /** The stored user with this [id], or `null` if they no longer exist. */
+  private suspend fun getAuthorOrNull(id: String): User? =
+      try {
+        usersRepository.getUser(id)
+      } catch (e: NoSuchElementException) {
+        Log.w(LOG_TAG, "The author $id of a last message no longer exists", e)
+        null
+      }
 
   /**
    * What the row of this chat shows. The messages of a [Chat] are sorted oldest first, so the last
