@@ -1,16 +1,21 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -18,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +75,7 @@ object ChatScreenTestTags {
   const val MESSAGE_LIST = "chatScreenMessageList"
   const val INPUT_FIELD = "chatScreenInputField"
   const val SEND_BUTTON = "chatScreenSendButton"
+  const val ATTACH_IMAGE_BUTTON = "chatScreenAttachImageButton"
   const val EMPTY_CHAT = "chatScreenEmpty"
 
   fun dateHeader(dateString: String) = "chatScreenDateHeader:$dateString"
@@ -76,10 +84,11 @@ object ChatScreenTestTags {
 /**
  * Screen displaying the conversation for a chat, driven by [ChatViewModel].
  *
- * @param viewModel The [ChatViewModel] managing chat loading and sending messages.
- * @param modifier The [Modifier] to apply to the screen layout.
- * @param onBack Callback invoked when the user taps the back button.
- * @param chatTitle The title displayed in the top bar (defaults to "General").
+ * @property viewModel The [ChatViewModel] managing chat loading and sending messages.
+ * @property modifier The [Modifier] to apply to the screen layout.
+ * @property onBack Callback invoked when the user taps the back button.
+ * @property chatTitle The title displayed in the top bar (defaults to "General").
+ * @property launchPhotoPicker Optional lambda for launching photo picker in tests.
  */
 @Composable
 fun ChatScreen(
@@ -87,10 +96,12 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     chatTitle: String = stringResource(R.string.chat_default_title),
+    launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadChat() }
 
+  val context = LocalContext.current
   ChatContent(
       state = uiState,
       currentUserId = viewModel.currentUserId,
@@ -98,7 +109,9 @@ fun ChatScreen(
       chatTitle = chatTitle,
       onBack = onBack,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
+      onSendImageMessage = { uri -> viewModel.sendImageMessage(uri, context.contentResolver) },
       onRetry = viewModel::loadChat,
+      launchPhotoPicker = launchPhotoPicker,
   )
 }
 
@@ -111,8 +124,10 @@ fun ChatScreen(
  * @param chatTitle Title shown in the top navigation bar.
  * @param onBack Callback invoked on back button tap.
  * @param onSendMessage Callback invoked when the user sends a message.
+ * @param onSendImageMessage Callback invoked when the user sends an image message.
  * @param onRetry Callback invoked to retry loading the chat.
  * @param clockToday Current date used for relative "TODAY" date headers.
+ * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,9 +138,17 @@ fun ChatContent(
     chatTitle: String = stringResource(R.string.chat_default_title),
     onBack: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
+    onSendImageMessage: (Uri) -> Unit = {},
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
+    launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
+  val photoPicker =
+      rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { onSendImageMessage(it) }
+      }
+  val launchPicker = launchPhotoPicker ?: { mimeType -> photoPicker.launch(mimeType) }
+
   Scaffold(
       modifier = modifier.testTag(ChatScreenTestTags.SCREEN),
       containerColor = MaterialTheme.colorScheme.background,
@@ -160,6 +183,7 @@ fun ChatContent(
         ChatInputBar(
             canSend = state.canSend,
             onSendMessage = onSendMessage,
+            onAttachImageClick = { launchPicker("image/*") },
         )
       },
   ) { innerPadding ->
@@ -278,15 +302,17 @@ fun ChatContent(
 }
 
 /**
- * Bottom bar component for entering and sending text messages.
+ * Bottom bar component for entering and sending text messages or attaching images.
  *
  * @param canSend Whether sending messages is enabled in current state.
  * @param onSendMessage Callback invoked when sending text.
+ * @param onAttachImageClick Callback invoked when tapping the attach image button.
  */
 @Composable
 private fun ChatInputBar(
     canSend: Boolean,
     onSendMessage: (String) -> Unit,
+    onAttachImageClick: () -> Unit,
 ) {
   var textInput by remember { mutableStateOf("") }
   val sendEnabled = canSend && textInput.isNotBlank()
@@ -295,12 +321,29 @@ private fun ChatInputBar(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
+    IconButton(
+        onClick = onAttachImageClick,
+        enabled = canSend,
+        modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
+    ) {
+      Icon(
+          imageVector = Icons.Default.Image,
+          contentDescription = stringResource(R.string.chat_attach_image),
+          tint =
+              if (canSend) {
+                MaterialTheme.colorScheme.primary
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+              },
+      )
+    }
+    Spacer(Modifier.width(8.dp))
     OutlinedTextField(
         value = textInput,
         onValueChange = { textInput = it },
         placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth().testTag(ChatScreenTestTags.INPUT_FIELD),
+        modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
         shape = RoundedCornerShape(24.dp),
         colors =
             OutlinedTextFieldDefaults.colors(
