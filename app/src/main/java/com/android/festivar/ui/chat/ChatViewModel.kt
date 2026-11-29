@@ -125,31 +125,35 @@ class ChatViewModel(
     pollJob = viewModelScope.launch {
       while (true) {
         delay(3.seconds)
-        try {
-          if (_uiState.value.isSending) continue
-          val chat = chatRepository.getChat(chatId)
-          val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
-          val users = usersRepository.getListUsers(userIds)
-          val authorsMap = users.associateBy { it.uid }
-          val isMember = chat.members.contains(currentUserId)
+        pollChatUpdate()
+      }
+    }
+  }
 
-          _uiState.update { state ->
-            if (state.chat != chat) {
-              state.copy(
-                  chat = chat,
-                  authors = authorsMap,
-                  isMember = isMember,
-              )
-            } else {
-              state
-            }
-          }
-        } catch (e: CancellationException) {
-          throw e
-        } catch (_: Exception) {
-          // Ignore network errors during background polling
+  private suspend fun pollChatUpdate() {
+    if (_uiState.value.isSending) return
+    try {
+      val chat = chatRepository.getChat(chatId)
+      val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
+      val users = usersRepository.getListUsers(userIds)
+      val authorsMap = users.associateBy { it.uid }
+      val isMember = chat.members.contains(currentUserId)
+
+      _uiState.update { state ->
+        if (state.chat != chat) {
+          state.copy(
+              chat = chat,
+              authors = authorsMap,
+              isMember = isMember,
+          )
+        } else {
+          state
         }
       }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      // Ignore network errors during background polling
     }
   }
 
