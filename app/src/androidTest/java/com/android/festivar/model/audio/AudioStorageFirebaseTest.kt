@@ -33,6 +33,10 @@ class AudioStorageFirebaseTest {
   private lateinit var tempFile: File
   private lateinit var audio: Audio
 
+  // The tasks stored by the test, removed with their event once it ends: the emulator is shared
+  // with the other test classes, which read every event or task.
+  private val createdTaskIds = mutableListOf<String>()
+
   @Before
   fun setUp() {
     FirebaseEmulatorSetup.configure()
@@ -48,7 +52,15 @@ class AudioStorageFirebaseTest {
     if (::tempFile.isInitialized && tempFile.exists()) {
       tempFile.delete()
     }
-    runBlocking { Firebase.auth.signOut() }
+    runBlocking {
+      // The Firestore rules need a signed-in user, and some tests sign out.
+      if (Firebase.auth.currentUser == null) Firebase.auth.signInAnonymously().await()
+      createdTaskIds.forEach { taskId ->
+        Firebase.firestore.collection("tasks").document(taskId).delete().await()
+        Firebase.firestore.collection("events").document(eventIdOf(taskId)).delete().await()
+      }
+      Firebase.auth.signOut()
+    }
   }
 
   @Test
@@ -68,6 +80,7 @@ class AudioStorageFirebaseTest {
    */
   private suspend fun createOwnedTask(role: String = "OWNER"): String {
     val taskId = "testTask_${System.nanoTime()}"
+    createdTaskIds += taskId
     val ownerId = Firebase.auth.currentUser!!.uid
     Firebase.firestore
         .collection("events")
