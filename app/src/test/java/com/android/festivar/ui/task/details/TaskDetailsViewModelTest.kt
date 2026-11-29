@@ -9,7 +9,9 @@ import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -77,11 +79,23 @@ private class ControlledRepository(val local: TasksRepositoryLocal = TasksReposi
   }
 }
 
+/** An [EventsRepositoryLocal] whose reads can be made to fail, to test the permissions. */
+private class ControlledEvents(val local: EventsRepositoryLocal) : EventsRepository by local {
+  /** Thrown by [getEvent] when not null. */
+  var getFailure: Exception? = null
+
+  override suspend fun getEvent(eventId: String): Event {
+    getFailure?.let { throw it }
+    return local.getEvent(eventId)
+  }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class TaskDetailsViewModelTest {
   private val repository = ControlledRepository()
   private val events = EventsRepositoryLocal()
+  private val controlledEvents = ControlledEvents(events)
   private val users = UsersRepositoryLocal()
   private val dataRepository =
       DataRepositoryLocal(
@@ -93,6 +107,7 @@ class TaskDetailsViewModelTest {
   private val mockDataRepository =
       mockk<DataRepository>(relaxed = true) {
         every { tasksRepository } returns repository
+        every { eventsRepository } returns controlledEvents
         coEvery { joinTask(any(), any()) } coAnswers
             {
               dataRepository.joinTask(firstArg(), secondArg())
@@ -105,6 +120,7 @@ class TaskDetailsViewModelTest {
       }
   private val me = User(uid = "me")
   private val other = User(uid = "other")
+  private val eventOwner = User(uid = "owner")
   private val start = ZonedDateTime.parse("2026-07-01T14:00:00+02:00")
 
   @Before
@@ -119,29 +135,43 @@ class TaskDetailsViewModelTest {
 
   /**
    * Stores [task], its event and [user], consistent with each other: the user lists the task when
-   * they are one of its assignees. Then creates the view model and loads the task.
+   * they are one of its assignees, and is a member of the event with [role], or not a member when
+   * [role] is null. Then creates the view model and loads the task.
    */
   private fun viewModel(
       task: Task,
       user: User = me,
       repo: DataRepository = dataRepository,
+      role: Role? = Role.STAFF,
   ): TaskDetailsViewModel {
     runBlocking {
       repository.local.addTask(task)
-      events.addEvent(
-          Event(
-              eventId = task.eventId,
-              ownerId = "owner",
-              title = "Summer festival",
-              tasks = listOf(task),
-              startDate = start,
-              endDate = start.plusHours(10),
-          )
-      )
+      events.addEvent(event(task, user, role))
       val assigned = task.assignees.any { it.uid == user.uid }
       users.addUser(if (assigned) user.copy(tasksAssigned = listOf(task.taskId)) else user)
     }
     return TaskDetailsViewModel(task.taskId, user, repo).also { it.load() }
+  }
+
+  /** The event of [task], owned by [eventOwner], where [user] has [role], or is not a member. */
+  private fun event(task: Task, user: User, role: Role?): Event {
+    val members = listOf(eventOwner) + listOfNotNull(user.takeIf { role != null })
+    return Event(
+        eventId = task.eventId,
+        ownerId = eventOwner.uid,
+        title = "Summer festival",
+        members = members,
+        roles = mapOf(eventOwner.uid to Role.OWNER) + listOfNotNull(role?.let { user.uid to it }),
+        tasks = listOf(task),
+        startDate = start,
+        endDate = start.plusHours(10),
+    )
+  }
+
+  /** Gives [user] the [role] in the stored event, as if their role changed meanwhile. */
+  private fun setRole(user: User, role: Role) = runBlocking {
+    val event = events.getEvent("e1")
+    events.editEvent("e1", event.copy(roles = event.roles + (user.uid to role)))
   }
 
   private fun task(
@@ -166,15 +196,6 @@ class TaskDetailsViewModelTest {
   private fun taskInEvent(): Task = runBlocking { events.getEvent("e1").tasks.single() }
 
   // State of the screen
-
-  // Breaks if canEdit compares the owner with the wrong id, or lets anyone edit.
-  @Test
-  fun canEditIsTrueOnlyForTheOwner() {
-    assertTrue(viewModel(task(), User(uid = "owner-1")).uiState.value.canEdit)
-    // An assignee who is not the owner, and the owner before any task is loaded.
-    assertFalse(TaskDetailsUiState(me.uid, task(assignees = listOf(me))).canEdit)
-    assertFalse(TaskDetailsUiState(currentUserId = "owner-1").canEdit)
-  }
 
   @Test
   fun freeTask_isOpenWithTakeAction() {
@@ -596,7 +617,7 @@ class TaskDetailsViewModelTest {
   @Test
   fun deleteTask_whileSavingDoesNothing() {
     repository.editGate = CompletableDeferred()
-    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
     vm.take()
 
     vm.deleteTask()
@@ -607,7 +628,7 @@ class TaskDetailsViewModelTest {
 
   @Test
   fun deleteTask_deletesThroughDataRepository() {
-    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
     var deletionCount = 0
 
     vm.deleteTask { deletionCount++ }
@@ -620,7 +641,7 @@ class TaskDetailsViewModelTest {
 
   @Test
   fun deleteTask_failureShowsError() {
-    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
     var deletionCount = 0
     coEvery { mockDataRepository.deleteTask("t1") } throws IOException("offline")
 
@@ -633,7 +654,7 @@ class TaskDetailsViewModelTest {
 
   @Test
   fun deleteTask_cancelledResetStateWithoutError() {
-    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
     coEvery { mockDataRepository.deleteTask("t1") } throws CancellationException("cancelled")
 
     vm.deleteTask()
@@ -642,12 +663,189 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if deleteTask() deletes for a user whose role does not allow deleting the task. */
   @Test
-  fun deleteTask_nonOwnerDoesNothing() {
-    val vm = viewModel(task(), repo = mockDataRepository)
+  fun deleteTask_withoutTheDeletePermissionDoesNothing() {
+    // A staff member may not delete tasks, not even one they own.
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.STAFF)
 
     vm.deleteTask()
 
     coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+  }
+
+  // Permissions
+
+  /** Breaks if the screen is told to leave, or offers an action, before the task is loaded. */
+  @Test
+  fun permissions_beforeTheFirstLoad_letTheUserSeeTheTaskButDoNothing() {
+    val permissions = TaskDetailsUiState(currentUserId = me.uid).permissions
+
+    assertEquals(TaskDetailsPermissions(), permissions)
+    assertTrue(permissions.seeTaskPermission)
+    assertFalse(permissions.takePermission)
+    assertFalse(permissions.editPermission)
+  }
+
+  /** Breaks if a staff member is not allowed to take a task, or is allowed to edit or delete it. */
+  @Test
+  fun staff_canTakeTheTaskButNeitherEditNorDeleteIt() {
+    val state = viewModel(task(), role = Role.STAFF).uiState.value
+
+    assertTrue(state.permissions.takePermission)
+    assertTrue(state.canTake)
+    assertFalse(state.canEdit)
+    assertFalse(state.canDelete)
+    assertFalse(state.permissions.manageVoiceNotePermission)
+  }
+
+  /** Breaks if a team lead cannot edit, delete or manage the voice note of another's task. */
+  @Test
+  fun teamLead_canEditAndDeleteTheTaskOfSomeoneElse() {
+    val state = viewModel(task(), role = Role.TEAM_LEAD).uiState.value
+
+    assertTrue(state.canEdit)
+    assertTrue(state.canDelete)
+    assertTrue(state.permissions.manageVoiceNotePermission)
+  }
+
+  /** Breaks if owning a task is enough to edit it, whatever the role of the owner. */
+  @Test
+  fun taskOwnerWhoseRoleCannotEdit_cannotEditIt() {
+    val state = viewModel(task(), User(uid = "owner-1"), role = Role.STAFF).uiState.value
+
+    assertFalse(state.canEdit)
+    assertFalse(state.canDelete)
+    assertFalse(state.permissions.manageVoiceNotePermission)
+  }
+
+  /** Breaks if a visitor of the event is given the task instead of being sent back. */
+  @Test
+  fun visitor_isNotGivenTheTaskAndIsSentBack() {
+    val state = viewModel(task(), role = Role.VISITOR).uiState.value
+
+    assertFalse(state.permissions.seeTaskPermission)
+    assertNull(state.task)
+    assertNull(state.errorMsg)
+    assertFalse(state.isLoading)
+  }
+
+  /** Breaks if a user who is not a member of the event crashes the load or gets a permission. */
+  @Test
+  fun nonMember_getsNoPermissionAndIsNotGivenTheTask() {
+    val state = viewModel(task(), role = null).uiState.value
+
+    assertEquals(TaskDetailsPermissions(seeTaskPermission = false), state.permissions)
+    assertNull(state.task)
+    assertNull(state.errorMsg)
+  }
+
+  /** Breaks if a failed load sends the user back instead of showing the error with Retry. */
+  @Test
+  fun failedLoad_keepsLettingTheUserSeeTheTask() {
+    repository.getFailure = IOException("offline")
+    val state = viewModel(task()).uiState.value
+
+    assertTrue(state.permissions.seeTaskPermission)
+    assertEquals(R.string.task_details_load_failed, state.errorMsg)
+  }
+
+  /** Breaks if the event cannot be read and the load still shows the task with no permission. */
+  @Test
+  fun failedEventRead_failsTheLoad() {
+    controlledEvents.getFailure = IOException("offline")
+    val state = viewModel(task(), repo = mockDataRepository).uiState.value
+
+    assertNull(state.task)
+    assertTrue(state.permissions.seeTaskPermission)
+    assertEquals(R.string.task_details_load_failed, state.errorMsg)
+  }
+
+  /** Breaks if a role changed since the screen was opened is not applied by the next load. */
+  @Test
+  fun userDemotedToVisitor_losesTheTaskOnReload() {
+    val vm = viewModel(task())
+    assertTrue(vm.uiState.value.permissions.seeTaskPermission)
+
+    setRole(me, Role.VISITOR)
+    vm.load()
+
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.task)
+  }
+
+  /** Breaks if an open task can be taken by a user whose role does not allow taking tasks. */
+  @Test
+  fun openTask_cannotBeTakenWithoutTheTakePermission() {
+    val state = TaskDetailsUiState(currentUserId = me.uid, task = task(), isLoading = false)
+
+    assertEquals(TaskStatus.OPEN, state.status)
+    assertFalse(state.canTake)
+    assertFalse(state.hasActions)
+    assertTrue(state.copy(permissions = TaskDetailsPermissions(takePermission = true)).canTake)
+  }
+
+  /** Breaks if a user can mark their task done although their role does not allow it. */
+  @Test
+  fun ownTask_cannotBeMarkedDoneWithoutTheMarkDonePermission() {
+    val state =
+        TaskDetailsUiState(
+            currentUserId = me.uid,
+            task = task(assignees = listOf(me)),
+            isLoading = false,
+        )
+
+    assertEquals(TaskStatus.YOURS, state.status)
+    assertFalse(state.canMarkDone)
+    assertTrue(state.canGiveBack)
+    assertTrue(state.hasActions)
+  }
+
+  /** Breaks if "Mark done" stays disabled right after the user takes the task. */
+  @Test
+  fun take_letsTheUserMarkTheTaskDone() {
+    val vm = viewModel(task())
+    assertFalse(vm.uiState.value.permissions.markDonePermission)
+
+    vm.take()
+
+    assertTrue(vm.uiState.value.permissions.markDonePermission)
+    assertTrue(vm.uiState.value.canMarkDone)
+  }
+
+  /** Breaks if the user can still mark the task done once they gave it back. */
+  @Test
+  fun giveBack_takesAwayMarkingTheTaskDone() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    assertTrue(vm.uiState.value.permissions.markDonePermission)
+
+    vm.giveBack()
+
+    assertFalse(vm.uiState.value.permissions.markDonePermission)
+  }
+
+  /** Breaks if a role changed meanwhile is not applied once an action is saved. */
+  @Test
+  fun save_appliesTheLatestRoleOfTheUser() {
+    val vm = viewModel(task(), role = Role.STAFF)
+    setRole(me, Role.TEAM_LEAD)
+
+    vm.take()
+
+    assertTrue(vm.uiState.value.canEdit)
+  }
+
+  /** Breaks if an event that cannot be read after a save hides the saved task or shows an error. */
+  @Test
+  fun eventThatCannotBeReadAfterASave_keepsThePermissionsAndShowsTheSavedTask() {
+    val vm = viewModel(task(), repo = mockDataRepository)
+    val before = vm.uiState.value.permissions
+    controlledEvents.getFailure = IOException("offline")
+
+    vm.take()
+
+    assertEquals(TaskStatus.YOURS, vm.uiState.value.status)
+    assertNull(vm.uiState.value.errorMsg)
+    assertEquals(before, vm.uiState.value.permissions)
   }
 }
