@@ -8,15 +8,19 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null
                     && request.resource != null
+                    && 'ownerId' in request.resource.data
                     && request.resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
                     && resource != null
                     && request.resource != null
+                    && 'ownerId' in resource.data
+                    && 'ownerId' in request.resource.data
                     && request.resource.data.ownerId == resource.data.ownerId
                     && (resource.data.ownerId == request.auth.uid
                         || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignees', 'takenAt', 'completed']));
       allow delete: if request.auth != null
                     && resource != null
+                    && 'ownerId' in resource.data
                     && resource.data.ownerId == request.auth.uid;
     }
 
@@ -25,5 +29,3 @@ service cloud.firestore {
     }
   }
 }
-
-
