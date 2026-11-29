@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -12,6 +13,9 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.firestore
+import io.mockk.every
+import io.mockk.mockk
+import java.lang.reflect.InvocationTargetException
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -167,6 +171,7 @@ class TaskRepositoryFirebaseTest {
   @Test
   fun documentToTask_usesDefaultsForMissingOptionalFields() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
+    val currentUid = Firebase.auth.currentUser!!.uid
     val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(documentId)
     document
         .set(
@@ -174,7 +179,7 @@ class TaskRepositoryFirebaseTest {
                 "eventId" to "event-2",
                 "title" to "Minimal task",
                 "assignees" to listOf("user-2"),
-                "ownerId" to "owner-1",
+                "ownerId" to currentUid,
                 "voiceNote" to null,
             )
         )
@@ -183,7 +188,7 @@ class TaskRepositoryFirebaseTest {
     try {
       assertEquals(
           Task(
-              ownerId = "owner-1",
+              ownerId = currentUid,
               taskId = documentId,
               eventId = "event-2",
               title = "Minimal task",
@@ -215,6 +220,7 @@ class TaskRepositoryFirebaseTest {
   @Test
   fun documentToTask_withABadTakenAtEntry_fails() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
+    val currentUid = Firebase.auth.currentUser!!.uid
     val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(documentId)
     document
         .set(
@@ -223,7 +229,7 @@ class TaskRepositoryFirebaseTest {
                 "title" to "Old task",
                 "assignees" to listOf("user-2"),
                 "takenAt" to mapOf("user-2" to 1234),
-                "ownerId" to "owner-1",
+                "ownerId" to currentUid,
             )
         )
         .await()
@@ -256,20 +262,20 @@ class TaskRepositoryFirebaseTest {
 
   @Test
   fun documentToTask_failsWhenTheOwnerIsMissing() = runBlocking {
-    val documentId = "task-${UUID.randomUUID()}"
-    val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(documentId)
-    document.set(mapOf("eventId" to "event-2", "title" to "Old task")).await()
+    val snapshot = mockk<DocumentSnapshot>()
+    every { snapshot.exists() } returns true
+    every { snapshot.id } returns "task-1"
+    every { snapshot.getString("eventId") } returns "event-2"
+    every { snapshot.getString("title") } returns "Old task"
+    every { snapshot.getString("ownerId") } returns null
+    every { snapshot.get(any<String>()) } returns null
 
-    try {
-      val failure = runCatching { invokeDocumentToTask(document.get().await()) }.exceptionOrNull()
+    val failure = runCatching { invokeDocumentToTask(snapshot) }.exceptionOrNull()
 
-      // The method is called through reflection, so the real error is wrapped.
-      val cause = (failure as? java.lang.reflect.InvocationTargetException)?.cause ?: failure
-      assertTrue(cause is IllegalStateException)
-      assertEquals("Task '$documentId' has missing ownerId", cause?.message)
-    } finally {
-      document.delete().await()
-    }
+    // The method is called through reflection, so the real error is wrapped.
+    val cause = (failure as? InvocationTargetException)?.cause ?: failure
+    assertTrue(cause is IllegalStateException)
+    assertEquals("Task 'task-1' has missing ownerId", cause?.message)
   }
 
   @Test
@@ -397,7 +403,7 @@ class TaskRepositoryFirebaseTest {
 
   private fun newTask(): Task =
       Task(
-          ownerId = "owner-1",
+          ownerId = Firebase.auth.currentUser?.uid ?: "owner-1",
           taskId = "task-${UUID.randomUUID()}",
           eventId = "event-1",
           title = "Task",
