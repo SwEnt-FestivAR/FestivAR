@@ -54,6 +54,7 @@
     <string name="priority_urgent">Urgent</string>
     <string name="create_task_discard_title">Discard this task?</string>
     <string name="create_task_error_save_failed">Unable to create the task.</string>
+    <string name="create_task_error_permission_check_failed">Unable to check your role in this event.</string>
     <!-- Join event screen -->
     <string name="join_event_back">Navigate back</string>
     <string name="join_event_title">Join by code</string>
