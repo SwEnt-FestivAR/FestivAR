@@ -86,8 +86,8 @@ data class ChatsOverviewUIState(
 /**
  * ViewModel of the chats overview of an event.
  *
- * Manages the UI state by fetching the chats of an event through the [ChatRepository] of
- * [dataRepository], following the announcement feed: nothing is fetched until [refreshUIState] is
+ * Manages the UI state by fetching the chats listed in the event's `chatIds` through the
+ * [ChatRepository] of [dataRepository], following the announcement feed: nothing is fetched until [refreshUIState] is
  * called, which the screen does each time it is shown, when the user pulls to refresh and when they
  * click on "Retry". Until the first fetch, the UI state is already loading.
  *
@@ -142,7 +142,7 @@ class ChatsOverviewViewModel(
         val chatRepository: ChatRepository =
             checkNotNull(dataRepository.chatRepository) { "Chat repository is not configured." }
         val event = eventsRepository.getEvent(eventId)
-        val chats = chatRepository.getChatsForEvent(eventId)
+        val chats = getChatsByIds(chatRepository, event.chatIds)
         val generalChat = chats.firstOrNull { it.chatId == eventId }
         val memberChats = chats.filter { it.chatId != eventId && currentUserId in it.members }
         // Only the chats that are shown need the author of their last message: a chat the user is
@@ -183,6 +183,25 @@ class ChatsOverviewViewModel(
       }
     }
   }
+
+  /**
+   * Fetches the chats with these [ids] from [chatRepository] in parallel. A chat that is missing,
+   * e.g. one deleted while still listed in the event, is left out instead of failing the overview:
+   * the other chats are still shown. Any other failure fails the fetch.
+   */
+  private suspend fun getChatsByIds(chatRepository: ChatRepository, ids: List<String>): List<Chat> =
+      coroutineScope {
+        ids.map { id -> async { getChatOrNull(chatRepository, id) } }.awaitAll().filterNotNull()
+      }
+
+  /** The chat with this [id] in [chatRepository], or `null` if it is missing. */
+  private suspend fun getChatOrNull(chatRepository: ChatRepository, id: String): Chat? =
+      try {
+        chatRepository.getChat(id)
+      } catch (e: NoSuchElementException) {
+        Log.w(LOG_TAG, "The chat $id of event $eventId is missing", e)
+        null
+      }
 
   /**
    * Fetches the stored users with these [ids] in parallel, by their uid. A user who no longer
