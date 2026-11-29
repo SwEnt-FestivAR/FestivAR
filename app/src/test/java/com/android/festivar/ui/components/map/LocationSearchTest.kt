@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,6 +75,12 @@ class LocationSearchTest {
     search.onQueryChange("zzzz")
     advanceUntilIdle()
     assertEquals(LocationSearchState.NoResult, search.state.value)
+  }
+
+  /** Breaks if Results can hold no place, so that a screen could show a blank list. */
+  @Test
+  fun results_refuseAnEmptyList() {
+    assertThrows(IllegalArgumentException::class.java) { LocationSearchState.Results(emptyList()) }
   }
 
   /** Breaks if an unreachable service is not reported as the Error state. */
