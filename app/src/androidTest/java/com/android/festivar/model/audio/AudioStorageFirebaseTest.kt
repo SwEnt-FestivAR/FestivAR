@@ -170,14 +170,15 @@ class AudioStorageFirebaseTest {
    * and delete the voice note of a task they do not own.
    */
   @Test
-  fun aTeamLeadWhoDoesNotOwnTheTaskCanUploadAndDeleteItsVoiceNote() = runBlocking {
-    val taskId = createOwnedTask()
-    signInAsAnotherUser()
-    giveRoleInTheEventOf(taskId, "TEAM_LEAD")
+  fun aTeamLeadWhoDoesNotOwnTheTaskCanUploadAndDeleteItsVoiceNote() =
+      runBlocking<Unit> {
+        val taskId = createOwnedTask()
+        signInAsAnotherUser()
+        giveRoleInTheEventOf(taskId, "TEAM_LEAD")
 
-    val downloadUrl = repository.upload(audio, taskId)
-    referenceOf(downloadUrl).delete().await()
-  }
+        val downloadUrl = repository.upload(audio, taskId)
+        referenceOf(downloadUrl).delete().await()
+      }
 
   /** Breaks if owning the task is enough to upload its voice note, whatever the owner's role. */
   @Test
