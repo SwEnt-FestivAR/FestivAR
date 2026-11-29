@@ -828,7 +828,11 @@ class CreateTaskViewModelTest {
     expectedCanCreate.forEach { (role, canCreate) ->
       val tasks = TasksRepositoryLocal()
       val vm =
-          CreateTaskViewModel("event-1", { member.uid }, dataRepositoryWhereTheMemberIs(role, tasks))
+          CreateTaskViewModel(
+              "event-1",
+              { member.uid },
+              dataRepositoryWhereTheMemberIs(role, tasks),
+          )
       vm.updateTitle("Run power to stage")
 
       vm.createTask()
@@ -902,8 +906,8 @@ class CreateTaskViewModelTest {
   }
 
   /**
-   * Breaks if a member whose role is lowered after the screen opened can still create a task at
-   * the tap, or is not sent back.
+   * Breaks if a member whose role is lowered after the screen opened can still create a task at the
+   * tap, or is not sent back.
    */
   @Test
   fun createTask_afterTheRoleIsLowered_savesNothingAndSendsTheUserBack() {
