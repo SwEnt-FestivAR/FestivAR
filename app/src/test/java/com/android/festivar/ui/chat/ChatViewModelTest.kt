@@ -1,6 +1,8 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
@@ -12,7 +14,9 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import io.mockk.every
 import io.mockk.mockk
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -128,6 +132,25 @@ class ChatViewModelTest {
     assertEquals(2, updatedChat.messages.size)
     assertEquals("Hi there", (updatedChat.messages.last().content as MessageContent.Text).text)
     assertEquals("u2", updatedChat.messages.last().authorId)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage does not upload the image and add an image message to the chat. */
+  @Test
+  fun sendImageMessageUploadsImageAndAddsMessage() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake image".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "Check this photo")
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(2, updatedChat.messages.size)
+    val content = updatedChat.messages.last().content as MessageContent.Text
+    assertEquals("Check this photo", content.text)
+    assertTrue(content.imageUrls.isNotEmpty())
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
   }
