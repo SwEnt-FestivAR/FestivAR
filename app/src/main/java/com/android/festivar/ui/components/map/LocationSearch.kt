@@ -23,7 +23,11 @@ sealed interface LocationSearchState {
   data object Searching : LocationSearchState
 
   /** The places found, the most relevant first. The list is never empty. */
-  data class Results(val locations: List<Location>) : LocationSearchState
+  data class Results(val locations: List<Location>) : LocationSearchState {
+    init {
+      require(locations.isNotEmpty()) { "Use NoResult when no place is found." }
+    }
+  }
 
   /** The search worked but no place matches the query. */
   data object NoResult : LocationSearchState
