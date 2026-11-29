@@ -12,6 +12,7 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import java.time.Clock
@@ -29,6 +30,22 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val LOG_TAG = "ChatsOverviewViewModel"
+
+/**
+ * What the signed-in user may do on the chats overview, decided by their role in the event. A user
+ * who is not a member of the event, e.g. one kicked out since the overview was opened, may do
+ * nothing.
+ *
+ * @property canSeeChats Whether the user may see the chats of the event. `true` until a fetch
+ *   proves otherwise, so that the screen does not leave before the event is loaded or after a
+ *   failed fetch.
+ * @property canCreateChat Whether the user may create a chat, which shows the create button.
+ *   `false` until the event is loaded.
+ */
+data class ChatsOverviewPermissions(
+    val canSeeChats: Boolean = true,
+    val canCreateChat: Boolean = false,
+)
 
 /**
  * One chat of the overview, with what its row shows about its last message.
@@ -60,6 +77,8 @@ data class ChatsOverviewItem(
  * @property yourChats The other chats of the event the signed-in user is a member of, the one with
  *   the most recent message first, and those without message last.
  * @property isLoading Whether the chats are currently being fetched.
+ * @property permissions What the signed-in user may do on the overview, updated by each successful
+ *   fetch. A failed fetch keeps the previous ones.
  * @property errorMsg The string resource of the failed fetch, or `null` if there is no error. It
  *   stays until a fetch succeeds, so the screen can keep showing the error with a retry.
  */
@@ -68,6 +87,7 @@ data class ChatsOverviewUIState(
     val generalChat: ChatsOverviewItem? = null,
     val yourChats: List<ChatsOverviewItem> = emptyList(),
     val isLoading: Boolean = false,
+    val permissions: ChatsOverviewPermissions = ChatsOverviewPermissions(),
     @StringRes val errorMsg: Int? = null,
 ) {
   /**
@@ -88,12 +108,17 @@ data class ChatsOverviewUIState(
  * refresh and when they click on "Retry". Until the first fetch, the UI state is already loading.
  *
  * The general chat is the one every event is created with: its identifier is the identifier of the
- * event. Every member of the event sees it, whoever its members are. The other chats are shown only
- * to their members.
+ * event. Every member of the event who may see the chats sees it, whoever its members are. The
+ * other chats are shown only to their members.
+ *
+ * Each fetch also computes the [ChatsOverviewPermissions] of the signed-in user from their role in
+ * the loaded event. A user who may not see the chats, e.g. a visitor or a user no longer a member
+ * of the event, gets none of them, and neither the chats nor their authors are fetched.
  *
  * @property eventId The unique identifier of the event whose chats are shown.
  * @property dataRepository Gives the repositories of the chats, the events and the users.
- * @property currentUserId The unique identifier of the signed-in user.
+ * @property currentUserId The unique identifier of the signed-in user, whose role in the event
+ *   decides the [ChatsOverviewPermissions].
  * @property clock Gives the time zone of the last messages' `sentAt`. The device's clock by
  *   default.
  */
@@ -126,43 +151,37 @@ class ChatsOverviewViewModel(
   /**
    * Fetches the event, its chats and the authors of their last messages, and updates the UI state.
    * Cancels the previous fetch, so that an older result never overwrites a newer one. A failure
-   * keeps the chats already shown, and the error stays until a fetch succeeds.
+   * keeps the chats already shown, and the error stays until a fetch succeeds. A user who may not
+   * see the chats gets none of them, without error.
    */
   private fun getChats() {
     getChatsJob?.cancel()
     _uiState.update { it.copy(isLoading = true) }
     getChatsJob = viewModelScope.launch {
       try {
-        // Not every data repository has chats yet. Without them the fetch fails like any other, so
-        // the screen shows its error instead of crashing.
-        val chatRepository: ChatRepository =
-            checkNotNull(dataRepository.chatRepository) { "Chat repository is not configured." }
         val event = eventsRepository.getEvent(eventId)
-        val chats = getChatsByIds(chatRepository, event.chatIds)
-        val generalChat = chats.firstOrNull { it.chatId == eventId }
-        val memberChats = chats.filter { it.chatId != eventId && currentUserId in it.members }
-        // Only the chats that are shown need the author of their last message: a chat the user is
-        // not a member of must neither cost a user fetch nor fail the overview.
-        val authorIds =
-            (listOfNotNull(generalChat) + memberChats)
-                .mapNotNull { it.messages.lastOrNull()?.authorId }
-                .distinct()
-        val authors = getAuthors(authorIds)
+        // roleOf throws for a non-member (e.g. kicked out meanwhile): they get no permission
+        // instead of a load error
+        val isMember = currentUserId in event.roles
+        val permissions =
+            ChatsOverviewPermissions(
+                canSeeChats = isMember && event.canAct(currentUserId, Permission.CAN_SEE_CHAT),
+                canCreateChat = isMember && event.canAct(currentUserId, Permission.CAN_CREATE_CHAT),
+            )
+        val (generalChat, yourChats) =
+            if (permissions.canSeeChats) getShownChats(event.chatIds) else null to emptyList()
         // A newer fetch may have cancelled this one while the repositories were fetching. A
         // repository that ignores cancellation still returns its data, so stop here before these
         // stale chats reach the UI state.
         ensureActive()
 
-        val yourChats =
-            memberChats
-                .map { it.toItem(authors) }
-                .sortedByDescending { it.lastMessage?.sentAt?.toInstant() ?: Instant.MIN }
         _uiState.update {
           it.copy(
               eventTitle = event.title,
-              generalChat = generalChat?.toItem(authors),
+              generalChat = generalChat,
               yourChats = yourChats,
               isLoading = false,
+              permissions = permissions,
               errorMsg = null,
           )
         }
@@ -178,6 +197,35 @@ class ChatsOverviewViewModel(
         }
       }
     }
+  }
+
+  /**
+   * Fetches the chats with these [chatIds] and the authors of their last messages, and returns the
+   * items of the general chat (or `null` if it is not found) and of the user's other chats, the one
+   * with the most recent message first.
+   */
+  private suspend fun getShownChats(
+      chatIds: List<String>
+  ): Pair<ChatsOverviewItem?, List<ChatsOverviewItem>> {
+    // Not every data repository has chats yet. Without them the fetch fails like any other, so the
+    // screen shows its error instead of crashing.
+    val chatRepository: ChatRepository =
+        checkNotNull(dataRepository.chatRepository) { "Chat repository is not configured." }
+    val chats = getChatsByIds(chatRepository, chatIds)
+    val generalChat = chats.firstOrNull { it.chatId == eventId }
+    val memberChats = chats.filter { it.chatId != eventId && currentUserId in it.members }
+    // Only the chats that are shown need the author of their last message: a chat the user is not
+    // a member of must neither cost a user fetch nor fail the overview.
+    val authorIds =
+        (listOfNotNull(generalChat) + memberChats)
+            .mapNotNull { it.messages.lastOrNull()?.authorId }
+            .distinct()
+    val authors = getAuthors(authorIds)
+    val yourChats =
+        memberChats
+            .map { it.toItem(authors) }
+            .sortedByDescending { it.lastMessage?.sentAt?.toInstant() ?: Instant.MIN }
+    return generalChat?.toItem(authors) to yourChats
   }
 
   /**
