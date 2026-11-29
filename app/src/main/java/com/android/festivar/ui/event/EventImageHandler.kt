@@ -1,6 +1,7 @@
 package com.android.festivar.ui.event
 
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 import android.content.ContentResolver
 import android.net.Uri
@@ -36,10 +37,9 @@ class EventImageHandler(
   /** Opens the delete image confirmation dialog if an image is present. */
   fun <S> requestDeleteImage(
       currentState: S,
-      hasImage: Boolean,
       updateState: ((S) -> S) -> Unit,
   ) {
-    if (!hasImage) return
+    if (!hasImage(currentState)) return
     updateState { setShowDeleteImageConfirmation(it, true) }
   }
 
@@ -50,11 +50,11 @@ class EventImageHandler(
 
   /** Confirms deleting the image from storage and removes it from the form state. */
   fun <S> confirmDeleteImage(
-      imageUrl: String?,
+      currentState: S,
       coroutineScope: CoroutineScope,
       updateState: ((S) -> S) -> Unit,
-      setImageUrlNull: (S) -> S,
   ) {
+    val imageUrl = getImageUrl(currentState)
     updateState { setImageUrlNull(it) }
     if (!imageUrl.isNullOrEmpty()) {
       coroutineScope.launch(ioDispatcher) {
@@ -82,15 +82,13 @@ class EventImageHandler(
       uri: Uri,
       contentResolver: ContentResolver,
       cacheDir: File,
-      isSaving: Boolean,
-      currentImageUrl: String?,
+      currentState: S,
       coroutineScope: CoroutineScope,
       @StringRes saveErrorResId: Int,
       updateState: ((S) -> S) -> Unit,
-      setSavingState: (S, Boolean, Int?) -> S,
-      setImageUrlState: (S, String?, Boolean, Int?) -> S,
   ) {
-    if (isSaving) return
+    if (isSaving(currentState)) return
+    val currentImageUrl = getImageUrl(currentState)
     updateState { setSavingState(it, true, null) }
     coroutineScope.launch {
       var temporaryFile: File? = null
@@ -125,7 +123,7 @@ class EventImageHandler(
               oldImageUrl = currentImageUrl,
               saveErrorResId = saveErrorResId,
               updateState = updateState,
-              setImageUrlState = setImageUrlState,
+              setImageUrlState = ::setImageUrlState,
           )
         }
       } catch (e: CancellationException) {
@@ -182,11 +180,71 @@ class EventImageHandler(
   }
 
   @Suppress("UNCHECKED_CAST")
+  fun <S> setImageUrl(state: S, url: String?): S {
+    return when (state) {
+      is CreateEventUIState -> state.copy(imageUrl = url) as S
+      is EditEventUIState -> state.copy(imageUrl = url) as S
+      else -> state
+    }
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <S> setImageUrlNull(state: S): S {
+    return when (state) {
+      is CreateEventUIState -> state.copy(imageUrl = null, showDeleteImageConfirmation = false) as S
+      is EditEventUIState -> state.copy(imageUrl = null, showDeleteImageConfirmation = false) as S
+      else -> state
+    }
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <S> setSavingState(state: S, saving: Boolean, err: Int?): S {
+    return when (state) {
+      is CreateEventUIState -> state.copy(isSaving = saving, errorMsg = err) as S
+      is EditEventUIState -> state.copy(isSaving = saving, errorMsg = err) as S
+      else -> state
+    }
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <S> setImageUrlState(state: S, url: String?, saving: Boolean, err: Int?): S {
+    return when (state) {
+      is CreateEventUIState -> state.copy(imageUrl = url, isSaving = saving, errorMsg = err) as S
+      is EditEventUIState -> state.copy(imageUrl = url, isSaving = saving, errorMsg = err) as S
+      else -> state
+    }
+  }
+
+  @Suppress("UNCHECKED_CAST")
   private fun <S> setShowDeleteImageConfirmation(state: S, show: Boolean): S {
     return when (state) {
       is CreateEventUIState -> state.copy(showDeleteImageConfirmation = show) as S
       is EditEventUIState -> state.copy(showDeleteImageConfirmation = show) as S
       else -> state
+    }
+  }
+
+  private fun <S> hasImage(state: S): Boolean {
+    return when (state) {
+      is CreateEventUIState -> state.hasImage
+      is EditEventUIState -> state.hasImage
+      else -> false
+    }
+  }
+
+  private fun <S> getImageUrl(state: S): String? {
+    return when (state) {
+      is CreateEventUIState -> state.imageUrl
+      is EditEventUIState -> state.imageUrl
+      else -> null
+    }
+  }
+
+  private fun <S> isSaving(state: S): Boolean {
+    return when (state) {
+      is CreateEventUIState -> state.isSaving
+      is EditEventUIState -> state.isSaving
+      else -> false
     }
   }
 }

@@ -4,14 +4,19 @@ package com.android.festivar.ui.event
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
 
+import android.content.ContentResolver
+import android.net.Uri
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -29,6 +34,9 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
   protected val formState: StateFlow<S> = _uiState.asStateFlow()
   protected val currentState: S
     get() = _uiState.value
+
+  protected abstract val imageHandler: EventImageHandler
+  @get:StringRes protected abstract val imageSaveErrorResId: Int
 
   protected abstract fun clearError(state: S): S
 
@@ -55,6 +63,39 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
   fun updateVenue(newVenue: String) = edit { updateVenueState(it, newVenue) }
 
   fun updateNotes(newNotes: String) = edit { updateNotesState(it, newNotes) }
+
+  internal fun deleteTemporaryImageForTesting(file: File) = imageHandler.deleteTemporaryImage(file)
+
+  /** Opens the delete image confirmation dialog if an image is present. */
+  fun requestDeleteImage() {
+    imageHandler.requestDeleteImage(currentState, ::updateState)
+  }
+
+  internal fun setImageUrlForTesting(url: String?) {
+    updateState { imageHandler.setImageUrl(it, url) }
+  }
+
+  /** Closes the delete image confirmation dialog without deleting the image. */
+  fun cancelDeleteImage() {
+    imageHandler.cancelDeleteImage(::updateState)
+  }
+
+  /** Confirms deleting the image from storage and removes it from the form state. */
+  fun confirmDeleteImage() {
+    imageHandler.confirmDeleteImage(currentState, viewModelScope, ::updateState)
+  }
+
+  fun updateImage(uri: Uri, contentResolver: ContentResolver, cacheDir: File) {
+    imageHandler.updateImage(
+        uri = uri,
+        contentResolver = contentResolver,
+        cacheDir = cacheDir,
+        currentState = currentState,
+        coroutineScope = viewModelScope,
+        saveErrorResId = imageSaveErrorResId,
+        updateState = ::updateState,
+    )
+  }
 }
 
 internal fun computeStartDateTime(

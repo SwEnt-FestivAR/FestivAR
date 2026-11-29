@@ -6,8 +6,6 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Gemini
 
-import android.content.ContentResolver
-import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
@@ -25,7 +23,6 @@ import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
-import java.io.File
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
@@ -139,7 +136,8 @@ class CreateEventViewModel(
   private var pendingEventId: String? = null
 
   private val imageStorage = dataRepository.imageStorage
-  private val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
+  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
+  override val imageSaveErrorResId = R.string.create_event_error_save_failed
 
   /** Whether leaving the form would discard any entered event details. */
   val needsDiscardConfirmation: Boolean
@@ -267,48 +265,5 @@ class CreateEventViewModel(
       if (alreadySaved) it.copy(isSaving = false, createdEventId = eventId)
       else it.copy(isSaving = false, errorMsg = R.string.create_event_error_save_failed)
     }
-  }
-
-  internal fun deleteTemporaryImageForTesting(file: File) = imageHandler.deleteTemporaryImage(file)
-
-  /** Opens the delete image confirmation dialog if an image is present. */
-  fun requestDeleteImage() {
-    imageHandler.requestDeleteImage(currentState, currentState.hasImage, ::updateState)
-  }
-
-  internal fun setImageUrlForTesting(url: String?) {
-    updateState { it.copy(imageUrl = url) }
-  }
-
-  /** Closes the delete image confirmation dialog without deleting the image. */
-  fun cancelDeleteImage() {
-    imageHandler.cancelDeleteImage(::updateState)
-  }
-
-  /** Confirms deleting the image from storage and removes it from the form state. */
-  fun confirmDeleteImage() {
-    imageHandler.confirmDeleteImage(
-        imageUrl = uiState.value.imageUrl,
-        coroutineScope = viewModelScope,
-        updateState = ::updateState,
-        setImageUrlNull = { it.copy(imageUrl = null, showDeleteImageConfirmation = false) },
-    )
-  }
-
-  fun updateImage(uri: Uri, contentResolver: ContentResolver, cacheDir: File) {
-    imageHandler.updateImage(
-        uri = uri,
-        contentResolver = contentResolver,
-        cacheDir = cacheDir,
-        isSaving = currentState.isSaving,
-        currentImageUrl = uiState.value.imageUrl,
-        coroutineScope = viewModelScope,
-        saveErrorResId = R.string.create_event_error_save_failed,
-        updateState = ::updateState,
-        setSavingState = { state, saving, err -> state.copy(isSaving = saving, errorMsg = err) },
-        setImageUrlState = { state, url, saving, err ->
-          state.copy(imageUrl = url, isSaving = saving, errorMsg = err)
-        },
-    )
   }
 }
