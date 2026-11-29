@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini
 rules_version = '2';
 
 service cloud.firestore {
@@ -6,12 +7,17 @@ service cloud.firestore {
     match /tasks/{taskId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
+                    && request.resource != null
                     && request.resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
+                    && resource != null
+                    && request.resource != null
                     && request.resource.data.ownerId == resource.data.ownerId
                     && (resource.data.ownerId == request.auth.uid
-                        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignees', 'takenAt']));
-      allow delete: if request.auth != null && request.auth.uid == resource.data.ownerId;
+                        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignees', 'takenAt', 'completed']));
+      allow delete: if request.auth != null
+                    && resource != null
+                    && resource.data.ownerId == request.auth.uid;
     }
 
     match /{collection}/{document=**} {
@@ -19,4 +25,5 @@ service cloud.firestore {
     }
   }
 }
+
 

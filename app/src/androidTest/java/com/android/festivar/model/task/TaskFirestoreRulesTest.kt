@@ -134,6 +134,20 @@ class TaskFirestoreRulesTest {
     assertEquals(listOf(ownerUid, otherUid), assignees)
   }
 
+  /** Breaks if the Firestore rules stop letting a non-owner mark a task as completed. */
+  @Test
+  fun updateTask_byNonOwner_markingCompleted_succeeds() = runBlocking {
+    val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(taskId)
+    document.set(taskData(ownerUid)).await()
+
+    signInAsAnotherUser()
+
+    document.update("completed", true).await()
+
+    val snapshot = document.get().await()
+    assertEquals(true, snapshot.getBoolean("completed"))
+  }
+
   /** Breaks if the Firestore rules allow a non-owner to update restricted fields like title. */
   @Test
   fun updateTask_byNonOwner_updatingRestrictedFields_fails() = runBlocking {
