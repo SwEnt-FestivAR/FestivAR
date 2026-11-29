@@ -198,10 +198,10 @@ fun TaskDetailsContent(
                         onEdit = { onEdit(task.taskId) },
                         delete =
                             DeleteMenuItem(
-                                label = stringResource(R.string.task_details_delete_task),
-                                testTag = TaskDetailsScreenTestTags.DELETE_MENU_ITEM,
-                                onClick = { showDeleteConfirmation = true },
-                            )
+                                    label = stringResource(R.string.task_details_delete_task),
+                                    testTag = TaskDetailsScreenTestTags.DELETE_MENU_ITEM,
+                                    onClick = { showDeleteConfirmation = true },
+                                )
                                 .takeIf { state.canDelete },
                     )
                   }

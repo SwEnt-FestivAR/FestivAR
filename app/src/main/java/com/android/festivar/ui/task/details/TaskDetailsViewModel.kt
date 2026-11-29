@@ -125,7 +125,8 @@ data class TaskDetailsUiState(
 
   /** The "Mark done" button of a [TaskStatus.YOURS] task, for a user whose role allows it. */
   val canMarkDone: Boolean
-    get() = status == TaskStatus.YOURS && permissions.markDonePermission && !isUpdating && !isLoading
+    get() =
+        status == TaskStatus.YOURS && permissions.markDonePermission && !isUpdating && !isLoading
 
   /** Whether the edit button is shown, as decided by the role of the user. */
   val canEdit: Boolean
@@ -148,8 +149,8 @@ data class TaskDetailsUiState(
  * only once saved. Taking and giving back read the task again, since the stored assignee is the
  * user's stored profile; marking done shows the completed task directly.
  *
- * It also gives the voice note of the task ([voiceNote]): everybody can play it, and only a user who
- * may edit the task can record, send and delete it.
+ * It also gives the voice note of the task ([voiceNote]): everybody can play it, and only a user
+ * who may edit the task can record, send and delete it.
  *
  * Nothing loads until [load] is called: the screen calls it on every resume, the first one
  * included, so a load at construction would read the task twice on open.
@@ -158,8 +159,8 @@ data class TaskDetailsUiState(
  * @param currentUser the signed-in user. The caller must pass it: this class does not check that
  *   someone is signed in.
  * @param dataRepository where the task is read and saved, and its event read for the
- *   [TaskDetailsPermissions] of the current user. Taking and giving back the task go
- *   through it, so the user's [User.tasksAssigned] and the task in its event change too.
+ *   [TaskDetailsPermissions] of the current user. Taking and giving back the task go through it, so
+ *   the user's [User.tasksAssigned] and the task in its event change too.
  * @param voiceNoteServices what records, keeps and plays the voice note. Without it the section is
  *   read-only and the note cannot be played.
  */
