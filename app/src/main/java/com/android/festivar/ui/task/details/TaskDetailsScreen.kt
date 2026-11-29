@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,13 +106,14 @@ object TaskDetailsScreenTestTags {
 
 /**
  * The details of a task, where the current user can take it, give it back (after a confirmation) or
- * finish it, listen to its voice note (its owner can also record or delete it), and everyone sees
- * who took it in the read only "On this task" section. The task is loaded each time the screen
- * comes to the front, the first time included, so an edit shows on return.
+ * finish it, listen to its voice note (a user who may edit the task can also record or delete it),
+ * and everyone sees who took it in the read only "On this task" section. The task is loaded each
+ * time the screen comes to the front, the first time included, so an edit shows on return. A user
+ * who may not see the task is sent back.
  *
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
- * @param onEdit Called with the task id when its owner taps the edit button.
+ * @param onEdit Called with the task id when a user who may edit it taps the edit button.
  * @param onTaskDeleted Called after the task is deleted successfully.
  */
 @Composable
@@ -125,6 +127,8 @@ fun TaskDetailsScreen(
   val voiceNote by viewModel.voiceNote.uiState.collectAsStateWithLifecycle()
   val voiceNoteCallbacks = rememberVoiceNoteCallbacks(viewModel.voiceNote, voiceNote.micDenied)
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  val canSeeTask = state.permissions.seeTaskPermission
+  LaunchedEffect(canSeeTask) { if (!canSeeTask) onBack() }
   TaskDetailsContent(
       state = state,
       voiceNote = voiceNote,
@@ -197,7 +201,8 @@ fun TaskDetailsContent(
                                 label = stringResource(R.string.task_details_delete_task),
                                 testTag = TaskDetailsScreenTestTags.DELETE_MENU_ITEM,
                                 onClick = { showDeleteConfirmation = true },
-                            ),
+                            )
+                                .takeIf { state.canDelete },
                     )
                   }
             },
@@ -521,6 +526,16 @@ private val previewTask =
 
 private val previewOtherUser = User("u2", "Yasser", "Ameur")
 
+/** Every permission: [previewUser] owns [previewTask] with a role that may do anything on it. */
+private val previewPermissions =
+    TaskDetailsPermissions(
+        takePermission = true,
+        markDonePermission = true,
+        editPermission = true,
+        deletePermission = true,
+        manageVoiceNotePermission = true,
+    )
+
 /** The state whose derived status is [status] for [previewUser]. */
 private fun previewState(status: TaskStatus) =
     TaskDetailsUiState(
@@ -534,6 +549,7 @@ private fun previewState(status: TaskStatus) =
                   previewTask.addAssignee(previewOtherUser, previewTookItAt).complete()
             },
         isLoading = false,
+        permissions = previewPermissions,
     )
 
 @Preview(showBackground = true, heightDp = 800)

@@ -51,23 +51,31 @@ enum class TaskStatus {
  * the task. A user who is not a member of the event, e.g. one kicked out since the screen was
  * opened, may do nothing.
  *
- * @property canSeeTask whether the user may see the task. `true` until a load proves otherwise, so
- *   that the screen does not leave before the event is loaded or after a failed load.
- * @property canTake whether the role of the user lets them take a task. `false` until loaded.
- * @property canMarkDone whether the user may mark the task as done: they hold a place on it and
- *   their role allows it. `false` until loaded.
- * @property canEdit whether the user may edit the task. `false` until loaded.
- * @property canDelete whether the user may delete the task. `false` until loaded.
- * @property canManageVoiceNote whether the user may record, send and delete the voice note of the
- *   task: whoever may edit it. `false` until loaded.
+ * Each permission only says what the role allows, not whether the action can run now: the screen
+ * reads the matching property of [TaskDetailsUiState] instead (e.g. [TaskDetailsUiState.canTake]),
+ * which also checks the status of the task and that nothing is loading or saving.
+ *
+ * @property seeTaskPermission whether the role lets the user see the task. `true` until a load
+ *   proves otherwise, so that the screen does not leave before the event is loaded or after a
+ *   failed load. The screen leaves when it is `false`.
+ * @property takePermission whether the role lets the user take a task; read through
+ *   [TaskDetailsUiState.canTake]. `false` until loaded.
+ * @property markDonePermission whether the user holds a place on the task and their role lets them
+ *   mark it done; read through [TaskDetailsUiState.canMarkDone]. `false` until loaded.
+ * @property editPermission whether the role lets the user edit the task; read through
+ *   [TaskDetailsUiState.canEdit]. `false` until loaded.
+ * @property deletePermission whether the role lets the user delete the task; read through
+ *   [TaskDetailsUiState.canDelete]. `false` until loaded.
+ * @property manageVoiceNotePermission whether the user may record, send and delete the voice note
+ *   of the task: whoever may edit it; read through [canManageVoiceNote]. `false` until loaded.
  */
 data class TaskDetailsPermissions(
-    val canSeeTask: Boolean = true,
-    val canTake: Boolean = false,
-    val canMarkDone: Boolean = false,
-    val canEdit: Boolean = false,
-    val canDelete: Boolean = false,
-    val canManageVoiceNote: Boolean = false,
+    val seeTaskPermission: Boolean = true,
+    val takePermission: Boolean = false,
+    val markDonePermission: Boolean = false,
+    val editPermission: Boolean = false,
+    val deletePermission: Boolean = false,
+    val manageVoiceNotePermission: Boolean = false,
 )
 
 /**
@@ -109,7 +117,7 @@ data class TaskDetailsUiState(
 
   /** The "Take" button of an [TaskStatus.OPEN] task, for a user whose role lets them take it. */
   val canTake: Boolean
-    get() = status == TaskStatus.OPEN && permissions.canTake && !isUpdating && !isLoading
+    get() = status == TaskStatus.OPEN && permissions.takePermission && !isUpdating && !isLoading
 
   /** The "Give back" button of a [TaskStatus.YOURS] task. */
   val canGiveBack: Boolean
@@ -117,21 +125,21 @@ data class TaskDetailsUiState(
 
   /** The "Mark done" button of a [TaskStatus.YOURS] task, for a user whose role allows it. */
   val canMarkDone: Boolean
-    get() = status == TaskStatus.YOURS && permissions.canMarkDone && !isUpdating && !isLoading
+    get() = status == TaskStatus.YOURS && permissions.markDonePermission && !isUpdating && !isLoading
 
   /** Whether the edit button is shown, as decided by the role of the user. */
   val canEdit: Boolean
-    get() = permissions.canEdit
+    get() = permissions.editPermission
 
   /** Whether the delete button is shown, as decided by the role of the user. */
   val canDelete: Boolean
-    get() = permissions.canDelete
+    get() = permissions.deletePermission
 
   /**
    * Whether the actions bar is shown at all: only for an open task the user may take, or their own.
    */
   val hasActions: Boolean
-    get() = (status == TaskStatus.OPEN && permissions.canTake) || status == TaskStatus.YOURS
+    get() = (status == TaskStatus.OPEN && permissions.takePermission) || status == TaskStatus.YOURS
 }
 
 /**
@@ -192,12 +200,12 @@ class TaskDetailsViewModel(
         val task = repository.getTask(taskId)
         val event = eventsRepository.getEvent(task.eventId)
         val permissions = permissionsIn(event, task)
-        val ownerName = if (permissions.canSeeTask) ownerNameOf(task) else ""
+        val ownerName = if (permissions.seeTaskPermission) ownerNameOf(task) else ""
         // Only a load error is cleared: a save error stays until the user dismisses it, even
         // when the task reloads on resume.
         _uiState.update {
           it.copy(
-              task = task.takeIf { permissions.canSeeTask },
+              task = task.takeIf { permissions.seeTaskPermission },
               permissions = permissions,
               ownerName = ownerName,
               isLoading = false,
@@ -220,15 +228,15 @@ class TaskDetailsViewModel(
   private fun permissionsIn(event: Event, task: Task): TaskDetailsPermissions {
     val uid = currentUser.uid
     // roleOf throws for a non-member (e.g. kicked out meanwhile): they get no permission instead
-    if (uid !in event.roles) return TaskDetailsPermissions(canSeeTask = false)
-    val canEdit = event.canEditTask(uid, task)
+    if (uid !in event.roles) return TaskDetailsPermissions(seeTaskPermission = false)
+    val editPermission = event.canEditTask(uid, task)
     return TaskDetailsPermissions(
-        canSeeTask = event.canAct(uid, Permission.CAN_SEE_TASK),
-        canTake = event.canAct(uid, Permission.CAN_TAKE_TASK),
-        canMarkDone = event.canMarkTaskDone(uid, task),
-        canEdit = canEdit,
-        canDelete = event.canDeleteTask(uid, task),
-        canManageVoiceNote = canEdit,
+        seeTaskPermission = event.canAct(uid, Permission.CAN_SEE_TASK),
+        takePermission = event.canAct(uid, Permission.CAN_TAKE_TASK),
+        markDonePermission = event.canMarkTaskDone(uid, task),
+        editPermission = editPermission,
+        deletePermission = event.canDeleteTask(uid, task),
+        manageVoiceNotePermission = editPermission,
     )
   }
 
