@@ -62,7 +62,7 @@ class DataRepositoryFirebaseTest {
   private val eventsRepository = EventRepositoryFirebase(Firebase.firestore)
   private lateinit var dataRepository: DataRepository
 
-  /** A task of `e1` that is not stored yet, owned by alice and assigned to alice. */
+  /** A task of `e1` that is not stored yet, owned by alice and assigned to bob. */
   private val newTask
     get() =
         Task(
@@ -70,7 +70,7 @@ class DataRepositoryFirebaseTest {
             eventId = e1,
             title = "Clean up",
             ownerId = alice,
-            assignees = listOf(User(alice)),
+            assignees = listOf(User(bob)),
         )
 
   @Before
@@ -174,7 +174,7 @@ class DataRepositoryFirebaseTest {
     // The assignees are read back with their updated tasks: assertAssignees compares their ids.
     assertEquals(newTask, tasksRepository.getTask(t3).copy(assignees = newTask.assignees))
     assertEquals(listOf(t1, t3), taskIds(e1))
-    assertAssignees(t3, listOf(alice))
+    assertAssignees(t3, listOf(bob))
     assertUser(alice, listOf(e1), listOf(t1, t3))
     assertUser(bob, listOf(e1), listOf(t1, t3))
   }

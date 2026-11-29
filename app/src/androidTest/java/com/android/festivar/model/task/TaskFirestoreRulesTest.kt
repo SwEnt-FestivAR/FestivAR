@@ -207,7 +207,7 @@ class TaskFirestoreRulesTest {
 
   /** Breaks if deleting a non-existent task fails with a permission error. */
   @Test
-  fun deleteTask_nonExistentTask_succeeds() = runBlocking {
+  fun deleteTask_nonExistentTask_succeeds(): Unit = runBlocking {
     val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(taskId)
     document.delete().await()
   }

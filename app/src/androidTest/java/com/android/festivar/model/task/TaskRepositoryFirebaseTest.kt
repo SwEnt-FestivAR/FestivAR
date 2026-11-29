@@ -265,7 +265,7 @@ class TaskRepositoryFirebaseTest {
 
   @Test
   fun documentToTask_failsWhenTheOwnerIsMissing() = runBlocking {
-    val snapshot = mockk<DocumentSnapshot>()
+    val snapshot = mockk<DocumentSnapshot>(relaxed = true)
     every { snapshot.exists() } returns true
     every { snapshot.id } returns "task-1"
     every { snapshot.getString("eventId") } returns "event-2"
