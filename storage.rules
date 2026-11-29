@@ -25,8 +25,9 @@ service firebase.storage {
             || (taskData.ownerId == request.auth.uid
                 && role in ['TEAM_LEAD', 'STAFF_MANAGER', 'ADMIN', 'OWNER']);
       }
+      // A task that does not exist cannot be read by task(), so it is refused too.
       function mayManageVoiceNote() {
-        return request.auth != null && taskExists() && canEditTask();
+        return request.auth != null && canEditTask();
       }
 
       // The task and the roles come from Firestore documents, so this is only as strong as the

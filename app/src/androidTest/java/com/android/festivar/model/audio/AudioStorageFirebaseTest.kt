@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.audio
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,12 +61,38 @@ class AudioStorageFirebaseTest {
     assertNotEquals(id1, id2)
   }
 
-  /** Stores a task owned by the signed-in user, which is what the Storage rules look up. */
-  private suspend fun createOwnedTask(): String {
+  /**
+   * Stores a task owned by the signed-in user and its event, where they have [role]: the Storage
+   * rules look up the task, then the role of the user in its event. With the default OWNER role,
+   * the owner may edit the task, so manage its voice note.
+   */
+  private suspend fun createOwnedTask(role: String = "OWNER"): String {
     val taskId = "testTask_${System.nanoTime()}"
     val ownerId = Firebase.auth.currentUser!!.uid
-    Firebase.firestore.collection("tasks").document(taskId).set(mapOf("ownerId" to ownerId)).await()
+    Firebase.firestore
+        .collection("events")
+        .document(eventIdOf(taskId))
+        .set(mapOf("roles" to mapOf(ownerId to role)))
+        .await()
+    Firebase.firestore
+        .collection("tasks")
+        .document(taskId)
+        .set(mapOf("ownerId" to ownerId, "eventId" to eventIdOf(taskId)))
+        .await()
     return taskId
+  }
+
+  /** The event of the task [taskId], one per task so the tests stay apart. */
+  private fun eventIdOf(taskId: String) = "testEvent_$taskId"
+
+  /** Gives the signed-in user [role] in the event of the task [taskId]. */
+  private suspend fun giveRoleInTheEventOf(taskId: String, role: String) {
+    val uid = Firebase.auth.currentUser!!.uid
+    Firebase.firestore
+        .collection("events")
+        .document(eventIdOf(taskId))
+        .update("roles.$uid", role)
+        .await()
   }
 
   /** Signs in as a different user, keeping the emulator users apart. */
@@ -129,6 +156,33 @@ class AudioStorageFirebaseTest {
   fun aUserWhoDoesNotOwnTheTaskCannotUploadItsVoiceNote() = runBlocking {
     val taskId = createOwnedTask()
     signInAsAnotherUser()
+
+    val exception =
+        assertThrows(IOException::class.java) { runBlocking { repository.upload(audio, taskId) } }
+    assertEquals(
+        StorageException.ERROR_NOT_AUTHORIZED,
+        (exception.cause as StorageException).errorCode,
+    )
+  }
+
+  /**
+   * Breaks if the Storage rules stop letting a team lead, whose role may edit every task, upload
+   * and delete the voice note of a task they do not own.
+   */
+  @Test
+  fun aTeamLeadWhoDoesNotOwnTheTaskCanUploadAndDeleteItsVoiceNote() = runBlocking {
+    val taskId = createOwnedTask()
+    signInAsAnotherUser()
+    giveRoleInTheEventOf(taskId, "TEAM_LEAD")
+
+    val downloadUrl = repository.upload(audio, taskId)
+    referenceOf(downloadUrl).delete().await()
+  }
+
+  /** Breaks if owning the task is enough to upload its voice note, whatever the owner's role. */
+  @Test
+  fun aTaskOwnerWhoseRoleCannotEditCannotUploadItsVoiceNote() = runBlocking {
+    val taskId = createOwnedTask(role = "STAFF")
 
     val exception =
         assertThrows(IOException::class.java) { runBlocking { repository.upload(audio, taskId) } }
