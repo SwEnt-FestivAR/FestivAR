@@ -4,6 +4,7 @@ package com.android.festivar.ui.chat
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +20,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,6 +67,8 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.theme.AppTheme
+import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
+import com.bumptech.glide.integration.compose.GlideImage
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -84,11 +92,11 @@ object ChatScreenTestTags {
 /**
  * Screen displaying the conversation for a chat, driven by [ChatViewModel].
  *
- * @param viewModel The [ChatViewModel] managing chat loading and sending messages.
- * @param modifier The [Modifier] to apply to the screen layout.
- * @param onBack Callback invoked when the user taps the back button.
- * @param chatTitle The title displayed in the top bar (defaults to "General").
- * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
+ * @property viewModel The [ChatViewModel] managing chat loading and sending messages.
+ * @property modifier The [Modifier] to apply to the screen layout.
+ * @property onBack Callback invoked when the user taps the back button.
+ * @property chatTitle The title displayed in the top bar (defaults to "General").
+ * @property launchPhotoPicker Optional lambda for launching photo picker in tests.
  */
 @Composable
 fun ChatScreen(
@@ -145,10 +153,12 @@ fun ChatContent(
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
-  var pendingText by remember { mutableStateOf("") }
+  var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
   val photoPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { onSendImageMessage(it, pendingText) }
+        if (uri != null) {
+          selectedImageUri = uri
+        }
       }
   val launchPicker = launchPhotoPicker ?: { mimeType -> photoPicker.launch(mimeType) }
 
@@ -185,11 +195,17 @@ fun ChatContent(
       bottomBar = {
         ChatInputBar(
             canSend = state.canSend,
-            onSendMessage = onSendMessage,
-            onAttachImageClick = { text ->
-              pendingText = text
-              launchPicker("image/*")
+            selectedImageUri = selectedImageUri,
+            onSendMessage = { text ->
+              if (selectedImageUri != null) {
+                onSendImageMessage(selectedImageUri!!, text)
+                selectedImageUri = null
+              } else {
+                onSendMessage(text)
+              }
             },
+            onAttachImageClick = { launchPicker("image/*") },
+            onRemoveSelectedImage = { selectedImageUri = null },
         )
       },
   ) { innerPadding ->
@@ -308,77 +324,112 @@ fun ChatContent(
 }
 
 /**
- * Bottom bar component for entering and sending text messages or attaching images.
+ * Bottom bar component for entering and sending text messages or attaching/previewing images.
  *
  * @param canSend Whether sending messages is enabled in current state.
- * @param onSendMessage Callback invoked when sending text.
- * @param onAttachImageClick Callback invoked with typed text when tapping the attach image button.
+ * @param selectedImageUri Currently selected pending image URI, if any.
+ * @param onSendMessage Callback invoked when sending text or image with caption.
+ * @param onAttachImageClick Callback invoked when tapping the attach image button.
+ * @param onRemoveSelectedImage Callback invoked when removing the selected image preview.
  */
 @Composable
+@OptIn(ExperimentalGlideComposeApi::class)
 private fun ChatInputBar(
     canSend: Boolean,
+    selectedImageUri: Uri?,
     onSendMessage: (String) -> Unit,
-    onAttachImageClick: (String) -> Unit,
+    onAttachImageClick: () -> Unit,
+    onRemoveSelectedImage: () -> Unit,
 ) {
   var textInput by remember { mutableStateOf("") }
-  val sendEnabled = canSend && textInput.isNotBlank()
+  val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
 
-  Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
+  Column(
+      modifier = Modifier.fillMaxWidth(),
   ) {
-    IconButton(
-        onClick = {
-          if (canSend) {
-            onAttachImageClick(textInput)
-            textInput = ""
-          }
-        },
-        enabled = canSend,
-        modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
+    if (selectedImageUri != null) {
+      Box(
+          modifier =
+              Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                  .size(80.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+      ) {
+        GlideImage(
+            model = selectedImageUri,
+            contentDescription = "Selected image preview",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        IconButton(
+            onClick = onRemoveSelectedImage,
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(24.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+        ) {
+          Icon(
+              imageVector = Icons.Default.Close,
+              contentDescription = stringResource(R.string.action_close),
+              tint = Color.White,
+              modifier = Modifier.size(14.dp),
+          )
+        }
+      }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-          imageVector = Icons.Default.Image,
-          contentDescription = stringResource(R.string.chat_attach_image),
-          tint =
-              if (canSend) {
-                MaterialTheme.colorScheme.primary
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-              },
+      IconButton(
+          onClick = onAttachImageClick,
+          enabled = canSend,
+          modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
+      ) {
+        Icon(
+            imageVector = Icons.Default.Image,
+            contentDescription = stringResource(R.string.chat_attach_image),
+            tint =
+                if (canSend) {
+                  MaterialTheme.colorScheme.primary
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                },
+        )
+      }
+      Spacer(Modifier.width(8.dp))
+      OutlinedTextField(
+          value = textInput,
+          onValueChange = { textInput = it },
+          placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
+          singleLine = true,
+          modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
+          shape = RoundedCornerShape(24.dp),
+          colors =
+              OutlinedTextFieldDefaults.colors(
+                  unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                  focusedBorderColor = MaterialTheme.colorScheme.primary,
+              ),
+          trailingIcon = {
+            IconButton(
+                onClick = {
+                  if (sendEnabled) {
+                    onSendMessage(textInput)
+                    textInput = ""
+                  }
+                },
+                enabled = sendEnabled,
+                modifier = Modifier.testTag(ChatScreenTestTags.SEND_BUTTON),
+            ) {
+              Icon(
+                  imageVector = Icons.AutoMirrored.Filled.Send,
+                  contentDescription = stringResource(R.string.chat_send),
+              )
+            }
+          },
       )
     }
-    Spacer(Modifier.width(8.dp))
-    OutlinedTextField(
-        value = textInput,
-        onValueChange = { textInput = it },
-        placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
-        singleLine = true,
-        modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
-        shape = RoundedCornerShape(24.dp),
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-            ),
-        trailingIcon = {
-          IconButton(
-              onClick = {
-                if (sendEnabled) {
-                  onSendMessage(textInput)
-                  textInput = ""
-                }
-              },
-              enabled = sendEnabled,
-              modifier = Modifier.testTag(ChatScreenTestTags.SEND_BUTTON),
-          ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.Send,
-                contentDescription = stringResource(R.string.chat_send),
-            )
-          }
-        },
-    )
   }
 }
 
