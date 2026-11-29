@@ -140,7 +140,7 @@ internal class VoiceNoteRecording(
                 services.now(),
                 waveform = held.audio.waveform,
             )
-        val updated = task.attachVoiceNote(note, host.state.value.currentUserId)
+        val updated = task.attachVoiceNote(note)
         host.saveTask(updated)
         drop()
         host.finishSaving(updated)

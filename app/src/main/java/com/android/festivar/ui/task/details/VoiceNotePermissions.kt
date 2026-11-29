@@ -1,14 +1,15 @@
 // Co-authored-by: Copilot App
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
-/** Whether the current user owns the task and can manage its voice note. */
+/** Whether the current user may edit the task shown, and so manage its voice note. */
 internal val TaskDetailsUiState.canManageVoiceNote: Boolean
-  get() = task?.canManageVoiceNote(currentUserId) == true
+  get() = task != null && permissions.canManageVoiceNote
 
-/** Whether the owner can add a voice note while the screen is idle. */
+/** Whether the user can add a voice note while the screen is idle. */
 internal val TaskDetailsUiState.canAddVoiceNote: Boolean
   get() = canManageVoiceNote && task?.voiceNote == null && !isUpdating && !isLoading
 
-/** Whether the owner can delete a voice note while the screen is idle. */
+/** Whether the user can delete a voice note while the screen is idle. */
 internal val TaskDetailsUiState.canDeleteVoiceNote: Boolean
   get() = canManageVoiceNote && task?.voiceNote != null && !isUpdating && !isLoading

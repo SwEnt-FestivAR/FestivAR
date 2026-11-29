@@ -96,24 +96,13 @@ data class Task(
   }
 
   /**
-   * Whether the user [userId] may attach or remove the voice note: only the owner can. Lets the
-   * screen hide the buttons; [attachVoiceNote] and [removeVoiceNote] enforce it anyway.
-   *
-   * @param userId The [User.uid] of the user asking.
-   */
-  fun canManageVoiceNote(userId: String): Boolean = ownerId == userId
-
-  /**
    * Attaches the voice note by returning a version of `this` holding [note]. A [Task] has only one
-   * voice note: to change it, call [removeVoiceNote] first.
+   * voice note: to change it, call [removeVoiceNote] first. Who may attach it is decided by the
+   * role of the user in the event, as for editing the [Task]: the caller must check it.
    *
-   * @param userId The [User.uid] of the user attaching the note.
-   * @throws SecurityException If [userId] is not the owner.
    * @throws IllegalStateException If the [Task] already has a voice note.
    */
-  fun attachVoiceNote(note: VoiceNote, userId: String): Task {
-    if (!canManageVoiceNote(userId))
-        throw SecurityException("Only the owner can attach a voice note.")
+  fun attachVoiceNote(note: VoiceNote): Task {
     check(voiceNote == null) { "The task already has a voice note." }
     return copy(voiceNote = note)
   }
@@ -121,15 +110,12 @@ data class Task(
   /**
    * Removes the voice note by returning a version of `this` without one. Only the reference is
    * removed, not the audio file: the caller must also call `AudioRepository.delete` with the note's
-   * `audioUrl`.
+   * `audioUrl`. Who may remove it is decided by the role of the user in the event, as for editing
+   * the [Task]: the caller must check it.
    *
-   * @param userId The [User.uid] of the user removing the note.
-   * @throws SecurityException If [userId] is not the owner.
    * @throws IllegalStateException If the [Task] has no voice note.
    */
-  fun removeVoiceNote(userId: String): Task {
-    if (!canManageVoiceNote(userId))
-        throw SecurityException("Only the owner can remove a voice note.")
+  fun removeVoiceNote(): Task {
     check(voiceNote != null) { "The task has no voice note." }
     return copy(voiceNote = null)
   }
