@@ -177,4 +177,36 @@ class ArEntryContentTest {
     node(ArEntryTestTags.PERMISSION_TITLE)
         .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
   }
+
+  /**
+   * Breaks if the ready state, which the route replaces with the AR view, shows a message or a
+   * button of another state for the frame before it is replaced.
+   */
+  @Test
+  fun readyShowsNoMessageAndNoButton() {
+    setContent(ArEntryUiState.Ready)
+
+    node(ArEntryTestTags.BACK).assertIsDisplayed()
+    node(ArEntryTestTags.CHECKING).assertDoesNotExist()
+    node(ArEntryTestTags.PERMISSION_TITLE).assertDoesNotExist()
+    node(ArEntryTestTags.INSTALL_TITLE).assertDoesNotExist()
+    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertDoesNotExist()
+    node(ArEntryTestTags.OPEN_MAP).assertDoesNotExist()
+  }
+
+  /** Breaks if the preview of the camera request no longer builds. */
+  @Test
+  fun thePreviewOfTheCameraRequestRenders() {
+    composeTestRule.setContent { ArEntryCameraPreview() }
+
+    node(ArEntryTestTags.ALLOW_CAMERA).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of a phone without AR no longer builds. */
+  @Test
+  fun thePreviewOfAPhoneWithoutArRenders() {
+    composeTestRule.setContent { ArEntryUnavailablePreview() }
+
+    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertIsDisplayed()
+  }
 }
