@@ -30,12 +30,15 @@ class ArEntryContentTest {
       AppTheme {
         ArEntryContent(
             state = state,
-            onAllowCamera = { calls += "allow" },
-            onInstall = { calls += "install" },
-            onNotNow = { calls += "notNow" },
-            onOpenMap = if (withMap) ({ calls += "map" }) else null,
-            onTryAgain = { calls += "tryAgain" },
-            onBack = { calls += "back" },
+            actions =
+                ArEntryActions(
+                    onAllowCamera = { calls += "allow" },
+                    onInstall = { calls += "install" },
+                    onNotNow = { calls += "notNow" },
+                    onOpenMap = if (withMap) ({ calls += "map" }) else null,
+                    onTryAgain = { calls += "tryAgain" },
+                    onBack = { calls += "back" },
+                ),
         )
       }
     }
@@ -192,6 +195,22 @@ class ArEntryContentTest {
     node(ArEntryTestTags.INSTALL_TITLE).assertDoesNotExist()
     node(ArEntryTestTags.UNAVAILABLE_TITLE).assertDoesNotExist()
     node(ArEntryTestTags.OPEN_MAP).assertDoesNotExist()
+  }
+
+  /** Breaks if the preview of the loader no longer builds. */
+  @Test
+  fun thePreviewOfTheLoaderRenders() {
+    composeTestRule.setContent { ArEntryCheckingPreview() }
+
+    node(ArEntryTestTags.CHECKING).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of the install of the AR services no longer builds. */
+  @Test
+  fun thePreviewOfTheInstallRenders() {
+    composeTestRule.setContent { ArEntryInstallPreview() }
+
+    node(ArEntryTestTags.INSTALL).assertIsDisplayed()
   }
 
   /** Breaks if the preview of the camera request no longer builds. */
