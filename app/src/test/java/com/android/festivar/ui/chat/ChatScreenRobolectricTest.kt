@@ -20,6 +20,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
+import io.mockk.verify
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -164,6 +165,24 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
 
     assertEquals("Chaque table à sa place !!!", sentMessage)
+  }
+
+  /** Breaks if clicking the attach image button does not trigger the photo picker. */
+  @Test
+  fun attachImageButtonTriggersPhotoPicker() {
+    val launchPhotoPicker = mockk<(String) -> Unit>(relaxed = true)
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            launchPhotoPicker = launchPhotoPicker,
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    verify(exactly = 1) { launchPhotoPicker("image/*") }
   }
 
   /** Breaks if an error message and retry button are not shown when state has an error. */
