@@ -84,11 +84,11 @@ object TaskOverviewScreenTestTags {
 /**
  * The task overview of one event, where a member picks an open task or, when their role allows it,
  * adds one. The list reloads every time the screen comes back to the front, so a task created on
- * the next screen shows up on return. A user who may not see the tasks, e.g. a visitor or a user kicked out of the event,
- * is sent back with [onBack] as soon as a load proves it.
+ * the next screen shows up on return. A user who may not see the tasks, e.g. a visitor or a user
+ * kicked out of the event, is sent back with [onBack] as soon as a load proves it.
  *
- * @param viewModel holds the event's tasks and the user's permissions in it; the nav graph builds it
- *   with the event and the user.
+ * @param viewModel holds the event's tasks and the user's permissions in it; the nav graph builds
+ *   it with the event and the user.
  * @param onBack Called when the back arrow is tapped, and when the user may not see the tasks.
  * @param onAddTask Called when the Add task button is tapped. The button is shown only to a user
  *   whose role may create tasks.

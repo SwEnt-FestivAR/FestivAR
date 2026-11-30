@@ -176,7 +176,9 @@ class TaskOverviewViewModel(
             if (permissions.canSeeTasks) {
               dataRepository.tasksRepository
                   .getAllTasks(eventId)
-                  .sortedWith(compareBy(nullsLast()) { it: Task -> it.startTime }.thenBy { it.title })
+                  .sortedWith(
+                      compareBy(nullsLast()) { it: Task -> it.startTime }.thenBy { it.title }
+                  )
             } else {
               emptyList()
             }
