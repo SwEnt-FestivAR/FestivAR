@@ -259,6 +259,36 @@ class LocationSearchTest {
     assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
   }
 
+  /** Breaks if a space added after a failed search does not let the user retry. */
+  @Test
+  fun trailingSpaceAfterAnError_searchesAgain() = runTest {
+    val repository = FakeLocationRepository { throw IOException("offline") }
+    val search = search(repository)
+    search.onQueryChange("vidy")
+    advanceUntilIdle()
+    assertEquals(LocationSearchState.Error, search.state.value)
+    repository.answer = { listOf(vidy) }
+    search.onQueryChange("vidy ")
+    advanceUntilIdle()
+    assertEquals(listOf("vidy", "vidy "), repository.queries)
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
+  }
+
+  /** Breaks if every space added during the pause of a retry restarts the wait. */
+  @Test
+  fun trailingSpacesDuringARetry_doNotRestartTheWait() = runTest {
+    val repository = FakeLocationRepository { throw IOException("offline") }
+    val search = search(repository)
+    search.onQueryChange("vidy")
+    advanceUntilIdle()
+    repository.answer = { listOf(vidy) }
+    search.onQueryChange("vidy ")
+    advanceTimeBy(200.milliseconds)
+    search.onQueryChange("vidy  ")
+    advanceTimeBy(101.milliseconds)
+    assertEquals(listOf("vidy", "vidy "), repository.queries)
+  }
+
   /** Breaks if a space added during the pause restarts the wait before the search. */
   @Test
   fun trailingSpaceDuringThePause_doesNotRestartTheWait() = runTest {
