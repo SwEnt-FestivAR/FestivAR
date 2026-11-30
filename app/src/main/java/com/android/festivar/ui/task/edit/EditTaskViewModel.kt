@@ -151,8 +151,9 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  *   seen.
  * @param dataRepository Gives the tasks repository the task is read from and saved to, and the
  *   events repository the roles are read from.
- * @param saveTimeoutMs How long a save may last before it is reported as failed. A failed save is
- *   followed by a read under the same timeout.
+ * @param saveTimeoutMs How long each step of a save may last before it is reported as failed: the
+ *   read of the event that checks the role first, then the write, and after a failed write the read
+ *   of the task that checks whether it was stored.
  * @param zone The time zone the form shows the times in. The device's one by default.
  */
 class EditTaskViewModel
@@ -196,7 +197,7 @@ private constructor(
     loadJob = viewModelScope.launch {
       try {
         val task = repository.getTask(taskId)
-        val event = eventsRepository.getEvent(task.eventId)
+            val event = eventsRepository.getEvent(task.eventId)
         _uiState.update {
           if (event.allowsEditing(task)) {
             it.copy(task = task, form = task.toForm(zone), isLoading = false, errorMsg = null)
@@ -294,7 +295,7 @@ private constructor(
    *
    * @param task The task about to be saved.
    * @return `true` or `false` as [allowsEditing] decides, or `null` if the event could not be read
-   *   within the save timeout.
+   *   (a failure, or no answer within the save timeout).
    */
   private suspend fun canStillEdit(task: Task): Boolean? {
     return try {
