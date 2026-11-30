@@ -73,7 +73,9 @@ import com.google.ar.core.ArCoreApk
 
 /**
  * An answer to a permission request that comes back faster than this, in milliseconds, came from
- * the system and not from a person: no dialog was shown.
+ * the system and not from a person: no dialog was shown. A second is a margin and not a measure:
+ * the system answers by itself without waiting for anyone, and a dialog has to open and be read.
+ * Only a dialog dismissed faster than this is misread, as a refusal for good.
  */
 private const val NO_DIALOG_ANSWER_MS = 1000L
 
@@ -129,11 +131,12 @@ fun ArEntryRoute(
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   // Android never says "refused for good": the view model works it out from two facts that only
   // exist when the camera request leaves, kept here until its answer comes back.
-  // rationaleBefore: whether the system recommended a rationale at that moment, which it does
-  // after a first refusal. askedAtMs: when the request left, since an answer in under a second
-  // means that no dialog was shown. Both are set by "Allow camera" and read once, in the
-  // callback of the request below. They are saved because the system dialog is another
-  // activity: this one can be rebuilt while it shows.
+  // rationaleBefore: what shouldShowRequestPermissionRationale said at that moment. A rationale
+  // is the explanation of why the app wants the camera, and the system recommends showing one
+  // only between a first refusal and the refusal for good. askedAtMs: when the request left,
+  // since an answer in under a second means that no dialog was shown. Both are set by "Allow
+  // camera" and read once, in the callback of the request below. They are saved because the
+  // system dialog is another activity: this one can be rebuilt while it shows.
   var rationaleBefore by rememberSaveable { mutableStateOf(false) }
   var askedAtMs by rememberSaveable { mutableLongStateOf(0L) }
   val request =
@@ -148,7 +151,7 @@ fun ArEntryRoute(
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
     viewModel.onCameraChecked(context.hasCamera())
     // Back from the Play Store: the AR services may be there now.
-    if (viewModel.uiState.value == ArEntryUiState.NeedsInstall) viewModel.retry()
+    if (viewModel.uiState.value is ArEntryUiState.NeedsInstall) viewModel.retry()
   }
   if (state is ArEntryUiState.Ready) {
     // What the caller shows once AR can start: the AR screen itself.
@@ -169,11 +172,12 @@ fun ArEntryRoute(
                 },
                 onInstall = {
                   onInstall()
-                  // retry() runs the availability check again. The install is not awaited here,
-                  // and the Play Store does not always open, for instance when the services
-                  // turn out to be there: without this check the screen would then stay on
-                  // "Install or update" for good. The check also runs when the screen comes
-                  // back from the Play Store, in ON_RESUME above.
+                  // retry() runs the availability check again. onInstall returns as soon as the
+                  // Play Store is asked for, so this check runs before the user is back. It is
+                  // there because the Play Store does not always open, for instance when the
+                  // services turn out to be there: without this check the screen would then
+                  // stay on "Install or update" for good. The check also runs when the screen
+                  // comes back from the Play Store, in ON_RESUME above.
                   viewModel.retry()
                 },
                 onNotNow = onNotNow,
@@ -277,13 +281,13 @@ fun ArEntryContent(
       },
       bottomBar = {
         when (state) {
+          is ArEntryUiState.NeedsInstall -> ArNeedsInstallBottomBar(onInstall = actions.onInstall)
           is ArEntryUiState.NeedsCamera ->
               ArNeedsCameraBottomBar(
                   refusedForGood = state.refusedForGood,
                   onAllowCamera = actions.onAllowCamera,
                   onNotNow = actions.onNotNow,
               )
-          ArEntryUiState.NeedsInstall -> ArNeedsInstallBottomBar(onInstall = actions.onInstall)
           is ArEntryUiState.Unavailable ->
               ArUnavailableBottomBar(
                   canRetry = state.canRetry,
@@ -296,13 +300,13 @@ fun ArEntryContent(
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
       when (state) {
-        ArEntryUiState.Checking -> {
+        is ArEntryUiState.Checking -> {
           val label = stringResource(R.string.ar_checking)
           CircularProgressIndicator(
               Modifier.testTag(ArEntryTestTags.CHECKING).semantics { contentDescription = label }
           )
         }
-        ArEntryUiState.NeedsInstall ->
+        is ArEntryUiState.NeedsInstall ->
             ArEntryMessage(
                 icon = Icons.Outlined.GetApp,
                 title = stringResource(R.string.ar_install_title),
@@ -343,6 +347,19 @@ fun ArEntryContent(
   }
 }
 
+/** The button of a phone that lacks Google Play Services for AR: "Install or update". */
+@Composable
+private fun ArNeedsInstallBottomBar(onInstall: () -> Unit) {
+  FixedBottomBar {
+    ArEntryButton(
+        text = stringResource(R.string.ar_install_action),
+        tag = ArEntryTestTags.INSTALL,
+        onClick = onInstall,
+        colors = ButtonDefaults.buttonColors(),
+    )
+  }
+}
+
 /**
  * The buttons of the camera request: "Allow camera", which reads "Open settings" once the camera
  * was [refusedForGood], and "Not now".
@@ -369,19 +386,6 @@ private fun ArNeedsCameraBottomBar(
     ) {
       Text(stringResource(R.string.ar_not_now), color = MaterialTheme.colorScheme.onSurface)
     }
-  }
-}
-
-/** The button of a phone that lacks Google Play Services for AR: "Install or update". */
-@Composable
-private fun ArNeedsInstallBottomBar(onInstall: () -> Unit) {
-  FixedBottomBar {
-    ArEntryButton(
-        text = stringResource(R.string.ar_install_action),
-        tag = ArEntryTestTags.INSTALL,
-        onClick = onInstall,
-        colors = ButtonDefaults.buttonColors(),
-    )
   }
 }
 
@@ -496,9 +500,34 @@ internal fun ArEntryCameraPreview() {
   AppTheme { ArEntryContent(ArEntryUiState.NeedsCamera(refusedForGood = false), ArEntryActions()) }
 }
 
-/** The message of a phone without AR, as the Figma frame "AR, not available". */
+/** A phone without AR and no map to offer: the message alone, with no button. */
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-internal fun ArEntryUnavailablePreview() {
+internal fun ArEntryUnavailableCannotRetryPreview() {
   AppTheme { ArEntryContent(ArEntryUiState.Unavailable(canRetry = false), ArEntryActions()) }
+}
+
+/** A check that could not tell and no map to offer: "Try again" alone. */
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+internal fun ArEntryUnavailableCanRetryPreview() {
+  AppTheme { ArEntryContent(ArEntryUiState.Unavailable(canRetry = true), ArEntryActions()) }
+}
+
+/** A phone without AR with the map offered, as the Figma frame "AR, not available". */
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+internal fun ArEntryUnavailableCanOpenMapPreview() {
+  AppTheme {
+    ArEntryContent(ArEntryUiState.Unavailable(canRetry = false), ArEntryActions(onOpenMap = {}))
+  }
+}
+
+/** A check that could not tell with the map offered, as the Figma frame "AR, could not check". */
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+internal fun ArEntryUnavailableCanOpenMapAndRetryPreview() {
+  AppTheme {
+    ArEntryContent(ArEntryUiState.Unavailable(canRetry = true), ArEntryActions(onOpenMap = {}))
+  }
 }

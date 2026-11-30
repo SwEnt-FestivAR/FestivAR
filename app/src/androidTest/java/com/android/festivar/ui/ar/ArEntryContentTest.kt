@@ -221,11 +221,43 @@ class ArEntryContentTest {
     node(ArEntryTestTags.ALLOW_CAMERA).assertIsDisplayed()
   }
 
-  /** Breaks if the preview of a phone without AR no longer builds. */
+  /** Breaks if the preview of a phone without AR and without a map gains a button. */
   @Test
-  fun thePreviewOfAPhoneWithoutArRenders() {
-    composeTestRule.setContent { ArEntryUnavailablePreview() }
+  fun thePreviewOfAPhoneWithoutArShowsNoButton() {
+    composeTestRule.setContent { ArEntryUnavailableCannotRetryPreview() }
 
-    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertIsDisplayed()
+    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertTextEquals(text(R.string.ar_unavailable_title))
+    node(ArEntryTestTags.TRY_AGAIN).assertDoesNotExist()
+    node(ArEntryTestTags.OPEN_MAP).assertDoesNotExist()
+  }
+
+  /** Breaks if the preview of a check that could not tell loses "Try again" or gains the map. */
+  @Test
+  fun thePreviewOfACheckThatCouldNotTellShowsTryAgainAlone() {
+    composeTestRule.setContent { ArEntryUnavailableCanRetryPreview() }
+
+    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertTextEquals(text(R.string.ar_unknown_title))
+    node(ArEntryTestTags.TRY_AGAIN).assertIsDisplayed()
+    node(ArEntryTestTags.OPEN_MAP).assertDoesNotExist()
+  }
+
+  /** Breaks if the preview of a phone without AR and with a map loses "Open the map". */
+  @Test
+  fun thePreviewOfAPhoneWithoutArAndAMapShowsTheMapAlone() {
+    composeTestRule.setContent { ArEntryUnavailableCanOpenMapPreview() }
+
+    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertTextEquals(text(R.string.ar_unavailable_title))
+    node(ArEntryTestTags.OPEN_MAP).assertIsDisplayed()
+    node(ArEntryTestTags.TRY_AGAIN).assertDoesNotExist()
+  }
+
+  /** Breaks if the preview of a check that could not tell, with a map, loses one of its buttons. */
+  @Test
+  fun thePreviewOfACheckThatCouldNotTellAndAMapShowsBothButtons() {
+    composeTestRule.setContent { ArEntryUnavailableCanOpenMapAndRetryPreview() }
+
+    node(ArEntryTestTags.UNAVAILABLE_TITLE).assertTextEquals(text(R.string.ar_unknown_title))
+    node(ArEntryTestTags.TRY_AGAIN).assertIsDisplayed()
+    node(ArEntryTestTags.OPEN_MAP).assertIsDisplayed()
   }
 }
