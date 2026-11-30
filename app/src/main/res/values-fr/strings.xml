@@ -56,6 +56,23 @@
     <string name="priority_urgent">Urgente</string>
     <string name="create_task_discard_title">Abandonner cette tâche ?</string>
     <string name="create_task_error_save_failed">Impossible de créer la tâche.</string>
+    <!-- Chat create/edit form -->
+    <string name="create_chat_title">Créer un chat</string>
+    <string name="chat_form_back">Retour</string>
+    <string name="create_chat_button">Créer le chat</string>
+    <string name="create_chat_description">Créez un chat pour votre équipe, comme Bar ou Scène.</string>
+    <string name="create_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
+    <string name="chat_form_name_label">Nom du chat</string>
+    <string name="chat_form_members">Membres</string>
+    <string name="chat_form_loading_members">Chargement des membres de l’événement</string>
+    <string name="chat_form_members_unavailable">Membres indisponibles</string>
+    <string name="chat_form_choose_members">Choisir les membres</string>
+    <string name="chat_form_done">Terminé</string>
+    <plurals name="chat_form_members_selected">
+        <item quantity="one">%d membre sélectionné</item>
+        <item quantity="many">%d membres sélectionnés</item>
+        <item quantity="other">%d membres sélectionnés</item>
+    </plurals>
     <string name="create_chat_error_load_failed">Impossible de charger les membres de l’événement.</string>
     <string name="create_chat_error_save_failed">Impossible de créer le chat.</string>
     <!-- Join event screen -->
