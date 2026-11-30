@@ -141,7 +141,9 @@ class EditTaskViewModelTest {
           ownerId = "organizer",
           title = "Summer festival",
           members =
-              listOf("organizer", "owner-1", "lead-2", "staff-1", "visitor-1").map { User(uid = it) },
+              listOf("organizer", "owner-1", "lead-2", "staff-1", "visitor-1").map {
+                User(uid = it)
+              },
           roles =
               mapOf(
                   "organizer" to Role.OWNER,
@@ -168,6 +170,7 @@ class EditTaskViewModelTest {
   private fun setRole(userId: String, role: Role) = runBlocking {
     events.local.editEvent(event.eventId, event.copy(roles = event.roles + (userId to role)))
   }
+
   private val viewModel = EditTaskViewModel("task-1", { "owner-1" }, dataRepository, zone = zone)
 
   private fun stored(): Task = runBlocking { local.getTask("task-1") }
