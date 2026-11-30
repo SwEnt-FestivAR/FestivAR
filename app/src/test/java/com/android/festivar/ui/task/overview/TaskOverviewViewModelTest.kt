@@ -882,7 +882,8 @@ class TaskOverviewViewModelTest {
             eventsRepository = failingEvents,
         )
 
-    val state = TaskOverviewViewModel(EVENT, me.uid, data, clock).also { it.refresh() }.uiState.value
+    val state =
+        TaskOverviewViewModel(EVENT, me.uid, data, clock).also { it.refresh() }.uiState.value
 
     assertEquals(TaskOverviewPermissions(), state.permissions)
     assertEquals("Network down", state.errorMsg)

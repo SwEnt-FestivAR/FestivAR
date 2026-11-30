@@ -223,8 +223,8 @@ class TaskOverviewScreenTest {
   }
 
   /**
-   * Breaks if a staff member, who may see but not create tasks, gets the Add task button or is
-   * sent back.
+   * Breaks if a staff member, who may see but not create tasks, gets the Add task button or is sent
+   * back.
    */
   @Test
   fun aStaffMemberSeesTheTasksWithoutTheAddTaskButton() {
