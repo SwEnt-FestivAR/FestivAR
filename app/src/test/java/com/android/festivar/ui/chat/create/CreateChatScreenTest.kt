@@ -2,6 +2,7 @@
 package com.android.festivar.ui.chat.create
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -86,5 +87,16 @@ class CreateChatScreenTest {
     composeTestRule.waitForIdle()
 
     assertTrue(created)
+  }
+
+  /** Breaks if the preview of the create chat screen fails to render or show its contents. */
+  @Test
+  fun createChatScreenPreview_rendersWithoutCrashingAndShowsContent() {
+    composeTestRule.setContent { CreateChatScreenPreview() }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Fête de l'Asso 2026").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).assertIsDisplayed().assertIsEnabled()
   }
 }
