@@ -42,7 +42,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,8 +103,6 @@ object ArEntryTestTags {
  * checked again each time the screen comes back, for instance from the settings, and so is AR
  * itself after the install of Google Play Services for AR.
  *
- * @param onReady called once each time the state becomes [ArEntryUiState.Ready], and not again when
- *   the screen is rebuilt in that state, for instance after a rotation.
  * @param onNotNow called when the user declines the camera.
  * @param onOpenMap called when AR is not available and the user takes the map instead, or `null`
  *   when there is no map to offer.
@@ -117,7 +114,6 @@ object ArEntryTestTags {
  */
 @Composable
 fun ArEntryRoute(
-    onReady: () -> Unit,
     onNotNow: () -> Unit,
     onOpenMap: (() -> Unit)?,
     onBack: () -> Unit,
@@ -154,15 +150,7 @@ fun ArEntryRoute(
     // Back from the Play Store: the AR services may be there now.
     if (viewModel.uiState.value == ArEntryUiState.NeedsInstall) viewModel.retry()
   }
-  val isReady = state == ArEntryUiState.Ready
-  // Saved so that a rotation, which keeps the ViewModel in Ready, does not call onReady again
-  var readyAnnounced by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(isReady) {
-    if (isReady && !readyAnnounced) onReady()
-    readyAnnounced = isReady
-  }
-
-  if (isReady) {
+  if (state is ArEntryUiState.Ready) {
     // What the caller shows once AR can start: the AR screen itself.
     ready()
   } else {

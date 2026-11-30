@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -38,41 +37,9 @@ import org.robolectric.shadows.ShadowSystemClock
 class ArEntryRouteTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /**
-   * Breaks if a rebuilt screen, as after a rotation that keeps the ViewModel in Ready, calls
-   * onReady a second time for the same arrival.
-   */
-  @Test
-  fun onReadyIsCalledOnceAcrossARotation() {
-    shadowOf(ApplicationProvider.getApplicationContext<Application>())
-        .grantPermissions(Manifest.permission.CAMERA)
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
-    var readyCalls = 0
-    val restoration = StateRestorationTester(composeTestRule)
-    restoration.setContent {
-      ArEntryRoute(
-          onReady = { readyCalls++ },
-          onNotNow = {},
-          onOpenMap = {},
-          onBack = {},
-          ready = {},
-          viewModel = viewModel,
-      )
-    }
-    composeTestRule.waitForIdle()
-    assertEquals(ArEntryUiState.Ready, viewModel.uiState.value)
-    assertEquals(1, readyCalls)
-
-    restoration.emulateSavedInstanceStateRestore()
-    composeTestRule.waitForIdle()
-
-    assertEquals(1, readyCalls)
-  }
-
   private fun setRoute(viewModel: ArEntryViewModel, calls: MutableList<String>) {
     composeTestRule.setContent {
       ArEntryRoute(
-          onReady = {},
           onNotNow = {},
           onOpenMap = null,
           onBack = {},
@@ -181,7 +148,6 @@ class ArEntryRouteTest {
     composeTestRule.setContent {
       activity = checkNotNull(LocalActivity.current)
       ArEntryRoute(
-          onReady = {},
           onNotNow = {},
           onOpenMap = null,
           onBack = {},
@@ -317,7 +283,6 @@ class ArEntryRouteTest {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
         ArEntryRoute(
-            onReady = {},
             onNotNow = {},
             onOpenMap = null,
             onBack = { backs++ },
