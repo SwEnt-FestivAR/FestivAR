@@ -83,9 +83,12 @@ class LocationSearch(
    * [LocationSearch.query] follows the new text. This covers a space added or removed at an end,
    * and a field that reports the same text twice (for instance when a character is refused because
    * of a length limit).
+   *
+   * The exception is a failed search: while the state is [LocationSearchState.Error], such a text
+   * searches again, so that the user can retry by adding a space.
    */
   fun onQueryChange(query: String) {
-    if (query.trim() == _query.value.trim()) {
+    if (query.trim() == _query.value.trim() && _state.value !is LocationSearchState.Error) {
       // Update _query.value if the added/removed characters were trailing whitespaces
       if (query != _query.value) _query.value = query
       return
