@@ -89,7 +89,7 @@ object AnnouncementDetailsScreenTestTags {
  * @param viewModel holds the announcement to show and tells whether the user can edit it.
  * @param modifier applied to the whole screen.
  * @param onBack called when the user taps the back button.
- * @param onEdit called when the organizer taps the edit button.
+ * @param onEdit called when a user who may edit the announcement taps the edit button.
  */
 @Composable
 fun AnnouncementDetailsScreen(
@@ -131,7 +131,7 @@ private fun openAnnouncementLink(uriHandler: UriHandler, url: String) {
 
 /**
  * Stateless announcement details UI. The edit button of the top bar is drawn only when
- * [AnnouncementDetailsUiState.canEdit].
+ * [AnnouncementDetailsPermissions.canEditAnnouncement].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,7 +162,7 @@ fun AnnouncementDetailsContent(
               }
             },
             actions = {
-              if (state.canEdit) {
+              if (state.permissions.canEditAnnouncement) {
                 IconButton(
                     onClick = onEdit,
                     modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.EDIT_BUTTON),
@@ -371,9 +371,9 @@ internal fun AnnouncementDetailsContentPreview() {
                     ),
                 authorName = "Marie Dupont",
                 eventEndTime = date.plusHours(2),
-                canEdit = true,
                 isLoading = false,
-                permissions = AnnouncementDetailsPermissions(canPin = true),
+                permissions =
+                    AnnouncementDetailsPermissions(canPin = true, canEditAnnouncement = true),
             )
     )
   }

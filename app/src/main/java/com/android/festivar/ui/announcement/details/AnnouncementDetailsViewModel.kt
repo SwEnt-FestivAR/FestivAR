@@ -68,8 +68,6 @@ private fun Event.permissionsOf(
  * @property authorName the author's name, or null if the account no longer exists.
  * @property authorNameRes the string resource for a missing author's name, or null when known.
  * @property eventEndTime the end time of the event that contains the announcement.
- * @property canEdit whether the edit button is shown: only the organizer (owner) of the event can
- *   edit an announcement, the same rule as on the Edit announcement screen.
  * @property isLoading true while the announcement is being loaded.
  * @property isUpdating true while the pin state is being saved.
  * @property permissions what the signed-in user can do on the announcement, updated at each load.
@@ -80,7 +78,6 @@ data class AnnouncementDetailsUiState(
     val authorName: String? = null,
     @param:StringRes val authorNameRes: Int? = null,
     val eventEndTime: ZonedDateTime? = null,
-    val canEdit: Boolean = false,
     val isLoading: Boolean = true,
     val isUpdating: Boolean = false,
     val permissions: AnnouncementDetailsPermissions = AnnouncementDetailsPermissions(),
@@ -151,7 +148,6 @@ class AnnouncementDetailsViewModel(
               authorNameRes =
                   if (authorName == null) R.string.announcement_details_user_fetch_failed else null,
               eventEndTime = event.endDate,
-              canEdit = event.ownerId == currentUserId(),
               isLoading = false,
               permissions = permissions,
               errorMsg =
