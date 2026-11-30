@@ -66,14 +66,31 @@ class LocationSearch(
   /** The place the user chose, `null` until one is chosen or after the query is edited. */
   val selected: StateFlow<Location?> = _selected.asStateFlow()
 
+  private val _query = MutableStateFlow("")
+
+  /** The text of the field: what the user typed, or the name of the place chosen. */
+  val query: StateFlow<String> = _query.asStateFlow()
+
   private var searchJob: Job? = null
 
   /**
    * Starts a search for [query] once the user stopped typing, and cancels the one of the previous
    * query. A blank [query] shows nothing. Editing the query forgets the chosen place, since the
    * text no longer names it.
+   *
+   * A [query] that differs from the current text only by spaces at its start or end starts no new
+   * search: the chosen place, the results and the search in progress stay as they are, and
+   * [LocationSearch.query] follows the new text. This covers a space added or removed at an end,
+   * and a field that reports the same text twice (for instance when a character is refused because
+   * of a length limit).
    */
   fun onQueryChange(query: String) {
+    if (query.trim() == _query.value.trim()) {
+      // Update _query.value if the added/removed characters were trailing whitespaces
+      if (query != _query.value) _query.value = query
+      return
+    }
+    _query.value = query
     searchJob?.cancel()
     _selected.value = null
     if (query.isBlank()) {
@@ -98,12 +115,12 @@ class LocationSearch(
   }
 
   /**
-   * Chooses [location] from the results: the form reads its name and position from [selected] and
-   * the list closes. The form sets the text of its field to the name itself, without calling
-   * [onQueryChange], which would forget the choice.
+   * Chooses [location] from the results: the form reads its name and position from [selected], the
+   * text of the field becomes the name of the place and the list closes.
    */
   fun select(location: Location) {
     searchJob?.cancel()
+    _query.value = location.name
     _selected.value = location
     _state.value = LocationSearchState.Idle
   }
