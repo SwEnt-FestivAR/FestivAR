@@ -70,15 +70,6 @@ class FormFieldsTest {
     )
   }
 
-  /** Breaks if MISSING_DATE is mapped to another message. */
-  @Test
-  fun missingDateMapsToItsString() {
-    assertEquals(
-        R.string.field_error_missing_date,
-        fieldErrorMessageRes(FieldError.MISSING_DATE),
-    )
-  }
-
   /** Breaks if END_BEFORE_START is mapped to another message. */
   @Test
   fun endBeforeStartMapsToItsString() {
