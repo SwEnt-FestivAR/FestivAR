@@ -674,6 +674,22 @@ class TaskDetailsViewModelTest {
     coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
   }
 
+  /** Breaks if deleteTask() deletes while a reload is running, even for a role that may delete. */
+  @Test
+  fun deleteTask_whileReloadingDoesNothing() {
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
+    assertTrue(vm.uiState.value.canDelete)
+    repository.getGate = CompletableDeferred()
+    vm.load()
+
+    vm.deleteTask()
+
+    coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+    assertTrue(vm.uiState.value.isLoading)
+    assertFalse(vm.uiState.value.isUpdating)
+    repository.getGate!!.complete(Unit)
+  }
+
   // Permissions
 
   /** Breaks if the screen is told to leave, or offers an action, before the task is loaded. */
@@ -847,5 +863,51 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.YOURS, vm.uiState.value.status)
     assertNull(vm.uiState.value.errorMsg)
     assertEquals(before, vm.uiState.value.permissions)
+  }
+
+  /** Breaks if an event read cancelled after a save leaves the screen saving or shows an error. */
+  @Test
+  fun eventReadCancelledAfterASave_finishesSavingWithoutAnError() {
+    val vm = viewModel(task(), repo = mockDataRepository)
+    controlledEvents.getFailure = CancellationException("cancelled")
+
+    vm.take()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertNull(vm.uiState.value.errorMsg)
+    assertEquals(listOf(me.uid), stored().assignees.map { it.uid })
+  }
+
+  /** Breaks if a cancelled load shows the load error, or the task cannot be loaded after it. */
+  @Test
+  fun cancelledLoad_showsNoErrorAndCanLoadAgain() {
+    repository.getFailure = CancellationException("cancelled")
+    val vm = viewModel(task())
+
+    assertNull(vm.uiState.value.errorMsg)
+    assertNull(vm.uiState.value.task)
+
+    repository.getFailure = null
+    vm.load()
+
+    assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
+  }
+
+  /** Breaks if "Take" can be tapped while a load or a save runs, or without the permission. */
+  @Test
+  fun canTake_needsAnOpenTaskThePermissionAndAnIdleScreen() {
+    val idle =
+        TaskDetailsUiState(
+            currentUserId = me.uid,
+            task = task(),
+            isLoading = false,
+            permissions = TaskDetailsPermissions(takePermission = true),
+        )
+
+    assertTrue(idle.canTake)
+    assertFalse(idle.copy(isLoading = true).canTake)
+    assertFalse(idle.copy(isUpdating = true).canTake)
+    assertFalse(idle.copy(permissions = TaskDetailsPermissions()).canTake)
+    assertFalse(idle.copy(task = task(assignees = listOf(other))).canTake)
   }
 }
