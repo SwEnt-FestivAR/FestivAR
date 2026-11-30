@@ -189,4 +189,119 @@ class LocationSearchTest {
     search.onQueryChange("vidy 2")
     assertNull(search.selected.value)
   }
+
+  /** Breaks if the field text is not the last text typed. */
+  @Test
+  fun query_isTheLastTextTyped() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    assertEquals("", search.query.value)
+    search.onQueryChange("vid")
+    assertEquals("vid", search.query.value)
+  }
+
+  /** Breaks if choosing a place does not fill the field with the name of the place. */
+  @Test
+  fun select_fillsTheQueryWithTheName() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    search.select(vidy)
+    assertEquals("Parc de Vidy, Lausanne", search.query.value)
+  }
+
+  /** Breaks if the same text reported twice clears the chosen place. */
+  @Test
+  fun sameQueryTwice_keepsTheSelection() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    search.select(vidy)
+    search.onQueryChange("Parc de Vidy, Lausanne")
+    advanceUntilIdle()
+    assertEquals(vidy, search.selected.value)
+    assertEquals(LocationSearchState.Idle, search.state.value)
+  }
+
+  /** Breaks if the same text reported twice restarts the search and sends a second request. */
+  @Test
+  fun sameQueryTwice_doesNotSearchAgain() = runTest {
+    val repository = FakeLocationRepository { listOf(vidy) }
+    val search = search(repository)
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    assertEquals(listOf("vid"), repository.queries)
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
+  }
+
+  /** Breaks if a space added after a chosen place clears the choice. */
+  @Test
+  fun trailingSpaceAfterAChoice_keepsTheSelection() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.select(vidy)
+    search.onQueryChange("Parc de Vidy, Lausanne ")
+    advanceUntilIdle()
+    assertEquals(vidy, search.selected.value)
+    assertEquals(LocationSearchState.Idle, search.state.value)
+  }
+
+  /** Breaks if a space added after a search sends a second, identical request. */
+  @Test
+  fun trailingSpace_doesNotSearchAgain() = runTest {
+    val repository = FakeLocationRepository { listOf(vidy) }
+    val search = search(repository)
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    search.onQueryChange("vid ")
+    advanceUntilIdle()
+    assertEquals(listOf("vid"), repository.queries)
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
+  }
+
+  /** Breaks if a space added during the pause restarts the wait before the search. */
+  @Test
+  fun trailingSpaceDuringThePause_doesNotRestartTheWait() = runTest {
+    val repository = FakeLocationRepository { listOf(vidy) }
+    val search = search(repository)
+    search.onQueryChange("vid")
+    advanceTimeBy(200.milliseconds)
+    search.onQueryChange("vid ")
+    advanceTimeBy(101.milliseconds)
+    assertEquals(listOf("vid"), repository.queries)
+  }
+
+  /** Breaks if the text of the field does not follow a change of spaces only. */
+  @Test
+  fun trailingSpace_updatesTheQuery() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.onQueryChange("vid")
+    search.onQueryChange("vid ")
+    assertEquals("vid ", search.query.value)
+    search.onQueryChange("vid")
+    assertEquals("vid", search.query.value)
+  }
+
+  /** Breaks if erasing the text down to spaces leaves the results of the old text on screen. */
+  @Test
+  fun erasingTheTextDownToSpaces_hidesTheResults() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.onQueryChange("a  ")
+    advanceUntilIdle()
+    search.onQueryChange("  ")
+    assertEquals(LocationSearchState.Idle, search.state.value)
+    assertEquals("  ", search.query.value)
+  }
+
+  /** Breaks if the same text reported during the pause restarts the wait before the search. */
+  @Test
+  fun sameQueryDuringThePause_doesNotRestartTheWait() = runTest {
+    val repository = FakeLocationRepository { listOf(vidy) }
+    val search = search(repository)
+    search.onQueryChange("vid")
+    advanceTimeBy(200.milliseconds)
+    search.onQueryChange("vid")
+    advanceTimeBy(101.milliseconds)
+    assertEquals(listOf("vid"), repository.queries)
+  }
 }
