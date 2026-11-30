@@ -2,6 +2,7 @@ package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
@@ -11,10 +12,12 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.FieldError
-import com.android.festivar.ui.components.datetime.DateTimeField
+import com.android.festivar.ui.components.datetime.DateTimeRange
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -33,6 +36,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -67,11 +71,11 @@ class EditEventViewModelTest {
 
     val state = viewModel.uiState.value
     assertEquals(initialEvent.title, state.name)
-    assertEquals(initialEvent.startDate.toLocalDate(), state.startDate)
-    assertEquals(initialEvent.endDate.toLocalDate(), state.endDate)
-    assertEquals(initialEvent.startDate.toLocalTime(), state.startTime)
-    assertEquals(initialEvent.endDate.toLocalTime(), state.endTime)
-    assertEquals(initialEvent.location, state.venue)
+    assertEquals(initialEvent.startDate.toLocalDate(), state.range.startDate)
+    assertEquals(initialEvent.endDate.toLocalDate(), state.range.endDate)
+    assertEquals(initialEvent.startDate.toLocalTime(), state.range.startTime)
+    assertEquals(initialEvent.endDate.toLocalTime(), state.range.endTime)
+    assertEquals("Main square", state.venue)
     assertEquals(initialEvent.description, state.notes)
     assertFalse(state.hasChanges)
     assertFalse(state.canSave)
@@ -136,47 +140,22 @@ class EditEventViewModelTest {
     )
   }
 
+  /** Breaks if updating the range does not replace it whole, or does not count as a change. */
   @Test
-  fun pickerUpdatesSelectedFieldAndCloses() = runTest {
+  fun updateRangeReplacesTheRangeAndMarksTheFormChanged() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
+    val loaded = viewModel.uiState.value.range
+    val newRange =
+        loaded.copy(
+            startDate = loaded.startDate!!.plusDays(1),
+            endDate = loaded.endDate!!.plusDays(2),
+        )
 
-    val date = initialEvent.startDate.toLocalDate().plusDays(1)
-    viewModel.showPicker(DateTimeField.START_DATE)
-    viewModel.pickDate(date)
+    viewModel.updateRange(newRange)
 
-    assertEquals(date, viewModel.uiState.value.startDate)
-    assertNull(viewModel.uiState.value.openPicker)
-  }
-
-  @Test
-  fun pickerUpdatesEveryDateAndTimeFieldAndIgnoresMismatchedPicker() = runTest {
-    viewModel.fetchEvent(initialEvent.eventId)
-    advanceUntilIdle()
-    val state = viewModel.uiState.value
-    val date = state.startDate!!.plusDays(1)
-    val time = state.startTime!!.plusHours(1)
-
-    viewModel.showPicker(DateTimeField.END_DATE)
-    viewModel.pickDate(date)
-    assertEquals(date, viewModel.uiState.value.endDate)
-
-    viewModel.showPicker(DateTimeField.START_TIME)
-    viewModel.pickTime(time)
-    assertEquals(time, viewModel.uiState.value.startTime)
-
-    viewModel.showPicker(DateTimeField.END_TIME)
-    viewModel.pickTime(time)
-    assertEquals(time, viewModel.uiState.value.endTime)
-
-    viewModel.showPicker(DateTimeField.START_DATE)
-    viewModel.pickTime(time)
-    assertEquals(state.startDate, viewModel.uiState.value.startDate)
-    assertNull(viewModel.uiState.value.openPicker)
-
-    viewModel.showPicker(null)
-    viewModel.pickDate(date)
-    assertNull(viewModel.uiState.value.openPicker)
+    assertEquals(newRange, viewModel.uiState.value.range)
+    assertTrue(viewModel.uiState.value.hasChanges)
   }
 
   @Test
@@ -186,7 +165,6 @@ class EditEventViewModelTest {
     assertNull(state.startDateTime)
     assertNull(state.endDateTime)
     assertNull(state.nameError)
-    assertNull(state.startDateError)
     assertNull(state.endDateError)
     assertFalse(state.isValid)
     assertFalse(state.hasChanges)
@@ -207,6 +185,8 @@ class EditEventViewModelTest {
 
     assertTrue(loadedState.isValid)
     assertFalse(loadedState.hasChanges)
+    assertNotNull(event.location)
+    // The venue is untouched, so the event keeps its location.
     assertEquals(event, loadedState.toEvent())
     assertTrue(updatedState.hasChanges)
     assertEquals("Updated festival", updatedState.toEvent().title)
@@ -221,62 +201,99 @@ class EditEventViewModelTest {
     assertThrows(IllegalArgumentException::class.java) { loadedState.copy(name = "").toEvent() }
   }
 
+  /** Breaks if changing any one of the four parts of the range is not counted as a change. */
   @Test
   fun changingEachDateOrTimeFieldMarksDraftAsChanged() {
     val state = EditEventUIState().load(initialEvent)
 
-    assertTrue(state.copy(startDate = state.startDate!!.plusDays(1)).hasChanges)
-    assertTrue(state.copy(endDate = state.endDate!!.plusDays(1)).hasChanges)
-    assertTrue(state.copy(startTime = state.startTime!!.plusHours(1)).hasChanges)
-    assertTrue(state.copy(endTime = state.endTime!!.plusHours(1)).hasChanges)
+    assertTrue(
+        state
+            .copy(range = state.range.copy(startDate = state.range.startDate!!.plusDays(1)))
+            .hasChanges
+    )
+    assertTrue(
+        state.copy(range = state.range.copy(endDate = state.range.endDate!!.plusDays(1))).hasChanges
+    )
+    assertTrue(
+        state
+            .copy(range = state.range.copy(startTime = state.range.startTime!!.plusHours(1)))
+            .hasChanges
+    )
+    assertTrue(
+        state
+            .copy(range = state.range.copy(endTime = state.range.endTime!!.plusHours(1)))
+            .hasChanges
+    )
   }
 
+  /** Breaks if an end time with no end date is not reported as a missing date. */
   @Test
   fun endDateErrorRequiresDateWhenEndTimeIsSet() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
-    val state = viewModel.uiState.value.copy(endDate = null)
+    val state = viewModel.uiState.value.let { it.copy(range = it.range.copy(endDate = null)) }
 
     assertEquals(FieldError.MISSING_DATE, state.endDateError)
   }
 
+  /** Breaks if an event that already ended is reported as an error, so it could not be edited. */
   @Test
-  fun endDateErrorRejectsPastEndTime() = runTest {
+  fun endDateErrorAcceptsAnEndInThePast() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
-    val now = ZonedDateTime.of(2026, 11, 5, 12, 0, 0, 0, ZoneId.of("Europe/Zurich"))
-    val yesterday = now.toLocalDate().minusDays(1)
+    val lastDay = LocalDate.of(2020, 3, 10)
     val state =
         viewModel.uiState.value.copy(
-            startDate = yesterday.minusDays(1),
-            startTime = LocalTime.NOON,
-            endDate = yesterday,
-            endTime = LocalTime.NOON,
+            range =
+                DateTimeRange(
+                    startDate = lastDay.minusDays(1),
+                    startTime = LocalTime.NOON,
+                    endDate = lastDay,
+                    endTime = LocalTime.NOON,
+                ),
         )
 
-    assertEquals(FieldError.OUTDATED, state.endDateErrorAt(now))
+    assertNull(state.endDateError)
   }
 
+  /** Breaks if an event that already ended cannot be saved after its title is changed. */
   @Test
-  fun endDateErrorUsesEndZoneAndProvidedCurrentTime() = runTest {
+  fun anEventThatEndedCanBeSavedAfterAChange() {
+    val ended =
+        initialEvent.copy(
+            startDate = ZonedDateTime.of(2020, 3, 8, 12, 0, 0, 0, ZoneId.of("Europe/Zurich")),
+            endDate = ZonedDateTime.of(2020, 3, 9, 12, 0, 0, 0, ZoneId.of("Europe/Zurich")),
+        )
+    val state = EditEventUIState().load(ended)
+
+    assertFalse(state.canSave)
+    assertTrue(state.copy(name = "Renamed").canSave)
+  }
+
+  /** Breaks if the end is read in the zone of the start, which would put it before the start. */
+  @Test
+  fun endDateErrorUsesTheEndZone() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     val startDate = LocalDate.of(2026, 11, 6)
     val state =
         viewModel.uiState.value.copy(
-            startDate = startDate,
-            startTime = LocalTime.of(23, 0),
-            endDate = startDate,
-            endTime = LocalTime.of(17, 0),
+            range =
+                DateTimeRange(
+                    startDate = startDate,
+                    startTime = LocalTime.of(23, 0),
+                    endDate = startDate,
+                    endTime = LocalTime.of(17, 0),
+                ),
             endZone = ZoneId.of("America/Los_Angeles"),
         )
-    val now = ZonedDateTime.of(2026, 11, 5, 12, 0, 0, 0, ZoneId.of("Europe/Zurich"))
 
-    assertNull(state.endDateErrorAt(now))
+    assertNull(state.endDateError)
   }
 
+  /** Breaks if an end before the start, on the same day, is not reported as an error. */
   @Test
   fun endDateErrorRejectsEndBeforeStart() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -285,13 +302,70 @@ class EditEventViewModelTest {
     val tomorrow = LocalDate.now().plusDays(1)
     val state =
         viewModel.uiState.value.copy(
-            startDate = tomorrow,
-            startTime = LocalTime.of(15, 0),
-            endDate = tomorrow,
-            endTime = LocalTime.of(14, 0),
+            range =
+                DateTimeRange(
+                    startDate = tomorrow,
+                    startTime = LocalTime.of(15, 0),
+                    endDate = tomorrow,
+                    endTime = LocalTime.of(14, 0),
+                ),
         )
 
     assertEquals(FieldError.END_BEFORE_START, state.endDateError)
+  }
+
+  /** Breaks if editing something other than the venue erases the location of the event. */
+  @Test
+  fun saveChangesOfTheTitleKeepsTheLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+    assertNotNull(initialEvent.location)
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(initialEvent.location, eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /** Breaks if a venue typed by hand, which has no coordinates, keeps the old location. */
+  @Test
+  fun saveChangesOfTheVenueClearsTheLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateVenue("Somewhere else")
+    assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertNull(eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /** Breaks if an event without a location fills the venue with anything but an empty text. */
+  @Test
+  fun fetchEventWithoutLocationPrefillsAnEmptyVenue() = runTest {
+    eventsRepository.editEvent(initialEvent.eventId, initialEvent.copy(location = null))
+
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals("", state.venue)
+    assertFalse(state.hasChanges)
+  }
+
+  /** Breaks if typing the venue back to its original text still counts as a change. */
+  @Test
+  fun venueTypedBackToTheOriginalIsNoChange() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateVenue("Somewhere else")
+    assertTrue(viewModel.uiState.value.hasChanges)
+    viewModel.updateVenue(initialEvent.location!!.name)
+
+    assertFalse(viewModel.uiState.value.hasChanges)
   }
 
   @Test
@@ -300,6 +374,7 @@ class EditEventViewModelTest {
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
     viewModel.updateVenue("New venue")
+    assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     assertTrue(viewModel.uiState.value.canSave)
     viewModel.saveChanges()
@@ -307,7 +382,7 @@ class EditEventViewModelTest {
 
     val saved = eventsRepository.getEvent(initialEvent.eventId)
     assertEquals("Updated festival", saved.title)
-    assertEquals("New venue", saved.location)
+    assertNull(saved.location)
     assertEquals(initialEvent.members, saved.members)
     assertEquals(initialEvent.tasks, saved.tasks)
     assertEquals(initialEvent.announcements, saved.announcements)
@@ -659,6 +734,167 @@ class EditEventViewModelTest {
     assertNull(state.savedEventId)
   }
 
+  /** Breaks if fetchEvent with a blank eventId does not handle error correctly. */
+  @Test
+  fun fetchEventBlankIdSetsError() = runTest {
+    viewModel.fetchEvent("")
+    advanceUntilIdle()
+
+    assertEquals(R.string.edit_event_error_fetch_failed, viewModel.uiState.value.errorFetchMsg)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  /** Breaks if updateNotes does not update notes state. */
+  @Test
+  fun updateNotesUpdatesState() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateNotes("New notes")
+    assertEquals("New notes", viewModel.uiState.value.notes)
+  }
+
+  /** Breaks if hasChanges does not detect changes in description or location. */
+  @Test
+  fun hasChangesDetectsDescriptionAndLocationChanges() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateNotes("New description")
+    assertTrue(viewModel.uiState.value.hasChanges)
+
+    viewModel.updateNotes(initialEvent.description)
+    viewModel.updateVenue("New venue")
+    assertTrue(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if updateVenue does not update venue state and register changes. */
+  @Test
+  fun updateVenueUpdatesStateAndChanges() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateVenue("New venue")
+    assertEquals("New venue", viewModel.uiState.value.venue)
+    assertTrue(viewModel.uiState.value.hasChanges)
+  }
+
+  /**
+   * Breaks if EditEventViewModel does not reject non-positive saveTimeoutMs with
+   * IllegalArgumentException.
+   */
+  @Test
+  fun nonPositiveSaveTimeoutThrowsIllegalArgumentException() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EditEventViewModel(
+          DataRepositoryLocal(FakeAuthRepository(), eventsRepository = eventsRepository),
+          { signedInUserId },
+          saveTimeoutMs = 0,
+      )
+    }
+  }
+
+  /** Breaks if requestDiscard without changes does not immediately discard. */
+  @Test
+  fun requestDiscardWithoutChangesDiscardsImmediately() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.requestDiscard()
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
+  }
+
+  /** Breaks if fetchEvent with a blank ID overwrites an already loaded event. */
+  @Test
+  fun fetchEventBlankIdWhenEventAlreadyLoadedDoesNothing() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.fetchEvent("")
+    assertEquals(initialEvent.title, viewModel.uiState.value.name)
+  }
+
+  /** Breaks if save failure verification timeout does not handle save failure correctly. */
+  @Test
+  fun saveFailureVerificationTimeoutShowsError() = runTest {
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            delay(1000)
+            return eventsRepository.getEvent(eventId)
+          }
+        }
+    viewModel =
+        EditEventViewModel(
+            DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
+            { signedInUserId },
+            saveTimeoutMs = 10,
+        )
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if save failure verification cancellation is not handled correctly. */
+  @Test
+  fun saveFailureVerificationCancellationRethrown() = runTest {
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            throw CancellationException("cancelled verification")
+          }
+        }
+    viewModel = createViewModel(repository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if save failure verification exception does not result in save failed error state. */
+  @Test
+  fun saveFailureVerificationExceptionShowsError() = runTest {
+    var callCount = 0
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            if (callCount++ > 0) error("get failed")
+            return eventsRepository.getEvent(eventId)
+          }
+        }
+    viewModel = createViewModel(repository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+  }
+
   /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
@@ -686,7 +922,7 @@ class EditEventViewModelTest {
         members = listOf(User(uid = "member-1")),
         startDate = start,
         endDate = start.plusHours(3),
-        location = "Main square",
+        location = Location("Main square", GeoPosition(46.5191, 6.5668)),
         tasks =
             listOf(
                 Task(
