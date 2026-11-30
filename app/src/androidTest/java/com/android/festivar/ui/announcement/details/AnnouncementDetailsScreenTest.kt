@@ -369,8 +369,9 @@ class AnnouncementDetailsScreenTest {
             state =
                 AnnouncementDetailsUiState(
                     announcement = announcement,
-                    canEdit = canEdit.value,
                     isLoading = false,
+                    permissions =
+                        AnnouncementDetailsPermissions(canEditAnnouncement = canEdit.value),
                 ),
             onEdit = { edits++ },
         )
@@ -421,7 +422,7 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
-  /** Breaks if a member whose role may not pin is shown the pin button by the screen. */
+  /** Breaks if a member whose role may not pin or edit is shown either button by the screen. */
   @Test
   fun visitorSeesTheAnnouncementWithoutThePinButton() {
     var backCount = 0
@@ -438,7 +439,27 @@ class AnnouncementDetailsScreenTest {
       composeTestRule.onAllNodesWithTag(Tags.TITLE).fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(Tags.EDIT_BUTTON).assertDoesNotExist()
     assertEquals(0, backCount)
+  }
+
+  /**
+   * Breaks if the screen does not show the edit button to a role that may edit the announcement.
+   */
+  @Test
+  fun ownerSeesTheEditButtonThatCallsOnEdit() {
+    var edits = 0
+    composeTestRule.setContent {
+      AppTheme {
+        AnnouncementDetailsScreen(viewModel = viewModelFor(OWNER_ID), onEdit = { edits++ })
+      }
+    }
+
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(Tags.EDIT_BUTTON).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(Tags.EDIT_BUTTON).performClick()
+    assertEquals(1, edits)
   }
 
   /** Breaks if a user who is not a member of the event stays on the screen. */

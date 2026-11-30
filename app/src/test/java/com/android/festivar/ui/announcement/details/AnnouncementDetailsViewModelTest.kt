@@ -114,22 +114,25 @@ class AnnouncementDetailsViewModelTest {
   }
 
   /**
-   * Breaks if canEdit is true before the event is loaded, false for the owner of the event, or true
-   * for someone else, here the author: the Edit announcement screen would then refuse the edit it
-   * was opened for.
+   * Breaks if the edit right is given before the event is loaded, or if it does not follow the role
+   * once it is: the owner and the team lead who wrote the announcement may edit, another team lead
+   * may not.
    */
   @Test
-  fun onlyTheOwnerOfTheEventCanEdit() {
+  fun theEditRightFollowsTheRoleOnceTheEventIsLoaded() {
     val owner = viewModel(userId = { event.ownerId })
     val author = viewModel(userId = { announcement.authorId })
+    val otherLead = viewModel(userId = { OTHER_LEAD_ID })
 
-    assertFalse(owner.uiState.value.canEdit)
+    assertFalse(owner.uiState.value.permissions.canEditAnnouncement)
 
     owner.load()
     author.load()
+    otherLead.load()
 
-    assertTrue(owner.uiState.value.canEdit)
-    assertFalse(author.uiState.value.canEdit)
+    assertTrue(owner.uiState.value.permissions.canEditAnnouncement)
+    assertTrue(author.uiState.value.permissions.canEditAnnouncement)
+    assertFalse(otherLead.uiState.value.permissions.canEditAnnouncement)
   }
 
   @Test
