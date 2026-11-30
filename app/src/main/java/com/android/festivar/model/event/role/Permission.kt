@@ -48,6 +48,10 @@ enum class Permission {
   CAN_DELETE_ANNOUNCEMENT,
   /** Publish a new announcement in the event. */
   CAN_CREATE_ANNOUNCEMENT,
+  /** See the chats of the event: the general chat and the chats the member belongs to. */
+  CAN_SEE_CHAT,
+  /** Create a new chat in the event. */
+  CAN_CREATE_CHAT,
   /**
    * Edit the details of the event (title, description, dates, location...). Closing the event
    * counts as editing it.
