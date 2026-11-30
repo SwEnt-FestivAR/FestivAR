@@ -275,14 +275,27 @@ private constructor(
     }
   }
 
-  // roleOf throws for a non-member (kicked out, or signed out with a blank uid): they cannot edit.
+  /**
+   * Tells whether the current user can edit [task] in this [Event], as decided by
+   * [Event.canEditTask]. A non-member (kicked out, or signed out with a blank uid) cannot edit, and
+   * is checked first since [Event.roleOf] throws for them.
+   *
+   * @param task The task to edit, linked to this [Event].
+   * @return `true` if the current user can edit [task], `false` otherwise.
+   */
   private fun Event.allowsEditing(task: Task): Boolean {
     val userId = currentUserId()
     return userId in roles && canEditTask(userId, task)
   }
 
-  // Reads the latest event of [task] and tells whether the current user can still edit it, or
-  // null when the event could not be read in time.
+  /**
+   * Reads the latest stored event of [task] and tells whether the current user can still edit it.
+   * A cancellation resets [EditTaskUiState.isSaving] and is rethrown.
+   *
+   * @param task The task about to be saved.
+   * @return `true` or `false` as [allowsEditing] decides, or `null` if the event could not be read
+   *   within the save timeout.
+   */
   private suspend fun canStillEdit(task: Task): Boolean? {
     return try {
       withTimeout(saveTimeoutMs) { eventsRepository.getEvent(task.eventId) }.allowsEditing(task)
