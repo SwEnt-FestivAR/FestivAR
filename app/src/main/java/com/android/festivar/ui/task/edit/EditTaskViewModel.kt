@@ -69,8 +69,7 @@ data class EditTaskUiState(
 
   /** Whether the "Save" button can be pressed. [hasChanges] implies that a task is loaded. */
   val canSave: Boolean
-    get() =
-        canEdit && form.isValid && maxAssignError == null && hasChanges && !isSaving && !isSaved
+    get() = canEdit && form.isValid && maxAssignError == null && hasChanges && !isSaving && !isSaved
 
   /**
    * Builds the edited [Task]. What the form does not own (assignees, takenAt, spot, completion,
@@ -197,7 +196,7 @@ private constructor(
     loadJob = viewModelScope.launch {
       try {
         val task = repository.getTask(taskId)
-            val event = eventsRepository.getEvent(task.eventId)
+        val event = eventsRepository.getEvent(task.eventId)
         _uiState.update {
           if (event.allowsEditing(task)) {
             it.copy(task = task, form = task.toForm(zone), isLoading = false, errorMsg = null)
@@ -231,8 +230,8 @@ private constructor(
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
   /**
-   * Saves the edited task. Does nothing unless [EditTaskUiState.canSave]. The latest stored event is
-   * read first: if the current user can no longer edit the task (role changed, removed from the
+   * Saves the edited task. Does nothing unless [EditTaskUiState.canSave]. The latest stored event
+   * is read first: if the current user can no longer edit the task (role changed, removed from the
    * event, signed out), nothing is written and [EditTaskUiState.canEdit] is set to false; if the
    * event cannot be read, nothing is written and the save error is shown.
    */
@@ -290,8 +289,8 @@ private constructor(
   }
 
   /**
-   * Reads the latest stored event of [task] and tells whether the current user can still edit it.
-   * A cancellation resets [EditTaskUiState.isSaving] and is rethrown.
+   * Reads the latest stored event of [task] and tells whether the current user can still edit it. A
+   * cancellation resets [EditTaskUiState.isSaving] and is rethrown.
    *
    * @param task The task about to be saved.
    * @return `true` or `false` as [allowsEditing] decides, or `null` if the event could not be read
