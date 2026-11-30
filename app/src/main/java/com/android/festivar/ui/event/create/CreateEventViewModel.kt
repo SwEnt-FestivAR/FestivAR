@@ -111,7 +111,8 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = venue,
+        // The typed venue has no coordinates yet: the search of the location sets them.
+        location = null,
         imageUrl = imageUrl ?: "",
     )
   }

@@ -12,6 +12,8 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.FieldError
@@ -34,6 +36,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -72,7 +75,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.endDate.toLocalDate(), state.range.endDate)
     assertEquals(initialEvent.startDate.toLocalTime(), state.range.startTime)
     assertEquals(initialEvent.endDate.toLocalTime(), state.range.endTime)
-    assertEquals(initialEvent.location, state.venue)
+    assertEquals("Main square", state.venue)
     assertEquals(initialEvent.description, state.notes)
     assertFalse(state.hasChanges)
     assertFalse(state.canSave)
@@ -182,6 +185,8 @@ class EditEventViewModelTest {
 
     assertTrue(loadedState.isValid)
     assertFalse(loadedState.hasChanges)
+    assertNotNull(event.location)
+    // The venue is untouched, so the event keeps its location.
     assertEquals(event, loadedState.toEvent())
     assertTrue(updatedState.hasChanges)
     assertEquals("Updated festival", updatedState.toEvent().title)
@@ -309,12 +314,67 @@ class EditEventViewModelTest {
     assertEquals(FieldError.END_BEFORE_START, state.endDateError)
   }
 
+  /** Breaks if editing something other than the venue erases the location of the event. */
+  @Test
+  fun saveChangesOfTheTitleKeepsTheLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+    assertNotNull(initialEvent.location)
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(initialEvent.location, eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /** Breaks if a venue typed by hand, which has no coordinates, keeps the old location. */
+  @Test
+  fun saveChangesOfTheVenueClearsTheLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateVenue("Somewhere else")
+    assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertNull(eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /** Breaks if an event without a location fills the venue with anything but an empty text. */
+  @Test
+  fun fetchEventWithoutLocationPrefillsAnEmptyVenue() = runTest {
+    eventsRepository.editEvent(initialEvent.eventId, initialEvent.copy(location = null))
+
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals("", state.venue)
+    assertFalse(state.hasChanges)
+  }
+
+  /** Breaks if typing the venue back to its original text still counts as a change. */
+  @Test
+  fun venueTypedBackToTheOriginalIsNoChange() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateVenue("Somewhere else")
+    assertTrue(viewModel.uiState.value.hasChanges)
+    viewModel.updateVenue(initialEvent.location!!.name)
+
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
   @Test
   fun saveChangesUpdatesEventAndPreservesUneditedEventData() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
     viewModel.updateVenue("New venue")
+    assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     assertTrue(viewModel.uiState.value.canSave)
     viewModel.saveChanges()
@@ -322,7 +382,7 @@ class EditEventViewModelTest {
 
     val saved = eventsRepository.getEvent(initialEvent.eventId)
     assertEquals("Updated festival", saved.title)
-    assertEquals("New venue", saved.location)
+    assertNull(saved.location)
     assertEquals(initialEvent.members, saved.members)
     assertEquals(initialEvent.tasks, saved.tasks)
     assertEquals(initialEvent.announcements, saved.announcements)
@@ -674,6 +734,167 @@ class EditEventViewModelTest {
     assertNull(state.savedEventId)
   }
 
+  /** Breaks if fetchEvent with a blank eventId does not handle error correctly. */
+  @Test
+  fun fetchEventBlankIdSetsError() = runTest {
+    viewModel.fetchEvent("")
+    advanceUntilIdle()
+
+    assertEquals(R.string.edit_event_error_fetch_failed, viewModel.uiState.value.errorFetchMsg)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  /** Breaks if updateNotes does not update notes state. */
+  @Test
+  fun updateNotesUpdatesState() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateNotes("New notes")
+    assertEquals("New notes", viewModel.uiState.value.notes)
+  }
+
+  /** Breaks if hasChanges does not detect changes in description or location. */
+  @Test
+  fun hasChangesDetectsDescriptionAndLocationChanges() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateNotes("New description")
+    assertTrue(viewModel.uiState.value.hasChanges)
+
+    viewModel.updateNotes(initialEvent.description)
+    viewModel.updateVenue("New venue")
+    assertTrue(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if updateVenue does not update venue state and register changes. */
+  @Test
+  fun updateVenueUpdatesStateAndChanges() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateVenue("New venue")
+    assertEquals("New venue", viewModel.uiState.value.venue)
+    assertTrue(viewModel.uiState.value.hasChanges)
+  }
+
+  /**
+   * Breaks if EditEventViewModel does not reject non-positive saveTimeoutMs with
+   * IllegalArgumentException.
+   */
+  @Test
+  fun nonPositiveSaveTimeoutThrowsIllegalArgumentException() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EditEventViewModel(
+          DataRepositoryLocal(FakeAuthRepository(), eventsRepository = eventsRepository),
+          { signedInUserId },
+          saveTimeoutMs = 0,
+      )
+    }
+  }
+
+  /** Breaks if requestDiscard without changes does not immediately discard. */
+  @Test
+  fun requestDiscardWithoutChangesDiscardsImmediately() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.requestDiscard()
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
+  }
+
+  /** Breaks if fetchEvent with a blank ID overwrites an already loaded event. */
+  @Test
+  fun fetchEventBlankIdWhenEventAlreadyLoadedDoesNothing() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.fetchEvent("")
+    assertEquals(initialEvent.title, viewModel.uiState.value.name)
+  }
+
+  /** Breaks if save failure verification timeout does not handle save failure correctly. */
+  @Test
+  fun saveFailureVerificationTimeoutShowsError() = runTest {
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            delay(1000)
+            return eventsRepository.getEvent(eventId)
+          }
+        }
+    viewModel =
+        EditEventViewModel(
+            DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
+            { signedInUserId },
+            saveTimeoutMs = 10,
+        )
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if save failure verification cancellation is not handled correctly. */
+  @Test
+  fun saveFailureVerificationCancellationRethrown() = runTest {
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            throw CancellationException("cancelled verification")
+          }
+        }
+    viewModel = createViewModel(repository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if save failure verification exception does not result in save failed error state. */
+  @Test
+  fun saveFailureVerificationExceptionShowsError() = runTest {
+    var callCount = 0
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            if (callCount++ > 0) error("get failed")
+            return eventsRepository.getEvent(eventId)
+          }
+        }
+    viewModel = createViewModel(repository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+  }
+
   /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
@@ -701,7 +922,7 @@ class EditEventViewModelTest {
         members = listOf(User(uid = "member-1")),
         startDate = start,
         endDate = start.plusHours(3),
-        location = "Main square",
+        location = Location("Main square", GeoPosition(46.5191, 6.5668)),
         tasks =
             listOf(
                 Task(
