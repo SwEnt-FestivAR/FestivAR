@@ -507,7 +507,7 @@ internal fun ArEntryUnavailableCannotRetryPreview() {
   AppTheme { ArEntryContent(ArEntryUiState.Unavailable(canRetry = false), ArEntryActions()) }
 }
 
-/** A check that could not tell and no map to offer: "Try again" alone. */
+/** A check that could not tell and no map to offer, as the Figma frame "AR, could not check". */
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 internal fun ArEntryUnavailableCanRetryPreview() {
@@ -523,7 +523,7 @@ internal fun ArEntryUnavailableCanOpenMapPreview() {
   }
 }
 
-/** A check that could not tell with the map offered, as the Figma frame "AR, could not check". */
+/** A check that could not tell with the map offered: "Try again" above "Open the map". */
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 internal fun ArEntryUnavailableCanOpenMapAndRetryPreview() {
