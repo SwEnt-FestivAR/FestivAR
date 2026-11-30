@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import com.android.festivar.R
@@ -110,6 +111,25 @@ class AnnouncementDetailsViewModelTest {
   private fun changeRoleInTheStoredEvent(userId: String, role: Role) = runBlocking {
     val stored = localEvents.getEvent("event-1")
     localEvents.editEvent("event-1", stored.copy(roles = stored.roles + (userId to role)))
+  }
+
+  /**
+   * Breaks if canEdit is true before the event is loaded, false for the owner of the event, or true
+   * for someone else, here the author: the Edit announcement screen would then refuse the edit it
+   * was opened for.
+   */
+  @Test
+  fun onlyTheOwnerOfTheEventCanEdit() {
+    val owner = viewModel(userId = { event.ownerId })
+    val author = viewModel(userId = { announcement.authorId })
+
+    assertFalse(owner.uiState.value.canEdit)
+
+    owner.load()
+    author.load()
+
+    assertTrue(owner.uiState.value.canEdit)
+    assertFalse(author.uiState.value.canEdit)
   }
 
   @Test
