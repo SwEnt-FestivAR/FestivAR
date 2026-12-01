@@ -90,7 +90,7 @@ class LocationSearch(
    */
   fun onQueryChange(query: String) {
     if (query.trim() == _query.value.trim() && _state.value !is LocationSearchState.Error) {
-      // Update _query.value if the added/removed characters were trailing whitespaces
+      // Update _query.value if the added/removed characters were leading or trailing whitespaces
       if (query != _query.value) _query.value = query
       return
     }
