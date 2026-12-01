@@ -169,11 +169,13 @@ class EditAnnouncementViewModel(
   /**
    * Applies a change of a form field, for the setters of [AnnouncementFormEditor]. A form that is
    * not loaded yet, being saved or already saved ignores every change, since the screen leaves on
-   * save.
+   * save. So does a form the current user cannot edit.
+   *
+   * @param change Gives the new form from the current one.
    */
   override fun applyEdit(change: (AnnouncementFormState) -> AnnouncementFormState) =
       _uiState.update {
-        if (it.announcement == null || it.isSaving || it.isSaved) it
+        if (it.announcement == null || it.isSaving || it.isSaved || !it.canEdit) it
         else it.copy(form = change(it.form))
       }
 
