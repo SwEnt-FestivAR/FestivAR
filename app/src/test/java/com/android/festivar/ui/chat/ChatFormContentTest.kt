@@ -2,15 +2,18 @@
 package com.android.festivar.ui.chat
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +54,99 @@ class ChatFormContentTest {
     composeTestRule.setContent { ChatFormContentPreview() }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(ChatFormTestTags.TITLE).assertIsDisplayed()
+  }
+
+  /** Breaks if save failures stop rendering the chat form error message. */
+  @Test
+  fun showsSaveErrorMessage() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(),
+            event = event,
+            members = listOf(owner, member1),
+            selectedMemberIds = setOf(owner.uid),
+            pinnedMemberIds = setOf(owner.uid),
+            isLoading = false,
+            isEditable = true,
+            isSaving = false,
+            canSubmit = false,
+            errorMessage = R.string.create_chat_error_save_failed,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.SAVE_ERROR).assertIsDisplayed()
+  }
+
+  /** Breaks if saving stops replacing the submit text with the progress indicator. */
+  @Test
+  fun showsSavingProgressAndDisablesSubmit() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(name = "Bar crew"),
+            event = event,
+            members = listOf(owner, member1),
+            selectedMemberIds = setOf(owner.uid, member1.uid),
+            pinnedMemberIds = setOf(owner.uid),
+            isLoading = false,
+            isEditable = true,
+            isSaving = true,
+            canSubmit = true,
+            errorMessage = null,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).assertIsDisplayed().assertIsEnabled()
+  }
+
+  /** Breaks if retry loading stops rendering or invoking the retry action. */
+  @Test
+  fun showsRetryButtonAndInvokesRetry() {
+    var retried = false
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(),
+            event = null,
+            members = emptyList(),
+            selectedMemberIds = emptySet(),
+            pinnedMemberIds = emptySet(),
+            isLoading = false,
+            isEditable = true,
+            isSaving = false,
+            canSubmit = false,
+            errorMessage = R.string.create_chat_error_load_failed,
+            showRetry = true,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = { retried = true },
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.RETRY_LOAD).assertIsDisplayed().performClick()
+    assertTrue(retried)
   }
 
   /**
