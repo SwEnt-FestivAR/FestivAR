@@ -51,7 +51,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.DeleteMenuItem
 import com.android.festivar.ui.components.EditDeleteMenu
-import com.android.festivar.ui.components.FestivarConfirmDialog
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.FixedBottomBar
 import com.android.festivar.ui.components.PeopleCard
 import com.android.festivar.ui.components.PillStyle

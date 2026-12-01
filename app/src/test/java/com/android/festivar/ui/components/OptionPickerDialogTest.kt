@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.dialogs.OptionPickerDialog
+import com.android.festivar.ui.components.dialogs.OptionPickerDialogTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,14 +19,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Unit tests of [OptionPickerDialog]. */
+/** Unit tests of [com.android.festivar.ui.components.dialogs.OptionPickerDialog]. */
 @RunWith(AndroidJUnit4::class)
 class OptionPickerDialogTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val options = listOf("Team lead", "Staff", "Visitor")
 
-  /** Shows an [OptionPickerDialog] of [options] where "Staff" is the current one. */
+  /** Shows an [com.android.festivar.ui.components.dialogs.OptionPickerDialog] of [options] where "Staff" is the current one. */
   private fun setOptionPicker(
       onPick: (String) -> Unit = {},
       onDismiss: () -> Unit = {},
@@ -32,17 +34,17 @@ class OptionPickerDialogTest {
   ) {
     composeTestRule.setContent {
       AppTheme {
-        OptionPickerDialog(
-            title = "Change the role of Yasser",
-            options = options,
-            onPick = onPick,
-            onDismiss = onDismiss,
-            current = "Staff",
-            currentLabel = "Current",
-            enabled = enabled,
-        ) {
-          Text(it)
-        }
+          OptionPickerDialog(
+              title = "Change the role of Yasser",
+              options = options,
+              onPick = onPick,
+              onDismiss = onDismiss,
+              current = "Staff",
+              currentLabel = "Current",
+              enabled = enabled,
+          ) {
+              Text(it)
+          }
       }
     }
     composeTestRule.waitForIdle()
