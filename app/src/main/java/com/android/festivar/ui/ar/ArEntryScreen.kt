@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -211,6 +212,7 @@ private fun Activity?.showsCameraRationale() =
  */
 private fun Activity.installArCore() {
   runCatching { ArCoreApk.getInstance().requestInstall(this, true) }
+      .onFailure { Log.w("ArEntryScreen", "The install of the AR services could not start", it) }
 }
 
 private fun Context.openAppSettings() =
