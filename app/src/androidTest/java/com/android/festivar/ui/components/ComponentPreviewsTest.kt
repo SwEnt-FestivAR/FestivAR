@@ -11,6 +11,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.ui.components.datetime.FestivarTimePickerDialogPreview
+import com.android.festivar.ui.components.forms.FestivarChipSelectorPreview
+import com.android.festivar.ui.components.forms.FestivarStepperPreview
+import com.android.festivar.ui.components.forms.FormFieldsPreview
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

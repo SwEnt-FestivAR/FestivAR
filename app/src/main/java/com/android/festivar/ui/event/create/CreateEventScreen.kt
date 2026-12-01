@@ -62,7 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.festivar.R
 import com.android.festivar.ui.components.FestivarConfirmDialog
 import com.android.festivar.ui.components.FestivarDiscardDialog
-import com.android.festivar.ui.components.FestivarFieldError
+import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags

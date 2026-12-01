@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.forms.FestivarStepper
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,23 +37,23 @@ class StepperTest {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableIntStateOf(start) }
-        FestivarStepper(
-            value = value,
-            label = "People needed",
-            onDecrease = {
-              decreased++
-              value--
-            },
-            onIncrease = { value++ },
-            decreaseDescription = "Fewer",
-            increaseDescription = "More",
-            minValue = min,
-            typeable = typeable,
-            onValueChange = { it.toIntOrNull()?.let { typed -> value = typed } },
-            modifier = Modifier.testTag(STEPPER),
-            decreaseModifier = Modifier.testTag(MINUS),
-            increaseModifier = Modifier.testTag(PLUS),
-        )
+          FestivarStepper(
+              value = value,
+              label = "People needed",
+              onDecrease = {
+                  decreased++
+                  value--
+              },
+              onIncrease = { value++ },
+              decreaseDescription = "Fewer",
+              increaseDescription = "More",
+              minValue = min,
+              typeable = typeable,
+              onValueChange = { it.toIntOrNull()?.let { typed -> value = typed } },
+              modifier = Modifier.testTag(STEPPER),
+              decreaseModifier = Modifier.testTag(MINUS),
+              increaseModifier = Modifier.testTag(PLUS),
+          )
       }
     }
   }
