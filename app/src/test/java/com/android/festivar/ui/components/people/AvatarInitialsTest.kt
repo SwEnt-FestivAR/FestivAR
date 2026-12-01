@@ -1,8 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.people
 
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.people.initials
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

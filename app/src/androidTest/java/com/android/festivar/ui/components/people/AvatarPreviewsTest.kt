@@ -1,5 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.people
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,9 +8,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.festivar.ui.components.people.AvatarPreview
-import com.android.festivar.ui.components.people.AvatarProfilePicturePreview
-import com.android.festivar.ui.components.people.AvatarTestTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

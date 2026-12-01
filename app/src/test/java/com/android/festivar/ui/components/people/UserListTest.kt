@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.people
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,11 +20,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.people.MAX_TAGS_PER_USER
-import com.android.festivar.ui.components.people.UserList
-import com.android.festivar.ui.components.people.UserListBottomSheet
-import com.android.festivar.ui.components.people.UserListTestTags
-import com.android.festivar.ui.components.people.UserTag
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
