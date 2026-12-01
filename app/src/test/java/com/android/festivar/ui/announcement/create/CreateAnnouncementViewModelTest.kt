@@ -572,6 +572,51 @@ class CreateAnnouncementViewModelTest {
     assertEquals(R.string.create_announcement_error_save_failed, state.errorMsg)
   }
 
+  /**
+   * Breaks if a failed read of the role at publish time counts as allowed, so the role check can
+   * be skipped by a read error.
+   */
+  @Test
+  fun aFailedReadOfTheRoleAtPublishPublishesNothing() {
+    val vm = viewModel()
+    vm.fill()
+    // Only the reads of the publish fail: the role was read when the screen opened.
+    repo.beforeRead = { throw IllegalStateException("offline") }
+
+    vm.publish()
+
+    val state = vm.uiState.value
+    assertTrue(repo.addedIds.isEmpty())
+    assertTrue(stored().isEmpty())
+    assertFalse(state.isPublished)
+    assertFalse(state.isSaving)
+    assertEquals(R.string.create_announcement_error_save_failed, state.errorMsg)
+  }
+
+  /**
+   * Breaks if the read of the role at publish time has no timeout, so the form stays saving
+   * forever, or if a read that times out counts as allowed.
+   */
+  @Test
+  fun aReadOfTheRoleThatHangsAtPublishPublishesNothing() {
+    val vm = viewModel(saveTimeoutMs = 1_000)
+    vm.fill()
+    // Only the reads of the publish hang: the role was read when the screen opened.
+    val never = CompletableDeferred<Unit>()
+    repo.beforeRead = { never.await() }
+
+    vm.publish()
+    assertTrue(vm.uiState.value.isSaving)
+    idle(seconds = 5)
+
+    val state = vm.uiState.value
+    assertTrue(repo.addedIds.isEmpty())
+    assertTrue(stored().isEmpty())
+    assertFalse(state.isPublished)
+    assertFalse(state.isSaving)
+    assertEquals(R.string.create_announcement_error_save_failed, state.errorMsg)
+  }
+
   /** Breaks if the init check on eventId is removed, so a blank event fails only at save time. */
   @Test
   fun aBlankEventIdFailsFast() {
