@@ -803,7 +803,10 @@ class CreateTaskViewModelTest {
     assertEquals(DateTimeRange(), viewModel.uiState.value.range)
   }
 
-  /** Breaks if a role without CAN_CREATE_TASK can create a task, or a role with it cannot. */
+  /**
+   * Breaks if a role without CAN_CREATE_TASK can create a task or is not refused as soon as the
+   * screen opens, or a role with it cannot.
+   */
   @Test
   fun eachRole_canCreateATaskOnlyWithThePermission() {
     val expectedCanCreate =
@@ -824,6 +827,8 @@ class CreateTaskViewModelTest {
               dataRepositoryWhereTheMemberIs(role, tasks),
           )
       vm.updateTitle("Run power to stage")
+      // The check at the opening alone must send a refused role back, before any tap.
+      assertEquals("canActTask at the opening of $role", canCreate, vm.uiState.value.canActTask)
 
       vm.createTask()
 
