@@ -15,13 +15,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
-import com.android.festivar.ui.components.FestivarFieldWithError
-import com.android.festivar.ui.components.FestivarTextField
-import com.android.festivar.ui.components.FieldError
-import com.android.festivar.ui.components.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.DatesAndTimesFieldTags
 import com.android.festivar.ui.components.datetime.FestivarDatesAndTimes
+import com.android.festivar.ui.components.forms.FestivarFieldWithError
+import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 
 /**
  * Identifies the event fields and validation messages rendered by [EventFields].

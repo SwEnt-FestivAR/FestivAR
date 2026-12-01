@@ -8,8 +8,8 @@ import androidx.navigation.navOptions
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.BottomBarNavigator
 import com.android.festivar.navigation.BottomBarState
-import com.android.festivar.ui.components.NavigationSubScreen
-import com.android.festivar.ui.components.NavigationTab
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot

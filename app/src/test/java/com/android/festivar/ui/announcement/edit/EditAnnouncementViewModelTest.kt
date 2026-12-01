@@ -14,7 +14,7 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.AnnouncementFormState
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FieldError
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant

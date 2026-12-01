@@ -3,7 +3,7 @@
 package com.android.festivar.navigation
 
 import androidx.navigation.NavHostController
-import com.android.festivar.ui.components.NavigationTab
+import com.android.festivar.ui.components.layout.NavigationTab
 
 /**
  * Where the bottom bar goes: each tab opens its start screen, back from any tab returns to the

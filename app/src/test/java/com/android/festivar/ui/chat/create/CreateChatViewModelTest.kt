@@ -15,7 +15,7 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormState
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FieldError
 import java.io.IOException
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred

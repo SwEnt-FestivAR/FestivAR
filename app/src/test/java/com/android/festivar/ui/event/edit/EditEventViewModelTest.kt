@@ -16,8 +16,8 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.forms.FieldError
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
