@@ -15,9 +15,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -300,6 +304,102 @@ class ArEntryRouteTest {
     composeTestRule.onNodeWithTag(ArEntryTestTags.UNAVAILABLE_TITLE).assertExists()
     composeTestRule.onNodeWithTag(ArEntryTestTags.BACK).performClick()
     assertEquals(1, backs)
+  }
+
+  /** A lifecycle the test moves by hand, resumed as the screen is when it shows. */
+  private val screen =
+      object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry.createUnsafe(this)
+      }
+
+  /** The route as the app builds it, on a lifecycle that [leaveAndComeBack] can move. */
+  private fun setRouteOnItsLifecycle(viewModel: ArEntryViewModel) {
+    screen.lifecycle.currentState = Lifecycle.State.RESUMED
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalLifecycleOwner provides screen) {
+        ArEntryRoute(
+            onNotNow = {},
+            onOpenMap = null,
+            onBack = {},
+            ready = { Box(Modifier.testTag(READY)) },
+            viewModel = viewModel,
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * What the screen lives when the user goes to another app, the settings for instance, and back.
+   */
+  private fun leaveAndComeBack() {
+    composeTestRule.runOnUiThread {
+      screen.lifecycle.currentState = Lifecycle.State.STARTED
+      screen.lifecycle.currentState = Lifecycle.State.RESUMED
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if a camera granted in the settings is not noticed when the user comes back: the screen
+   * would keep asking for a camera it already has.
+   */
+  @Test
+  fun aCameraGrantedInTheSettingsIsNoticedOnTheWayBack() {
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    setRouteOnItsLifecycle(viewModel)
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
+
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
+    assertEquals(ArEntryUiState.Ready, viewModel.uiState.value)
+    composeTestRule.onNodeWithTag(READY).assertExists()
+  }
+
+  /**
+   * Breaks if AR is not checked again when the user comes back from the Play Store, where the AR
+   * services were just installed, or if it is checked more than once.
+   */
+  @Test
+  fun comingBackFromTheInstallChecksArOnceMore() {
+    var checks = 0
+    val viewModel =
+        ArEntryViewModel(
+            ArSupport {
+              checks++
+              ArAvailability.NEEDS_INSTALL
+            }
+        )
+    setRouteOnItsLifecycle(viewModel)
+    val checksBefore = checks
+
+    leaveAndComeBack()
+
+    assertEquals(checksBefore + 1, checks)
+  }
+
+  /**
+   * Breaks if every return to the screen runs the AR check again, whatever the screen shows: only
+   * the install can change its answer while the user is away.
+   */
+  @Test
+  fun comingBackToAnotherStateDoesNotCheckArAgain() {
+    var checks = 0
+    val viewModel =
+        ArEntryViewModel(
+            ArSupport {
+              checks++
+              ArAvailability.SUPPORTED
+            }
+        )
+    setRouteOnItsLifecycle(viewModel)
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
+    val checksBefore = checks
+
+    leaveAndComeBack()
+
+    assertEquals(checksBefore, checks)
   }
 
   private companion object {
