@@ -1,12 +1,9 @@
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.layout
 
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
-import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
-import com.android.festivar.ui.components.layout.NavigationSubScreen
-import com.android.festivar.ui.components.layout.NavigationTab
 
 /** The item of [tab] in the bottom bar under test. */
 fun ComposeTestRule.tab(tab: NavigationTab): SemanticsNodeInteraction =
