@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task
 
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,7 +16,7 @@ class TaskSearchTest {
           eventId = "e",
           title = "Run power to stage",
           description = "Bring the long cables",
-          location = "Main marquee",
+          location = Location("Main marquee", GeoPosition(46.5191, 6.5668)),
           ownerId = "owner-1",
       )
 

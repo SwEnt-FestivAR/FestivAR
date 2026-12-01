@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.ui.theme.AppTheme
@@ -253,7 +255,7 @@ class MyTasksScreenTest {
               FETE,
               id,
               startTime = start,
-              location = "Stage",
+              location = Location("Stage", GeoPosition(46.5191, 6.5668)),
               priority = priority,
               completed = done,
               ownerId = "owner",
