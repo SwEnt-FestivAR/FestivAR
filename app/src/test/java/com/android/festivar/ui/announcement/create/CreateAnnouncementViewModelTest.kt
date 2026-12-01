@@ -573,8 +573,8 @@ class CreateAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if a failed read of the role at publish time counts as allowed, so the role check can
-   * be skipped by a read error.
+   * Breaks if a failed read of the role at publish time counts as allowed, so the role check can be
+   * skipped by a read error.
    */
   @Test
   fun aFailedReadOfTheRoleAtPublishPublishesNothing() {
