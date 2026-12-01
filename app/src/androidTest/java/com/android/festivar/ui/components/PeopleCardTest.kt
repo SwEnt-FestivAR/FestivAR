@@ -78,13 +78,13 @@ class PeopleCardTest {
   fun aGivenSubtitleReplacesTheNumberOfPeople() {
     composeTestRule.setContent {
       AppTheme {
-          PeopleCard(
-              "Members",
-              listOf(sara, liam),
-              {},
-              Modifier.testTag(cardTag),
-              subtitle = "2 members",
-          )
+        PeopleCard(
+            "Members",
+            listOf(sara, liam),
+            {},
+            Modifier.testTag(cardTag),
+            subtitle = "2 members",
+        )
       }
     }
 

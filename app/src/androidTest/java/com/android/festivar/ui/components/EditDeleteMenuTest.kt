@@ -29,19 +29,19 @@ class EditDeleteMenuTest {
   private fun setMenu(canDelete: Boolean = true) {
     composeTestRule.setContent {
       AppTheme {
-          EditDeleteMenu(
-              moreActionsDescription = "More actions",
-              moreActionsTag = moreActionsTag,
-              editLabel = "Edit thing",
-              editTag = editTag,
-              onEdit = { edits++ },
-              delete =
-                  if (canDelete) {
-                      DeleteMenuItem("Delete thing", deleteTag) { deletes++ }
-                  } else {
-                      null
-                  },
-          )
+        EditDeleteMenu(
+            moreActionsDescription = "More actions",
+            moreActionsTag = moreActionsTag,
+            editLabel = "Edit thing",
+            editTag = editTag,
+            onEdit = { edits++ },
+            delete =
+                if (canDelete) {
+                  DeleteMenuItem("Delete thing", deleteTag) { deletes++ }
+                } else {
+                  null
+                },
+        )
       }
     }
   }

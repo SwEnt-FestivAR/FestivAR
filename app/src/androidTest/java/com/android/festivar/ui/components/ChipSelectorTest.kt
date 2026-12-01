@@ -42,14 +42,14 @@ class ChipSelectorTest {
   ) {
     composeTestRule.setContent {
       AppTheme {
-          FestivarChipSelector(
-              options = Priority.entries,
-              selected = selected,
-              onSelect = onSelect,
-              label = "Priority",
-              optionLabelRes = ::priorityLabelRes,
-              enabled = enabled,
-          )
+        FestivarChipSelector(
+            options = Priority.entries,
+            selected = selected,
+            onSelect = onSelect,
+            label = "Priority",
+            optionLabelRes = ::priorityLabelRes,
+            enabled = enabled,
+        )
       }
     }
   }

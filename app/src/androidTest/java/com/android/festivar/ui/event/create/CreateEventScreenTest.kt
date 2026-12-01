@@ -35,12 +35,12 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
-import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.checkTheOnlyCounterIsUnder
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.datetime.pickDays
+import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify

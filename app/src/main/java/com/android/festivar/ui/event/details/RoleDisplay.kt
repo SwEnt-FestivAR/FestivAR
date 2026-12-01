@@ -7,9 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.android.festivar.R
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.ui.components.people.UserTag
 import com.android.festivar.ui.components.tasks.PillStyle
 import com.android.festivar.ui.components.tasks.StatusPill
-import com.android.festivar.ui.components.people.UserTag
 
 /** The name of the [Role], e.g. "Team lead", shown in its badge. */
 @StringRes

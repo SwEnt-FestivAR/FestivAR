@@ -272,10 +272,10 @@ private fun UserListTitle(title: String?, subtitle: String?) {
  */
 @Composable
 private fun UserListHeader(category: UserCategory) {
-    SectionLabel(
-        text = "${category.category.orEmpty()}, ${category.users.size}",
-        modifier = Modifier.testTag(UserListTestTags.header(category.category.orEmpty())),
-    )
+  SectionLabel(
+      text = "${category.category.orEmpty()}, ${category.users.size}",
+      modifier = Modifier.testTag(UserListTestTags.header(category.category.orEmpty())),
+  )
 }
 
 /**
@@ -334,13 +334,14 @@ private fun UserRow(
       }
     }
 
-      Hairline()
+    Hairline()
   }
 }
 
 /**
- * Pill of a [tag], with the size and text style of the design's [com.android.festivar.ui.components.tasks.StatusPill], in the colors of the
- * tag, or in the ink of the design ([com.android.festivar.ui.components.tasks.PillStyle.INK]) for the unspecified ones.
+ * Pill of a [tag], with the size and text style of the design's
+ * [com.android.festivar.ui.components.tasks.StatusPill], in the colors of the tag, or in the ink of
+ * the design ([com.android.festivar.ui.components.tasks.PillStyle.INK]) for the unspecified ones.
  */
 @Composable
 private fun UserTagPill(tag: UserTag) {

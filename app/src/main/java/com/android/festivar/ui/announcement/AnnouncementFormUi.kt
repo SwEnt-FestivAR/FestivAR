@@ -41,12 +41,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.AnnouncementPriority
+import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
-import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 
 /**
  * The texts that differ between the forms built on [AnnouncementFormContent].

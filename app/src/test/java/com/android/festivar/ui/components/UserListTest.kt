@@ -61,15 +61,15 @@ class UserListTest {
   ) {
     composeTestRule.setContent {
       AppTheme {
-          UserList(
-              users = users,
-              title = title,
-              subtitle = subtitle,
-              categoryOf = categoryOf,
-              supportingText = supportingText,
-              tags = tags,
-              onUserClick = onUserClick,
-          )
+        UserList(
+            users = users,
+            title = title,
+            subtitle = subtitle,
+            categoryOf = categoryOf,
+            supportingText = supportingText,
+            tags = tags,
+            onUserClick = onUserClick,
+        )
       }
     }
   }
@@ -161,11 +161,11 @@ class UserListTest {
     composeTestRule.setContent {
       listState = rememberLazyListState(initialFirstVisibleItemIndex = 40)
       AppTheme {
-          UserList(
-              users = List(50) { User("u$it", name = "User $it") },
-              modifier = Modifier.testTag("screenList"),
-              listState = listState,
-          )
+        UserList(
+            users = List(50) { User("u$it", name = "User $it") },
+            modifier = Modifier.testTag("screenList"),
+            listState = listState,
+        )
       }
     }
 
@@ -187,19 +187,19 @@ class UserListTest {
   fun bottomSheetPassesEveryOptionToTheList() {
     composeTestRule.setContent {
       AppTheme {
-          UserListBottomSheet(
-              users = users,
-              onDismissRequest = {},
-              modifier = Modifier.testTag("sheet"),
-              sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-              listState = rememberLazyListState(),
-              title = "Members",
-              subtitle = "3 members",
-              categoryOf = ::categoryOf,
-              uncategorizedLabel = "Others",
-              supportingText = { if (it == lea) "Volunteer · 1 task" else null },
-              tags = { if (it == sami) listOf(UserTag("Organizer")) else emptyList() },
-          )
+        UserListBottomSheet(
+            users = users,
+            onDismissRequest = {},
+            modifier = Modifier.testTag("sheet"),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            listState = rememberLazyListState(),
+            title = "Members",
+            subtitle = "3 members",
+            categoryOf = ::categoryOf,
+            uncategorizedLabel = "Others",
+            supportingText = { if (it == lea) "Volunteer · 1 task" else null },
+            tags = { if (it == sami) listOf(UserTag("Organizer")) else emptyList() },
+        )
       }
     }
 
@@ -219,12 +219,12 @@ class UserListTest {
     val clicked = mutableListOf<User>()
     composeTestRule.setContent {
       AppTheme {
-          UserListBottomSheet(
-              users = users,
-              onDismissRequest = {},
-              subtitle = "3 members",
-              onUserClick = { clicked += it },
-          )
+        UserListBottomSheet(
+            users = users,
+            onDismissRequest = {},
+            subtitle = "3 members",
+            onUserClick = { clicked += it },
+        )
       }
     }
 

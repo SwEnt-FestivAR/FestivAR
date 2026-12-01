@@ -39,11 +39,11 @@ import com.android.festivar.model.user.UsersRepositoryProvider
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
+import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.components.people.PeopleCardTestTags
-import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags

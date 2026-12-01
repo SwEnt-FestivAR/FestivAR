@@ -45,10 +45,10 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.datetime.formatWeekday
+import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.layout.floatingShadow
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.RefreshableStateList

@@ -27,10 +27,10 @@ import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.people.PeopleCardTestTags
-import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.people.PeopleCardTestTags
+import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags

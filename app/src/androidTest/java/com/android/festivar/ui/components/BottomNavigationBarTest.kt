@@ -40,11 +40,11 @@ class BottomNavigationBarTest {
   ) {
     composeTestRule.setContent {
       AppTheme {
-          BottomNavigationBar(
-              selectedTab = selectedTab,
-              onTabSelected = onTabSelected,
-              subScreen = subScreen,
-          )
+        BottomNavigationBar(
+            selectedTab = selectedTab,
+            onTabSelected = onTabSelected,
+            subScreen = subScreen,
+        )
       }
     }
   }
@@ -145,11 +145,11 @@ class BottomNavigationBarTest {
     var shown by mutableStateOf(NavigationSubScreen.EVENT_DETAILS)
     composeTestRule.setContent {
       AppTheme {
-          BottomNavigationBar(
-              selectedTab = NavigationTab.EVENTS,
-              onTabSelected = {},
-              subScreen = shown,
-          )
+        BottomNavigationBar(
+            selectedTab = NavigationTab.EVENTS,
+            onTabSelected = {},
+            subScreen = shown,
+        )
       }
     }
     NavigationSubScreen.entries.forEach { expected ->

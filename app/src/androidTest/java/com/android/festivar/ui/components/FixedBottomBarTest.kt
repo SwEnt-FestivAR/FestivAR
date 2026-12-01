@@ -34,10 +34,10 @@ class FixedBottomBarTest {
   fun showsItsContent() {
     composeTestRule.setContent {
       AppTheme {
-          FixedBottomBar {
-              Text("first line")
-              Text("second line")
-          }
+        FixedBottomBar {
+          Text("first line")
+          Text("second line")
+        }
       }
     }
 
@@ -56,9 +56,9 @@ class FixedBottomBarTest {
     composeTestRule.setContent {
       AppTheme {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            FixedBottomBar(Modifier.testTag("bar"), WindowInsets(bottom = navigationBar)) {
-                Text("last line", Modifier.testTag("line"))
-            }
+          FixedBottomBar(Modifier.testTag("bar"), WindowInsets(bottom = navigationBar)) {
+            Text("last line", Modifier.testTag("line"))
+          }
         }
       }
     }
