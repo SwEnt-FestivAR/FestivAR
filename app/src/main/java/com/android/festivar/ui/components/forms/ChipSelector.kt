@@ -1,6 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.forms
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.model.task.Priority
+import com.android.festivar.ui.components.SectionLabel
 import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.theme.AppTheme
@@ -31,8 +32,8 @@ fun interface OptionLabelRes<T> {
 
 /**
  * Titled single-choice row of chips: one chip per entry of [options], and the chip of [selected] is
- * the selected one. The title is the design's [SectionLabel] and the chips are the design's
- * [com.android.festivar.ui.components.states.FilterChip] without a count. The options are enum
+ * the selected one. The title is the design's [com.android.festivar.ui.components.SectionLabel] and the chips are the design's
+ * [FilterChip] without a count. The options are enum
  * entries, so comparing an option with [selected] is an identity comparison. Pass a test tag
  * through [modifier], [labelModifier] or [chipModifier].
  *

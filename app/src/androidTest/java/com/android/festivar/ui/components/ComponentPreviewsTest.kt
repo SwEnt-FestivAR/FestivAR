@@ -12,6 +12,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.ui.components.datetime.FestivarTimePickerDialogPreview
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialogPreview
+import com.android.festivar.ui.components.forms.FestivarChipSelectorPreview
+import com.android.festivar.ui.components.forms.FestivarStepperPreview
+import com.android.festivar.ui.components.forms.FormFieldsPreview
 import com.android.festivar.ui.components.states.EmptyStatePreview
 import com.android.festivar.ui.components.states.InfoNotePreview
 import com.android.festivar.ui.components.states.NoticeSnackbarPreview

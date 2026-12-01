@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.task.Priority
+import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -41,14 +42,14 @@ class ChipSelectorTest {
   ) {
     composeTestRule.setContent {
       AppTheme {
-        FestivarChipSelector(
-            options = Priority.entries,
-            selected = selected,
-            onSelect = onSelect,
-            label = "Priority",
-            optionLabelRes = ::priorityLabelRes,
-            enabled = enabled,
-        )
+          FestivarChipSelector(
+              options = Priority.entries,
+              selected = selected,
+              onSelect = onSelect,
+              label = "Priority",
+              optionLabelRes = ::priorityLabelRes,
+              enabled = enabled,
+          )
       }
     }
   }
