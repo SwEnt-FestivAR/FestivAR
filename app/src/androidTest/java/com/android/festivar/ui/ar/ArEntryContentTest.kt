@@ -49,6 +49,17 @@ class ArEntryContentTest {
   private fun text(id: Int) =
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
+  /** No button of the bottom bars is there: the back arrow is the only way out. */
+  private fun assertNoButton() =
+      listOf(
+              ArEntryTestTags.ALLOW_CAMERA,
+              ArEntryTestTags.NOT_NOW,
+              ArEntryTestTags.INSTALL,
+              ArEntryTestTags.OPEN_MAP,
+              ArEntryTestTags.TRY_AGAIN,
+          )
+          .forEach { node(it).assertDoesNotExist() }
+
   /** Breaks if the loading state shows the buttons of another screen or no loader at all. */
   @Test
   fun checkingShowsOnlyTheLoaderAndTheBackArrow() {
@@ -57,9 +68,9 @@ class ArEntryContentTest {
     node(ArEntryTestTags.CHECKING).assertIsDisplayed()
     node(ArEntryTestTags.BACK).assertIsDisplayed()
     node(ArEntryTestTags.PERMISSION_TITLE).assertDoesNotExist()
+    node(ArEntryTestTags.INSTALL_TITLE).assertDoesNotExist()
     node(ArEntryTestTags.UNAVAILABLE_TITLE).assertDoesNotExist()
-    node(ArEntryTestTags.ALLOW_CAMERA).assertDoesNotExist()
-    node(ArEntryTestTags.OPEN_MAP).assertDoesNotExist()
+    assertNoButton()
   }
 
   /** Breaks if the camera request loses its title or a button, or shows the map offer. */
@@ -194,7 +205,7 @@ class ArEntryContentTest {
     node(ArEntryTestTags.PERMISSION_TITLE).assertDoesNotExist()
     node(ArEntryTestTags.INSTALL_TITLE).assertDoesNotExist()
     node(ArEntryTestTags.UNAVAILABLE_TITLE).assertDoesNotExist()
-    node(ArEntryTestTags.OPEN_MAP).assertDoesNotExist()
+    assertNoButton()
   }
 
   /** Breaks if the preview of the loader no longer builds. */
