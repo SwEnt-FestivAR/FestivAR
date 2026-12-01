@@ -1,30 +1,27 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -32,11 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.android.festivar.R
 import com.android.festivar.ui.theme.AppTheme
 
 object RefreshableListTestTags {
@@ -45,7 +40,9 @@ object RefreshableListTestTags {
   const val ERROR_STATE = "refreshableListErrorState"
   const val ERROR_MESSAGE = "refreshableListErrorMessage"
   const val INLINE_ERROR = "refreshableListInlineError"
-  const val RETRY = "refreshableListRetry"
+  // The list's Retry is the shared RetryButton, so it keeps that button's tag. Only one Retry is
+  // shown at a time: the error state needs no items, the inline error needs some
+  const val RETRY = RetryButtonTestTags.BUTTON
   const val FILTER_EMPTY = "refreshableListFilterEmpty"
 }
 
@@ -160,7 +157,7 @@ fun RefreshableStateList(
   }
 }
 
-/** The error in the theme's error colour, with a retry beside it, shown above the items. */
+/** The error in the theme's error colour, with a [RetryButton] beside it, shown above the items. */
 @Composable
 private fun InlineError(message: String, onRetry: () -> Unit) {
   Row(
@@ -176,19 +173,14 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.weight(1f),
     )
-    TextButton(
-        onClick = onRetry,
-        colors =
-            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.testTag(RefreshableListTestTags.RETRY),
-    ) {
-      Text(text = stringResource(R.string.action_retry))
-    }
+    Spacer(modifier = Modifier.width(12.dp))
+    RetryButton(onClick = onRetry)
   }
 }
 
 /**
- * Error state shown instead of the empty state when nothing could be loaded. It offers to retry.
+ * Error state shown instead of the empty state when nothing could be loaded, with a [RetryButton]
+ * under the error.
  */
 @Composable
 private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
@@ -207,19 +199,7 @@ private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(RefreshableListTestTags.ERROR_MESSAGE),
     )
-    OutlinedButton(
-        onClick = onRetry,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        colors =
-            ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.testTag(RefreshableListTestTags.RETRY),
-    ) {
-      Text(
-          text = stringResource(R.string.action_retry),
-          style = MaterialTheme.typography.labelLarge,
-      )
-    }
+    RetryButton(onClick = onRetry)
   }
 }
 

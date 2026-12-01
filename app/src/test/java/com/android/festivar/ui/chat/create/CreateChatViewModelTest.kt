@@ -340,4 +340,43 @@ class CreateChatViewModelTest {
     assertFalse(vm.uiState.value.isCreating)
     assertFalse(vm.uiState.value.isCreated)
   }
+
+  /** Breaks if createChat fails to catch generic exceptions and update state with save error. */
+  @Test
+  fun createChatHandlesGenericException() {
+    chatRepository.beforeAdd = { throw RuntimeException("Unexpected error") }
+    val vm = readyViewModel()
+
+    vm.createChat()
+    idle()
+
+    assertEquals(R.string.create_chat_error_save_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isCreating)
+    assertFalse(vm.uiState.value.isCreated)
+  }
+
+  /** Breaks if canCreate branches fail to properly evaluate valid or invalid uiState conditions. */
+  @Test
+  fun canCreateCoverAllBranches() {
+    val validForm = ChatFormState(name = "Team Chat")
+    val base =
+        CreateChatUiState(
+            event = event,
+            form = validForm,
+            members = listOf(owner, member),
+            currentUserId = owner.uid,
+            selectedMemberIds = listOf(member.uid),
+        )
+
+    assertTrue(base.canCreate)
+    assertFalse(base.copy(event = null).canCreate)
+    assertFalse(base.copy(form = ChatFormState(name = "")).canCreate)
+    assertFalse(base.copy(currentUserId = "unknown-user").canCreate)
+    assertFalse(base.copy(selectedMemberIds = emptyList()).canCreate)
+    assertFalse(base.copy(selectedMemberIds = listOf(owner.uid)).canCreate)
+    assertFalse(base.copy(selectedMemberIds = listOf("non-event-user")).canCreate)
+    assertFalse(base.copy(isLoading = true).canCreate)
+    assertFalse(base.copy(isCreating = true).canCreate)
+    assertFalse(base.copy(isCreated = true).canCreate)
+  }
 }
