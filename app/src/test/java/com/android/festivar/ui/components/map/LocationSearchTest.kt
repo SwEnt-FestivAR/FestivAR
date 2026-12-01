@@ -372,6 +372,24 @@ class LocationSearchTest {
     assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
   }
 
+  /** Breaks if a search stopped by a newer query is reported as a failed search. */
+  @Test
+  fun cancelledSearch_isNotAnError() = runTest {
+    val never = CompletableDeferred<List<Location>>()
+    val repository = FakeLocationRepository { query ->
+      if (query == "old") never.await() else listOf(epfl)
+    }
+    val search = search(repository)
+    search.onQueryChange("old")
+    advanceTimeBy(301.milliseconds)
+    search.onQueryChange("new")
+    // Lets the cancelled search run its catch clauses, before the new one starts.
+    runCurrent()
+    assertEquals(LocationSearchState.Searching, search.state.value)
+    advanceUntilIdle()
+    assertEquals(LocationSearchState.Results(listOf(epfl)), search.state.value)
+  }
+
   /** Breaks if a space added during the pause restarts the wait before the search. */
   @Test
   fun trailingSpaceDuringThePause_doesNotRestartTheWait() = runTest {
