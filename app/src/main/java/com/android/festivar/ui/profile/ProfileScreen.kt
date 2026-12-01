@@ -49,7 +49,7 @@ import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.Avatar
-import com.android.festivar.ui.components.FestivarConfirmDialog
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.FestivarFieldError
 import com.android.festivar.ui.components.FestivarTextField
 import com.android.festivar.ui.components.states.NoticeSnackbar

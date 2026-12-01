@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.dialogs.MemberDialog
+import com.android.festivar.ui.components.dialogs.MemberDialogAction
+import com.android.festivar.ui.components.dialogs.MemberDialogTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,27 +24,27 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
-/** Unit tests of [MemberDialog]. */
+/** Unit tests of [com.android.festivar.ui.components.dialogs.MemberDialog]. */
 @RunWith(AndroidJUnit4::class)
 class MemberDialogTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val yasser = User("u1", name = "Yasser", surname = "Ameur")
 
-  /** Shows a [MemberDialog] of [yasser] with a "Staff" badge, "3 tasks" and the [actions]. */
+  /** Shows a [com.android.festivar.ui.components.dialogs.MemberDialog] of [yasser] with a "Staff" badge, "3 tasks" and the [actions]. */
   private fun setMemberDialog(
       actions: List<MemberDialogAction> = emptyList(),
       onDismiss: () -> Unit = {},
   ) {
     composeTestRule.setContent {
       AppTheme {
-        MemberDialog(
-            user = yasser,
-            onDismiss = onDismiss,
-            badge = { Text("Staff") },
-            supportingText = "3 tasks",
-            actions = actions,
-        )
+          MemberDialog(
+              user = yasser,
+              onDismiss = onDismiss,
+              badge = { Text("Staff") },
+              supportingText = "3 tasks",
+              actions = actions,
+          )
       }
     }
     composeTestRule.waitForIdle()

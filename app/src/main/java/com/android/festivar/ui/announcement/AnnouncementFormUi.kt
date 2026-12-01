@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.FestivarChipSelector
-import com.android.festivar.ui.components.FestivarDiscardDialog
+import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.FestivarFieldError
 import com.android.festivar.ui.components.FestivarFieldWithError
 import com.android.festivar.ui.components.FestivarTextField

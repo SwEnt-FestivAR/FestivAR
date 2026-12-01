@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.android.festivar.R
-import com.android.festivar.ui.components.FestivarDiscardDialog
+import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskContent
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags

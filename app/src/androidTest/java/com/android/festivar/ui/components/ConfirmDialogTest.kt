@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,15 +24,15 @@ class ConfirmDialogTest {
   private fun setDialog(destructive: Boolean = true) {
     composeTestRule.setContent {
       AppTheme {
-        FestivarConfirmDialog(
-            title = "Discard this task?",
-            message = "What you typed will be lost.",
-            confirmText = "Discard",
-            dismissText = "Keep editing",
-            onConfirm = { confirmed++ },
-            onDismiss = { dismissed++ },
-            destructive = destructive,
-        )
+          FestivarConfirmDialog(
+              title = "Discard this task?",
+              message = "What you typed will be lost.",
+              confirmText = "Discard",
+              dismissText = "Keep editing",
+              onConfirm = { confirmed++ },
+              onDismiss = { dismissed++ },
+              destructive = destructive,
+          )
       }
     }
   }
@@ -38,11 +40,11 @@ class ConfirmDialogTest {
   private fun setDiscardDialog() {
     composeTestRule.setContent {
       AppTheme {
-        FestivarDiscardDialog(
-            title = "Discard this task?",
-            onConfirm = { confirmed++ },
-            onDismiss = { dismissed++ },
-        )
+          FestivarDiscardDialog(
+              title = "Discard this task?",
+              onConfirm = { confirmed++ },
+              onDismiss = { dismissed++ },
+          )
       }
     }
   }
