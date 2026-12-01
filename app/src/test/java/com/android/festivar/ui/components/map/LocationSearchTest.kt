@@ -358,6 +358,20 @@ class LocationSearchTest {
     assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
   }
 
+  /** Breaks if a space added before the text sends a second, identical request. */
+  @Test
+  fun leadingSpace_doesNotSearchAgain() = runTest {
+    val repository = FakeLocationRepository { listOf(vidy) }
+    val search = search(repository)
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    search.onQueryChange(" vid")
+    advanceUntilIdle()
+    assertEquals(listOf("vid"), repository.queries)
+    assertEquals(" vid", search.query.value)
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
+  }
+
   /** Breaks if a space added during the pause restarts the wait before the search. */
   @Test
   fun trailingSpaceDuringThePause_doesNotRestartTheWait() = runTest {
