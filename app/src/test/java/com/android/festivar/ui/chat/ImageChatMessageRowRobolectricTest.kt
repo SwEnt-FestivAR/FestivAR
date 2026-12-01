@@ -1,6 +1,7 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +17,7 @@ import java.time.ZonedDateTime
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** Unit tests for [ImageChatMessageRow] running on Robolectric to ensure code coverage. */
 @RunWith(AndroidJUnit4::class)
@@ -202,6 +204,7 @@ class ImageChatMessageRowRobolectricTest {
       }
     }
 
+    shadowOf(Looper.getMainLooper()).idle()
     composeTestRule.waitForIdle()
     composeTestRule
         .onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE, useUnmergedTree = true)
