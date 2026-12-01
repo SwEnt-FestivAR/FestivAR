@@ -112,7 +112,7 @@ class EventFormHelpersTest {
     )
     assertNull(computeStartDateTime(null, null, zone))
     assertEquals(
-        com.android.festivar.ui.components.FieldError.EMPTY_EVENT_NAME,
+        com.android.festivar.ui.components.forms.FieldError.EMPTY_EVENT_NAME,
         validateEventName(" ", true),
     )
     assertNull(validateEventName("Festival", true))
