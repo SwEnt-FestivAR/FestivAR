@@ -6,28 +6,23 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Gemini
 
-import android.content.ContentResolver
-import android.net.Uri
 import android.util.Log
-import android.webkit.MimeTypeMap
 import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
-import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError
 import com.android.festivar.ui.event.EventFormViewModel
+import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
-import com.android.festivar.ui.profile.isProfilePictureTooLarge
-import java.io.File
-import java.io.FileOutputStream
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
@@ -38,7 +33,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val LOG_TAG = "CreateEventViewModel"
@@ -111,8 +105,7 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        // The typed venue has no coordinates yet: the search of the location sets them.
-        location = null,
+        location = venue,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -143,6 +136,8 @@ class CreateEventViewModel(
   private var pendingEventId: String? = null
 
   private val imageStorage = dataRepository.imageStorage
+  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
+  override val imageSaveErrorResId = R.string.create_event_error_save_failed
 
   /** Whether leaving the form would discard any entered event details. */
   val needsDiscardConfirmation: Boolean
@@ -256,157 +251,19 @@ class CreateEventViewModel(
   }
 
   private suspend fun onSaveFailed(eventId: String, error: Exception) {
-    Log.w(TAG, "Creating the event failed, checking whether it was stored", error)
-    val alreadySaved =
-        try {
-          // Note: Firebase throws an error when the event doesn't exist, so this is fine,
-          // but if a mock or stub sends null instead of throwing, alreadySaved would be true
-          // even though the value is null (keep in mind if testing that behavior).
-          withTimeout(saveTimeoutMs) { dataRepository.eventsRepository.getEvent(eventId) }
-          true
-        } catch (e: TimeoutCancellationException) {
-          Log.e(TAG, "The event could not be checked in time, so it may not be stored")
-          false
-        } catch (e: CancellationException) {
-          throw e
-        } catch (checkError: Exception) {
-          Log.e(TAG, "The event could not be checked, so it may not be stored", checkError)
-          false
-        }
+    val storedEvent =
+        checkStoredEventOnSaveFailed(
+            eventId = eventId,
+            eventsRepository = dataRepository.eventsRepository,
+            saveTimeoutMs = saveTimeoutMs,
+            logTag = TAG,
+            error = error,
+        )
+    val alreadySaved = storedEvent != null
+
     updateState {
       if (alreadySaved) it.copy(isSaving = false, createdEventId = eventId)
       else it.copy(isSaving = false, errorMsg = R.string.create_event_error_save_failed)
-    }
-  }
-
-  private fun deleteTemporaryImage(file: File) {
-    if (file.exists() && !file.delete()) {
-      Log.w(LOG_TAG, "Could not delete temporary image ${file.path}")
-    }
-  }
-
-  internal fun deleteTemporaryImageForTesting(file: File) = deleteTemporaryImage(file)
-
-  /** Opens the delete image confirmation dialog if an image is present. */
-  fun requestDeleteImage() {
-    if (!uiState.value.hasImage) return
-    updateState { it.copy(showDeleteImageConfirmation = true) }
-  }
-
-  internal fun setImageUrlForTesting(url: String?) {
-    updateState { it.copy(imageUrl = url) }
-  }
-
-  /** Closes the delete image confirmation dialog without deleting the image. */
-  fun cancelDeleteImage() {
-    updateState { it.copy(showDeleteImageConfirmation = false) }
-  }
-
-  /** Confirms deleting the image from storage and removes it from the form state. */
-  fun confirmDeleteImage() {
-    val urlToDelete = uiState.value.imageUrl
-    updateState { it.copy(imageUrl = null, showDeleteImageConfirmation = false) }
-    if (!urlToDelete.isNullOrEmpty()) {
-      CoroutineScope(ioDispatcher + NonCancellable).launch {
-        try {
-          imageStorage.delete(urlToDelete)
-        } catch (e: Exception) {
-          Log.e(LOG_TAG, "Error deleting image", e)
-        }
-      }
-    }
-  }
-
-  private suspend fun saveImage(storedImage: StoredImage) {
-    val oldImageUrl = uiState.value.imageUrl
-    var newImageUrl: String? = null
-    try {
-      newImageUrl = imageStorage.upload(storedImage, "events")
-      updateState {
-        it.copy(
-            imageUrl = newImageUrl,
-            isSaving = false,
-        )
-      }
-      var oldImageDeletionFailed = false
-      if (!oldImageUrl.isNullOrBlank() && oldImageUrl != newImageUrl) {
-        try {
-          imageStorage.delete(oldImageUrl)
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          Log.e(LOG_TAG, "Error deleting old event image", e)
-          oldImageDeletionFailed = true
-        }
-      }
-      if (oldImageDeletionFailed) {
-        updateState {
-          it.copy(
-              errorMsg = R.string.create_event_error_save_failed,
-          )
-        }
-      }
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      Log.e(LOG_TAG, "Error saving event image", e)
-      newImageUrl?.let { uploadedUrl ->
-        try {
-          imageStorage.delete(uploadedUrl)
-        } catch (cleanupError: Exception) {
-          Log.e(LOG_TAG, "Error cleaning up event image", cleanupError)
-        }
-      }
-      updateState { it.copy(isSaving = false, errorMsg = R.string.create_event_error_save_failed) }
-    }
-  }
-
-  @OptIn(ExperimentalStdlibApi::class)
-  fun updateImage(uri: Uri, contentResolver: ContentResolver, cacheDir: File) {
-    if (currentState.isSaving) return
-    updateState { it.copy(isSaving = true, errorMsg = null) }
-    viewModelScope.launch {
-      var temporaryFile: File? = null
-      try {
-        val extension =
-            MimeTypeMap.getSingleton().getExtensionFromMimeType(contentResolver.getType(uri))
-                ?: "jpg"
-        val storedImage: StoredImage? =
-            withContext(ioDispatcher) {
-              val file = File.createTempFile("temp-event-image-", ".$extension", cacheDir)
-              try {
-                val input =
-                    contentResolver.openInputStream(uri) ?: error("Unable to read selected image.")
-                input.use { FileOutputStream(file).use { output -> input.copyTo(output) } }
-                if (isProfilePictureTooLarge(file.length())) {
-                  deleteTemporaryImage(file)
-                  null
-                } else {
-                  StoredImage(file)
-                }
-              } catch (e: Exception) {
-                deleteTemporaryImage(file)
-                throw e
-              }
-            }
-        if (storedImage == null) {
-          updateState { it.copy(isSaving = false, errorMsg = R.string.profile_picture_too_large) }
-        } else {
-          temporaryFile = storedImage.file
-          saveImage(storedImage)
-        }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "Unable to read selected image", e)
-        updateState {
-          it.copy(isSaving = false, errorMsg = R.string.create_event_error_save_failed)
-        }
-      } finally {
-        temporaryFile?.let { file ->
-          withContext(NonCancellable + ioDispatcher) { deleteTemporaryImage(file) }
-        }
-      }
     }
   }
 }
