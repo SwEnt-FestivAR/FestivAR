@@ -15,7 +15,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.firestore
 import io.mockk.every
 import io.mockk.mockk
-import java.lang.reflect.InvocationTargetException
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -263,6 +262,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(TaskSpot.at(2.5, -7.0), repository.getTask(pinned.taskId).spot)
   }
 
+  /** Breaks if a stored task without an ownerId is accepted. */
   @Test
   fun documentToTask_failsWhenTheOwnerIsMissing() = runBlocking {
     val snapshot = mockk<DocumentSnapshot>(relaxed = true)
@@ -272,12 +272,12 @@ class TaskRepositoryFirebaseTest {
     every { snapshot.getString("title") } returns "Old task"
     every { snapshot.getString("ownerId") } returns null
     every { snapshot.get(any<String>()) } returns null
+    every { snapshot.get("assignees") } returns emptyList<String>()
 
     val failure = runCatching { invokeDocumentToTask(snapshot) }.exceptionOrNull()
 
     // The method is called through reflection, so the real error is wrapped.
-    val cause = (failure as? InvocationTargetException)?.cause ?: failure
-    assertTrue(cause is IllegalStateException)
+    val cause = generateSequence(failure) { it.cause }.firstOrNull { it is IllegalStateException }
     assertEquals("Task 'task-1' has missing ownerId", cause?.message)
   }
 
@@ -408,7 +408,7 @@ class TaskRepositoryFirebaseTest {
       Task(
           ownerId = Firebase.auth.currentUser?.uid ?: "owner-1",
           taskId = "task-${UUID.randomUUID()}",
-          eventId = "event-1",
+          eventId = "event-1-$runId",
           title = "Task",
           description = "Description",
           startTime = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich")),
