@@ -154,10 +154,7 @@ class ChatTest {
             content =
                 MessageContent.Text(
                     "Hello",
-                    listOf(
-                        "https://example.com/1.jpg",
-                        "https://example.com/2.jpg",
-                    ),
+                    "https://example.com/1.jpg",
                 ),
         )
 
@@ -168,11 +165,7 @@ class ChatTest {
             "sentAt" to sentAt.toString(),
             "type" to "TEXT",
             "text" to "Hello",
-            "imageUrls" to
-                listOf(
-                    "https://example.com/1.jpg",
-                    "https://example.com/2.jpg",
-                ),
+            "imageUrl" to "https://example.com/1.jpg",
         ),
         original.toMap(),
     )
@@ -188,11 +181,11 @@ class ChatTest {
     assertEquals(original, ChatMessage.fromMap(original.toMap()))
   }
 
-  /** Breaks if text messages saved without imageUrls can no longer be read. */
+  /** Breaks if text messages saved without imageUrl can no longer be read. */
   @Test
-  fun textMessageMapDefaultsMissingImageUrls() {
+  fun textMessageMapDefaultsMissingImageUrl() {
     val original = message(content = MessageContent.Text("Hello"))
-    val stored = original.toMap() - "imageUrls"
+    val stored = original.toMap() - "imageUrl"
 
     assertEquals(original, ChatMessage.fromMap(stored))
   }
@@ -217,8 +210,8 @@ class ChatTest {
     assertInvalid("Invalid chat message data: bad type 'UNKNOWN'.") {
       ChatMessage.fromMap(stored + ("type" to "UNKNOWN"))
     }
-    assertInvalid("Invalid chat message data: 'imageUrls' is missing or invalid.") {
-      ChatMessage.fromMap(stored + ("imageUrls" to listOf("ok", 42)))
+    assertInvalid("Invalid chat message data: 'imageUrl' is missing or invalid.") {
+      ChatMessage.fromMap(stored + ("imageUrl" to 42))
     }
   }
 
