@@ -1,6 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.forms
 
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -25,11 +25,6 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.festivar.ui.components.forms.DEFAULT_MAX_LENGTH
-import com.android.festivar.ui.components.forms.FestivarFieldError
-import com.android.festivar.ui.components.forms.FestivarPickerField
-import com.android.festivar.ui.components.forms.FestivarTextField
-import com.android.festivar.ui.components.forms.FestivarTextFieldTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule

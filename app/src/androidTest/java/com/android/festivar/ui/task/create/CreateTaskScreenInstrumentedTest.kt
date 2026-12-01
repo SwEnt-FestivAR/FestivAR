@@ -19,10 +19,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
-import com.android.festivar.ui.components.checkTheOnlyCounterIsUnder
 import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
+import com.android.festivar.ui.components.forms.checkTheOnlyCounterIsUnder
 import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
