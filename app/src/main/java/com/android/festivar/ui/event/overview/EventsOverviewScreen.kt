@@ -66,9 +66,9 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
-import com.android.festivar.ui.components.EmptyState
-import com.android.festivar.ui.components.FilterChip
-import com.android.festivar.ui.components.RefreshableStateList
+import com.android.festivar.ui.components.states.EmptyState
+import com.android.festivar.ui.components.states.FilterChip
+import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
 import com.android.festivar.ui.components.floatingShadow
 import com.android.festivar.ui.theme.AppTheme

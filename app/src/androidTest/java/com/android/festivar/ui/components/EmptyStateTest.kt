@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.ui.components.states.EmptyState
+import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,15 +38,15 @@ class EmptyStateTest {
     var withActions by mutableStateOf(true)
     composeTestRule.setContent {
       AppTheme {
-        EmptyState(
-            icon = R.drawable.ic_event,
-            title = "No items yet",
-            subtitle = "Add one.",
-            actions =
-                if (withActions) {
-                  { Button(onClick = { clicks++ }) { Text(text = "Add") } }
-                } else null,
-        )
+          EmptyState(
+              icon = R.drawable.ic_event,
+              title = "No items yet",
+              subtitle = "Add one.",
+              actions =
+                  if (withActions) {
+                      { Button(onClick = { clicks++ }) { Text(text = "Add") } }
+                  } else null,
+          )
       }
     }
 

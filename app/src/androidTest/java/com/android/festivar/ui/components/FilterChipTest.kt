@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,13 +24,13 @@ class FilterChipTest {
   private fun setChip(selected: Boolean, onClick: () -> Unit = {}) {
     composeTestRule.setContent {
       AppTheme {
-        FilterChip(
-            label = "Upcoming",
-            count = 3,
-            selected = selected,
-            onClick = onClick,
-            modifier = Modifier.testTag("chip"),
-        )
+          FilterChip(
+              label = "Upcoming",
+              count = 3,
+              selected = selected,
+              onClick = onClick,
+              modifier = Modifier.testTag("chip"),
+          )
       }
     }
   }

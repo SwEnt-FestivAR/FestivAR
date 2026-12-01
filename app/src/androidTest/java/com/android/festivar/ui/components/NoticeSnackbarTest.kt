@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,7 +31,7 @@ class NoticeSnackbarTest {
     val events = mutableListOf<String>()
     composeTestRule.setContent {
       AppTheme {
-        NoticeSnackbar("Voice note not sent.", "Retry", onAction = { events += "action" })
+          NoticeSnackbar("Voice note not sent.", "Retry", onAction = { events += "action" })
       }
     }
 
@@ -56,12 +57,12 @@ class NoticeSnackbarTest {
     val events = mutableListOf<String>()
     composeTestRule.setContent {
       AppTheme {
-        NoticeSnackbar(
-            "Voice note not sent.",
-            "Retry",
-            onAction = { events += "action" },
-            actionModifier = Modifier.testTag("retry"),
-        )
+          NoticeSnackbar(
+              "Voice note not sent.",
+              "Retry",
+              onAction = { events += "action" },
+              actionModifier = Modifier.testTag("retry"),
+          )
       }
     }
 

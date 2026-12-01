@@ -9,6 +9,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.states.EmptyStateCard
+import com.android.festivar.ui.components.states.EmptyStateCardPreview
+import com.android.festivar.ui.components.states.EmptyStateCardTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,13 +29,13 @@ class EmptyStateCardTest {
   private fun setCard(onAction: () -> Unit = {}, modifier: Modifier = Modifier) {
     composeTestRule.setContent {
       AppTheme {
-        EmptyStateCard(
-            title = TITLE,
-            subtitle = SUBTITLE,
-            actionLabel = ACTION,
-            onAction = onAction,
-            modifier = modifier,
-        )
+          EmptyStateCard(
+              title = TITLE,
+              subtitle = SUBTITLE,
+              actionLabel = ACTION,
+              onAction = onAction,
+              modifier = modifier,
+          )
       }
     }
   }

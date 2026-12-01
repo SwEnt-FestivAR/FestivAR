@@ -11,9 +11,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.ui.components.FixedBottomBar
-import com.android.festivar.ui.components.InfoNote
-import com.android.festivar.ui.components.InfoNoteButton
-import com.android.festivar.ui.components.NoticeSnackbar
+import com.android.festivar.ui.components.states.InfoNote
+import com.android.festivar.ui.components.states.InfoNoteButton
+import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme
 
 /**
