@@ -1,5 +1,6 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
 import androidx.lifecycle.ViewModel
