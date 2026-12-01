@@ -61,7 +61,8 @@ class EditAnnouncementViewModelTest {
           eventId = "event-1",
           ownerId = "owner-1",
           title = "Balelec",
-          members = listOf("owner-1", "manager-1", "author-1", "lead-2", "staff-1").map { User(it) },
+          members =
+              listOf("owner-1", "manager-1", "author-1", "lead-2", "staff-1").map { User(it) },
           roles =
               mapOf(
                   "owner-1" to Role.OWNER,
@@ -358,7 +359,8 @@ class EditAnnouncementViewModelTest {
             roles = event.roles - "manager-1",
         )
     // The event stored at save time, and the user read at save time.
-    val cases = listOf(demoted to "manager-1", kicked to "manager-1", event to "", event to "staff-1")
+    val cases =
+        listOf(demoted to "manager-1", kicked to "manager-1", event to "", event to "staff-1")
 
     cases.forEach { (latest, userAtSave) ->
       runBlocking { repo.local.editEvent("event-1", event) }

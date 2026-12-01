@@ -51,8 +51,8 @@ private const val UI_WAIT_TIMEOUT = 5_000L
 /**
  * The Edit announcement screen on its ViewModel and an in-memory repository: what it shows while
  * loading, loaded and failed, that it leaves for a user who cannot edit, what a save stores, and
- * that it passes its state, texts and actions to the shared form. The rules themselves are unit tested in
- * `EditAnnouncementViewModelTest`, and the shared form in `AnnouncementFormUiTest`.
+ * that it passes its state, texts and actions to the shared form. The rules themselves are unit
+ * tested in `EditAnnouncementViewModelTest`, and the shared form in `AnnouncementFormUiTest`.
  */
 class EditAnnouncementScreenTest {
   // The same rule as CreateAnnouncementScreenTest, not the v2 one: the screen collects the state at
@@ -267,7 +267,9 @@ class EditAnnouncementScreenTest {
   fun aUserDemotedBeforeTheSaveLeavesWithoutSaving() {
     showLoadedScreen(userId = MANAGER_ID)
     editTitle("Gates open at 17:00")
-    runBlocking { local.editEvent(EVENT_ID, event.copy(roles = event.roles + (MANAGER_ID to Role.STAFF))) }
+    runBlocking {
+      local.editEvent(EVENT_ID, event.copy(roles = event.roles + (MANAGER_ID to Role.STAFF)))
+    }
 
     saveButton().performClick()
     composeTestRule.waitUntil(UI_WAIT_TIMEOUT) { backCount > 0 }
