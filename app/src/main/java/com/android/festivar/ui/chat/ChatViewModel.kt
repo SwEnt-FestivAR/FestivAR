@@ -261,7 +261,7 @@ class ChatViewModel(
         }
 
         val messageId = chatRepository.getNewUid()
-        val messageContent = MessageContent.Text(text = text, imageUrls = listOf(imageUrl))
+        val messageContent = MessageContent.Text(text = text, imageUrl = imageUrl)
         val message =
             ChatMessage(
                 messageId = messageId,

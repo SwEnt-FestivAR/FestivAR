@@ -58,7 +58,7 @@ class ChatMessageRowRobolectricTest {
           content =
               MessageContent.Text(
                   text = "Chaque table à sa place !",
-                  imageUrls = listOf("https://example.com/image.png"),
+                  imageUrl = "https://example.com/image.png",
               ),
       )
 

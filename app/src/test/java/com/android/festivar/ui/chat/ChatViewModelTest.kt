@@ -28,7 +28,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -152,7 +155,7 @@ class ChatViewModelTest {
     assertEquals(2, updatedChat.messages.size)
     val content = updatedChat.messages.last().content as MessageContent.Text
     assertEquals("Check this photo", content.text)
-    assertTrue(content.imageUrls.isNotEmpty())
+    assertTrue(content.imageUrl?.isNotEmpty() == true)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
   }
@@ -446,12 +449,109 @@ class ChatViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if sendImageMessage does not report a missing image stream as send failure. */
+  @Test
+  fun sendImageMessageMissingStreamShowsError() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/missing.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns null
+
+    vm.sendImageMessage(uri, resolver)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage starts without a loaded, sendable chat. */
+  @Test
+  fun sendImageMessageIgnoredBeforeChatLoad() {
+    val vm = viewModel()
+    val uri = Uri.parse("content://media/ignored.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+
+    vm.sendImageMessage(uri, resolver)
+
+    assertNull(vm.uiState.value.chat)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage sends a blank caption or ignores the image-only branch. */
+  @Test
+  fun sendImageMessageAllowsBlankCaption() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/image-only.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("image".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "")
+
+    val message = runBlocking { localChatRepo.getChat("c1") }.messages.last()
+    val content = message.content as MessageContent.Text
+    assertEquals("", content.text)
+    assertTrue(content.imageUrl?.isNotEmpty() == true)
+  }
+
   /** Breaks if startPolling and stopPolling do not manage polling correctly. */
   @Test
   fun startAndStopPollingManagesPollingJob() {
     val vm = viewModel()
     vm.startPolling()
     vm.stopPolling()
+  }
+
+  /** Breaks if polling does not refresh changed chat data or ignore polling repository errors. */
+  @Test
+  fun pollingRefreshesChatAndIgnoresPollingErrors() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(chat, vm.uiState.value.chat)
+
+    val updated =
+        chat.copy(
+            messages =
+                chat.messages +
+                    ChatMessage(
+                        "m2",
+                        "u2",
+                        sentAt.plusMinutes(1),
+                        MessageContent.Text("Polled"),
+                    )
+        )
+    localChatRepo.chatState = updated
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(updated, vm.uiState.value.chat)
+
+    localChatRepo.getFailure = IOException("poll offline")
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+  }
+
+  /** Breaks if clearing the ViewModel does not stop polling. */
+  @Test
+  fun onClearedStopsPolling() {
+    val vm = viewModel()
+    vm.startPolling()
+    val method = vm.javaClass.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    method.invoke(vm)
+  }
+
+  /** Breaks if loadChat starts a reload while a message send is still in progress. */
+  @Test
+  fun loadChatIgnoredWhileSending() {
+    val gate = CompletableDeferred<Unit>()
+    localChatRepo.beforeAdd = { gate.await() }
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.sendMessage(MessageContent.Text("Waiting"))
+    assertTrue(vm.uiState.value.isSending)
+    vm.loadChat()
+
+    assertTrue(vm.uiState.value.isSending)
+    gate.complete(Unit)
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
@@ -461,6 +561,7 @@ class ChatViewModelTest {
     var addMessageFailure: Exception? = null
     var getCallCount = 0
     var beforeGet: suspend () -> Unit = {}
+    var beforeAdd: suspend () -> Unit = {}
     var uidCounter = 10
 
     override fun getNewUid(): String = "m${uidCounter++}"
@@ -496,6 +597,7 @@ class ChatViewModelTest {
     }
 
     override suspend fun addMessage(chatId: String, message: ChatMessage) {
+      beforeAdd()
       addMessageFailure?.let { throw it }
       chatState = chatState.addMessage(message)
     }

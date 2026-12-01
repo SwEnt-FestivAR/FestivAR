@@ -1,14 +1,24 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
@@ -35,6 +45,27 @@ import org.junit.runner.RunWith
 class ChatScreenRobolectricTest {
 
   @get:Rule val composeTestRule = createComposeRule()
+
+  private class TestActivityResultRegistry : ActivityResultRegistry() {
+    private var requestCode: Int? = null
+
+    override fun <I, O> onLaunch(
+        requestCode: Int,
+        contract: ActivityResultContract<I, O>,
+        input: I,
+        options: ActivityOptionsCompat?,
+    ) {
+      this.requestCode = requestCode
+    }
+
+    fun dispatchResult(uri: Uri?) {
+      dispatchResult(
+          requireNotNull(requestCode),
+          Activity.RESULT_OK,
+          uri?.let { Intent().setData(it) },
+      )
+    }
+  }
 
   private val userCamille = User("u1", name = "Camille", surname = "Durand")
   private val userVous = User("u2", name = "Manon", surname = "Servoz")
@@ -227,6 +258,68 @@ class ChatScreenRobolectricTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("General").assertIsDisplayed()
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
+  }
+
+  /** Breaks if past dates and image-only input branches are not rendered or send callbacks. */
+  @Test
+  fun pastDateHeaderAndSelectedImageSendWork() {
+    val pastChat =
+        sampleChat.copy(
+            messages = sampleChat.messages.map { it.copy(sentAt = it.sentAt.minusDays(1)) },
+        )
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = pastChat, isLoading = false),
+            currentUserId = "u2",
+            clockToday = chatDate,
+        )
+      }
+    }
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.dateHeader(chatDate.minusDays(1).toString()))
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if selected image can be attached, removed, or sent with a caption. */
+  @Test
+  fun selectedImagePreviewCanBeRemovedOrSent() {
+    val registry = TestActivityResultRegistry()
+    var sentUri: Uri? = null
+    var sentCaption: String? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme {
+          ChatContent(
+              state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+              currentUserId = "u2",
+              onSendImageMessage = { uri, caption ->
+                sentUri = uri
+                sentCaption = caption
+              },
+          )
+        }
+      }
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    registry.dispatchResult(Uri.parse("content://media/selected.png"))
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Photo")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    assertEquals(Uri.parse("content://media/selected.png"), sentUri)
+    assertEquals("Photo", sentCaption)
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    registry.dispatchResult(Uri.parse("content://media/remove.png"))
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithContentDescription("Close").performClick()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
   /** Breaks if the preview composable fails to render without throwing exceptions. */

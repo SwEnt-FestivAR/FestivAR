@@ -163,8 +163,13 @@ data class ChatMessage(
       val type = stringField("type")
       val content: MessageContent =
           when (type) {
-            "TEXT" -> {
-              val text = stringField("text")
+            "TEXT",
+            "IMAGE" -> {
+              val text =
+                  when (type) {
+                    "TEXT" -> stringField("text")
+                    else -> (map["text"] as? String) ?: ""
+                  }
               val imageUrl =
                   map["imageUrl"]?.let { value ->
                     require(value is String && value.isNotBlank()) {

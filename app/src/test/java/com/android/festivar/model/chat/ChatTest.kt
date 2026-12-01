@@ -114,9 +114,9 @@ class ChatTest {
   /** Breaks if text content with an image rejects blank text. */
   @Test
   fun textContentAllowsBlankTextWhenImagePresent() {
-    val content =
-        MessageContent.Text(text = "   ", imageUrls = listOf("https://example.com/img.png"))
+    val content = MessageContent.Text(text = "   ", imageUrl = "https://example.com/img.png")
     assertEquals("   ", content.text)
+    assertEquals("https://example.com/img.png", content.imageUrl)
   }
 
   /**
@@ -255,12 +255,30 @@ class ChatTest {
             "sentAt" to sentAt.toString(),
             "type" to "IMAGE",
             "text" to "Photo",
-            "imageUrls" to listOf("https://example.com/img.png"),
+            "imageUrl" to "https://example.com/img.png",
         )
     val msg = ChatMessage.fromMap(map)
     assertEquals("m1", msg.messageId)
     val content = msg.content as MessageContent.Text
     assertEquals("Photo", content.text)
-    assertEquals(listOf("https://example.com/img.png"), content.imageUrls)
+    assertEquals("https://example.com/img.png", content.imageUrl)
+  }
+
+  /** Breaks if legacy imageUrls storage is no longer reconstructed as an image message. */
+  @Test
+  fun fromMapReadsLegacyImageUrls() {
+    val map =
+        mapOf(
+            "messageId" to "m1",
+            "authorId" to "u1",
+            "sentAt" to sentAt.toString(),
+            "type" to "TEXT",
+            "text" to "Legacy photo",
+            "imageUrls" to listOf("https://example.com/legacy.png"),
+        )
+
+    val content = (ChatMessage.fromMap(map).content as MessageContent.Text)
+    assertEquals("Legacy photo", content.text)
+    assertEquals("https://example.com/legacy.png", content.imageUrl)
   }
 }
