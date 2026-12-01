@@ -15,6 +15,7 @@ import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError as validateEndDateError
 import com.android.festivar.ui.event.EventFormViewModel
+import com.android.festivar.ui.event.EventImageHandler
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
@@ -22,6 +23,8 @@ import com.android.festivar.ui.event.validateEventName
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +76,14 @@ data class EditEventUIState(
     val endZone: ZoneId = ZoneId.systemDefault(),
     /** Resource id for the latest form error message displayed to the user. */
     @param:StringRes val errorMsg: Int? = null,
+    /** URL of the event image, or null when there is none. */
+    val imageUrl: String? = null,
+    /** True when the delete image confirmation dialog should be shown. */
+    val showDeleteImageConfirmation: Boolean = false,
 ) {
+  val hasImage: Boolean
+    get() = !imageUrl.isNullOrEmpty()
+
   /** Full start timestamp assembled from the selected start date, time, and zone. */
   val startDateTime: ZonedDateTime?
     get() = computeStartDateTime(range.startDate, range.startTime, zone)
@@ -113,7 +123,8 @@ data class EditEventUIState(
             (name != event.title ||
                 range != event.range() ||
                 venue != event.venue ||
-                notes != event.description)
+                notes != event.description ||
+                (imageUrl ?: "") != event.imageUrl)
 
   /** True when the form is valid, changed, not busy, and not already saved. */
   val canSave: Boolean
@@ -131,6 +142,7 @@ data class EditEventUIState(
         // A venue typed by hand has no coordinates: only an untouched venue keeps the location.
         // The search of the place (#705) replaces this.
         location = if (venue == original.venue) original.location else null,
+        imageUrl = imageUrl ?: "",
     )
   }
 
@@ -148,10 +160,12 @@ data class EditEventUIState(
           savedEventId = null,
           showDiscardConfirmation = false,
           isDiscarded = false,
+          showDeleteImageConfirmation = false,
           errorFetchMsg = null,
           zone = event.startDate.zone,
           endZone = event.endDate.zone,
           errorMsg = null,
+          imageUrl = event.imageUrl.ifEmpty { null },
       )
 }
 
@@ -167,10 +181,15 @@ class EditEventViewModel(
     private val dataRepository: DataRepository,
     private val currentUserId: () -> String,
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    private val ioDispatcher: CoroutineDispatcher = IO,
 ) : EventFormViewModel<EditEventUIState>(EditEventUIState()) {
   private val eventsRepository: EventsRepository = dataRepository.eventsRepository
   val uiState: StateFlow<EditEventUIState> = formState
   private var loadJob: Job? = null
+
+  private val imageStorage = dataRepository.imageStorage
+  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
+  override val imageSaveErrorResId = R.string.edit_event_error_save_failed
 
   init {
     require(saveTimeoutMs > 0) { "saveTimeoutMs must be positive" }
@@ -285,6 +304,7 @@ class EditEventViewModel(
                 startDate = updatedEvent.startDate,
                 endDate = updatedEvent.endDate,
                 location = updatedEvent.location,
+                imageUrl = updatedEvent.imageUrl,
             )
         withTimeout(saveTimeoutMs) { eventsRepository.editEvent(eventToSave.eventId, eventToSave) }
         updateState { it.load(eventToSave).copy(savedEventId = eventToSave.eventId) }
@@ -327,7 +347,8 @@ class EditEventViewModel(
           description == other.description &&
           startDate == other.startDate &&
           endDate == other.endDate &&
-          location == other.location
+          location == other.location &&
+          imageUrl == other.imageUrl
 
   /**
    * Tells whether the current user can edit [event]: they must be a member of it and their role

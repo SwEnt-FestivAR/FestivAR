@@ -105,7 +105,7 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = venue,
+        location = null,
         imageUrl = imageUrl ?: "",
     )
   }
