@@ -11,11 +11,11 @@ import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
-import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.task.TaskFormEditing
 import com.android.festivar.ui.task.TaskFormEditor
 import java.time.Duration

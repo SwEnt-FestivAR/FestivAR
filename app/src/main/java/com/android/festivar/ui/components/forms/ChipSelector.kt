@@ -32,10 +32,10 @@ fun interface OptionLabelRes<T> {
 
 /**
  * Titled single-choice row of chips: one chip per entry of [options], and the chip of [selected] is
- * the selected one. The title is the design's [com.android.festivar.ui.components.SectionLabel] and the chips are the design's
- * [com.android.festivar.ui.components.FilterChip] without a count. The options are enum entries, so comparing an option with
- * [selected] is an identity comparison. Pass a test tag through [modifier], [labelModifier] or
- * [chipModifier].
+ * the selected one. The title is the design's [com.android.festivar.ui.components.SectionLabel] and
+ * the chips are the design's [com.android.festivar.ui.components.FilterChip] without a count. The
+ * options are enum entries, so comparing an option with [selected] is an identity comparison. Pass
+ * a test tag through [modifier], [labelModifier] or [chipModifier].
  *
  * @param options The choices, one chip each, in this order.
  * @param selected The current choice.
@@ -65,13 +65,13 @@ fun <T : Enum<T>> FestivarChipSelector(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
       options.forEach { option ->
-          FilterChip(
-              label = stringResource(optionLabelRes.of(option)),
-              selected = option == selected,
-              onClick = { onSelect(option) },
-              enabled = enabled,
-              modifier = chipModifier(option),
-          )
+        FilterChip(
+            label = stringResource(optionLabelRes.of(option)),
+            selected = option == selected,
+            onClick = { onSelect(option) },
+            enabled = enabled,
+            modifier = chipModifier(option),
+        )
       }
     }
   }

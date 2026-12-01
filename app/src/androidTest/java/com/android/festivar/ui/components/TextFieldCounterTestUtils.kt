@@ -15,8 +15,8 @@ import com.android.festivar.ui.components.forms.FestivarTextFieldTestTags
  * Checks that the screen shows a single character counter, under the field tagged [fieldTag], and
  * that it reads [text], e.g. "0/500".
  *
- * The counter is a child of its [com.android.festivar.ui.components.forms.FestivarTextField], which merges it, so it is looked up in the
- * unmerged tree.
+ * The counter is a child of its [com.android.festivar.ui.components.forms.FestivarTextField], which
+ * merges it, so it is looked up in the unmerged tree.
  */
 fun ComposeTestRule.checkTheOnlyCounterIsUnder(fieldTag: String, text: String) {
   onAllNodesWithTag(FestivarTextFieldTestTags.COUNTER, useUnmergedTree = true).assertCountEquals(1)

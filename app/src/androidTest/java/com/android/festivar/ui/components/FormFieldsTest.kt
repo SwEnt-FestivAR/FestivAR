@@ -47,12 +47,12 @@ class FormFieldsTest {
   fun textField_showsItsLabelAndValue() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "Run power to stage",
-              onValueChange = {},
-              label = "Title",
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = "Run power to stage",
+            onValueChange = {},
+            label = "Title",
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -68,15 +68,15 @@ class FormFieldsTest {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableStateOf("") }
-          FestivarTextField(
-              value = value,
-              onValueChange = {
-                  value = it
-                  typed = it
-              },
-              label = "Title",
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = value,
+            onValueChange = {
+              value = it
+              typed = it
+            },
+            label = "Title",
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -92,13 +92,13 @@ class FormFieldsTest {
   fun textField_withAPasswordTransformation_isMarkedAsAPasswordField() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "secret",
-              onValueChange = {},
-              label = "Password",
-              visualTransformation = PasswordVisualTransformation(),
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = "secret",
+            onValueChange = {},
+            label = "Password",
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -112,12 +112,12 @@ class FormFieldsTest {
   fun textField_withoutATransformation_isNotAPasswordField() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "visible",
-              onValueChange = {},
-              label = "Title",
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = "visible",
+            onValueChange = {},
+            label = "Title",
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -132,16 +132,16 @@ class FormFieldsTest {
     var clicks = 0
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "",
-              onValueChange = {},
-              label = "Password",
-              trailingIcon = {
-                  IconButton(onClick = { clicks++ }, modifier = Modifier.testTag("trailing")) {
-                      Text("show")
-                  }
-              },
-          )
+        FestivarTextField(
+            value = "",
+            onValueChange = {},
+            label = "Password",
+            trailingIcon = {
+              IconButton(onClick = { clicks++ }, modifier = Modifier.testTag("trailing")) {
+                Text("show")
+              }
+            },
+        )
       }
     }
 
@@ -159,16 +159,16 @@ class FormFieldsTest {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableStateOf("") }
-          FestivarTextField(
-              value = value,
-              onValueChange = {
-                  value = it
-                  typed = it
-              },
-              label = "Title",
-              maxLength = 5,
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = value,
+            onValueChange = {
+              value = it
+              typed = it
+            },
+            label = "Title",
+            maxLength = 5,
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -186,16 +186,16 @@ class FormFieldsTest {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableStateOf(typed) }
-          FestivarTextField(
-              value = value,
-              onValueChange = {
-                  value = it
-                  typed = it
-              },
-              label = "Title",
-              maxLength = 5,
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = value,
+            onValueChange = {
+              value = it
+              typed = it
+            },
+            label = "Title",
+            maxLength = 5,
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -214,15 +214,15 @@ class FormFieldsTest {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableStateOf("") }
-          FestivarTextField(
-              value = value,
-              onValueChange = {
-                  value = it
-                  typed = it
-              },
-              label = "Title",
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = value,
+            onValueChange = {
+              value = it
+              typed = it
+            },
+            label = "Title",
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -238,13 +238,13 @@ class FormFieldsTest {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableStateOf("abc") }
-          FestivarTextField(
-              value = value,
-              onValueChange = { value = it },
-              label = "Description",
-              showCounter = true,
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = value,
+            onValueChange = { value = it },
+            label = "Description",
+            showCounter = true,
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
     val counter =
@@ -262,12 +262,12 @@ class FormFieldsTest {
   fun textField_byDefault_hasNoCounter() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "abc",
-              onValueChange = {},
-              label = "Title",
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = "abc",
+            onValueChange = {},
+            label = "Title",
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -281,12 +281,12 @@ class FormFieldsTest {
   fun pickerField_showsItsValue() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarPickerField(
-              value = "Sat 17 Oct",
-              label = "Start date",
-              onClick = {},
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarPickerField(
+            value = "Sat 17 Oct",
+            label = "Start date",
+            onClick = {},
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -299,12 +299,12 @@ class FormFieldsTest {
     var clicks = 0
     composeTestRule.setContent {
       AppTheme {
-          FestivarPickerField(
-              value = "",
-              label = "Start date",
-              onClick = { clicks++ },
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarPickerField(
+            value = "",
+            label = "Start date",
+            onClick = { clicks++ },
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -320,13 +320,13 @@ class FormFieldsTest {
   fun pickerField_withAnError_isMarkedAsInvalid() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarPickerField(
-              value = "",
-              label = "Start date",
-              onClick = {},
-              isError = true,
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarPickerField(
+            value = "",
+            label = "Start date",
+            onClick = {},
+            isError = true,
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -340,12 +340,12 @@ class FormFieldsTest {
   fun pickerField_withoutAnError_isNotMarkedAsInvalid() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarPickerField(
-              value = "",
-              label = "Start date",
-              onClick = {},
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarPickerField(
+            value = "",
+            label = "Start date",
+            onClick = {},
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -360,13 +360,13 @@ class FormFieldsTest {
   fun textField_holdingMoreThanMaxLength_isMarkedAsInvalid() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "abcdef",
-              onValueChange = {},
-              label = "Title",
-              maxLength = 5,
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = "abcdef",
+            onValueChange = {},
+            label = "Title",
+            maxLength = 5,
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -380,13 +380,13 @@ class FormFieldsTest {
   fun textField_atMaxLength_isNotMarkedAsInvalid() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarTextField(
-              value = "abcde",
-              onValueChange = {},
-              label = "Title",
-              maxLength = 5,
-              modifier = Modifier.testTag(fieldTag),
-          )
+        FestivarTextField(
+            value = "abcde",
+            onValueChange = {},
+            label = "Title",
+            maxLength = 5,
+            modifier = Modifier.testTag(fieldTag),
+        )
       }
     }
 
@@ -400,10 +400,10 @@ class FormFieldsTest {
   fun fieldError_showsItsMessage() {
     composeTestRule.setContent {
       AppTheme {
-          FestivarFieldError(
-              message = "Title cannot be empty",
-              modifier = Modifier.testTag("error"),
-          )
+        FestivarFieldError(
+            message = "Title cannot be empty",
+            modifier = Modifier.testTag("error"),
+        )
       }
     }
 

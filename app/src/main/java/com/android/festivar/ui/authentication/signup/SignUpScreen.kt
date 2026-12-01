@@ -48,9 +48,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.components.NoticeSnackbar
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
-import com.android.festivar.ui.components.NoticeSnackbar
 
 object SignUpScreenTestTags {
   const val ERROR_MESSAGE: String = "errorMessage"
