@@ -202,6 +202,7 @@ class ImageChatMessageRowRobolectricTest {
       }
     }
 
+    composeTestRule.waitForIdle()
     composeTestRule
         .onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE, useUnmergedTree = true)
         .assertIsDisplayed()
