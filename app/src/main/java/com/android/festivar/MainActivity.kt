@@ -35,6 +35,7 @@ import com.android.festivar.navigation.BottomBarNavigator
 import com.android.festivar.navigation.announcement.announcementGraph
 import com.android.festivar.navigation.authentication.authGraph
 import com.android.festivar.navigation.bottomBarStateFor
+import com.android.festivar.navigation.chat.chatGraph
 import com.android.festivar.navigation.event.eventGraph
 import com.android.festivar.navigation.profile.profileGraph
 import com.android.festivar.navigation.task.taskGraph
@@ -117,6 +118,7 @@ fun FestivAR(
     ) {
       authGraph(navController, credentialManager, dataRepository)
       eventGraph(navController, dataRepository)
+      chatGraph(navController, dataRepository)
       taskGraph(navController, dataRepository, voiceNoteServices)
       announcementGraph(navController, dataRepository)
       profileGraph(navController, dataRepository)
