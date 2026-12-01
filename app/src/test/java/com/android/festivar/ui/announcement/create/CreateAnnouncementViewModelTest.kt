@@ -550,7 +550,7 @@ class CreateAnnouncementViewModelTest {
 
   /**
    * Breaks if publish trusts the role read when the screen opened instead of checking it again
-   * before the write.
+   * before the write, or sets an error the user would never see since the screen leaves.
    */
   @Test
   fun aRoleLostAfterTheScreenOpenedPublishesNothing() {
@@ -569,7 +569,7 @@ class CreateAnnouncementViewModelTest {
     assertFalse(state.isPublished)
     assertFalse(state.isSaving)
     assertFalse(state.canCreateAnnouncement)
-    assertEquals(R.string.create_announcement_error_save_failed, state.errorMsg)
+    assertNull(state.errorMsg)
   }
 
   /**
