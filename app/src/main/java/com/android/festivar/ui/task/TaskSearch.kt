@@ -12,5 +12,5 @@ fun Task.matchesQuery(query: String): Boolean {
   val trimmed = query.trim()
   return trimmed.isEmpty() ||
       title.contains(trimmed, ignoreCase = true) ||
-      location.contains(trimmed, ignoreCase = true)
+      location?.name.orEmpty().contains(trimmed, ignoreCase = true)
 }

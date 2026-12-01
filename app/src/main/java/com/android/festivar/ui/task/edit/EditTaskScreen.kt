@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
@@ -190,7 +192,7 @@ private val previewTask =
         eventId = "e1",
         title = "Run power to stage",
         description = "Extension reel is in the blue crate by the van.",
-        location = "Stage, north corner",
+        location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
         startTime = previewStart,
         endTime = previewStart.plusHours(2),
         maxAssign = 3,
@@ -202,7 +204,7 @@ private val previewForm =
     CreateTaskUiState(
         title = previewTask.title,
         description = previewTask.description,
-        location = previewTask.location,
+        location = previewTask.location?.name.orEmpty(),
         range =
             DateTimeRange(
                 LocalDate.of(2037, 10, 17),

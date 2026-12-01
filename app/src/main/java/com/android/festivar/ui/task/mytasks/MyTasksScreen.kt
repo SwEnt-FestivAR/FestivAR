@@ -644,8 +644,7 @@ private fun dayLabel(day: LocalDate?, today: LocalDate): String {
 private fun MyTaskRowUi.subtitle(): String {
   val priority =
       task.priority.takeIf { it != Priority.NONE }?.let { stringResource(priorityLabelRes(it)) }
-  return listOfNotNull(priority, task.location.takeIf { it.isNotBlank() }, eventTitle)
-      .joinToString(" · ")
+  return listOfNotNull(priority, task.location?.name, eventTitle).joinToString(" · ")
 }
 
 /** "Done" for a finished task, "in 28 min" for one starting within the hour, else nothing. */
