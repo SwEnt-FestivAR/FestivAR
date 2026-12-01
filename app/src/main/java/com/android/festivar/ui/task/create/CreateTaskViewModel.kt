@@ -111,11 +111,7 @@ data class CreateTaskUiState(
   val canCreate: Boolean
     get() = isValid && !isSaving && !isCreated
 
-  /**
-   * Whether it has a title and no field error; [canCreate] adds the saving and created flags. The
-   * start relies on the Dates field, whose times stay disabled until a day is chosen, so a start
-   * time without a day is not checked; an end time without a day is still refused.
-   */
+  /** Whether it has a title and no field error; [canCreate] adds the saving and created flags. */
   internal val isValid: Boolean
     get() = title.isNotBlank() && endDateError == null && estimatedTimeError == null
 
@@ -123,8 +119,8 @@ data class CreateTaskUiState(
    * Builds the [Task] described by this form.
    *
    * @param ownerId The uid of the user creating the task, who becomes its owner.
-   * @throws IllegalArgumentException if the form is not valid: blank title, a time error (a time
-   *   without its date, or an end before the start) or a wrong estimated time, or if [ownerId] is
+   * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
+   *   before the start, or already in the past) or a wrong estimated time, or if [ownerId] is
    *   blank.
    */
   fun toTask(taskId: String, eventId: String, ownerId: String): Task {

@@ -56,7 +56,8 @@ private enum class DatesAndTimesPicker {
 /**
  * The days and times of a form: one Dates field that opens the range picker, and the Start time and
  * End time fields side by side. The component adds no rule on the times: it shows [range] and what
- * the user picks, and it shows [timesError], which the form computes, under the times.
+ * the user picks, and it shows [timesError], which the form computes, under the times. The End time
+ * picker opens on the end time, else on the start time, else on 09:00.
  *
  * The times wait for a day, so they are disabled until one is chosen, and saving the picker with no
  * day clears the times too.
@@ -144,7 +145,7 @@ fun FestivarDatesAndTimes(
         )
     DatesAndTimesPicker.END_TIME ->
         FestivarTimePickerDialog(
-            initial = range.endTime,
+            initial = range.endTime ?: range.startTime,
             onConfirm = {
               onRangeChange(range.copy(endTime = it))
               openPicker = null

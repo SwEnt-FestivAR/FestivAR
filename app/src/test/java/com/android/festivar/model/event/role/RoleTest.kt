@@ -3,6 +3,7 @@ package com.android.festivar.model.event.role
 
 import com.android.festivar.model.event.role.Permission.CAN_ASSIGN_TASK
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_ANNOUNCEMENT
+import com.android.festivar.model.event.role.Permission.CAN_CREATE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_TASK
 import com.android.festivar.model.event.role.Permission.CAN_DELETE_ANNOUNCEMENT
 import com.android.festivar.model.event.role.Permission.CAN_DELETE_OWN_ANNOUNCEMENT
@@ -17,6 +18,7 @@ import com.android.festivar.model.event.role.Permission.CAN_KICK_MEMBER
 import com.android.festivar.model.event.role.Permission.CAN_MANAGE_ROLES
 import com.android.festivar.model.event.role.Permission.CAN_MARK_TAKEN_TASK_DONE
 import com.android.festivar.model.event.role.Permission.CAN_SEE_ANNOUNCEMENT
+import com.android.festivar.model.event.role.Permission.CAN_SEE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_SEE_MEMBERS
 import com.android.festivar.model.event.role.Permission.CAN_SEE_TASK
 import com.android.festivar.model.event.role.Permission.CAN_TAKE_TASK
@@ -45,6 +47,7 @@ class RoleTest {
   private val expectedPermissions: Map<Role, Set<Permission>> = run {
     val visitor = setOf(CAN_SEE_ANNOUNCEMENT)
     // Seeing the members starts at STAFF on purpose: a visitor cannot see who is in the event.
+    // Seeing the chats too: they are for the staff, not for the visitors.
     val staff =
         visitor +
             setOf(
@@ -52,6 +55,7 @@ class RoleTest {
                 CAN_TAKE_TASK,
                 CAN_MARK_TAKEN_TASK_DONE,
                 CAN_SEE_MEMBERS,
+                CAN_SEE_CHAT,
             )
     // Creating tasks starts at TEAM_LEAD on purpose: the staff only take and complete them.
     val teamLead =
@@ -67,9 +71,16 @@ class RoleTest {
                 CAN_DELETE_OWN_ANNOUNCEMENT,
                 CAN_CREATE_ANNOUNCEMENT,
             )
+    // Creating chats starts at STAFF_MANAGER on purpose: the team leads only write in them.
     val staffManager =
         teamLead +
-            setOf(CAN_EDIT_ANNOUNCEMENT, CAN_DELETE_ANNOUNCEMENT, CAN_EDIT_EVENT, CAN_MANAGE_ROLES)
+            setOf(
+                CAN_EDIT_ANNOUNCEMENT,
+                CAN_DELETE_ANNOUNCEMENT,
+                CAN_EDIT_EVENT,
+                CAN_MANAGE_ROLES,
+                CAN_CREATE_CHAT,
+            )
     val admin = staffManager + CAN_KICK_MEMBER
     mapOf(
         VISITOR to visitor,

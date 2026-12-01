@@ -36,6 +36,10 @@ import kotlinx.coroutines.withTimeout
 private const val SAVE_TIMEOUT_MS = 15_000L
 private const val LOG_TAG = "EditEventViewModel"
 
+/** The venue text of the form for this event: the name of its location, empty without one. */
+private val Event.venue: String
+  get() = location?.name.orEmpty()
+
 data class EditEventUIState(
     /** The event currently being edited, or null before a record has been loaded. */
     val event: Event? = null,
@@ -121,7 +125,7 @@ data class EditEventUIState(
         event != null &&
             (name != event.title ||
                 range != event.range() ||
-                venue != event.location ||
+                venue != event.venue ||
                 notes != event.description ||
                 (imageUrl ?: "") != event.imageUrl)
 
@@ -138,7 +142,9 @@ data class EditEventUIState(
         description = notes,
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = venue,
+        // A venue typed by hand has no coordinates: only an untouched venue keeps the location.
+        // The search of the place (#705) replaces this.
+        location = if (venue == original.venue) original.location else null,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -150,7 +156,7 @@ data class EditEventUIState(
           name = event.title,
           nameEdited = false,
           range = event.range(),
-          venue = event.location,
+          venue = event.venue,
           notes = event.description,
           isLoading = false,
           isSaving = false,
