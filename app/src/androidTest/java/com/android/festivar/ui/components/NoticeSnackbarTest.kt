@@ -31,7 +31,7 @@ class NoticeSnackbarTest {
     val events = mutableListOf<String>()
     composeTestRule.setContent {
       AppTheme {
-          NoticeSnackbar("Voice note not sent.", "Retry", onAction = { events += "action" })
+        NoticeSnackbar("Voice note not sent.", "Retry", onAction = { events += "action" })
       }
     }
 
@@ -57,12 +57,12 @@ class NoticeSnackbarTest {
     val events = mutableListOf<String>()
     composeTestRule.setContent {
       AppTheme {
-          NoticeSnackbar(
-              "Voice note not sent.",
-              "Retry",
-              onAction = { events += "action" },
-              actionModifier = Modifier.testTag("retry"),
-          )
+        NoticeSnackbar(
+            "Voice note not sent.",
+            "Retry",
+            onAction = { events += "action" },
+            actionModifier = Modifier.testTag("retry"),
+        )
       }
     }
 

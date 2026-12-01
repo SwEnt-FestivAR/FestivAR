@@ -66,28 +66,31 @@ class RefreshableStateListTest {
     @Volatile var refreshes = 0
   }
 
-  /** Shows a [com.android.festivar.ui.components.states.RefreshableStateList] following [state], each item being a tagged text. */
+  /**
+   * Shows a [com.android.festivar.ui.components.states.RefreshableStateList] following [state],
+   * each item being a tagged text.
+   */
   private fun setContent(state: ListState): ListState {
     composeTestRule.setContent {
       AppTheme {
-          RefreshableStateList(
-              isLoading = state.isLoading,
-              hasNoItems = state.hasNoItems,
-              hasNoShownItems = state.hasNoShownItems,
-              errorMessage = state.errorMessage,
-              onRefresh = { state.refreshes++ },
-              filterEmptyMessage = FILTER_EMPTY_MESSAGE,
-              emptyState = {
-                  Text(
-                      text = "No items yet",
-                      modifier = Modifier.testTag(EMPTY_STATE)
-                  )
-              },
-              listKey = state.listKey,
-              listTestTag = LIST,
-          ) {
-              items(state.items) { Text(text = it, modifier = Modifier.testTag(itemTag(it))) }
-          }
+        RefreshableStateList(
+            isLoading = state.isLoading,
+            hasNoItems = state.hasNoItems,
+            hasNoShownItems = state.hasNoShownItems,
+            errorMessage = state.errorMessage,
+            onRefresh = { state.refreshes++ },
+            filterEmptyMessage = FILTER_EMPTY_MESSAGE,
+            emptyState = {
+              Text(
+                  text = "No items yet",
+                  modifier = Modifier.testTag(EMPTY_STATE),
+              )
+            },
+            listKey = state.listKey,
+            listTestTag = LIST,
+        ) {
+          items(state.items) { Text(text = it, modifier = Modifier.testTag(itemTag(it))) }
+        }
       }
     }
     return state
@@ -259,24 +262,24 @@ class RefreshableStateListTest {
     var showsItems by mutableStateOf(true)
     composeTestRule.setContent {
       AppTheme {
-          RefreshableStateList(
-              isLoading = false,
-              hasNoItems = !showsItems,
-              hasNoShownItems = !showsItems,
-              errorMessage = null,
-              onRefresh = {},
-              filterEmptyMessage = FILTER_EMPTY_MESSAGE,
-              emptyState = {
-                  Text(
-                      text = "No items yet",
-                      modifier = Modifier.testTag(EMPTY_STATE)
-                  )
-              },
-              listTestTag = LIST,
-              contentPadding = PaddingValues(start = 40.dp, top = 30.dp, bottom = 200.dp),
-          ) {
-              items(listOf("First")) { Text(text = it, modifier = Modifier.testTag(itemTag(it))) }
-          }
+        RefreshableStateList(
+            isLoading = false,
+            hasNoItems = !showsItems,
+            hasNoShownItems = !showsItems,
+            errorMessage = null,
+            onRefresh = {},
+            filterEmptyMessage = FILTER_EMPTY_MESSAGE,
+            emptyState = {
+              Text(
+                  text = "No items yet",
+                  modifier = Modifier.testTag(EMPTY_STATE),
+              )
+            },
+            listTestTag = LIST,
+            contentPadding = PaddingValues(start = 40.dp, top = 30.dp, bottom = 200.dp),
+        ) {
+          items(listOf("First")) { Text(text = it, modifier = Modifier.testTag(itemTag(it))) }
+        }
       }
     }
 

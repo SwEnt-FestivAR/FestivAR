@@ -38,15 +38,15 @@ class EmptyStateTest {
     var withActions by mutableStateOf(true)
     composeTestRule.setContent {
       AppTheme {
-          EmptyState(
-              icon = R.drawable.ic_event,
-              title = "No items yet",
-              subtitle = "Add one.",
-              actions =
-                  if (withActions) {
-                      { Button(onClick = { clicks++ }) { Text(text = "Add") } }
-                  } else null,
-          )
+        EmptyState(
+            icon = R.drawable.ic_event,
+            title = "No items yet",
+            subtitle = "Add one.",
+            actions =
+                if (withActions) {
+                  { Button(onClick = { clicks++ }) { Text(text = "Add") } }
+                } else null,
+        )
       }
     }
 
