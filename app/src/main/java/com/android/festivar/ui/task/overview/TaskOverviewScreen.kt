@@ -52,7 +52,7 @@ import com.android.festivar.R
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.PinKind
 import com.android.festivar.ui.components.layout.SectionLabel
-import com.android.festivar.ui.components.TaskRow
+import com.android.festivar.ui.components.tasks.TaskRow
 import com.android.festivar.ui.components.layout.floatingShadow
 import com.android.festivar.ui.components.states.FilterChip
 import java.time.LocalDate

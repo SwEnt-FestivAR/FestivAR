@@ -2,7 +2,7 @@
 package com.android.festivar.ui.event.details
 
 import com.android.festivar.model.event.role.Role
-import com.android.festivar.ui.components.PillStyle
+import com.android.festivar.ui.components.tasks.PillStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test

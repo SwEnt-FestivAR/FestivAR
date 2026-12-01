@@ -65,8 +65,8 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.Hairline
-import com.android.festivar.ui.components.PillStyle
-import com.android.festivar.ui.components.StatusPill
+import com.android.festivar.ui.components.tasks.PillStyle
+import com.android.festivar.ui.components.tasks.StatusPill
 import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.states.NoticeSnackbar

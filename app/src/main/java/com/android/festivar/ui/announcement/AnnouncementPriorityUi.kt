@@ -4,7 +4,7 @@ package com.android.festivar.ui.announcement
 import androidx.annotation.StringRes
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.PillStyle
+import com.android.festivar.ui.components.tasks.PillStyle
 
 /** The string resource that names [priority], e.g. on the chips and the pills. */
 @StringRes

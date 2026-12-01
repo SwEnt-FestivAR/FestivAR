@@ -53,9 +53,9 @@ import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.components.people.PeopleCard
-import com.android.festivar.ui.components.PillStyle
+import com.android.festivar.ui.components.tasks.PillStyle
 import com.android.festivar.ui.components.layout.SectionLabel
-import com.android.festivar.ui.components.StatusPill
+import com.android.festivar.ui.components.tasks.StatusPill
 import com.android.festivar.ui.components.people.UserListBottomSheet
 import com.android.festivar.ui.components.people.UserTag
 import com.android.festivar.ui.components.datetime.formatDate
