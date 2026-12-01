@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co authored by: Gemini
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import android.content.ActivityNotFoundException
@@ -21,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +67,7 @@ private const val LOG_TAG = "AnnouncementDetailsScreen"
 
 object AnnouncementDetailsScreenTestTags {
   const val BACK_BUTTON = "announcementDetailsBackButton"
+  const val EDIT_BUTTON = "announcementDetailsEditButton"
   const val PRIORITY_BADGE = "announcementDetailsPriorityBadge"
   const val TITLE = "announcementDetailsTitle"
   const val POSTED_AT = "announcementDetailsPostedAt"
@@ -79,22 +84,31 @@ object AnnouncementDetailsScreenTestTags {
 
 /**
  * Displays announcement details from [viewModel]. Navigation remains owned by the caller through
- * [onBack]; this screen does not add or select a navigation route.
+ * [onBack] and [onEdit]; this screen does not add or select a navigation route.
+ *
+ * @param viewModel holds the announcement to show and tells whether the user can edit it.
+ * @param modifier applied to the whole screen.
+ * @param onBack called when the user taps the back button.
+ * @param onEdit called when a user who may edit the announcement taps the edit button.
  */
 @Composable
 fun AnnouncementDetailsScreen(
     viewModel: AnnouncementDetailsViewModel,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onEdit: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val uriHandler = LocalUriHandler.current
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  val canSeeAnnouncement = state.permissions.canSeeAnnouncement
+  LaunchedEffect(canSeeAnnouncement) { if (!canSeeAnnouncement) onBack() }
 
   AnnouncementDetailsContent(
       state = state,
       modifier = modifier,
       onBack = onBack,
+      onEdit = onEdit,
       onTogglePin = viewModel::togglePin,
       onRetry = viewModel::load,
       onOpenLink = { url -> openAnnouncementLink(uriHandler, url) },
@@ -115,13 +129,17 @@ private fun openAnnouncementLink(uriHandler: UriHandler, url: String) {
   }
 }
 
-/** Stateless announcement details UI. */
+/**
+ * Stateless announcement details UI. The edit button of the top bar is drawn only when
+ * [AnnouncementDetailsPermissions.canEditAnnouncement].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnnouncementDetailsContent(
     state: AnnouncementDetailsUiState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onEdit: () -> Unit = {},
     onTogglePin: () -> Unit = {},
     onRetry: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
@@ -143,6 +161,19 @@ fun AnnouncementDetailsContent(
                 )
               }
             },
+            actions = {
+              if (state.permissions.canEditAnnouncement) {
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.EDIT_BUTTON),
+                ) {
+                  Icon(
+                      Icons.Rounded.Edit,
+                      contentDescription = stringResource(R.string.edit_announcement),
+                  )
+                }
+              }
+            },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -150,26 +181,28 @@ fun AnnouncementDetailsContent(
         )
       },
       bottomBar = {
-        state.announcement?.let { announcement ->
-          OutlinedButton(
-              onClick = onTogglePin,
-              enabled = state.canTogglePin,
-              shape = MaterialTheme.shapes.medium,
-              modifier =
-                  Modifier.fillMaxWidth()
-                      .padding(horizontal = 16.dp, vertical = 8.dp)
-                      .height(52.dp)
-                      .testTag(AnnouncementDetailsScreenTestTags.PIN_BUTTON),
-          ) {
-            Text(
-                stringResource(
-                    if (announcement.pinned) R.string.announcement_details_unpin_from_top
-                    else R.string.announcement_details_pin_to_top
-                ),
-                style = MaterialTheme.typography.labelLarge,
-            )
-          }
-        }
+        state.announcement
+            ?.takeIf { state.permissions.canPin }
+            ?.let { announcement ->
+              OutlinedButton(
+                  onClick = onTogglePin,
+                  enabled = state.canTogglePin,
+                  shape = MaterialTheme.shapes.medium,
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .padding(horizontal = 16.dp, vertical = 8.dp)
+                          .height(52.dp)
+                          .testTag(AnnouncementDetailsScreenTestTags.PIN_BUTTON),
+              ) {
+                Text(
+                    stringResource(
+                        if (announcement.pinned) R.string.announcement_details_unpin_from_top
+                        else R.string.announcement_details_pin_to_top
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+              }
+            }
       },
   ) { padding ->
     Column(
@@ -339,6 +372,8 @@ internal fun AnnouncementDetailsContentPreview() {
                 authorName = "Marie Dupont",
                 eventEndTime = date.plusHours(2),
                 isLoading = false,
+                permissions =
+                    AnnouncementDetailsPermissions(canPin = true, canEditAnnouncement = true),
             )
     )
   }

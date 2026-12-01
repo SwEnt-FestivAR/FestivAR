@@ -5,6 +5,8 @@ package com.android.festivar.model.event
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import java.time.ZoneId
@@ -112,7 +114,7 @@ class EventTest {
           members = members,
           startDate = start,
           endDate = start.plusDays(2),
-          location = "EPFL",
+          location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           tasks = tasks,
           announcements = announcements,
       )
@@ -146,7 +148,7 @@ class EventTest {
     assertEquals(listOf(User("owner-1")), event.members)
     assertEquals(start, event.startDate)
     assertEquals(start.plusDays(2), event.endDate)
-    assertEquals("", event.location)
+    assertNull(event.location)
     assertTrue(event.tasks.isEmpty())
     assertTrue(event.announcements.isEmpty())
     assertFalse(event.closed)
@@ -775,5 +777,12 @@ class EventTest {
     assertInvalid(alreadyOwnerMessage) { event.transferOwnership(alice.uid, alice.uid) }
     assertInvalid(notMemberMessage) { event.transferOwnership(alice.uid, outsider.uid) }
     assertInvalid(notMemberMessage) { event.transferOwnership(outsider.uid, bob.uid) }
+  }
+
+  /** Breaks if the Event data model does not correctly store or preserve the image URL. */
+  @Test
+  fun event_storesAndPreservesImageUrl() {
+    val event = event().copy(imageUrl = "https://example.com/festival.jpg")
+    assertEquals("https://example.com/festival.jpg", event.imageUrl)
   }
 }

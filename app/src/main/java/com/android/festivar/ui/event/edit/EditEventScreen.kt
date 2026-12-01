@@ -1,6 +1,7 @@
 package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -39,15 +40,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.FestivarDiscardDialog
 import com.android.festivar.ui.components.FestivarFieldError
-import com.android.festivar.ui.components.datetime.DateTimeField
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.theme.AppTheme
-import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -57,14 +57,12 @@ object EditEventScreenTestTags {
   const val BACK_BUTTON = "editEventBackButton"
   const val TITLE = "editEventTitle"
   const val NAME_FIELD = "editEventNameField"
-  const val START_DATE_FIELD = "editEventStartDateField"
+  const val DATES_FIELD = "editEventDatesField"
   const val START_TIME_FIELD = "editEventStartTimeField"
-  const val END_DATE_FIELD = "editEventEndDateField"
   const val END_TIME_FIELD = "editEventEndTimeField"
   const val LOCATION_FIELD = "editEventLocationField"
   const val DESCRIPTION_FIELD = "editEventDescriptionField"
   const val NAME_ERROR = "editEventNameError"
-  const val START_DATE_ERROR = "editEventStartDateError"
   const val END_DATE_ERROR = "editEventEndDateError"
   const val SAVE_BUTTON = "editEventSaveButton"
   const val SAVING_INDICATOR = "editEventSaving"
@@ -78,15 +76,13 @@ object EditEventScreenTestTags {
 private val editEventFieldTags =
     EventFieldsTestTags(
         name = EditEventScreenTestTags.NAME_FIELD,
-        startDate = EditEventScreenTestTags.START_DATE_FIELD,
+        dates = EditEventScreenTestTags.DATES_FIELD,
         startTime = EditEventScreenTestTags.START_TIME_FIELD,
-        endDate = EditEventScreenTestTags.END_DATE_FIELD,
         endTime = EditEventScreenTestTags.END_TIME_FIELD,
         venue = EditEventScreenTestTags.LOCATION_FIELD,
         notes = EditEventScreenTestTags.DESCRIPTION_FIELD,
         nameError = EditEventScreenTestTags.NAME_ERROR,
-        startDateError = EditEventScreenTestTags.START_DATE_ERROR,
-        endDateError = EditEventScreenTestTags.END_DATE_ERROR,
+        timesError = EditEventScreenTestTags.END_DATE_ERROR,
     )
 
 /** Callbacks handled by the Edit event screen. */
@@ -94,17 +90,18 @@ class EditEventActions(
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onNameChange: (String) -> Unit = {},
-    val onShowPicker: (DateTimeField?) -> Unit = {},
+    val onRangeChange: (DateTimeRange) -> Unit = {},
     val onVenueChange: (String) -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
-    val onDatePicked: (LocalDate) -> Unit = {},
-    val onTimePicked: (LocalTime) -> Unit = {},
     val onSave: () -> Unit = {},
     val onCancelDiscard: () -> Unit = {},
     val onConfirmDiscard: () -> Unit = {},
 )
 
-/** Observes the edit form and reports completion through [onSaved] or [onBack]. */
+/**
+ * Observes the edit form and reports completion through [onSaved] or [onBack]. Also calls [onBack]
+ * when the current user is not allowed to edit the event.
+ */
 @Composable
 fun EditEventScreen(
     eventId: String,
@@ -119,6 +116,8 @@ fun EditEventScreen(
   LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
   LaunchedEffect(uiState.savedEventId) { if (uiState.savedEventId != null) onSaved() }
   BackHandler(onBack = viewModel::requestDiscard)
+  val canEditEvent = uiState.canEditEvent
+  LaunchedEffect(canEditEvent) { if (!canEditEvent) onBack() }
 
   EditEventContent(
       state = uiState,
@@ -127,11 +126,9 @@ fun EditEventScreen(
               onBack = viewModel::requestDiscard,
               onRetry = { viewModel.fetchEvent(eventId) },
               onNameChange = viewModel::updateName,
-              onShowPicker = viewModel::showPicker,
+              onRangeChange = viewModel::updateRange,
               onVenueChange = viewModel::updateVenue,
               onNotesChange = viewModel::updateNotes,
-              onDatePicked = viewModel::pickDate,
-              onTimePicked = viewModel::pickTime,
               onSave = viewModel::saveChanges,
               onCancelDiscard = viewModel::cancelDiscard,
               onConfirmDiscard = viewModel::confirmDiscard,
@@ -175,25 +172,16 @@ fun EditEventContent(
             EventFields(
                 name = state.name,
                 nameError = state.nameError,
-                dateTimeRange =
-                    DateTimeRange(
-                        startDate = state.startDate,
-                        endDate = state.endDate,
-                        startTime = state.startTime,
-                        endTime = state.endTime,
-                    ),
-                startDateError = state.startDateError,
-                endDateError = state.endDateError,
+                range = state.range,
+                timesError = state.endDateError,
                 venue = state.venue,
                 notes = state.notes,
-                openPicker = state.openPicker,
+                allowPast = true,
                 testTags = editEventFieldTags,
                 onNameChange = actions.onNameChange,
-                onShowPicker = actions.onShowPicker,
+                onRangeChange = actions.onRangeChange,
                 onVenueChange = actions.onVenueChange,
                 onNotesChange = actions.onNotesChange,
-                onDatePicked = actions.onDatePicked,
-                onTimePicked = actions.onTimePicked,
             )
           }
       state.isLoading ->
@@ -326,7 +314,7 @@ internal fun EditEventScreenPreview() {
           description = "Annual music festival by the lake.",
           startDate = ZonedDateTime.of(2037, 10, 17, 16, 0, 0, 0, zone),
           endDate = ZonedDateTime.of(2037, 10, 18, 2, 0, 0, 0, zone),
-          location = "Parc de Vidy",
+          location = Location("Parc de Vidy", GeoPosition(46.5137, 6.6012)),
       )
 
   AppTheme {

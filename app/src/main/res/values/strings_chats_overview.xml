@@ -1,0 +1,23 @@
+<!-- Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com> -->
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="chats_overview_load_failed">Failed to load chats.</string>
+    <!-- Title of the overview, e.g. "Paléo's chats" -->
+    <string name="chats_overview_title">%1$s\'s chats</string>
+    <!-- Title of the overview while the event is not loaded yet -->
+    <string name="chats_overview_title_fallback">Chats</string>
+    <string name="chats_overview_navigate_back">Back</string>
+    <!-- Section of the general chat of every member of the event -->
+    <string name="chats_overview_everyone">Everyone</string>
+    <!-- Section of the other chats the user is a member of -->
+    <string name="chats_overview_your_chats">Your chats</string>
+    <string name="chats_overview_no_team_chats">No team chats yet. Make one for a crew, like Bar or Stage.</string>
+    <string name="chats_overview_empty_title">No chats yet</string>
+    <string name="chats_overview_create">New chat</string>
+    <!-- Sender of a last message written by the user, e.g. "You: On my way" -->
+    <string name="chats_overview_sender_you">You</string>
+    <!-- Last message of a chat after its sender, e.g. "Léa: Doors open at 18:00" -->
+    <string name="chats_overview_last_message">%1$s: %2$s</string>
+    <string name="chats_overview_voice_message">Voice message</string>
+    <string name="chats_overview_no_messages">No messages yet</string>
+</resources>

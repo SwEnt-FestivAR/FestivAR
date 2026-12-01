@@ -280,6 +280,18 @@ class DatesAndTimesTest {
     )
   }
 
+  /**
+   * Breaks if the End time picker opens on its 09:00 default when only a start time is set, instead
+   * of on the start time.
+   */
+  @Test
+  fun theEndTimeOpensOnTheStartTimeWhenThereIsNoEndTime() {
+    show(DateTimeRange(startDate = saturday, startTime = LocalTime.of(14, 35)))
+    composeTestRule.onNodeWithTag(tags.endTime).performClick()
+    composeTestRule.onNodeWithText("OK").performClick()
+    assertEquals(LocalTime.of(14, 35), range.endTime)
+  }
+
   /** Breaks if days already past are kept selected when the screen does not allow past days. */
   @Test
   fun pastDaysOpenEmptyWhenTheyAreNotAllowed() {
