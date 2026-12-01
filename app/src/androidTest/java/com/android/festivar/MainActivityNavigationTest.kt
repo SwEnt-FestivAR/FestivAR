@@ -709,6 +709,20 @@ class MainActivityNavigationTest {
   @Test
   fun clickingTaskInOverviewNavigatesToTaskDetails() {
     seedTask()
+    // The overview lists the tasks only once it has read the event and the role of the user in it
+    val start = ZonedDateTime.now().plusDays(1)
+    EventsRepositoryProvider.repository =
+        EventsRepositoryLocal(
+            listOf(
+                Event(
+                    eventId = "e1",
+                    ownerId = testUserId,
+                    title = "Summer festival",
+                    startDate = start,
+                    endDate = start.plusDays(2),
+                )
+            )
+        )
 
     composeTestRule.setContent {
       FestivAR(

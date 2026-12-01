@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,13 +82,16 @@ object TaskOverviewScreenTestTags {
 }
 
 /**
- * The task overview of one event, where a volunteer picks an open task or adds one. The list
- * reloads every time the screen comes back to the front, so a task created on the next screen shows
- * up on return.
+ * The task overview of one event, where a member picks an open task or, when their role allows it,
+ * adds one. The list reloads every time the screen comes back to the front, so a task created on
+ * the next screen shows up on return. A user who may not see the tasks, e.g. a visitor or a user
+ * kicked out of the event, is sent back with [onBack] as soon as a load proves it.
  *
- * @param viewModel holds the event's tasks; the nav graph builds it with the event and the user.
- * @param onAddTask Called when the Add task button is tapped. Shown to every member for now, since
- *   main's [com.android.festivar.model.event.Event] carries no owner or role yet.
+ * @param viewModel holds the event's tasks and the user's permissions in it; the nav graph builds
+ *   it with the event and the user.
+ * @param onBack Called when the back arrow is tapped, and when the user may not see the tasks.
+ * @param onAddTask Called when the Add task button is tapped. The button is shown only to a user
+ *   whose role may create tasks.
  */
 @Composable
 fun TaskOverviewScreen(
@@ -98,6 +102,8 @@ fun TaskOverviewScreen(
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+  val canSeeTasks = state.permissions.canSeeTasks
+  LaunchedEffect(canSeeTasks) { if (!canSeeTasks) onBack() }
   TaskOverviewContent(
       state = state,
       onBack = onBack,
@@ -113,7 +119,8 @@ fun TaskOverviewScreen(
 /**
  * The stateless overview: everything it shows comes from [state].
  *
- * @param onAddTask Called when the Add task button is tapped.
+ * @param onAddTask Called when the Add task button is tapped. The button is shown only when
+ *   [TaskOverviewPermissions.canCreateTask] of [state] is `true`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,7 +135,7 @@ fun TaskOverviewContent(
     onAddTask: () -> Unit = {},
 ) {
   Scaffold(
-      floatingActionButton = { AddTaskButton(onAddTask) },
+      floatingActionButton = { if (state.permissions.canCreateTask) AddTaskButton(onAddTask) },
       topBar = {
         TopAppBar(
             title = {

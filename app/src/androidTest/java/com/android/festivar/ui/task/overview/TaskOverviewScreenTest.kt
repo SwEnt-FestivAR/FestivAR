@@ -15,11 +15,15 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import java.time.Duration
+import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -64,17 +68,33 @@ class TaskOverviewScreenTest {
     runBlocking { listOf(power, bunting, sound, elsewhere).forEach { repository.addTask(it) } }
   }
 
-  /** Shows the overview of [EVENT] for [ME] over the seeded repository, once its rows are in. */
-  private fun setOverview(
+  /** Shows the overview of [EVENT] for [ME], who has [role] in it, over the seeded repository. */
+  private fun showOverview(
+      role: Role,
       onBack: () -> Unit = {},
       onOpenTask: (String) -> Unit = {},
       onAddTask: () -> Unit = {},
   ) {
+    val start = ZonedDateTime.now()
+    val event =
+        Event(
+            eventId = EVENT,
+            ownerId = OWNER,
+            title = "Festival",
+            members = listOf(User(OWNER), User(ME)),
+            roles = mapOf(OWNER to Role.OWNER, ME to role),
+            startDate = start,
+            endDate = start.plusDays(1),
+        )
     val viewModel =
         TaskOverviewViewModel(
             EVENT,
             ME,
-            DataRepositoryLocal(authRepository = FakeAuthRepository(), tasksRepository = counting),
+            DataRepositoryLocal(
+                authRepository = FakeAuthRepository(),
+                tasksRepository = counting,
+                eventsRepository = EventsRepositoryLocal(listOf(event)),
+            ),
         )
     composeTestRule.setContent {
       TaskOverviewScreen(
@@ -84,6 +104,19 @@ class TaskOverviewScreenTest {
           onAddTask = onAddTask,
       )
     }
+  }
+
+  /**
+   * Shows the overview of [EVENT] for [ME], a team lead unless told otherwise, over the seeded
+   * repository, once its rows are in.
+   */
+  private fun setOverview(
+      role: Role = Role.TEAM_LEAD,
+      onBack: () -> Unit = {},
+      onOpenTask: (String) -> Unit = {},
+      onAddTask: () -> Unit = {},
+  ) {
+    showOverview(role, onBack, onOpenTask, onAddTask)
     composeTestRule.waitUntil(5_000) {
       composeTestRule
           .onAllNodesWithTag(TaskOverviewScreenTestTags.row(power.taskId))
@@ -189,6 +222,35 @@ class TaskOverviewScreenTest {
     assertEquals(1, adds)
   }
 
+  /**
+   * Breaks if a staff member, who may see but not create tasks, gets the Add task button or is sent
+   * back.
+   */
+  @Test
+  fun aStaffMemberSeesTheTasksWithoutTheAddTaskButton() {
+    var backs = 0
+    setOverview(role = Role.STAFF, onBack = { backs++ })
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row(power.taskId)).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).assertDoesNotExist()
+    assertEquals(0, backs)
+  }
+
+  /** Breaks if a visitor, who may not see the tasks, is not sent back once, or sees a task. */
+  @Test
+  fun aVisitorIsSentBackOnceTheEventIsLoaded() {
+    var backs = 0
+    showOverview(role = Role.VISITOR, onBack = { backs++ })
+
+    composeTestRule.waitUntil(5_000) { backs > 0 }
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, backs)
+    assertRowGone(power.taskId)
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).assertDoesNotExist()
+  }
+
   /** Turns red when the back button stops calling onBack. */
   @Test
   fun backCallsOnBack() {
@@ -223,5 +285,6 @@ class TaskOverviewScreenTest {
   private companion object {
     const val EVENT = "fete"
     const val ME = "me"
+    const val OWNER = "owner-1"
   }
 }
