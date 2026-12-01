@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -400,6 +401,66 @@ class ArEntryRouteTest {
     leaveAndComeBack()
 
     assertEquals(checksBefore, checks)
+  }
+
+  /** The route as the app builds it, under a tester that can rebuild it from its saved state. */
+  private fun setRouteThatCanBeRebuilt(viewModel: ArEntryViewModel): StateRestorationTester {
+    val tester = StateRestorationTester(composeTestRule)
+    tester.setContent {
+      activity = checkNotNull(LocalActivity.current)
+      ArEntryRoute(
+          onNotNow = {},
+          onOpenMap = null,
+          onBack = {},
+          ready = { Box(Modifier.testTag(READY)) },
+          viewModel = viewModel,
+      )
+    }
+    composeTestRule.waitForIdle()
+    return tester
+  }
+
+  /**
+   * Breaks if what the system said about a rationale when the request left is lost when the
+   * activity is rebuilt under the system dialog: the last refusal the system asks about would not
+   * be seen as a refusal for good.
+   */
+  @Test
+  fun theRationaleOfARequestSurvivesARebuildOfTheActivity() {
+    shadowOf(application.packageManager)
+        .setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val tester = setRouteThatCanBeRebuilt(viewModel)
+
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+    tester.emulateSavedInstanceStateRestore()
+    shadowOf(application.packageManager)
+        .setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, false)
+    // The user read the dialog: only the rationale of before can tell that this refusal is the
+    // last.
+    ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+    answerTheCameraRequest(granted = false)
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = true), viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if the time the request left is lost when the activity is rebuilt under the system
+   * dialog: a refusal that comes back at once, with no dialog, would look like one that took its
+   * time, and "Allow camera" would stay dead.
+   */
+  @Test
+  fun theTimeOfARequestSurvivesARebuildOfTheActivity() {
+    // Far enough from zero that a lost time cannot pass for an answer at once.
+    ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val tester = setRouteThatCanBeRebuilt(viewModel)
+
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+    tester.emulateSavedInstanceStateRestore()
+    answerTheCameraRequest(granted = false)
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = true), viewModel.uiState.value)
   }
 
   private companion object {
