@@ -11,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -287,6 +288,74 @@ class LocationSearchTest {
     search.onQueryChange("vidy  ")
     advanceTimeBy(101.milliseconds)
     assertEquals(listOf("vidy", "vidy "), repository.queries)
+  }
+
+  /** Breaks if the Try again button does not search again for the text of the field. */
+  @Test
+  fun retry_afterAnError_searchesAgainForTheSameText() = runTest {
+    val repository = FakeLocationRepository { throw IOException("offline") }
+    val search = search(repository)
+    search.onQueryChange("vidy")
+    advanceUntilIdle()
+    repository.answer = { listOf(vidy) }
+    search.retry()
+    assertEquals(LocationSearchState.Searching, search.state.value)
+    advanceUntilIdle()
+    assertEquals(listOf("vidy", "vidy"), repository.queries)
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
+    assertEquals("vidy", search.query.value)
+  }
+
+  /** Breaks if Try again waits for the pause that is meant for typing. */
+  @Test
+  fun retry_doesNotWaitForTheTypingPause() = runTest {
+    val repository = FakeLocationRepository { throw IOException("offline") }
+    val search = search(repository)
+    search.onQueryChange("vidy")
+    advanceUntilIdle()
+    repository.answer = { listOf(vidy) }
+    search.retry()
+    runCurrent()
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
+  }
+
+  /** Breaks if a retry that fails again does not end in the Error state. */
+  @Test
+  fun retry_thatFailsAgain_isAnErrorAgain() = runTest {
+    val search = search(FakeLocationRepository { throw IOException("offline") })
+    search.onQueryChange("vidy")
+    advanceUntilIdle()
+    search.retry()
+    advanceUntilIdle()
+    assertEquals(LocationSearchState.Error, search.state.value)
+  }
+
+  /** Breaks if a second tap on Try again, while the new search runs, sends a second request. */
+  @Test
+  fun retry_tappedTwice_sendsOneRequest() = runTest {
+    val repository = FakeLocationRepository { throw IOException("offline") }
+    val search = search(repository)
+    search.onQueryChange("vidy")
+    advanceUntilIdle()
+    repository.answer = { listOf(vidy) }
+    search.retry()
+    search.retry()
+    advanceUntilIdle()
+    assertEquals(listOf("vidy", "vidy"), repository.queries)
+  }
+
+  /** Breaks if retry searches again when the last search did not fail. */
+  @Test
+  fun retry_withoutAnError_doesNothing() = runTest {
+    val repository = FakeLocationRepository { listOf(vidy) }
+    val search = search(repository)
+    search.retry()
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+    search.retry()
+    advanceUntilIdle()
+    assertEquals(listOf("vid"), repository.queries)
+    assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
   }
 
   /** Breaks if a space added during the pause restarts the wait before the search. */
