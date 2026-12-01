@@ -340,8 +340,8 @@ private fun UserRow(
 
 /**
  * Pill of a [tag], with the size and text style of the design's
- * [com.android.festivar.ui.components.tasks.StatusPill], in the colors of the tag, or in the ink of
- * the design ([com.android.festivar.ui.components.tasks.PillStyle.INK]) for the unspecified ones.
+ * [com.android.festivar.ui.components.StatusPill], in the colors of the tag, or in the ink of the
+ * design ([com.android.festivar.ui.components.PillStyle.INK]) for the unspecified ones.
  */
 @Composable
 private fun UserTagPill(tag: UserTag) {

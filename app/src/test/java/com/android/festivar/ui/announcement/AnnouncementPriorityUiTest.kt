@@ -2,7 +2,7 @@
 package com.android.festivar.ui.announcement
 
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.tasks.PillStyle
+import com.android.festivar.ui.components.PillStyle
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
