@@ -58,10 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.ui.components.CREDENTIAL_MAX_LENGTH
-import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.FestivarTextField
 import com.android.festivar.ui.components.NoticeSnackbar
 import com.android.festivar.ui.components.OrSeparator
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.theme.AppTheme
 
 internal object LoginScreenTestTags {
