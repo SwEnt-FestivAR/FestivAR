@@ -55,6 +55,7 @@ data class MemberPermissions(
  *   button.
  * @property canManageRoles whether the role of the current user lets them change roles at all. What
  *   they can do on each member is in [members].
+ * @property canSeeChats whether the screen shows the "Chats" row opening the chats of the event.
  * @property members what the current user can do on each member, by [User.uid]. A member who is
  *   missing gets no action: [MemberPermissions] by default.
  */
@@ -64,6 +65,7 @@ data class EventDetailsPermissions(
     val canSeeMembers: Boolean = false,
     val canSeeTasks: Boolean = false,
     val canManageRoles: Boolean = false,
+    val canSeeChats: Boolean = false,
     val members: Map<String, MemberPermissions> = emptyMap(),
 ) {
   /** What the current user can do on the member [userId]: no action if they are unknown. */
@@ -79,6 +81,8 @@ data class EventDetailsPermissions(
  *   nothing.
  * @property isDeleting true while the event is being deleted, so a second tap does nothing.
  * @property isDeleted true once the event is deleted; the screen then leaves.
+ * @property isKicked true once a load finds that the current user is no longer a member of the
+ *   event (e.g. they were kicked); the screen then leaves.
  * @property errorMsg the string resource of the latest failure, or null. Without an [event], the
  *   loading failed; with one, a change or the deletion failed and the event shown is unchanged.
  */
@@ -89,6 +93,7 @@ data class EventDetailsUIState(
     @StringRes val errorMsg: Int? = null,
     val isDeleting: Boolean = false,
     val isDeleted: Boolean = false,
+    val isKicked: Boolean = false,
 ) {
   /**
    * Whether the event can be deleted now: only with the permission, and never while a deletion or
@@ -101,9 +106,11 @@ data class EventDetailsUIState(
 /**
  * Loads and exposes the event shown by the Event Details screen.
  *
- * Loading starts when the screen calls [fetchEvent]. A failed reload clears the currently displayed
- * event and exposes [EventDetailsUIState.errorMsg] so the screen can show an error. Its organizer
- * can also delete the event with [deleteEvent].
+ * Loading starts when the screen calls [fetchEvent], each time it comes back to the foreground. A
+ * reload keeps the event shown until its result. A failed reload clears the currently displayed
+ * event and exposes [EventDetailsUIState.errorMsg] so the screen can show an error. A reload that
+ * finds the current user is no longer a member sets [EventDetailsUIState.isKicked] so the screen
+ * leaves. Its organizer can also delete the event with [deleteEvent].
  *
  * @param dataRepository repository giving access to the events repository used to retrieve the
  *   event, and deleting the event with its tasks and the links of its members.
@@ -124,20 +131,33 @@ class EventDetailsViewModel(
 
   /**
    * Loads [eventId] and updates the UI state with either the event and the permissions of the
-   * current user in it, or a loading error. A non-member gets a loading error. Does nothing while a
-   * change is being saved or the event is being deleted.
+   * current user in it, or a loading error. The event already shown stays until the result; only
+   * the previous error is cleared at the start. If the current user is no longer a member of the
+   * event (e.g. they were kicked), the state only has [EventDetailsUIState.isKicked] set, with no
+   * event, permissions or error. A failure clears the event and its permissions and sets the
+   * loading error. Does nothing while a change is being saved or the event is being deleted.
    */
   fun fetchEvent() {
     if (_uiState.value.isUpdating || _uiState.value.isDeleting) return
     viewModelScope.launch {
-      _uiState.update { EventDetailsUIState() }
+      _uiState.update { it.copy(errorMsg = null) }
       try {
         val event = eventsRepository.getEvent(eventId)
-        _uiState.update { it.copy(event = event, permissions = permissionsIn(event)) }
+        if (currentUserId !in event.roles) {
+          _uiState.update { EventDetailsUIState(isKicked = true) }
+        } else {
+          _uiState.update { it.copy(event = event, permissions = permissionsIn(event)) }
+        }
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
-        _uiState.update { it.copy(errorMsg = R.string.event_details_fetch_error) }
+        _uiState.update {
+          it.copy(
+              event = null,
+              permissions = EventDetailsPermissions(),
+              errorMsg = R.string.event_details_fetch_error,
+          )
+        }
       }
     }
   }
@@ -235,6 +255,7 @@ class EventDetailsViewModel(
           canSeeMembers = event.canAct(currentUserId, Permission.CAN_SEE_MEMBERS),
           canSeeTasks = event.canAct(currentUserId, Permission.CAN_SEE_TASK),
           canManageRoles = event.canAct(currentUserId, Permission.CAN_MANAGE_ROLES),
+          canSeeChats = event.canAct(currentUserId, Permission.CAN_SEE_CHAT),
           members = event.members.associate { it.uid to memberPermissionsIn(event, it.uid) },
       )
 

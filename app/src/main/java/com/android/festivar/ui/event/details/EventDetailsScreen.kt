@@ -4,6 +4,8 @@ package com.android.festivar.ui.event.details
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.joinCodeOf
@@ -88,6 +92,7 @@ object EventDetailsScreenTestTags {
   const val DESCRIPTION = "eventDescription"
   const val SEE_TASKS_BUTTON = "seeTasksButton"
   const val ANNOUNCEMENTS_ROW = "announcementsRow"
+  const val CHATS_ROW = "chatsRow"
   const val MEMBERS_CARD = "membersCard"
   const val MEMBERS_SHEET = "membersSheet"
   const val MORE_ACTIONS_BUTTON = "eventMoreActionsButton"
@@ -106,6 +111,7 @@ class EventDetailsActions(
     val onBack: () -> Unit = {},
     val onTasksButtonClicked: () -> Unit = {},
     val onAnnouncementsClicked: () -> Unit = {},
+    val onChatsClicked: () -> Unit = {},
     val onEditClicked: () -> Unit = {},
     val onDeleteEvent: () -> Unit = {},
     val onChangeRole: (userId: String, newRole: Role) -> Unit = { _, _ -> },
@@ -123,9 +129,12 @@ class EventDetailsActions(
  * @param onBack called when the back button is clicked.
  * @param onTasksButtonClicked called when the "See tasks" button is clicked.
  * @param onAnnouncementsClicked called when the "Announcements" row is clicked.
+ * @param onChatsClicked called when the "Chats" row is clicked.
  * @param onEditClicked called when the organizer picks "Edit event" in the menu.
  * @param modifier modifier applied to the event content.
  * @param onEventDeleted called once the event is deleted, to leave the screen.
+ * @param onKicked called once a reload finds that the current user is no longer a member of the
+ *   event (e.g. they were kicked), to leave the screen.
  */
 @Composable
 fun EventDetailsScreen(
@@ -133,15 +142,20 @@ fun EventDetailsScreen(
     onBack: () -> Unit,
     onTasksButtonClicked: () -> Unit,
     onAnnouncementsClicked: () -> Unit,
+    onChatsClicked: () -> Unit,
     onEditClicked: () -> Unit,
     modifier: Modifier = Modifier,
     onEventDeleted: () -> Unit = {},
+    onKicked: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsState()
-  LaunchedEffect(Unit) { viewModel.fetchEvent() }
+  // Reloads each time the screen comes back, so a change made elsewhere (e.g. a kick) shows up.
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.fetchEvent() }
   // The latest callback is called, even if the caller passed a new one during the deletion.
   val currentOnEventDeleted by rememberUpdatedState(onEventDeleted)
   LaunchedEffect(uiState.isDeleted) { if (uiState.isDeleted) currentOnEventDeleted() }
+  val currentOnKicked by rememberUpdatedState(onKicked)
+  LaunchedEffect(uiState.isKicked) { if (uiState.isKicked) currentOnKicked() }
 
   EventDetailsContent(
       state = uiState,
@@ -150,6 +164,7 @@ fun EventDetailsScreen(
               onBack = onBack,
               onTasksButtonClicked = onTasksButtonClicked,
               onAnnouncementsClicked = onAnnouncementsClicked,
+              onChatsClicked = onChatsClicked,
               onEditClicked = onEditClicked,
               onDeleteEvent = viewModel::deleteEvent,
               onChangeRole = viewModel::changeRole,
@@ -354,8 +369,8 @@ private fun OpenTasksStat(event: Event) {
 }
 
 /**
- * The card under the join code, as in Figma: the "Announcements" row, then the [MembersEntry] row
- * if the current user can see the members.
+ * The card under the join code, as in Figma: the "Announcements" row, the "Chats" row if the
+ * current user can see the chats, then the [MembersEntry] row if they can see the members.
  */
 @Composable
 private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventDetailsActions) {
@@ -365,7 +380,21 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
               .clip(RoundedCornerShape(12.dp))
               .background(MaterialTheme.colorScheme.surfaceContainerLow)
   ) {
-    AnnouncementsRow(onClick = actions.onAnnouncementsClicked)
+    EventLinkRow(
+        iconRes = R.drawable.ic_notifications,
+        textRes = R.string.event_details_announcements,
+        tag = EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW,
+        onClick = actions.onAnnouncementsClicked,
+    )
+    if (state.permissions.canSeeChats) {
+      Hairline(modifier = Modifier.padding(start = 68.dp))
+      EventLinkRow(
+          iconRes = R.drawable.ic_forum,
+          textRes = R.string.event_details_chats,
+          tag = EventDetailsScreenTestTags.CHATS_ROW,
+          onClick = actions.onChatsClicked,
+      )
+    }
     if (state.permissions.canSeeMembers) {
       Hairline(modifier = Modifier.padding(start = 68.dp))
       MembersEntry(event = event, state = state, actions = actions)
@@ -373,15 +402,28 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
   }
 }
 
-/** Row of the [EventLinks] card opening the event's announcements. */
+/**
+ * Row of the [EventLinks] card opening another screen of the event: an icon in a circle, a label
+ * and a chevron.
+ *
+ * @param iconRes the icon shown in the circle.
+ * @param textRes the label of the row.
+ * @param tag the test tag of the row.
+ * @param onClick called when the row is clicked.
+ */
 @Composable
-private fun AnnouncementsRow(onClick: () -> Unit) {
+private fun EventLinkRow(
+    @DrawableRes iconRes: Int,
+    @StringRes textRes: Int,
+    tag: String,
+    onClick: () -> Unit,
+) {
   Row(
       modifier =
           Modifier.fillMaxWidth()
               .clickable(onClick = onClick)
               .padding(horizontal = 16.dp, vertical = 12.dp)
-              .testTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW),
+              .testTag(tag),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -392,14 +434,14 @@ private fun AnnouncementsRow(onClick: () -> Unit) {
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
     ) {
       Icon(
-          painter = painterResource(R.drawable.ic_notifications),
+          painter = painterResource(iconRes),
           contentDescription = null,
           tint = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.size(24.dp),
       )
     }
     Text(
-        text = stringResource(R.string.event_details_announcements),
+        text = stringResource(textRes),
         modifier = Modifier.weight(1f),
         color = MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.titleSmall,

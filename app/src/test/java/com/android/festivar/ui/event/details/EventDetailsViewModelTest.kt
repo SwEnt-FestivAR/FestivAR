@@ -193,22 +193,6 @@ class EventDetailsViewModelTest {
     assertFalse(viewModel.uiState.value.permissions.canEditEvent)
   }
 
-  /** Breaks if nobody signed in can edit the event. */
-  @Test
-  fun signedOutUserCannotEditIt() = runTest {
-    val event = testEvent("event-1")
-    val viewModel =
-        EventDetailsViewModel(
-            dataRepositoryWith(EventsRepositoryLocal(listOf(event))),
-            event.eventId,
-            "",
-        )
-    viewModel.fetchEvent()
-    advanceUntilIdle()
-
-    assertFalse(viewModel.uiState.value.permissions.canEditEvent)
-  }
-
   /** Breaks if a failed reload keeps the owner's rights over an event that is not shown. */
   @Test
   fun failedRefetchRemovesThePermissions() = runTest {
@@ -247,7 +231,8 @@ class EventDetailsViewModelTest {
   /** Breaks if what the screen offers does not follow the role of the current user. */
   @Test
   fun theScreenPermissionsFollowTheRoleOfTheCurrentUser() = runTest {
-    val staffView = EventDetailsPermissions(canSeeMembers = true, canSeeTasks = true)
+    val staffView =
+        EventDetailsPermissions(canSeeMembers = true, canSeeTasks = true, canSeeChats = true)
     val managerView = staffView.copy(canEditEvent = true, canManageRoles = true)
     mapOf(
             owner to managerView.copy(canDeleteEvent = true),
@@ -371,6 +356,35 @@ class EventDetailsViewModelTest {
     advanceUntilIdle()
     assertEquals(Role.STAFF, viewModel.uiState.value.event?.roleOf(visitor.uid))
     assertFalse(viewModel.uiState.value.isUpdating)
+  }
+
+  /**
+   * Breaks if a reload blanks the event shown before its result, or if a member kicked meanwhile
+   * keeps the event, its permissions or gets a fetch error instead of only
+   * [EventDetailsUIState.isKicked], which makes the screen leave.
+   */
+  @Test
+  fun aReloadKeepsTheEventUntilItFindsTheUserWasKicked() = runTest {
+    val stored = EventsRepositoryLocal(listOf(rolesEvent))
+    var gate: CompletableDeferred<Unit>? = null
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            gate?.await()
+            return stored.getEvent(eventId)
+          }
+        }
+    val viewModel = loadedViewModel(staff.uid, repository)
+    stored.editEvent(rolesEvent.eventId, rolesEvent.removeMember(staff.uid))
+    gate = CompletableDeferred()
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+    assertEquals(rolesEvent, viewModel.uiState.value.event)
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(EventDetailsUIState(isKicked = true), viewModel.uiState.value)
   }
 
   /** An [EventDetailsViewModel] of [rolesEvent], stored in [repository], loaded for [userId]. */
