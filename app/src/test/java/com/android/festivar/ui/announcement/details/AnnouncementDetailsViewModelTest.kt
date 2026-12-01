@@ -325,6 +325,23 @@ class AnnouncementDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if pinning an announcement deleted since the load saves or shows no error. */
+  @Test
+  fun togglePinOnAnAnnouncementDeletedSinceTheLoadShowsAnErrorWithoutSaving() {
+    val vm = viewModel().also { it.load() }
+    assertTrue(vm.uiState.value.canTogglePin)
+
+    // Another device deletes the announcement while the details are open
+    runBlocking { localEvents.editEvent("event-1", event.copy(announcements = emptyList())) }
+    vm.togglePin()
+
+    val state = vm.uiState.value
+    assertEquals(R.string.announcement_details_save_failed, state.errorMsg)
+    assertFalse(state.isUpdating)
+    assertEquals(0, events.editCalls)
+    assertEquals(announcement, state.announcement)
+  }
+
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {
