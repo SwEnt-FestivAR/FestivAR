@@ -168,8 +168,8 @@ class CreateAnnouncementViewModel(
 
   /**
    * Publishes the announcement if the form is valid and the user's role allows it. Does nothing
-   * while a save is running. A role that no longer allows it saves nothing, shows the save error
-   * and sets [CreateAnnouncementUiState.canCreateAnnouncement] to `false`.
+   * while a save is running. A role that no longer allows it saves nothing and sets
+   * [CreateAnnouncementUiState.canCreateAnnouncement] to `false`, so the screen leaves.
    */
   fun publish() {
     val state = _uiState.value
@@ -202,13 +202,7 @@ class CreateAnnouncementViewModel(
             _uiState.update { it.copy(isSaving = false, isPublished = true) }
           } else {
             Log.e(TAG, "publish called by a user whose role cannot create announcements")
-            _uiState.update {
-              it.copy(
-                  isSaving = false,
-                  canCreateAnnouncement = false,
-                  errorMsg = SAVE_FAILED_MESSAGE,
-              )
-            }
+            _uiState.update { it.copy(isSaving = false, canCreateAnnouncement = false) }
           }
         }
       } catch (e: TimeoutCancellationException) {
