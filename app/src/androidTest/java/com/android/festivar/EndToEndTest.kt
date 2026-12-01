@@ -39,11 +39,11 @@ import com.android.festivar.model.user.UsersRepositoryProvider
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
-import com.android.festivar.ui.components.BottomNavigationBarTestTags
-import com.android.festivar.ui.components.NavigationSubScreen
-import com.android.festivar.ui.components.NavigationTab
-import com.android.festivar.ui.components.PeopleCardTestTags
 import com.android.festivar.ui.components.datetime.pickDays
+import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
+import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags
@@ -279,7 +279,9 @@ class EndToEndTest {
       promoteTo(Role.STAFF)
       openTheBoard()
 
+      // A staff member sees the tasks but may not create one
       waitUntilTextExists(SEEDED_TASK_TITLE)
+      composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).assertDoesNotExist()
       composeTestRule.onNodeWithText(SEEDED_TASK_TITLE).performClick()
       waitUntilTagExists(TaskDetailsScreenTestTags.TAKE_BUTTON)
       assertTheBarNests(NavigationTab.EVENTS, NavigationSubScreen.TASK_DETAILS)
@@ -577,10 +579,13 @@ class EndToEndTest {
     openTheEventFromTheOverview()
   }
 
-  /** From the event details, opens the task board of the event. */
+  /**
+   * From the event details, opens the task board of the event. Its title is waited for, not the Add
+   * task button, which only a role that may create tasks gets.
+   */
   private fun openTheBoard() {
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).performClick()
-    waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
+    waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
   }
 
   /**
@@ -599,6 +604,8 @@ class EndToEndTest {
    * From the board, adds the task [title] through the create form and waits for it to be listed.
    */
   private fun addTaskFromTheBoard(title: String) {
+    // The button shows once the board has read the role of the member in the event
+    waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
     waitUntilTagExists(CreateTaskScreenTestTags.TITLE_FIELD)
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).performTextInput(title)

@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.festivar.R
-import com.android.festivar.ui.components.DialogButton
+import com.android.festivar.ui.components.dialogs.DialogButton
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalTime
 

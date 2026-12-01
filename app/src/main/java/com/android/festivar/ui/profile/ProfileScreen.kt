@@ -39,7 +39,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,11 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.Avatar
-import com.android.festivar.ui.components.FestivarConfirmDialog
-import com.android.festivar.ui.components.FestivarFieldError
-import com.android.festivar.ui.components.FestivarTextField
-import com.android.festivar.ui.components.NoticeSnackbar
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.people.Avatar
+import com.android.festivar.ui.components.states.NoticeSnackbar
 
 /** Tags that the UI tests use to find the elements of the profile screen. */
 object ProfileScreenTestTags {

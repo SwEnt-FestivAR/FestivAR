@@ -334,6 +334,22 @@ class AnnouncementNavGraphTest {
     }
   }
 
+  /** Breaks if a signed-out user can still open the announcement details screen. */
+  @Test
+  fun aSignedOutUserOpeningTheDetailsIsSentToTheLogin() {
+    addTheAnnouncement()
+    showTheGraphAs(null)
+    composeTestRule.runOnUiThread {
+      navController.navigate(AppScreens.announcementDetails(EVENT_ID, "a1"))
+    }
+
+    composeTestRule.onNodeWithText(LOGIN_SCREEN).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(DetailsTags.TITLE).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    }
+  }
+
   /**
    * Breaks if the edit button of the details does not open the edit on top of the details, if the
    * ids of the route or the signed-in user do not reach the edit view model (the form then stays
@@ -414,5 +430,30 @@ class AnnouncementNavGraphTest {
 
     assertThePreviousScreenIsAloneOnTheBackStack()
     composeTestRule.onNodeWithTag(FeedTags.TITLE).assertDoesNotExist()
+  }
+
+  /** Breaks if the signed-in user's uid does not reach the view model, or a non-member stays. */
+  @Test
+  fun aNonMemberOpeningTheDetailsGoesBackToThePreviousScreen() {
+    addTheAnnouncement()
+    showTheGraphAs(mockk { every { uid } returns "stranger" })
+    composeTestRule.runOnUiThread {
+      navController.navigate(AppScreens.announcementDetails(EVENT_ID, "a1"))
+    }
+
+    assertThePreviousScreenIsAloneOnTheBackStack()
+    composeTestRule.onNodeWithTag(DetailsTags.TITLE).assertDoesNotExist()
+  }
+
+  /** Adds the announcement "a1", written by the signed-in user, to the event. */
+  private fun addTheAnnouncement() {
+    val announcement =
+        Announcement(
+            announcementId = "a1",
+            title = "Stage B is closed",
+            authorId = USER_ID,
+            updatedAt = ZonedDateTime.now(),
+        )
+    runBlocking { repository.addAnnouncement(EVENT_ID, announcement) }
   }
 }
