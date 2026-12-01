@@ -2,7 +2,7 @@
 package com.android.festivar.ui.chat
 
 import com.android.festivar.model.chat.CHAT_NAME_MAX_LENGTH
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FieldError
 
 /**
  * Name field shared by create and edit chat forms.

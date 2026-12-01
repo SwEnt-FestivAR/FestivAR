@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.edit
 
 import android.util.Log
@@ -8,8 +9,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.announcement.Announcement
+import com.android.festivar.model.event.canEditAnnouncement
 import com.android.festivar.ui.announcement.ANNOUNCEMENT_SAVE_TIMEOUT_MS
 import com.android.festivar.ui.announcement.AnnouncementFormEditor
 import com.android.festivar.ui.announcement.AnnouncementFormState
@@ -32,8 +35,11 @@ import kotlinx.coroutines.withTimeout
  * @property announcement The announcement as stored, or null until it is loaded (or if it could not
  *   be loaded).
  * @property form What the user edits, with the field rules of an announcement form.
- * @property isOrganizer Whether the current user is the organizer (owner) of the event, read when
- *   asked so a sign out after the load is seen. Only the organizer can save.
+ * @property canEdit Whether the current user is a member of the event whose role can edit the
+ *   announcement (see [Event.canEditAnnouncement]). True until the load says otherwise, so the
+ *   screen does not treat the user as refused before anything is read; nothing can be saved before
+ *   the load anyway, since [canSave] needs [hasChanges]. Set at load, and set to false when a save
+ *   finds on the latest stored event that the user can no longer edit it.
  * @property isLoading True while a load runs; false before [EditAnnouncementViewModel.load] is
  *   called.
  * @property isSaving True while a save is running, so a second tap does nothing.
@@ -43,7 +49,7 @@ import kotlinx.coroutines.withTimeout
 data class EditAnnouncementUiState(
     val announcement: Announcement? = null,
     val form: AnnouncementFormState = AnnouncementFormState(),
-    val isOrganizer: () -> Boolean = { false },
+    val canEdit: Boolean = true,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
@@ -64,7 +70,7 @@ data class EditAnnouncementUiState(
    * Whether the "Save" button can be pressed. [hasChanges] implies that an announcement is loaded.
    */
   val canSave: Boolean
-    get() = isOrganizer() && form.isValid && hasChanges && !isSaving && !isSaved
+    get() = canEdit && form.isValid && hasChanges && !isSaving && !isSaved
 
   /**
    * Whether the inputs can be changed. They lock during a save and once the edit is saved, when the
@@ -88,14 +94,14 @@ private const val TAG = "EditAnnouncementViewModel"
 
 /**
  * Holds the state of the Edit announcement screen: loads the announcement, edits it in an
- * [AnnouncementFormState] and saves it through the [EventsRepository] of [dataRepository]. Only the
- * owner of the event (the organizer) can save.
+ * [AnnouncementFormState] and saves it through the [EventsRepository] of [dataRepository]. Only a
+ * member whose role can edit the announcement (see [Event.canEditAnnouncement]) can save: it is
+ * checked at load, and again on the latest stored event before each save.
  *
  * @param eventId The event the announcement belongs to. It cannot be blank.
  * @param announcementId The announcement to edit. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user; only the owner of the event can save.
- *   It is asked when needed, so a sign-out or an account change after the load is taken into
- *   account.
+ * @param currentUserId Gives the uid of the signed-in user. It is asked at load and again at each
+ *   save, so a sign-out or an account change after the load is taken into account.
  * @param dataRepository Gives the [EventsRepository] the announcement is read from and saved to.
  * @param clock Gives the time of the edit. The device's clock by default.
  * @param saveTimeoutMs How long a save may last before it is reported as failed. A failed save is
@@ -139,12 +145,12 @@ class EditAnnouncementViewModel(
                 ?: throw NoSuchElementException(
                     "Announcement $announcementId not found in event $eventId"
                 )
-        val ownerId = event.ownerId
+        val canEdit = canEdit(event, announcement)
         _uiState.update {
           it.copy(
               announcement = announcement,
               form = announcement.toForm(),
-              isOrganizer = { ownerId == currentUserId() },
+              canEdit = canEdit,
               isLoading = false,
               errorMsg = null,
           )
@@ -163,27 +169,23 @@ class EditAnnouncementViewModel(
   /**
    * Applies a change of a form field, for the setters of [AnnouncementFormEditor]. A form that is
    * not loaded yet, being saved or already saved ignores every change, since the screen leaves on
-   * save.
+   * save. So does a form the current user cannot edit.
+   *
+   * @param change Gives the new form from the current one.
    */
   override fun applyEdit(change: (AnnouncementFormState) -> AnnouncementFormState) =
       _uiState.update {
-        if (it.announcement == null || it.isSaving || it.isSaved) it
+        if (it.announcement == null || it.isSaving || it.isSaved || !it.canEdit) it
         else it.copy(form = change(it.form))
       }
 
   /**
-   * Saves the edited announcement. Does nothing unless [EditAnnouncementUiState.canSave]; a loaded
-   * announcement of an event the user no longer owns shows the save error instead.
+   * Saves the edited announcement. Does nothing unless [EditAnnouncementUiState.canSave]. If the
+   * latest stored event no longer lets the current user edit the announcement, nothing is written
+   * and [EditAnnouncementUiState.canEdit] is set to false.
    */
   fun save() {
     val state = _uiState.value
-    // Checked before canSave, which also reads isOrganizer: the screen may still show the button
-    // enabled from before a sign out, so the tap must say why nothing is saved.
-    if (state.announcement != null && !state.isOrganizer()) {
-      Log.e(TAG, "save called by a user who does not own event $eventId")
-      _uiState.update { it.copy(errorMsg = R.string.edit_announcement_error_save_failed) }
-      return
-    }
     if (!state.canSave) return
     // A snapshot: typing during the save changes nothing that is stored.
     val form = state.form
@@ -198,15 +200,19 @@ class EditAnnouncementViewModel(
             throw e
           }
       _uiState.update {
-        if (saved != null) it.copy(announcement = saved, isSaving = false, isSaved = true)
-        else it.copy(isSaving = false, errorMsg = R.string.edit_announcement_error_save_failed)
+        when {
+          saved != null -> it.copy(announcement = saved, isSaving = false, isSaved = true)
+          !it.canEdit -> it.copy(isSaving = false)
+          else -> it.copy(isSaving = false, errorMsg = R.string.edit_announcement_error_save_failed)
+        }
       }
     }
   }
 
   /**
-   * Saves [form], or reads the announcement back when the save failed. A cancellation is rethrown
-   * from the save and from the read-back alike, for [save] to handle in one place.
+   * Saves [form], or reads the announcement back when the save failed. A save refused by
+   * [editLatest] is not read back, since nothing was written. A cancellation is rethrown from the
+   * save and from the read-back alike, for [save] to handle in one place.
    *
    * @return The stored announcement, or null if the edit is not stored.
    */
@@ -226,13 +232,22 @@ class EditAnnouncementViewModel(
    * stored copy, not the one loaded when the screen opened, so a pin toggled or a link changed
    * since then is kept. It runs inside the try of the save on purpose, since it depends on a fresh
    * read.
+   *
+   * @return The saved announcement, or null if the latest stored event no longer lets the current
+   *   user edit it: nothing is then written and [EditAnnouncementUiState.canEdit] is set to false.
    */
-  private suspend fun editLatest(form: AnnouncementFormState): Announcement {
+  private suspend fun editLatest(form: AnnouncementFormState): Announcement? {
+    val event = eventsRepository.getEvent(eventId)
     val latest =
-        eventsRepository.getEvent(eventId).announcementOrNull(announcementId)
+        event.announcementOrNull(announcementId)
             ?: throw NoSuchElementException(
                 "Announcement $announcementId not found in event $eventId"
             )
+    if (!canEdit(event, latest)) {
+      Log.w(TAG, "The current user can no longer edit announcement $announcementId")
+      _uiState.update { it.copy(canEdit = false) }
+      return null
+    }
     // A device clock behind the stored time keeps the stored time, so the model's edit-time rule
     // never fails.
     val now = ZonedDateTime.now(clock)
@@ -267,5 +282,15 @@ class EditAnnouncementViewModel(
       Log.e(TAG, "The announcement could not be checked", checkError)
       null
     }
+  }
+
+  /**
+   * Tells whether the current user can edit [announcement] of [event]: they must be a member of it
+   * and their role must allow it (see [Event.canEditAnnouncement]). A non-member gets `false`
+   * instead of the exception thrown by [Event.roleOf].
+   */
+  private fun canEdit(event: Event, announcement: Announcement): Boolean {
+    val uid = currentUserId()
+    return uid in event.roles && event.canEditAnnouncement(uid, announcement)
   }
 }

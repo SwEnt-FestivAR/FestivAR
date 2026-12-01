@@ -24,7 +24,7 @@ import com.android.festivar.R
 import com.android.festivar.ui.authentication.login.EmailLoginForm
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.login.SignInButton
-import com.android.festivar.ui.components.OrSeparator
+import com.android.festivar.ui.components.layout.OrSeparator
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)

@@ -17,6 +17,7 @@ import com.android.festivar.R
 import com.android.festivar.model.task.Task
 import java.time.LocalDate
 import java.time.LocalTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -241,6 +242,45 @@ class TaskOverviewContentTest {
 
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.NO_RESULTS).assertDoesNotExist()
+  }
+
+  /** Breaks if the Add task button shows to a user whose role may not create tasks. */
+  @Test
+  fun addTaskIsHiddenWithoutThePermissionToCreateATask() {
+    setContent(
+        TaskOverviewUiState(
+            isLoading = false,
+            sections = rows,
+            permissions = TaskOverviewPermissions(canSeeTasks = true, canCreateTask = false),
+        )
+    )
+
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row("open")).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if the Add task button is hidden from a user who may create tasks, or stops calling
+   * back.
+   */
+  @Test
+  fun addTaskShowsWithThePermissionToCreateATaskAndCallsBack() {
+    var adds = 0
+    composeTestRule.setContent {
+      TaskOverviewContent(
+          TaskOverviewUiState(
+              isLoading = false,
+              permissions = TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
+          ),
+          onAddTask = { adds++ },
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK)
+        .assertIsDisplayed()
+        .performClick()
+    assertEquals(1, adds)
   }
 
   private companion object {

@@ -2,8 +2,8 @@
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
-import com.android.festivar.ui.components.NavigationSubScreen
-import com.android.festivar.ui.components.NavigationTab
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
 
 /**
  * What the bottom bar shows for one destination: the selected tab, and the sub-screen it is nested
