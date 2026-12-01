@@ -55,6 +55,7 @@
     <string name="priority_urgent">Urgente</string>
     <string name="create_task_discard_title">Abandonner cette tâche ?</string>
     <string name="create_task_error_save_failed">Impossible de créer la tâche.</string>
+    <string name="create_task_error_permission_check_failed">Impossible de vérifier votre rôle dans cet événement.</string>
     <string name="create_chat_error_load_failed">Impossible de charger les membres de l’événement.</string>
     <string name="create_chat_error_save_failed">Impossible de créer le chat.</string>
     <!-- Join event screen -->

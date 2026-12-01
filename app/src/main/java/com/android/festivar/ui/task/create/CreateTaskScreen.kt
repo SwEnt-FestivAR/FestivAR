@@ -97,7 +97,8 @@ class CreateTaskActions(
  * Create task screen, connected to its [viewModel], which knows the event the task belongs to and
  * its owner.
  *
- * @param onBack Called when the user leaves without creating a task.
+ * @param onBack Called when the user leaves without creating a task, and when their role in the
+ *   event cannot create one ([CreateTaskUiState.canActTask]).
  * @param onTaskCreated Called once the task has been saved.
  */
 @Composable
@@ -112,6 +113,11 @@ fun CreateTaskScreen(
   // The latest callback is called, even if the caller passed a new one during the save.
   val currentOnTaskCreated by rememberUpdatedState(onTaskCreated)
   LaunchedEffect(state.isCreated) { if (state.isCreated) currentOnTaskCreated() }
+
+  // A user whose role cannot create a task leaves at once, without the discard dialog: whatever
+  // they typed could not be saved anyway.
+  val canActTask = state.canActTask
+  LaunchedEffect(canActTask) { if (!canActTask) onBack() }
 
   TaskFormBackHandling(
       needsConfirmation = state.needsDiscardConfirmation,
