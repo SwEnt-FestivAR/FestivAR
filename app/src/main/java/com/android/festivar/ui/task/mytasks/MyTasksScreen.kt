@@ -67,12 +67,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
-import com.android.festivar.ui.components.PinKind
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.tasks.PinKind
 import com.android.festivar.ui.components.tasks.TaskRow
 import com.android.festivar.ui.task.priorityLabelRes
 import java.time.LocalDate

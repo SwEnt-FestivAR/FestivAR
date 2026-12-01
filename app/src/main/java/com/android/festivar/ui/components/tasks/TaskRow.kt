@@ -16,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.android.festivar.ui.components.PennantIcon
-import com.android.festivar.ui.components.PinKind
 
 /**
  * One task in a list: pennant bullet, title, where and what is needed, the time first on the right,
