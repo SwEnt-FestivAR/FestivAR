@@ -18,6 +18,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.ui.components.layout.BottomNavigationBar
+import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,11 +40,11 @@ class BottomNavigationBarTest {
   ) {
     composeTestRule.setContent {
       AppTheme {
-        BottomNavigationBar(
-            selectedTab = selectedTab,
-            onTabSelected = onTabSelected,
-            subScreen = subScreen,
-        )
+          BottomNavigationBar(
+              selectedTab = selectedTab,
+              onTabSelected = onTabSelected,
+              subScreen = subScreen,
+          )
       }
     }
   }
@@ -141,11 +145,11 @@ class BottomNavigationBarTest {
     var shown by mutableStateOf(NavigationSubScreen.EVENT_DETAILS)
     composeTestRule.setContent {
       AppTheme {
-        BottomNavigationBar(
-            selectedTab = NavigationTab.EVENTS,
-            onTabSelected = {},
-            subScreen = shown,
-        )
+          BottomNavigationBar(
+              selectedTab = NavigationTab.EVENTS,
+              onTabSelected = {},
+              subScreen = shown,
+          )
       }
     }
     NavigationSubScreen.entries.forEach { expected ->

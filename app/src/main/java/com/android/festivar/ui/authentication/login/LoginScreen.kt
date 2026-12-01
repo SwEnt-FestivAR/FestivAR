@@ -59,7 +59,7 @@ import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
-import com.android.festivar.ui.components.OrSeparator
+import com.android.festivar.ui.components.layout.OrSeparator
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme

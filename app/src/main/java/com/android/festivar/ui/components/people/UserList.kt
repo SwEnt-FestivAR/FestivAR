@@ -35,8 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.Hairline
-import com.android.festivar.ui.components.SectionLabel
+import com.android.festivar.ui.components.layout.Hairline
+import com.android.festivar.ui.components.layout.SectionLabel
 
 /** Most tags a user can have in a [UserList], so that they leave room for its name. */
 const val MAX_TAGS_PER_USER = 3
@@ -268,7 +268,7 @@ private fun UserListTitle(title: String?, subtitle: String?) {
 
 /**
  * Header of a [category], e.g. "ORGANIZER, 1": its name and its number of users, in the design's
- * [com.android.festivar.ui.components.SectionLabel], which puts it in capitals.
+ * [SectionLabel], which puts it in capitals.
  */
 @Composable
 private fun UserListHeader(category: UserCategory) {

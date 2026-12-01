@@ -1,4 +1,4 @@
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth

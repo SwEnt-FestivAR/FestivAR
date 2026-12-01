@@ -1,5 +1,5 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

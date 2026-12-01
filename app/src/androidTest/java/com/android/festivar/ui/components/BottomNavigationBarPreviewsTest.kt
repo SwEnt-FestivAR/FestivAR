@@ -6,6 +6,11 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.layout.BottomNavigationBarEventTasksPreview
+import com.android.festivar.ui.components.layout.BottomNavigationBarMyTaskDetailsPreview
+import com.android.festivar.ui.components.layout.BottomNavigationBarPreview
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.layout.FixedBottomBarPreview
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,10 +34,10 @@ class FixedBottomBarTest {
   fun showsItsContent() {
     composeTestRule.setContent {
       AppTheme {
-        FixedBottomBar {
-          Text("first line")
-          Text("second line")
-        }
+          FixedBottomBar {
+              Text("first line")
+              Text("second line")
+          }
       }
     }
 
@@ -54,9 +56,9 @@ class FixedBottomBarTest {
     composeTestRule.setContent {
       AppTheme {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-          FixedBottomBar(Modifier.testTag("bar"), WindowInsets(bottom = navigationBar)) {
-            Text("last line", Modifier.testTag("line"))
-          }
+            FixedBottomBar(Modifier.testTag("bar"), WindowInsets(bottom = navigationBar)) {
+                Text("last line", Modifier.testTag("line"))
+            }
         }
       }
     }

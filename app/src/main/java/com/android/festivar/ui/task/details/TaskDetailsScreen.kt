@@ -49,12 +49,12 @@ import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.DeleteMenuItem
-import com.android.festivar.ui.components.EditDeleteMenu
-import com.android.festivar.ui.components.FixedBottomBar
+import com.android.festivar.ui.components.layout.DeleteMenuItem
+import com.android.festivar.ui.components.layout.EditDeleteMenu
+import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.components.people.PeopleCard
 import com.android.festivar.ui.components.PillStyle
-import com.android.festivar.ui.components.SectionLabel
+import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.people.UserListBottomSheet
 import com.android.festivar.ui.components.people.UserTag

@@ -62,9 +62,9 @@ import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.DeleteMenuItem
-import com.android.festivar.ui.components.EditDeleteMenu
-import com.android.festivar.ui.components.Hairline
+import com.android.festivar.ui.components.layout.DeleteMenuItem
+import com.android.festivar.ui.components.layout.EditDeleteMenu
+import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.PillStyle
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatEventDateAndLocation

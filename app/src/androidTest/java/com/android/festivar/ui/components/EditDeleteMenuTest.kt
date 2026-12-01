@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.layout.DeleteMenuItem
+import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -27,19 +29,19 @@ class EditDeleteMenuTest {
   private fun setMenu(canDelete: Boolean = true) {
     composeTestRule.setContent {
       AppTheme {
-        EditDeleteMenu(
-            moreActionsDescription = "More actions",
-            moreActionsTag = moreActionsTag,
-            editLabel = "Edit thing",
-            editTag = editTag,
-            onEdit = { edits++ },
-            delete =
-                if (canDelete) {
-                  DeleteMenuItem("Delete thing", deleteTag) { deletes++ }
-                } else {
-                  null
-                },
-        )
+          EditDeleteMenu(
+              moreActionsDescription = "More actions",
+              moreActionsTag = moreActionsTag,
+              editLabel = "Edit thing",
+              editTag = editTag,
+              onEdit = { edits++ },
+              delete =
+                  if (canDelete) {
+                      DeleteMenuItem("Delete thing", deleteTag) { deletes++ }
+                  } else {
+                      null
+                  },
+          )
       }
     }
   }
