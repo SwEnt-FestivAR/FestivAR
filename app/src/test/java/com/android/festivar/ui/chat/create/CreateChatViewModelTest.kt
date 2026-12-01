@@ -13,6 +13,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormState
 import com.android.festivar.ui.components.FieldError
@@ -70,10 +71,11 @@ class CreateChatViewModelTest {
   private class ScriptedEventsRepository(private val local: EventsRepositoryLocal) :
       EventsRepository by local {
     var beforeRead: suspend () -> Unit = {}
+    var eventOverride: Event? = null
 
     override suspend fun getEvent(eventId: String): Event {
       beforeRead()
-      return local.getEvent(eventId)
+      return eventOverride ?: local.getEvent(eventId)
     }
   }
 
@@ -115,10 +117,48 @@ class CreateChatViewModelTest {
     assertEquals(event, state.event)
     assertEquals(listOf(owner, member, otherMember), state.members)
     assertEquals(owner.uid, state.currentUserId)
+    assertTrue(state.isAuthorized == true)
     assertEquals(1, state.selectedMemberCount)
     assertTrue(state.selectedMemberIds.isEmpty())
     assertFalse(state.isLoading)
     assertFalse(state.canCreate)
+  }
+
+  /** Breaks if an event member without CAN_CREATE_CHAT is allowed to load the create form. */
+  @Test
+  fun loadDeniesMembersWithoutChatCreationPermission() {
+    eventsRepository.eventOverride = event.setRole(owner.uid, member.uid, Role.STAFF)
+    val vm = viewModel(currentUserId = member.uid)
+
+    vm.load()
+    idle()
+
+    assertFalse(vm.uiState.value.isLoading)
+    assertFalse(vm.uiState.value.canCreate)
+    assertEquals(false, vm.uiState.value.isAuthorized)
+    assertNull(vm.uiState.value.event)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a revoked CAN_CREATE_CHAT permission is ignored when the chat is submitted. */
+  @Test
+  fun createRechecksPermissionBeforeWriting() {
+    val staffManagerEvent = event.setRole(owner.uid, member.uid, Role.STAFF_MANAGER)
+    eventsRepository.eventOverride = staffManagerEvent
+    val vm = viewModel(currentUserId = member.uid)
+    vm.load()
+    idle()
+    vm.updateName("Bar crew")
+    vm.toggleMember(otherMember.uid)
+    assertTrue(vm.uiState.value.canCreate)
+
+    eventsRepository.eventOverride = staffManagerEvent.setRole(owner.uid, member.uid, Role.STAFF)
+    vm.createChat()
+    idle()
+
+    assertEquals(false, vm.uiState.value.isAuthorized)
+    assertFalse(vm.uiState.value.isCreating)
+    assertEquals(0, chatRepository.addCount)
   }
 
   /** Breaks if the current user can be removed or a non-event user can be selected. */
@@ -262,18 +302,17 @@ class CreateChatViewModelTest {
     assertNull(ChatFormState().nameError)
   }
 
-  /**
-   * Breaks if loading an event where the current user is not a member succeeds instead of failing.
-   */
+  /** Breaks if a non-member can load the create-chat form. */
   @Test
-  fun loadFailsWhenCurrentUserIsNotAnEventMember() {
+  fun loadDeniesWhenCurrentUserIsNotAnEventMember() {
     val vm = viewModel(currentUserId = "non-member")
 
     vm.load()
     idle()
 
-    assertEquals(R.string.create_chat_error_load_failed, vm.uiState.value.errorMsg)
+    assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isLoading)
+    assertEquals(false, vm.uiState.value.isAuthorized)
     assertNull(vm.uiState.value.event)
   }
 
@@ -366,10 +405,13 @@ class CreateChatViewModelTest {
             members = listOf(owner, member),
             currentUserId = owner.uid,
             selectedMemberIds = listOf(member.uid),
+            isAuthorized = true,
         )
 
     assertTrue(base.canCreate)
     assertFalse(base.copy(event = null).canCreate)
+    assertFalse(base.copy(isAuthorized = false).canCreate)
+    assertFalse(base.copy(isAuthorized = null).canCreate)
     assertFalse(base.copy(form = ChatFormState(name = "")).canCreate)
     assertFalse(base.copy(currentUserId = "unknown-user").canCreate)
     assertFalse(base.copy(selectedMemberIds = emptyList()).canCreate)
