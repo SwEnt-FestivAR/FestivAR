@@ -17,8 +17,8 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.PeopleRow
-import com.android.festivar.ui.components.UserListBottomSheet
+import com.android.festivar.ui.components.people.PeopleRow
+import com.android.festivar.ui.components.people.UserListBottomSheet
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.MemberDialog
 import com.android.festivar.ui.components.dialogs.MemberDialogAction

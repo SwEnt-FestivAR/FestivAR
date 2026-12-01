@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.Avatar
+import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneOffset
 import java.time.ZonedDateTime

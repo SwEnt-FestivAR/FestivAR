@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.people
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.Hairline
+import com.android.festivar.ui.components.SectionLabel
 
 /** Most tags a user can have in a [UserList], so that they leave room for its name. */
 const val MAX_TAGS_PER_USER = 3
@@ -266,14 +268,14 @@ private fun UserListTitle(title: String?, subtitle: String?) {
 
 /**
  * Header of a [category], e.g. "ORGANIZER, 1": its name and its number of users, in the design's
- * [SectionLabel], which puts it in capitals.
+ * [com.android.festivar.ui.components.SectionLabel], which puts it in capitals.
  */
 @Composable
 private fun UserListHeader(category: UserCategory) {
-  SectionLabel(
-      text = "${category.category.orEmpty()}, ${category.users.size}",
-      modifier = Modifier.testTag(UserListTestTags.header(category.category.orEmpty())),
-  )
+    SectionLabel(
+        text = "${category.category.orEmpty()}, ${category.users.size}",
+        modifier = Modifier.testTag(UserListTestTags.header(category.category.orEmpty())),
+    )
 }
 
 /**
@@ -332,13 +334,13 @@ private fun UserRow(
       }
     }
 
-    Hairline()
+      Hairline()
   }
 }
 
 /**
- * Pill of a [tag], with the size and text style of the design's [StatusPill], in the colors of the
- * tag, or in the ink of the design ([PillStyle.INK]) for the unspecified ones.
+ * Pill of a [tag], with the size and text style of the design's [com.android.festivar.ui.components.StatusPill], in the colors of the
+ * tag, or in the ink of the design ([com.android.festivar.ui.components.PillStyle.INK]) for the unspecified ones.
  */
 @Composable
 private fun UserTagPill(tag: UserTag) {

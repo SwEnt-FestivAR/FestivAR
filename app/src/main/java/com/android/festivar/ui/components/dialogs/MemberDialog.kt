@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.Avatar
+import com.android.festivar.ui.components.people.Avatar
 
 /** Test tags of [MemberDialog]. */
 object MemberDialogTestTags {

@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.people.PeopleCard
+import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -76,13 +78,13 @@ class PeopleCardTest {
   fun aGivenSubtitleReplacesTheNumberOfPeople() {
     composeTestRule.setContent {
       AppTheme {
-        PeopleCard(
-            "Members",
-            listOf(sara, liam),
-            {},
-            Modifier.testTag(cardTag),
-            subtitle = "2 members",
-        )
+          PeopleCard(
+              "Members",
+              listOf(sara, liam),
+              {},
+              Modifier.testTag(cardTag),
+              subtitle = "2 members",
+          )
       }
     }
 

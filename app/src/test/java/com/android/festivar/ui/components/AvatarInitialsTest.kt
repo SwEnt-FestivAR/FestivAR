@@ -2,6 +2,7 @@
 package com.android.festivar.ui.components
 
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.people.initials
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

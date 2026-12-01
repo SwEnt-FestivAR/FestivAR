@@ -2,10 +2,11 @@
 package com.android.festivar.ui.components
 
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.people.UserCategory
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The users are split into categories in the order they are shown by the [UserList]. */
+/** The users are split into categories in the order they are shown by the [com.android.festivar.ui.components.people.UserList]. */
 class UserListCategorizeTest {
 
   private val unknown = "Unknown"
@@ -14,14 +15,14 @@ class UserListCategorizeTest {
   private val cleo = User("u3", name = "Cleo")
 
   private fun categorize(users: List<User>, categories: Map<User, String?>) =
-      categorize(users, { categories[it] }, unknown)
+      com.android.festivar.ui.components.people.categorize(users, { categories[it] }, unknown)
 
   /** Without categoryOf, all the users are in one category without header, in their order. */
   @Test
   fun withoutCategoryOfAllUsersAreInOneCategoryWithoutHeader() {
     assertEquals(
         listOf(UserCategory(null, listOf(ben, ana))),
-        categorize(listOf(ben, ana), null, unknown),
+        com.android.festivar.ui.components.people.categorize(listOf(ben, ana), null, unknown),
     )
   }
 
@@ -63,6 +64,8 @@ class UserListCategorizeTest {
   @Test
   fun noUsersGiveNoCategoryButOneEmptyWithoutCategoryOf() {
     assertEquals(emptyList<UserCategory>(), categorize(emptyList(), emptyMap()))
-    assertEquals(listOf(UserCategory(null, emptyList())), categorize(emptyList(), null, unknown))
+    assertEquals(listOf(UserCategory(null, emptyList())),
+        com.android.festivar.ui.components.people.categorize(emptyList(), null, unknown)
+    )
   }
 }

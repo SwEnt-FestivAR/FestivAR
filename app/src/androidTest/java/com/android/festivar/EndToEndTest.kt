@@ -42,7 +42,7 @@ import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
 import com.android.festivar.ui.components.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.NavigationSubScreen
 import com.android.festivar.ui.components.NavigationTab
-import com.android.festivar.ui.components.PeopleCardTestTags
+import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
