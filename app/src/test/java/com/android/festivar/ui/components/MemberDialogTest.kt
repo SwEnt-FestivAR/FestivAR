@@ -31,20 +31,23 @@ class MemberDialogTest {
 
   private val yasser = User("u1", name = "Yasser", surname = "Ameur")
 
-  /** Shows a [com.android.festivar.ui.components.dialogs.MemberDialog] of [yasser] with a "Staff" badge, "3 tasks" and the [actions]. */
+  /**
+   * Shows a [com.android.festivar.ui.components.dialogs.MemberDialog] of [yasser] with a "Staff"
+   * badge, "3 tasks" and the [actions].
+   */
   private fun setMemberDialog(
       actions: List<MemberDialogAction> = emptyList(),
       onDismiss: () -> Unit = {},
   ) {
     composeTestRule.setContent {
       AppTheme {
-          MemberDialog(
-              user = yasser,
-              onDismiss = onDismiss,
-              badge = { Text("Staff") },
-              supportingText = "3 tasks",
-              actions = actions,
-          )
+        MemberDialog(
+            user = yasser,
+            onDismiss = onDismiss,
+            badge = { Text("Staff") },
+            supportingText = "3 tasks",
+            actions = actions,
+        )
       }
     }
     composeTestRule.waitForIdle()

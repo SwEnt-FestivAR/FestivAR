@@ -51,7 +51,6 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.DeleteMenuItem
 import com.android.festivar.ui.components.EditDeleteMenu
-import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.FixedBottomBar
 import com.android.festivar.ui.components.PeopleCard
 import com.android.festivar.ui.components.PillStyle
@@ -61,6 +60,7 @@ import com.android.festivar.ui.components.UserListBottomSheet
 import com.android.festivar.ui.components.UserTag
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.peopleCount
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
