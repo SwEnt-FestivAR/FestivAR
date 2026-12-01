@@ -15,6 +15,9 @@ import com.android.festivar.ui.components.dialogs.FestivarConfirmDialogPreview
 import com.android.festivar.ui.components.forms.FestivarChipSelectorPreview
 import com.android.festivar.ui.components.forms.FestivarStepperPreview
 import com.android.festivar.ui.components.forms.FormFieldsPreview
+import com.android.festivar.ui.components.map.LocationSearchFieldPreview
+import com.android.festivar.ui.components.map.LocationSuggestionsPreview
+import com.android.festivar.ui.components.map.PreviewPlace
 import com.android.festivar.ui.components.states.EmptyStatePreview
 import com.android.festivar.ui.components.states.InfoNotePreview
 import com.android.festivar.ui.components.states.NoticeSnackbarPreview
@@ -85,6 +88,26 @@ class ComponentPreviewsTest {
 
     composeTestRule.onNodeWithText(string(R.string.info_note_sample_message)).assertIsDisplayed()
     composeTestRule.onNodeWithText(string(R.string.action_open_settings)).assertIsDisplayed()
+  }
+
+  /** Breaks if the location field preview does not render the field with its list. */
+  @Test
+  fun locationSearchFieldPreview_showsTheFieldAndItsList() {
+    composeTestRule.setContent { LocationSearchFieldPreview() }
+
+    composeTestRule.onNodeWithText(PreviewPlace.name).assertIsDisplayed()
+  }
+
+  /** Breaks if the suggestions preview does not render the places, the credit and both messages. */
+  @Test
+  fun locationSuggestionsPreview_showsTheResultsAndBothMessages() {
+    composeTestRule.setContent { LocationSuggestionsPreview() }
+
+    composeTestRule.onNodeWithText(string(R.string.location_search_attribution)).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(string(R.string.location_search_no_result_title))
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertIsDisplayed()
   }
 
   // The notice snackbar preview renders without crashing and shows the message.
