@@ -68,7 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.festivar.R
 import com.android.festivar.model.ar.ArCoreSupport
-import com.android.festivar.ui.components.FixedBottomBar
+import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.google.ar.core.ArCoreApk
 

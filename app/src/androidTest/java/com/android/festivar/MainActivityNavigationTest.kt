@@ -51,9 +51,9 @@ import com.android.festivar.ui.announcement.create.CreateAnnouncementScreenTestT
 import com.android.festivar.ui.announcement.feed.AnnouncementFeedScreenTestTags
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
-import com.android.festivar.ui.components.BottomNavigationBarTestTags
-import com.android.festivar.ui.components.NavigationSubScreen
-import com.android.festivar.ui.components.NavigationTab
+import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
