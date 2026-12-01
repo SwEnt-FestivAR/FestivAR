@@ -33,7 +33,7 @@ class ImageChatMessageRowRobolectricTest {
           content =
               MessageContent.Text(
                   text = "Voici la photo du matériel.",
-                  imageUrls = listOf("https://example.com/image.png"),
+                  imageUrl = "https://example.com/image.png",
               ),
       )
 
@@ -45,7 +45,7 @@ class ImageChatMessageRowRobolectricTest {
           content =
               MessageContent.Text(
                   text = "Super reçu !",
-                  imageUrls = listOf("https://example.com/image2.png"),
+                  imageUrl = "https://example.com/image2.png",
               ),
       )
 
@@ -186,7 +186,7 @@ class ImageChatMessageRowRobolectricTest {
             content =
                 MessageContent.Text(
                     text = "Image loading failed",
-                    imageUrls = listOf("invalid://failing-url"),
+                    imageUrl = "invalid://failing-url",
                 ),
         )
 
@@ -225,5 +225,40 @@ class ImageChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithText("MANON · 06:07").assertIsDisplayed()
     composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if an image-only message without a caption fails to render the image without crashing or
+   * showing text.
+   */
+  @Test
+  fun displaysImageOnlyMessageWithoutCaptionCorrectly() {
+    val imageOnlyMessage =
+        ChatMessage(
+            messageId = "m_image_only",
+            authorId = "u1",
+            sentAt = ZonedDateTime.of(2026, 10, 17, 14, 20, 0, 0, ZoneOffset.UTC),
+            content =
+                MessageContent.Text(
+                    text = "",
+                    imageUrl = "https://example.com/image_only.png",
+                ),
+        )
+
+    composeTestRule.setContent {
+      AppTheme {
+        ImageChatMessageRow(
+            message = imageOnlyMessage,
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "14:20",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("CAMILLE · 14:20").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_TEXT).assertDoesNotExist()
   }
 }

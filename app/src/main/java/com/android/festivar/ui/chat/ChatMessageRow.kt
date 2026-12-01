@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
@@ -69,7 +70,7 @@ fun ChatMessageRow(
     modifier: Modifier = Modifier,
 ) {
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
-  val imageUrl = (message.content as? MessageContent.Text)?.imageUrls?.firstOrNull()
+  val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
   if (textContent.isBlank() && imageUrl == null) return
 
   val bubbleColor =
@@ -186,7 +187,7 @@ private fun MessageContentColumn(
         ) {
           GlideImage(
               model = imageUrl,
-              contentDescription = "Chat image",
+              contentDescription = stringResource(R.string.chat_image_content_description),
               contentScale = ContentScale.Crop,
               failure =
                   placeholder {
@@ -289,8 +290,7 @@ internal fun IncomingImageMessagePreview() {
                 content =
                     MessageContent.Text(
                         text = "Chaque table à sa place !",
-                        imageUrls =
-                            listOf("android.resource://com.android.festivar/drawable/app_logo"),
+                        imageUrl = "android.resource://com.android.festivar/drawable/app_logo",
                     ),
             ),
         authorName = "Kim",
@@ -315,8 +315,7 @@ internal fun OutgoingImageMessagePreview() {
                 content =
                     MessageContent.Text(
                         text = "Chaque table à sa place !",
-                        imageUrls =
-                            listOf("android.resource://com.android.festivar/drawable/app_logo"),
+                        imageUrl = "android.resource://com.android.festivar/drawable/app_logo",
                     ),
             ),
         authorName = "Manon",
