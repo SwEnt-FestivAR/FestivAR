@@ -25,13 +25,14 @@ class ChatFormContentTest {
   private val member1 = User("member-1", name = "Noah", surname = "Favre")
   private val member2 = User("member-2", name = "", surname = "", email = "member2@example.com")
   private val member3 = User("member-3", name = "Camille", surname = "")
+  private val member4 = User("member-4", name = "", surname = "Dupont")
 
   private val event =
       Event(
           eventId = "event-1",
           ownerId = owner.uid,
           title = "Fête de l'Asso 2026",
-          members = listOf(owner, member1, member2, member3),
+          members = listOf(owner, member1, member2, member3, member4),
           startDate = ZonedDateTime.parse("2026-11-06T16:00:00+01:00"),
           endDate = ZonedDateTime.parse("2026-11-07T04:00:00+01:00"),
       )
@@ -53,7 +54,40 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if empty members list fails to display the members unavailable message (lines 147-150).
+   * Breaks if loading state or null event without error fails to display the loading members text
+   * (lines 146-150).
+   */
+  @Test
+  fun showsLoadingMembersWhenLoadingOrEventNullWithoutError() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(),
+            event = null,
+            members = emptyList(),
+            selectedMemberIds = emptySet(),
+            pinnedMemberIds = emptySet(),
+            isLoading = true,
+            isEditable = true,
+            isSaving = false,
+            canSubmit = false,
+            errorMessage = null,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("Loading event members").assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if empty members list fails to display the members unavailable message (lines 146-150).
    */
   @Test
   fun showsMembersUnavailableWhenMembersListIsEmpty() {
@@ -82,6 +116,73 @@ class ChatFormContentTest {
     }
 
     composeTestRule.onNodeWithText("Members unavailable").assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if member selection text fails to show choose members or selected count (lines 146-150).
+   */
+  @Test
+  fun showsChooseMembersOrPluralCountBasedOnSelection() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(),
+            event = event,
+            members = listOf(owner, member1),
+            selectedMemberIds = setOf(owner.uid),
+            pinnedMemberIds = setOf(owner.uid),
+            isLoading = false,
+            isEditable = true,
+            isSaving = false,
+            canSubmit = false,
+            errorMessage = null,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("Choose members").assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if member hint text fails to display when no additional members are selected (lines
+   * 168-172).
+   */
+  @Test
+  fun showsMemberHintWhenNoAdditionalMembersSelected() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(),
+            event = event,
+            members = listOf(owner, member1),
+            selectedMemberIds = setOf(owner.uid),
+            pinnedMemberIds = setOf(owner.uid),
+            isLoading = false,
+            isEditable = true,
+            isSaving = false,
+            canSubmit = false,
+            errorMessage = null,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule
+        .onNodeWithText("You are included automatically. Choose at least one other event member.")
+        .assertIsDisplayed()
   }
 
   /**
@@ -128,8 +229,8 @@ class ChatFormContentTest {
         ChatFormContent(
             form = ChatFormState(),
             event = event,
-            members = listOf(owner, member2, member3),
-            selectedMemberIds = setOf(owner.uid, member2.uid, member3.uid),
+            members = listOf(owner, member2, member3, member4),
+            selectedMemberIds = setOf(owner.uid, member2.uid, member3.uid, member4.uid),
             pinnedMemberIds = setOf(owner.uid),
             isLoading = false,
             isEditable = true,
@@ -149,5 +250,6 @@ class ChatFormContentTest {
 
     composeTestRule.onNodeWithText("member2@example.com").assertIsDisplayed()
     composeTestRule.onNodeWithText("Camille").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Dupont").assertIsDisplayed()
   }
 }
