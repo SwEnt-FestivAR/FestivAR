@@ -85,7 +85,8 @@ class LocationSearch(
    * of a length limit).
    *
    * The exception is a failed search: while the state is [LocationSearchState.Error], such a text
-   * searches again, so that the user can retry by adding a space.
+   * searches again. A field without a "Try again" button relies on it, since the user can then
+   * retry by adding a space; a screen with the button calls [retry].
    */
   fun onQueryChange(query: String) {
     if (query.trim() == _query.value.trim() && _state.value !is LocationSearchState.Error) {
@@ -100,9 +101,25 @@ class LocationSearch(
       _state.value = LocationSearchState.Idle
       return
     }
+    startSearch(query, waitMillis = debounceMillis)
+  }
+
+  /**
+   * Searches again for the text of the field, for the "Try again" button that goes with the
+   * [LocationSearchState.Error] message. It does nothing in any other state, so a second tap while
+   * the new search runs sends no second request. Unlike typing, it does not wait before starting
+   * the search.
+   */
+  fun retry() {
+    if (_state.value !is LocationSearchState.Error) return
+    startSearch(_query.value, waitMillis = 0)
+  }
+
+  /** Searches for [query] after [waitMillis]: the pause for typing, none for a tap on a button. */
+  private fun startSearch(query: String, waitMillis: Long) {
     _state.value = LocationSearchState.Searching
     searchJob = scope.launch {
-      delay(debounceMillis.milliseconds)
+      delay(waitMillis.milliseconds)
       // Only IOException is caught: it is what the repository documents for an unreachable
       // service, and a cancellation must keep propagating.
       _state.value =
