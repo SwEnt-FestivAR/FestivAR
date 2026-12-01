@@ -39,6 +39,7 @@ class ArEntryRouteTest {
 
   private fun setRoute(viewModel: ArEntryViewModel, calls: MutableList<String>) {
     composeTestRule.setContent {
+      activity = checkNotNull(LocalActivity.current)
       ArEntryRoute(
           onNotNow = {},
           onOpenMap = null,
@@ -121,7 +122,7 @@ class ArEntryRouteTest {
 
   /**
    * Breaks if a camera that was only refused once is sent to the settings, where the system dialog
-   * would still show.
+   * would still show, or if "Allow camera" does nothing at all instead of asking for the camera.
    */
   @Test
   fun aCameraRefusedOnceDoesNotOpenTheSettings() {
@@ -138,6 +139,10 @@ class ArEntryRouteTest {
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
 
     assertEquals(emptyList<String>(), calls)
+    assertEquals(
+        listOf(Manifest.permission.CAMERA),
+        shadowOf(activity).lastRequestedPermission.requestedPermissions.toList(),
+    )
   }
 
   private val application = ApplicationProvider.getApplicationContext<Application>()
