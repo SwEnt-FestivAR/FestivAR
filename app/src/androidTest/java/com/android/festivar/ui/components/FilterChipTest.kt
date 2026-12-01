@@ -24,13 +24,13 @@ class FilterChipTest {
   private fun setChip(selected: Boolean, onClick: () -> Unit = {}) {
     composeTestRule.setContent {
       AppTheme {
-          FilterChip(
-              label = "Upcoming",
-              count = 3,
-              selected = selected,
-              onClick = onClick,
-              modifier = Modifier.testTag("chip"),
-          )
+        FilterChip(
+            label = "Upcoming",
+            count = 3,
+            selected = selected,
+            onClick = onClick,
+            modifier = Modifier.testTag("chip"),
+        )
       }
     }
   }

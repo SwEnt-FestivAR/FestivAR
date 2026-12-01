@@ -49,12 +49,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
-import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.components.Hairline
 import com.android.festivar.ui.components.PinKind
 import com.android.festivar.ui.components.SectionLabel
 import com.android.festivar.ui.components.TaskRow
 import com.android.festivar.ui.components.floatingShadow
+import com.android.festivar.ui.components.states.FilterChip
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 

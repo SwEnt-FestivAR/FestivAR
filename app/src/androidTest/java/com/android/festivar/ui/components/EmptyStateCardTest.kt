@@ -29,13 +29,13 @@ class EmptyStateCardTest {
   private fun setCard(onAction: () -> Unit = {}, modifier: Modifier = Modifier) {
     composeTestRule.setContent {
       AppTheme {
-          EmptyStateCard(
-              title = TITLE,
-              subtitle = SUBTITLE,
-              actionLabel = ACTION,
-              onAction = onAction,
-              modifier = modifier,
-          )
+        EmptyStateCard(
+            title = TITLE,
+            subtitle = SUBTITLE,
+            actionLabel = ACTION,
+            onAction = onAction,
+            modifier = modifier,
+        )
       }
     }
   }

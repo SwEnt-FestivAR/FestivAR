@@ -32,10 +32,10 @@ class InfoNoteTest {
   fun showsItsActionUnderTheMessage() {
     composeTestRule.setContent {
       AppTheme {
-          InfoNote(
-              "Microphone is off.",
-              action = { TextButton(onClick = { events += "settings" }) { Text("Open settings") } },
-          )
+        InfoNote(
+            "Microphone is off.",
+            action = { TextButton(onClick = { events += "settings" }) { Text("Open settings") } },
+        )
       }
     }
 
