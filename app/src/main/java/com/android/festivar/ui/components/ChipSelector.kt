@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.model.task.Priority
+import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.theme.AppTheme
 
@@ -31,7 +32,7 @@ fun interface OptionLabelRes<T> {
 /**
  * Titled single-choice row of chips: one chip per entry of [options], and the chip of [selected] is
  * the selected one. The title is the design's [SectionLabel] and the chips are the design's
- * [FilterChip] without a count. The options are enum entries, so comparing an option with
+ * [com.android.festivar.ui.components.states.FilterChip] without a count. The options are enum entries, so comparing an option with
  * [selected] is an identity comparison. Pass a test tag through [modifier], [labelModifier] or
  * [chipModifier].
  *
@@ -63,13 +64,13 @@ fun <T : Enum<T>> FestivarChipSelector(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
       options.forEach { option ->
-        FilterChip(
-            label = stringResource(optionLabelRes.of(option)),
-            selected = option == selected,
-            onClick = { onSelect(option) },
-            enabled = enabled,
-            modifier = chipModifier(option),
-        )
+          FilterChip(
+              label = stringResource(optionLabelRes.of(option)),
+              selected = option == selected,
+              onClick = { onSelect(option) },
+              enabled = enabled,
+              modifier = chipModifier(option),
+          )
       }
     }
   }

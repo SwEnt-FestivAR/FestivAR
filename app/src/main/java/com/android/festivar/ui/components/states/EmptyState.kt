@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.states
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement

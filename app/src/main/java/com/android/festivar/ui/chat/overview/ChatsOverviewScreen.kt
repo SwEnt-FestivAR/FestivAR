@@ -45,8 +45,8 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.EmptyState
-import com.android.festivar.ui.components.RefreshableStateList
+import com.android.festivar.ui.components.states.EmptyState
+import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.SectionLabel
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime

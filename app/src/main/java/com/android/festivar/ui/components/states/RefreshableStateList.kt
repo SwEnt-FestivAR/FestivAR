@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components
+package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 
 object RefreshableListTestTags {
@@ -157,7 +159,7 @@ fun RefreshableStateList(
   }
 }
 
-/** The error in the theme's error colour, with a [RetryButton] beside it, shown above the items. */
+/** The error in the theme's error colour, with a [com.android.festivar.ui.components.RetryButton] beside it, shown above the items. */
 @Composable
 private fun InlineError(message: String, onRetry: () -> Unit) {
   Row(
@@ -174,7 +176,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
         modifier = Modifier.weight(1f),
     )
     Spacer(modifier = Modifier.width(12.dp))
-    RetryButton(onClick = onRetry)
+      RetryButton(onClick = onRetry)
   }
 }
 
@@ -199,7 +201,7 @@ private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(RefreshableListTestTags.ERROR_MESSAGE),
     )
-    RetryButton(onClick = onRetry)
+      RetryButton(onClick = onRetry)
   }
 }
 

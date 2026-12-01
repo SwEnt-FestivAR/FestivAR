@@ -47,10 +47,10 @@ import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.announcementPriorityLabelRes
 import com.android.festivar.ui.announcement.announcementPriorityPillStyle
-import com.android.festivar.ui.components.EmptyState
-import com.android.festivar.ui.components.FilterChip
+import com.android.festivar.ui.components.states.EmptyState
+import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.components.Hairline
-import com.android.festivar.ui.components.RefreshableStateList
+import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.SectionLabel
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatDate
