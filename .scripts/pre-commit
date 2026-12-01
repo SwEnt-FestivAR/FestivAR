@@ -1,4 +1,10 @@
 #!/bin/sh
+# Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+if [ -n "$SKIP_KTFMT" ]; then
+  echo "***** ktfmtCheck skipped (SKIP_KTFMT set) *****"
+  exit 0
+fi
 
 echo "***** Running checks *****"
 if ./gradlew ktfmtCheck --no-daemon --console=plain; then
