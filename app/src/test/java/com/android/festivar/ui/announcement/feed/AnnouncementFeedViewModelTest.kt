@@ -79,7 +79,7 @@ class AnnouncementFeedViewModelTest {
     Dispatchers.resetMain()
   }
 
-  // Breaks if the first state can flash the empty screen, has an error, or has already fetched.
+  /** Breaks if the first state can flash the empty screen, has an error, or has already fetched. */
   @Test
   fun initialStateIsLoadingWithoutErrorOrData() {
     val repository = ControllableEventsRepository(figmaEvent)
@@ -93,7 +93,9 @@ class AnnouncementFeedViewModelTest {
     assertEquals(0, repository.getEventCalls)
   }
 
-  // Breaks if the pinned items, sections, their order, the counts or the end of loading are off.
+  /**
+   * Breaks if the pinned items, sections, their order, the counts or the end of loading are off.
+   */
   @Test
   fun refreshSeparatesPinnedAndGroupsAnnouncementsByDateNewestFirst() = runTest {
     val viewModel = feedViewModel()
@@ -118,7 +120,9 @@ class AnnouncementFeedViewModelTest {
     )
   }
 
-  // Breaks if a failed refresh loses the feed, filter or counts, or a new filter clears the error.
+  /**
+   * Breaks if a failed refresh loses the feed, filter or counts, or a new filter clears the error.
+   */
   @Test
   fun failedRefreshKeepsTheLastFeedAndTheErrorStaysAcrossFilters() = runTest {
     val repository = ControllableEventsRepository(figmaEvent)
@@ -147,7 +151,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(R.string.announcement_feed_load_failed, refiltered.errorMsg)
   }
 
-  // Breaks if a retry clears the error when it starts, so the screen stops showing it.
+  /** Breaks if a retry clears the error when it starts, so the screen stops showing it. */
   @Test
   fun errorStaysWhileRetrying() = runTest {
     val pendingEvent = CompletableDeferred<Event>()
@@ -172,7 +176,7 @@ class AnnouncementFeedViewModelTest {
     pendingEvent.complete(event())
   }
 
-  // Breaks if a successful refresh leaves the error of the failed one, or keeps loading.
+  /** Breaks if a successful refresh leaves the error of the failed one, or keeps loading. */
   @Test
   fun refreshAfterFailureShowsTheNewFeedWithoutError() = runTest {
     val repository = ControllableEventsRepository(figmaEvent)
@@ -189,7 +193,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(figmaSections, state.shownSections)
   }
 
-  // Breaks if updatedAt keeps the repository's zone, or if the conversion moves the instant.
+  /** Breaks if updatedAt keeps the repository's zone, or if the conversion moves the instant. */
   @Test
   fun announcementsAreConvertedToTheZoneOfNow() = runTest {
     val updatedAtInUtc = today.minusDays(1).atTime(23, 30).atZone(ZoneOffset.UTC)
@@ -209,7 +213,9 @@ class AnnouncementFeedViewModelTest {
     }
   }
 
-  // Breaks if a filter misses a match, keeps an empty section, or changes counts or stored feed.
+  /**
+   * Breaks if a filter misses a match, keeps an empty section, or changes counts or stored feed.
+   */
   @Test
   fun selectingAFilterShowsOnlyMatchesAndKeepsCountsAndTheFullFeed() = runTest {
     val viewModel = feedViewModel()
@@ -243,7 +249,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(figmaSections, urgent.sections)
   }
 
-  // Breaks if going back to ALL keeps the old filter, or if changing the filter fetches again.
+  /** Breaks if going back to ALL keeps the old filter, or if changing the filter fetches again. */
   @Test
   fun selectingAllRestoresTheFeedWithoutFetchingAgain() = runTest {
     val repository = ControllableEventsRepository(figmaEvent)
@@ -260,7 +266,9 @@ class AnnouncementFeedViewModelTest {
     assertEquals(1, repository.getEventCalls)
   }
 
-  // Breaks if counts skip a priority, or an empty filter falls back to all or looks like no data.
+  /**
+   * Breaks if counts skip a priority, or an empty filter falls back to all or looks like no data.
+   */
   @Test
   fun filterWithoutAnnouncementsCountsZeroAndShowsAnEmptyFeed() = runTest {
     val viewModel = feedViewModel(EventsRepositoryLocal(listOf(event(pinnedInfo, infoToday))))
@@ -275,7 +283,7 @@ class AnnouncementFeedViewModelTest {
     assertFalse(state.hasNoAnnouncements)
   }
 
-  // Breaks if a refresh resets the filter, or if the feed or the counts keep the old data.
+  /** Breaks if a refresh resets the filter, or if the feed or the counts keep the old data. */
   @Test
   fun refreshWhileFilteredKeepsFilterAndUsesNewData() = runTest {
     val repository = ControllableEventsRepository(figmaEvent)
@@ -295,7 +303,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(counts(urgent = 1, warning = 0, info = 1, all = 2), state.counts)
   }
 
-  // Breaks if selecting a filter fetches, ends the loading, or is lost when the data arrives.
+  /** Breaks if selecting a filter fetches, ends the loading, or is lost when the data arrives. */
   @Test
   fun filterSelectedDuringRefreshAppliesWhenDataArrives() = runTest {
     val repository = GatedEventsRepository()
@@ -320,7 +328,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(figmaCounts, state.counts)
   }
 
-  // Breaks if a cancelled refresh ending first stops the loading or shows its data.
+  /** Breaks if a cancelled refresh ending first stops the loading or shows its data. */
   @Test
   fun isLoadingUntilTheLatestRefreshEnds() = runTest {
     val repository = GatedEventsRepository(ignoresCancellation = true)
@@ -344,7 +352,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(listOf(AnnouncementFeedSection(today, listOf(newInfo))), state.sections)
   }
 
-  // Breaks if a cancelled refresh failing first stops the loading or shows its error.
+  /** Breaks if a cancelled refresh failing first stops the loading or shows its error. */
   @Test
   fun aCancelledFetchThatFailsDoesNotTouchTheState() = runTest {
     val repository = GatedEventsRepository(ignoresCancellation = true)
@@ -366,7 +374,9 @@ class AnnouncementFeedViewModelTest {
     assertEquals(listOf(AnnouncementFeedSection(today, listOf(infoToday))), state.sections)
   }
 
-  // Breaks if a CancellationException of the repository shows an error or blocks the next refresh.
+  /**
+   * Breaks if a CancellationException of the repository shows an error or blocks the next refresh.
+   */
   @Test
   fun aCancellationExceptionFromTheRepositoryIsNotAFeedError() = runTest {
     val repository = ControllableEventsRepository(figmaEvent)
@@ -386,7 +396,7 @@ class AnnouncementFeedViewModelTest {
     assertEquals(figmaSections, state.sections)
   }
 
-  // Breaks if the empty state only looks at pinned announcements or only at the dated ones.
+  /** Breaks if the empty state only looks at pinned announcements or only at the dated ones. */
   @Test
   fun hasNoAnnouncementsOnlyWhenPinnedAndSectionsAreBothEmpty() = runTest {
     assertTrue(loadedState().hasNoAnnouncements)

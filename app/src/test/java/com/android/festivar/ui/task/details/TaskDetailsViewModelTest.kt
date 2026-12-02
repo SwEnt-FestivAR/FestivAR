@@ -167,7 +167,7 @@ class TaskDetailsViewModelTest {
 
   // State of the screen
 
-  // Breaks if canEdit compares the owner with the wrong id, or lets anyone edit.
+  /** Breaks if canEdit compares the owner with the wrong id, or lets anyone else edit. */
   @Test
   fun canEditIsTrueOnlyForTheOwner() {
     assertTrue(viewModel(task(), User(uid = "owner-1")).uiState.value.canEdit)
@@ -176,6 +176,7 @@ class TaskDetailsViewModelTest {
     assertFalse(TaskDetailsUiState(currentUserId = "owner-1").canEdit)
   }
 
+  /** Breaks if a free task is not OPEN with only the take action. */
   @Test
   fun freeTask_isOpenWithTakeAction() {
     val state = viewModel(task()).uiState.value
@@ -187,6 +188,7 @@ class TaskDetailsViewModelTest {
     assertFalse(state.isLoading)
   }
 
+  /** Breaks if a task filled by others is not TAKEN, or offers an action. */
   @Test
   fun taskFullOfOthers_isTakenWithoutActions() {
     val state = viewModel(task(assignees = listOf(other))).uiState.value
@@ -195,12 +197,14 @@ class TaskDetailsViewModelTest {
     assertFalse(state.hasActions)
   }
 
+  /** Breaks if a task with a place left is not OPEN once someone joined it. */
   @Test
   fun taskWithAPlaceLeft_staysOpenEvenIfSomeoneJoined() {
     val state = viewModel(task(assignees = listOf(other), maxAssign = 2)).uiState.value
     assertEquals(TaskStatus.OPEN, state.status)
   }
 
+  /** Breaks if a task the user took is not YOURS with give back and mark done. */
   @Test
   fun ownTask_isYoursWithGiveBackAndMarkDone() {
     val state = viewModel(task(assignees = listOf(me))).uiState.value
@@ -210,6 +214,7 @@ class TaskDetailsViewModelTest {
     assertFalse(state.canTake)
   }
 
+  /** Breaks if the user is matched to the assignees by name instead of uid. */
   @Test
   fun yoursStatus_matchesTheUserByUidNotByName() {
     val sameUidOtherName = me.copy(name = "Renamed", surname = "Person")
@@ -217,6 +222,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.YOURS, state.status)
   }
 
+  /** Breaks if a completed task is not DONE, or offers an action. */
   @Test
   fun completedTask_isDoneWithoutActions() {
     val state = viewModel(task(assignees = listOf(me), completed = true)).uiState.value
@@ -226,6 +232,7 @@ class TaskDetailsViewModelTest {
 
   // Loading
 
+  /** Breaks if a task or status is shown, or an action runs, while the task loads. */
   @Test
   fun whileLoading_nothingIsShownAndNothingCanBeDone() {
     repository.getGate = CompletableDeferred()
@@ -242,6 +249,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
+  /** Breaks if a missing task shows no load error, keeps loading, or clearError keeps the error. */
   @Test
   fun missingTask_setsErrorAndClearErrorResetsIt() {
     val vm = TaskDetailsViewModel("missing", me, dataRepository).also { it.load() }
@@ -252,6 +260,7 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a reload after a failed load does not show the task and clear the error. */
   @Test
   fun reloadAfterFailure_showsTheTaskAndClearsTheError() {
     repository.getFailure = IOException("offline")
@@ -266,8 +275,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
-  // Breaks if the view model reads the task at construction again, so the screen's first resume
-  // reads it twice on open.
+  /** Breaks if the ViewModel reads the task at creation, so opening the screen reads it twice. */
   @Test
   fun nothingIsReadBeforeLoad() {
     runBlocking { repository.local.addTask(task()) }
@@ -281,7 +289,7 @@ class TaskDetailsViewModelTest {
     assertEquals(1, repository.getCalls)
   }
 
-  // Breaks if a reload on resume clears a save error the user has not dismissed yet.
+  /** Breaks if a reload on resume clears a save error the user has not dismissed yet. */
   @Test
   fun reloadAfterAFailedSave_keepsTheSaveError() {
     val vm = viewModel(task())
@@ -294,6 +302,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
+  /** Breaks if a failed reload hides the task shown, keeps loading, or shows no error. */
   @Test
   fun failedReload_keepsTheTaskShownAndSetsTheError() {
     val vm = viewModel(task())
@@ -307,6 +316,7 @@ class TaskDetailsViewModelTest {
     assertEquals("Run power to stage", vm.uiState.value.task?.title)
   }
 
+  /** Breaks if a reload during a save runs, shows its error, or loading. */
   @Test
   fun reloadWhileSaving_isIgnored() {
     repository.editGate = CompletableDeferred()
@@ -326,6 +336,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.YOURS, vm.uiState.value.status)
   }
 
+  /** Breaks if a reload during a load reads the task again. */
   @Test
   fun reloadWhileLoading_isIgnored() {
     repository.getGate = CompletableDeferred()
@@ -339,6 +350,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
+  /** Breaks if an action can run while the task reloads. */
   @Test
   fun actionsWhileReloading_doNothing() {
     val vm = viewModel(task(assignees = listOf(me), maxAssign = 2))
@@ -359,6 +371,7 @@ class TaskDetailsViewModelTest {
 
   // Actions
 
+  /** Breaks if take does not add the user after the other assignees, or keeps updating. */
   @Test
   fun take_assignsTheCurrentUserAndKeepsTheOthers() {
     val vm = viewModel(task(assignees = listOf(other), maxAssign = 2))
@@ -368,6 +381,7 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
   }
 
+  /** Breaks if give back removes another assignee than the user. */
   @Test
   fun giveBack_removesOnlyTheCurrentUser() {
     val vm = viewModel(task(assignees = listOf(other, me), maxAssign = 2))
@@ -376,6 +390,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
+  /** Breaks if mark done does not complete the task. */
   @Test
   fun markDone_completesTheTask() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -384,6 +399,9 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.DONE, vm.uiState.value.status)
   }
 
+  /**
+   * Breaks if asking to mark done does not show the confirmation, or completes the task at once.
+   */
   @Test
   fun requestMarkDone_showsTheMarkDoneConfirmation() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -392,6 +410,7 @@ class TaskDetailsViewModelTest {
     assertFalse(stored().completed)
   }
 
+  /** Breaks if dismissing the confirmation keeps it shown or completes the task. */
   @Test
   fun dismissMarkDoneConfirmation_hidesTheConfirmationWithoutCompleting() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -402,6 +421,7 @@ class TaskDetailsViewModelTest {
     assertFalse(stored().completed)
   }
 
+  /** Breaks if confirming mark done keeps the confirmation or does not complete the task. */
   @Test
   fun markDone_clearsConfirmationAndCompletesTheTask() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -413,6 +433,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.DONE, vm.uiState.value.status)
   }
 
+  /** Breaks if a user who may not mark the task done gets the confirmation. */
   @Test
   fun requestMarkDone_whenNotAllowed_doesNothing() {
     val vm = viewModel(task())
@@ -420,7 +441,7 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.showMarkDoneConfirmation)
   }
 
-  // Breaks if markDone() reads the task again: it already knows the completed version.
+  /** Breaks if mark done reads the task again instead of showing the completed version it saved. */
   @Test
   fun markDone_showsTheCompletedTaskWithoutReadingItAgain() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -430,7 +451,10 @@ class TaskDetailsViewModelTest {
     assertEquals(stored(), vm.uiState.value.task)
   }
 
-  // Breaks if take() edits only the task instead of going through dataRepository.joinTask.
+  /**
+   * Breaks if take edits only the task instead of also adding it to the user and updating its
+   * event.
+   */
   @Test
   fun take_addsTheTaskToTheUserAndUpdatesItInItsEvent() {
     val vm = viewModel(task())
@@ -440,7 +464,10 @@ class TaskDetailsViewModelTest {
     assertEquals(stored(), vm.uiState.value.task)
   }
 
-  // Breaks if giveBack() edits only the task instead of going through dataRepository.quitTask.
+  /**
+   * Breaks if give back edits only the task instead of also removing it from the user and updating
+   * its event.
+   */
   @Test
   fun giveBack_removesTheTaskFromTheUserAndUpdatesItInItsEvent() {
     val vm = viewModel(task(assignees = listOf(other, me), maxAssign = 2))
@@ -450,6 +477,7 @@ class TaskDetailsViewModelTest {
     assertEquals(stored(), vm.uiState.value.task)
   }
 
+  /** Breaks if an action runs on a task taken by others. */
   @Test
   fun actionsNotAllowedForTheStatus_doNothing() {
     val taken = viewModel(task(assignees = listOf(other)))
@@ -460,6 +488,7 @@ class TaskDetailsViewModelTest {
     assertEquals(0, repository.editCalls)
   }
 
+  /** Breaks if an open task can be given back or marked done. */
   @Test
   fun openTask_cannotBeGivenBackOrMarkedDone() {
     val vm = viewModel(task())
@@ -469,6 +498,7 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a done task can still be taken, given back or marked done. */
   @Test
   fun doneTask_cannotBeChangedAnymore() {
     val vm = viewModel(task(assignees = listOf(me), completed = true))
@@ -480,6 +510,7 @@ class TaskDetailsViewModelTest {
 
   // While an action is saving
 
+  /** Breaks if a save does not show updating, or changes the shown task before it is saved. */
   @Test
   fun whileSaving_isUpdatingAndTheOldTaskStaysShownUntilSaved() {
     repository.editGate = CompletableDeferred()
@@ -496,6 +527,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.YOURS, vm.uiState.value.status)
   }
 
+  /** Breaks if a second tap during a save writes again. */
   @Test
   fun whileSaving_aSecondTapDoesNothing() {
     repository.editGate = CompletableDeferred()
@@ -513,6 +545,7 @@ class TaskDetailsViewModelTest {
 
   // Failures
 
+  /** Breaks if a failed take changes the task, shows no error, or cannot be retried. */
   @Test
   fun failedSave_keepsTheOldTaskShowsTheErrorAndCanBeRetried() {
     val vm = viewModel(task())
@@ -532,7 +565,7 @@ class TaskDetailsViewModelTest {
     assertEquals(listOf(me), stored().assignees)
   }
 
-  // Breaks if the IllegalStateException of a task filled meanwhile is not shown as a save error.
+  /** Breaks if taking a task filled meanwhile does not show the save error. */
   @Test
   fun takingATaskFilledMeanwhile_showsTheSaveError() {
     val vm = viewModel(task())
@@ -545,6 +578,7 @@ class TaskDetailsViewModelTest {
     assertEquals(listOf(other), stored().assignees)
   }
 
+  /** Breaks if a failed give back changes the task or shows no error. */
   @Test
   fun failedGiveBack_keepsTheTaskAndShowsTheError() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -557,6 +591,7 @@ class TaskDetailsViewModelTest {
     assertEquals(listOf(me), stored().assignees)
   }
 
+  /** Breaks if a failed mark done changes the task or shows no error. */
   @Test
   fun failedMarkDone_keepsTheTaskAndShowsTheError() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -569,6 +604,7 @@ class TaskDetailsViewModelTest {
     assertFalse(stored().completed)
   }
 
+  /** Breaks if a cancelled save keeps updating or shows an error. */
   @Test
   fun cancelledSave_resetsIsUpdatingWithoutShowingAnError() {
     val vm = viewModel(task())
@@ -580,6 +616,7 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
+  /** Breaks if the task can be deleted while it loads. */
   @Test
   fun deleteTask_whileLoadingDoesNothing() {
     repository.getGate = CompletableDeferred()
@@ -593,6 +630,7 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
   }
 
+  /** Breaks if the task can be deleted while an action is saving. */
   @Test
   fun deleteTask_whileSavingDoesNothing() {
     repository.editGate = CompletableDeferred()
@@ -605,6 +643,9 @@ class TaskDetailsViewModelTest {
     assertTrue(vm.uiState.value.isUpdating)
   }
 
+  /**
+   * Breaks if deleting does not go through the DataRepository, or does not call the callback once.
+   */
   @Test
   fun deleteTask_deletesThroughDataRepository() {
     val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
@@ -618,6 +659,7 @@ class TaskDetailsViewModelTest {
     assertEquals(1, deletionCount)
   }
 
+  /** Breaks if a failed delete shows no error or still calls the callback. */
   @Test
   fun deleteTask_failureShowsError() {
     val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
@@ -631,6 +673,7 @@ class TaskDetailsViewModelTest {
     assertEquals(0, deletionCount)
   }
 
+  /** Breaks if a cancelled delete keeps updating or shows an error. */
   @Test
   fun deleteTask_cancelledResetStateWithoutError() {
     val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository)
@@ -642,6 +685,7 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a user who does not own the task can delete it. */
   @Test
   fun deleteTask_nonOwnerDoesNothing() {
     val vm = viewModel(task(), repo = mockDataRepository)

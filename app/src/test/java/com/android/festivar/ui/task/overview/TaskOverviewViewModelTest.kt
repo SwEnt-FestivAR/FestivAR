@@ -199,8 +199,8 @@ class TaskOverviewViewModelTest {
   }
 
   /**
-   * Turns red when the ViewModel loads on its own at construction, which on top of the screen's
-   * resume load fetches the tasks twice on open.
+   * Breaks if the ViewModel loads on its own at creation, so opening the screen fetches the tasks
+   * twice.
    */
   @Test
   fun aNewViewModelReadsNothingAndStaysLoadingUntilTheFirstRefresh() {
@@ -213,7 +213,7 @@ class TaskOverviewViewModelTest {
     assertTrue(state.sections.isEmpty())
   }
 
-  /** Turns red when one refresh reads the repository more than once, or not at all. */
+  /** Breaks if one refresh reads the repository more than once, or not at all. */
   @Test
   fun oneRefreshIsExactlyOneLoad() {
     val counting = CountingRepository(repository)
@@ -225,7 +225,7 @@ class TaskOverviewViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
-  /** Turns red when the ViewModel stops asking the repository for [EVENT]'s tasks only. */
+  /** Breaks if the ViewModel shows a task of another event. */
   @Test
   fun onlyThisEventsTasksAppear() {
     val viewModel = overview()
@@ -237,7 +237,7 @@ class TaskOverviewViewModelTest {
     assertFalse("elsewhere" in ids)
   }
 
-  /** Turns red when a filter rule (open, mine, done, all) or the counts change. */
+  /** Breaks if a filter rule (open, mine, done, all) or one of the counts changes. */
   @Test
   fun eachFilterShowsItsTasksAndTheCountsHoldOpenMineAndDone() {
     val viewModel = overview()
@@ -269,7 +269,7 @@ class TaskOverviewViewModelTest {
     assertEquals(7, viewModel.uiState.value.visibleIds().size)
   }
 
-  /** Turns red when MINE matches a task held by someone else, or any assigned task. */
+  /** Breaks if MINE shows a task held by someone else, or any assigned task. */
   @Test
   fun mineHoldsOnlyTheTasksOfTheSignedInUser() {
     val viewModel = overview(userId = ana.uid)
@@ -281,7 +281,10 @@ class TaskOverviewViewModelTest {
     assertEquals(listOf("sound"), state.visibleIds())
   }
 
-  /** Turns red when search stops matching title or location case-insensitively, or blank. */
+  /**
+   * Breaks if the search stops matching the title or location regardless of case, or a blank query
+   * does not reset it.
+   */
   @Test
   fun searchMatchesTitleOrLocationIgnoringCaseAndBlankResets() {
     val viewModel = overview()
@@ -299,8 +302,8 @@ class TaskOverviewViewModelTest {
   }
 
   /**
-   * Turns red when a search that finds nothing stops carrying its trimmed query, or when a matching
-   * or blank query still claims there are no results.
+   * Breaks if a search finding nothing loses its trimmed query, or a matching or blank one claims
+   * no results.
    */
   @Test
   fun aSearchThatFindsNothingCarriesItsTrimmedQueryAndOnlyThen() {
@@ -317,10 +320,7 @@ class TaskOverviewViewModelTest {
     assertNull(viewModel.uiState.value.noResultsFor)
   }
 
-  /**
-   * Turns red when the no-results check runs over every task instead of the chip's rows: the done
-   * bar task matches nothing under OPEN, and is found under DONE.
-   */
+  /** Breaks if no results is decided over every task instead of the rows of the selected chip. */
   @Test
   fun noResultsIsDecidedWithinTheSelectedChip() {
     val viewModel = overview()
@@ -334,7 +334,7 @@ class TaskOverviewViewModelTest {
     assertNull(viewModel.uiState.value.noResultsFor)
   }
 
-  /** Turns red when closing the search keeps the old query filtering the rows. */
+  /** Breaks if closing the search keeps the old query filtering the rows. */
   @Test
   fun closingTheSearchClearsTheQuery() {
     val viewModel = overview()
@@ -349,9 +349,8 @@ class TaskOverviewViewModelTest {
   }
 
   /**
-   * Turns red when a group boundary (12:00, 18:00), the NOW rule (an unfinished task from yesterday
-   * is not NOW), the start-then-title sort, the section order, or the day split changes:
-   * yesterday's and tomorrow's 09:00 tasks must not share today's MORNING section.
+   * Breaks if a group boundary, the NOW rule, the start then title sort, the section order or the
+   * day split changes.
    */
   @Test
   fun tasksAreGroupedByDayThenIntoTheFiveGroupsInOrder() {
@@ -412,8 +411,8 @@ class TaskOverviewViewModelTest {
   }
 
   /**
-   * Turns red when the NOW group stops following the clock while the screen watches, or regroups
-   * before a task actually changes group: bunting (11:30) comes within the hour at 10:30 exactly.
+   * Breaks if the NOW group stops following the clock while the screen watches, or regroups before
+   * a task changes group.
    */
   @Test
   fun nowFollowsTheClockWhileTheScreenWatches() {
@@ -433,8 +432,8 @@ class TaskOverviewViewModelTest {
   }
 
   /**
-   * Turns red when the clock is followed with nobody collecting the state, which would keep a
-   * backgrounded screen's ViewModel working, or when a returning screen is not regrouped at once.
+   * Breaks if the clock is followed while nobody collects the state, or a returning screen is not
+   * regrouped at once.
    */
   @Test
   fun nothingRegroupsWhileNobodyWatchesAndAReturningScreenCatchesUp() {
@@ -452,9 +451,8 @@ class TaskOverviewViewModelTest {
   }
 
   /**
-   * Turns red when a started task without an end leaves NOW before midnight, or stays in NOW past
-   * it: at 23:59:59 every unfinished task started today is NOW, full or not, one second later none
-   * is.
+   * Breaks if a started task without an end leaves NOW before midnight of its day, or stays past
+   * it.
    */
   @Test
   fun aTaskWithoutAnEndIsNowUntilMidnightOfItsDay() {
@@ -486,10 +484,7 @@ class TaskOverviewViewModelTest {
     screen.cancel()
   }
 
-  /**
-   * Turns red when the day does not turn for the NOW section itself: a task starting at 00:15
-   * tomorrow is NOW from 23:15, under today, and must sit under tomorrow once midnight has passed.
-   */
+  /** Breaks if the NOW section stays under the old day once midnight has passed. */
   @Test
   fun theNowSectionMovesToTheNewDayAtMidnight() {
     val onlyDawn = TasksRepositoryLocal()
@@ -518,10 +513,7 @@ class TaskOverviewViewModelTest {
     screen.cancel()
   }
 
-  /**
-   * Turns red when a task with an end time stays in NOW after it has ended (bunting, 11:30, is
-   * rightly within the hour).
-   */
+  /** Breaks if a task with an end time stays in NOW after it has ended. */
   @Test
   fun aTaskWithAnEndLeavesNowWhenItEnds() {
     runBlocking {
@@ -553,7 +545,7 @@ class TaskOverviewViewModelTest {
     screen.cancel()
   }
 
-  /** Turns red when a row stops carrying the task's place, people, length, start or state. */
+  /** Breaks if a row loses the task's place, people, length, start, assignees or state. */
   @Test
   fun aFullTaskRowCarriesItsData() {
     val viewModel = overview()
@@ -574,7 +566,7 @@ class TaskOverviewViewModelTest {
     assertFalse(rows.getValue("sound").isMine)
   }
 
-  /** Turns red when a task is grouped or shown in the zone it was saved in, not the viewer's. */
+  /** Breaks if a task is grouped or shown in the zone it was saved in instead of the viewer's. */
   @Test
   fun aTaskIsGroupedAndShownInTheViewersZone() {
     // Sunday 01:00 in Zurich is Saturday 19:00 in New York, where the viewer is.
@@ -600,7 +592,7 @@ class TaskOverviewViewModelTest {
     assertEquals(LocalTime.of(19, 0), section.rows.single { it.task.taskId == "night" }.startTime)
   }
 
-  /** Turns red when the OPEN chip and the full badge disagree on when a task is full. */
+  /** Breaks if the OPEN chip and the full badge disagree on when a task is full. */
   @Test
   fun aFullTaskIsNeverOpen() {
     val viewModel = overview()
@@ -613,7 +605,7 @@ class TaskOverviewViewModelTest {
     assertTrue(full.none { it.task.taskId in viewModel.uiState.value.visibleIds() })
   }
 
-  /** Turns red when a task without start or estimate gets invented values. */
+  /** Breaks if a task without a start or an estimate gets made-up values in its row. */
   @Test
   fun aTaskWithNullsHasNullStartAndLength() {
     val litterRow = overview().uiState.value.sections.last().rows.single()
@@ -627,7 +619,7 @@ class TaskOverviewViewModelTest {
     assertFalse(litterRow.isFull)
   }
 
-  /** Turns red when a failed load drops the sections, hides the message or keeps loading. */
+  /** Breaks if a failed load drops the last sections, hides the message, or keeps loading. */
   @Test
   fun aThrowingRepositoryKeepsTheLastSectionsAndSetsTheError() {
     val flaky = FlakyRepository(repository)
@@ -643,7 +635,7 @@ class TaskOverviewViewModelTest {
     assertEquals(before, state.sections)
   }
 
-  /** Turns red when a failing first load stays loading, hides the error or shows rows. */
+  /** Breaks if a failed first load keeps loading, hides the error, or shows rows. */
   @Test
   fun aThrowingFirstLoadEndsLoadingWithTheErrorAndNoSections() {
     val viewModel = overview(repo = FlakyRepository(repository).apply { failing = true })
@@ -654,7 +646,7 @@ class TaskOverviewViewModelTest {
     assertTrue(state.sections.isEmpty())
   }
 
-  /** Turns red when the ViewModel swallows cancellation and reports it as an error. */
+  /** Breaks if a cancelled load is reported as an error. */
   @Test
   fun aCancelledLoadIsNotReportedAsAnError() {
     val cancelling =
@@ -669,7 +661,7 @@ class TaskOverviewViewModelTest {
     assertTrue(state.sections.isEmpty())
   }
 
-  /** Turns red when refresh stops reading the repository again. */
+  /** Breaks if a refresh does not read the repository again. */
   @Test
   fun refreshShowsATaskAddedAfterTheFirstLoad() {
     val viewModel = overview()
@@ -683,7 +675,9 @@ class TaskOverviewViewModelTest {
     assertEquals(6, viewModel.uiState.value.counts[OverviewFilter.OPEN])
   }
 
-  /** Turns red when a successful delete leaves the task in its rows or chip counts. */
+  /**
+   * Breaks if a deleted task stays in the rows, the counts, the repository, its event or its users.
+   */
   @Test
   fun deletingATaskRemovesItAndUpdatesCounts() {
     val data = dataOf(repository)
@@ -703,7 +697,7 @@ class TaskOverviewViewModelTest {
     }
   }
 
-  /** Turns red when a failed delete hides the task or fails to expose its error. */
+  /** Breaks if a failed delete hides the task or does not show its error. */
   @Test
   fun aFailedDeleteKeepsTheTaskAndSetsTheError() {
     val failing =
@@ -720,7 +714,7 @@ class TaskOverviewViewModelTest {
     assertEquals("Delete failed", viewModel.uiState.value.errorMsg)
   }
 
-  /** Turns red when a manual refresh runs without showing progress, or drops the last rows. */
+  /** Breaks if a manual refresh does not show it is loading, or drops the last rows meanwhile. */
   @Test
   fun aRefreshIsLoadingUntilTheRepositoryAnswers() {
     val slow = SlowRepository()
@@ -738,7 +732,7 @@ class TaskOverviewViewModelTest {
     assertEquals(listOf("tables", "power"), viewModel.uiState.value.visibleIds())
   }
 
-  /** Turns red when an older, slower load lands after a newer one and overwrites its rows. */
+  /** Breaks if an older load answering after a newer one overwrites its rows. */
   @Test
   fun theNewestRefreshWinsOverAnOlderLoadThatAnswersLate() {
     val slow = SlowRepository()
@@ -753,7 +747,7 @@ class TaskOverviewViewModelTest {
     assertEquals(listOf("tables", "power"), state.visibleIds())
   }
 
-  /** Turns red when an older load that fails late puts its error over a newer, successful one. */
+  /** Breaks if an older load failing after a newer, successful one sets its error. */
   @Test
   fun anOlderLoadThatFailsLateDoesNotSetTheError() {
     val slow = SlowRepository()

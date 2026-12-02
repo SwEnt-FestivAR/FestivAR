@@ -83,7 +83,7 @@ class CreateEventViewModelTest {
     viewModel = CreateEventViewModel(dataRepository, creator.uid)
   }
 
-  /** Red if updating every event field does not persist the entered values. */
+  /** Breaks if updating a field of the form does not keep the entered value. */
   @Test
   fun updateFieldsWorks() {
     fillAllFields()
@@ -108,13 +108,13 @@ class CreateEventViewModelTest {
     assertEquals(range, viewModel.uiState.value.range)
   }
 
-  /** Red if the initial event form is considered valid. */
+  /** Breaks if the empty form is considered valid. */
   @Test
   fun initialStateIsInvalid() {
     assertFalse(viewModel.uiState.value.isValid)
   }
 
-  /** Red if the initial event form can be submitted. */
+  /** Breaks if the empty form can be submitted. */
   @Test
   fun initialStateCannotCreateEvent() {
     assertFalse(viewModel.uiState.value.canCreate)
@@ -134,7 +134,10 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.canCreateEvent)
   }
 
-  /** Red if the ViewModel misses a form field or asks before the user enters anything. */
+  /**
+   * Breaks if the ViewModel asks to confirm a discard before anything is entered, or misses a
+   * field.
+   */
   @Test
   fun needsDiscardConfirmationTracksEnteredDetails() {
     assertFalse(viewModel.needsDiscardConfirmation)
@@ -156,7 +159,10 @@ class CreateEventViewModelTest {
     }
   }
 
-  /** Red if discard confirmation does not preserve, cancel, or discard the current draft. */
+  /**
+   * Breaks if an untouched form asks to confirm a discard, or cancelling or confirming it does the
+   * wrong thing.
+   */
   @Test
   fun discardRequestCanBeCancelledOrConfirmed() {
     val untouchedViewModel = CreateEventViewModel(dataRepository, creator.uid)
@@ -181,7 +187,7 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.isDiscarded)
   }
 
-  /** Red if submitting an invalid form changes the saving state or writes an event. */
+  /** Breaks if submitting an invalid form starts saving, shows an error or writes an event. */
   @Test
   fun createEventDoesNothingWhenFormIsInvalid() = runBlocking {
     viewModel.createEvent()
@@ -193,21 +199,21 @@ class CreateEventViewModelTest {
     assertTrue(eventsRepository.getAllEvents().isEmpty())
   }
 
-  /** Red if a complete valid event form is considered invalid. */
+  /** Breaks if a form with its required fields filled is considered invalid. */
   @Test
   fun validFormIsValid() {
     fillRequiredFields()
     assertTrue(viewModel.uiState.value.isValid)
   }
 
-  /** Red if a complete valid event form cannot be submitted. */
+  /** Breaks if a form with its required fields filled cannot be submitted. */
   @Test
   fun validFormCanCreateEvent() {
     fillRequiredFields()
     assertTrue(viewModel.uiState.value.canCreate)
   }
 
-  /** Red if converting an invalid event form does not throw an IllegalArgumentException. */
+  /** Breaks if an invalid form turns into an event instead of throwing. */
   @Test
   fun toEventThrowsWhenFormIsInvalid() {
     assertThrows(IllegalArgumentException::class.java) {
@@ -215,7 +221,10 @@ class CreateEventViewModelTest {
     }
   }
 
-  /** Red if converting valid form fields does not create the expected event. */
+  /**
+   * Breaks if the event built from the form loses a field, or turns the typed venue into a
+   * location.
+   */
   @Test
   fun toEventCreatesEventFromFields() {
     fillAllFields()
@@ -234,7 +243,7 @@ class CreateEventViewModelTest {
     assertNull(event.location)
   }
 
-  /** Red if the untouched event form displays a field error. */
+  /** Breaks if the untouched form shows a field error. */
   @Test
   fun initialScreenStateDoesNotShowFieldErrors() {
     val state = viewModel.uiState.value
@@ -243,7 +252,7 @@ class CreateEventViewModelTest {
     assertNull(state.endDateError)
   }
 
-  /** Red if missing times do not default to the start and end of their dates. */
+  /** Breaks if missing times do not default to the start and end of their days. */
   @Test
   fun dateTimesUseDefaultTimesWhenTimesAreNotSet() {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
@@ -253,7 +262,7 @@ class CreateEventViewModelTest {
     assertEquals(END_OF_DAY, state.endDateTime?.toLocalTime())
   }
 
-  /** Red if explicitly selected start and end times are ignored by the computed date-times. */
+  /** Breaks if the selected start and end times are ignored. */
   @Test
   fun dateTimesUseSelectedTimesWhenTimesAreSet() {
     val selectedStartTime = LocalTime.of(14, 30)
@@ -272,7 +281,7 @@ class CreateEventViewModelTest {
     assertEquals(selectedEndTime, state.endDateTime?.toLocalTime())
   }
 
-  /** Red if an invalid, saving, or already-created event can be submitted. */
+  /** Breaks if an invalid, saving or already created form can be submitted. */
   @Test
   fun canCreateIsFalse_withInvalidForm_orSavingEventOrAlreadyCreated() {
     val validState =
@@ -290,14 +299,14 @@ class CreateEventViewModelTest {
     assertFalse(validState.copy(createdEventId = "event-123").canCreate)
   }
 
-  /** Red if clearing an edited event name does not report an empty-name error. */
+  /** Breaks if clearing an edited name does not report an empty name. */
   @Test
   fun blankNameIsReportedAfterEditing() {
     viewModel.updateName("")
     assertEquals(FieldError.EMPTY_EVENT_NAME, viewModel.uiState.value.nameError)
   }
 
-  /** Red if an end date before the start date is not reported as invalid. */
+  /** Breaks if an end date before the start date is not reported as an error. */
   @Test
   fun invalidDateRangeIsReported() {
     viewModel.updateName("Summer festival")
@@ -307,7 +316,7 @@ class CreateEventViewModelTest {
     assertFalse(viewModel.uiState.value.isValid)
   }
 
-  /** Red if an end date in the past is accepted as a valid event date. */
+  /** Breaks if an end date in the past is accepted. */
   @Test
   fun outdatedEndDateIsReported() {
     val oldStartDate = LocalDate.now().minusDays(2)
@@ -326,7 +335,7 @@ class CreateEventViewModelTest {
     assertFalse(state.isValid)
   }
 
-  /** Red if creating a valid event does not add it to the repository. */
+  /** Breaks if creating a valid event does not store it with the form's values, or keeps saving. */
   @Test
   fun createEventAddsTheFormEventToTheRepository() = runBlocking {
     fillRequiredFields()
@@ -341,7 +350,7 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.createdEventId != null)
   }
 
-  /** Red if calling createEvent twice creates more than one event. */
+  /** Breaks if creating again after a success stores a second event. */
   @Test
   fun createEventDoesNotCreateAnotherEventAfterSuccess() = runBlocking {
     fillRequiredFields()
@@ -355,7 +364,7 @@ class CreateEventViewModelTest {
     assertEquals(1, eventsRepository.getAllEvents().size)
   }
 
-  /** Red if a second save starts while the first save is still running. */
+  /** Breaks if a second save starts while the first one is still running. */
   @Test
   fun createEventDoesNotStartAnotherSaveWhileSaving() = runBlocking {
     val gate = CompletableDeferred<Unit>()
@@ -391,7 +400,7 @@ class CreateEventViewModelTest {
     assertEquals(1, localRepository.getAllEvents().size)
   }
 
-  /** Red if a timed-out save can create a duplicate when the user retries. */
+  /** Breaks if a save that timed out but was stored lets a retry create a duplicate. */
   @Test
   fun timedOutSaveChecksWhetherEventWasStoredBeforeAllowingRetry() = runBlocking {
     val localRepository = EventsRepositoryLocal()
@@ -423,7 +432,7 @@ class CreateEventViewModelTest {
     assertEquals(1, localRepository.getAllEvents().size)
   }
 
-  /** Red if a timed-out lookup leaves the event save stuck or without an error. */
+  /** Breaks if a lookup that times out after a failed save leaves it saving or without an error. */
   @Test
   fun timedOutEventLookupShowsSaveError() = runBlocking {
     val checkingRepository =
@@ -455,7 +464,7 @@ class CreateEventViewModelTest {
     assertEquals(R.string.create_event_error_save_failed, viewModel.uiState.value.errorMsg)
   }
 
-  /** Red if cancellation while checking a failed save is converted into a save error. */
+  /** Breaks if a cancellation while checking a failed save is shown as a save error. */
   @Test
   fun cancelledEventLookupIsPropagated() = runBlocking {
     val cancelledCheckingRepository =
@@ -484,7 +493,10 @@ class CreateEventViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
-  /** Red if creating an event does not add its creator to membership data. */
+  /**
+   * Breaks if the creator is not the owner and only member with the OWNER role, or the event is not
+   * in their joined events.
+   */
   @Test
   fun createEventAddsTheCreatorToMembersAndJoinedEvents() = runBlocking {
     fillAllFields()
@@ -498,7 +510,7 @@ class CreateEventViewModelTest {
     assertTrue(usersRepository.getUser(creator.uid).joinedEvents.contains(event.eventId))
   }
 
-  /** Red if a failed event save does not show an error and preserve the form. */
+  /** Breaks if a failed save shows no error, keeps saving, or loses a field of the form. */
   @Test
   fun createEventFailureShowsAnErrorAndKeepsTheForm() = runBlocking {
     val failingRepository =
@@ -534,7 +546,7 @@ class CreateEventViewModelTest {
     assertEquals("Bring the stage equipment", failingViewModel.uiState.value.notes)
   }
 
-  /** Red if a missing user ID does not fail before writing an event. */
+  /** Breaks if a save without a user id writes an event or shows no error. */
   @Test
   fun createEventWithBlankUserIdShowsAnErrorAndDoesNotAddAnEvent() = runBlocking {
     viewModel = CreateEventViewModel(dataRepository, userId = "")
@@ -595,7 +607,7 @@ class CreateEventViewModelTest {
     assertTrue(eventsRepository.getAllEvents().isEmpty())
   }
 
-  /** Red if editing the form does not clear a stale save error. */
+  /** Breaks if editing the form keeps the error of the failed save. */
   @Test
   fun editingTheFormClearsTheSaveError() = runBlocking {
     val failingRepository =
@@ -625,8 +637,7 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Red if a cancellation from `addEvent` is converted into a save error instead of being
-   * propagated.
+   * Breaks if a cancellation while adding the event is shown as a save error or leaves an event.
    */
   @Test
   fun createEventPropagatesCancellationExceptionFromAddEvent() = runBlocking {
@@ -640,8 +651,7 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Red if a cancellation from `getUser` is converted into a save error instead of being
-   * propagated.
+   * Breaks if a cancellation while reading the creator is shown as a save error or leaves an event.
    */
   @Test
   fun createEventPropagatesCancellationExceptionFromGetUser() = runBlocking {
@@ -655,8 +665,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Red if a cancellation from `editUser` is converted into a save error instead of being
-   * propagated.
+   * Breaks if a cancellation while updating the creator is shown as a save error or leaves an
+   * event.
    */
   @Test
   fun createEventPropagatesCancellationExceptionFromEditUser() = runBlocking {
@@ -669,7 +679,7 @@ class CreateEventViewModelTest {
     testCancellationException(eventsRepository, cancelledEditUser)
   }
 
-  /** Red if a non-CancellationException from `getUser` is not reported to the user */
+  /** Breaks if a failure to read the creator shows no error or keeps saving. */
   @Test
   fun getUserExceptionIsReportedToUser() = runBlocking {
     val failingGetUser =
@@ -681,7 +691,7 @@ class CreateEventViewModelTest {
     testNonCancellationException(eventsRepository, failingGetUser)
   }
 
-  /** Red if a non-CancellationException from `editUser` is not reported to the user */
+  /** Breaks if a failure to update the creator shows no error or keeps saving. */
   @Test
   fun editUserExceptionIsReportedToUser() = runBlocking {
     val failingEditUser =
@@ -693,7 +703,7 @@ class CreateEventViewModelTest {
     testNonCancellationException(eventsRepository, failingEditUser)
   }
 
-  /** Red if a failure from `editUser` does not undo the previous `addEvent` operation */
+  /** Breaks if a failure to update the creator leaves the event that was added. */
   @Test
   fun failureFromEditUserDeletesEventFromRepository() = runBlocking {
     val started = CompletableDeferred<Unit>()

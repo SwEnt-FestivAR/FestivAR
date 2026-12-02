@@ -146,7 +146,10 @@ class ProfileViewModelTest {
           ioDispatcher = testDispatcher,
       )
 
-  /** Test that the UI state is loading until the user is fetched, then fills the fields. */
+  /**
+   * Breaks if the state stops loading before the user is fetched, or the fields are not filled once
+   * it is.
+   */
   @Test
   fun isLoadingUntilTheUserIsFetched() = runTest {
     val viewModel = createViewModel()
@@ -163,10 +166,7 @@ class ProfileViewModelTest {
     assertEquals(sara.surname, state.surname)
   }
 
-  /**
-   * Test that any repository failure, not only a missing user, stops the loading, shows an error
-   * message and leaves nothing to save.
-   */
+  /** Breaks if a failed load keeps loading, shows no error, or leaves something to save. */
   @Test
   fun repositoryFailureShowsErrorMsg() = runTest {
     val repository =
@@ -181,10 +181,7 @@ class ProfileViewModelTest {
     assertFalse(state.canSave)
   }
 
-  /**
-   * Test that loading again after a failed load, once the repository recovers, fills the fields and
-   * removes the error message.
-   */
+  /** Breaks if loading again after a failed load does not fill the fields and clear the error. */
   @Test
   fun retryAfterAFailedLoadLoadsTheUser() = runTest {
     val repository =
@@ -206,7 +203,7 @@ class ProfileViewModelTest {
     assertEquals(sara.surname, state.surname)
   }
 
-  /** Test that loading again while a load is running does not fetch the user a second time. */
+  /** Breaks if loading again during a running load fetches the user a second time. */
   @Test
   fun loadingAgainWhileLoadingIsIgnored() = runTest {
     val gate = CompletableDeferred<Unit>()
@@ -224,10 +221,7 @@ class ProfileViewModelTest {
     assertEquals(sara, viewModel.uiState.value.user)
   }
 
-  /**
-   * Test that typing while the user is loading does nothing, so the loaded values are not lost and
-   * nothing typed is overwritten by the load.
-   */
+  /** Breaks if typing during the load changes the fields or is overwritten by it. */
   @Test
   fun typingWhileLoadingIsIgnored() = runTest {
     val viewModel = createViewModel()
@@ -243,7 +237,7 @@ class ProfileViewModelTest {
     assertEquals(sara.surname, viewModel.uiState.value.surname)
   }
 
-  /** Test that typing in the fields changes them, but not the saved user. */
+  /** Breaks if typing in the fields does not change them, or changes the saved user. */
   @Test
   fun updateNameAndSurnameDoNotChangeTheSavedUser() = runTest {
     val viewModel = createViewModel()
@@ -258,13 +252,13 @@ class ProfileViewModelTest {
     assertEquals(sara, state.user)
   }
 
-  /** Test that nothing can be saved before the user is loaded. */
+  /** Breaks if the form can be saved before the user is loaded. */
   @Test
   fun cannotSaveWithoutAUser() {
     assertFalse(ProfileUIState(name = "Sara", surname = "Keller").canSave)
   }
 
-  /** Test that nothing can be saved while the fields are those of the saved user. */
+  /** Breaks if the form can be saved while its fields are those of the saved user. */
   @Test
   fun cannotSaveWithoutChanges() = runTest {
     val viewModel = createViewModel()
@@ -277,7 +271,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.canSave)
   }
 
-  /** Test that the name or the surname changed alone is enough to save. */
+  /** Breaks if a change of the name or of the surname alone cannot be saved. */
   @Test
   fun canSaveOnceANameChanges() = runTest {
     val viewModel = createViewModel()
@@ -291,7 +285,7 @@ class ProfileViewModelTest {
     assertTrue(viewModel.uiState.value.canSave)
   }
 
-  /** Test that spaces around a name are not a change. */
+  /** Breaks if spaces around a name count as a change. */
   @Test
   fun surroundingSpacesAreNotAChange() = runTest {
     val viewModel = createViewModel()
@@ -303,7 +297,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.canSave)
   }
 
-  /** Test that a blank name or surname cannot be saved. */
+  /** Breaks if a blank name or surname can be saved. */
   @Test
   fun cannotSaveABlankField() = runTest {
     val viewModel = createViewModel()
@@ -317,7 +311,9 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.canSave)
   }
 
-  /** Test that letters of any language, spaces, hyphens and both apostrophes are valid. */
+  /**
+   * Breaks if letters of any language, spaces, hyphens or either apostrophe are flagged as invalid.
+   */
   @Test
   fun lettersSpacesHyphensAndApostrophesAreValid() {
     listOf("Zoé", "Jean-Pierre", "O'Brien", "O’Brien", "De La Cruz", "Müller").forEach { input ->
@@ -328,8 +324,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Test that digits, special characters, emojis and fields without any letter are flagged and
-   * cannot be saved.
+   * Breaks if digits, special characters, emojis or a field without letters are not flagged, or can
+   * be saved.
    */
   @Test
   fun invalidCharactersAreFlaggedAndNotSaved() = runTest {
@@ -357,7 +353,7 @@ class ProfileViewModelTest {
     assertTrue(repository.editedUsers.isEmpty())
   }
 
-  /** Test that nothing can be saved while saving or signing out, nor once signed out. */
+  /** Breaks if the form can be saved while saving or signing out, or once signed out. */
   @Test
   fun cannotSaveWhileSavingOrSigningOut() {
     val state = ProfileUIState(user = sara, name = "Sarah", surname = sara.surname)
@@ -368,8 +364,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Test that saving stores the trimmed names, keeps the email, joined events and assigned tasks,
-   * and makes the saved user the new original.
+   * Breaks if saving does not store the trimmed names, loses another field, or does not make the
+   * saved user the new original.
    */
   @Test
   fun saveChangesSavesTheTrimmedNamesAndKeepsTheRest() = runTest {
@@ -392,6 +388,10 @@ class ProfileViewModelTest {
     assertFalse(state.canSave)
   }
 
+  /**
+   * Breaks if a new picture is not uploaded to pfp and saved on the user, or the old one is not
+   * deleted.
+   */
   @Test
   fun updateProfilePictureReplacesAndDeletesPreviousPicture() = runTest {
     val user = sara.copy(profilePictureUrl = "https://example.com/old-picture.png")
@@ -418,6 +418,10 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if a picture that cannot be read shows no error, keeps saving, or leaves a copy in the
+   * cache.
+   */
   @Test
   fun updateProfilePictureFromUriShowsErrorWhenUriCannotBeRead() = runTest {
     val resolver = mockk<ContentResolver>()
@@ -444,6 +448,10 @@ class ProfileViewModelTest {
     assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
   }
 
+  /**
+   * Breaks if a picked picture over 10 MB is not refused as too large, or leaves a copy in the
+   * cache.
+   */
   @Test
   fun updateProfilePictureFromUriRejectsCopiedPictureOver10Mb() = runTest {
     val resolver = mockk<ContentResolver>()
@@ -471,12 +479,14 @@ class ProfileViewModelTest {
     }
   }
 
+  /** Breaks if a picture of exactly 10 MB is refused, or one just over it is accepted. */
   @Test
   fun profilePictureSizeLimitRejectsOnlyPicturesOver10Mb() {
     assertFalse(isProfilePictureTooLarge(10L * 1024L * 1024L))
     assertTrue(isProfilePictureTooLarge(10L * 1024L * 1024L + 1L))
   }
 
+  /** Breaks if a picture over 10 MB is uploaded instead of refused as too large. */
   @Test
   fun updateProfilePictureRejectsPicturesOver10Mb() = runTest {
     val sourceFile = kotlin.io.path.createTempFile("large-profile-picture-", ".png").toFile()
@@ -493,7 +503,7 @@ class ProfileViewModelTest {
     assertTrue(imageStorage.uploadedImages.isEmpty())
   }
 
-  // Breaks if URI-copy cancellation is converted into a profile-picture error.
+  /** Breaks if a cancellation while copying the picked picture is shown as an error. */
   @Test
   fun updateProfilePictureFromUriPropagatesCancellation() = runTest {
     val resolver = mockk<ContentResolver>()
@@ -512,6 +522,7 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if a failed upload shows no error or keeps saving. */
   @Test
   fun updateProfilePictureShowsErrorWhenUploadFails() = runTest {
     val imageStorage = RecordingImageStorage(uploadError = RuntimeException("offline"))
@@ -525,6 +536,10 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
+  /**
+   * Breaks if a failed save of the user shows no error, keeps saving, or leaves the uploaded
+   * picture.
+   */
   @Test
   fun updateProfilePictureShowsErrorWhenUserUpdateFails() = runTest {
     val repository =
@@ -544,6 +559,10 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
+  /**
+   * Breaks if a failure to delete the old picture shows no error, or loses the new picture already
+   * saved.
+   */
   @Test
   fun updateProfilePictureReportsOldPictureDeletionFailureAfterSaving() = runTest {
     val user = sara.copy(profilePictureUrl = "https://example.com/old-picture.png")
@@ -566,7 +585,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
-  // Breaks if cancellation while deleting the old picture is swallowed or shown as an error.
+  /** Breaks if a cancellation while deleting the old picture is swallowed or shown as an error. */
   @Test
   fun updateProfilePicturePropagatesOldPictureDeletionCancellation() = runTest {
     val user = sara.copy(profilePictureUrl = "https://example.com/old-picture.png")
@@ -583,7 +602,7 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
-  // Breaks if cleanup failures hide the original profile-picture save error.
+  /** Breaks if a failed cleanup of the uploaded picture hides the original save error. */
   @Test
   fun updateProfilePictureReportsCleanupDeletionFailure() = runTest {
     val repository =
@@ -603,7 +622,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
-  /** Test that saving does nothing when there is nothing to save. */
+  /** Breaks if saving without changes writes the user or starts saving. */
   @Test
   fun saveChangesDoesNothingWithoutChanges() = runTest {
     val repository = RecordingUsersRepository(listOf(sara))
@@ -617,7 +636,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
-  /** Test that saving does nothing while the user is loaded again, even with changes typed. */
+  /** Breaks if saving during a reload writes the user or starts saving. */
   @Test
   fun saveChangesDoesNothingWhileReloading() = runTest {
     val repository = RecordingUsersRepository(listOf(sara))
@@ -635,7 +654,9 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
-  /** Test that the UI state is saving until the repository answers, and a second tap is ignored. */
+  /**
+   * Breaks if the state stops saving before the repository answers, or a second tap saves again.
+   */
   @Test
   fun isSavingUntilTheRepositoryAnswersAndASecondTapIsIgnored() = runTest {
     val gate = CompletableDeferred<Unit>()
@@ -660,8 +681,7 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Test that typing during a save does not change what is saved, and that the new typing can be
-   * saved afterwards.
+   * Breaks if typing during a save changes what is saved, or the new typing cannot be saved after.
    */
   @Test
   fun typingDuringASaveDoesNotChangeWhatIsSaved() = runTest {
@@ -684,10 +704,7 @@ class ProfileViewModelTest {
     assertTrue(state.canSave)
   }
 
-  /**
-   * Test that a failing save shows an error message and keeps the typed values, and that retrying
-   * once the repository recovers saves them and removes the error message.
-   */
+  /** Breaks if a failed save shows no error, loses the typed values, or cannot be retried. */
   @Test
   fun saveFailureShowsErrorMsgAndCanBeRetried() = runTest {
     val repository =
@@ -717,8 +734,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Test that a successful sign out sets signedOut and ends the signing out, without any error, and
-   * that signing out again then does nothing.
+   * Breaks if a successful sign-out does not end signed out without error, or signing out again
+   * calls the repository.
    */
   @Test
   fun signOutSuccessSetsSignedOut() = runTest {
@@ -738,10 +755,7 @@ class ProfileViewModelTest {
     assertEquals(1, authRepository.signOutCount)
   }
 
-  /**
-   * Test that a failing sign out shows an error message and keeps the user signed in, and that it
-   * ends the signing out, so the user can try again.
-   */
+  /** Breaks if a failed sign-out shows no error, ends signed out, or cannot be retried. */
   @Test
   fun signOutFailureShowsErrorMsgAndCanBeRetried() = runTest {
     authRepository.signOutResult = Result.failure(RuntimeException("Network down"))
@@ -764,8 +778,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Test that the UI state is signing out until the repository answers, without being signed out
-   * yet, and that a second tap meanwhile is ignored.
+   * Breaks if the state stops signing out before the repository answers, or a second tap signs out
+   * again.
    */
   @Test
   fun isSigningOutUntilTheRepositoryAnswersAndASecondTapIsIgnored() = runTest {
@@ -790,7 +804,7 @@ class ProfileViewModelTest {
     assertEquals(1, authRepository.signOutCount)
   }
 
-  /** Test that typing and saving do nothing while signing out, nor once signed out. */
+  /** Breaks if typing or saving works while signing out or once signed out. */
   @Test
   fun editingIsIgnoredWhileSigningOutAndOnceSignedOut() = runTest {
     val gate = CompletableDeferred<Unit>()
@@ -823,7 +837,7 @@ class ProfileViewModelTest {
     assertEditingIsIgnored()
   }
 
-  /** Test that the error message is removed once cleared. */
+  /** Breaks if clearErrorMsg keeps the error. */
   @Test
   fun clearErrorMsgRemovesTheErrorMsg() = runTest {
     val viewModel = createViewModel(uId = "unknown")
@@ -835,6 +849,7 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if updateEmail does not keep the typed email or leaves an error. */
   @Test
   fun updateEmailUpdatesEmailAndClearsError() = runTest {
     val viewModel = createViewModel()
@@ -844,6 +859,7 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if updatePassword does not keep the typed password or leaves an error. */
   @Test
   fun updatePasswordUpdatesPasswordAndClearsError() = runTest {
     val viewModel = createViewModel()
@@ -853,6 +869,7 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if the password starts visible or togglePasswordVisibility does not switch it. */
   @Test
   fun togglePasswordVisibilityTogglesState() = runTest {
     val viewModel = createViewModel()
@@ -950,6 +967,7 @@ class ProfileViewModelTest {
     assertNull(viewModel.uiState.value.activeDialog)
   }
 
+  /** Breaks if upgrading with a blank email and password shows no error. */
   @Test
   fun upgradeWithEmailWithBlankFieldsShowsError() = runTest {
     val firebaseUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -1011,6 +1029,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isUserAnonymous)
   }
 
+  /** Breaks if a refused sign-up shows no upgrade error or keeps loading. */
   @Test
   fun upgradeWithEmailFailureShowsError() = runTest {
     val firebaseUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -1035,6 +1054,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  /** Breaks if a sign-up that throws shows no upgrade error or keeps loading. */
   @Test
   fun upgradeWithEmailThrownExceptionShowsError() = runTest {
     val firebaseUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -1065,6 +1085,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  /** Breaks if a user who is not anonymous can sign up from the upgrade. */
   @Test
   fun upgradeWithEmailIgnoredWhenNotAnonymous() = runTest {
     val firebaseUser = mockk<FirebaseUser> { every { isAnonymous } returns false }

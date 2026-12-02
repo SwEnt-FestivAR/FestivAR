@@ -110,6 +110,10 @@ class CreateTaskViewModelTest {
 
   private fun savedTasks(): List<Task> = runBlocking { repository.getAllTasks("event-1") }
 
+  /**
+   * Breaks if a setter does not keep the typed value, or the dates and times are not read in the
+   * form's zone.
+   */
   @Test
   fun updates_areReflectedInState() {
     viewModel.updateTitle("Run power to stage")
@@ -132,11 +136,13 @@ class CreateTaskViewModelTest {
     assertEquals(day.atTime(9, 50).atZone(zone), state.endDateTime)
   }
 
+  /** Breaks if an untouched form counts as changed. */
   @Test
   fun hasChanges_isFalseForAnUntouchedForm() {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
+  /** Breaks if editing a field does not count as a change. */
   @Test
   fun hasChanges_isTrueOnceAFieldIsEdited() {
     viewModel.updateLocation("Stage")
@@ -153,12 +159,14 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.needsDiscardConfirmation)
   }
 
+  /** Breaks if choosing a priority does not count as a change. */
   @Test
   fun hasChanges_isTrueOnceANewFieldIsEdited() {
     viewModel.updatePriority(Priority.LOW)
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
+  /** Breaks if setting the priority back to NONE still counts as a change. */
   @Test
   fun hasChanges_returnsToFalseWhenThePriorityIsRevertedToNone() {
     viewModel.updatePriority(Priority.HIGH)
@@ -171,6 +179,10 @@ class CreateTaskViewModelTest {
     assertFalse(viewModel.uiState.value.needsDiscardConfirmation)
   }
 
+  /**
+   * Breaks if changing the people needed or the estimated time does not count as a change, or going
+   * back to the default does.
+   */
   @Test
   fun hasChanges_isTrueOnceThePeopleNeededOrTheEstimatedTimeChange() {
     viewModel.incrementMaxAssign()
@@ -183,6 +195,10 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
+  /**
+   * Breaks if a discard asks for confirmation on an untouched or created form, or not on an edited
+   * one.
+   */
   @Test
   fun needsDiscardConfirmation_isTrueOnlyWhileAnEditedFormIsNotCreated() {
     assertFalse(viewModel.uiState.value.needsDiscardConfirmation)
@@ -195,6 +211,9 @@ class CreateTaskViewModelTest {
     assertFalse(viewModel.uiState.value.needsDiscardConfirmation)
   }
 
+  /**
+   * Breaks if creating does not store the task in its event, or turns the typed location into one.
+   */
   @Test
   fun createTask_savesTaskInTheEvent() {
     viewModel.updateTitle("Run power to stage")
@@ -211,6 +230,7 @@ class CreateTaskViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if the created task is not owned by the signed-in user. */
   @Test
   fun createTask_makesTheSignedInUserTheOwner() {
     viewModel.updateTitle("Run power to stage")
@@ -221,7 +241,10 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.isCreated)
   }
 
-  // The task goes through the data repository, so its event and its owner list it too.
+  /**
+   * Breaks if the created task is not linked to its event and its owner, or is given to another
+   * member.
+   */
   @Test
   fun createTask_addsTheTaskToTheEventAndToTheOwner() {
     viewModel.updateTitle("Run power to stage")
@@ -236,7 +259,7 @@ class CreateTaskViewModelTest {
     assertTrue(runBlocking { usersRepository.getUser("owner-2") }.tasksAssigned.isEmpty())
   }
 
-  // The data repository needs the event: without it nothing is saved and the error is shown.
+  /** Breaks if a task is saved in an event that does not exist, or no save error is shown. */
   @Test
   fun createTask_inAnEventThatDoesNotExist_savesNothingAndShowsTheSaveError() {
     val vm = CreateTaskViewModel("unknown-event", { "owner-1" }, dataRepository(repository))
@@ -249,6 +272,9 @@ class CreateTaskViewModelTest {
     assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if the owner is the user when the screen opened instead of when Create task was tapped.
+   */
   @Test
   fun createTask_makesTheUserAtTheTimeOfTheTapTheOwner() {
     var user = "owner-1"
@@ -296,6 +322,7 @@ class CreateTaskViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if toTask does not set the given owner. */
   @Test
   fun toTask_carriesTheOwner() {
     val form = CreateTaskUiState(title = "Run power to stage")
@@ -303,6 +330,7 @@ class CreateTaskViewModelTest {
     assertEquals("owner-1", form.toTask("t1", "e1", "owner-1").ownerId)
   }
 
+  /** Breaks if toTask accepts a blank owner. */
   @Test
   fun toTask_refusesABlankOwner() {
     val form = CreateTaskUiState(title = "Run power to stage")
@@ -310,6 +338,7 @@ class CreateTaskViewModelTest {
     assertThrows(IllegalArgumentException::class.java) { form.toTask("t1", "e1", " ") }
   }
 
+  /** Breaks if a retry after a failed save loses the owner of the task. */
   @Test
   fun createTask_retryAfterAFailedSave_keepsTheOwner() {
     val repo = StoredThenFailed()
@@ -322,6 +351,7 @@ class CreateTaskViewModelTest {
     assertEquals("owner-1", runBlocking { repo.local.getAllTasks("event-1") }.single().ownerId)
   }
 
+  /** Breaks if a task with a blank title is saved. */
   @Test
   fun createTask_withBlankTitle_savesNothing() {
     viewModel.createTask()
@@ -330,6 +360,7 @@ class CreateTaskViewModelTest {
     assertFalse(viewModel.uiState.value.isCreated)
   }
 
+  /** Breaks if a task ending before its start is saved, or no error is shown. */
   @Test
   fun createTask_withEndBeforeStart_savesNothing() {
     viewModel.updateTitle("Run power to stage")
@@ -343,6 +374,9 @@ class CreateTaskViewModelTest {
     assertEquals(FieldError.END_BEFORE_START, viewModel.uiState.value.endDateError)
   }
 
+  /**
+   * Breaks if the title error shows before the title is edited, or stays once it is filled again.
+   */
   @Test
   fun titleError_appearsOnlyAfterTheTitleIsEditedToBlank() {
     assertNull(viewModel.uiState.value.titleError)
@@ -367,6 +401,7 @@ class CreateTaskViewModelTest {
     assertEquals(range, viewModel.uiState.value.range)
   }
 
+  /** Breaks if a failed save shows no error, keeps saving, or cannot be retried. */
   @Test
   fun createTask_whenRepositoryFails_exposesErrorAndAllowsRetry() {
     // STUB: a fake whose addTask always fails with a fixed error, to test how the ViewModel reacts.
@@ -386,8 +421,7 @@ class CreateTaskViewModelTest {
     assertTrue(state.canCreate)
   }
 
-  // A second tap while the first save is still running must not save the task twice. The fake
-  // repository waits on a gate, so the ViewModel stays in the saving state in between.
+  /** Breaks if a second tap during a save saves the task twice. */
   @Test
   fun createTask_whileASaveIsRunning_isIgnored() {
     val gate = CompletableDeferred<Unit>()
@@ -418,8 +452,7 @@ class CreateTaskViewModelTest {
     assertFalse(vm.uiState.value.isSaving)
   }
 
-  // Typing while the save is running must not change the task that is saved: it is built from the
-  // form as it was when "Create task" was pressed.
+  /** Breaks if typing during a save changes the task that is saved. */
   @Test
   fun createTask_editsDuringTheSave_doNotChangeTheSavedTask() {
     val gate = CompletableDeferred<Unit>()
@@ -443,8 +476,7 @@ class CreateTaskViewModelTest {
     assertEquals("Run power to stage", runBlocking { local.getAllTasks("event-1") }.single().title)
   }
 
-  // After a failure the user can press "Create task" again: the repository now works, so the task
-  // is saved once and the old error is gone.
+  /** Breaks if a retry after a failure does not save the task once and clear the error. */
   @Test
   fun createTask_afterAFailure_succeedsOnRetryAndClearsTheError() {
     val local = TasksRepositoryLocal()
@@ -474,8 +506,7 @@ class CreateTaskViewModelTest {
     assertEquals(1, runBlocking { local.getAllTasks("event-1") }.size)
   }
 
-  // A cancelled save (for example when the ViewModel is cleared) is not a failure of the user's
-  // task, so no error message is shown for it.
+  /** Breaks if a cancelled save shows an error or keeps saving. */
   @Test
   fun createTask_whenTheSaveIsCancelled_doesNotReportAnError() {
     // STUB: its addTask always throws a CancellationException, as when the coroutine is cancelled.
@@ -528,6 +559,7 @@ class CreateTaskViewModelTest {
     }
   }
 
+  /** Breaks if a retry after a save that was stored but reported failed saves the task twice. */
   @Test
   fun createTask_retryAfterAStoredButFailedSave_reusesTheTaskId() {
     val repo = StoredThenFailed()
@@ -543,6 +575,7 @@ class CreateTaskViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a retry after editing the form does not update the task already stored. */
   @Test
   fun createTask_retryAfterEditingTheForm_updatesTheStoredTask() {
     val repo = StoredThenFailed()
@@ -558,8 +591,7 @@ class CreateTaskViewModelTest {
     assertTrue(vm.uiState.value.isCreated)
   }
 
-  // The first save stored the task then failed, before the event and the owner were written. The
-  // retry finds the task and must complete them, so that the event and the owner list it.
+  /** Breaks if a retry finding the task already stored does not link it to its event and owner. */
   @Test
   fun createTask_retryAfterAStoredButFailedSave_linksTheTaskToTheEventAndTheOwner() {
     val repo = StoredThenFailed()
@@ -579,7 +611,10 @@ class CreateTaskViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
-  // Same, but the check right after the failure works: the task is completed at once, no retry.
+  /**
+   * Breaks if a save stored but reported failed is not completed at once when the check finds the
+   * task.
+   */
   @Test
   fun createTask_storedButFailedSave_linksTheTaskWithoutARetry() {
     val repo = AnswerLost()
@@ -595,8 +630,10 @@ class CreateTaskViewModelTest {
     assertTrue(vm.uiState.value.isCreated)
   }
 
-  // The repair itself fails halfway: the event is linked, but the owner's write fails. The error is
-  // shown, and the retry completes only what is missing, so the owner lists the task once.
+  /**
+   * Breaks if a repair failing halfway shows no error, or the retry links the task to its owner
+   * twice or not at all.
+   */
   @Test
   fun createTask_whenTheRepairFailsHalfway_showsTheErrorAndTheRetryCompletesIt() {
     val repo = AnswerLost()
@@ -639,6 +676,7 @@ class CreateTaskViewModelTest {
     assertEquals(listOf(taskId), runBlocking { usersRepository.getUser("owner-1") }.tasksAssigned)
   }
 
+  /** Breaks if the ViewModel accepts a blank event id. */
   @Test
   fun blankEventId_isRefused() {
     assertThrows(IllegalArgumentException::class.java) {
@@ -646,6 +684,7 @@ class CreateTaskViewModelTest {
     }
   }
 
+  /** Breaks if the priority, the people needed or the estimated time are not saved. */
   @Test
   fun createTask_savesTheOptionalFields() {
     viewModel.updateTitle("Run power to stage")
@@ -661,6 +700,10 @@ class CreateTaskViewModelTest {
     assertEquals(Duration.ofMinutes(90), saved.estimatedTime)
   }
 
+  /**
+   * Breaks if a task without optional fields does not get the default priority, people needed and
+   * estimate.
+   */
   @Test
   fun createTask_withoutOptionalFields_usesTheDefaults() {
     viewModel.updateTitle("Run power to stage")
@@ -673,6 +716,7 @@ class CreateTaskViewModelTest {
     assertNull(saved.estimatedTime)
   }
 
+  /** Breaks if incrementMaxAssign does not add exactly one. */
   @Test
   fun incrementMaxAssign_addsOneEachTime() {
     viewModel.incrementMaxAssign()
@@ -682,6 +726,7 @@ class CreateTaskViewModelTest {
     assertEquals(3, viewModel.uiState.value.maxAssign)
   }
 
+  /** Breaks if decrementMaxAssign does not remove exactly one. */
   @Test
   fun decrementMaxAssign_removesOneEachTime() {
     repeat(3) { viewModel.incrementMaxAssign() }
@@ -693,6 +738,7 @@ class CreateTaskViewModelTest {
     assertEquals(2, viewModel.uiState.value.maxAssign)
   }
 
+  /** Breaks if decrementMaxAssign goes below MIN_MAX_ASSIGN, or makes the form invalid. */
   @Test
   fun decrementMaxAssign_stopsAtTheMinimum() {
     viewModel.updateTitle("Run power to stage")
@@ -703,6 +749,7 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.canCreate) // Never invalid: nothing to fix.
   }
 
+  /** Breaks if the people needed can change once the task is created. */
   @Test
   fun maxAssign_isIgnoredOnceTheTaskIsCreated() {
     viewModel.updateTitle("Run power to stage")
@@ -716,6 +763,7 @@ class CreateTaskViewModelTest {
     assertEquals(2, viewModel.uiState.value.maxAssign)
   }
 
+  /** Breaks if the estimated minutes keep a character that is not a digit. */
   @Test
   fun estimatedMinutes_dropsAnythingButDigits() {
     viewModel.updateEstimatedMinutes("-5.5")
@@ -723,6 +771,7 @@ class CreateTaskViewModelTest {
     assertEquals("55", viewModel.uiState.value.estimatedMinutes)
   }
 
+  /** Breaks if an estimate of zero minutes is accepted, or an empty one is an error. */
   @Test
   fun estimatedTime_ofZeroMinutes_isAnError() {
     viewModel.updateTitle("Run power to stage")
@@ -737,6 +786,7 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.canCreate)
   }
 
+  /** Breaks if the estimated minutes keep more digits than fit in an Int. */
   @Test
   fun estimatedMinutes_keepsOnlyTheFirstDigitsSoItAlwaysFitsInAnInt() {
     viewModel.updateTitle("Run power to stage")
@@ -747,6 +797,7 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.canCreate)
   }
 
+  /** Breaks if a save that never ends does not time out with an error and allow a retry. */
   @Test
   fun createTask_whenTheSaveNeverEnds_timesOutAndAllowsRetry() {
     val never = CompletableDeferred<Unit>()
@@ -772,6 +823,7 @@ class CreateTaskViewModelTest {
     assertTrue(vm.uiState.value.canCreate)
   }
 
+  /** Breaks if the form can be edited once the task is created. */
   @Test
   fun updates_afterTheTaskIsCreated_areIgnored() {
     viewModel.updateTitle("Run power to stage")
@@ -782,6 +834,7 @@ class CreateTaskViewModelTest {
     assertEquals("Run power to stage", viewModel.uiState.value.title)
   }
 
+  /** Breaks if creating again after a success saves a second task. */
   @Test
   fun createTask_afterASuccess_isIgnored() {
     viewModel.updateTitle("Run power to stage")
@@ -951,16 +1004,19 @@ class CreateTaskUiStateTest {
   private val day = LocalDate.now(zone).plusDays(1)
   private val valid = CreateTaskUiState(title = "Run power to stage", zone = zone)
 
+  /** Breaks if an empty form can be submitted. */
   @Test
   fun emptyForm_cannotBeCreated() {
     assertFalse(CreateTaskUiState().canCreate)
   }
 
+  /** Breaks if a form with a blank title can be submitted. */
   @Test
   fun blankTitle_cannotBeCreated() {
     assertFalse(valid.copy(title = "   ").canCreate)
   }
 
+  /** Breaks if a form with only a title cannot be submitted, or shows an error. */
   @Test
   fun titleOnly_canBeCreated() {
     assertTrue(valid.canCreate)
@@ -968,11 +1024,13 @@ class CreateTaskUiStateTest {
     assertNull(valid.endDateError)
   }
 
+  /** Breaks if a form can be submitted while it is saving. */
   @Test
   fun whileSaving_cannotBeCreatedAgain() {
     assertFalse(valid.copy(isSaving = true).canCreate)
   }
 
+  /** Breaks if a start date without a time does not start at midnight. */
   @Test
   fun dateWithoutTime_startsAtMidnight() {
     assertEquals(
@@ -998,6 +1056,7 @@ class CreateTaskUiStateTest {
     assertFalse(state.canCreate)
   }
 
+  /** Breaks if an end at the same time as the start is accepted. */
   @Test
   fun endEqualToStart_isAnError() {
     val state =
@@ -1030,8 +1089,7 @@ class CreateTaskUiStateTest {
     assertNull(state.endDateError)
   }
 
-  // An end date without a time covers that whole day, so picking the start day as the end date
-  // is not "before" a start at 09:00: the user has not picked an end time yet.
+  /** Breaks if an end date without a time on the start day is taken as before a start at 09:00. */
   @Test
   fun endDateWithoutTime_onTheStartDay_isValid() {
     val state =
@@ -1042,6 +1100,7 @@ class CreateTaskUiStateTest {
     assertTrue(state.canCreate)
   }
 
+  /** Breaks if an end date without a time does not end at the last minute of the day. */
   @Test
   fun endDateWithoutTime_endsAtTheLastMinuteOfTheDay() {
     assertEquals(
@@ -1050,14 +1109,14 @@ class CreateTaskUiStateTest {
     )
   }
 
-  // The day before the start, even as a whole day, ends before the start.
+  /** Breaks if an end date without a time on the day before the start is accepted. */
   @Test
   fun endDateWithoutTime_onTheDayBeforeTheStart_isAnError() {
     val state = valid.copy(range = valid.range.copy(startDate = day, endDate = day.minusDays(1)))
     assertEquals(FieldError.END_BEFORE_START, state.endDateError)
   }
 
-  // Both dates without a time: the task covers the whole day, and is saved that way.
+  /** Breaks if a task with dates only is not saved covering the whole day. */
   @Test
   fun toTask_withDatesOnly_coversTheWholeDay() {
     val task =
@@ -1068,17 +1127,19 @@ class CreateTaskUiStateTest {
     assertEquals(day.atTime(23, 59).atZone(zone), task.endTime)
   }
 
-  // A state only: the Dates field always sets both days, but a form holding just an end is valid.
+  /** Breaks if a form with only an end date is reported as an error. */
   @Test
   fun onlyOneBoundSet_isValid() {
     assertNull(valid.copy(range = valid.range.copy(endDate = day)).endDateError)
   }
 
+  /** Breaks if an untouched title shows an error. */
   @Test
   fun untouchedTitle_hasNoError() {
     assertNull(CreateTaskUiState().titleError)
   }
 
+  /** Breaks if a title edited to blank shows no error or can be submitted. */
   @Test
   fun editedBlankTitle_hasAnError() {
     val state = CreateTaskUiState(title = "  ", titleEdited = true)
@@ -1086,11 +1147,13 @@ class CreateTaskUiStateTest {
     assertFalse(state.canCreate)
   }
 
+  /** Breaks if an edited title that is filled shows an error. */
   @Test
   fun editedFilledTitle_hasNoError() {
     assertNull(CreateTaskUiState(title = "Run power", titleEdited = true).titleError)
   }
 
+  /** Breaks if toTask loses or does not trim a field, or turns the typed location into one. */
   @Test
   fun toTask_copiesAndTrimsFields() {
     val task =
@@ -1118,6 +1181,7 @@ class CreateTaskUiStateTest {
     assertEquals(day.atTime(9, 50).atZone(zone), task.endTime)
   }
 
+  /** Breaks if a task without a schedule gets made-up times. */
   @Test
   fun toTask_withoutSchedule_leavesTimesNull() {
     val task = valid.toTask("t1", "e1", "owner-1")
@@ -1125,6 +1189,7 @@ class CreateTaskUiStateTest {
     assertNull(task.endTime)
   }
 
+  /** Breaks if a form with a blank title turns into a task. */
   @Test
   fun toTask_withBlankTitle_isRejected() {
     assertThrows(IllegalArgumentException::class.java) {
@@ -1144,12 +1209,13 @@ class CreateTaskUiStateTest {
     assertTrue(refused.isValid)
   }
 
+  /** Breaks if a form already created can be submitted again. */
   @Test
   fun createdForm_cannotBeCreatedAgain() {
     assertFalse(valid.copy(isCreated = true).canCreate)
   }
 
-  // The form refuses an end before the start, so the conversion is rejected too.
+  /** Breaks if a form ending before its start turns into a task. */
   @Test
   fun toTask_withEndBeforeStart_isRejected() {
     val form = valid.copy(range = valid.range.copy(startDate = day, endDate = day.minusDays(1)))

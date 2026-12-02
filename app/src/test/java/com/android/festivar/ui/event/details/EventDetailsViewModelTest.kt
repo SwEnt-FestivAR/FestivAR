@@ -49,7 +49,7 @@ class EventDetailsViewModelTest {
     Dispatchers.resetMain()
   }
 
-  /** Red if the ViewModel does not load the event identified by its constructor argument. */
+  /** Breaks if fetchEvent does not load the event of the id given to the ViewModel. */
   @Test
   fun fetchEventLoadsEvent() = runTest {
     val event = testEvent("event-1")
@@ -66,7 +66,7 @@ class EventDetailsViewModelTest {
     assertEquals(event, viewModel.uiState.value.event)
   }
 
-  /** Red if a repository failure does not expose the event fetch error resource. */
+  /** Breaks if a failed fetch does not show the fetch error. */
   @Test
   fun fetchEventReportsErrorWhenRepositoryFails() = runTest {
     val viewModel =
@@ -89,7 +89,7 @@ class EventDetailsViewModelTest {
     assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
   }
 
-  /** Red if a failed reload leaves stale event data visible. */
+  /** Breaks if a failed reload leaves the previous event shown. */
   @Test
   fun failedRefetchClearsPreviouslyLoadedEvent() = runTest {
     var shouldFail = false
@@ -113,7 +113,7 @@ class EventDetailsViewModelTest {
     assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
   }
 
-  /** Red if a successful reload does not clear the previous fetch error. */
+  /** Breaks if a successful reload keeps the error of the failed one. */
   @Test
   fun successfulRefetchClearsPreviousError() = runTest {
     var shouldFail = true
@@ -139,7 +139,7 @@ class EventDetailsViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
-  /** Red if cancellation is incorrectly converted into a user-facing fetch error. */
+  /** Breaks if a cancelled fetch shows the fetch error. */
   @Test
   fun fetchEventDoesNotConvertCancellationExceptionIntoFetchError() = runTest {
     val viewModel =

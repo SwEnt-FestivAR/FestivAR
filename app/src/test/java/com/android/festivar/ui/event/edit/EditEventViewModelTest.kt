@@ -64,6 +64,10 @@ class EditEventViewModelTest {
     Dispatchers.resetMain()
   }
 
+  /**
+   * Breaks if a loaded event does not fill every field of the form, or the form starts changed or
+   * savable.
+   */
   @Test
   fun fetchEventPrefillsFieldsAndStartsUnchanged() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -81,6 +85,7 @@ class EditEventViewModelTest {
     assertFalse(state.canSave)
   }
 
+  /** Breaks if a second fetch during a running one reads the repository again. */
   @Test
   fun fetchEventIgnoresDuplicateCallsWhileLoading() = runTest {
     val pendingEvent = CompletableDeferred<Event>()
@@ -105,6 +110,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.title, viewModel.uiState.value.name)
   }
 
+  /** Breaks if fetching again after the load erases the user's draft. */
   @Test
   fun fetchEventDoesNotResetLoadedDraft() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -117,6 +123,7 @@ class EditEventViewModelTest {
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
+  /** Breaks if a blank id reads the repository or shows no fetch error. */
   @Test
   fun fetchEventRejectsBlankIdWithoutRepositoryRead() = runTest {
     var fetchCount = 0
@@ -158,6 +165,9 @@ class EditEventViewModelTest {
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
+  /**
+   * Breaks if the empty form has dates, errors, changes or can be saved, or turns into an event.
+   */
   @Test
   fun initialStateValidationAndEventConversionAreSafe() {
     val state = EditEventUIState()
@@ -172,6 +182,10 @@ class EditEventViewModelTest {
     assertThrows(IllegalStateException::class.java) { state.toEvent() }
   }
 
+  /**
+   * Breaks if a loaded form is not valid, a changed one does not give the edited event, or one that
+   * is busy or saved can be saved.
+   */
   @Test
   fun stateValidationAndEventConversionReflectDraft() {
     val future = ZonedDateTime.now().plusDays(2)
@@ -357,6 +371,10 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
+  /**
+   * Breaks if saving does not write the edited fields, or loses the members, tasks, announcements
+   * or closed state.
+   */
   @Test
   fun saveChangesUpdatesEventAndPreservesUneditedEventData() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -381,6 +399,7 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
+  /** Breaks if a second save during a running one writes the event again. */
   @Test
   fun doubleTapWhileSavingWritesOnlyOnce() = runTest {
     val writeStarted = CompletableDeferred<Unit>()
@@ -441,6 +460,10 @@ class EditEventViewModelTest {
     assertEquals(listOf(addedTask), saved.tasks)
   }
 
+  /**
+   * Breaks if saving another field moves the end, or changes its zone, when the end is in another
+   * zone than the start.
+   */
   @Test
   fun savingAnotherFieldPreservesEndInstantAndZoneWhenZonesDiffer() = runTest {
     val differentZoneEnd =
@@ -461,6 +484,7 @@ class EditEventViewModelTest {
     assertEquals(eventWithDifferentZones.endDate.zone, saved.endDate.zone)
   }
 
+  /** Breaks if a form with an empty name can be saved. */
   @Test
   fun invalidFormCannotSave() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -474,6 +498,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent, eventsRepository.getEvent(initialEvent.eventId))
   }
 
+  /** Breaks if a failed save shows no error, loses the edits, or keeps saving. */
   @Test
   fun saveFailureShowsErrorAndKeepsEdits() = runTest {
     val failingRepository =
@@ -495,6 +520,7 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
+  /** Breaks if a cancelled save shows an error, keeps saving, or loses the edits. */
   @Test
   fun saveCancellationDoesNotBecomeSaveError() = runTest {
     val repository =
@@ -517,6 +543,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent, eventsRepository.getEvent(initialEvent.eventId))
   }
 
+  /** Breaks if a save after signing out writes the event, shows no error, or loses the edits. */
   @Test
   fun saveAfterSignOutIsRejected() = runTest {
     var editCount = 0
@@ -543,6 +570,7 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
+  /** Breaks if a save that times out but was written is reported as failed instead of saved. */
   @Test
   fun timedOutSaveReadsBackAndRecognizesPersistedEvent() = runTest {
     val repository =
@@ -571,6 +599,7 @@ class EditEventViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if a fetch during a save resets the form or the save. */
   @Test
   fun fetchEventDoesNotResetFormWhileSaveIsInProgress() = runTest {
     val writeStarted = CompletableDeferred<Unit>()
@@ -600,6 +629,10 @@ class EditEventViewModelTest {
     assertEquals("Draft name", eventsRepository.getEvent(initialEvent.eventId).title)
   }
 
+  /**
+   * Breaks if discarding changes asks no confirmation, or cancelling or confirming it does the
+   * wrong thing.
+   */
   @Test
   fun discardConfirmationCanBeCancelledOrConfirmed() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -618,6 +651,7 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.showDiscardConfirmation)
   }
 
+  /** Breaks if discarding a form without changes, or before loading, asks for a confirmation. */
   @Test
   fun discardWithoutChangesAndConfirmBeforeLoadingDiscardImmediately() {
     viewModel.requestDiscard()
@@ -630,6 +664,10 @@ class EditEventViewModelTest {
     assertFalse(freshViewModel.uiState.value.showDiscardConfirmation)
   }
 
+  /**
+   * Breaks if a failed fetch shows no error or keeps loading, or a later fetch cannot load the
+   * event.
+   */
   @Test
   fun fetchFailureSetsErrorAndClearsLoading() = runTest {
     var shouldFail = true
