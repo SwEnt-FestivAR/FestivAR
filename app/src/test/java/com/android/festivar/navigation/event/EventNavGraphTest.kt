@@ -287,7 +287,11 @@ class EventNavGraphTest {
   @Test
   fun joinEventRoute_opensJoinEventScreen() {
     val uid = "user-1"
-    val firebaseUser = mockk<FirebaseUser> { every { uid } returns uid }
+    val firebaseUser =
+        mockk<FirebaseUser> {
+          every { this@mockk.uid } returns uid
+          every { this@mockk.isAnonymous } returns false
+        }
     val dataRepository =
         DataRepositoryLocal(
             authRepository = FakeAuthRepository(currentUser = firebaseUser),
@@ -319,7 +323,11 @@ class EventNavGraphTest {
     val uid = "user-1"
     val chatId = "chat-1"
     val chat = Chat(chatId = chatId, eventId = "event-1", members = listOf(uid))
-    val firebaseUser = mockk<FirebaseUser> { every { uid } returns uid }
+    val firebaseUser =
+        mockk<FirebaseUser> {
+          every { this@mockk.uid } returns uid
+          every { this@mockk.isAnonymous } returns false
+        }
     val dataRepository =
         DataRepositoryLocal(
             authRepository = FakeAuthRepository(currentUser = firebaseUser),

@@ -551,25 +551,30 @@ class ChatViewModelTest {
 
   /** Breaks if polling updates the chat state while sending is in progress. */
   @Test
-  fun pollingIgnoredWhileSending() = runTest {
+  fun pollingIgnoredWhileSending() {
     val gate = CompletableDeferred<Unit>()
     localChatRepo.beforeAdd = { gate.await() }
-    val vm = viewModel().also { it.loadChat() }
+    try {
+      val vm = viewModel().also { it.loadChat() }
 
-    vm.sendMessage(MessageContent.Text("Sending"))
-    assertTrue(vm.uiState.value.isSending)
+      vm.sendMessage(MessageContent.Text("Sending"))
+      assertTrue(vm.uiState.value.isSending)
 
-    localChatRepo.chatState =
-        chat.copy(
-            messages =
-                chat.messages +
-                    ChatMessage("m99", "u1", sentAt.plusDays(1), MessageContent.Text("New"))
-        )
+      localChatRepo.chatState =
+          chat.copy(
+              messages =
+                  chat.messages +
+                      ChatMessage("m99", "u1", sentAt.plusDays(1), MessageContent.Text("New"))
+          )
 
-    val method = vm.javaClass.getDeclaredMethod("pollChatUpdate", Continuation::class.java)
-    method.isAccessible = true
-    // Should return early because isSending is true
-    gate.complete(Unit)
+      val method = vm.javaClass.getDeclaredMethod("pollChatUpdate", Continuation::class.java)
+      method.isAccessible = true
+      runBlocking { method.invoke(vm, null) }
+      assertEquals(chat, vm.uiState.value.chat)
+    } finally {
+      gate.complete(Unit)
+      localChatRepo.beforeAdd = {}
+    }
   }
 
   /** Breaks if loadChat starts a reload while a message send is still in progress. */
@@ -577,14 +582,18 @@ class ChatViewModelTest {
   fun loadChatIgnoredWhileSending() {
     val gate = CompletableDeferred<Unit>()
     localChatRepo.beforeAdd = { gate.await() }
-    val vm = viewModel().also { it.loadChat() }
+    try {
+      val vm = viewModel().also { it.loadChat() }
 
-    vm.sendMessage(MessageContent.Text("Waiting"))
-    assertTrue(vm.uiState.value.isSending)
-    vm.loadChat()
+      vm.sendMessage(MessageContent.Text("Waiting"))
+      assertTrue(vm.uiState.value.isSending)
+      vm.loadChat()
 
-    assertTrue(vm.uiState.value.isSending)
-    gate.complete(Unit)
+      assertTrue(vm.uiState.value.isSending)
+    } finally {
+      gate.complete(Unit)
+      localChatRepo.beforeAdd = {}
+    }
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
