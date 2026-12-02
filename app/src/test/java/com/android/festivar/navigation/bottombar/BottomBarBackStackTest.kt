@@ -10,7 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.BottomBarNavigator
 import com.android.festivar.navigation.bottomBarStateFor
-import com.android.festivar.ui.components.NavigationTab
+import com.android.festivar.ui.components.layout.NavigationTab
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule

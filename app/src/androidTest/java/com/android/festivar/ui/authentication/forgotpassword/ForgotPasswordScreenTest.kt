@@ -13,7 +13,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
-import com.android.festivar.ui.components.CREDENTIAL_MAX_LENGTH
+import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

@@ -32,7 +32,7 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.Avatar
+import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.theme.AppTheme
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage

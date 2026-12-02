@@ -3,7 +3,7 @@ package com.android.festivar.ui.announcement
 
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FieldError
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime

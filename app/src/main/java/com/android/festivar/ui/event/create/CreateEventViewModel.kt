@@ -17,9 +17,9 @@ import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
@@ -111,7 +111,8 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = venue,
+        // The typed venue has no coordinates yet: the search of the location sets them.
+        location = null,
         imageUrl = imageUrl ?: "",
     )
   }

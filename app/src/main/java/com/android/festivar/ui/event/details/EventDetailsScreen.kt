@@ -58,17 +58,19 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.joinCodeOf
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.DeleteMenuItem
-import com.android.festivar.ui.components.EditDeleteMenu
-import com.android.festivar.ui.components.FestivarConfirmDialog
-import com.android.festivar.ui.components.Hairline
-import com.android.festivar.ui.components.NoticeSnackbar
 import com.android.festivar.ui.components.PillStyle
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.layout.DeleteMenuItem
+import com.android.festivar.ui.components.layout.EditDeleteMenu
+import com.android.festivar.ui.components.layout.Hairline
+import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.theme.NumeralLarge
 import java.time.ZoneId
@@ -640,7 +642,7 @@ private fun previewEvent(): Event {
           },
       startDate = eventStartDate,
       endDate = eventEndDate,
-      location = "Parc de Vidy, Lausanne",
+      location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012)),
       description =
           "Our yearly association party by the lake. Three days of concerts, food stands and " +
               "games. Volunteers help with setup, bar shifts and cleanup.",

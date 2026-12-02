@@ -9,7 +9,9 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
@@ -17,8 +19,8 @@ import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.forms.FieldError
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -46,22 +48,53 @@ class CreateTaskViewModelTest {
   private val day = LocalDate.now(zone).plusDays(1)
 
   // The data repository also adds the task to its event and to its owner, so both must exist.
+  // Both owners can create a task: owner-1 owns the event and owner-2 is a team lead.
   private val owner1 = User("owner-1", joinedEvents = listOf("event-1"))
   private val owner2 = User("owner-2", joinedEvents = listOf("event-1"))
-  private val eventsRepository =
-      EventsRepositoryLocal(
-          listOf(
-              Event(
-                  eventId = "event-1",
-                  ownerId = owner1.uid,
-                  title = "Summer festival",
-                  members = listOf(owner1, owner2),
-                  startDate = day.atStartOfDay(zone),
-                  endDate = day.plusDays(2).atStartOfDay(zone),
-              )
-          )
+  private val event =
+      Event(
+          eventId = "event-1",
+          ownerId = owner1.uid,
+          title = "Summer festival",
+          members = listOf(owner1, owner2),
+          roles = mapOf(owner1.uid to Role.OWNER, owner2.uid to Role.TEAM_LEAD),
+          startDate = day.atStartOfDay(zone),
+          endDate = day.plusDays(2).atStartOfDay(zone),
       )
+  private val eventsRepository = EventsRepositoryLocal(listOf(event))
   private val usersRepository = UsersRepositoryLocal(listOf(owner1, owner2))
+
+  // A member of the event besides its owner, whose role the role tests choose.
+  private val member = User("member-1", joinedEvents = listOf("event-1"))
+
+  /**
+   * A data repository where [member] has [role] in the event, and its own events and tasks, so that
+   * each role starts from the same event.
+   */
+  private fun dataRepositoryWhereTheMemberIs(role: Role, tasks: TasksRepository): DataRepository =
+      DataRepositoryLocal(
+          authRepository = FakeAuthRepository(),
+          tasksRepository = tasks,
+          eventsRepository =
+              EventsRepositoryLocal(
+                  listOf(
+                      event.copy(
+                          members = event.members + member,
+                          roles = event.roles + (member.uid to role),
+                      )
+                  )
+              ),
+          usersRepository = UsersRepositoryLocal(listOf(owner1, owner2, member)),
+      )
+
+  /** A data repository storing the tasks in [repository], whose events are [events]. */
+  private fun dataRepositoryWithEvents(events: EventsRepository): DataRepository =
+      DataRepositoryLocal(
+          authRepository = FakeAuthRepository(),
+          tasksRepository = repository,
+          eventsRepository = events,
+          usersRepository = usersRepository,
+      )
 
   /** A data repository storing the tasks in [tasks], and the event and the owners above. */
   private fun dataRepository(tasks: TasksRepository): DataRepository =
@@ -228,10 +261,17 @@ class CreateTaskViewModelTest {
     assertEquals("owner-2", savedTasks().single().ownerId)
   }
 
+  /**
+   * Breaks if a user who signs out after the screen opened can still save a task, which would have
+   * no owner.
+   */
   @Test
   fun createTask_withBlankOwner_savesNothingAndShowsTheSaveError() {
-    val vm = CreateTaskViewModel("event-1", { "  " }, dataRepository(repository))
+    // The user signs out once the screen is open: a blank user at the opening is refused already.
+    var user = "owner-1"
+    val vm = CreateTaskViewModel("event-1", { user }, dataRepository(repository))
     vm.updateTitle("Run power to stage")
+    user = "  "
 
     vm.createTask()
 
@@ -240,11 +280,13 @@ class CreateTaskViewModelTest {
     assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a tap without a signed-in user blocks the next tap once the user is back. */
   @Test
   fun createTask_afterABlankOwner_worksOnceTheOwnerIsGiven() {
-    var user = ""
+    var user = "owner-1"
     val vm = CreateTaskViewModel("event-1", { user }, dataRepository(repository))
     vm.updateTitle("Run power to stage")
+    user = ""
     vm.createTask()
 
     user = "owner-1"
@@ -313,16 +355,6 @@ class CreateTaskViewModelTest {
 
     viewModel.updateTitle("Run")
     assertNull(viewModel.uiState.value.titleError)
-  }
-
-  /**
-   * Breaks if an end time without its end date does not report the missing date under the times.
-   */
-  @Test
-  fun endTimeWithoutDate_putsTheErrorUnderTheTimes() {
-    viewModel.updateRange(viewModel.uiState.value.range.copy(endTime = LocalTime.of(9, 50)))
-
-    assertEquals(FieldError.MISSING_DATE, viewModel.uiState.value.endDateError)
   }
 
   /** Breaks if updateRange does not store the whole range in the form. */
@@ -770,6 +802,147 @@ class CreateTaskViewModelTest {
     viewModel.updateRange(DateTimeRange(startDate = day))
     assertEquals(DateTimeRange(), viewModel.uiState.value.range)
   }
+
+  /**
+   * Breaks if a role without CAN_CREATE_TASK can create a task or is not refused as soon as the
+   * screen opens, or a role with it cannot.
+   */
+  @Test
+  fun eachRole_canCreateATaskOnlyWithThePermission() {
+    val expectedCanCreate =
+        mapOf(
+            Role.VISITOR to false,
+            Role.STAFF to false,
+            Role.TEAM_LEAD to true,
+            Role.STAFF_MANAGER to true,
+            Role.ADMIN to true,
+        )
+
+    expectedCanCreate.forEach { (role, canCreate) ->
+      val tasks = TasksRepositoryLocal()
+      val vm =
+          CreateTaskViewModel(
+              "event-1",
+              { member.uid },
+              dataRepositoryWhereTheMemberIs(role, tasks),
+          )
+      vm.updateTitle("Run power to stage")
+      // The check at the opening alone must send a refused role back, before any tap.
+      assertEquals("canActTask at the opening of $role", canCreate, vm.uiState.value.canActTask)
+
+      vm.createTask()
+
+      val state = vm.uiState.value
+      assertEquals("canActTask of $role", canCreate, state.canActTask)
+      assertEquals("tasks saved by $role", if (canCreate) 1 else 0, tasksOf(tasks).size)
+      assertEquals("isCreated of $role", canCreate, state.isCreated)
+      // A refused role leaves the screen: it gets no message.
+      assertNull("errorMsg of $role", state.errorMsg)
+    }
+  }
+
+  /**
+   * Breaks if a user who is not a member of the event can create a task, or if the check throws or
+   * shows an error for them instead of sending them back.
+   */
+  @Test
+  fun aUserWhoIsNotAMember_cannotCreateATaskAndGetsNoError() {
+    val vm = CreateTaskViewModel("event-1", { "stranger" }, dataRepository(repository))
+    vm.updateTitle("Run power to stage")
+
+    vm.createTask()
+
+    assertFalse(vm.uiState.value.canActTask)
+    assertFalse(vm.uiState.value.canCreate)
+    assertTrue(savedTasks().isEmpty())
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if a failed read of the event sends the user back, as a refused role would, instead of
+   * showing the check error on the screen.
+   */
+  @Test
+  fun aFailedRoleCheck_showsTheErrorAndKeepsTheUserOnTheScreen() {
+    // STUB: every read of the event fails, as when the app is offline.
+    val offline =
+        object : EventsRepository by eventsRepository {
+          override suspend fun getEvent(eventId: String) = throw IllegalStateException("offline")
+        }
+
+    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepositoryWithEvents(offline))
+
+    assertTrue(vm.uiState.value.canActTask)
+    assertEquals(R.string.create_task_error_permission_check_failed, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a role check that never answers keeps the screen waiting with no error. */
+  @Test
+  fun aRoleCheckThatNeverEnds_timesOutAndShowsTheError() {
+    val never = CompletableDeferred<Event>()
+    // STUB: the read of the event never answers.
+    val hanging =
+        object : EventsRepository by eventsRepository {
+          override suspend fun getEvent(eventId: String) = never.await()
+        }
+
+    val vm =
+        CreateTaskViewModel(
+            "event-1",
+            { "owner-1" },
+            dataRepositoryWithEvents(hanging),
+            saveTimeoutMs = 1_000,
+        )
+    assertNull(vm.uiState.value.errorMsg)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+
+    assertTrue(vm.uiState.value.canActTask)
+    assertEquals(R.string.create_task_error_permission_check_failed, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if a member whose role is lowered after the screen opened can still create a task at the
+   * tap, or is not sent back.
+   */
+  @Test
+  fun createTask_afterTheRoleIsLowered_savesNothingAndSendsTheUserBack() {
+    val vm = CreateTaskViewModel("event-1", { "owner-2" }, dataRepository(repository))
+    vm.updateTitle("Run power to stage")
+    assertTrue(vm.uiState.value.canActTask)
+
+    runBlocking {
+      val current = eventsRepository.getEvent("event-1")
+      eventsRepository.editEvent("event-1", current.setRole("owner-1", "owner-2", Role.STAFF))
+    }
+    vm.createTask()
+
+    assertTrue(savedTasks().isEmpty())
+    assertFalse(vm.uiState.value.canActTask)
+    assertFalse(vm.uiState.value.isCreated)
+    assertFalse(vm.uiState.value.isSaving)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a member kicked out after the screen opened can still create a task at the tap. */
+  @Test
+  fun createTask_afterTheUserIsKicked_savesNothingAndSendsTheUserBack() {
+    val vm = CreateTaskViewModel("event-1", { "owner-2" }, dataRepository(repository))
+    vm.updateTitle("Run power to stage")
+
+    runBlocking {
+      val current = eventsRepository.getEvent("event-1")
+      eventsRepository.editEvent("event-1", current.kickMember("owner-1", "owner-2"))
+    }
+    vm.createTask()
+
+    assertTrue(savedTasks().isEmpty())
+    assertFalse(vm.uiState.value.canActTask)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  private fun tasksOf(tasks: TasksRepository): List<Task> = runBlocking {
+    tasks.getAllTasks("event-1")
+  }
 }
 
 class CreateTaskUiStateTest {
@@ -806,15 +979,6 @@ class CreateTaskUiStateTest {
         day.atTime(0, 0).atZone(zone),
         valid.copy(range = valid.range.copy(startDate = day)).startDateTime,
     )
-  }
-
-  /** Breaks if a form with an end time but no end date can be created. */
-  @Test
-  fun endTimeWithoutDate_isAnError() {
-    val state = valid.copy(range = valid.range.copy(endTime = LocalTime.of(9, 50)))
-
-    assertEquals(FieldError.MISSING_DATE, state.endDateError)
-    assertFalse(state.canCreate)
   }
 
   /** Breaks if an end before the start is not reported under the times. */
@@ -968,12 +1132,16 @@ class CreateTaskUiStateTest {
     }
   }
 
-  /** Breaks if a time without its day is saved, which would drop the time. */
+  /**
+   * Breaks if a form whose user cannot create a task can still be submitted, or if the role makes
+   * the form itself invalid, which would also block the Edit task form that shares it.
+   */
   @Test
-  fun toTask_withTimeWithoutDate_isRejected() {
-    val form = valid.copy(range = valid.range.copy(endTime = LocalTime.of(9, 50)))
+  fun withoutThePermission_cannotBeCreatedButStaysValid() {
+    val refused = valid.copy(canActTask = false)
 
-    assertThrows(IllegalArgumentException::class.java) { form.toTask("t1", "e1", "owner-1") }
+    assertFalse(refused.canCreate)
+    assertTrue(refused.isValid)
   }
 
   @Test

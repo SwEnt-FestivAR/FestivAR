@@ -25,7 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -278,6 +278,18 @@ class DatesAndTimesTest {
         DateTimeRange(saturday, LocalTime.of(18, 0), saturday, LocalTime.of(21, 0)),
         range,
     )
+  }
+
+  /**
+   * Breaks if the End time picker opens on its 09:00 default when only a start time is set, instead
+   * of on the start time.
+   */
+  @Test
+  fun theEndTimeOpensOnTheStartTimeWhenThereIsNoEndTime() {
+    show(DateTimeRange(startDate = saturday, startTime = LocalTime.of(14, 35)))
+    composeTestRule.onNodeWithTag(tags.endTime).performClick()
+    composeTestRule.onNodeWithText("OK").performClick()
+    assertEquals(LocalTime.of(14, 35), range.endTime)
   }
 
   /** Breaks if days already past are kept selected when the screen does not allow past days. */

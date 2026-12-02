@@ -3,6 +3,7 @@ package com.android.festivar.model.event.role
 
 import com.android.festivar.model.event.role.Permission.CAN_ASSIGN_TASK
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_ANNOUNCEMENT
+import com.android.festivar.model.event.role.Permission.CAN_CREATE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_TASK
 import com.android.festivar.model.event.role.Permission.CAN_DELETE_ANNOUNCEMENT
 import com.android.festivar.model.event.role.Permission.CAN_DELETE_OWN_ANNOUNCEMENT
@@ -17,6 +18,7 @@ import com.android.festivar.model.event.role.Permission.CAN_KICK_MEMBER
 import com.android.festivar.model.event.role.Permission.CAN_MANAGE_ROLES
 import com.android.festivar.model.event.role.Permission.CAN_MARK_TAKEN_TASK_DONE
 import com.android.festivar.model.event.role.Permission.CAN_SEE_ANNOUNCEMENT
+import com.android.festivar.model.event.role.Permission.CAN_SEE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_SEE_MEMBERS
 import com.android.festivar.model.event.role.Permission.CAN_SEE_TASK
 import com.android.festivar.model.event.role.Permission.CAN_TAKE_TASK
@@ -39,15 +41,15 @@ enum class Role(val permissions: Set<Permission>) {
   // A visitor of the event. They can only see the event details (to a certain extent) and the
   // announcements.
   VISITOR(VISITOR_PERMISSIONS),
-  // A staff member of the event, the lowest grade of staff. They can see the members and the
-  // tasks, take tasks and mark the ones they took as done, but cannot create tasks.
+  // A staff member of the event, the lowest grade of staff. They can see the members, the tasks
+  // and the chats, take tasks and mark the ones they took as done, but cannot create tasks.
   STAFF(STAFF_PERMISSIONS),
   // A team leader, who coordinates the staff for specific areas or subjects within the event (the
   // team lead for the workshop at 11AM for example). They can create, edit, delete and assign
   // every task of the event, and publish announcements.
   TEAM_LEAD(TEAM_LEAD_PERMISSIONS),
   // A more general staff manager that manages the team leads and has more control on every task
-  // and announcement.
+  // and announcement. They can also create chats.
   STAFF_MANAGER(STAFF_MANAGER_PERMISSIONS),
   // An administrator of the event, who has all rights except deleting the event and owning or
   // transferring its ownership.
@@ -122,6 +124,7 @@ private val STAFF_PERMISSIONS =
             CAN_TAKE_TASK,
             CAN_MARK_TAKEN_TASK_DONE,
             CAN_SEE_MEMBERS,
+            CAN_SEE_CHAT,
         )
 
 /** The permissions for the TEAM_LEAD [Role]. */
@@ -147,6 +150,7 @@ private val STAFF_MANAGER_PERMISSIONS =
             CAN_DELETE_ANNOUNCEMENT,
             CAN_EDIT_EVENT,
             CAN_MANAGE_ROLES,
+            CAN_CREATE_CHAT,
         )
 
 /** The permissions for the ADMIN [Role]. */

@@ -40,9 +40,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
-import com.android.festivar.ui.components.FestivarDiscardDialog
-import com.android.festivar.ui.components.FestivarFieldError
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -312,7 +314,7 @@ internal fun EditEventScreenPreview() {
           description = "Annual music festival by the lake.",
           startDate = ZonedDateTime.of(2037, 10, 17, 16, 0, 0, 0, zone),
           endDate = ZonedDateTime.of(2037, 10, 18, 2, 0, 0, 0, zone),
-          location = "Parc de Vidy",
+          location = Location("Parc de Vidy", GeoPosition(46.5137, 6.6012)),
       )
 
   AppTheme {
