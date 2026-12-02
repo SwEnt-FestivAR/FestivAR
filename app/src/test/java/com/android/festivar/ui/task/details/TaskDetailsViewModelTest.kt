@@ -81,11 +81,17 @@ private class ControlledRepository(val local: TasksRepositoryLocal = TasksReposi
 
 /** An [EventsRepositoryLocal] whose reads can be made to fail, to test the permissions. */
 private class ControlledEvents(val local: EventsRepositoryLocal) : EventsRepository by local {
-  /** Thrown by [getEvent] when not null. */
+  /** Thrown by [getEvent] when not null, once [readsBeforeFailure] reads have succeeded. */
   var getFailure: Exception? = null
 
+  /**
+   * How many more reads succeed before [getFailure] is thrown, e.g. 1 to let the read at the tap of
+   * an action succeed and fail the one after its save.
+   */
+  var readsBeforeFailure = 0
+
   override suspend fun getEvent(eventId: String): Event {
-    getFailure?.let { throw it }
+    getFailure?.let { if (readsBeforeFailure-- <= 0) throw it }
     return local.getEvent(eventId)
   }
 }
@@ -441,13 +447,16 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.showMarkDoneConfirmation)
   }
 
-  // Breaks if markDone() reads the task again: it already knows the completed version.
+  /**
+   * Breaks if markDone() reads the task again after saving it: it already knows the completed
+   * version. The one read before saving is the check of the latest role.
+   */
   @Test
   fun markDone_showsTheCompletedTaskWithoutReadingItAgain() {
     val vm = viewModel(task(assignees = listOf(me)))
     val readsBefore = repository.getCalls
     vm.markDone()
-    assertEquals(readsBefore, repository.getCalls)
+    assertEquals(readsBefore + 1, repository.getCalls)
     assertEquals(stored(), vm.uiState.value.task)
   }
 
@@ -856,7 +865,9 @@ class TaskDetailsViewModelTest {
   fun eventThatCannotBeReadAfterASave_keepsThePermissionsAndShowsTheSavedTask() {
     val vm = viewModel(task(), repo = mockDataRepository)
     val before = vm.uiState.value.permissions
+    // The read at the tap succeeds, the one after the save fails.
     controlledEvents.getFailure = IOException("offline")
+    controlledEvents.readsBeforeFailure = 1
 
     vm.take()
 
@@ -869,13 +880,103 @@ class TaskDetailsViewModelTest {
   @Test
   fun eventReadCancelledAfterASave_finishesSavingWithoutAnError() {
     val vm = viewModel(task(), repo = mockDataRepository)
+    // The read at the tap succeeds, the one after the save is cancelled.
     controlledEvents.getFailure = CancellationException("cancelled")
+    controlledEvents.readsBeforeFailure = 1
 
     vm.take()
 
     assertFalse(vm.uiState.value.isUpdating)
     assertNull(vm.uiState.value.errorMsg)
     assertEquals(listOf(me.uid), stored().assignees.map { it.uid })
+  }
+
+  // A role changed while the screen is open
+
+  /** Breaks if deleteTask() deletes with the role of the last load instead of the latest one. */
+  @Test
+  fun deleteTask_afterTheRoleWasLowered_deletesNothingAndShowsTheNewPermissions() {
+    val lead = User(uid = "owner-1")
+    val vm = viewModel(task(), lead, mockDataRepository, Role.TEAM_LEAD)
+    assertTrue(vm.uiState.value.canDelete)
+    setRole(lead, Role.STAFF)
+
+    vm.deleteTask()
+
+    coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+    assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.uiState.value.canDelete)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if take() saves for a user whose latest role no longer lets them take the task. */
+  @Test
+  fun take_afterTheRoleWasLowered_savesNothingAndShowsTheNewPermissions() {
+    val vm = viewModel(task())
+    assertTrue(vm.uiState.value.canTake)
+    setRole(me, Role.VISITOR)
+
+    vm.take()
+
+    assertTrue(stored().assignees.isEmpty())
+    assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.uiState.value.permissions.takePermission)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if markDone() completes for a user whose latest role no longer lets them. */
+  @Test
+  fun markDone_afterTheRoleWasLowered_savesNothingAndShowsTheNewPermissions() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    assertTrue(vm.uiState.value.canMarkDone)
+    setRole(me, Role.VISITOR)
+
+    vm.markDone()
+
+    assertFalse(stored().completed)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.uiState.value.permissions.markDonePermission)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if giveBack() is refused or reads the role again: giving a task back loses nothing. */
+  @Test
+  fun giveBack_doesNotReadTheRoleAgain() {
+    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
+    controlledEvents.getFailure = IOException("offline")
+    controlledEvents.readsBeforeFailure = 0
+
+    vm.giveBack()
+
+    assertTrue(stored().assignees.isEmpty())
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if deleteTask() deletes, or hides the failure, when the role cannot be read again. */
+  @Test
+  fun deleteTask_whenTheEventCannotBeReadAtTheTap_deletesNothingAndShowsTheSaveError() {
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
+    controlledEvents.getFailure = IOException("offline")
+
+    vm.deleteTask()
+
+    coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if take() saves, or hides the failure, when the role cannot be read again. */
+  @Test
+  fun take_whenTheEventCannotBeReadAtTheTap_savesNothingAndShowsTheSaveError() {
+    val vm = viewModel(task(), repo = mockDataRepository)
+    controlledEvents.getFailure = IOException("offline")
+
+    vm.take()
+
+    assertTrue(stored().assignees.isEmpty())
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
   }
 
   /** Breaks if a cancelled load shows the load error, or the task cannot be loaded after it. */
