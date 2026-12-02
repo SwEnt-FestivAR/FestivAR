@@ -12,6 +12,8 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TaskSpot
@@ -127,7 +129,7 @@ class EditTaskViewModelTest {
           startTime = ZonedDateTime.of(day, LocalTime.of(9, 0), zone),
           endTime = ZonedDateTime.of(day, LocalTime.of(10, 30), zone),
           estimatedTime = Duration.ofMinutes(45),
-          location = "Stage",
+          location = Location("Stage", GeoPosition(46.5191, 6.5668)),
           priority = Priority.HIGH,
           maxAssign = 3,
           assignees = listOf(User(uid = "me"), User(uid = "other")),
@@ -706,7 +708,7 @@ class EditTaskViewModelTest {
 
     val saved = stored()
     assertEquals("Run power to the main stage", saved.title)
-    assertEquals("Main stage", saved.location)
+    assertNull(saved.location)
     assertEquals(Priority.URGENT, saved.priority)
     assertEquals(Duration.ofMinutes(90), saved.estimatedTime)
     assertEquals(ZonedDateTime.of(day, LocalTime.of(11, 0), zone), saved.endTime)
@@ -721,6 +723,25 @@ class EditTaskViewModelTest {
     assertFalse(state.isSaving)
     assertEquals(saved, state.task)
     assertFalse(state.needsDiscardConfirmation)
+  }
+
+  /** Breaks if saving a task whose place was not edited drops the coordinates of its location. */
+  @Test
+  fun savingWithoutEditingThePlaceKeepsItsLocation() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+
+    viewModel.save()
+
+    assertEquals(seeded.location, stored().location)
+  }
+
+  /** Breaks if the form of a task with a location does not show the name of that location. */
+  @Test
+  fun theFormShowsTheNameOfTheLocation() {
+    viewModel.load()
+
+    assertEquals("Stage", viewModel.uiState.value.form.location)
   }
 
   // Breaks if save() does not set isSaving before the write, so a second tap writes twice.

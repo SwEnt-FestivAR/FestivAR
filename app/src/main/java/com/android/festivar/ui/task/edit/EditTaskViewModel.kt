@@ -87,6 +87,10 @@ data class EditTaskUiState(
             // since the load can be lost: https://github.com/SwEnt-FestivAR/FestivAR/issues/186
             assignees = original.assignees,
             takenAt = original.takenAt,
+            // Only an untouched place keeps its coordinates; a typed one has none.
+            // The search of the place (#709) replaces this.
+            location =
+                original.location.takeIf { form.location.trim() == it?.name?.trim().orEmpty() },
             spot = original.spot,
             completed = original.completed,
             voiceNote = original.voiceNote,
@@ -105,7 +109,7 @@ private fun Task.toForm(zone: ZoneId): CreateTaskUiState {
   return CreateTaskUiState(
       title = title,
       description = description,
-      location = location,
+      location = location?.name.orEmpty(),
       range =
           DateTimeRange(
               start?.toLocalDate(),

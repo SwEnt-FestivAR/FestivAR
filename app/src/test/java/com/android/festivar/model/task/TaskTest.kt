@@ -2,6 +2,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.user.User
 import com.android.festivar.model.voicenote.VoiceNote
 import java.time.Duration
@@ -56,7 +58,7 @@ class TaskTest {
     assertNull(task.startTime)
     assertNull(task.endTime)
     assertNull(task.estimatedTime)
-    assertEquals("", task.location)
+    assertNull(task.location)
     assertEquals(Priority.NONE, task.priority)
     assertEquals(1, task.maxAssign)
     assertTrue(task.assignees.isEmpty())
@@ -77,7 +79,7 @@ class TaskTest {
               startTime = start,
               endTime = start.plusHours(2),
               estimatedTime = Duration.ofHours(1),
-              location = "EPFL",
+              location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
               priority = priority,
               maxAssign = 3,
               assignees = users(3),
@@ -509,7 +511,7 @@ class TaskTest {
           startTime = start,
           endTime = start.plusHours(2),
           estimatedTime = Duration.ofHours(1),
-          location = "EPFL",
+          location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.HIGH,
           maxAssign = maxAssign,
           assignees = assignees,

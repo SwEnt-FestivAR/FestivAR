@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task
 
 import com.android.festivar.model.task.Task
@@ -12,5 +13,5 @@ fun Task.matchesQuery(query: String): Boolean {
   val trimmed = query.trim()
   return trimmed.isEmpty() ||
       title.contains(trimmed, ignoreCase = true) ||
-      location.contains(trimmed, ignoreCase = true)
+      location?.name.orEmpty().contains(trimmed, ignoreCase = true)
 }

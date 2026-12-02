@@ -1,9 +1,12 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.mytasks
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.ui.theme.AppTheme
@@ -48,7 +51,7 @@ private val previewSections =
                         taskId = "t1",
                         eventId = FESTIVAL_ID,
                         title = "Check the tickets",
-                        location = "North gate",
+                        location = Location("North gate", GeoPosition(46.5191, 6.5668)),
                         priority = Priority.URGENT,
                         startTime = previewAt(previewToday, 10, 0),
                         completed = true,
@@ -60,7 +63,7 @@ private val previewSections =
                         taskId = "t2",
                         eventId = FESTIVAL_ID,
                         title = "Set up the bar",
-                        location = "Main stage",
+                        location = Location("Main stage", GeoPosition(46.5195, 6.5672)),
                         priority = Priority.HIGH,
                         startTime = previewAt(previewToday, 14, 0),
                         ownerId = PREVIEW_OWNER,
@@ -77,7 +80,7 @@ private val previewSections =
                         taskId = "t3",
                         eventId = JAZZ_ID,
                         title = "Welcome the musicians",
-                        location = "Backstage",
+                        location = Location("Backstage", GeoPosition(46.5189, 6.5660)),
                         priority = Priority.MEDIUM,
                         startTime = previewAt(previewToday.plusDays(1), 18, 30),
                         ownerId = PREVIEW_OWNER,
