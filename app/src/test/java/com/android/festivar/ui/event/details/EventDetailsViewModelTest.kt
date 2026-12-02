@@ -179,20 +179,23 @@ class EventDetailsViewModelTest {
     assertTrue(viewModel.uiState.value.permissions.canEditEvent)
   }
 
-  /** Breaks if a user who is not a member of the event can edit it and gets the menu. */
+  /**
+   * Breaks if a user who is not a member of the event gets the event, permissions or a loading
+   * error on the first load instead of only [EventDetailsUIState.isKicked].
+   */
   @Test
-  fun anotherUserCannotEditIt() = runTest {
+  fun aUserWhoIsNotAMemberOnlyGetsIsKickedOnTheFirstLoad() = runTest {
     val event = testEvent("event-1")
     val viewModel =
         EventDetailsViewModel(
             dataRepositoryWith(EventsRepositoryLocal(listOf(event))),
             event.eventId,
-            "volunteer",
+            "stranger",
         )
     viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertFalse(viewModel.uiState.value.permissions.canEditEvent)
+    assertEquals(EventDetailsUIState(isKicked = true), viewModel.uiState.value)
   }
 
   /** Breaks if a failed reload keeps the owner's rights over an event that is not shown. */

@@ -20,7 +20,9 @@ class AppScreensTest {
     )
   }
 
-  // Breaks if the chats overview route drops the event id or names another screen than the graph.
+  /**
+   * Breaks if the chats overview route drops the event id or names another screen than the graph.
+   */
   @Test
   fun chatsOverviewCarriesTheEventId() {
     assertEquals("ChatsOverview/e1", AppScreens.chatsOverview("e1"))
