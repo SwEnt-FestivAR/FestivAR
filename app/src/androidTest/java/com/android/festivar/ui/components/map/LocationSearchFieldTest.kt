@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -287,9 +289,44 @@ class LocationSearchFieldTest {
     composeTestRule.onNodeWithTag(tags.attribution).performScrollTo().assertIsDisplayed()
   }
 
+  /** Breaks if the form is not told when the field loses the focus, or is told too early. */
+  @Test
+  fun losingTheFocus_isReportedOnce() {
+    var lost = 0
+    composeTestRule.setContent {
+      AppTheme {
+        Column {
+          LocationSearchField(
+              query = QUERY,
+              state = LocationSearchState.Idle,
+              onQueryChange = {},
+              onSelect = {},
+              label = LABEL,
+              modifier = Modifier.testTag(FIELD_TAG),
+              onFocusLost = { lost++ },
+          )
+          FestivarTextField(
+              value = "",
+              onValueChange = {},
+              label = OTHER_LABEL,
+              modifier = Modifier.testTag(OTHER_FIELD_TAG),
+          )
+        }
+      }
+    }
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick()
+    assertEquals(0, lost)
+
+    composeTestRule.onNodeWithTag(OTHER_FIELD_TAG).performClick()
+
+    assertEquals(1, lost)
+  }
+
   private companion object {
     const val FIELD_TAG = "locationField"
     const val LABEL = "Location"
+    const val OTHER_FIELD_TAG = "otherField"
+    const val OTHER_LABEL = "Other"
     const val QUERY = "vidy"
 
     /** Enough long places for the menu to be taller than the screen. */
