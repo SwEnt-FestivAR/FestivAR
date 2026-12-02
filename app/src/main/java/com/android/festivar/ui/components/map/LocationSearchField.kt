@@ -22,7 +22,8 @@ import com.android.festivar.ui.components.forms.FestivarTextField
  *
  * It only shows [state]: the ViewModel owns a [LocationSearch], and passes its `query`, `state`,
  * `onQueryChange` and `select` here. The menu is open while the field has the focus and there is
- * something to show, and it places itself above the field when there is no room under it.
+ * something to show, and it places itself above the field when there is no room under it. While a
+ * new search runs, the list of the last one stays, so that it does not blink on every key.
  *
  * @param query The text of the field.
  * @param state What the menu shows.
@@ -46,7 +47,8 @@ fun LocationSearchField(
     tags: LocationSearchTags = LocationSearchTags(),
 ) {
   var focused by remember { mutableStateOf(false) }
-  val expanded = focused && state.hasSuggestions()
+  val shown = rememberShown(state)
+  val expanded = focused && shown.hasSuggestions()
 
   // The menu follows the focus and the state only: a tap on the field does not toggle it.
   ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = {}) {
@@ -67,7 +69,26 @@ fun LocationSearchField(
         shape = locationMenuShape,
         containerColor = locationMenuColor,
     ) {
-      LocationSuggestions(state, onSelect, tags)
+      LocationSuggestions(shown, onSelect, tags)
     }
   }
+}
+
+/** The state last shown, kept by [rememberShown]. */
+private class LastShown(var state: LocationSearchState)
+
+/**
+ * What the menu shows for [state]: [state] itself, except while a search runs, which keeps what the
+ * menu showed before. The list of the places found and the messages stay until the new answer
+ * replaces them, and an empty field (`Idle`) closes the menu at once.
+ *
+ * What is kept is the latest answer, so a composition that is discarded and run again writes the
+ * same value. A rotation forgets it: a search running at that moment shows no menu until it
+ * answers, which is accepted, as the new list comes a moment later.
+ */
+@Composable
+private fun rememberShown(state: LocationSearchState): LocationSearchState {
+  val last = remember { LastShown(state) }
+  if (state != LocationSearchState.Searching) last.state = state
+  return last.state
 }

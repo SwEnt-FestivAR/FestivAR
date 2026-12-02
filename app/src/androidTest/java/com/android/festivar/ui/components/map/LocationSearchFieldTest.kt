@@ -3,6 +3,7 @@ package com.android.festivar.ui.components.map
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -140,6 +141,48 @@ class LocationSearchFieldTest {
   @Test
   fun idle_showsNoList() {
     showField(LocationSearchState.Idle, query = "")
+
+    composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
+  }
+
+  /** Shows [shown], then a running search, and checks that [keptTag] is still on the screen. */
+  private fun assertKeptWhileSearching(shown: LocationSearchState, keptTag: String) {
+    var state: LocationSearchState by mutableStateOf(shown)
+    setField({ state })
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick()
+    composeTestRule.onNodeWithTag(keptTag).assertIsDisplayed()
+
+    composeTestRule.runOnIdle { state = LocationSearchState.Searching }
+
+    composeTestRule.onNodeWithTag(keptTag).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the places blink away while a new search runs instead of staying until it answers.
+   */
+  @Test
+  fun searching_afterResults_keepsThePlaces() =
+      assertKeptWhileSearching(LocationSearchState.Results(listOf(parc)), tags.list)
+
+  /** Breaks if the "No place found" message blinks away while a new search runs. */
+  @Test
+  fun searching_afterNoResult_keepsTheMessage() =
+      assertKeptWhileSearching(LocationSearchState.NoResult, tags.noResult)
+
+  /** Breaks if the "Search is not available" message blinks away while a new search runs. */
+  @Test
+  fun searching_afterError_keepsTheMessage() =
+      assertKeptWhileSearching(LocationSearchState.Error, tags.error)
+
+  /** Breaks if the list of the last search stays after the text is cleared. */
+  @Test
+  fun idle_afterResultsAndSearching_closesTheList() {
+    var state: LocationSearchState by mutableStateOf(LocationSearchState.Results(listOf(parc)))
+    setField({ state })
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick()
+    composeTestRule.runOnIdle { state = LocationSearchState.Searching }
+
+    composeTestRule.runOnIdle { state = LocationSearchState.Idle }
 
     composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
   }
