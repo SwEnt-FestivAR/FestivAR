@@ -145,8 +145,13 @@ class LocationSearch(
     _state.value = LocationSearchState.Idle
   }
 
-  private companion object {
-    const val TAG = "LocationSearch"
+  companion object {
+    private const val TAG = "LocationSearch"
+
+    /**
+     * How long the user must stop typing before a search starts, in milliseconds. The forms use it
+     * as the default of their own debounce parameter.
+     */
     const val DEBOUNCE_MILLIS = 400L
   }
 }
