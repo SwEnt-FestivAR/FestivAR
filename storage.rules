@@ -15,15 +15,16 @@ service firebase.storage {
       }
 
       // Mirrors Event.canEditTask: the role of the user in the event of the task must hold
-      // CAN_EDIT_TASK, or CAN_EDIT_OWN_TASK when they own the task. These lists copy the roles
-      // holding each permission in Role.kt and must change with it.
+      // CAN_EDIT_TASK, or CAN_EDIT_OWN_TASK when they own the task. In Role.kt both permissions
+      // are held by the same roles, so owning the task changes nothing and only CAN_EDIT_TASK is
+      // checked. This list copies the roles holding CAN_EDIT_TASK in Role.kt and must change with
+      // it, and the owner of the task must be checked again if CAN_EDIT_OWN_TASK is ever given to
+      // a role without CAN_EDIT_TASK.
       function canEditTask() {
         let taskData = task().data;
         let role = firestore.get(/databases/(default)/documents/events/$(taskData.eventId))
             .data.roles.get(request.auth.uid, '');
-        return role in ['TEAM_LEAD', 'STAFF_MANAGER', 'ADMIN', 'OWNER']
-            || (taskData.ownerId == request.auth.uid
-                && role in ['TEAM_LEAD', 'STAFF_MANAGER', 'ADMIN', 'OWNER']);
+        return role in ['TEAM_LEAD', 'STAFF_MANAGER', 'ADMIN', 'OWNER'];
       }
       // A task that does not exist cannot be read by task(), so it is refused too.
       function mayManageVoiceNote() {

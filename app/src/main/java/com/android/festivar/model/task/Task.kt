@@ -31,9 +31,9 @@ import java.time.ZonedDateTime
  * - [estimatedTime] is not negative;
  * - [ownerId] is not blank.
  *
- * A [Task] holds at most one [VoiceNote]. Only its owner ([ownerId]) may attach or remove it:
- * [attachVoiceNote] and [removeVoiceNote] refuse any other user. `TaskRepositoryFirebase` saves and
- * reads [voiceNote].
+ * A [Task] holds at most one [VoiceNote]. Who may attach or remove it is decided by the role of the
+ * user in the event, as for editing the [Task]: [attachVoiceNote] and [removeVoiceNote] do not
+ * check it, the caller must. `TaskRepositoryFirebase` saves and reads [voiceNote].
  *
  * @property taskId Unique identifier of the [Task].
  * @property eventId Identifier of the [Event] the [Task] belongs to.
