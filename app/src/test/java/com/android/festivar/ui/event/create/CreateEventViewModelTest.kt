@@ -229,7 +229,7 @@ class CreateEventViewModelTest {
     assertEquals(listOf(creator), event.members)
     assertEquals(viewModel.uiState.value.startDateTime, event.startDate)
     assertEquals(viewModel.uiState.value.endDateTime, event.endDate)
-    // The typed venue has no coordinates, so it is not a location (the search will set one).
+    // A venue typed but not chosen from the list has no position, so the event gets no location.
     assertEquals("Main square", viewModel.uiState.value.venue)
     assertNull(event.location)
   }
