@@ -16,10 +16,15 @@ import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.images.StoredImage
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.FormLocationSearch
+import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
@@ -101,7 +106,11 @@ data class CreateEventUIState(
   val canCreate: Boolean
     get() = isValid && !isSaving && createdEventId == null
 
-  fun toEvent(eventId: String, owner: User): Event {
+  /**
+   * The event this form creates, owned by [owner]. [location] is the place the user chose for the
+   * venue, `null` when the venue is empty or a text without a position.
+   */
+  fun toEvent(eventId: String, owner: User, location: Location? = null): Event {
     require(isValid) { "The form is not valid." }
     return Event(
         eventId = eventId,
@@ -111,8 +120,7 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        // The typed venue has no coordinates yet: the search of the location sets them.
-        location = null,
+        location = location,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -131,6 +139,7 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  * @property userId the uid of the signed-in user, blank when nobody is.
  * @property isAnonymous Tells whether the signed-in user has an anonymous account, which cannot
  *   create an [Event]. Read when the ViewModel is created and again before saving.
+ * @param locationRepository Where the places suggested for the venue are searched.
  */
 class CreateEventViewModel(
     private val dataRepository: DataRepository,
@@ -138,8 +147,15 @@ class CreateEventViewModel(
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
     private val ioDispatcher: CoroutineDispatcher = IO,
     private val isAnonymous: () -> Boolean = { false },
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
 ) : EventFormViewModel<CreateEventUIState>(CreateEventUIState(canCreateEvent = !isAnonymous())) {
   val uiState: StateFlow<CreateEventUIState> = formState
+
+  private val venueSearch = FormLocationSearch(viewModelScope, locationRepository, ::updateVenue)
+
+  /** The places suggested for the text of the venue. */
+  val venueSuggestions: StateFlow<LocationSearchState> = venueSearch.state
+
   private var pendingEventId: String? = null
 
   private val imageStorage = dataRepository.imageStorage
@@ -162,6 +178,15 @@ class CreateEventViewModel(
 
   override fun updateNotesState(state: CreateEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
+
+  /** Sets the venue to [text] and searches the places that match it. */
+  fun changeVenue(text: String) = venueSearch.onQueryChange(text)
+
+  /** Sets the venue to the name of [location], which the event gets with its position. */
+  fun selectVenue(location: Location) = venueSearch.select(location)
+
+  /** Called when the venue loses the focus: a text that names no chosen place is blanked. */
+  fun onVenueFocusLost() = venueSearch.onFocusLost()
 
   /** Handles system or top-bar back requests, asking before losing entered details. */
   fun requestDiscard() {
@@ -251,7 +276,7 @@ class CreateEventViewModel(
     check(!isAnonymous()) { "An anonymous account user can't create an event." }
     val creator = dataRepository.usersRepository.getUser(userId)
 
-    val newEvent = form.toEvent(eventId, creator)
+    val newEvent = form.toEvent(eventId, creator, venueSearch.locationFor(form.venue))
     dataRepository.createEvent(newEvent)
   }
 
