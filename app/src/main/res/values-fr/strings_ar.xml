@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="ar_back">Retour</string>
+    <string name="ar_checking">Vérification de la RA sur ce téléphone</string>
+    <string name="ar_camera_title">Caméra nécessaire pour la RA</string>
+    <string name="ar_camera_body">La RA utilise la caméra pour repérer le sol autour de vous. FestivAR n\'enregistre pas et ne conserve pas ce que voit la caméra.</string>
+    <string name="ar_camera_settings_body">L\'accès à la caméra est désactivé pour FestivAR. Activez-le dans les paramètres de l\'application.</string>
+    <string name="ar_allow_camera">Autoriser la caméra</string>
+    <string name="ar_open_settings">Ouvrir les paramètres</string>
+    <string name="ar_not_now">Pas maintenant</string>
+    <string name="ar_install_title">Les services Google Play pour la RA sont nécessaires</string>
+    <string name="ar_install_body">La RA a besoin des services Google Play pour la RA, qui sont absents ou trop anciens sur ce téléphone.</string>
+    <string name="ar_install_action">Installer ou mettre à jour</string>
+    <string name="ar_unavailable_title">La RA n\'est pas disponible sur ce téléphone</string>
+    <string name="ar_unavailable_body">Ce téléphone ne peut pas utiliser les services Google Play pour la RA.</string>
+    <string name="ar_open_map">Ouvrir la carte</string>
+    <string name="ar_unknown_title">Impossible de vérifier la RA</string>
+    <string name="ar_unknown_body">La vérification n\'a pas pu aboutir, peut-être parce que le téléphone est hors ligne.</string>
+    <string name="ar_try_again">Réessayer</string>
+</resources>

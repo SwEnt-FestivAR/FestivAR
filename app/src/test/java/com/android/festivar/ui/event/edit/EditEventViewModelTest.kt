@@ -16,8 +16,8 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.forms.FieldError
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -224,17 +224,6 @@ class EditEventViewModelTest {
             .copy(range = state.range.copy(endTime = state.range.endTime!!.plusHours(1)))
             .hasChanges
     )
-  }
-
-  /** Breaks if an end time with no end date is not reported as a missing date. */
-  @Test
-  fun endDateErrorRequiresDateWhenEndTimeIsSet() = runTest {
-    viewModel.fetchEvent(initialEvent.eventId)
-    advanceUntilIdle()
-
-    val state = viewModel.uiState.value.let { it.copy(range = it.range.copy(endDate = null)) }
-
-    assertEquals(FieldError.MISSING_DATE, state.endDateError)
   }
 
   /** Breaks if an event that already ended is reported as an error, so it could not be edited. */

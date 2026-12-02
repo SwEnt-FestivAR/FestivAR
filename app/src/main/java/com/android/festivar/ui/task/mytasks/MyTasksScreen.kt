@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.mytasks
 
 import android.text.format.DateFormat
@@ -67,13 +68,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
-import com.android.festivar.ui.components.FilterChip
-import com.android.festivar.ui.components.Hairline
-import com.android.festivar.ui.components.NoticeSnackbar
-import com.android.festivar.ui.components.PinKind
-import com.android.festivar.ui.components.SectionLabel
-import com.android.festivar.ui.components.TaskRow
 import com.android.festivar.ui.components.datetime.formatDate
+import com.android.festivar.ui.components.layout.Hairline
+import com.android.festivar.ui.components.layout.SectionLabel
+import com.android.festivar.ui.components.states.FilterChip
+import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.tasks.PinKind
+import com.android.festivar.ui.components.tasks.TaskRow
 import com.android.festivar.ui.task.priorityLabelRes
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -644,8 +645,7 @@ private fun dayLabel(day: LocalDate?, today: LocalDate): String {
 private fun MyTaskRowUi.subtitle(): String {
   val priority =
       task.priority.takeIf { it != Priority.NONE }?.let { stringResource(priorityLabelRes(it)) }
-  return listOfNotNull(priority, task.location.takeIf { it.isNotBlank() }, eventTitle)
-      .joinToString(" · ")
+  return listOfNotNull(priority, task.location?.name, eventTitle).joinToString(" · ")
 }
 
 /** "Done" for a finished task, "in 28 min" for one starting within the hour, else nothing. */

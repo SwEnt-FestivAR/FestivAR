@@ -29,6 +29,8 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.user.User
 import com.android.festivar.ui.announcement.edit.EditAnnouncementScreenTestTags as Tags
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -43,13 +45,14 @@ import org.junit.Test
 
 private const val EVENT_ID = "event-1"
 private const val OWNER_ID = "owner-1"
+private const val MANAGER_ID = "manager-1"
 private const val UI_WAIT_TIMEOUT = 5_000L
 
 /**
  * The Edit announcement screen on its ViewModel and an in-memory repository: what it shows while
- * loading, loaded, failed and for a user who is not the organizer, what a save stores, and that it
- * passes its state, texts and actions to the shared form. The rules themselves are unit tested in
- * `EditAnnouncementViewModelTest`, and the shared form in `AnnouncementFormUiTest`.
+ * loading, loaded and failed, that it leaves for a user who cannot edit, what a save stores, and
+ * that it passes its state, texts and actions to the shared form. The rules themselves are unit
+ * tested in `EditAnnouncementViewModelTest`, and the shared form in `AnnouncementFormUiTest`.
  */
 class EditAnnouncementScreenTest {
   // The same rule as CreateAnnouncementScreenTest, not the v2 one: the screen collects the state at
@@ -72,21 +75,22 @@ class EditAnnouncementScreenTest {
           pinned = true,
       )
 
+  // A staff manager may edit any announcement, so a test can demote them while the screen is open.
+  private val event =
+      Event(
+          eventId = EVENT_ID,
+          ownerId = OWNER_ID,
+          title = "Balelec",
+          members = listOf(User(OWNER_ID), User(MANAGER_ID)),
+          roles = mapOf(OWNER_ID to Role.OWNER, MANAGER_ID to Role.STAFF_MANAGER),
+          startDate = ZonedDateTime.of(2026, 11, 6, 16, 0, 0, 0, zone),
+          endDate = ZonedDateTime.of(2026, 11, 7, 4, 0, 0, 0, zone),
+          announcements = listOf(announcement),
+      )
+
   // FAKE: a real repository that keeps the event in memory. The tests read the stored announcement
   // back from it; nothing checks that a configured mock was called.
-  private val local =
-      EventsRepositoryLocal(
-          listOf(
-              Event(
-                  eventId = EVENT_ID,
-                  ownerId = OWNER_ID,
-                  title = "Balelec",
-                  startDate = ZonedDateTime.of(2026, 11, 6, 16, 0, 0, 0, zone),
-                  endDate = ZonedDateTime.of(2026, 11, 7, 4, 0, 0, 0, zone),
-                  announcements = listOf(announcement),
-              )
-          )
-      )
+  private val local = EventsRepositoryLocal(listOf(event))
 
   /** Runs before each read of the event, so a test can make a load fail or wait. */
   private var beforeRead: suspend () -> Unit = {}
@@ -129,8 +133,8 @@ class EditAnnouncementScreenTest {
     }
   }
 
-  private fun showLoadedScreen() {
-    showScreen()
+  private fun showLoadedScreen(userId: String = OWNER_ID) {
+    showScreen(userId)
     waitFor(Tags.TITLE_FIELD)
   }
 
@@ -240,23 +244,40 @@ class EditAnnouncementScreenTest {
   }
 
   /**
-   * Breaks if a user who does not own the event gets the form or no notice saying why not, or if
-   * that user cannot leave the screen.
+   * Breaks if a user who cannot edit the announcement is not sent back once loaded, is sent back
+   * more than once, or gets the form meanwhile.
    */
   @Test
-  fun aUserWhoIsNotTheOrganizerSeesWhyInsteadOfTheForm() {
+  fun aUserWhoCannotEditLeavesWithoutTheForm() {
     showScreen(userId = "volunteer-1")
-    waitFor(Tags.NOT_ORGANIZER)
+    composeTestRule.waitUntil(UI_WAIT_TIMEOUT) { backCount > 0 }
+    composeTestRule.waitForIdle()
 
-    composeTestRule
-        .onNodeWithTag(Tags.NOT_ORGANIZER)
-        .assertIsDisplayed()
-        .assertTextEquals(string(R.string.edit_announcement_not_organizer))
+    assertEquals(1, backCount)
+    assertEquals(0, savedCount)
     composeTestRule.onNodeWithTag(Tags.TITLE_FIELD).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.SAVE_BUTTON).assertDoesNotExist()
+  }
 
-    composeTestRule.onNodeWithTag(Tags.BACK_BUTTON).performClick()
+  /**
+   * Breaks if the screen does not leave when a save finds the user can no longer edit, or if that
+   * refused save stores the edit, reports it as saved or asks to discard it.
+   */
+  @Test
+  fun aUserDemotedBeforeTheSaveLeavesWithoutSaving() {
+    showLoadedScreen(userId = MANAGER_ID)
+    editTitle("Gates open at 17:00")
+    runBlocking {
+      local.editEvent(EVENT_ID, event.copy(roles = event.roles + (MANAGER_ID to Role.STAFF)))
+    }
+
+    saveButton().performClick()
+    composeTestRule.waitUntil(UI_WAIT_TIMEOUT) { backCount > 0 }
+    composeTestRule.waitForIdle()
+
     assertEquals(1, backCount)
+    assertEquals(0, savedCount)
+    assertEquals(announcement, stored())
     composeTestRule.onNodeWithTag(Tags.DISCARD_DIALOG).assertDoesNotExist()
   }
 

@@ -6,7 +6,11 @@ package com.android.festivar.ui.task.overview
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -46,6 +50,9 @@ class TaskOverviewViewModelTest {
   private val me = User("me")
   private val ana = User("ana")
 
+  /** The roles of the event of [dataOf]: [me] and [ana] are staff, who see the tasks. */
+  private val staffRoles = mapOf(OWNER to Role.OWNER, me.uid to Role.STAFF, ana.uid to Role.STAFF)
+
   private val power =
       Task(
           ownerId = "owner-1",
@@ -54,7 +61,7 @@ class TaskOverviewViewModelTest {
           title = "Run power to stage",
           startTime = at(10, 30),
           estimatedTime = Duration.ofMinutes(20),
-          location = "Stage, north corner",
+          location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
           maxAssign = 2,
           assignees = listOf(me),
       )
@@ -76,7 +83,7 @@ class TaskOverviewViewModelTest {
           "Hang bunting",
           startTime = at(11, 30),
           estimatedTime = Duration.ofMinutes(90),
-          location = "Marquee A",
+          location = Location("Marquee A", GeoPosition(46.5191, 6.5668)),
           ownerId = "owner-1",
       )
   private val sound =
@@ -124,15 +131,24 @@ class TaskOverviewViewModelTest {
    * A ViewModel on [EVENT] with the settable clock, signed in as [me] unless told otherwise, with
    * one [TaskOverviewViewModel.refresh] called the way the screen's first resume does.
    */
-  private fun overview(userId: String = me.uid, repo: TasksRepository = repository) =
-      TaskOverviewViewModel(EVENT, userId, dataOf(repo), clock).also { it.refresh() }
+  private fun overview(
+      userId: String = me.uid,
+      repo: TasksRepository = repository,
+      roles: Map<String, Role> = staffRoles,
+  ) = TaskOverviewViewModel(EVENT, userId, dataOf(repo, roles), clock).also { it.refresh() }
 
-  /** Gives the app's local repositories a consistent task, event and user fixture. */
-  private fun dataOf(tasks: TasksRepository): DataRepositoryLocal {
+  /**
+   * Gives the app's local repositories a consistent task, event and user fixture, where each member
+   * of the event has their role in [roles].
+   */
+  private fun dataOf(
+      tasks: TasksRepository,
+      roles: Map<String, Role> = staffRoles,
+  ): DataRepositoryLocal {
     val eventTasks = listOf(power, tables, bar, bunting, sound, gate, litter)
     val owner =
         User(
-            uid = "owner-1",
+            uid = OWNER,
             joinedEvents = listOf(EVENT),
             tasksAssigned = eventTasks.map { it.taskId },
         )
@@ -149,6 +165,7 @@ class TaskOverviewViewModelTest {
                         ownerId = owner.uid,
                         title = "Festival",
                         members = listOf(owner, signedInUser, otherUser),
+                        roles = roles,
                         startDate = at(0, 0),
                         endDate = at(23, 59),
                         tasks = eventTasks,
@@ -751,6 +768,171 @@ class TaskOverviewViewModelTest {
     assertEquals(listOf("power"), state.visibleIds())
   }
 
+  /** Breaks if, before any load, the user may not see the tasks or already has Add task. */
+  @Test
+  fun initialPermissionsLetTheUserStayButHideTheAddButton() {
+    val state = TaskOverviewViewModel(EVENT, me.uid, dataOf(repository), clock).uiState.value
+
+    assertTrue(state.permissions.canSeeTasks)
+    assertFalse(state.permissions.canCreateTask)
+  }
+
+  /**
+   * Breaks if a role sees the tasks without CAN_SEE_TASK, or gets the Add task button without
+   * CAN_CREATE_TASK.
+   */
+  @Test
+  fun eachRoleGetsThePermissionsOfItsRole() {
+    val expected =
+        mapOf(
+            Role.VISITOR to TaskOverviewPermissions(canSeeTasks = false, canCreateTask = false),
+            Role.STAFF to TaskOverviewPermissions(canSeeTasks = true, canCreateTask = false),
+            Role.TEAM_LEAD to TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
+            Role.STAFF_MANAGER to TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
+            Role.ADMIN to TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
+            Role.OWNER to TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
+        )
+
+    expected.forEach { (role, permissions) ->
+      val viewModel =
+          if (role == Role.OWNER) overview(userId = OWNER)
+          else overview(roles = staffRoles + (me.uid to role))
+
+      val state = viewModel.uiState.value
+      assertEquals("$role", permissions, state.permissions)
+      assertEquals("$role", if (permissions.canSeeTasks) 7 else 0, state.counts[OverviewFilter.ALL])
+    }
+  }
+
+  /** Breaks if a visitor gets the tasks or a load error, or if their tasks are still fetched. */
+  @Test
+  fun aVisitorGetsNoTaskAndNoErrorAndTheTasksAreNotFetched() {
+    val counting = CountingRepository(repository)
+    val visitorRoles = staffRoles + (me.uid to Role.VISITOR)
+    val viewModel = TaskOverviewViewModel(EVENT, me.uid, dataOf(counting, visitorRoles), clock)
+
+    viewModel.refresh()
+
+    val state = viewModel.uiState.value
+    assertEquals(0, counting.loads)
+    assertFalse(state.permissions.canSeeTasks)
+    assertTrue(state.sections.isEmpty())
+    assertEquals(
+        mapOf(
+            OverviewFilter.OPEN to 0,
+            OverviewFilter.MINE to 0,
+            OverviewFilter.DONE to 0,
+            OverviewFilter.ALL to 0,
+        ),
+        state.counts,
+    )
+    assertNull(state.errorMsg)
+    assertFalse(state.isLoading)
+  }
+
+  /** Breaks if a non-member keeps a permission or the tasks, or gets a load error. */
+  @Test
+  fun aUserWhoIsNotAMemberHasNoPermissionNoTaskAndNoError() {
+    val state = overview(userId = "stranger").uiState.value
+
+    assertEquals(
+        TaskOverviewPermissions(canSeeTasks = false, canCreateTask = false),
+        state.permissions,
+    )
+    assertTrue(state.sections.isEmpty())
+    assertNull(state.errorMsg)
+    assertFalse(state.isLoading)
+  }
+
+  /**
+   * Breaks if a failed load applies the permissions of the role it read, or resets them: the team
+   * lead demoted meanwhile keeps the Add task button until a load succeeds.
+   */
+  @Test
+  fun aFailedLoadKeepsThePreviousPermissions() {
+    val flaky = FlakyRepository(repository)
+    val data = dataOf(flaky, staffRoles + (me.uid to Role.TEAM_LEAD))
+    val viewModel = TaskOverviewViewModel(EVENT, me.uid, data, clock).also { it.refresh() }
+    setRoleOfMe(data.eventsRepository, Role.STAFF)
+
+    flaky.failing = true
+    viewModel.refresh()
+
+    val state = viewModel.uiState.value
+    assertEquals(
+        TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
+        state.permissions,
+    )
+    assertEquals("Network down", state.errorMsg)
+  }
+
+  /**
+   * Breaks if a failed first load takes the tasks away from the user, which would send them back
+   * from the overview on a network error.
+   */
+  @Test
+  fun aFailedEventLoadKeepsTheInitialPermissions() {
+    val failingEvents =
+        object : EventsRepository by EventsRepositoryLocal() {
+          override suspend fun getEvent(eventId: String): Event =
+              throw IllegalStateException("Network down")
+        }
+    val data =
+        DataRepositoryLocal(
+            authRepository = mockk<AuthRepository>(),
+            tasksRepository = repository,
+            eventsRepository = failingEvents,
+        )
+
+    val state =
+        TaskOverviewViewModel(EVENT, me.uid, data, clock).also { it.refresh() }.uiState.value
+
+    assertEquals(TaskOverviewPermissions(), state.permissions)
+    assertEquals("Network down", state.errorMsg)
+    assertFalse(state.isLoading)
+  }
+
+  /**
+   * Breaks if the permissions keep the role of an older load, e.g. after a promotion or a kick, or
+   * if a kicked member keeps the tasks they were shown before.
+   */
+  @Test
+  fun eachLoadRecomputesThePermissionsFromTheLatestRoles() {
+    val data = dataOf(repository)
+    val viewModel = TaskOverviewViewModel(EVENT, me.uid, data, clock).also { it.refresh() }
+    assertFalse(viewModel.uiState.value.permissions.canCreateTask)
+
+    setRoleOfMe(data.eventsRepository, Role.TEAM_LEAD)
+    viewModel.refresh()
+    assertTrue(viewModel.uiState.value.permissions.canCreateTask)
+    assertEquals(5, viewModel.uiState.value.visibleIds().size)
+
+    runBlocking {
+      val event = data.eventsRepository.getEvent(EVENT)
+      data.eventsRepository.editEvent(
+          EVENT,
+          event.copy(
+              members = event.members.filterNot { it.uid == me.uid },
+              roles = event.roles - me.uid,
+          ),
+      )
+    }
+    viewModel.refresh()
+    val kicked = viewModel.uiState.value
+    assertEquals(
+        TaskOverviewPermissions(canSeeTasks = false, canCreateTask = false),
+        kicked.permissions,
+    )
+    assertTrue(kicked.sections.isEmpty())
+    assertEquals(0, kicked.counts[OverviewFilter.ALL])
+  }
+
+  /** Gives [me] the role [role] in the stored event of [events]. */
+  private fun setRoleOfMe(events: EventsRepository, role: Role) = runBlocking {
+    val event = events.getEvent(EVENT)
+    events.editEvent(EVENT, event.copy(roles = event.roles + (me.uid to role)))
+  }
+
   /** Reads through [inner] until [failing] is set, then every load throws. */
   private class FlakyRepository(private val inner: TasksRepositoryLocal) :
       TasksRepository by inner {
@@ -795,6 +977,7 @@ class TaskOverviewViewModelTest {
 
   private companion object {
     const val EVENT = "fete"
+    const val OWNER = "owner-1"
     val DAY: LocalDate = LocalDate.of(2026, 7, 1)
     val ZONE: ZoneId = ZoneId.of("Europe/Zurich")
 

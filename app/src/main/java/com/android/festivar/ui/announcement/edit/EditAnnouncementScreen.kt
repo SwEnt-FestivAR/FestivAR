@@ -60,7 +60,6 @@ object EditAnnouncementScreenTestTags {
   const val DISCARD_BUTTON = "editAnnouncementDiscardButton"
   const val LOADING = "editAnnouncementLoading"
   const val LOAD_ERROR = "editAnnouncementLoadError"
-  const val NOT_ORGANIZER = "editAnnouncementNotOrganizer"
 
   /** Test tag of the chip of [priority]. */
   fun priorityChip(priority: AnnouncementPriority) = "editAnnouncementPriority_${priority.name}"
@@ -97,7 +96,8 @@ private val editAnnouncementLabels =
  * who is signed in.
  *
  * @param viewModel Holds the state of the screen, loads the announcement and saves the edit.
- * @param onBack Called when the user leaves without saving.
+ * @param onBack Called when the user leaves without saving, or when they cannot edit the
+ *   announcement.
  * @param onSaved Called once the edit has been saved.
  * @param modifier Applied to the whole screen.
  */
@@ -114,6 +114,10 @@ fun EditAnnouncementScreen(
   // The latest callback is called, even if the caller passed a new one during the save.
   val currentOnSaved by rememberUpdatedState(onSaved)
   LaunchedEffect(state.isSaved) { if (state.isSaved) currentOnSaved() }
+
+  // A user who cannot edit the announcement, found at load or at a save, leaves the screen.
+  val canEdit = state.canEdit
+  LaunchedEffect(canEdit) { if (!canEdit) onBack() }
 
   AnnouncementFormBackHandling(
       isSaving = { state.isSaving },
@@ -141,8 +145,8 @@ fun EditAnnouncementScreen(
 
 /**
  * Stateless Edit announcement screen: the shared announcement form filled with the announcement
- * once it is loaded, the load error with a retry when a load failed, a short notice instead of the
- * form for a user who is not the organizer of the event, and otherwise a spinner.
+ * once it is loaded and the current user can edit it, the load error with a retry when a load
+ * failed, and otherwise a spinner.
  *
  * @param state What to show: the loaded announcement with its form, or the loading and error flags.
  * @param actions The form's input; `onSubmit` saves the edit.
@@ -159,19 +163,9 @@ fun EditAnnouncementContent(
   Box(modifier = modifier.testTag(EditAnnouncementScreenTestTags.SCREEN)) {
     val loadError = state.errorMsg
     when {
-      // A form that looks editable but can never be saved would not say why.
-      state.announcement != null && !state.isOrganizer() ->
-          NoForm(actions.onBack) {
-            Text(
-                text = stringResource(R.string.edit_announcement_not_organizer),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier.padding(horizontal = 32.dp)
-                        .testTag(EditAnnouncementScreenTestTags.NOT_ORGANIZER),
-            )
-          }
-      state.announcement != null ->
+      // A user who cannot edit never gets the form: the screen leaves (see EditAnnouncementScreen)
+      // and the spinner covers the frame before.
+      state.announcement != null && state.canEdit ->
           // The saving and saved flags come from the screen state: they lock the inputs, show the
           // spinner in the button, and keep a saved form final.
           AnnouncementFormContent(
@@ -250,7 +244,7 @@ private val previewLoaded =
     EditAnnouncementUiState(
         announcement = previewAnnouncement,
         form = previewForm,
-        isOrganizer = { true },
+        canEdit = true,
     )
 
 @Composable

@@ -25,9 +25,9 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.MemberDialogTestTags
-import com.android.festivar.ui.components.OptionPickerDialogTestTags
-import com.android.festivar.ui.components.UserListTestTags
+import com.android.festivar.ui.components.dialogs.MemberDialogTestTags
+import com.android.festivar.ui.components.dialogs.OptionPickerDialogTestTags
+import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.event.MembersFixture
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -67,6 +67,7 @@ class EventDetailsMembersTest {
             onBack = {},
             onTasksButtonClicked = {},
             onAnnouncementsClicked = {},
+            onChatsClicked = {},
             onEditClicked = {},
         )
       }

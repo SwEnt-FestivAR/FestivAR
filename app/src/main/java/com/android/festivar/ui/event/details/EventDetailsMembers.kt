@@ -17,12 +17,12 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.FestivarConfirmDialog
-import com.android.festivar.ui.components.MemberDialog
-import com.android.festivar.ui.components.MemberDialogAction
-import com.android.festivar.ui.components.OptionPickerDialog
-import com.android.festivar.ui.components.PeopleRow
-import com.android.festivar.ui.components.UserListBottomSheet
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.dialogs.MemberDialog
+import com.android.festivar.ui.components.dialogs.MemberDialogAction
+import com.android.festivar.ui.components.dialogs.OptionPickerDialog
+import com.android.festivar.ui.components.people.PeopleRow
+import com.android.festivar.ui.components.people.UserListBottomSheet
 
 /**
  * The "Members" card of the [event], opening the list of its members by role, each with their role

@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.user.User
 import com.android.festivar.model.voicenote.VoiceNote
 import java.time.Duration
@@ -43,7 +44,8 @@ import java.time.ZonedDateTime
  * @property endTime Ending time of the [Task], or `null` if not set.
  * @property estimatedTime Estimation of the time needed to complete the [Task] (e.g. 1h), or `null`
  *   if not set.
- * @property location Where the [Task] takes place.
+ * @property location Where the [Task] takes place, with its name and its coordinates, or `null`
+ *   when it is not set. It is a place on Earth; [spot] is the pin on the venue plan.
  * @property priority How urgent the [Task] is.
  * @property maxAssign Maximum number of people who can join or be assigned to the [Task].
  * @property assignees People who joined or were assigned the [Task].
@@ -63,7 +65,7 @@ data class Task(
     val startTime: ZonedDateTime? = null,
     val endTime: ZonedDateTime? = null,
     val estimatedTime: Duration? = null,
-    val location: String = "",
+    val location: Location? = null,
     val priority: Priority = Priority.NONE,
     val maxAssign: Int = 1,
     val assignees: List<User> = emptyList(),
