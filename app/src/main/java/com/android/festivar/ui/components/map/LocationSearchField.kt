@@ -21,9 +21,9 @@ import com.android.festivar.ui.components.forms.FestivarTextField
  * location from the forms". The four forms of an event and a task use it.
  *
  * It only shows [state]: the ViewModel owns a [LocationSearch], and passes its `query`, `state`,
- * `onQueryChange` and `select` here. The menu is open while the field has the focus and there is
- * something to show, and it places itself above the field when there is no room under it. A new
- * query forgets the last list: the menu closes while the search runs.
+ * `onQueryChange` and `select` here. The menu is open while the field is enabled, has the focus and
+ * there is something to show, and it places itself above the field when there is no room under it.
+ * A new query forgets the last list: the menu closes while the search runs.
  *
  * @param query The text of the field.
  * @param state What the menu shows.
@@ -50,7 +50,7 @@ fun LocationSearchField(
     onFocusLost: () -> Unit = {},
 ) {
   var focused by remember { mutableStateOf(false) }
-  val expanded = focused && state.hasSuggestions()
+  val expanded = focused && enabled && state.hasSuggestions()
 
   // The menu follows the focus and the state only: a tap on the field does not toggle it.
   ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = {}) {
