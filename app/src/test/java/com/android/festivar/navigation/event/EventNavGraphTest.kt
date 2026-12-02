@@ -15,6 +15,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
@@ -22,9 +24,11 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
+import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
+import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
@@ -277,6 +281,72 @@ class EventNavGraphTest {
         AppScreens.CreateEvent.name,
         navController.currentBackStackEntry?.destination?.route,
     )
+  }
+
+  /** Breaks if opening the join event route fails to display the join event screen. */
+  @Test
+  fun joinEventRoute_opensJoinEventScreen() {
+    val uid = "user-1"
+    val firebaseUser = mockk<FirebaseUser> { every { uid } returns uid }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository = FakeAuthRepository(currentUser = firebaseUser),
+            usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
+        )
+    lateinit var navController: NavHostController
+
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.EventsOverview.name) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.JoinEvent.name) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(JoinEventScreenTestTags.CODE_INPUT)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    assertEquals(AppScreens.JoinEvent.name, navController.currentBackStackEntry?.destination?.route)
+  }
+
+  /** Breaks if opening the chat route fails to display the chat screen or pop back stack. */
+  @Test
+  fun chatRoute_opensChatScreenAndBackPopsStack() {
+    val uid = "user-1"
+    val chatId = "chat-1"
+    val chat = Chat(chatId = chatId, eventId = "event-1", members = listOf(uid))
+    val firebaseUser = mockk<FirebaseUser> { every { uid } returns uid }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository = FakeAuthRepository(currentUser = firebaseUser),
+            usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
+            chatRepository = ChatRepositoryLocal(listOf(chat)),
+        )
+    lateinit var navController: NavHostController
+
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.EventsOverview.name) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat(chatId)) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatScreenTestTags.SCREEN)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route == AppScreens.EventsOverview.name
+    }
   }
 
   /**

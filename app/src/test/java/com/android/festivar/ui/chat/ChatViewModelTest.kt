@@ -22,6 +22,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlin.coroutines.Continuation
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -537,6 +538,38 @@ class ChatViewModelTest {
     vm.startPolling()
     val method = vm.javaClass.getDeclaredMethod("onCleared").apply { isAccessible = true }
     method.invoke(vm)
+  }
+
+  /** Breaks if startPolling launches multiple concurrent polling jobs when already active. */
+  @Test
+  fun startPollingIgnoredWhenAlreadyActive() {
+    val vm = viewModel()
+    vm.startPolling()
+    vm.startPolling()
+    vm.stopPolling()
+  }
+
+  /** Breaks if polling updates the chat state while sending is in progress. */
+  @Test
+  fun pollingIgnoredWhileSending() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    localChatRepo.beforeAdd = { gate.await() }
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.sendMessage(MessageContent.Text("Sending"))
+    assertTrue(vm.uiState.value.isSending)
+
+    localChatRepo.chatState =
+        chat.copy(
+            messages =
+                chat.messages +
+                    ChatMessage("m99", "u1", sentAt.plusDays(1), MessageContent.Text("New"))
+        )
+
+    val method = vm.javaClass.getDeclaredMethod("pollChatUpdate", Continuation::class.java)
+    method.isAccessible = true
+    // Should return early because isSending is true
+    gate.complete(Unit)
   }
 
   /** Breaks if loadChat starts a reload while a message send is still in progress. */

@@ -111,12 +111,13 @@ class ChatTest {
     assertInvalid("The text cannot be empty.") { MessageContent.Text(" \t") }
   }
 
-  /** Breaks if text content with an image rejects blank text. */
+  /** Breaks if text content rejects blank text when image is present or vice versa. */
   @Test
   fun textContentAllowsBlankTextWhenImagePresent() {
     val content = MessageContent.Text(text = "   ", imageUrl = "https://example.com/img.png")
     assertEquals("   ", content.text)
     assertEquals("https://example.com/img.png", content.imageUrl)
+    assertInvalid("The text cannot be empty.") { MessageContent.Text("   ", null) }
   }
 
   /**
@@ -269,6 +270,23 @@ class ChatTest {
     assertEquals("m1", msg.messageId)
     val content = msg.content as MessageContent.Text
     assertEquals("Photo", content.text)
+    assertEquals("https://example.com/img.png", content.imageUrl)
+  }
+
+  /** Breaks if image message type with missing text field defaults text to empty string. */
+  @Test
+  fun fromMapDefaultsMissingTextForImageMessageType() {
+    val map =
+        mapOf(
+            "messageId" to "m1",
+            "authorId" to "u1",
+            "sentAt" to sentAt.toString(),
+            "type" to "IMAGE",
+            "imageUrl" to "https://example.com/img.png",
+        )
+    val msg = ChatMessage.fromMap(map)
+    val content = msg.content as MessageContent.Text
+    assertEquals("", content.text)
     assertEquals("https://example.com/img.png", content.imageUrl)
   }
 

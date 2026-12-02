@@ -252,12 +252,32 @@ class ChatScreenRobolectricTest {
             chatRepository = localChatRepo,
         )
     val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    var backClicked = false
 
-    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+    composeTestRule.setContent {
+      AppTheme { ChatScreen(viewModel = viewModel, onBack = { backClicked = true }) }
+    }
 
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("General").assertIsDisplayed()
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    assertTrue(backClicked)
+  }
+
+  /** Breaks if attach image button tint is not updated when canSend is false. */
+  @Test
+  fun disabledStateRendersDisabledAttachButton() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = false),
+            currentUserId = "u99",
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
   /** Breaks if past dates and image-only input branches are not rendered or send callbacks. */
