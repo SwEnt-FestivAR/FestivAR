@@ -24,7 +24,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
-import com.android.festivar.ui.components.PeopleCardTestTags
+import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
 import java.time.ZonedDateTime

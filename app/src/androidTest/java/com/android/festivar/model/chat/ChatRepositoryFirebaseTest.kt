@@ -115,7 +115,7 @@ class ChatRepositoryFirebaseTest {
   fun messageOperations_roundTripChronologicallyAndValidate() {
     runBlocking {
       val chat = Chat("chat-test-${UUID.randomUUID()}", "event-test")
-      val first = ChatMessage("m1", "u1", sentAt, MessageContent.Text("First", listOf("image.jpg")))
+      val first = ChatMessage("m1", "u1", sentAt, MessageContent.Text("First", "image.jpg"))
       val second = ChatMessage("m2", "u2", sentAt.plusHours(1), MessageContent.Text("Second"))
 
       repository.addChat(chat)

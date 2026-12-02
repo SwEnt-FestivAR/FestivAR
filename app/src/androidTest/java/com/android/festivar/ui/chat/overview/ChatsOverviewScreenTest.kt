@@ -26,8 +26,8 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
-import com.android.festivar.ui.components.EmptyStateTestTags
-import com.android.festivar.ui.components.RefreshableListTestTags
+import com.android.festivar.ui.components.states.EmptyStateTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Clock
 import java.time.Duration

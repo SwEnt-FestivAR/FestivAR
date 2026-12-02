@@ -27,16 +27,17 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.pickDays
-import com.android.festivar.ui.components.fieldErrorMessageRes
+import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.forms.fieldErrorMessageRes
 import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -65,6 +66,9 @@ abstract class CreateTaskTest {
   var createdCount = 0
   var backCount = 0
 
+  /** The signed-in user: the owner of the event, who can create a task, unless a subclass says. */
+  open val userId: String = OWNER_ID
+
   /** While true, saving a task fails as if the device were offline. */
   var addTaskFails = false
   var addTaskGate: CompletableDeferred<Unit>? = null
@@ -82,14 +86,17 @@ abstract class CreateTaskTest {
           }
         }
     // The data repository also adds the task to its event and to its owner, so both must exist.
-    val owner = User("owner-1", joinedEvents = listOf(EVENT_ID))
+    // The staff member is there for the tests of a user whose role cannot create a task.
+    val owner = User(OWNER_ID, joinedEvents = listOf(EVENT_ID))
+    val staff = User(STAFF_ID, joinedEvents = listOf(EVENT_ID))
     val start = ZonedDateTime.now().plusDays(1)
     val event =
         Event(
             eventId = EVENT_ID,
             ownerId = owner.uid,
             title = "Summer festival",
-            members = listOf(owner),
+            members = listOf(owner, staff),
+            roles = mapOf(owner.uid to Role.OWNER, staff.uid to Role.STAFF),
             startDate = start,
             endDate = start.plusDays(2),
         )
@@ -98,9 +105,9 @@ abstract class CreateTaskTest {
             authRepository = FakeAuthRepository(),
             tasksRepository = failable,
             eventsRepository = EventsRepositoryLocal(listOf(event)),
-            usersRepository = UsersRepositoryLocal(listOf(owner)),
+            usersRepository = UsersRepositoryLocal(listOf(owner, staff)),
         )
-    viewModel = CreateTaskViewModel(EVENT_ID, { "owner-1" }, dataRepository)
+    viewModel = CreateTaskViewModel(EVENT_ID, { userId }, dataRepository)
     createdCount = 0
     backCount = 0
     addTaskFails = false
@@ -238,6 +245,8 @@ abstract class CreateTaskTest {
 
   companion object {
     const val EVENT_ID = "event-1"
+    const val OWNER_ID = "owner-1"
+    const val STAFF_ID = "staff-1"
     const val UI_WAIT_TIMEOUT = 5_000L
 
     /** The time a time picker proposes when its field is still empty. */

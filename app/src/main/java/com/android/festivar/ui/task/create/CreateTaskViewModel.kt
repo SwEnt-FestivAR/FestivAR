@@ -8,14 +8,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.task.TaskFormEditing
 import com.android.festivar.ui.task.TaskFormEditor
 import java.time.Duration
@@ -57,6 +59,9 @@ data class CreateTaskUiState(
     // Whether days that are over can be picked and an end in the past is accepted, as when editing
     // a task that may have ended. A new task is refused both.
     val allowPast: Boolean = false,
+    // False when the user is not a member of the event or their role lacks CAN_CREATE_TASK, so the
+    // screen must leave. True until a check proves otherwise, even after a failed check.
+    val canActTask: Boolean = true,
     // String resource of the error to show (see R.string.create_task_error_save_failed), or null.
     @StringRes val errorMsg: Int? = null,
 ) {
@@ -106,10 +111,11 @@ data class CreateTaskUiState(
 
   /**
    * Whether the "Create task" button can be pressed. It is false while a save is running and once
-   * the task is created, so that a tap just after the save cannot create a second task.
+   * the task is created, so that a tap just after the save cannot create a second task, and when
+   * the role of the user cannot create a task ([canActTask]).
    */
   val canCreate: Boolean
-    get() = isValid && !isSaving && !isCreated
+    get() = isValid && canActTask && !isSaving && !isCreated
 
   /** Whether it has a title and no field error; [canCreate] adds the saving and created flags. */
   internal val isValid: Boolean
@@ -154,23 +160,31 @@ private const val SAVE_TIMEOUT_MS = 15_000L
 /** The message shown when the task could not be saved, whatever the cause (a string resource). */
 @StringRes private val SAVE_FAILED_MESSAGE = R.string.create_task_error_save_failed
 
+/** The message shown when the role of the user could not be checked (a string resource). */
+@StringRes
+private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permission_check_failed
+
 /**
  * Holds the state of the Create task screen and saves the new task through [dataRepository], which
  * also adds it to its event and to the tasks assigned to its owner.
  *
- * [DataRepository.addTask] does not check that the owner is a member of the event: it stays the job
- * of this view model and of the screens that open it.
+ * [DataRepository.addTask] does not check that the owner is a member of the event, nor that their
+ * [com.android.festivar.model.event.role.Role] can create a task: this view model does. It checks
+ * [Permission.CAN_CREATE_TASK] when the screen opens, to set [CreateTaskUiState.canActTask], and
+ * again at each tap on "Create task", since the role may change or the member be kicked meanwhile.
  *
  * @param eventId The event the created task belongs to. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user, who becomes the owner of the task. It
- *   is asked when the user taps "Create task", not when the screen opens, so a sign-out or an
- *   account change in between is taken into account. A task always has an owner when it is created:
- *   a blank uid saves nothing and shows the save error.
+ * @param currentUserId Gives the uid of the signed-in user, who becomes the owner of the task and
+ *   whose role in the event decides whether they can create it. It is asked when the screen opens
+ *   and again when the user taps "Create task", so a sign-out or an account change in between is
+ *   taken into account. A task always has an owner when it is created: a blank uid saves nothing
+ *   and shows the save error.
  * @param dataRepository Saves the task and keeps its event and its owner in sync with it. The tests
  *   give an in-memory one.
  * @param saveTimeoutMs How long a save may last before it is reported as failed, so that the form
  *   never stays stuck in the saving state. A failed save is followed by a read of the task under
- *   the same timeout, so the saving state lasts at most twice this long.
+ *   the same timeout, so the saving state lasts at most twice this long. It also bounds the role
+ *   check when the screen opens, and the one at the tap counts as part of the save.
  * @param zone The time zone of the created task's start and end. The device's one by default.
  */
 class CreateTaskViewModel
@@ -212,7 +226,47 @@ private constructor(
     require(eventId.isNotBlank()) { "eventId must not be blank" }
     // The form setters come from TaskFormEditing and follow the same guard as the fields.
     formEditing.applyEdit = ::edit
+    checkPermission()
   }
+
+  /**
+   * Reads the event and sets [CreateTaskUiState.canActTask] from the role of the current user. A
+   * failed read only shows the check error (see [onPermissionCheckFailed]).
+   */
+  private fun checkPermission() {
+    viewModelScope.launch {
+      try {
+        val event = withTimeout(saveTimeoutMs) { dataRepository.eventsRepository.getEvent(eventId) }
+        val allowed = canCreateTaskIn(event, currentUserId())
+        // A refused user gets no message: the screen goes back to the previous one.
+        _uiState.update { it.copy(canActTask = allowed) }
+      } catch (e: TimeoutCancellationException) {
+        onPermissionCheckFailed(e)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        onPermissionCheckFailed(e)
+      }
+    }
+  }
+
+  /**
+   * Shows the check error and leaves [CreateTaskUiState.canActTask] as it is, as the other screens
+   * do after a failed load: the screen stays open, and a tap on "Create task" checks the role again
+   * before saving anything.
+   */
+  private fun onPermissionCheckFailed(e: Exception) {
+    Log.e(TAG, "Checking the role failed", e)
+    _uiState.update { it.copy(errorMsg = PERMISSION_CHECK_FAILED_MESSAGE) }
+  }
+
+  /**
+   * Whether [userId] can create a task in [event]: they must be a member of it and their role must
+   * have [Permission.CAN_CREATE_TASK]. A non-member gets `false` instead of the exception thrown by
+   * [Event.canAct].
+   */
+  private fun canCreateTaskIn(event: Event, userId: String): Boolean =
+      userId in event.roles && event.canAct(userId, Permission.CAN_CREATE_TASK)
 
   /** Saves the task if the form is valid. Does nothing while a save is running. */
   fun createTask() {
@@ -235,8 +289,17 @@ private constructor(
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
       try {
-        withTimeout(saveTimeoutMs) { dataRepository.addTask(task) }
-        _uiState.update { it.copy(isSaving = false, isCreated = true) }
+        // The role is checked again at the tap: it may have changed since the screen opened. A
+        // refused user saves nothing, so this is not a failed save (see onSaveFailed).
+        val allowed =
+            withTimeout(saveTimeoutMs) {
+              val event = dataRepository.eventsRepository.getEvent(eventId)
+              canCreateTaskIn(event, ownerId).also { if (it) dataRepository.addTask(task) }
+            }
+        _uiState.update {
+          if (allowed) it.copy(isSaving = false, isCreated = true)
+          else it.copy(isSaving = false, canActTask = false)
+        }
       } catch (e: TimeoutCancellationException) {
         onSaveFailed(task, e)
       } catch (e: CancellationException) {

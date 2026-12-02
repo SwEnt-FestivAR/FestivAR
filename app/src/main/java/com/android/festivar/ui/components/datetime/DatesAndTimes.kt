@@ -20,9 +20,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
-import com.android.festivar.ui.components.FestivarFieldWithError
-import com.android.festivar.ui.components.FestivarPickerField
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FestivarFieldWithError
+import com.android.festivar.ui.components.forms.FestivarPickerField
+import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime

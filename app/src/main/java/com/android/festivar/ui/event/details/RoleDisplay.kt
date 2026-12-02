@@ -9,7 +9,7 @@ import com.android.festivar.R
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.ui.components.PillStyle
 import com.android.festivar.ui.components.StatusPill
-import com.android.festivar.ui.components.UserTag
+import com.android.festivar.ui.components.people.UserTag
 
 /** The name of the [Role], e.g. "Team lead", shown in its badge. */
 @StringRes
