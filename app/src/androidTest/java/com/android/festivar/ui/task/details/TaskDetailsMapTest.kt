@@ -78,13 +78,13 @@ class TaskDetailsMapTest {
         .assertTextEquals(task.location!!.name)
   }
 
-  /** Breaks if a task without a location leaves an empty line under the map. */
+  /** Breaks if a task without a location still shows a map card, or an empty line under it. */
   @Test
-  fun addressLine_isAbsentWithoutALocation() {
+  fun card_isAbsentWithoutALocation() {
     show(stateFor(sami, task.copy(location = null)))
 
     composeTestRule.onNodeWithTag(TaskMapCardTestTags.ADDRESS).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
   }
 
   /** Breaks if the preview of the card fails to compose, or loses its map or its address. */
