@@ -110,10 +110,10 @@ class ChatDetailsViewModelTest {
 
   /**
    * Breaks if the General chat lists no member (its stored members are empty), lists the visitors,
-   * allows deleting it, or if deleting it reaches the repository.
+   * allows editing or deleting it, or if deleting it reaches the repository.
    */
   @Test
-  fun theGeneralChatListsTheEventMembersWhoMaySeeChatsAndCannotBeDeleted() = runTest {
+  fun theGeneralChatListsTheEventMembersWhoMaySeeChatsAndCannotBeEditedOrDeleted() = runTest {
     val chats = FakeChatRepository(listOf(Chat(EVENT_ID, EVENT_ID)))
     val viewModel = viewModel(chats, eventsOf(Role.OWNER), chatId = EVENT_ID)
 
@@ -123,7 +123,7 @@ class ChatDetailsViewModelTest {
     val state = viewModel.uiState.value
     assertEquals(listOf(ME, "tl", "ghost", "alice", "bob"), state.members.map { it.user.uid })
     assertTrue(state.isGeneralChat)
-    assertEquals(ChatDetailsPermissions(canEditChat = true), state.permissions)
+    assertEquals(ChatDetailsPermissions(), state.permissions)
     assertFalse(state.canDelete)
     assertEquals(0, chats.deleteCalls)
     assertEquals(listOf(EVENT_ID), chats.getAllChats().map { it.chatId })
