@@ -62,7 +62,6 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.joinCodeOf
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
-import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
@@ -327,8 +326,7 @@ private fun EventInfo(
 
     EventLinks(event = event, state = state, actions = actions)
 
-    // The location of an event is not stored yet: every event shows EPFL for now.
-    EventLocationCard(EPFL_LOCATION)
+    event.location?.let { EventLocationCard(it.position) }
   }
 }
 
