@@ -31,8 +31,10 @@ private const val LOG_TAG = "ChatDetailsViewModel"
  *
  * @property canSeeChat whether they may see the chat. `true` until a load proves otherwise, so the
  *   screen is not left before the first load.
- * @property canEditChat whether the screen offers to edit the chat.
- * @property canDeleteChat whether the screen offers to delete the chat (never the General chat).
+ * @property canEditChat whether the screen offers to edit the chat. Never true for the General
+ *   chat.
+ * @property canDeleteChat whether the screen offers to delete the chat. Never true for the General
+ *   chat.
  */
 data class ChatDetailsPermissions(
     val canSeeChat: Boolean = true,
@@ -172,6 +174,8 @@ class ChatDetailsViewModel(
   /**
    * The permissions of the current user. A user who is not in the event, or not in a chat other
    * than the General chat, may not see it. [Event.canAct] throws for a non-member, hence the check.
+   * Editing and deleting both need [Permission.CAN_CREATE_CHAT], since no permission of their own
+   * exists, and are never allowed on the General chat.
    */
   private fun permissionsIn(chat: Chat, event: Event): ChatDetailsPermissions {
     val isGeneral = chat.chatId == chat.eventId
@@ -179,11 +183,11 @@ class ChatDetailsViewModel(
         currentUserId in event.roles &&
             event.canAct(currentUserId, Permission.CAN_SEE_CHAT) &&
             (isGeneral || currentUserId in chat.members)
-    val canEdit = canSee && event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)
+    val canEdit = canSee && !isGeneral && event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)
     return ChatDetailsPermissions(
         canSeeChat = canSee,
         canEditChat = canEdit,
-        canDeleteChat = canEdit && !isGeneral,
+        canDeleteChat = canEdit,
     )
   }
 
