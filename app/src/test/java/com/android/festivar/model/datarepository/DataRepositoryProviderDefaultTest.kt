@@ -31,6 +31,7 @@ class DataRepositoryProviderDefaultTest {
 
   @After fun tearDown() = DataRepositoryProvider.reset()
 
+  /** Breaks if the provider's default repository is not the Firestore one. */
   @Test
   fun repository_isTheFirestoreOneByDefault() {
     val repository = DataRepositoryProvider.repository
@@ -38,12 +39,13 @@ class DataRepositoryProviderDefaultTest {
     assertTrue(repository is DataRepositoryFirebase)
   }
 
-  // The Firestore repository is built once: the whole app shares the same instance.
+  /** Breaks if the provider builds a new repository on each read instead of sharing one. */
   @Test
   fun repository_isBuiltOnce() {
     assertSame(DataRepositoryProvider.repository, DataRepositoryProvider.repository)
   }
 
+  /** Breaks if reset keeps an assigned repository instead of going back to the Firestore one. */
   @Test
   fun reset_goesBackToTheFirestoreRepository() {
     DataRepositoryProvider.repository = DataRepositoryLocal(FakeAuthRepository())

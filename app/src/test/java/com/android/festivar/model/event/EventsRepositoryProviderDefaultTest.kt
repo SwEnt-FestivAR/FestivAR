@@ -29,6 +29,7 @@ class EventsRepositoryProviderDefaultTest {
 
   @After fun tearDown() = EventsRepositoryProvider.reset()
 
+  /** Breaks if the provider's default repository is not the Firestore one. */
   @Test
   fun repository_isTheFirestoreOneByDefault() {
     val repository = EventsRepositoryProvider.repository
@@ -36,12 +37,13 @@ class EventsRepositoryProviderDefaultTest {
     assertTrue(repository is EventRepositoryFirebase)
   }
 
-  // The Firestore repository is built once: the whole app shares the same instance.
+  /** Breaks if the provider builds a new repository on each read instead of sharing one. */
   @Test
   fun repository_isBuiltOnce() {
     assertSame(EventsRepositoryProvider.repository, EventsRepositoryProvider.repository)
   }
 
+  /** Breaks if reset keeps an assigned repository instead of going back to the Firestore one. */
   @Test
   fun reset_goesBackToTheFirestoreRepository() {
     val firestore = EventsRepositoryProvider.repository
