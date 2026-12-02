@@ -813,9 +813,25 @@ class MainActivityNavigationTest {
         .assertTextEquals("Hang the banner")
   }
 
-  /** Opens the details of a task the signed-in [firebaseUser] owns, then its edit screen. */
+  /**
+   * Opens the details of a task the signed-in [firebaseUser] owns, then its edit screen. The user
+   * also owns the event of the task, since the edit screen reads their role there.
+   */
   private fun openTheEditOfAnOwnedTaskFromItsDetails() {
     seedTask(ownerId = testUserId)
+    val start = ZonedDateTime.now().plusDays(1)
+    EventsRepositoryProvider.repository =
+        EventsRepositoryLocal(
+            listOf(
+                Event(
+                    eventId = "e1",
+                    ownerId = testUserId,
+                    title = "Balelec",
+                    startDate = start,
+                    endDate = start.plusHours(2),
+                )
+            )
+        )
     composeTestRule.setContent {
       FestivAR(
           credentialManager = mockk<CredentialManager>(relaxed = true),

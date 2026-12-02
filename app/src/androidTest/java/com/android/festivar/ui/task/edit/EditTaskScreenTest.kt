@@ -5,7 +5,6 @@ package com.android.festivar.ui.task.edit
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -15,9 +14,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -29,7 +30,6 @@ import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskUiState
-import com.android.festivar.ui.task.create.string
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.ZoneId
@@ -77,9 +77,31 @@ class EditTaskScreenTest {
           local.editTask(taskId, newValue)
         }
       }
-  // The ViewModel only reaches the tasks through the tasks repository of the DataRepository.
+  // The event of the task: "owner-1" created it as a team lead, "volunteer-1" is staff.
+  private val event =
+      ZonedDateTime.now().plusDays(1).let { start ->
+        Event(
+            eventId = "e1",
+            ownerId = "organizer",
+            title = "Summer festival",
+            members = listOf("organizer", "owner-1", "volunteer-1").map { User(it) },
+            roles =
+                mapOf(
+                    "organizer" to Role.OWNER,
+                    "owner-1" to Role.TEAM_LEAD,
+                    "volunteer-1" to Role.STAFF,
+                ),
+            startDate = start,
+            endDate = start.plusDays(1),
+        )
+      }
+  // The ViewModel only reaches the tasks and the events through the DataRepository.
   private val dataRepository =
-      DataRepositoryLocal(FakeAuthRepository(), tasksRepository = repository)
+      DataRepositoryLocal(
+          FakeAuthRepository(),
+          tasksRepository = repository,
+          eventsRepository = EventsRepositoryLocal(listOf(event)),
+      )
 
   private var savedCount = 0
   private var backCount = 0
@@ -165,7 +187,6 @@ class EditTaskScreenTest {
                 EditTaskUiState(
                     task = task,
                     form = CreateTaskUiState(title = task.title, allowPast = true),
-                    isOwner = { true },
                 ),
             actions = CreateTaskActions(onRangeChange = ranges::add),
             onRetry = {},
@@ -259,20 +280,20 @@ class EditTaskScreenTest {
     assertEquals(0, backCount)
   }
 
-  // Breaks if a user who does not own the task gets the form, or no notice saying why not.
+  /**
+   * Breaks if a user whose role cannot edit the task gets the form, or is not sent back exactly
+   * once.
+   */
   @Test
-  fun aNonOwnerSeesWhyInsteadOfTheForm() {
+  fun aUserWhoCannotEditIsSentBackWithoutTheForm() {
     seed()
     showScreen(userId = "volunteer-1")
-    composeTestRule.waitUntil(5_000) { exists(EditTaskScreenTestTags.NOT_OWNER) }
 
-    composeTestRule
-        .onNodeWithTag(EditTaskScreenTestTags.NOT_OWNER)
-        .assertTextEquals(string(R.string.edit_task_not_owner))
-    assertFalse(exists(CreateTaskScreenTestTags.TITLE_FIELD))
-    assertFalse(exists(CreateTaskScreenTestTags.CREATE_BUTTON))
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitUntil(5_000) { backCount > 0 }
+    composeTestRule.waitForIdle()
     assertEquals(1, backCount)
+    assertFalse(exists(CreateTaskScreenTestTags.TITLE_FIELD))
+    assertFalse(exists(CreateTaskScreenTestTags.DISCARD_DIALOG))
   }
 
   // Breaks if the screen drops the save error from the form, or a failed save clears the edit.

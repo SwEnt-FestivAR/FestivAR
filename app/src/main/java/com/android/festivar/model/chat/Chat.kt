@@ -122,8 +122,7 @@ data class ChatMessage(
                 mapOf(
                     "type" to "TEXT",
                     "text" to value.text,
-                    "imageUrls" to value.imageUrls,
-                )
+                ) + (value.imageUrl?.let { mapOf("imageUrl" to it) } ?: emptyMap())
             is MessageContent.Voice ->
                 mapOf(
                     "type" to "VOICE",
@@ -165,13 +164,14 @@ data class ChatMessage(
           when (type) {
             "TEXT" -> {
               val text = stringField("text")
-              val imageUrls =
-                  map["imageUrls"]?.let { value ->
-                    requireNotNull((value as? List<*>)?.map { field("imageUrls", it as? String) }) {
-                      "Invalid chat message data: 'imageUrls' is missing or invalid."
+              val imageUrl =
+                  map["imageUrl"]?.let { value ->
+                    require(value is String && value.isNotBlank()) {
+                      "Invalid chat message data: 'imageUrl' is missing or invalid."
                     }
-                  } ?: emptyList()
-              MessageContent.Text(text, imageUrls)
+                    value
+                  } ?: (map["imageUrls"] as? List<*>)?.firstOrNull() as? String
+              MessageContent.Text(text, imageUrl)
             }
             "VOICE" -> {
               val voiceNote = field("voiceNote", map["voiceNote"] as? Map<*, *>)
@@ -191,14 +191,14 @@ sealed interface MessageContent {
    * Text content with optional image URLs.
    *
    * @property text Text displayed in the message.
-   * @property imageUrls URLs of images attached to the text message.
+   * @property imageUrl URL of the image attached to the text message.
    */
   data class Text(
       val text: String,
-      val imageUrls: List<String> = emptyList(),
+      val imageUrl: String? = null,
   ) : MessageContent {
     init {
-      require(text.isNotBlank()) { "The text cannot be empty." }
+      require(text.isNotBlank() || imageUrl != null) { "The text cannot be empty." }
     }
   }
 

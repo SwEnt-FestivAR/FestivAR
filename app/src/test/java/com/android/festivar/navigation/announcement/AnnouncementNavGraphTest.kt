@@ -44,6 +44,7 @@ import org.junit.runner.RunWith
 
 private const val EVENT_ID = "e1"
 private const val USER_ID = "user-1"
+private const val VISITOR_ID = "visitor-1"
 private const val OWNER_ID = "owner"
 private const val ANNOUNCEMENT_ID = "a1"
 private const val DETAILS_ROUTE = "AnnouncementDetails/{eventId}/{announcementId}"
@@ -61,14 +62,22 @@ private const val TAP_GAP_MILLIS = 100L
 class AnnouncementNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** The event of the routes, where the signed-in user is a team lead, who may post. */
+  /**
+   * The event of the routes, where the signed-in user is a team lead, who may post, and the visitor
+   * may not.
+   */
   private val event =
       Event(
           eventId = EVENT_ID,
           ownerId = OWNER_ID,
           title = "Balelec",
-          members = listOf(User(OWNER_ID), User(USER_ID)),
-          roles = mapOf(OWNER_ID to Role.OWNER, USER_ID to Role.TEAM_LEAD),
+          members = listOf(User(OWNER_ID), User(USER_ID), User(VISITOR_ID)),
+          roles =
+              mapOf(
+                  OWNER_ID to Role.OWNER,
+                  USER_ID to Role.TEAM_LEAD,
+                  VISITOR_ID to Role.VISITOR,
+              ),
           startDate = ZonedDateTime.now().plusDays(1),
           endDate = ZonedDateTime.now().plusDays(2),
       )
@@ -77,6 +86,7 @@ class AnnouncementNavGraphTest {
   private val repository = EventsRepositoryLocal(listOf(event))
   private val signedInUser = mockk<FirebaseUser> { every { uid } returns USER_ID }
   private val organizer = mockk<FirebaseUser> { every { uid } returns OWNER_ID }
+  private val visitor = mockk<FirebaseUser> { every { uid } returns VISITOR_ID }
   private lateinit var navController: NavHostController
 
   /** Shows the announcement graph behind a previous screen, as [user]; null means signed out. */
@@ -185,6 +195,24 @@ class AnnouncementNavGraphTest {
     composeTestRule.runOnIdle {
       assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
     }
+  }
+
+  /**
+   * Breaks if the route lets a member whose role cannot create announcements stay on the form, or
+   * leaves it by navigating to the previous screen instead of popping the route.
+   */
+  @Test
+  fun aVisitorOpeningTheRouteGoesBackToThePreviousScreen() {
+    showTheGraphAs(visitor)
+    composeTestRule.runOnUiThread {
+      navController.navigate(AppScreens.createAnnouncement(EVENT_ID))
+    }
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentDestination?.route == PREVIOUS_SCREEN
+    }
+    assertThePreviousScreenIsAloneOnTheBackStack()
+    composeTestRule.onNodeWithTag(Tags.TITLE).assertDoesNotExist()
   }
 
   // Breaks if the back arrow of the screen is not connected to the back stack, or if it does not

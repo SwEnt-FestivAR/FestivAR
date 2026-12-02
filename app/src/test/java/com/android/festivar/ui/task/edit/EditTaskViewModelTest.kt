@@ -8,6 +8,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
@@ -81,7 +85,28 @@ private class ScriptedRepository(val local: TasksRepositoryLocal) : TasksReposit
   }
 }
 
-/** Tests of [EditTaskViewModel] against a fake repository holding one task. */
+/**
+ * FAKE over [EventsRepositoryLocal]: it stores like the local one and can make [getEvent] fail or
+ * wait on a gate, so the role checks of the load and of the save can be driven.
+ */
+private class ScriptedEvents(val local: EventsRepositoryLocal) : EventsRepository by local {
+  /** Thrown by [getEvent] when not null. */
+  var readFailure: Exception? = null
+
+  /** While not null, [getEvent] waits on it. */
+  var readGate: CompletableDeferred<Unit>? = null
+
+  override suspend fun getEvent(eventId: String): Event {
+    readGate?.await()
+    readFailure?.let { throw it }
+    return local.getEvent(eventId)
+  }
+}
+
+/**
+ * Tests of [EditTaskViewModel] against fake repositories holding one task and its event, where
+ * "owner-1" created the task as a team lead.
+ */
 @RunWith(AndroidJUnit4::class)
 class EditTaskViewModelTest {
   private val zone = ZoneId.of("Europe/Zurich")
@@ -111,11 +136,43 @@ class EditTaskViewModelTest {
           voiceNote = voiceNote,
           ownerId = "owner-1",
       )
+  // The event of the task: one member per role that matters, and "someone-else" is not a member.
+  private val event =
+      Event(
+          eventId = "event-1",
+          ownerId = "organizer",
+          title = "Summer festival",
+          members =
+              listOf("organizer", "owner-1", "lead-2", "staff-1", "visitor-1").map {
+                User(uid = it)
+              },
+          roles =
+              mapOf(
+                  "organizer" to Role.OWNER,
+                  "owner-1" to Role.TEAM_LEAD,
+                  "lead-2" to Role.TEAM_LEAD,
+                  "staff-1" to Role.STAFF,
+                  "visitor-1" to Role.VISITOR,
+              ),
+          startDate = ZonedDateTime.of(day, LocalTime.of(8, 0), zone),
+          endDate = ZonedDateTime.of(day.plusDays(1), LocalTime.of(8, 0), zone),
+      )
   private val local = TasksRepositoryLocal().also { runBlocking { it.addTask(seeded) } }
   private val repository = ScriptedRepository(local)
-  // The ViewModel only reaches the tasks through the tasks repository of the DataRepository.
+  private val events = ScriptedEvents(EventsRepositoryLocal(listOf(event)))
+  // The ViewModel only reaches the tasks and the events through the DataRepository.
   private val dataRepository =
-      DataRepositoryLocal(FakeAuthRepository(), tasksRepository = repository)
+      DataRepositoryLocal(
+          FakeAuthRepository(),
+          tasksRepository = repository,
+          eventsRepository = events,
+      )
+
+  /** Stores the event with [userId] given [role], as a role change by an organizer would. */
+  private fun setRole(userId: String, role: Role) = runBlocking {
+    events.local.editEvent(event.eventId, event.copy(roles = event.roles + (userId to role)))
+  }
+
   private val viewModel = EditTaskViewModel("task-1", { "owner-1" }, dataRepository, zone = zone)
 
   private fun stored(): Task = runBlocking { local.getTask("task-1") }
@@ -146,10 +203,11 @@ class EditTaskViewModelTest {
     assertTrue(viewModel.uiState.value.isLoading)
   }
 
-  // Breaks if a task field is not mapped into the form, the times are not converted to the zone,
-  // or isOwner does not compare the owner with the signed-in user.
+  /**
+   * Breaks if a task field is not mapped into the form, or the times are not converted to the zone.
+   */
   @Test
-  fun loadFillsTheFormFromTheTaskAndKnowsTheOwner() {
+  fun loadFillsTheFormFromTheTask() {
     viewModel.load()
 
     val state = viewModel.uiState.value
@@ -157,7 +215,7 @@ class EditTaskViewModelTest {
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(seeded, state.task)
-    assertTrue(state.isOwner())
+    assertTrue(state.canEdit)
     assertEquals("Run power to stage", form.title)
     assertEquals("Blue crate", form.description)
     assertEquals("Stage", form.location)
@@ -171,11 +229,11 @@ class EditTaskViewModelTest {
     assertEquals(zone, form.zone)
 
     val elsewhere =
-        EditTaskViewModel("task-1", { "someone-else" }, dataRepository, zone = ZoneId.of("UTC"))
+        EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = ZoneId.of("UTC"))
     elsewhere.load()
 
     val other = elsewhere.uiState.value
-    assertFalse(other.isOwner())
+    assertEquals(seeded, other.task)
     // Zurich is one or two hours ahead of UTC depending on the season of tomorrow.
     val utc = ZoneId.of("UTC")
     assertEquals(
@@ -236,25 +294,27 @@ class EditTaskViewModelTest {
     assertEquals("task-2", state.task?.taskId)
   }
 
-  // Breaks if the owner is only checked at load, so a user who signed out and in as someone else
-  // can still save.
+  /**
+   * Breaks if save() checks a user id read at load time, so a user who signed out after the load
+   * can still save.
+   */
   @Test
-  fun aUserWhoIsNoLongerTheOwnerAtSaveTimeCannotSave() {
+  fun aUserWhoSignedOutBeforeSavingWritesNothingAndMustLeave() {
     var user = "owner-1"
     val vm = EditTaskViewModel("task-1", { user }, dataRepository, zone = zone)
     vm.load()
     vm.updateTitle("Run power to the main stage")
-    assertTrue(vm.uiState.value.isOwner())
-    user = "someone-else"
+    user = ""
 
-    assertFalse(vm.uiState.value.isOwner())
-    assertFalse(vm.uiState.value.canSave)
     vm.save()
 
+    val state = vm.uiState.value
     assertEquals(0, repository.edits)
     assertEquals(seeded, stored())
-    assertEquals(R.string.edit_task_error_save_failed, vm.uiState.value.errorMsg)
-    assertFalse(vm.uiState.value.isSaved)
+    assertFalse(state.canEdit)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertNull(state.errorMsg)
   }
 
   // Breaks if the read-back result is ignored, so a write that landed is reported as failed.
@@ -482,20 +542,154 @@ class EditTaskViewModelTest {
     assertEquals(3, stored().maxAssign)
   }
 
-  // Breaks if canSave or save() does not check that the signed-in user owns the task.
+  /**
+   * Breaks if load fills the form for a user whose role cannot edit the task, or crashes on a user
+   * who is not a member of the event.
+   */
   @Test
-  fun aNonOwnerCannotSave() {
-    val vm = EditTaskViewModel("task-1", { "someone-else" }, dataRepository, zone = zone)
-    vm.load()
-    vm.updateTitle("Hijacked")
+  fun aUserWhoCannotEditGetsNoFormAndCannotSave() {
+    listOf("staff-1", "visitor-1", "someone-else").forEach { user ->
+      val vm = EditTaskViewModel("task-1", { user }, dataRepository, zone = zone)
+      vm.load()
+      vm.updateTitle("Hijacked")
 
-    assertTrue(vm.uiState.value.hasChanges)
-    assertFalse(vm.uiState.value.isOwner())
-    assertFalse(vm.uiState.value.canSave)
+      val state = vm.uiState.value
+      assertFalse(user, state.canEdit)
+      assertFalse(user, state.isLoading)
+      assertNull(user, state.task)
+      assertNull(user, state.errorMsg)
+      assertEquals(user, "", state.form.title)
+      assertFalse(user, state.canSave)
+
+      vm.save()
+      assertEquals(user, 0, repository.edits)
+    }
+    assertEquals(seeded, stored())
+  }
+
+  /** Breaks if a member whose role has CAN_EDIT_TASK cannot edit a task they do not own. */
+  @Test
+  fun aTeamLeadWhoDoesNotOwnTheTaskCanEditAndSave() {
+    val vm = EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = zone)
+    vm.load()
+    vm.updateTitle("Run power to the main stage")
+
+    assertTrue(vm.uiState.value.canEdit)
+    assertTrue(vm.uiState.value.canSave)
+    vm.save()
+
+    assertTrue(vm.uiState.value.isSaved)
+    assertEquals("Run power to the main stage", stored().title)
+    assertEquals("owner-1", stored().ownerId)
+  }
+
+  /** Breaks if owning the task is enough to edit it, without a role that allows it. */
+  @Test
+  fun theOwnerOfTheTaskCannotEditItOnceTheirRoleNoLongerAllowsIt() {
+    setRole("owner-1", Role.STAFF)
+
+    viewModel.load()
+
+    assertFalse(viewModel.uiState.value.canEdit)
+    assertNull(viewModel.uiState.value.task)
+  }
+
+  /**
+   * Breaks if a failed read of the event is not reported as a load error, sends the user away, or
+   * blocks a retry.
+   */
+  @Test
+  fun aFailedReadOfTheEventReportsTheLoadErrorAndCanBeRetried() {
+    events.readFailure = IllegalStateException("offline")
+
+    viewModel.load()
+
+    val failed = viewModel.uiState.value
+    assertEquals(R.string.edit_task_error_load_failed, failed.errorMsg)
+    assertFalse(failed.isLoading)
+    assertNull(failed.task)
+    assertTrue(failed.canEdit)
+
+    events.readFailure = null
+    viewModel.load()
+
+    assertEquals(seeded, viewModel.uiState.value.task)
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if the role is only checked at load, so a user demoted since then can still save. */
+  @Test
+  fun aUserDemotedBeforeSavingWritesNothingAndMustLeave() {
+    val vm = EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = zone)
+    vm.load()
+    vm.updateTitle("Run power to the main stage")
+    setRole("lead-2", Role.STAFF)
 
     vm.save()
+
+    val state = vm.uiState.value
     assertEquals(0, repository.edits)
     assertEquals(seeded, stored())
+    assertFalse(state.canEdit)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if a save goes on when the event cannot be read, or does not show the save error then.
+   */
+  @Test
+  fun anEventThatCannotBeReadAtSaveTimeShowsTheSaveErrorAndWritesNothing() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+    events.readFailure = IllegalStateException("offline")
+
+    viewModel.save()
+
+    val state = viewModel.uiState.value
+    assertEquals(R.string.edit_task_error_save_failed, state.errorMsg)
+    assertEquals(0, repository.edits)
+    assertTrue(state.canEdit)
+    assertFalse(state.isSaving)
+    assertTrue(state.canSave)
+  }
+
+  /** Breaks if the read of the event before a save is not bounded by saveTimeoutMs. */
+  @Test
+  fun aReadOfTheEventThatHangsAtSaveTimeTimesOut() {
+    val vm = loadedViewModel(saveTimeoutMs = 1_000)
+    vm.updateTitle("Run power to the main stage")
+    events.readGate = CompletableDeferred()
+
+    vm.save()
+    assertTrue(vm.uiState.value.isSaving)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+
+    val state = vm.uiState.value
+    assertEquals(R.string.edit_task_error_save_failed, state.errorMsg)
+    assertEquals(0, repository.edits)
+    assertFalse(state.isSaving)
+    assertTrue(state.canEdit)
+  }
+
+  /**
+   * Breaks if a cancellation while reading the event is caught as a failure or leaves the form
+   * saving.
+   */
+  @Test
+  fun aCancelledReadOfTheEventAtSaveTimeClearsSavingAndShowsNoError() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+    events.readFailure = CancellationException("cancelled")
+
+    viewModel.save()
+
+    val state = viewModel.uiState.value
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertNull(state.errorMsg)
+    assertEquals(0, repository.edits)
   }
 
   // Breaks if toTask drops a field the form does not own (assignees, completion, voice note) or
@@ -734,10 +928,22 @@ class EditTaskUiStateTest {
       EditTaskUiState(
           task = bare,
           form = CreateTaskUiState(title = "Run", zone = zone),
-          isOwner = { true },
           isLoading = false,
       )
   private val edited = untouched.copy(form = untouched.form.copy(location = "Stage"))
+
+  /** Breaks if a fresh state cannot edit, so the screen leaves before the task is loaded. */
+  @Test
+  fun aFreshStateCanEdit() {
+    assertTrue(EditTaskUiState().canEdit)
+  }
+
+  /** Breaks if canSave ignores canEdit, so a user who may not edit can still press "Save". */
+  @Test
+  fun aStateThatCannotEditCannotSave() {
+    assertTrue(edited.canSave)
+    assertFalse(edited.copy(canEdit = false).canSave)
+  }
 
   // Breaks if a task without times or estimate is not mapped to empty fields.
   @Test
