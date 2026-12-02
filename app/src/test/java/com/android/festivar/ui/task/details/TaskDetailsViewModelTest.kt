@@ -672,7 +672,10 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
-  /** Breaks if deleteTask() deletes for a user whose role does not allow deleting the task. */
+  /**
+   * Breaks if deleteTask() deletes for a user whose role does not allow deleting the task, or
+   * leaves the screen saving with every button disabled.
+   */
   @Test
   fun deleteTask_withoutTheDeletePermissionDoesNothing() {
     // A staff member may not delete tasks, not even one they own.
@@ -681,6 +684,7 @@ class TaskDetailsViewModelTest {
     vm.deleteTask()
 
     coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+    assertFalse(vm.uiState.value.isUpdating)
   }
 
   /** Breaks if deleteTask() deletes while a reload is running, even for a role that may delete. */
