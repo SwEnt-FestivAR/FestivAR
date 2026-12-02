@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -314,6 +315,48 @@ class LocationSearchFieldTest {
     showField(LocationSearchState.Results(many))
 
     composeTestRule.onNodeWithTag(tags.attribution).performScrollTo().assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if a text that names no chosen place stays in the field when the focus moves to another
+   * field: it runs the field with the real [LocationSearch], from typing to leaving the field.
+   */
+  @Test
+  fun typingThenLeavingTheField_blanksTheFieldAndClosesTheList() {
+    composeTestRule.setContent {
+      AppTheme {
+        val scope = rememberCoroutineScope()
+        val search = remember { LocationSearch(scope, { listOf(parc, plage) }, debounceMillis = 0) }
+        val query by search.query.collectAsState()
+        val state by search.state.collectAsState()
+        Column {
+          LocationSearchField(
+              query = query,
+              state = state,
+              onQueryChange = search::onQueryChange,
+              onSelect = search::select,
+              label = LABEL,
+              modifier = Modifier.testTag(FIELD_TAG),
+              onFocusLost = search::onFocusLost,
+          )
+          FestivarTextField(
+              value = "",
+              onValueChange = {},
+              label = OTHER_LABEL,
+              modifier = Modifier.testTag(OTHER_FIELD_TAG),
+          )
+        }
+      }
+    }
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick().performTextInput(QUERY)
+    composeTestRule.waitUntil(timeoutMillis = ANSWER_TIMEOUT_MILLIS) {
+      composeTestRule.onAllNodesWithTag(tags.result).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithTag(OTHER_FIELD_TAG).performClick()
+
+    composeTestRule.onAllNodesWithText(QUERY).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
   }
 
   /** Breaks if the form is not told when the field loses the focus, or is told too early. */
