@@ -19,4 +19,12 @@ class AppScreensTest {
         AppScreens.taskDetails("t1", TaskOrigin.MY_TASKS),
     )
   }
+
+  /**
+   * Breaks if the chats overview route drops the event id or names another screen than the graph.
+   */
+  @Test
+  fun chatsOverviewCarriesTheEventId() {
+    assertEquals("ChatsOverview/e1", AppScreens.chatsOverview("e1"))
+  }
 }
