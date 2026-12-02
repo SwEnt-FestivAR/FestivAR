@@ -27,8 +27,8 @@ class EmptyStateTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
-   * Test that the title, the subtitle and the given actions are shown and work, and that without
-   * actions no button is left.
+   * Breaks if the title, subtitle or given actions are not shown or do not work, or a button is
+   * left without actions.
    */
   @Test
   fun showsTheTextsAndTheActionsOnlyWhenGiven() {

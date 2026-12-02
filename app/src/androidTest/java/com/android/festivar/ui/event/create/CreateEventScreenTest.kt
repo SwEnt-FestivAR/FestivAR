@@ -74,7 +74,7 @@ class CreateEventScreenTest {
     override suspend fun addEvent(event: Event): Unit = throw IllegalStateException("offline")
   }
 
-  /** Red if the screen does not display non-error tagged elements. */
+  /** Breaks if the screen loses one of its fields or buttons. */
   @Test
   fun nonErrorTaggedElementsAreDisplayed() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -95,7 +95,7 @@ class CreateEventScreenTest {
         .forEach { tag -> composeTestRule.onNodeWithTag(tag).assertIsDisplayed() }
   }
 
-  /** Red if the notes lose their long limit and counter, or if another field gets a counter too. */
+  /** Breaks if the notes lose their long limit and counter, or another field gets a counter too. */
   @Test
   fun onlyTheNotesShowACharacterCounter() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -108,7 +108,7 @@ class CreateEventScreenTest {
   }
 
   /**
-   * Red if the fields do not respond to input or if the button is not enabled after all required
+   * Breaks if a field does not take and show the input, or Create is not enabled once the required
    * fields are filled.
    */
   @Test
@@ -215,7 +215,7 @@ class CreateEventScreenTest {
     assertNull(viewModel.uiState.value.range.startDate)
   }
 
-  /** Red if an end date before the start date does not display an end-date error. */
+  /** Breaks if an end date before the start date shows no error or leaves Create enabled. */
   @Test
   fun endDateRangeErrorIsDisplayed() {
     val startDate = inOneWeek.plusDays(1)
@@ -231,7 +231,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
   }
 
-  /** Red if clicking the navigation button on an untouched form does not call onBack. */
+  /** Breaks if the back arrow on an untouched form does not call onBack once. */
   @Test
   fun navigateButtonCallsOnBack() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -266,7 +266,10 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsDisplayed()
   }
 
-  /** Red if the back arrow skips confirmation or if either dialog choice behaves incorrectly. */
+  /**
+   * Breaks if the back arrow leaves an edited form without asking, or a choice of the dialog does
+   * the wrong thing.
+   */
   @Test
   fun backArrowAsksBeforeDiscardingEnteredDetails() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -393,7 +396,7 @@ class CreateEventScreenTest {
     assertNull(viewModel.uiState.value.imageUrl)
   }
 
-  /** Red if system back leaves an edited event without asking first. */
+  /** Breaks if system back leaves an edited form without asking first. */
   @Test
   fun systemBackAsksBeforeDiscardingEnteredDetails() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -412,7 +415,7 @@ class CreateEventScreenTest {
     verify(exactly = 1) { onBack() }
   }
 
-  /** Red if the create button is enabled even though the form is invalid. */
+  /** Breaks if Create is enabled while the form is invalid. */
   @Test
   fun createButtonIsDisabledWithInvalidForm() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -426,7 +429,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
   }
 
-  /** Red if clicking the create button with an invalid form invokes createEvent(). */
+  /** Breaks if tapping Create on an invalid form calls createEvent. */
   @Test
   fun createButtonDoesNotCallCreateEventWhenFieldsAreInvalid() {
     viewModel = spyk(CreateEventViewModel(dataRepository))
@@ -436,7 +439,7 @@ class CreateEventScreenTest {
     verify(exactly = 0) { viewModel.createEvent() }
   }
 
-  /** Red if a valid event form leaves the create button disabled. */
+  /** Breaks if Create stays disabled on a valid form. */
   @Test
   fun createButtonIsEnabledWithValidForm() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -451,7 +454,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
   }
 
-  /** Red if clicking create with a valid form does not call createEvent. */
+  /** Breaks if tapping Create on a valid form does not call createEvent once. */
   @Test
   fun createButtonCallsCreateEventWhenValid() {
     viewModel = spyk(CreateEventViewModel(dataRepository))
@@ -470,8 +473,8 @@ class CreateEventScreenTest {
   }
 
   /**
-   * Red if the button stays enabled or shows no spinner while the write runs, back leaves during
-   * the write, or the screen never reports the saved event.
+   * Breaks if the form stays enabled or shows no spinner while saving, back leaves during the save,
+   * or the saved event does not call onCreated.
    */
   @Test
   fun savingDisablesTheButtonWithASpinnerAndASavedEventCallsOnCreated() {
@@ -605,7 +608,9 @@ class CreateEventScreenTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Red if a failed write shows nothing, or leaves the button disabled so no retry is possible. */
+  /**
+   * Breaks if a failed save shows no error, or leaves the form disabled so no retry is possible.
+   */
   @Test
   fun aFailedSaveShowsTheErrorLineAndKeepsTheButtonEnabled() {
     val onCreated = mockk<() -> Unit>(relaxed = true)
@@ -628,7 +633,7 @@ class CreateEventScreenTest {
     verify(exactly = 0) { onCreated() }
   }
 
-  /** Red if changing the form does not dismiss a stale save error. */
+  /** Breaks if editing the form keeps the error of a failed save. */
   @Test
   fun editingAfterAFailedSaveHidesTheErrorLine() {
     val startDate = inOneWeek

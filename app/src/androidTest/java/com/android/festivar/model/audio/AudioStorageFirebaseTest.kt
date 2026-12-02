@@ -50,6 +50,7 @@ class AudioStorageFirebaseTest {
     runBlocking { Firebase.auth.signOut() }
   }
 
+  /** Breaks if getNewUid returns a blank id or the same id twice. */
   @Test
   fun getNewUid_returnsUniqueIds() {
     val id1 = repository.getNewUid()

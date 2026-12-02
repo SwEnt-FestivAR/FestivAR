@@ -99,7 +99,9 @@ class TaskDetailsScreenTest {
     composeTestRule.waitUntil(5_000) { exists(TaskDetailsScreenTestTags.TITLE) }
   }
 
-  // Breaks if the owner gets no edit button, or the tap does not pass the task id.
+  /**
+   * Breaks if the owner's menu has no Edit item, or tapping it does not call onEdit with the task.
+   */
   @Test
   fun theOwnerSeesTheEditButtonAndATapCallsOnEdit() {
     val edited = mutableListOf<String>()
@@ -111,7 +113,7 @@ class TaskDetailsScreenTest {
     assertEquals(listOf(task.taskId), edited)
   }
 
-  // Breaks if a volunteer who does not own the task is offered the edit.
+  /** Breaks if a volunteer gets the owner's menu. */
   @Test
   fun aVolunteerSeesNoOwnerMenu() {
     showScreen()
@@ -119,6 +121,7 @@ class TaskDetailsScreenTest {
     assertFalse(exists(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON))
   }
 
+  /** Breaks if confirming the deletion from the owner's menu does not call onTaskDeleted once. */
   @Test
   fun successfulDeletionCallsOnTaskDeleted() {
     var deletionCount = 0
@@ -138,6 +141,7 @@ class TaskDetailsScreenTest {
           .onChild()
           .assertTextContains(label)
 
+  /** Breaks if the screen does not show the loaded task's title and Open badge. */
   @Test
   fun showsTheLoadedTask() {
     showScreen()
@@ -145,6 +149,7 @@ class TaskDetailsScreenTest {
     assertBadge("Open")
   }
 
+  /** Breaks if taking the task does not store the user on it or show it as Yours. */
   @Test
   fun takingTheTaskSavesItAndShowsItAsYours() {
     showScreen()
@@ -155,7 +160,7 @@ class TaskDetailsScreenTest {
     assertEquals(listOf(sami.uid), saved.assignees.map { it.uid })
   }
 
-  // Breaks if confirming does not reach the ViewModel, so the stored task keeps its assignee.
+  /** Breaks if confirming the give back does not free the stored task or show it as Open. */
   @Test
   fun confirmingGiveBackThroughTheViewModelFreesTheStoredTask() {
     showScreen()
@@ -169,7 +174,7 @@ class TaskDetailsScreenTest {
     assertEquals(emptyList<String>(), saved.assignees.map { it.uid })
   }
 
-  // Breaks if confirming mark done does not reach the ViewModel or complete the stored task.
+  /** Breaks if confirming mark done does not complete the stored task or show it as Done. */
   @Test
   fun confirmingMarkDoneThroughTheViewModelCompletesTheStoredTask() {
     showScreen()
@@ -184,7 +189,7 @@ class TaskDetailsScreenTest {
     assertTrue(saved.completed)
   }
 
-  // Breaks if taking the task through the ViewModel does not put the taker on the section.
+  /** Breaks if taking the task does not show the On this task section with one person. */
   @Test
   fun takingTheTaskShowsMeOnIt() {
     showScreen()
@@ -202,6 +207,7 @@ class TaskDetailsScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if the back button does not call onBack once. */
   @Test
   fun backIsForwarded() {
     var backs = 0
@@ -210,6 +216,9 @@ class TaskDetailsScreenTest {
     assertEquals(1, backs)
   }
 
+  /**
+   * Breaks if one of the previews no longer composes, or one showing a task loses its status badge.
+   */
   @Test
   fun previewsCompose() {
     composeTestRule.setContent {

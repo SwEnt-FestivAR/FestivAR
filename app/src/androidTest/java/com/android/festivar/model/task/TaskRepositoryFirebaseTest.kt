@@ -61,6 +61,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getNewUid returns an empty id or the same id twice. */
   @Test
   fun getNewUid_returnsNonEmptyUniqueIds() {
     val first = repository.getNewUid()
@@ -70,6 +71,7 @@ class TaskRepositoryFirebaseTest {
     assertNotEquals(first, second)
   }
 
+  /** Breaks if a field of the task is not written, or is written in another format. */
   @Test
   fun toFirestoreData_serializesTaskFields() {
     val data = invokeToFirestoreData(task)
@@ -88,6 +90,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task.completed, data["completed"])
   }
 
+  /** Breaks if missing times or estimate are not written as null. */
   @Test
   fun toFirestoreData_serializesOptionalFieldsAsNull() {
     val taskWithoutOptionalFields =
@@ -157,6 +160,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals("Invalid voice note data for task ${task.taskId}.", error.message)
   }
 
+  /** Breaks if a task written to Firestore is not read back the same. */
   @Test
   fun documentToTask_deserializesStoredTask() = runBlocking {
     val data = invokeToFirestoreData(task)
@@ -166,6 +170,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task, invokeDocumentToTask(document.get().await()))
   }
 
+  /** Breaks if a document missing optional fields is not read with their default values. */
   @Test
   fun documentToTask_usesDefaultsForMissingOptionalFields() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
@@ -198,7 +203,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
-  // Breaks if takenAt is not written, or comes back with another instant or zone.
+  /** Breaks if takenAt is not written, or comes back with another instant or zone. */
   @Test
   fun takenAt_survivesTheRoundTrip() = runBlocking {
     val at = ZonedDateTime.parse("2037-05-12T09:12:00+02:00[Europe/Zurich]")
@@ -212,8 +217,10 @@ class TaskRepositoryFirebaseTest {
     assertEquals(taken, repository.getTask(taken.taskId))
   }
 
-  // Breaks if a takenAt entry that is not a uid to ISO string pair loads silently instead of
-  // failing.
+  /**
+   * Breaks if a takenAt entry that is not a uid to ISO string pair loads silently instead of
+   * failing.
+   */
   @Test
   fun documentToTask_withABadTakenAtEntry_fails() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
@@ -275,7 +282,7 @@ class TaskRepositoryFirebaseTest {
     assertNull(invokeToFirestoreData(task.copy(location = null))["location"])
   }
 
-  // Breaks if the structure of a spot is not written, or comes back changed.
+  /** Breaks if the structure of a spot is not written, or comes back changed. */
   @Test
   fun spotOnAStructure_survivesTheRoundTrip() = runBlocking {
     val pinned = task.copy(spot = TaskSpot.onStructure("stage"))
@@ -284,7 +291,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(pinned, repository.getTask(pinned.taskId))
   }
 
-  // Breaks if the coordinates of a free point are not written, or lose their sign or decimals.
+  /** Breaks if the coordinates of a free point are not written, or lose their sign or decimals. */
   @Test
   fun spotAtAFreePoint_survivesTheRoundTrip() = runBlocking {
     val pinned = task.copy(spot = TaskSpot.at(2.5, -7.0))
@@ -293,6 +300,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(TaskSpot.at(2.5, -7.0), repository.getTask(pinned.taskId).spot)
   }
 
+  /** Breaks if a document without an owner loads instead of failing with a clear message. */
   @Test
   fun documentToTask_failsWhenTheOwnerIsMissing() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
@@ -311,6 +319,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getAllTasks misses a stored task of the event. */
   @Test
   fun getAllTasks_returnsStoredTasks() = runBlocking {
     repository.addTask(task)
@@ -318,11 +327,13 @@ class TaskRepositoryFirebaseTest {
     assertEquals(listOf(task), repository.getAllTasks(task.eventId))
   }
 
+  /** Breaks if getAllTasks returns tasks for an event without any. */
   @Test
   fun getAllTasks_returnsEmptyListWhenNoTasksExist() = runBlocking {
     assertTrue(repository.getAllTasks(task.eventId).isEmpty())
   }
 
+  /** Breaks if getAllTasks returns a task of another event. */
   @Test
   fun getAllTasks_filtersByEventId() = runBlocking {
     val otherTask = task.copy(taskId = "task-${UUID.randomUUID()}", eventId = "event-2")
@@ -340,6 +351,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getTask does not return the task stored under its id. */
   @Test
   fun getTask_returnsTaskById() = runBlocking {
     repository.addTask(task)
@@ -347,11 +359,13 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task, repository.getTask(task.taskId))
   }
 
+  /** Breaks if getTask does not throw for an unknown id. */
   @Test
   fun getTask_throwsWhenTaskDoesNotExist() = runBlocking {
     assertThrows { repository.getTask(task.taskId) }
   }
 
+  /** Breaks if addTask does not store the task, or accepts an id already stored. */
   @Test
   fun addTask_storesTaskAndThrowsWhenTaskIdAlreadyExists() = runBlocking {
     repository.addTask(task)
@@ -361,6 +375,7 @@ class TaskRepositoryFirebaseTest {
     assertThrows { repository.addTask(task) }
   }
 
+  /** Breaks if editTask does not replace the stored task. */
   @Test
   fun editTask_updatesExistingTask() = runBlocking {
     repository.addTask(task)
@@ -371,16 +386,19 @@ class TaskRepositoryFirebaseTest {
     assertEquals(updatedTask, repository.getTask(task.taskId))
   }
 
+  /** Breaks if editTask accepts a new value with another id. */
   @Test
   fun editTask_throwsWhenTaskIdDiffers() = runBlocking {
     assertThrows { repository.editTask(task.taskId, task.copy(taskId = "other-task")) }
   }
 
+  /** Breaks if editTask does not throw NoSuchElementException for an unknown id. */
   @Test
   fun editTask_throwsWhenTaskDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.editTask(task.taskId, task) }
   }
 
+  /** Breaks if editing an unknown task creates it. */
   @Test
   fun editTask_doesNotCreateTaskWhenTaskDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.editTask(task.taskId, task) }
@@ -388,6 +406,7 @@ class TaskRepositoryFirebaseTest {
     assertThrowsOfType<NoSuchElementException> { repository.getTask(task.taskId) }
   }
 
+  /** Breaks if deleteTask keeps the task. */
   @Test
   fun deleteTask_removesTask() = runBlocking {
     repository.addTask(task)
@@ -397,11 +416,13 @@ class TaskRepositoryFirebaseTest {
     assertThrows { repository.getTask(task.taskId) }
   }
 
+  /** Breaks if deleteTask does not throw NoSuchElementException for an unknown id. */
   @Test
   fun deleteTask_throwsWhenTaskDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.deleteTask(task.taskId) }
   }
 
+  /** Breaks if deleting a task already deleted does not throw NoSuchElementException. */
   @Test
   fun deleteTask_throwsWhenTaskWasAlreadyDeleted() = runBlocking {
     repository.addTask(task)
@@ -410,6 +431,7 @@ class TaskRepositoryFirebaseTest {
     assertThrowsOfType<NoSuchElementException> { repository.deleteTask(task.taskId) }
   }
 
+  /** Breaks if two concurrent deletes of the same task both succeed. */
   @Test
   fun deleteTask_concurrentDeletesOnlySucceedOnce() = runBlocking {
     repository.addTask(task)

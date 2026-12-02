@@ -66,6 +66,7 @@ class StepperTest {
     composeTestRule.onNodeWithText(value.toString()).assertIsDisplayed()
   }
 
+  /** Breaks if the stepper loses its label or value. */
   @Test
   fun showsTheLabelAndTheValue() {
     setStepper(start = 3)
@@ -74,6 +75,7 @@ class StepperTest {
     checkValueIs(3)
   }
 
+  /** Breaks if plus does not add exactly one. */
   @Test
   fun plusAddsOneEachTime() {
     setStepper(start = 1)
@@ -84,6 +86,7 @@ class StepperTest {
     checkValueIs(3)
   }
 
+  /** Breaks if minus does not remove exactly one. */
   @Test
   fun minusRemovesOneEachTime() {
     setStepper(start = 3)
@@ -94,6 +97,7 @@ class StepperTest {
     checkValueIs(1)
   }
 
+  /** Breaks if minus is enabled or works at the minimum, or plus is disabled there. */
   @Test
   fun minusIsDisabledAtTheMinimumAndDoesNothing() {
     setStepper(start = 1)
@@ -105,6 +109,7 @@ class StepperTest {
     composeTestRule.onNodeWithTag(PLUS).assertIsEnabled()
   }
 
+  /** Breaks if minus is not enabled above the minimum, or not disabled again back at it. */
   @Test
   fun minusIsEnabledAboveTheMinimumAndDisabledAgainBackAtIt() {
     setStepper(start = 1)
@@ -116,6 +121,7 @@ class StepperTest {
     composeTestRule.onNodeWithTag(MINUS).assertIsNotEnabled()
   }
 
+  /** Breaks if the stepper ignores the minimum it is given. */
   @Test
   fun theMinimumCanBeChosen() {
     setStepper(start = 5, min = 5)
@@ -123,6 +129,7 @@ class StepperTest {
     composeTestRule.onNodeWithTag(MINUS).assertIsNotEnabled()
   }
 
+  /** Breaks if a typeable stepper does not take the typed digits as its value. */
   @Test
   fun typeableStepperAcceptsTypedDigits() {
     setStepper(start = 3, typeable = true)

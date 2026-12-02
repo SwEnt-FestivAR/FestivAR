@@ -93,6 +93,10 @@ import org.junit.runner.RunWith
 class EndToEndTest {
   @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+  /**
+   * Breaks if a new member cannot sign up, join the seeded event by its code, add and take a task
+   * and sign out, or the join and task are not stored.
+   */
   @Test
   fun aNewMemberSignsUpJoinsAnEventByItsCodeAddsATaskTakesItAndSignsOut() {
     try {
@@ -176,11 +180,8 @@ class EndToEndTest {
   }
 
   /**
-   * Walks the board as a first new member: sign up, join the seeded event and read its join code,
-   * open its task board with the bottom bar (Events nested under the tasks disc), add two tasks and
-   * delete one after declining once. It turns red if the join code is wrong, the bar highlights the
-   * wrong tab, the creator of a task cannot delete it, declining the confirmation deletes anyway,
-   * or the deleted task is still listed or stored at the end.
+   * Breaks if the join code is wrong, the bar highlights the wrong tab, a task's creator cannot
+   * delete it, declining deletes anyway, or the deleted task is still listed or stored.
    */
   @Test
   fun aMemberReadsTheJoinCodeOpensTheBoardAndDeletesATaskTheyAdded() {
@@ -222,12 +223,8 @@ class EndToEndTest {
   }
 
   /**
-   * Walks a task as a second new member: sign up, join the seeded event, add a task and open it,
-   * check its empty voice note and the bar, take it and see the "On this task" section, find it in
-   * My tasks and open it from there, give it back after keeping it once, and sign out. It turns red
-   * if the app is not wired with its voice note services, the bar follows the member wrongly from
-   * the board to the task and to My tasks, My tasks misses the taken task, the section outlives the
-   * give back, or the assignee is still stored at the end.
+   * Breaks if the voice note services are not wired, the bar follows the member wrongly, My tasks
+   * misses the taken task, the section outlives the give back, or the assignee is still stored.
    */
   @Test
   fun aMemberTakesATaskFindsItInMyTasksAndGivesItBack() {
@@ -264,12 +261,8 @@ class EndToEndTest {
   }
 
   /**
-   * Walks the volunteer path as a third new member: join the seeded event, open the task its
-   * organizer created with a voice note, and check it is theirs to listen to and not to change.
-   * Then take it and mark it done, sign out, check what is stored, sign back in and find the task
-   * under the Done chip of the board, still done. It turns red if the voice note is not wired for a
-   * task that is not the member's own, if the owner controls leak to a volunteer, if finishing a
-   * task is not stored, or if the done state does not survive a new session.
+   * Breaks if the voice note is not wired for another's task, owner controls leak to a volunteer,
+   * finishing a task is not stored, or the done state does not survive a new session.
    */
   @Test
   fun aVolunteerOpensTheOrganizersVoiceNoteTakesTheTaskAndMarksItDone() {
@@ -321,6 +314,10 @@ class EndToEndTest {
     }
   }
 
+  /**
+   * Breaks if a new organizer cannot sign up, create an event and find it under upcoming, or is not
+   * stored as its member.
+   */
   @Test
   fun aNewOrganizerSignsUpCreatesAnEventAndFindsIt() {
     try {

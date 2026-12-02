@@ -126,6 +126,10 @@ class MainActivityNavigationTest {
     TasksRepositoryProvider.repository = localRepo
   }
 
+  /**
+   * Breaks if Create account does not open the sign-up screen, or Log in now does not return to the
+   * login screen.
+   */
   @Test
   fun loginNavigatesToSignUpAndBackToLogin() {
     val authRepository = FakeAuthRepository(currentUser = null)
@@ -149,6 +153,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).performScrollTo().assertIsDisplayed()
   }
 
+  /** Breaks if Forgot password does not open its screen, or Return to login does not come back. */
   @Test
   fun loginNavigatesToForgotPasswordAndBackToLogin() {
     composeTestRule.setContent {
@@ -169,6 +174,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if Join on the events overview does not open the Join event screen. */
   @Test
   fun eventOverviewJoinNavigatesToJoinEvent() {
     seedNoEvents()
@@ -181,6 +187,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(JoinEventScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if back from the Join event screen does not return to the events overview. */
   @Test
   fun joinEventBackReturnsToEventsOverview() {
     seedNoEvents()
@@ -194,6 +201,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if the Join event route is shown to a signed-out user instead of the login screen. */
   @Test
   fun joinEventWithoutSignedInUserNavigatesToLogin() {
     composeTestRule.setContent {
@@ -209,6 +217,10 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if joining with a valid code does not open the event's details, or back from them
+   * returns to the join screen.
+   */
   @Test
   fun joinEventWithAValidCodeOpensTheEventDetails() {
     // The join screen reads and writes the events in the Firestore emulator, whose rules need a
@@ -270,6 +282,9 @@ class MainActivityNavigationTest {
     }
   }
 
+  /**
+   * Breaks if the events overview route is shown to a signed-out user instead of the login screen.
+   */
   @Test
   fun eventOverviewWithoutSignedInUserNavigatesToLogin() {
     composeTestRule.setContent {
@@ -285,6 +300,10 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if Create on the events overview does not open the Create event screen, or back does not
+   * return.
+   */
   @Test
   fun eventOverviewCreateNavigatesToCreateEventAndBack() {
     seedNoEvents()
@@ -300,6 +319,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if a double tap on back from Create event leaves the events overview too. */
   @Test
   fun doubleTapCreateEventBackLeavesOnlyOnce() {
     seedNoEvents()
@@ -319,6 +339,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if tapping an event on the overview does not open its details. */
   @Test
   fun eventOverviewEventClickNavigatesToEventDetails() {
     // The overview reads the events from the Firestore emulator, whose rules need a signed-in user
@@ -361,6 +382,7 @@ class MainActivityNavigationTest {
     }
   }
 
+  /** Breaks if the event details route does not show the Event details screen. */
   @Test
   fun eventDetailsRouteDisplaysEventDetailsScreen() {
     composeTestRule.setContent {
@@ -383,7 +405,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
   }
 
-  /** Turns red when back from the overview pops some other entry than the overview itself. */
+  /** Breaks if back from the task overview pops another entry than the overview itself. */
   @Test
   fun backFromTheTaskOverviewReturnsToTheEventDetails() {
     // The see tasks button only shows once the event is read from the Firestore emulator, whose
@@ -416,8 +438,8 @@ class MainActivityNavigationTest {
   }
 
   /**
-   * Turns red when the organizer's Edit event item opens another screen than the Edit Event screen,
-   * or when going back from it does not return to the event details.
+   * Breaks if the organizer's Edit event item opens another screen, or back from it does not return
+   * to the event details.
    */
   @Test
   fun editFromTheEventDetailsOpensTheEditScreenAndBackReturnsToTheDetails() {
@@ -449,6 +471,7 @@ class MainActivityNavigationTest {
     }
   }
 
+  /** Breaks if the task overview route does not show the Task overview screen. */
   @Test
   fun taskOverviewRouteDisplaysTaskOverviewScreen() {
     TasksRepositoryProvider.repository = TasksRepositoryLocal()
@@ -466,7 +489,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  /** Turns red when the overview is shown to a signed-out user instead of sending them to login. */
+  /** Breaks if the task overview is shown to a signed-out user instead of sending them to login. */
   @Test
   fun taskOverviewRouteRedirectsToLoginWhenUserIsNull() {
     composeTestRule.setContent {
@@ -483,7 +506,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.TITLE).assertDoesNotExist()
   }
 
-  /** Turns red when the blank eventId check runs before the sign-in check and crashes the app. */
+  /** Breaks if the blank eventId check runs before the sign-in check and crashes the app. */
   @Test
   fun aSignedOutUserOnABlankOverviewRouteReachesTheLogin() {
     composeTestRule.setContent {
@@ -499,6 +522,10 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if Add task does not open Create task, or the saved task is not listed on return to the
+   * overview.
+   */
   @Test
   fun addTaskOnTheOverviewOpensCreateTaskAndTheNewTaskShowsOnReturn() {
     val tasks = TasksRepositoryLocal()
@@ -550,6 +577,7 @@ class MainActivityNavigationTest {
         .assert(hasAnyDescendant(hasText("Hang the banner")) or hasText("Hang the banner"))
   }
 
+  /** Breaks if the Create event route does not show the Create event screen. */
   @Test
   fun createEventRouteDisplaysCreateEventScreen() {
     composeTestRule.setContent {
@@ -566,6 +594,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if the Create event route is shown to a signed-out user instead of the login screen. */
   @Test
   fun createEventRouteDisplaysLoginScreenIfFirebaseUserIsNull() {
     composeTestRule.setContent {
@@ -580,6 +609,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if the Create task route does not show the Create task screen. */
   @Test
   fun createTaskRouteDisplaysCreateTaskScreen() {
     TasksRepositoryProvider.repository = TasksRepositoryLocal()
@@ -597,6 +627,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if the Create announcement route does not show the Create announcement screen. */
   @Test
   fun createAnnouncementRouteDisplaysCreateAnnouncementScreen() {
     EventsRepositoryProvider.repository = EventsRepositoryLocal()
@@ -614,7 +645,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(CreateAnnouncementScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  /** Turns red when the announcements row of the event details does not open that event's feed. */
+  /** Breaks if the announcements row of the event details does not open that event's feed. */
   @Test
   fun announcementsRowOfTheEventDetailsOpensTheFeedOfTheEvent() {
     val start = ZonedDateTime.now().plusDays(1)
@@ -654,6 +685,7 @@ class MainActivityNavigationTest {
     waitUntilTagExists(AnnouncementFeedScreenTestTags.announcementRow(announcement))
   }
 
+  /** Breaks if the task details route does not show the Task details screen. */
   @Test
   fun taskDetailsRouteDisplaysTaskDetailsScreen() {
     seedTask()
@@ -706,6 +738,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.VOICE_NOTE_RECORD).assertIsDisplayed()
   }
 
+  /** Breaks if tapping a task on the overview does not open its details. */
   @Test
   fun clickingTaskInOverviewNavigatesToTaskDetails() {
     seedTask()
@@ -751,6 +784,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if the task details route is shown to a signed-out user instead of the login screen. */
   @Test
   fun taskDetailsRouteRedirectsToLoginWhenUserIsNull() {
     composeTestRule.setContent {
@@ -765,7 +799,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  // Breaks if the edit route opens for nobody signed in instead of sending them to the login.
+  /** Breaks if the edit route opens for nobody signed in instead of sending them to the login. */
   @Test
   fun editTaskRouteRedirectsToLoginWhenUserIsNull() {
     composeTestRule.setContent {
@@ -781,8 +815,10 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  // Breaks if the details edit button is not wired to the edit route, or back from it does not
-  // return to the details.
+  /**
+   * Breaks if the details edit button is not wired to the edit route, or back from it does not
+   * return to the details.
+   */
   @Test
   fun taskDetailsEditOpensTheEditScreenAndBackReturns() {
     openTheEditOfAnOwnedTaskFromItsDetails()
@@ -792,7 +828,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  // Breaks if the details do not reload on resume, so a saved edit is not shown on return.
+  /** Breaks if the details do not reload on resume, so a saved edit is not shown on return. */
   @Test
   fun savingTheTitleShowsItOnTheDetailsOnReturn() {
     openTheEditOfAnOwnedTaskFromItsDetails()
@@ -856,6 +892,7 @@ class MainActivityNavigationTest {
         UsersRepositoryLocal(listOf(User(uid = testUserId, name = "Ada", surname = "Lovelace")))
   }
 
+  /** Breaks if the profile route does not show the Profile screen. */
   @Test
   fun profileRouteDisplaysProfileScreen() {
     seedUser()
@@ -874,6 +911,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if signing out from the profile does not return to the login screen. */
   @Test
   fun profileSignOutReturnsToLogin() {
     seedUser()
@@ -902,6 +940,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
+  /** Breaks if the profile route is shown to a signed-out user instead of the login screen. */
   @Test
   fun profileRouteRedirectsToLoginWhenUserIsNull() {
     composeTestRule.setContent {
@@ -925,7 +964,7 @@ class MainActivityNavigationTest {
     EventsRepositoryProvider.repository = EventsRepositoryLocal()
   }
 
-  // Breaks if the bar shows over the authentication screens.
+  /** Breaks if the bar shows over the authentication screens. */
   @Test
   fun theBarIsHiddenOnTheLogin() {
     composeTestRule.setContent {
@@ -942,7 +981,7 @@ class MainActivityNavigationTest {
         .assertDoesNotExist()
   }
 
-  // Breaks if the overview loses its bar, selects another tab or shows a sub-screen disc.
+  /** Breaks if the overview loses its bar, selects another tab or shows a sub-screen disc. */
   @Test
   fun theEventsOverviewShowsTheBarWithEventsSelected() {
     seedNoEvents()
@@ -953,8 +992,10 @@ class MainActivityNavigationTest {
     NavigationSubScreen.entries.forEach { disc(it).assertDoesNotExist() }
   }
 
-  // Breaks if the task board of an event loses the tasks disc on the Events tab or selects another
-  // tab.
+  /**
+   * Breaks if the task board of an event loses the tasks disc on the Events tab or selects another
+   * tab.
+   */
   @Test
   fun theTaskOverviewNestsEventsUnderTheTaskBoard() {
     TasksRepositoryProvider.repository = TasksRepositoryLocal()
@@ -967,7 +1008,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(tabTag(NavigationTab.PROFILE)).assertIsNotSelected()
   }
 
-  // Breaks if tapping Events on the task board no longer returns to the events overview.
+  /** Breaks if tapping Events on the task board no longer returns to the events overview. */
   @Test
   fun reselectingEventsOnTheTaskBoardReturnsToTheOverview() {
     seedNoEvents()
@@ -982,7 +1023,7 @@ class MainActivityNavigationTest {
     disc(NavigationSubScreen.EVENT_TASKS).assertDoesNotExist()
   }
 
-  // Breaks if a task opened from My tasks falls back to the Events tab or loses the task disc.
+  /** Breaks if a task opened from My tasks falls back to the Events tab or loses the task disc. */
   @Test
   fun aTaskOpenedFromMyTasksKeepsMyTasksSelected() {
     seedTask()
@@ -993,7 +1034,7 @@ class MainActivityNavigationTest {
     disc(NavigationSubScreen.TASK_DETAILS).assertIsDisplayed()
   }
 
-  // Breaks if a task opened from an event leaves the Events tab or loses the task disc.
+  /** Breaks if a task opened from an event leaves the Events tab or loses the task disc. */
   @Test
   fun aTaskOpenedFromAnEventNestsEventsUnderTheTask() {
     seedTask()
@@ -1004,7 +1045,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(tabTag(NavigationTab.EVENTS)).assertIsSelected()
   }
 
-  // Breaks if the bar shows over a form.
+  /** Breaks if the bar shows over a form. */
   @Test
   fun theCreateTaskRouteHidesTheBar() {
     TasksRepositoryProvider.repository = TasksRepositoryLocal()
@@ -1016,7 +1057,7 @@ class MainActivityNavigationTest {
         .assertDoesNotExist()
   }
 
-  // Breaks if the My tasks tab has no destination or the Events tab does not return.
+  /** Breaks if the My tasks tab has no destination or the Events tab does not return. */
   @Test
   fun theMyTasksTabOpensMyTasksAndTheEventsTabReturns() {
     seedNoEvents()
@@ -1033,7 +1074,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  // Breaks if the Profile tab does not open the profile.
+  /** Breaks if the Profile tab does not open the profile. */
   @Test
   fun theProfileTabOpensTheProfile() {
     seedNoEvents()

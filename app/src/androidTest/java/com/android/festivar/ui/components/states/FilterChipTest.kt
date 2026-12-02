@@ -34,6 +34,7 @@ class FilterChipTest {
     }
   }
 
+  /** Breaks if a selected chip does not show its label and count. */
   @Test
   fun showsLabelAndCountWhenSelected() {
     setChip(selected = true)
@@ -41,6 +42,7 @@ class FilterChipTest {
     composeTestRule.onNodeWithText("3").assertIsDisplayed()
   }
 
+  /** Breaks if an unselected chip does not show its label and count. */
   @Test
   fun showsLabelAndCountWhenNotSelected() {
     setChip(selected = false)
@@ -48,6 +50,7 @@ class FilterChipTest {
     composeTestRule.onNodeWithText("3").assertIsDisplayed()
   }
 
+  /** Breaks if clicking the chip does not call onClick once. */
   @Test
   fun clickCallsOnClick() {
     var clicks = 0

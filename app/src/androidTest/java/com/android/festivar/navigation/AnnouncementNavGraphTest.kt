@@ -127,8 +127,10 @@ class AnnouncementNavGraphTest {
     composeTestRule.onNodeWithText(PREVIOUS_SCREEN).assertIsDisplayed()
   }
 
-  // Breaks if the event id of the route or the signed-in user does not reach the view model, or if
-  // publishing does not pop the route, for example by navigating to the previous screen instead.
+  /**
+   * Breaks if the event id of the route or the signed-in user does not reach the view model, or if
+   * publishing does not pop the route, for example by navigating to the previous screen instead.
+   */
   @Test
   fun publishingSavesInTheEventOfTheRouteAsTheUserAndGoesBack() {
     openTheRouteAs(signedInUser)
@@ -174,8 +176,10 @@ class AnnouncementNavGraphTest {
     composeTestRule.onNodeWithTag(Tags.TITLE).assertDoesNotExist()
   }
 
-  // Breaks if the back arrow of the screen is not connected to the back stack, or if it does not
-  // pop the route, for example by navigating to the previous screen instead.
+  /**
+   * Breaks if the back arrow of the screen is not connected to the back stack, or if it does not
+   * pop the route, for example by navigating to the previous screen instead.
+   */
   @Test
   fun backGoesToThePreviousScreenWithoutSaving() {
     openTheRouteAs(signedInUser)
@@ -186,8 +190,10 @@ class AnnouncementNavGraphTest {
     assertEquals(0, announcements.size)
   }
 
-  // Breaks if a second tap on the arrow during the exit transition pops again, which empties the
-  // back stack here and leaves a blank screen.
+  /**
+   * Breaks if a second tap on the arrow during the exit transition pops again, which empties the
+   * back stack here and leaves a blank screen.
+   */
   @Test
   fun twoTapsOnBackBeforeTheTransitionEndsLeaveOnlyOnce() {
     openTheRouteAs(signedInUser)
@@ -200,8 +206,10 @@ class AnnouncementNavGraphTest {
     assertThePreviousScreenIsAloneOnTheBackStack()
   }
 
-  // Breaks if a tap on the arrow just after publishing pops again: publishing reaches the same pop
-  // through onPublished, so guarding only the arrow would leave this case open.
+  /**
+   * Breaks if a tap on the arrow just after publishing pops again: publishing reaches the same pop
+   * through onPublished, so guarding only the arrow would leave this case open.
+   */
   @Test
   fun aTapOnBackJustAfterPublishingLeavesOnlyOnce() {
     openTheRouteAs(signedInUser)
@@ -220,9 +228,11 @@ class AnnouncementNavGraphTest {
     assertEquals(1, announcements.size)
   }
 
-  // Breaks if the event id of the feed route does not reach its view model, which would then show
-  // the announcements of no event, or of another one, or if "Add announcement" does not open the
-  // Create announcement route of the same event on top of the feed (e.g. by replacing it).
+  /**
+   * Breaks if the event id of the feed route does not reach its view model, which would then show
+   * the announcements of no event, or of another one, or if "Add announcement" does not open the
+   * Create announcement route of the same event on top of the feed (e.g. by replacing it).
+   */
   @Test
   fun feedShowsItsEventAndAddOpensCreateAnnouncementOnTop() {
     val announcement =
@@ -250,8 +260,10 @@ class AnnouncementNavGraphTest {
     }
   }
 
-  // Breaks if the feed's back arrow does not pop the feed, or pops again on a second tap during the
-  // exit transition, which empties the back stack here and leaves a blank screen.
+  /**
+   * Breaks if the feed's back arrow does not pop the feed, or pops again on a second tap during the
+   * exit transition, which empties the back stack here and leaves a blank screen.
+   */
   @Test
   fun twoTapsOnTheFeedsBackLeaveTheFeedOnlyOnce() {
     openTheFeed()
@@ -265,9 +277,10 @@ class AnnouncementNavGraphTest {
     composeTestRule.onNodeWithTag(FeedTags.TITLE).assertDoesNotExist()
   }
 
-  // Breaks if opening announcement details route fails to navigate to AnnouncementDetailsScreen or
-  // if
-  // back does not return to the previous screen.
+  /**
+   * Breaks if opening announcement details route fails to navigate to AnnouncementDetailsScreen or
+   * if back does not return to the previous screen.
+   */
   @Test
   fun detailsOpensAnnouncementDetailsScreenAndNavigatesBack() {
     val announcement =
@@ -290,8 +303,10 @@ class AnnouncementNavGraphTest {
     assertThePreviousScreenIsAloneOnTheBackStack()
   }
 
-  // Breaks if selecting an announcement in the feed does not navigate to its announcement details
-  // screen.
+  /**
+   * Breaks if selecting an announcement in the feed does not navigate to its announcement details
+   * screen.
+   */
   @Test
   fun selectingAnnouncementInFeedNavigatesToDetails() {
     val announcement =
