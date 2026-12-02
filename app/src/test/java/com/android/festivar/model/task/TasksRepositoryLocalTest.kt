@@ -2,10 +2,13 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import junit.framework.TestCase.assertEquals
+import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import junit.framework.TestCase.fail
 import kotlinx.coroutines.runBlocking
@@ -27,7 +30,7 @@ class TasksRepositoryLocalTest {
           startTime = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich")),
           endTime = ZonedDateTime.of(2026, 7, 1, 16, 0, 0, 0, ZoneId.of("Europe/Zurich")),
           estimatedTime = Duration.ofHours(1),
-          location = "EPFL",
+          location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.MEDIUM,
           maxAssign = 4,
       )
@@ -35,6 +38,20 @@ class TasksRepositoryLocalTest {
   @Before
   fun setUp() {
     tasksRepositoryLocal = TasksRepositoryLocal()
+  }
+
+  /** Breaks if the local repository drops the location when it adds, edits or reads a task. */
+  @Test
+  fun location_isKeptByAddAndEdit() = runTest {
+    tasksRepositoryLocal.addTask(task)
+    assertEquals(task.location, tasksRepositoryLocal.getTask(task.taskId).location)
+
+    val vidy = Location("Vidy", GeoPosition(46.5137, 6.6012))
+    tasksRepositoryLocal.editTask(task.taskId, task.copy(location = vidy))
+    assertEquals(vidy, tasksRepositoryLocal.getTask(task.taskId).location)
+
+    tasksRepositoryLocal.editTask(task.taskId, task.copy(location = null))
+    assertNull(tasksRepositoryLocal.getTask(task.taskId).location)
   }
 
   /**

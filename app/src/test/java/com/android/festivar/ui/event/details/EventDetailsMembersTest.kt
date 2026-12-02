@@ -68,6 +68,7 @@ class EventDetailsMembersTest {
             onBack = {},
             onTasksButtonClicked = {},
             onAnnouncementsClicked = {},
+            onChatsClicked = {},
             onEditClicked = {},
             onChatClicked = onChatClicked,
         )

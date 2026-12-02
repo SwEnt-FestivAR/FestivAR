@@ -136,7 +136,8 @@ data class CreateTaskUiState(
         eventId = eventId,
         title = title.trim(),
         description = description.trim(),
-        location = location.trim(),
+        // A venue typed by hand has no coordinates: the search of the place (#708) sets them.
+        location = null,
         startTime = startDateTime,
         endTime = endDateTime,
         estimatedTime = estimatedMinutes.toIntOrNull()?.let { Duration.ofMinutes(it.toLong()) },

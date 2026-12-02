@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatDate
@@ -60,7 +62,7 @@ class TaskDetailsContentTest {
           description = "Use the blue crate.",
           startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, ZoneId.of("Europe/Zurich")),
           endTime = ZonedDateTime.of(2026, 10, 17, 9, 50, 0, 0, ZoneId.of("Europe/Zurich")),
-          location = "Stage, north corner",
+          location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
           maxAssign = 2,
           assignees = listOf(sami),
           ownerId = "owner-1",

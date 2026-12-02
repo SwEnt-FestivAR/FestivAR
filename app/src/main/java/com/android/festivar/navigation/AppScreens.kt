@@ -26,11 +26,9 @@ enum class AppScreens {
   TaskDetails,
   EditTask,
   MyTasks,
-  Chat;
+  ChatsOverview;
 
   companion object {
-    fun chat(chatId: String) = "${Chat.name}/$chatId"
-
     fun eventDetails(eventId: String) = "${EventDetails.name}/$eventId"
 
     fun editEvent(eventId: String) = "${EditEvent.name}/$eventId"
@@ -53,6 +51,8 @@ enum class AppScreens {
         "${EditAnnouncement.name}/$eventId/$announcementId"
 
     fun announcementFeed(eventId: String) = "${AnnouncementFeed.name}/$eventId"
+
+    fun chatsOverview(eventId: String) = "${ChatsOverview.name}/$eventId"
   }
 }
 

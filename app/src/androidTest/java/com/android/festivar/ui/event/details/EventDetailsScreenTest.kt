@@ -6,6 +6,7 @@ package com.android.festivar.ui.event.details
 
 import android.annotation.SuppressLint
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -23,6 +24,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
@@ -44,6 +49,7 @@ import io.mockk.verify
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -362,6 +368,54 @@ class EventDetailsScreenTest {
     verify(exactly = 1) { onAnnouncementsClicked() }
   }
 
+  /** Breaks if the chats row is hidden from a staff member or its click does not call back once. */
+  @Test
+  fun staffSeesTheChatsRowAndClickingItCallsOnChatsClicked() {
+    val staff = User(uid = "staff", name = "Stan S.")
+    val event = eventSameMonth.addMember(staff).setRole("user", staff.uid, Role.STAFF)
+    var clicks = 0
+    setContent(event, staff.uid, onChatsClicked = { clicks++ })
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+        .performClick()
+
+    assertEquals(1, clicks)
+  }
+
+  /**
+   * Breaks if the screen does not reload when it comes back to the front, or does not leave once
+   * the reload finds that the current user was kicked meanwhile.
+   */
+  @Test
+  fun aMemberKickedWhileAwayLeavesWhenTheScreenComesBack() {
+    val member = User(uid = "member", name = "Mia M.")
+    val repository = EventsRepositoryLocal(listOf(eventSameMonth.addMember(member)))
+    val lifecycleOwner = TestLifecycleOwner()
+    composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
+    var kicks = 0
+    setContent(
+        eventSameMonth,
+        member.uid,
+        dataRepository = dataRepositoryWith(repository),
+        onKicked = { kicks++ },
+        lifecycleOwner = lifecycleOwner,
+    )
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertIsDisplayed()
+    assertEquals(0, kicks)
+
+    // The member is kicked while another screen is in front, then comes back to the details
+    composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.CREATED }
+    runBlocking { repository.editEvent(EVENT_ID, eventSameMonth) }
+    composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
+
+    composeTestRule.waitUntil { kicks > 0 }
+    composeTestRule.waitForIdle()
+    assertEquals(1, kicks)
+  }
+
   /**
    * Breaks if the announcements row is not directly under the join code and above the members row,
    * as in Figma, for instance back above the join code.
@@ -569,15 +623,16 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DELETE_MENU_ITEM).assertDoesNotExist()
   }
 
-  /** Breaks if a volunteer gets the menu button. */
+  /** Breaks if a volunteer (a visitor) gets the menu button or the chats row. */
   @Test
-  fun volunteerSeesNoMenu() {
+  fun volunteerSeesNoMenuNorChats() {
     val volunteer = User(uid = "volunteer", name = "Vera V.")
     setContent(eventSameMonth.addMember(volunteer), volunteer.uid)
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
         .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).assertDoesNotExist()
   }
 
   /** Breaks if the menu button shows while the event failed to load. */
@@ -641,6 +696,7 @@ class EventDetailsScreenTest {
               ),
           onTasksButtonClicked = {},
           onAnnouncementsClicked = {},
+          onChatsClicked = {},
           onEditClicked = {},
           onBack = {},
       )
@@ -658,17 +714,33 @@ class EventDetailsScreenTest {
       onBack: () -> Unit = {},
       dataRepository: DataRepository = dataRepositoryWith(EventsRepositoryLocal(listOf(event))),
       onEventDeleted: () -> Unit = {},
+      onChatsClicked: () -> Unit = {},
+      onKicked: () -> Unit = {},
+      lifecycleOwner: LifecycleOwner? = null,
   ) {
     composeTestRule.setContent {
-      EventDetailsScreen(
-          viewModel = EventDetailsViewModel(dataRepository, event.eventId, currentUserId),
-          onTasksButtonClicked = onTasksButtonClicked,
-          onAnnouncementsClicked = onAnnouncementsClicked,
-          onEditClicked = onEditClicked,
-          onBack = onBack,
-          onEventDeleted = onEventDeleted,
-      )
+      CompositionLocalProvider(
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+      ) {
+        EventDetailsScreen(
+            viewModel = EventDetailsViewModel(dataRepository, event.eventId, currentUserId),
+            onTasksButtonClicked = onTasksButtonClicked,
+            onAnnouncementsClicked = onAnnouncementsClicked,
+            onChatsClicked = onChatsClicked,
+            onEditClicked = onEditClicked,
+            onBack = onBack,
+            onEventDeleted = onEventDeleted,
+            onKicked = onKicked,
+        )
+      }
     }
     composeTestRule.waitForIdle()
+  }
+
+  /** A [LifecycleOwner] whose state the test moves itself, e.g. to send the screen to the back. */
+  private class TestLifecycleOwner : LifecycleOwner {
+    val registry = LifecycleRegistry.createUnsafe(this)
+    override val lifecycle: Lifecycle
+      get() = registry
   }
 }

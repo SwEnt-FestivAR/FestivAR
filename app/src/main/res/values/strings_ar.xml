@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="ar_back">Back</string>
+    <string name="ar_checking">Checking whether this phone can show AR</string>
+    <string name="ar_camera_title">Camera needed for AR</string>
+    <string name="ar_camera_body">AR uses the camera to find the ground around you. FestivAR does not record or keep what the camera sees.</string>
+    <string name="ar_camera_settings_body">Camera access is off for FestivAR. Turn it on in the settings of the app.</string>
+    <string name="ar_allow_camera">Allow camera</string>
+    <string name="ar_open_settings">Open settings</string>
+    <string name="ar_not_now">Not now</string>
+    <string name="ar_install_title">Google Play Services for AR is needed</string>
+    <string name="ar_install_body">AR runs on Google Play Services for AR, which is missing or out of date on this phone.</string>
+    <string name="ar_install_action">Install or update</string>
+    <string name="ar_unavailable_title">AR is not available on this phone</string>
+    <string name="ar_unavailable_body">This phone cannot run Google Play Services for AR.</string>
+    <string name="ar_open_map">Open the map</string>
+    <string name="ar_unknown_title">Could not check for AR</string>
+    <string name="ar_unknown_body">The check could not be completed, maybe because the phone is offline.</string>
+    <string name="ar_try_again">Try again</string>
+</resources>
