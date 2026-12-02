@@ -172,10 +172,10 @@ data class ChatMessage(
                   }
               val imageUrl =
                   map["imageUrl"]?.let { value ->
-                    require(value is String && value.isNotBlank()) {
+                    require(value is String) {
                       "Invalid chat message data: 'imageUrl' is missing or invalid."
                     }
-                    value
+                    value.ifBlank { null }
                   } ?: (map["imageUrls"] as? List<*>)?.firstOrNull() as? String
               MessageContent.Text(text, imageUrl)
             }

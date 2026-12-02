@@ -167,6 +167,7 @@ class ChatTest {
   }
 
   /** Breaks if text message serialization loses fields or image URLs. */
+  /** Breaks if text message serialization with an image loses fields or image URLs. */
   @Test
   fun textMessageMapRoundTrips() {
     val original =
@@ -189,6 +190,13 @@ class ChatTest {
         ),
         original.toMap(),
     )
+    assertEquals(original, ChatMessage.fromMap(original.toMap()))
+  }
+
+  /** Breaks if plain text message serialization without image does not round trip from its map. */
+  @Test
+  fun plainTextMessageMapRoundTrips() {
+    val original = message(content = MessageContent.Text("Hello"))
     assertEquals(original, ChatMessage.fromMap(original.toMap()))
   }
 
