@@ -103,7 +103,8 @@ class ComponentPreviewsTest {
 
   /**
    * Breaks if the suggestions preview does not render the credit under each of its two lists of
-   * places, and both messages.
+   * places, and both messages. The messages are checked to exist, not to be displayed: the four
+   * menus are taller than a small screen, as on the emulator of the CI.
    */
   @Test
   fun locationSuggestionsPreview_showsTheResultsAndBothMessages() {
@@ -112,10 +113,8 @@ class ComponentPreviewsTest {
     composeTestRule
         .onAllNodesWithText(string(R.string.location_search_attribution))
         .assertCountEquals(2)
-    composeTestRule
-        .onNodeWithText(string(R.string.location_search_no_result_title))
-        .assertIsDisplayed()
-    composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.location_search_no_result_title)).assertExists()
+    composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertExists()
   }
 
   // The notice snackbar preview renders without crashing and shows the message.
