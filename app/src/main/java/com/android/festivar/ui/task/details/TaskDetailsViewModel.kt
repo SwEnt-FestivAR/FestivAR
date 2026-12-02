@@ -260,10 +260,11 @@ class TaskDetailsViewModel(
 
   /**
    * Adds the current user to the task's assignees, and the task to the user's [User.tasksAssigned]
-   * and to its event. Does nothing unless [TaskDetailsUiState.canTake].
+   * and to its event. Does nothing unless [TaskDetailsUiState.canTake], and nothing is saved if the
+   * latest role of the user no longer lets them take it.
    */
   fun take() =
-      saveIf({ it.canTake }) {
+      saveIf({ it.canTake }, stillAllowed = { it.takePermission }) {
         dataRepository.joinTask(taskId, currentUser.uid)
         repository.getTask(taskId)
       }
@@ -293,17 +294,24 @@ class TaskDetailsViewModel(
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
   }
 
-  /** Completes the task. Does nothing unless the task is yours. */
+  /**
+   * Completes the task. Does nothing unless the task is yours, and nothing is saved if the latest
+   * role of the user no longer lets them mark it done.
+   */
   fun markDone() {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
-    saveIf({ it.canMarkDone }) {
+    saveIf({ it.canMarkDone }, stillAllowed = { it.markDonePermission }) {
       val completedTask = it.complete()
       repository.editTask(taskId, completedTask)
       completedTask
     }
   }
 
-  /** Deletes the task. Does nothing unless [TaskDetailsUiState.canDelete]. */
+  /**
+   * Deletes the task. Does nothing unless [TaskDetailsUiState.canDelete]. The permissions are read
+   * again before deleting, as a role may have changed while the screen is open: if the latest role
+   * no longer lets the user delete the task, nothing is deleted and the new permissions are shown.
+   */
   fun deleteTask(onDeleted: () -> Unit = {}) {
     val before = _uiState.getAndUpdate {
       if (it.canDelete && !it.isLoading && !it.isUpdating) {
@@ -316,6 +324,12 @@ class TaskDetailsViewModel(
 
     viewModelScope.launch {
       try {
+        val latest = latestPermissions()
+        if (!latest.deletePermission) {
+          Log.w(LOG_TAG, "The current user can no longer delete task $taskId")
+          _uiState.update { it.copy(permissions = latest, isUpdating = false) }
+          return@launch
+        }
         dataRepository.deleteTask(taskId)
       } catch (e: CancellationException) {
         _uiState.update { it.copy(isUpdating = false) }
@@ -337,12 +351,26 @@ class TaskDetailsViewModel(
 
   // editTask overwrites the whole task, so two users acting at once can lose a change:
   // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
-  // save stores the change and returns the task to show.
-  private fun saveIf(allowed: (TaskDetailsUiState) -> Boolean, save: suspend (Task) -> Task) {
+  // save stores the change and returns the task to show. When stillAllowed is given, it is checked
+  // on the latest permissions before save: if it no longer holds, nothing is saved and the latest
+  // permissions are shown.
+  private fun saveIf(
+      allowed: (TaskDetailsUiState) -> Boolean,
+      stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = null,
+      save: suspend (Task) -> Task,
+  ) {
     val task = startSaving(allowed) ?: return
 
     viewModelScope.launch {
       try {
+        if (stillAllowed != null) {
+          val latest = latestPermissions()
+          if (!stillAllowed(latest)) {
+            Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
+            finishSaving(null, permissions = latest)
+            return@launch
+          }
+        }
         val saved = save(task)
         finishSaving(saved, permissions = permissionsAfterSave(saved))
       } catch (e: CancellationException) {
@@ -366,6 +394,18 @@ class TaskDetailsViewModel(
       if (canRun(it)) it.copy(isUpdating = true, errorMsg = null) else it
     }
     return before.task?.takeIf { canRun(before) }
+  }
+
+  /**
+   * The permissions of the current user on the latest stored task, in its latest stored event, read
+   * at the tap so that a role changed while the screen is open is applied before anything is
+   * written.
+   *
+   * @throws Exception If the task or its event cannot be read: the action then fails as a save.
+   */
+  private suspend fun latestPermissions(): TaskDetailsPermissions {
+    val task = repository.getTask(taskId)
+    return permissionsIn(eventsRepository.getEvent(task.eventId), task)
   }
 
   /**
