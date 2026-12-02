@@ -215,10 +215,11 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if member selection text fails to show choose members or selected count (lines 146-150).
+   * Breaks if member selection text fails to show choose members when only pinned member is
+   * selected (lines 146-150).
    */
   @Test
-  fun showsChooseMembersOrPluralCountBasedOnSelection() {
+  fun showsChooseMembersWhenOnlyPinnedMemberSelected() {
     composeTestRule.setContent {
       AppTheme {
         ChatFormContent(
@@ -244,6 +245,39 @@ class ChatFormContentTest {
     }
 
     composeTestRule.onNodeWithText("Choose members").assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if member selection text fails to show plural selected count when additional members are
+   * selected (lines 146-150).
+   */
+  @Test
+  fun showsPluralSelectedCountWhenAdditionalMembersSelected() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(),
+            event = event,
+            members = listOf(owner, member1),
+            selectedMemberIds = setOf(owner.uid, member1.uid),
+            pinnedMemberIds = setOf(owner.uid),
+            isLoading = false,
+            isEditable = true,
+            isSaving = false,
+            canSubmit = false,
+            errorMessage = null,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("2 members selected").assertIsDisplayed()
   }
 
   /**
@@ -282,11 +316,11 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if selected members summaries or dividers fail to render when additional members are
-   * selected (lines 168-172).
+   * Breaks if selected members summaries fail to render when additional members are selected (lines
+   * 168-172).
    */
   @Test
-  fun rendersSelectedMembersSummariesAndDividers() {
+  fun rendersSelectedMembersSummaries() {
     composeTestRule.setContent {
       AppTheme {
         ChatFormContent(
