@@ -1,0 +1,434 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.chat.details
+
+import com.android.festivar.R
+import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.ChatRepositoryLocal
+import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.user.User
+import com.android.festivar.model.user.UsersRepository
+import com.android.festivar.model.user.UsersRepositoryLocal
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatDetailsViewModelTest {
+  private val me = User(ME, "Mia", "Keller")
+  private val owner = User("owner", "Olga", "Owner")
+  private val teamLead = User("tl", "Tess", "Lead")
+  // A lower case name, to tell a case-insensitive order from a case-sensitive one.
+  private val alice = User("alice", "alice", "martin")
+  private val bob = User("bob", "Bob", "Dupont")
+  // Still stored, but no longer a member of the event. "ghost", a member, is not stored.
+  private val zed = User("zed", "Zed", "Gone")
+  private val stored = listOf(me, owner, teamLead, alice, bob, zed)
+
+  private val bar = chat(BAR, ME, "alice")
+  private val loadFailed = R.string.chat_details_load_failed
+  private val deleteFailed = R.string.chat_details_delete_failed
+
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(UnconfinedTestDispatcher())
+  }
+
+  @After
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  /**
+   * Breaks if the first state is not loading and empty, so that the screen flashes empty, or if
+   * anything is fetched before the screen asks for it.
+   */
+  @Test
+  fun initialStateIsLoadingAndFetchesNothing() {
+    val chats = FakeChatRepository(listOf(bar))
+    val events = FakeEventsRepository(eventsOf(Role.STAFF))
+    val users = FakeUsers(stored)
+
+    val state = viewModel(chats, events, users).uiState.value
+
+    assertEquals(ChatDetailsUIState(), state)
+    assertTrue(state.isLoading)
+    assertEquals(0, chats.getCalls + events.calls + users.calls)
+  }
+
+  /**
+   * Breaks if a name comes from the event instead of the stored users, if a missing user fails the
+   * load or drops the member, if the order is not role first (highest first), then named before
+   * unnamed, then by name ignoring case, if a former member of the event has a role or is not last,
+   * or if the current user is not the only one flagged.
+   */
+  @Test
+  fun loadShowsTheChatItsEventAndItsMembersByRoleThenName() = runTest {
+    val members = listOf("bob", "alice", ME, "owner", "ghost", "tl", "zed")
+    val crew = chat(BAR, *members.toTypedArray())
+
+    val state = loadedState(crew)
+
+    assertEquals(
+        ChatDetailsUIState(
+            chat = crew,
+            eventTitle = "Festival",
+            members =
+                listOf(
+                    member(owner, Role.OWNER),
+                    member(teamLead, Role.TEAM_LEAD),
+                    member(User("ghost"), Role.TEAM_LEAD),
+                    member(alice, Role.STAFF),
+                    member(bob, Role.STAFF),
+                    member(me, Role.STAFF),
+                    member(zed, null),
+                ),
+            isLoading = false,
+        ),
+        state,
+    )
+  }
+
+  /**
+   * Breaks if the General chat lists no member (its stored members are empty), lists the visitors,
+   * allows deleting it, or if deleting it reaches the repository.
+   */
+  @Test
+  fun theGeneralChatListsTheEventMembersWhoMaySeeChatsAndCannotBeDeleted() = runTest {
+    val chats = FakeChatRepository(listOf(Chat(EVENT_ID, EVENT_ID)))
+    val viewModel = viewModel(chats, eventsOf(Role.OWNER), chatId = EVENT_ID)
+
+    viewModel.load()
+    viewModel.deleteChat()
+
+    val state = viewModel.uiState.value
+    assertEquals(listOf(ME, "tl", "ghost", "alice", "bob"), state.members.map { it.user.uid })
+    assertTrue(state.isGeneralChat)
+    assertEquals(ChatDetailsPermissions(canEditChat = true), state.permissions)
+    assertFalse(state.canDelete)
+    assertEquals(0, chats.deleteCalls)
+    assertEquals(listOf(EVENT_ID), chats.getAllChats().map { it.chatId })
+  }
+
+  /**
+   * Breaks if a role gets the permissions of another, if a user outside the event or outside the
+   * chat, or a visitor, gets the chat, its members, an error, or makes a user fetch.
+   */
+  @Test
+  fun eachRoleGetsItsPermissions() = runTest {
+    val creators = setOf(Role.STAFF_MANAGER, Role.ADMIN, Role.OWNER)
+    val cases =
+        (Role.entries + null).map { Triple("$it", it, bar) } +
+            Triple("staff outside the chat", Role.STAFF, chat(BAR, "alice"))
+
+    for ((label, role, chat) in cases) {
+      val users = FakeUsers(stored)
+      val viewModel = viewModel(FakeChatRepository(listOf(chat)), eventsOf(role), users)
+
+      viewModel.load()
+
+      val state = viewModel.uiState.value
+      val canSee = role != null && role != Role.VISITOR && ME in chat.members
+      val creates = canSee && role in creators
+      assertEquals(label, ChatDetailsPermissions(canSee, creates, creates), state.permissions)
+      assertEquals(label, creates, state.canDelete)
+      assertEquals(label, if (canSee) chat else null, state.chat)
+      assertEquals(label, canSee, state.members.isNotEmpty())
+      assertEquals(label, canSee, users.calls > 0)
+      assertNull(label, state.errorMsg)
+      assertFalse(label, state.isLoading)
+    }
+  }
+
+  /**
+   * Breaks if a failing chat, event or user fetch (not a missing user) or a missing chat repository
+   * is not a load error (a crash, or members shown without names), if a failed reload loses the
+   * chat, or if a successful retry keeps the error.
+   */
+  @Test
+  fun aFailedLoadShowsTheErrorAndARetryRecovers() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    val events = FakeEventsRepository(eventsOf(Role.STAFF))
+    val users = FakeUsers(stored)
+    val viewModel = viewModel(chats, events, users)
+    viewModel.load()
+    val shown = viewModel.uiState.value
+    val sources: List<(Exception?) -> Unit> =
+        listOf({ chats.failure = it }, { events.failure = it }, { users.failure = it })
+
+    for (setFailure in sources) {
+      setFailure(IllegalStateException("offline"))
+      viewModel.load()
+
+      assertEquals(shown.copy(errorMsg = loadFailed), viewModel.uiState.value)
+
+      setFailure(null)
+    }
+    viewModel.load()
+
+    assertEquals(shown, viewModel.uiState.value)
+
+    val withoutChats = viewModel(null)
+    withoutChats.load()
+
+    assertEquals(
+        ChatDetailsUIState(isLoading = false, errorMsg = loadFailed),
+        withoutChats.uiState.value,
+    )
+  }
+
+  /**
+   * Breaks if the chat is deleted without going through the data repository (a dangling id stays in
+   * the event's chatIds), or if the state never says the chat is deleted.
+   */
+  @Test
+  fun deleteChatDeletesItUnlinksItFromTheEventAndIsDeleted() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    val events = eventsOf(Role.OWNER)
+    val viewModel = loadedViewModel(chats, events)
+
+    viewModel.deleteChat()
+
+    assertTrue(viewModel.uiState.value.isDeleted)
+    assertEquals(emptyList<Chat>(), chats.getAllChats())
+    assertEquals(listOf(EVENT_ID), events.getEvent(EVENT_ID).chatIds)
+  }
+
+  /**
+   * Breaks if a failed deletion drops the chat, marks it deleted, leaves the deletion running (no
+   * retry), shows no error or keeps it after clearError.
+   */
+  @Test
+  fun aFailedDeletionKeepsTheChatAndShowsItsErrorUntilCleared() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    val viewModel = loadedViewModel(chats)
+    val shown = viewModel.uiState.value
+    chats.deleteFailure = IllegalStateException("denied")
+
+    viewModel.deleteChat()
+
+    assertEquals(shown.copy(errorMsg = deleteFailed), viewModel.uiState.value)
+
+    viewModel.clearError()
+
+    assertEquals(shown, viewModel.uiState.value)
+
+    chats.deleteFailure = null
+    viewModel.deleteChat()
+
+    assertTrue(viewModel.uiState.value.isDeleted)
+  }
+
+  /**
+   * Breaks if a second load or delete runs during a load or a deletion (a double tap, a resume), if
+   * a load runs once the chat is deleted, or if a user without the right deletes the chat, or if a
+   * retry keeps the old error or does not show as loading.
+   */
+  @Test
+  fun nothingRunsTwice() = runTest {
+    val loading = FakeChatRepository(listOf(bar))
+    val loadingModel = viewModel(loading)
+    loading.failure = IllegalStateException("offline")
+    loadingModel.load()
+    loading.failure = null
+    loading.gate = CompletableDeferred()
+    loadingModel.load()
+    loadingModel.load()
+
+    assertEquals(2, loading.getCalls)
+    assertEquals(ChatDetailsUIState(), loadingModel.uiState.value)
+
+    val deleting = FakeChatRepository(listOf(bar))
+    val deletingModel = loadedViewModel(deleting)
+    val fetches = deleting.getCalls
+    deleting.deleteGate = CompletableDeferred()
+    deletingModel.deleteChat()
+    deletingModel.deleteChat()
+    deletingModel.load()
+
+    assertEquals(1, deleting.deleteCalls)
+    assertEquals(fetches + 1, deleting.getCalls)
+
+    deleting.deleteGate?.complete(Unit)
+    deletingModel.load()
+
+    assertEquals(fetches + 1, deleting.getCalls)
+
+    val staff = FakeChatRepository(listOf(bar))
+    val staffModel = loadedViewModel(staff, eventsOf(Role.STAFF))
+    staffModel.deleteChat()
+
+    assertEquals(0, staff.deleteCalls)
+    assertFalse(staffModel.uiState.value.isDeleting)
+  }
+
+  /**
+   * Breaks if a CancellationException of the chat fetch shows the load error or blocks the next
+   * load, or if a cancelled deletion stays "deleting" or shows the deletion error.
+   */
+  @Test
+  fun aCancellationIsNeverAnError() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    chats.failure = CancellationException("cancelled")
+    val viewModel = viewModel(chats, eventsOf(Role.OWNER))
+
+    viewModel.load()
+
+    assertNull(viewModel.uiState.value.errorMsg)
+
+    chats.failure = null
+    viewModel.load()
+
+    assertEquals(bar, viewModel.uiState.value.chat)
+
+    chats.deleteFailure = CancellationException("cancelled")
+    viewModel.deleteChat()
+
+    assertFalse(viewModel.uiState.value.isDeleting)
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  private fun viewModel(
+      chats: ChatRepository?,
+      events: EventsRepository = eventsOf(Role.STAFF),
+      users: UsersRepository = FakeUsers(stored),
+      chatId: String = BAR,
+  ) =
+      ChatDetailsViewModel(
+          chatId,
+          DataRepositoryLocal(
+              FakeAuthRepository(),
+              eventsRepository = events,
+              usersRepository = users,
+              chatRepository = chats,
+          ),
+          currentUserId = ME,
+      )
+
+  /** A view model that has loaded, as the owner unless told otherwise. */
+  private fun loadedViewModel(
+      chats: ChatRepository,
+      events: EventsRepository = eventsOf(Role.OWNER),
+  ) = viewModel(chats, events).also { it.load() }
+
+  private fun loadedState(chat: Chat) =
+      loadedViewModel(FakeChatRepository(listOf(chat)), eventsOf(Role.STAFF)).uiState.value
+
+  private fun member(user: User, role: Role?) = ChatDetailsMember(user, role, user.uid == ME)
+
+  private fun chat(chatId: String, vararg members: String) =
+      Chat(chatId, EVENT_ID, name = "Bar crew", members = members.toList())
+
+  private fun eventsOf(myRole: Role?) = EventsRepositoryLocal(listOf(event(myRole)))
+
+  /**
+   * The event, where the signed-in user has [myRole], or is not a member if it is `null`. "ghost"
+   * is a member without a stored user, and "visitor" the only one who may not see chats.
+   */
+  private fun event(myRole: Role?): Event {
+    val ownerId = if (myRole == Role.OWNER) ME else "owner"
+    val roles =
+        mapOf(
+            ownerId to Role.OWNER,
+            "tl" to Role.TEAM_LEAD,
+            "ghost" to Role.TEAM_LEAD,
+            "alice" to Role.STAFF,
+            "bob" to Role.STAFF,
+            "visitor" to Role.VISITOR,
+        ) + listOfNotNull(myRole?.let { ME to it })
+    return Event(
+        EVENT_ID,
+        ownerId,
+        "Festival",
+        members = roles.keys.map { User(it) },
+        roles = roles,
+        startDate = ZonedDateTime.of(2026, 10, 17, 8, 0, 0, 0, ZoneOffset.UTC),
+        endDate = ZonedDateTime.of(2026, 10, 17, 18, 0, 0, 0, ZoneOffset.UTC),
+        chatIds = listOf(EVENT_ID, BAR),
+    )
+  }
+
+  /**
+   * Serves [chats] like [ChatRepositoryLocal], or throws [failure] on a fetch and [deleteFailure]
+   * on a deletion, and counts both. While a gate is set, the fetch or the deletion waits for it.
+   */
+  private class FakeChatRepository(
+      chats: List<Chat>,
+      private val local: ChatRepository = ChatRepositoryLocal(chats),
+  ) : ChatRepository by local {
+    var getCalls = 0
+    var deleteCalls = 0
+    var failure: Exception? = null
+    var deleteFailure: Exception? = null
+    var gate: CompletableDeferred<Unit>? = null
+    var deleteGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getChat(chatId: String): Chat {
+      getCalls++
+      failure?.let { throw it }
+      gate?.await()
+      return local.getChat(chatId)
+    }
+
+    override suspend fun deleteChat(chatId: String) {
+      deleteCalls++
+      deleteFailure?.let { throw it }
+      deleteGate?.await()
+      local.deleteChat(chatId)
+    }
+  }
+
+  /** Serves [local], or throws [failure], and counts the event fetches. */
+  private class FakeEventsRepository(
+      private val local: EventsRepository,
+  ) : EventsRepository by local {
+    var calls = 0
+    var failure: Exception? = null
+
+    override suspend fun getEvent(eventId: String): Event {
+      calls++
+      failure?.let { throw it }
+      return local.getEvent(eventId)
+    }
+  }
+
+  /** Serves [users], or throws [failure], and counts the user fetches. */
+  private class FakeUsers(
+      users: List<User>,
+      private val local: UsersRepository = UsersRepositoryLocal(users),
+  ) : UsersRepository by local {
+    var calls = 0
+    var failure: Exception? = null
+
+    override suspend fun getUser(uId: String): User {
+      calls++
+      failure?.let { throw it }
+      return local.getUser(uId)
+    }
+  }
+
+  private companion object {
+    const val EVENT_ID = "event-1"
+    const val BAR = "bar"
+    const val ME = "me"
+  }
+}
