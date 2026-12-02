@@ -33,6 +33,8 @@ import com.android.festivar.ui.components.forms.FestivarTextField
  * @param modifier Applied to the text field: pass the test tag of the field here.
  * @param enabled Whether the field can be edited, `false` for instance while a form is saving.
  * @param tags The test tags of the menu.
+ * @param onFocusLost Called when the field loses the focus, for the form to pass
+ *   `LocationSearch.onFocusLost`: a text that names no chosen place is then blanked.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +47,7 @@ fun LocationSearchField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tags: LocationSearchTags = LocationSearchTags(),
+    onFocusLost: () -> Unit = {},
 ) {
   var focused by remember { mutableStateOf(false) }
   val expanded = focused && state.hasSuggestions()
@@ -57,7 +60,10 @@ fun LocationSearchField(
         label = label,
         modifier =
             modifier
-                .onFocusChanged { focused = it.hasFocus }
+                .onFocusChanged {
+                  if (focused && !it.hasFocus) onFocusLost()
+                  focused = it.hasFocus
+                }
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled),
         enabled = enabled,
     )
