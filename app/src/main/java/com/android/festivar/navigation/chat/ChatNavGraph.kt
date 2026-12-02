@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -10,32 +11,27 @@ import androidx.navigation.navArgument
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.RequireSignedIn
+import com.android.festivar.navigation.announcement.requireEventId
 import com.android.festivar.ui.chat.create.CreateChatScreen
 import com.android.festivar.ui.chat.create.CreateChatViewModel
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
 import com.android.festivar.ui.chat.overview.ChatsOverviewViewModel
 
-/** The destinations linking an event's chat overview to chat creation. */
-fun NavGraphBuilder.chatGraph(
-    navController: NavHostController,
-    dataRepository: DataRepository,
-) {
+/** The destinations of the chat feature. */
+fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: DataRepository) {
+  // Reached through AppScreens.chatsOverview(eventId). The route carries the id of the event whose
+  // chats are shown.
   composable(
       route = "${AppScreens.ChatsOverview.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val eventId =
-        requireNotNull(backStackEntry.arguments?.getString("eventId")) {
-          "eventId argument is required"
-        }
+    val eventId = requireEventId(backStackEntry)
     require(eventId.isNotBlank()) { "eventId must not be blank" }
-    val navigator = ChatsNavigator(navController)
+    val navigator = ChatsOverviewNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       ChatsOverviewScreen(
           viewModel =
-              viewModel(key = "$eventId:${firebaseUser.uid}") {
-                ChatsOverviewViewModel(eventId, dataRepository, firebaseUser.uid)
-              },
+              viewModel { ChatsOverviewViewModel(eventId, dataRepository, firebaseUser.uid) },
           onBack = navigator.onBack,
           onCreateChat = { navigator.onCreateChat(eventId) },
       )
@@ -45,20 +41,19 @@ fun NavGraphBuilder.chatGraph(
       route = "${AppScreens.CreateChat.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val eventId =
-        requireNotNull(backStackEntry.arguments?.getString("eventId")) {
-          "eventId argument is required"
-        }
+    val eventId = requireEventId(backStackEntry)
     require(eventId.isNotBlank()) { "eventId must not be blank" }
-    val navigator = ChatsNavigator(navController)
+    val leave: () -> Unit = {
+      if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
+    }
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       CreateChatScreen(
           viewModel =
               viewModel(key = "$eventId:${firebaseUser.uid}") {
                 CreateChatViewModel(eventId, firebaseUser.uid, dataRepository)
               },
-          onBack = navigator.onBack,
-          onChatCreated = navigator.onBack,
+          onBack = leave,
+          onChatCreated = leave,
       )
     }
   }

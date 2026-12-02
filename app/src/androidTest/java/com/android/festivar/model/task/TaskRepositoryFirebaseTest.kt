@@ -5,6 +5,8 @@ package com.android.festivar.model.task
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
@@ -79,7 +81,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task.startTime.toString(), data["startTime"])
     assertEquals(task.endTime.toString(), data["endTime"])
     assertEquals(task.estimatedTime!!.toNanos(), data["estimatedTime"])
-    assertEquals(task.location, data["location"])
+    assertEquals(task.location?.toMap(), data["location"])
     assertEquals(task.priority.name, data["priority"])
     assertEquals(task.maxAssign, data["maxAssign"])
     assertEquals(task.assignees.map { it.uid }, data["assignees"])
@@ -234,6 +236,43 @@ class TaskRepositoryFirebaseTest {
     } finally {
       document.delete().await()
     }
+  }
+
+  /** Breaks if the location of a task is not saved with its coordinates and read back. */
+  @Test
+  fun location_isSavedAndReadBack() = runBlocking {
+    repository.addTask(task)
+
+    assertEquals(task.location, repository.getTask(task.taskId).location)
+  }
+
+  /** Breaks if editing a task to no location keeps the place it had before. */
+  @Test
+  fun location_isClearedByAnEditWithoutLocation() = runBlocking {
+    repository.addTask(task)
+
+    repository.editTask(task.taskId, task.copy(location = null))
+
+    assertNull(repository.getTask(task.taskId).location)
+  }
+
+  /** Breaks if a task saved with a text location, before the coordinates, stops loading. */
+  @Test
+  fun location_savedAsTextReadsAsNoLocation() = runBlocking {
+    repository.addTask(task)
+    Firebase.firestore
+        .collection(TASK_COLLECTION_PATH)
+        .document(task.taskId)
+        .update("location", "EPFL")
+        .await()
+
+    assertNull(repository.getTask(task.taskId).location)
+  }
+
+  /** Breaks if a task without a location is written with a value other than `null`. */
+  @Test
+  fun toFirestoreData_serializesNoLocationAsNull() {
+    assertNull(invokeToFirestoreData(task.copy(location = null))["location"])
   }
 
   // Breaks if the structure of a spot is not written, or comes back changed.
@@ -405,7 +444,7 @@ class TaskRepositoryFirebaseTest {
           startTime = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich")),
           endTime = ZonedDateTime.of(2026, 7, 1, 16, 0, 0, 0, ZoneId.of("Europe/Zurich")),
           estimatedTime = Duration.ofHours(1),
-          location = "EPFL",
+          location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.MEDIUM,
           maxAssign = 2,
           assignees = listOf(User("user-1")),

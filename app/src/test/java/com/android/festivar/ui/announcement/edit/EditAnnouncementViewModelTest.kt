@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.edit
 
 import android.os.Looper
@@ -13,8 +14,10 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.user.User
 import com.android.festivar.ui.announcement.AnnouncementFormState
-import com.android.festivar.ui.components.FieldError
+import com.android.festivar.ui.components.forms.FieldError
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -51,11 +54,23 @@ class EditAnnouncementViewModelTest {
           links = listOf("https://a.example"),
           pinned = false,
       )
+  // One member per case of the edit rule: the owner and a staff manager may edit any announcement,
+  // a team lead only their own (author-1 wrote it, lead-2 did not), and a staff member none.
   private val event =
       Event(
           eventId = "event-1",
           ownerId = "owner-1",
           title = "Balelec",
+          members =
+              listOf("owner-1", "manager-1", "author-1", "lead-2", "staff-1").map { User(it) },
+          roles =
+              mapOf(
+                  "owner-1" to Role.OWNER,
+                  "manager-1" to Role.STAFF_MANAGER,
+                  "author-1" to Role.TEAM_LEAD,
+                  "lead-2" to Role.TEAM_LEAD,
+                  "staff-1" to Role.STAFF,
+              ),
           startDate = ZonedDateTime.of(2026, 11, 6, 16, 0, 0, 0, zone),
           endDate = ZonedDateTime.of(2026, 11, 7, 4, 0, 0, 0, zone),
           announcements = listOf(seeded),
@@ -132,12 +147,14 @@ class EditAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if a setter edits a form that is not loaded, if save() writes it, or if hasChanges reads
-   * the announcement before it is loaded.
+   * Breaks if a setter edits a form that is not loaded, if save() writes it, if hasChanges reads
+   * the announcement before it is loaded, or if canEdit starts false, which makes the screen leave
+   * before the load.
    */
   @Test
   fun beforeLoadNothingIsEditableOrSavable() {
     val vm = viewModel()
+    assertTrue(vm.uiState.value.canEdit)
 
     vm.updateTitle("Typed too early")
     vm.save()
@@ -300,21 +317,70 @@ class EditAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if the owner is not checked, or only at load, so a user who no longer owns the event can
-   * save, or if the refused save shows no error.
+   * Breaks if canEdit at load ignores the role, the permission to edit any announcement or only
+   * one's own, or the author, if a non-member gets a load error instead of no right, or if a user
+   * who cannot edit can still change the form.
    */
   @Test
-  fun aUserWhoNoLongerOwnsTheEventCannotSave() {
-    var user = "owner-1"
-    val vm = editedViewModel(userId = { user })
-    assertTrue(vm.uiState.value.canSave)
-    user = "someone-else"
+  fun loadLetsOnlyTheMembersAllowedByTheirRoleEdit() {
+    val allowed =
+        mapOf(
+            "owner-1" to true,
+            "manager-1" to true,
+            "author-1" to true,
+            "lead-2" to false,
+            "staff-1" to false,
+            "outsider" to false,
+        )
 
-    assertFalse(vm.uiState.value.canSave)
-    vm.save()
+    allowed.forEach { (user, canEdit) ->
+      val vm = editedViewModel(userId = { user })
 
-    assertEquals(0, repo.edits)
-    assertSaveError(vm)
+      val state = vm.uiState.value
+      assertEquals(user, seeded, state.announcement)
+      assertNull(user, state.errorMsg)
+      assertEquals(user, canEdit, state.canEdit)
+      assertEquals(user, canEdit, state.canSave)
+      assertEquals(user, if (canEdit) "Doors open" else seeded.title, state.form.title)
+    }
+  }
+
+  /**
+   * Breaks if the right to edit is not checked again on the latest stored event with the user read
+   * again before writing, so a demoted, kicked out, signed out or switched user can still save, or
+   * if the refusal stays saving or shows the save error instead of turning canEdit off.
+   */
+  @Test
+  fun aUserWhoCanNoLongerEditIsRefusedAtSaveWithoutWriting() {
+    val demoted = event.copy(roles = event.roles + ("manager-1" to Role.STAFF))
+    val kicked =
+        event.copy(
+            members = event.members.filterNot { it.uid == "manager-1" },
+            roles = event.roles - "manager-1",
+        )
+    // The event stored at save time, and the user read at save time.
+    val cases =
+        listOf(demoted to "manager-1", kicked to "manager-1", event to "", event to "staff-1")
+
+    cases.forEach { (latest, userAtSave) ->
+      runBlocking { repo.local.editEvent("event-1", event) }
+      repo.edits = 0
+      var user = "manager-1"
+      val vm = editedViewModel(userId = { user })
+      assertTrue(vm.uiState.value.canSave)
+      runBlocking { repo.local.editEvent("event-1", latest) }
+      user = userAtSave
+
+      vm.save()
+
+      val state = vm.uiState.value
+      assertFalse(state.canEdit)
+      assertFalse(state.isSaving)
+      assertFalse(state.isSaved)
+      assertNull(state.errorMsg)
+      assertEquals(0, repo.edits)
+      assertEquals(seeded, stored())
+    }
   }
 
   /**

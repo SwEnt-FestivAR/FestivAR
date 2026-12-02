@@ -1,5 +1,6 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
 import androidx.lifecycle.ViewModel
@@ -292,7 +293,7 @@ class TaskOverviewViewModel(
               matches(it, state.filter) &&
                   (query.isEmpty() ||
                       it.title.contains(query, ignoreCase = true) ||
-                      it.location.contains(query, ignoreCase = true))
+                      it.location?.name.orEmpty().contains(query, ignoreCase = true))
             }
             .groupBy { sectionOf(it, now) }
             .toSortedMap(
@@ -346,7 +347,7 @@ class TaskOverviewViewModel(
   private fun row(task: Task) =
       OverviewRowUi(
           task = task,
-          location = task.location,
+          location = task.location?.name.orEmpty(),
           peopleNeeded = task.maxAssign,
           estimatedMinutes = task.estimatedTime?.toMinutes()?.toInt(),
           startTime = task.startTime?.withZoneSameInstant(clock.zone)?.toLocalTime(),

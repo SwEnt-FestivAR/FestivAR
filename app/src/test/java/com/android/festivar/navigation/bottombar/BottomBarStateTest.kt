@@ -6,8 +6,8 @@ import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.BottomBarState
 import com.android.festivar.navigation.TaskOrigin
 import com.android.festivar.navigation.bottomBarStateFor
-import com.android.festivar.ui.components.NavigationSubScreen
-import com.android.festivar.ui.components.NavigationTab
+import com.android.festivar.ui.components.layout.NavigationSubScreen
+import com.android.festivar.ui.components.layout.NavigationTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

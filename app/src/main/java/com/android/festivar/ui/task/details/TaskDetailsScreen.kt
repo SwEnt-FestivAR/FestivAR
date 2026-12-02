@@ -46,22 +46,24 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.DeleteMenuItem
-import com.android.festivar.ui.components.EditDeleteMenu
-import com.android.festivar.ui.components.FestivarConfirmDialog
-import com.android.festivar.ui.components.FixedBottomBar
-import com.android.festivar.ui.components.PeopleCard
 import com.android.festivar.ui.components.PillStyle
-import com.android.festivar.ui.components.SectionLabel
 import com.android.festivar.ui.components.StatusPill
-import com.android.festivar.ui.components.UserListBottomSheet
-import com.android.festivar.ui.components.UserTag
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
-import com.android.festivar.ui.components.peopleCount
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.layout.DeleteMenuItem
+import com.android.festivar.ui.components.layout.EditDeleteMenu
+import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.layout.SectionLabel
+import com.android.festivar.ui.components.people.PeopleCard
+import com.android.festivar.ui.components.people.UserListBottomSheet
+import com.android.festivar.ui.components.people.UserTag
+import com.android.festivar.ui.components.people.peopleCount
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -243,7 +245,7 @@ fun TaskDetailsContent(
         Body(task, status) { showPeople = true }
         VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
         // The location of a task is not stored yet: every task is at EPFL until it is.
-        TaskMapCard(EPFL_LOCATION, task.location)
+        TaskMapCard(EPFL_LOCATION, task.location?.name.orEmpty())
       }
     }
   }
@@ -321,9 +323,9 @@ private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
   )
   val rangeFormat = stringResource(R.string.details_time_range)
   whenLine(task, rangeFormat)?.let { SubtitleText(it, TaskDetailsScreenTestTags.WHEN) }
-  if (task.location.isNotBlank()) {
+  task.location?.let { place ->
     SubtitleText(
-        stringResource(R.string.details_location, task.location),
+        stringResource(R.string.details_location, place.name),
         TaskDetailsScreenTestTags.PLACE,
     )
   }
@@ -514,7 +516,7 @@ private val previewTask =
                 "the path. Ask Marie for the gaffer tape.",
         startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, previewZone),
         endTime = ZonedDateTime.of(2026, 10, 17, 9, 50, 0, 0, previewZone),
-        location = "Stage, north corner",
+        location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
         maxAssign = 1,
         ownerId = previewUser.uid,
     )
