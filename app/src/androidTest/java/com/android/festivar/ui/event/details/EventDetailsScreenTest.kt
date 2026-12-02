@@ -145,11 +145,20 @@ class EventDetailsScreenTest {
                 listOf(User(uid = "owner", name = "Olivia"), User(uid = "user", name = "Sami")),
             startDate = eventStartDate,
             endDate = eventEndDate,
+            location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5191, 6.5668)),
         )
 
     setContent(event, currentUserId = "user")
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
+  }
+
+  /** Breaks if an event without a position still shows a map card. */
+  @Test
+  fun mapCardIsAbsentWithoutALocation() {
+    setContent(eventSameMonth.copy(location = null))
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
   }
 
   /** Breaks if the dates and the place are not on one line under the title. */
