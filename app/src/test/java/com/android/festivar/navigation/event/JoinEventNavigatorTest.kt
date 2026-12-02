@@ -17,6 +17,7 @@ class JoinEventNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = JoinEventNavigator(navController)
 
+  /** Breaks if back from Join event does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
@@ -24,6 +25,10 @@ class JoinEventNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /**
+   * Breaks if opening the joined event does not open its details with the Join screen popped, so
+   * back would return to it.
+   */
   @Test
   fun openEventNavigatesToEventDetailsAndDropsTheJoinScreen() {
     val options = slot<NavOptionsBuilder.() -> Unit>()

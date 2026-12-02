@@ -24,12 +24,13 @@ import org.w3c.dom.Element
 @RunWith(AndroidJUnit4::class)
 class MainActivityManifestTest {
 
-  /**
-   * Without `adjustResize` the soft keyboard covers the bottom of a screen and a scrolling column
-   * has nothing to scroll, so the Join buttons of the join event screen cannot be reached.
-   */
   // The flag is deprecated from API 30 for edge-to-edge apps; this app targets SDK 34 and draws
   // behind no system bar, so the window manager still honours it.
+  /**
+   * Breaks if the main activity loses `adjustResize`: the soft keyboard then covers the bottom of a
+   * screen and a scrolling column has nothing to scroll, so the Join buttons of the join event
+   * screen cannot be reached.
+   */
   @Suppress("DEPRECATION")
   @Test
   fun theSoftKeyboardResizesTheMainActivityWindow() {

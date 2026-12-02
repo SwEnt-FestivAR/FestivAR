@@ -94,8 +94,15 @@ class EndToEndTest {
   @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
 
   /**
-   * Breaks if a new member cannot sign up, join the seeded event by its code, add and take a task
-   * and sign out, or the join and task are not stored.
+   * Breaks if a new member, on the real app and the Firebase emulators, cannot walk the whole
+   * journey: sign up and land on the empty events overview with its Join button, type the join code
+   * of the seeded event and join it, land on its details with its title, open its tasks as a team
+   * lead, add a task through the create form and find it listed, open it and take it so that Give
+   * back shows, go back through the overview and the details to the events and find the event under
+   * the upcoming chip, sign out from the profile, sign back in through the login form and find the
+   * event again. It also breaks if the join or the task are not stored: the event does not list the
+   * member, the member does not list the event, or the task does not belong to the event with the
+   * member on it.
    */
   @Test
   fun aNewMemberSignsUpJoinsAnEventByItsCodeAddsATaskTakesItAndSignsOut() {
@@ -180,8 +187,13 @@ class EndToEndTest {
   }
 
   /**
-   * Breaks if the join code is wrong, the bar highlights the wrong tab, a task's creator cannot
-   * delete it, declining deletes anyway, or the deleted task is still listed or stored.
+   * Breaks if a first new member, who signs up and joins the seeded event, does not see on its
+   * details the join code they typed, cannot open its task board with the bottom bar (Events nested
+   * under the tasks disc, with the right tab highlighted), cannot add two tasks from the board, or
+   * cannot delete one of them through the owner menu: the creator of a task gets no Delete,
+   * declining the confirmation deletes anyway, or confirming does not return to a board without it.
+   * It also breaks if, at the end, the deleted task is still listed or stored, or the task the
+   * member kept is no longer stored free.
    */
   @Test
   fun aMemberReadsTheJoinCodeOpensTheBoardAndDeletesATaskTheyAdded() {
@@ -223,8 +235,13 @@ class EndToEndTest {
   }
 
   /**
-   * Breaks if the voice note services are not wired, the bar follows the member wrongly, My tasks
-   * misses the taken task, the section outlives the give back, or the assignee is still stored.
+   * Breaks if a second new member, who signs up, joins the seeded event, adds a task and opens it,
+   * does not find the app wired with its voice note services (an empty voice note section with the
+   * record bar ready), sees the bottom bar follow them wrongly from the board to the task and to My
+   * tasks, cannot take the task and see themselves under On this task, does not find the taken task
+   * in My tasks or cannot open it from there, or cannot give it back after keeping it once with the
+   * On this task section gone. It also breaks if, at the end, the task still has an assignee or a
+   * voice note nobody recorded, or the member no longer lists the joined event.
    */
   @Test
   fun aMemberTakesATaskFindsItInMyTasksAndGivesItBack() {
@@ -261,8 +278,12 @@ class EndToEndTest {
   }
 
   /**
-   * Breaks if the voice note is not wired for another's task, owner controls leak to a volunteer,
-   * finishing a task is not stored, or the done state does not survive a new session.
+   * Breaks if a third new member, who joins the seeded event as staff, gets the Add task button, or
+   * opens the organizer's task and does not find it open, read-only (no edit or delete menu) and
+   * with the organizer's voice note to listen to but not to delete or record over. It also breaks
+   * if they cannot take the task and mark it done, if the stored task is not done with the
+   * volunteer on it, has another owner or a changed voice note, or if after signing back in the
+   * task is not under the Done chip of the board, still done and without Mark done.
    */
   @Test
   fun aVolunteerOpensTheOrganizersVoiceNoteTakesTheTaskAndMarksItDone() {
@@ -315,8 +336,12 @@ class EndToEndTest {
   }
 
   /**
-   * Breaks if a new organizer cannot sign up, create an event and find it under upcoming, or is not
-   * stored as its member.
+   * Breaks if a new organizer, on the real app and the Firebase emulators, cannot sign up, open
+   * Create from the empty events overview, fill the name, the days of tomorrow and the day after
+   * and the place, and create the event, or if the saved event does not return to the overview
+   * listed under the upcoming chip, does not open on its details with its title, or back from them
+   * does not return to the overview. It also breaks if, after signing out, the stored event does
+   * not list its creator as a member.
    */
   @Test
   fun aNewOrganizerSignsUpCreatesAnEventAndFindsIt() {

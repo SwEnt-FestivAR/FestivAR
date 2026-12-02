@@ -41,6 +41,10 @@ import org.junit.runner.RunWith
 class EventNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  /**
+   * Breaks if the Edit event route does not load the event of its argument, or back does not return
+   * to that event's details.
+   */
   @Test
   fun editEventRoute_loadsEventFromArgumentAndBackReturnsToDetails() {
     val eventId = "event-123"
@@ -196,11 +200,13 @@ class EventNavGraphTest {
     }
   }
 
+  /** Breaks if a blank event id is accepted by the Edit event route. */
   @Test
   fun editEventRoute_rejectsBlankEventId() {
     assertThrows(IllegalArgumentException::class.java) { requireEventId(" ") }
   }
 
+  /** Breaks if saving the Edit event route does not return to that event's details. */
   @Test
   fun editEventRoute_savingReturnsToDetails() {
     val eventId = "event-123"

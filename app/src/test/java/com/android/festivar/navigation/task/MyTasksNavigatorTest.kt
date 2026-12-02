@@ -14,8 +14,8 @@ class MyTasksNavigatorTest {
   private val navigator = MyTasksNavigator(navController)
 
   /**
-   * Turns red when a tapped row stops opening the details of that task, or stops telling them they
-   * were opened from My tasks.
+   * Breaks if a tapped row stops opening the details of that task, or stops telling them they were
+   * opened from My tasks.
    */
   @Test
   fun openTaskNavigatesToTaskDetails() {

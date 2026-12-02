@@ -14,6 +14,7 @@ class CreateEventNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = CreateEventNavigator(navController)
 
+  /** Breaks if back from Create event does not pop back to the events overview. */
   @Test
   fun backClickNavigatesToEventsOverview() {
     navigator.onBack()
@@ -21,6 +22,7 @@ class CreateEventNavigatorTest {
     verify { navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false) }
   }
 
+  /** Breaks if a created event does not pop back to the events overview. */
   @Test
   fun createdNavigatesBackToEventsOverview() {
     navigator.onCreated()

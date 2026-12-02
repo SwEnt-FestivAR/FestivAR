@@ -17,6 +17,7 @@ class AnnouncementDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = AnnouncementDetailsNavigator(navController)
 
+  /** Breaks if back from the announcement details does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
@@ -24,6 +25,7 @@ class AnnouncementDetailsNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /** Breaks if the details route does not hold the event id then the announcement id. */
   @Test
   fun detailsRouteIncludesEventAndAnnouncementIds() {
     assertEquals(
