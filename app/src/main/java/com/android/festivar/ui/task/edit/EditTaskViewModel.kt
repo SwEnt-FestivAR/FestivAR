@@ -9,6 +9,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.event.canEditTask
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.ui.components.datetime.DateTimeRange
@@ -32,8 +35,8 @@ import kotlinx.coroutines.withTimeout
  *
  * @property task The task as stored, or null until it is loaded (or if it could not be loaded).
  * @property form What the user edits, with the field rules of the Create task form.
- * @property isOwner Whether the current user owns the task, read when asked so a sign out after
- *   load is seen. Only the owner can save.
+ * @property canEdit False when the current user is not a member of the event of the task or their
+ *   role cannot edit it, so the screen must leave. True until the task is loaded.
  * @property isLoading True while a load runs; false before [EditTaskViewModel.load] is called.
  * @property isSaving True while a save is running, so a second tap does nothing.
  * @property isSaved True once the edit is stored; the form is then final.
@@ -42,7 +45,7 @@ import kotlinx.coroutines.withTimeout
 data class EditTaskUiState(
     val task: Task? = null,
     val form: CreateTaskUiState = CreateTaskUiState(),
-    val isOwner: () -> Boolean = { false },
+    val canEdit: Boolean = true,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
@@ -66,8 +69,7 @@ data class EditTaskUiState(
 
   /** Whether the "Save" button can be pressed. [hasChanges] implies that a task is loaded. */
   val canSave: Boolean
-    get() =
-        isOwner() && form.isValid && maxAssignError == null && hasChanges && !isSaving && !isSaved
+    get() = canEdit && form.isValid && maxAssignError == null && hasChanges && !isSaving && !isSaved
 
   /**
    * Builds the edited [Task]. What the form does not own (assignees, takenAt, spot, completion,
@@ -139,13 +141,18 @@ private const val SAVE_TIMEOUT_MS = 15_000L
 
 /**
  * Holds the state of the Edit task screen: loads the task, edits it in the Create task form and
- * saves it through the tasks repository of [dataRepository].
+ * saves it through the tasks repository of [dataRepository]. Only a member whose role in the event
+ * of the task allows it (see [Event.canEditTask]) gets the form, and the role is checked again
+ * before each save.
  *
  * @param taskId The task to edit. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user; only the owner of the task can save.
- * @param dataRepository Gives the tasks repository the task is read from and saved to.
- * @param saveTimeoutMs How long a save may last before it is reported as failed. A failed save is
- *   followed by a read under the same timeout.
+ * @param currentUserId Gives the uid of the signed-in user, read at each check so a sign out is
+ *   seen.
+ * @param dataRepository Gives the tasks repository the task is read from and saved to, and the
+ *   events repository the roles are read from.
+ * @param saveTimeoutMs How long each step of a save may last before it is reported as failed: the
+ *   read of the event that checks the role first, then the write, and after a failed write the read
+ *   of the task that checks whether it was stored.
  * @param zone The time zone the form shows the times in. The device's one by default.
  */
 class EditTaskViewModel
@@ -168,6 +175,8 @@ private constructor(
 
   private val repository: TasksRepository = dataRepository.tasksRepository
 
+  private val eventsRepository: EventsRepository = dataRepository.eventsRepository
+
   private val _uiState = MutableStateFlow(EditTaskUiState(form = CreateTaskUiState(zone = zone)))
 
   /** The state of the form, read by the screen. */
@@ -176,8 +185,10 @@ private constructor(
   private var loadJob: Job? = null
 
   /**
-   * Loads the task once; a running load is not started twice, and a resume never wipes unsaved
-   * edits. After a failed load it can be called again.
+   * Loads the task and its event once, and fills the form only if the current user can edit the
+   * task; otherwise sets [EditTaskUiState.canEdit] to false without filling it. A running load is
+   * not started twice, and a resume never wipes unsaved edits. After a failed load it can be called
+   * again.
    */
   fun load() {
     if (loadJob?.isActive == true || _uiState.value.task != null) return
@@ -185,14 +196,13 @@ private constructor(
     loadJob = viewModelScope.launch {
       try {
         val task = repository.getTask(taskId)
+        val event = eventsRepository.getEvent(task.eventId)
         _uiState.update {
-          it.copy(
-              task = task,
-              form = task.toForm(zone),
-              isOwner = { task.ownerId == currentUserId() },
-              isLoading = false,
-              errorMsg = null,
-          )
+          if (event.allowsEditing(task)) {
+            it.copy(task = task, form = task.toForm(zone), isLoading = false, errorMsg = null)
+          } else {
+            it.copy(canEdit = false, isLoading = false, errorMsg = null)
+          }
         }
       } catch (e: CancellationException) {
         throw e
@@ -220,24 +230,32 @@ private constructor(
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
   /**
-   * Saves the edited task. Does nothing unless [EditTaskUiState.canSave]; a loaded task the user no
-   * longer owns shows the save error instead.
+   * Saves the edited task. Does nothing unless [EditTaskUiState.canSave]. The latest stored event
+   * is read first: if the current user can no longer edit the task (role changed, removed from the
+   * event, signed out), nothing is written and [EditTaskUiState.canEdit] is set to false; if the
+   * event cannot be read, nothing is written and the save error is shown.
    */
   fun save() {
     val state = _uiState.value
-    // Checked before canSave, which also reads isOwner: the screen may still show the button
-    // enabled from before a sign out, so the tap must say why nothing is saved.
-    if (state.task != null && !state.isOwner()) {
-      // The signed-in user changed since the load: save nothing and show the save error.
-      Log.e(TAG, "save called by a user who does not own task $taskId")
-      _uiState.update { it.copy(errorMsg = R.string.edit_task_error_save_failed) }
-      return
-    }
     if (!state.canSave) return
     // Built outside the try: the state was just checked, so a failure here is a bug.
     val newTask = state.toTask()
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
+      when (canStillEdit(newTask)) {
+        true -> Unit
+        false -> {
+          Log.w(TAG, "The current user can no longer edit task $taskId")
+          _uiState.update { it.copy(isSaving = false, canEdit = false) }
+          return@launch
+        }
+        null -> {
+          _uiState.update {
+            it.copy(isSaving = false, errorMsg = R.string.edit_task_error_save_failed)
+          }
+          return@launch
+        }
+      }
       val saved =
           try {
             withTimeout(saveTimeoutMs) { repository.editTask(newTask.taskId, newTask) }
@@ -254,6 +272,42 @@ private constructor(
         if (saved) it.copy(task = newTask, isSaving = false, isSaved = true)
         else it.copy(isSaving = false, errorMsg = R.string.edit_task_error_save_failed)
       }
+    }
+  }
+
+  /**
+   * Tells whether the current user can edit [task] in this [Event], as decided by
+   * [Event.canEditTask]. A non-member (kicked out, or signed out with a blank uid) cannot edit, and
+   * is checked first since [Event.roleOf] throws for them.
+   *
+   * @param task The task to edit, linked to this [Event].
+   * @return `true` if the current user can edit [task], `false` otherwise.
+   */
+  private fun Event.allowsEditing(task: Task): Boolean {
+    val userId = currentUserId()
+    return userId in roles && canEditTask(userId, task)
+  }
+
+  /**
+   * Reads the latest stored event of [task] and tells whether the current user can still edit it. A
+   * cancellation resets [EditTaskUiState.isSaving] and is rethrown.
+   *
+   * @param task The task about to be saved.
+   * @return `true` or `false` as [allowsEditing] decides, or `null` if the event could not be read
+   *   (a failure, or no answer within the save timeout).
+   */
+  private suspend fun canStillEdit(task: Task): Boolean? {
+    return try {
+      withTimeout(saveTimeoutMs) { eventsRepository.getEvent(task.eventId) }.allowsEditing(task)
+    } catch (_: TimeoutCancellationException) {
+      Log.e(TAG, "The event of task $taskId could not be read in time before saving")
+      null
+    } catch (e: CancellationException) {
+      _uiState.update { it.copy(isSaving = false) }
+      throw e
+    } catch (e: Exception) {
+      Log.e(TAG, "The event of task $taskId could not be read before saving", e)
+      null
     }
   }
 
