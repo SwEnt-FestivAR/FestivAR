@@ -9,7 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,16 +25,20 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.theme.AppTheme
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -270,6 +277,7 @@ class EditEventScreenTest {
     assertEquals(1, backCount)
   }
 
+  /** Breaks if the screen does not load the event, save it or report the save to its caller. */
   @Test
   fun screenLoadsEventAndCallsSavedCallbackAfterSave() {
     val event = testState().event!!
@@ -280,6 +288,7 @@ class EditEventScreenTest {
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
             { event.ownerId },
+            locationRepository = LocationRepository { emptyList() },
         )
     var savedCount = 0
     var backCount = 0
@@ -339,6 +348,153 @@ class EditEventScreenTest {
 
     assertEquals(1, backCount)
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).assertDoesNotExist()
+  }
+
+  private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
+
+  /**
+   * Opens the edit screen of [event] with a ViewModel whose place search answers with [search], and
+   * returns the repository that holds the event.
+   */
+  private fun showScreen(
+      event: Event,
+      search: suspend (String) -> List<Location> = { listOf(vidy) },
+  ): EventsRepositoryLocal {
+    val repository = EventsRepositoryLocal(listOf(event))
+    val viewModel =
+        EditEventViewModel(
+            DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
+            { event.ownerId },
+            locationRepository = LocationRepository { query -> search(query) },
+        )
+    composeTestRule.setContent {
+      AppTheme {
+        EditEventScreen(eventId = event.eventId, viewModel = viewModel, onBack = {}, onSaved = {})
+      }
+    }
+    composeTestRule.waitForIdle()
+    return repository
+  }
+
+  private fun waitForTag(tag: String) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  /** Breaks if the venue field does not suggest the places found while the user types. */
+  @Test
+  fun typingTheVenueSuggestsPlaces() {
+    showScreen(testState().event!!)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" vidy")
+    waitForTag(EditEventScreenTestTags.LOCATION_RESULT)
+
+    composeTestRule.onNodeWithText(vidy.name).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_ATTRIBUTION).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if choosing a place does not fill the field with it, close the list, or save the place
+   * with its position.
+   */
+  @Test
+  fun choosingAPlaceFillsTheVenueClosesTheListAndSavesThePosition() {
+    val event = testState().event!!
+    val repository = showScreen(event)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" vidy")
+    waitForTag(EditEventScreenTestTags.LOCATION_RESULT)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertTextContains(vidy.name)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(vidy, runBlocking { repository.getEvent(event.eventId) }.location)
+  }
+
+  /** Breaks if a venue edited without choosing a place keeps the old position when saved. */
+  @Test
+  fun aVenueEditedWithoutChoosingAPlaceIsSavedWithoutLocation() {
+    val event = testState().event!!
+    val repository = showScreen(event)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" bis")
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertNull(runBlocking { repository.getEvent(event.eventId) }.location)
+  }
+
+  /** Breaks if a venue typed without choosing a place stays in the field once the focus leaves. */
+  @Test
+  fun leavingTheVenueBlanksATextThatNamesNoPlace() {
+    showScreen(testState().event!!)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" bis")
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertTextEquals("", includeEditableText = true)
+  }
+
+  /** Breaks if the venue the event already has is blanked when the focus passes through it. */
+  @Test
+  fun leavingTheUntouchedVenueKeepsIt() {
+    val event = testState().event!!
+    showScreen(event)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performClick()
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertTextContains(event.location!!.name)
+  }
+
+  /** Breaks if the "No place found" message is not shown when the search finds nothing. */
+  @Test
+  fun aSearchWithoutAPlaceShowsTheNoPlaceFoundMessage() {
+    showScreen(testState().event!!, search = { emptyList() })
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput("zzz")
+    waitForTag(EditEventScreenTestTags.LOCATION_NO_RESULT)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_NO_RESULT).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).assertDoesNotExist()
+  }
+
+  /** Breaks if the search error message is not shown when the search service cannot be reached. */
+  @Test
+  fun aFailedSearchShowsTheSearchErrorMessage() {
+    showScreen(testState().event!!, search = { throw IOException("offline") })
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput("vidy")
+    waitForTag(EditEventScreenTestTags.LOCATION_ERROR)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_ERROR).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the edit form of an event that has no location yet, as opened to add it, hides the
+   * location field or fills it with a text.
+   */
+  @Test
+  fun anEventWithoutALocationShowsAnEmptyLocationField() {
+    showScreen(testState().event!!.copy(location = null))
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertIsDisplayed()
+        .assertTextEquals("", includeEditableText = true)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
   }
 
   /** A range that ended long ago, which the edit screen must still open with its days selected. */
