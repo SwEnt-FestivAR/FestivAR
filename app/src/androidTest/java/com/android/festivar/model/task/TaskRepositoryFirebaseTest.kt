@@ -268,6 +268,7 @@ class TaskRepositoryFirebaseTest {
     val snapshot = mockk<DocumentSnapshot>(relaxed = true)
     every { snapshot.exists() } returns true
     every { snapshot.id } returns "task-1"
+    every { snapshot.getString(any()) } returns null
     every { snapshot.getString("eventId") } returns "event-2"
     every { snapshot.getString("title") } returns "Old task"
     every { snapshot.getString("ownerId") } returns null
