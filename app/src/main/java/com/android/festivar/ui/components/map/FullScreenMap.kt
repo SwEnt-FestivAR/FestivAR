@@ -39,8 +39,8 @@ object FullScreenMapTestTags {
  *
  * It does not know what it shows: the screen that opens it gives the [locations] to look at and
  * draws the pins as [content], so the event and the task screens share it, and a later screen can
- * add more pins without changing it. The screen also decides where the map sits, for example under
- * the status bar, through [modifier].
+ * add more pins without changing it. It takes the size of its [modifier] and adds no padding for
+ * the system bars: the app is not drawn edge to edge, so the map already sits between them.
  *
  * @param locations Where the camera looks, at their barycenter. With none, it looks at EPFL.
  * @param onBack Called when the user taps the back button.
