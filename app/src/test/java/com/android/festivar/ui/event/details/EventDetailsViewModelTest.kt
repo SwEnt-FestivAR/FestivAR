@@ -20,12 +20,14 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -385,6 +387,64 @@ class EventDetailsViewModelTest {
     advanceUntilIdle()
 
     assertEquals(EventDetailsUIState(isKicked = true), viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if a reload still running when a change of role, the deletion or a newer reload starts
+   * is not cancelled, or still writes its late event or its loading error over their result.
+   */
+  @Test
+  fun aReloadOvertakenByAChangeADeletionOrANewerReloadNeverReachesTheState() = runTest {
+    val staleEvent = Result.success(rolesEvent.copy(title = "Stale"))
+    val staleFailure = Result.failure<Event>(IllegalStateException("stale failure"))
+
+    val (roleBefore, roleAfter) =
+        statesAroundALateReload(staleEvent) { viewModel, _ ->
+          viewModel.changeRole(visitor.uid, Role.TEAM_LEAD)
+        }
+    assertEquals(Role.TEAM_LEAD, roleBefore.event?.roleOf(visitor.uid))
+    assertEquals("change of role", roleBefore, roleAfter)
+
+    val (deleteBefore, deleteAfter) =
+        statesAroundALateReload(staleFailure) { viewModel, _ -> viewModel.deleteEvent() }
+    assertTrue(deleteBefore.isDeleted)
+    assertEquals("deletion", deleteBefore, deleteAfter)
+
+    val (reloadBefore, reloadAfter) =
+        statesAroundALateReload(staleEvent) { viewModel, stored ->
+          stored.editEvent(rolesEvent.eventId, rolesEvent.copy(title = "Renamed"))
+          viewModel.fetchEvent()
+        }
+    assertEquals("Renamed", reloadBefore.event?.title)
+    assertEquals("newer reload", reloadBefore, reloadAfter)
+  }
+
+  /**
+   * Holds a reload of [rolesEvent] in a repository that ignores cancellation, runs [overtake], then
+   * ends the reload with [late]. Returns the state before and after that late end.
+   */
+  private suspend fun TestScope.statesAroundALateReload(
+      late: Result<Event>,
+      overtake: suspend (EventDetailsViewModel, EventsRepositoryLocal) -> Unit,
+  ): Pair<EventDetailsUIState, EventDetailsUIState> {
+    val stored = EventsRepositoryLocal(listOf(rolesEvent))
+    var held: CompletableDeferred<Event>? = null
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event =
+              held?.let { withContext(NonCancellable) { it.await() } } ?: stored.getEvent(eventId)
+        }
+    val viewModel = loadedViewModel(owner.uid, repository)
+    val reload = CompletableDeferred<Event>().also { held = it }
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+    held = null
+    overtake(viewModel, stored)
+    advanceUntilIdle()
+    val before = viewModel.uiState.value
+    late.fold(reload::complete, reload::completeExceptionally)
+    advanceUntilIdle()
+    return before to viewModel.uiState.value
   }
 
   /** An [EventDetailsViewModel] of [rolesEvent], stored in [repository], loaded for [userId]. */
