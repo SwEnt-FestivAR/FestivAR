@@ -204,8 +204,9 @@ class LocationSearchFieldTest {
   }
 
   /**
-   * Breaks if choosing a suggestion does not fill the field with the place and close the list: it
-   * runs the field with the real [LocationSearch], from typing to the tap.
+   * Breaks if choosing a suggestion does not fill the field with the place and close the list, or
+   * if the tap blanks the field before the place is chosen: it runs the field with the real
+   * [LocationSearch], focus loss included, from typing to the tap.
    */
   @Test
   fun typingThenTappingASuggestion_fillsTheFieldAndClosesTheList() {
@@ -222,6 +223,7 @@ class LocationSearchFieldTest {
             onSelect = search::select,
             label = LABEL,
             modifier = Modifier.testTag(FIELD_TAG),
+            onFocusLost = search::onFocusLost,
         )
       }
     }
