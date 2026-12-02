@@ -1,13 +1,17 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,12 +19,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -174,6 +180,77 @@ class LocationSearchFieldTest {
     showField(LocationSearchState.Searching)
 
     composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
+  }
+
+  /** Breaks if the list stays on the screen while the field does not have the focus. */
+  @Test
+  fun results_fieldWithoutFocus_showNoList() {
+    setField({ LocationSearchState.Results(listOf(parc)) })
+
+    composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
+  }
+
+  /** Breaks if tapping a suggestion does not report that very place. */
+  @Test
+  fun tapOnSuggestion_reportsThePlace() {
+    val chosen = mutableListOf<Location>()
+    showField(LocationSearchState.Results(listOf(parc, plage)), onSelect = { chosen += it })
+
+    composeTestRule.onNodeWithText(plage.name).performClick()
+
+    assertEquals(listOf(plage), chosen)
+  }
+
+  /**
+   * Breaks if choosing a suggestion does not fill the field with the place and close the list: it
+   * runs the field with the real [LocationSearch], from typing to the tap.
+   */
+  @Test
+  fun typingThenTappingASuggestion_fillsTheFieldAndClosesTheList() {
+    composeTestRule.setContent {
+      AppTheme {
+        val scope = rememberCoroutineScope()
+        val search = remember { LocationSearch(scope, { listOf(parc, plage) }, debounceMillis = 0) }
+        val query by search.query.collectAsState()
+        val state by search.state.collectAsState()
+        LocationSearchField(
+            query = query,
+            state = state,
+            onQueryChange = search::onQueryChange,
+            onSelect = search::select,
+            label = LABEL,
+            modifier = Modifier.testTag(FIELD_TAG),
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick().performTextInput(QUERY)
+    composeTestRule.waitUntil(timeoutMillis = ANSWER_TIMEOUT_MILLIS) {
+      composeTestRule.onAllNodesWithTag(tags.result).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithText(plage.name).performClick()
+
+    composeTestRule.onNodeWithTag(FIELD_TAG).assertTextContains(plage.name)
+    composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
+  }
+
+  /** Breaks if what the user types is not reported to the form. */
+  @Test
+  fun typing_reportsTheNewText() {
+    var typed = ""
+    showField(LocationSearchState.Idle, query = "", onQueryChange = { typed = it })
+
+    composeTestRule.onNodeWithTag(FIELD_TAG).performTextInput("Vidy")
+
+    assertEquals("Vidy", typed)
+  }
+
+  /** Breaks if a field that is disabled, for instance while its form is saving, can be edited. */
+  @Test
+  fun disabled_fieldCannotBeEdited() {
+    setField({ LocationSearchState.Idle }, enabled = false)
+
+    composeTestRule.onNodeWithTag(FIELD_TAG).assertIsNotEnabled()
   }
 
   /** Breaks if the list of places is not given the tags the screen passes. */
