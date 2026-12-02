@@ -36,9 +36,9 @@ jobs:
 
       # Robolectric downloads the Android jars it runs the tests on from Maven Central while
       # the tests run. Gradle does not do that download, so the Gradle cache does not hold
-      # them, and the download often fails on the runners (#843). Restored here, the jars are
-      # found on disk and not downloaded. The restore key takes the newest cache when the
-      # versions changed, so that only a jar that is really new is downloaded.
+      # them. This cache does: restored here, the jars are found on disk and not downloaded.
+      # The restore key takes the newest cache when the versions changed, so that only a jar
+      # that is really new is downloaded.
       - name: Robolectric SDK cache
         uses: actions/cache@v6
         with:
