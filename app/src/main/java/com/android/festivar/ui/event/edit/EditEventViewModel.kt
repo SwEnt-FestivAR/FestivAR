@@ -11,9 +11,14 @@ import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError as validateEndDateError
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.FormLocationSearch
+import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
@@ -48,6 +53,12 @@ data class EditEventUIState(
     val range: DateTimeRange = DateTimeRange(),
     /** Venue text entered by the user for the event location. */
     val venue: String = "",
+    /**
+     * The place the event gets for [venue], as [FormLocationSearch.locationFor] tells: the chosen
+     * one, the stored one while the venue is not changed, else `null`. It is kept here since
+     * [hasChanges] and [toEvent] need it.
+     */
+    val location: Location? = null,
     /** Notes or description entered by the user for the event. */
     val notes: String = "",
     /** True while the existing event is being fetched from the repository. */
@@ -112,7 +123,8 @@ data class EditEventUIState(
         event != null &&
             (name != event.title ||
                 range != event.range() ||
-                venue != event.venue ||
+                venue.trim() != event.venue.trim() ||
+                location != event.location ||
                 notes != event.description)
 
   /** True when the form is valid, changed, not busy, and not already saved. */
@@ -128,9 +140,7 @@ data class EditEventUIState(
         description = notes,
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        // A venue typed by hand has no coordinates: only an untouched venue keeps the location.
-        // The search of the place (#705) replaces this.
-        location = if (venue == original.venue) original.location else null,
+        location = location,
     )
   }
 
@@ -142,6 +152,7 @@ data class EditEventUIState(
           nameEdited = false,
           range = event.range(),
           venue = event.venue,
+          location = event.location,
           notes = event.description,
           isLoading = false,
           isSaving = false,
@@ -163,14 +174,31 @@ private fun Event.range() =
         endDate.toLocalTime(),
     )
 
+/**
+ * State and actions of the Edit event screen.
+ *
+ * The screen must change the venue with [changeVenue] and [selectVenue]: `updateVenue` changes the
+ * text without searching places. The search and the rule that a venue is a chosen place or nothing
+ * are those of [FormLocationSearch]; this class seeds it with the stored venue of the event.
+ *
+ * @param dataRepository Where the event is read and saved.
+ * @param currentUserId The uid of the signed-in user, blank when nobody is.
+ * @param saveTimeoutMs How long a save may last before it is checked and reported as failed.
+ * @param locationRepository Where the places suggested for the venue are searched.
+ */
 class EditEventViewModel(
     private val dataRepository: DataRepository,
     private val currentUserId: () -> String,
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
 ) : EventFormViewModel<EditEventUIState>(EditEventUIState()) {
   private val eventsRepository: EventsRepository = dataRepository.eventsRepository
   val uiState: StateFlow<EditEventUIState> = formState
   private var loadJob: Job? = null
+  private val venueSearch = FormLocationSearch(viewModelScope, locationRepository, ::updateVenue)
+
+  /** The places suggested for the text of the venue. */
+  val venueSuggestions: StateFlow<LocationSearchState> = venueSearch.state
 
   init {
     require(saveTimeoutMs > 0) { "saveTimeoutMs must be positive" }
@@ -184,11 +212,30 @@ class EditEventViewModel(
   override fun updateRangeState(state: EditEventUIState, range: DateTimeRange) =
       state.copy(range = range)
 
+  /** The place the event gets is told by [venueSearch], which has the new venue by now. */
   override fun updateVenueState(state: EditEventUIState, newVenue: String) =
-      state.copy(venue = newVenue)
+      state.copy(venue = newVenue, location = venueSearch.locationFor(newVenue))
 
   override fun updateNotesState(state: EditEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
+
+  /** Sets the venue to [text] and searches the places that match it. */
+  fun changeVenue(text: String) = venueSearch.onQueryChange(text)
+
+  /** Sets the venue to the name of [location], which the event gets with its position. */
+  fun selectVenue(location: Location) = venueSearch.select(location)
+
+  /**
+   * Called when the venue loses the focus: a venue typed without choosing a place is blanked. A
+   * chosen place and the stored venue stay.
+   */
+  fun onVenueFocusLost() = venueSearch.onFocusLost()
+
+  /** Loads [event] into the form and makes its venue the stored one of the venue search. */
+  private fun EditEventUIState.loadWithVenue(event: Event): EditEventUIState {
+    venueSearch.seed(event.location)
+    return load(event)
+  }
 
   /**
    * Loads [eventId] and populates the form when the current user can edit the event; otherwise sets
@@ -214,7 +261,7 @@ class EditEventViewModel(
       try {
         val event = eventsRepository.getEvent(eventId)
         if (canEdit(event)) {
-          updateState { it.load(event) }
+          updateState { it.loadWithVenue(event) }
         } else {
           updateState { it.copy(isLoading = false, canEditEvent = false) }
         }
@@ -248,7 +295,7 @@ class EditEventViewModel(
       if (original == null) {
         it.copy(showDiscardConfirmation = false, isDiscarded = true)
       } else {
-        it.load(original).copy(isDiscarded = true)
+        it.loadWithVenue(original).copy(isDiscarded = true)
       }
     }
   }
@@ -287,7 +334,7 @@ class EditEventViewModel(
                 location = updatedEvent.location,
             )
         withTimeout(saveTimeoutMs) { eventsRepository.editEvent(eventToSave.eventId, eventToSave) }
-        updateState { it.load(eventToSave).copy(savedEventId = eventToSave.eventId) }
+        updateState { it.loadWithVenue(eventToSave).copy(savedEventId = eventToSave.eventId) }
       } catch (e: TimeoutCancellationException) {
         onSaveFailed(updatedEvent, e)
       } catch (e: CancellationException) {
@@ -316,7 +363,7 @@ class EditEventViewModel(
         }
 
     if (storedEvent != null && storedEvent.hasSameFormValuesAs(updatedEvent)) {
-      updateState { it.load(storedEvent).copy(savedEventId = storedEvent.eventId) }
+      updateState { it.loadWithVenue(storedEvent).copy(savedEventId = storedEvent.eventId) }
     } else {
       updateState { it.copy(isSaving = false, errorMsg = R.string.edit_event_error_save_failed) }
     }

@@ -45,6 +45,8 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -61,6 +63,10 @@ object EditEventScreenTestTags {
   const val START_TIME_FIELD = "editEventStartTimeField"
   const val END_TIME_FIELD = "editEventEndTimeField"
   const val LOCATION_FIELD = "editEventLocationField"
+  const val LOCATION_RESULT = "editEventLocationResult"
+  const val LOCATION_ATTRIBUTION = "editEventLocationAttribution"
+  const val LOCATION_NO_RESULT = "editEventLocationNoResult"
+  const val LOCATION_ERROR = "editEventLocationError"
   const val DESCRIPTION_FIELD = "editEventDescriptionField"
   const val NAME_ERROR = "editEventNameError"
   const val END_DATE_ERROR = "editEventEndDateError"
@@ -85,6 +91,14 @@ private val editEventFieldTags =
         timesError = EditEventScreenTestTags.END_DATE_ERROR,
     )
 
+private val editEventLocationTags =
+    LocationSearchTags(
+        result = EditEventScreenTestTags.LOCATION_RESULT,
+        attribution = EditEventScreenTestTags.LOCATION_ATTRIBUTION,
+        noResult = EditEventScreenTestTags.LOCATION_NO_RESULT,
+        error = EditEventScreenTestTags.LOCATION_ERROR,
+    )
+
 /** Callbacks handled by the Edit event screen. */
 class EditEventActions(
     val onBack: () -> Unit = {},
@@ -92,6 +106,8 @@ class EditEventActions(
     val onNameChange: (String) -> Unit = {},
     val onRangeChange: (DateTimeRange) -> Unit = {},
     val onVenueChange: (String) -> Unit = {},
+    val onVenueSelect: (Location) -> Unit = {},
+    val onVenueFocusLost: () -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onCancelDiscard: () -> Unit = {},
@@ -111,6 +127,7 @@ fun EditEventScreen(
     modifier: Modifier = Modifier,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val venueSuggestions by viewModel.venueSuggestions.collectAsState()
 
   LaunchedEffect(eventId) { viewModel.fetchEvent(eventId) }
   LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
@@ -121,13 +138,16 @@ fun EditEventScreen(
 
   EditEventContent(
       state = uiState,
+      venueSuggestions = venueSuggestions,
       actions =
           EditEventActions(
               onBack = viewModel::requestDiscard,
               onRetry = { viewModel.fetchEvent(eventId) },
               onNameChange = viewModel::updateName,
               onRangeChange = viewModel::updateRange,
-              onVenueChange = viewModel::updateVenue,
+              onVenueChange = viewModel::changeVenue,
+              onVenueSelect = viewModel::selectVenue,
+              onVenueFocusLost = viewModel::onVenueFocusLost,
               onNotesChange = viewModel::updateNotes,
               onSave = viewModel::saveChanges,
               onCancelDiscard = viewModel::cancelDiscard,
@@ -137,13 +157,17 @@ fun EditEventScreen(
   )
 }
 
-/** Stateless edit form. All visible state and user actions come from [state] and [actions]. */
+/**
+ * Stateless edit form. All visible state and user actions come from [state], [venueSuggestions]
+ * (the places listed under the venue) and [actions].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditEventContent(
     state: EditEventUIState,
     actions: EditEventActions,
     modifier: Modifier = Modifier,
+    venueSuggestions: LocationSearchState = LocationSearchState.Idle,
 ) {
   Scaffold(
       modifier = modifier.testTag(EditEventScreenTestTags.SCREEN),
@@ -181,6 +205,10 @@ fun EditEventContent(
                 onNameChange = actions.onNameChange,
                 onRangeChange = actions.onRangeChange,
                 onVenueChange = actions.onVenueChange,
+                venueSuggestions = venueSuggestions,
+                onVenueSelect = actions.onVenueSelect,
+                onVenueFocusLost = actions.onVenueFocusLost,
+                venueSuggestionTags = editEventLocationTags,
                 onNotesChange = actions.onNotesChange,
             )
           }
