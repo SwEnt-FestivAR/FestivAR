@@ -37,7 +37,7 @@ class TaskDetailsMapTest {
           "Run power to stage",
           description = "Use the blue crate.",
           startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, ZoneId.of("Europe/Zurich")),
-          location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
+          location = Location("Stage, north corner", GeoPosition(46.5137, 6.6012)),
           maxAssign = 2,
           ownerId = "owner-1",
       )
