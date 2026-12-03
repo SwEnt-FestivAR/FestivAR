@@ -28,10 +28,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.task.DiscardTaskDialog
 import com.android.festivar.ui.task.TaskFields
 import com.android.festivar.ui.task.TaskFormBackHandling
@@ -74,6 +77,8 @@ class CreateTaskActions(
     val onTitleChange: (String) -> Unit = {},
     val onDescriptionChange: (String) -> Unit = {},
     val onLocationChange: (String) -> Unit = {},
+    val onLocationSelect: (Location) -> Unit = {},
+    val onLocationFocusLost: () -> Unit = {},
     val onPriorityChange: (Priority) -> Unit = {},
     val onMaxAssignDecrease: () -> Unit = {},
     val onMaxAssignIncrease: () -> Unit = {},
@@ -131,6 +136,9 @@ fun CreateTaskScreen(
  * @param labels The top bar title and the button text.
  * @param canSubmit Whether the button at the bottom can be pressed.
  * @param maxAssignError The error shown under the people needed, or null for none.
+ * @param locationSuggestions What the location field lists below the text. With the default, the
+ *   list stays closed.
+ * @param locationSuggestionTags The test tags of that list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,6 +149,8 @@ fun CreateTaskContent(
     labels: TaskFormLabels = TaskFormLabels(R.string.create_task, R.string.create_task),
     canSubmit: Boolean = state.canCreate,
     maxAssignError: FieldError? = null,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
+    locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
 ) {
   Scaffold(
       modifier = modifier,
@@ -180,6 +190,8 @@ fun CreateTaskContent(
         state = state,
         actions = actions,
         maxAssignError = maxAssignError,
+        locationSuggestions = locationSuggestions,
+        locationSuggestionTags = locationSuggestionTags,
         modifier =
             Modifier.fillMaxSize()
                 .padding(padding)

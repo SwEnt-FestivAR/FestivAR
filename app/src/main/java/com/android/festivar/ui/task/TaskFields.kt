@@ -23,6 +23,9 @@ import com.android.festivar.ui.components.forms.FestivarStepper
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
+import com.android.festivar.ui.components.map.LocationSearchField
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskUiState
@@ -37,6 +40,9 @@ import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
  * @param actions Where the input of the fields is reported.
  * @param maxAssignError The error shown under the people needed, or null for none.
  * @param modifier Applied to the column of the fields.
+ * @param locationSuggestions What the location field lists below the text. With the default, the
+ *   list stays closed.
+ * @param locationSuggestionTags The test tags of that list.
  */
 @Composable
 internal fun TaskFields(
@@ -44,6 +50,8 @@ internal fun TaskFields(
     actions: CreateTaskActions,
     modifier: Modifier = Modifier,
     maxAssignError: FieldError? = null,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
+    locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
     FestivarFieldWithError(state.titleError, CreateTaskScreenTestTags.TITLE_ERROR) {
@@ -66,12 +74,16 @@ internal fun TaskFields(
         enabled = !state.isSaving,
         modifier = Modifier.testTag(CreateTaskScreenTestTags.DESCRIPTION_FIELD),
     )
-    FestivarTextField(
-        value = state.location,
-        onValueChange = actions.onLocationChange,
+    LocationSearchField(
+        query = state.location,
+        state = locationSuggestions,
+        onQueryChange = actions.onLocationChange,
+        onSelect = actions.onLocationSelect,
         label = stringResource(R.string.create_task_field_location),
-        enabled = !state.isSaving,
         modifier = Modifier.testTag(CreateTaskScreenTestTags.LOCATION_FIELD),
+        enabled = !state.isSaving,
+        tags = locationSuggestionTags,
+        onFocusLost = actions.onLocationFocusLost,
     )
     FestivarDatesAndTimes(
         range = state.range,
