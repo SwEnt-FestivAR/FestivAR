@@ -43,6 +43,14 @@ class EventDetailsNavigatorTest {
     verify { navController.navigate(AppScreens.chatsOverview("event-123")) }
   }
 
+  /** Breaks if Chat clicked opens a screen other than the Chat screen of that chat. */
+  @Test
+  fun chatNavigatesToChatOfThatChat() {
+    navigator.onChatClicked("chat-123")
+
+    verify { navController.navigate(AppScreens.chat("chat-123")) }
+  }
+
   /**
    * Breaks if a kicked user is not sent back to the overview, e.g. only popped to a screen of the
    * event they left.
