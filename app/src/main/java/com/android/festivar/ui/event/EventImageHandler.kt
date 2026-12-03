@@ -49,24 +49,13 @@ class EventImageHandler(
   }
 
   /** Confirms deleting the image from storage and removes it from the form state. */
+  @Suppress("UNUSED_PARAMETER")
   fun <S> confirmDeleteImage(
       currentState: S,
       coroutineScope: CoroutineScope,
       updateState: ((S) -> S) -> Unit,
   ) {
-    val imageUrl = getImageUrl(currentState)
     updateState { setImageUrlNull(it) }
-    if (!imageUrl.isNullOrEmpty()) {
-      coroutineScope.launch(ioDispatcher) {
-        withContext(NonCancellable) {
-          try {
-            imageStorage.delete(imageUrl)
-          } catch (e: Exception) {
-            Log.e(LOG_TAG, "Error deleting image", e)
-          }
-        }
-      }
-    }
   }
 
   /** Deletes a temporary image file from disk. */
@@ -150,20 +139,6 @@ class EventImageHandler(
     try {
       newImageUrl = imageStorage.upload(storedImage, "events")
       updateState { setImageUrlState(it, newImageUrl, false, null) }
-      var oldImageDeletionFailed = false
-      if (!oldImageUrl.isNullOrBlank() && oldImageUrl != newImageUrl) {
-        try {
-          imageStorage.delete(oldImageUrl)
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          Log.e(LOG_TAG, "Error deleting old event image", e)
-          oldImageDeletionFailed = true
-        }
-      }
-      if (oldImageDeletionFailed) {
-        updateState { setImageUrlState(it, newImageUrl, false, saveErrorResId) }
-      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
