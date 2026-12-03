@@ -69,7 +69,10 @@ class EventImageHandlerTest {
     assertFalse(state.showDeleteImageConfirmation)
   }
 
-  /** Breaks if confirmDeleteImage does not clear image URL without deleting from storage immediately. */
+  /**
+   * Breaks if confirmDeleteImage does not clear image URL without deleting from storage
+   * immediately.
+   */
   @Test
   fun confirmDeleteImageClearsUrlWithoutImmediateStorageDeletion() = runTest {
     var state =
@@ -231,8 +234,7 @@ class EventImageHandlerTest {
     every { resolver.getType(uri) } returns "image/png"
     every { resolver.openInputStream(uri) } returns
         ByteArrayInputStream("image bytes".toByteArray())
-    coEvery { imageStorage.upload(any(), "events") } throws
-        CancellationException("cancelled")
+    coEvery { imageStorage.upload(any(), "events") } throws CancellationException("cancelled")
     var state = CreateEventUIState(imageUrl = "https://example.com/old.png")
 
     imageHandler.updateImage(
