@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import android.util.Log
@@ -33,7 +34,7 @@ internal class VoiceNoteDeletion(
     scope.launch {
       try {
         val note = checkNotNull(task.voiceNote) { "canDeleteVoiceNote requires a note." }
-        val updated = task.removeVoiceNote(host.state.value.currentUserId)
+        val updated = task.removeVoiceNote()
         host.saveTask(updated)
         stopPlaying(note.audioUrl)
         host.finishSaving(updated)

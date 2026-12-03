@@ -114,6 +114,13 @@ class MainActivityNavigationTest {
     firebaseUser = mockk(relaxed = true) { every { uid } returns testUserId }
   }
 
+  // The events of the seeded task: empty until a task is seeded.
+  private var seededEvents = EventsRepositoryLocal()
+
+  /**
+   * Stores the task in memory, and its event, which the task details read for the role of the
+   * signed-in [firebaseUser]: they own the event, so they may see, edit and record on the task.
+   */
   private fun seedTask(
       taskId: String = "t1",
       eventId: String = "e1",
@@ -124,6 +131,22 @@ class MainActivityNavigationTest {
     val task = Task(taskId, eventId, title, ownerId = ownerId)
     runBlocking { localRepo.addTask(task) }
     TasksRepositoryProvider.repository = localRepo
+    val start = ZonedDateTime.now().plusDays(1)
+    seededEvents =
+        EventsRepositoryLocal(
+            listOf(
+                Event(
+                    eventId = eventId,
+                    ownerId = testUserId,
+                    title = "Test Event",
+                    members = listOf(User(testUserId)),
+                    tasks = listOf(task),
+                    startDate = start,
+                    endDate = start.plusHours(2),
+                )
+            )
+        )
+    EventsRepositoryProvider.repository = seededEvents
   }
 
   @Test
@@ -666,6 +689,7 @@ class MainActivityNavigationTest {
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(currentUser = firebaseUser),
                   tasksRepository = TasksRepositoryProvider.repository,
+                  eventsRepository = seededEvents,
               ),
           startDestinationOverride = AppScreens.taskDetails("t1"),
       )
@@ -692,6 +716,7 @@ class MainActivityNavigationTest {
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(currentUser = firebaseUser),
                   tasksRepository = TasksRepositoryProvider.repository,
+                  eventsRepository = seededEvents,
               ),
           startDestinationOverride = AppScreens.taskDetails("t1"),
       )
@@ -813,9 +838,25 @@ class MainActivityNavigationTest {
         .assertTextEquals("Hang the banner")
   }
 
-  /** Opens the details of a task the signed-in [firebaseUser] owns, then its edit screen. */
+  /**
+   * Opens the details of a task the signed-in [firebaseUser] owns, then its edit screen. The user
+   * also owns the event of the task, since the edit screen reads their role there.
+   */
   private fun openTheEditOfAnOwnedTaskFromItsDetails() {
     seedTask(ownerId = testUserId)
+    val start = ZonedDateTime.now().plusDays(1)
+    EventsRepositoryProvider.repository =
+        EventsRepositoryLocal(
+            listOf(
+                Event(
+                    eventId = "e1",
+                    ownerId = testUserId,
+                    title = "Balelec",
+                    startDate = start,
+                    endDate = start.plusHours(2),
+                )
+            )
+        )
     composeTestRule.setContent {
       FestivAR(
           credentialManager = mockk<CredentialManager>(relaxed = true),
@@ -1047,6 +1088,7 @@ class MainActivityNavigationTest {
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(currentUser = firebaseUser),
                   tasksRepository = TasksRepositoryProvider.repository,
+                  eventsRepository = seededEvents,
               ),
           startDestinationOverride = route,
       )

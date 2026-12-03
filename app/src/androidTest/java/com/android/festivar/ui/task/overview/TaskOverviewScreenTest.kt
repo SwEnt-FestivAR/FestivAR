@@ -18,6 +18,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -46,12 +48,18 @@ class TaskOverviewScreenTest {
           EVENT,
           "Run power to stage",
           estimatedTime = Duration.ofMinutes(80),
-          location = "Stage",
+          location = Location("Stage", GeoPosition(46.5191, 6.5668)),
           maxAssign = 2,
           ownerId = "owner-1",
       )
   private val bunting =
-      Task("bunting", EVENT, "Hang bunting", location = "Marquee A", ownerId = "owner-1")
+      Task(
+          "bunting",
+          EVENT,
+          "Hang bunting",
+          location = Location("Marquee A", GeoPosition(46.5191, 6.5668)),
+          ownerId = "owner-1",
+      )
   private val sound =
       Task("sound", EVENT, "Sound check", assignees = listOf(User(ME)), ownerId = "owner-1")
   private val elsewhere =

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +47,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.PillStyle
@@ -105,13 +108,14 @@ object TaskDetailsScreenTestTags {
 
 /**
  * The details of a task, where the current user can take it, give it back (after a confirmation) or
- * finish it, listen to its voice note (its owner can also record or delete it), and everyone sees
- * who took it in the read only "On this task" section. The task is loaded each time the screen
- * comes to the front, the first time included, so an edit shows on return.
+ * finish it, listen to its voice note (a user who may edit the task can also record or delete it),
+ * and everyone sees who took it in the read only "On this task" section. The task is loaded each
+ * time the screen comes to the front, the first time included, so an edit shows on return. A user
+ * who may not see the task is sent back.
  *
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
- * @param onEdit Called with the task id when its owner taps the edit button.
+ * @param onEdit Called with the task id when a user who may edit it taps the edit button.
  * @param onTaskDeleted Called after the task is deleted successfully.
  */
 @Composable
@@ -125,6 +129,8 @@ fun TaskDetailsScreen(
   val voiceNote by viewModel.voiceNote.uiState.collectAsStateWithLifecycle()
   val voiceNoteCallbacks = rememberVoiceNoteCallbacks(viewModel.voiceNote, voiceNote.micDenied)
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  val canSeeTask = state.permissions.seeTaskPermission
+  LaunchedEffect(canSeeTask) { if (!canSeeTask) onBack() }
   TaskDetailsContent(
       state = state,
       voiceNote = voiceNote,
@@ -194,10 +200,11 @@ fun TaskDetailsContent(
                         onEdit = { onEdit(task.taskId) },
                         delete =
                             DeleteMenuItem(
-                                label = stringResource(R.string.task_details_delete_task),
-                                testTag = TaskDetailsScreenTestTags.DELETE_MENU_ITEM,
-                                onClick = { showDeleteConfirmation = true },
-                            ),
+                                    label = stringResource(R.string.task_details_delete_task),
+                                    testTag = TaskDetailsScreenTestTags.DELETE_MENU_ITEM,
+                                    onClick = { showDeleteConfirmation = true },
+                                )
+                                .takeIf { state.canDelete },
                     )
                   }
             },
@@ -243,7 +250,7 @@ fun TaskDetailsContent(
         Body(task, status) { showPeople = true }
         VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
         // The location of a task is not stored yet: every task is at EPFL until it is.
-        TaskMapCard(EPFL_LOCATION, task.location)
+        TaskMapCard(EPFL_LOCATION, task.location?.name.orEmpty())
       }
     }
   }
@@ -321,9 +328,9 @@ private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
   )
   val rangeFormat = stringResource(R.string.details_time_range)
   whenLine(task, rangeFormat)?.let { SubtitleText(it, TaskDetailsScreenTestTags.WHEN) }
-  if (task.location.isNotBlank()) {
+  task.location?.let { place ->
     SubtitleText(
-        stringResource(R.string.details_location, task.location),
+        stringResource(R.string.details_location, place.name),
         TaskDetailsScreenTestTags.PLACE,
     )
   }
@@ -514,12 +521,22 @@ private val previewTask =
                 "the path. Ask Marie for the gaffer tape.",
         startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, previewZone),
         endTime = ZonedDateTime.of(2026, 10, 17, 9, 50, 0, 0, previewZone),
-        location = "Stage, north corner",
+        location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
         maxAssign = 1,
         ownerId = previewUser.uid,
     )
 
 private val previewOtherUser = User("u2", "Yasser", "Ameur")
+
+/** Every permission: [previewUser] owns [previewTask] with a role that may do anything on it. */
+private val previewPermissions =
+    TaskDetailsPermissions(
+        takePermission = true,
+        markDonePermission = true,
+        editPermission = true,
+        deletePermission = true,
+        manageVoiceNotePermission = true,
+    )
 
 /** The state whose derived status is [status] for [previewUser]. */
 private fun previewState(status: TaskStatus) =
@@ -534,6 +551,7 @@ private fun previewState(status: TaskStatus) =
                   previewTask.addAssignee(previewOtherUser, previewTookItAt).complete()
             },
         isLoading = false,
+        permissions = previewPermissions,
     )
 
 @Preview(showBackground = true, heightDp = 800)

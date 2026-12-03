@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot App
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import android.Manifest
@@ -177,6 +178,7 @@ class VoiceNoteMicrophoneTest {
                 currentUserId = "owner",
                 task = task,
                 isLoading = false,
+                permissions = TaskDetailsPermissions(manageVoiceNotePermission = true),
             ),
         )
 

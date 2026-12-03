@@ -225,7 +225,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(EVENT_ID, saved.eventId)
     assertEquals(completeForm.title, saved.title)
     assertEquals(completeForm.description, saved.description)
-    assertEquals(completeForm.location, saved.location)
+    assertNull(saved.location)
     assertEquals(completeForm.startDateTime, saved.startTime)
     assertEquals(completeForm.endDateTime, saved.endTime)
     assertEquals(1, createdCount)
