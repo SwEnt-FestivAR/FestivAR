@@ -596,6 +596,44 @@ class ChatViewModelTest {
     }
   }
 
+  /** Breaks if polling does not handle unchanged chat state correctly. */
+  @Test
+  fun pollingWithUnchangedChatKeepsState() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    localChatRepo.chatState = chat // same chat
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(chat, vm.uiState.value.chat)
+    vm.stopPolling()
+  }
+
+  /** Breaks if polling cancellation exception is rethrown. */
+  @Test
+  fun pollingCancellationExceptionRethrows() = runTest {
+    val cancelingRepo =
+        object : ChatRepository by localChatRepo {
+          override suspend fun getChat(chatId: String): Chat {
+            throw CancellationException("poll cancelled")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = cancelingRepo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2")
+    vm.loadChat()
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+  }
+
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
     var getFailure: Exception? = null

@@ -26,9 +26,11 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.theme.AppTheme
+import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.LocalDate
@@ -348,6 +350,43 @@ class ChatScreenRobolectricTest {
     composeTestRule.setContent { ChatScreenPreview() }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
+  }
+
+  /** Breaks if ChatScreen does not wire sendImageMessage to ViewModel correctly. */
+  @Test
+  fun chatScreenWiresSendImageMessageToViewModel() {
+    val registry = TestActivityResultRegistry()
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val imageStorage = mockk<ImageStorage>(relaxed = true)
+    coEvery { imageStorage.upload(any(), any()) } returns "https://example.com/img.png"
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+            imageStorage = imageStorage,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme { ChatScreen(viewModel = viewModel) }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    registry.dispatchResult(Uri.parse("content://media/test.png"))
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    composeTestRule.waitForIdle()
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
