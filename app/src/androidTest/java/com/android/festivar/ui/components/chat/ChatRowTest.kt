@@ -2,6 +2,11 @@
 package com.android.festivar.ui.components.chat
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -9,7 +14,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.android.festivar.R
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
@@ -86,5 +93,42 @@ class ChatRowTest {
 
     composeTestRule.onNode(hasTestTag("voice")).performClick()
     assertEquals(listOf("voice"), clicked)
+  }
+
+  // Breaks if a row composed without modifier, with another icon or highlighted is not drawn or
+  // not clickable, if a row ignores a new name after its parent recomposes, or if an unchanged row
+  // loses its texts on that recomposition.
+  @Test
+  fun rowsWithOtherArgumentsStayClickableAndFollowTheirName() {
+    val clicked = mutableListOf<String>()
+    var name by mutableStateOf("Old")
+    var ticks by mutableIntStateOf(0)
+    composeTestRule.setContent {
+      AppTheme {
+        Column {
+          Text("$ticks")
+          ChatRow(name, null, null, false, today, { clicked += "named" })
+          ChatRow("Plain", null, null, false, today, { clicked += "plain" })
+          ChatRow(
+              "Groups",
+              null,
+              null,
+              false,
+              today,
+              { clicked += "groups" },
+              icon = R.drawable.ic_groups,
+              highlighted = true,
+          )
+        }
+      }
+    }
+
+    name = "New"
+    ticks++
+    composeTestRule.onNodeWithText("New").assertTextEquals("New", "No messages yet")
+    composeTestRule.onNodeWithText("Plain").assertTextEquals("Plain", "No messages yet")
+    composeTestRule.onNodeWithText("Plain").performClick()
+    composeTestRule.onNodeWithText("Groups").performClick()
+    assertEquals(listOf("plain", "groups"), clicked)
   }
 }
