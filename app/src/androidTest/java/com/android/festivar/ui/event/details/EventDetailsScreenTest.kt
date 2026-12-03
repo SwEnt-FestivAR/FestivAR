@@ -79,7 +79,7 @@ class EventDetailsScreenTest {
           members = listOf(User(uid = "user", name = "Sami K.")),
           startDate = eventStartDate,
           endDate = eventEndDate,
-          location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5191, 6.5668)),
+          location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012)),
           tasks =
               List(
                   size = tasksListSize,
@@ -145,7 +145,7 @@ class EventDetailsScreenTest {
                 listOf(User(uid = "owner", name = "Olivia"), User(uid = "user", name = "Sami")),
             startDate = eventStartDate,
             endDate = eventEndDate,
-            location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5191, 6.5668)),
+            location = eventSameMonth.location,
         )
 
     setContent(event, currentUserId = "user")
