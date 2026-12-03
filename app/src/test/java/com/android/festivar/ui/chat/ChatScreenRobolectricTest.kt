@@ -1,24 +1,14 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
-import android.app.Activity
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
@@ -26,13 +16,10 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
-import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.theme.AppTheme
-import io.mockk.coEvery
 import io.mockk.mockk
-import io.mockk.verify
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -47,27 +34,6 @@ import org.junit.runner.RunWith
 class ChatScreenRobolectricTest {
 
   @get:Rule val composeTestRule = createComposeRule()
-
-  private class TestActivityResultRegistry : ActivityResultRegistry() {
-    private var requestCode: Int? = null
-
-    override fun <I, O> onLaunch(
-        requestCode: Int,
-        contract: ActivityResultContract<I, O>,
-        input: I,
-        options: ActivityOptionsCompat?,
-    ) {
-      this.requestCode = requestCode
-    }
-
-    fun dispatchResult(uri: Uri?) {
-      dispatchResult(
-          requireNotNull(requestCode),
-          Activity.RESULT_OK,
-          uri?.let { Intent().setData(it) },
-      )
-    }
-  }
 
   private val userCamille = User("u1", name = "Camille", surname = "Durand")
   private val userVous = User("u2", name = "Manon", surname = "Servoz")
@@ -200,24 +166,6 @@ class ChatScreenRobolectricTest {
     assertEquals("Chaque table à sa place !!!", sentMessage)
   }
 
-  /** Breaks if clicking the attach image button does not trigger the photo picker. */
-  @Test
-  fun attachImageButtonTriggersPhotoPicker() {
-    val launchPhotoPicker = mockk<(String) -> Unit>(relaxed = true)
-    composeTestRule.setContent {
-      AppTheme {
-        ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
-            currentUserId = "u2",
-            launchPhotoPicker = launchPhotoPicker,
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
-    verify(exactly = 1) { launchPhotoPicker("image/*") }
-  }
-
   /** Breaks if an error message and retry button are not shown when state has an error. */
   @Test
   fun displaysErrorAndTriggersRetry() {
@@ -267,24 +215,9 @@ class ChatScreenRobolectricTest {
     assertTrue(backClicked)
   }
 
-  /** Breaks if attach image button tint is not updated when canSend is false. */
+  /** Breaks if past dates are not rendered with date headers. */
   @Test
-  fun disabledStateRendersDisabledAttachButton() {
-    composeTestRule.setContent {
-      AppTheme {
-        ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = false),
-            currentUserId = "u99",
-        )
-      }
-    }
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
-  }
-
-  /** Breaks if past dates and image-only input branches are not rendered or send callbacks. */
-  @Test
-  fun pastDateHeaderAndSelectedImageSendWork() {
+  fun pastDateHeaderRenders() {
     val pastChat =
         sampleChat.copy(
             messages = sampleChat.messages.map { it.copy(sentAt = it.sentAt.minusDays(1)) },
@@ -303,90 +236,12 @@ class ChatScreenRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if selected image can be attached, removed, or sent with a caption. */
-  @Test
-  fun selectedImagePreviewCanBeRemovedOrSent() {
-    val registry = TestActivityResultRegistry()
-    var sentUri: Uri? = null
-    var sentCaption: String? = null
-    composeTestRule.setContent {
-      CompositionLocalProvider(
-          LocalActivityResultRegistryOwner provides
-              object : ActivityResultRegistryOwner {
-                override val activityResultRegistry = registry
-              },
-      ) {
-        AppTheme {
-          ChatContent(
-              state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
-              currentUserId = "u2",
-              onSendImageMessage = { uri, caption ->
-                sentUri = uri
-                sentCaption = caption
-              },
-          )
-        }
-      }
-    }
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
-    registry.dispatchResult(Uri.parse("content://media/selected.png"))
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsEnabled()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Photo")
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
-    assertEquals(Uri.parse("content://media/selected.png"), sentUri)
-    assertEquals("Photo", sentCaption)
-
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
-    registry.dispatchResult(Uri.parse("content://media/remove.png"))
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithContentDescription("Close").performClick()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
-  }
-
   /** Breaks if the preview composable fails to render without throwing exceptions. */
   @Test
   fun chatScreenPreviewRendersSuccessfully() {
     composeTestRule.setContent { ChatScreenPreview() }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
-  }
-
-  /** Breaks if ChatScreen does not wire sendImageMessage to ViewModel correctly. */
-  @Test
-  fun chatScreenWiresSendImageMessageToViewModel() {
-    val registry = TestActivityResultRegistry()
-    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
-    val localChatRepo = ScriptedChatRepository(sampleChat)
-    val imageStorage = mockk<ImageStorage>(relaxed = true)
-    coEvery { imageStorage.upload(any(), any()) } returns "https://example.com/img.png"
-    val dataRepo =
-        DataRepositoryLocal(
-            authRepository = mockk(),
-            usersRepository = usersRepo,
-            chatRepository = localChatRepo,
-            imageStorage = imageStorage,
-        )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
-
-    composeTestRule.setContent {
-      CompositionLocalProvider(
-          LocalActivityResultRegistryOwner provides
-              object : ActivityResultRegistryOwner {
-                override val activityResultRegistry = registry
-              },
-      ) {
-        AppTheme { ChatScreen(viewModel = viewModel) }
-      }
-    }
-
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
-    registry.dispatchResult(Uri.parse("content://media/test.png"))
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsEnabled()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
-    composeTestRule.waitForIdle()
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {

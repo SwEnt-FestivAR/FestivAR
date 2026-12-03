@@ -1,8 +1,6 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
-import android.content.ContentResolver
-import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -13,10 +11,8 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
-import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
-import java.io.File
 import java.time.Clock
 import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
@@ -75,7 +71,6 @@ class ChatViewModel(
       dataRepository.chatRepository
           ?: throw IllegalStateException("Chat repository is not configured.")
   private val usersRepository: UsersRepository = dataRepository.usersRepository
-  private val imageStorage = dataRepository.imageStorage
 
   init {
     require(chatId.isNotBlank()) { "chatId must not be blank" }
@@ -239,52 +234,6 @@ class ChatViewModel(
         throw e
       } catch (e: Exception) {
         Log.w(LOG_TAG, "Error refreshing chat $chatId after sending message", e)
-      }
-    }
-  }
-
-  /** Uploads an image from [uri] via [contentResolver] and sends an image message to the chat. */
-  fun sendImageMessage(uri: Uri, contentResolver: ContentResolver, text: String = "") {
-    if (!_uiState.value.canSend) return
-    _uiState.update { it.copy(isSending = true, errorMsg = null) }
-    viewModelScope.launch {
-      try {
-        val inputStream = contentResolver.openInputStream(uri)
-        requireNotNull(inputStream) { "Unable to read selected image." }
-        val tempFile = File.createTempFile("chat_image_", ".png")
-        tempFile.deleteOnExit()
-        tempFile.outputStream().use { output -> inputStream.copyTo(output) }
-        val storedImage = StoredImage(tempFile)
-        val imageUrl = imageStorage.upload(storedImage, "chat")
-        if (!tempFile.delete()) {
-          Log.w(LOG_TAG, "Could not delete temporary chat image file")
-        }
-
-        val messageId = chatRepository.getNewUid()
-        val messageContent = MessageContent.Text(text = text, imageUrl = imageUrl)
-        val message =
-            ChatMessage(
-                messageId = messageId,
-                authorId = currentUserId,
-                sentAt = ZonedDateTime.now(clock),
-                content = messageContent,
-            )
-        chatRepository.addMessage(chatId, message)
-
-        val currentChat = checkNotNull(_uiState.value.chat)
-        val updatedChat = currentChat.addMessage(message)
-        _uiState.update {
-          it.copy(
-              chat = updatedChat,
-              isSending = false,
-          )
-        }
-      } catch (e: CancellationException) {
-        _uiState.update { it.copy(isSending = false) }
-        throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "Error sending image message to chat $chatId", e)
-        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
       }
     }
   }
