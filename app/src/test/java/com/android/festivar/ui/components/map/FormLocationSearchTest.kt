@@ -34,6 +34,13 @@ class FormLocationSearchTest {
   private fun TestScope.formSearch(field: Field, repository: FakeLocationRepository) =
       FormLocationSearch(this, repository) { field.text = it }
 
+  /** Breaks if a form that passes no repository cannot build its search. */
+  @Test
+  fun create_withoutARepositoryStartsIdle() = runTest {
+    val search = FormLocationSearch(this) {}
+    assertEquals(LocationSearchState.Idle, search.state.value)
+  }
+
   /** Breaks if typing does not reach the form, or the places found are not suggested. */
   @Test
   fun onQueryChange_setsTheFieldAndSuggestsPlaces() = runTest {
