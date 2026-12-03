@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapCardTestTags
@@ -35,7 +37,7 @@ class TaskDetailsMapTest {
           "Run power to stage",
           description = "Use the blue crate.",
           startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, ZoneId.of("Europe/Zurich")),
-          location = "Stage, north corner",
+          location = Location("Stage, north corner", GeoPosition(46.5137, 6.6012)),
           maxAssign = 2,
           ownerId = "owner-1",
       )
@@ -73,16 +75,16 @@ class TaskDetailsMapTest {
     composeTestRule
         .onNodeWithTag(TaskMapCardTestTags.ADDRESS)
         .performScrollTo()
-        .assertTextEquals(task.location)
+        .assertTextEquals(task.location!!.name)
   }
 
-  /** Breaks if a task without a location leaves an empty line under the map. */
+  /** Breaks if a task without a location still shows a map card, or an empty line under it. */
   @Test
-  fun addressLine_isAbsentWithoutALocation() {
-    show(stateFor(sami, task.copy(location = "")))
+  fun card_isAbsentWithoutALocation() {
+    show(stateFor(sami, task.copy(location = null)))
 
     composeTestRule.onNodeWithTag(TaskMapCardTestTags.ADDRESS).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
   }
 
   /** Breaks if the preview of the card fails to compose, or loses its map or its address. */

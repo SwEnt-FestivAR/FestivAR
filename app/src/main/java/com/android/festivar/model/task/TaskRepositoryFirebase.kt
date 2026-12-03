@@ -3,6 +3,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.map.readStoredLocation
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
 import com.google.firebase.firestore.DocumentSnapshot
@@ -90,7 +91,7 @@ class TaskRepositoryFirebase(
         "startTime" to task.startTime?.toString(),
         "endTime" to task.endTime?.toString(),
         "estimatedTime" to task.estimatedTime?.toNanos(),
-        "location" to task.location,
+        "location" to task.location?.toMap(),
         "priority" to task.priority.name,
         "maxAssign" to task.maxAssign,
         "assignees" to task.assignees.map { user -> user.uid },
@@ -137,7 +138,7 @@ class TaskRepositoryFirebase(
         startTime = document.getString("startTime")?.let(ZonedDateTime::parse),
         endTime = document.getString("endTime")?.let(ZonedDateTime::parse),
         estimatedTime = document.getLong("estimatedTime")?.let(Duration::ofNanos),
-        location = document.getString("location") ?: "",
+        location = readStoredLocation(document.get("location"), "task ${document.id}"),
         priority = document.getString("priority")?.let(Priority::valueOf) ?: Priority.NONE,
         maxAssign = document.getLong("maxAssign")?.toInt() ?: 1,
         assignees = ass,

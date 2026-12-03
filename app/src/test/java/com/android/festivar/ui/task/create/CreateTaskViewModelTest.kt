@@ -204,7 +204,7 @@ class CreateTaskViewModelTest {
 
     val saved = savedTasks().single()
     assertEquals("Run power to stage", saved.title)
-    assertEquals("Stage, north corner", saved.location)
+    assertNull(saved.location)
     assertEquals("event-1", saved.eventId)
     assertTrue(viewModel.uiState.value.isCreated)
     assertFalse(viewModel.uiState.value.isSaving)
@@ -1113,7 +1113,7 @@ class CreateTaskUiStateTest {
     assertEquals("e1", task.eventId)
     assertEquals("Run power to stage", task.title)
     assertEquals("Extension reel is in the blue crate.", task.description)
-    assertEquals("Stage, north corner", task.location)
+    assertNull(task.location)
     assertEquals(day.atTime(9, 30).atZone(zone), task.startTime)
     assertEquals(day.atTime(9, 50).atZone(zone), task.endTime)
   }

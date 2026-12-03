@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.mytasks
 
 import com.android.festivar.R
@@ -7,6 +8,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -46,7 +49,7 @@ class MyTasksViewModelTest {
           "Run power to stage",
           at(10, 30),
           Priority.URGENT,
-          location = "Main stage",
+          location = Location("Main stage", GeoPosition(46.5195, 6.5672)),
       )
   private val amps = task("amps", FETE, "Carry the amps", at(10, 30), done = true)
   private val bar = task("bar", FETE, "Clean the bar", at(9, 0), Priority.URGENT, done = true)
@@ -464,7 +467,7 @@ class MyTasksViewModelTest {
       start: ZonedDateTime?,
       priority: Priority = Priority.NONE,
       done: Boolean = false,
-      location: String = "",
+      location: Location? = null,
   ) =
       Task(
           taskId = id,

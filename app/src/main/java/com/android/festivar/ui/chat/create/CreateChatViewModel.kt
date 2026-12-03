@@ -9,6 +9,7 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormEditor
 import com.android.festivar.ui.chat.ChatFormState
@@ -32,6 +33,7 @@ data class CreateChatUiState(
     val isLoading: Boolean = false,
     val isCreating: Boolean = false,
     val isCreated: Boolean = false,
+    val isAuthorized: Boolean? = null,
     @param:StringRes val errorMsg: Int? = null,
 ) {
   /** Total selected members, including the current user. */
@@ -43,6 +45,7 @@ data class CreateChatUiState(
     get() {
       val eventMemberIds = members.mapTo(mutableSetOf()) { it.uid }
       return event != null &&
+          isAuthorized == true &&
           form.isValid &&
           currentUserId in eventMemberIds &&
           selectedMemberIds.isNotEmpty() &&
@@ -91,14 +94,18 @@ class CreateChatViewModel(
     loadJob = viewModelScope.launch {
       try {
         val event = dataRepository.eventsRepository.getEvent(eventId)
-        check(event.members.any { it.uid == currentUserId }) {
-          "Current user $currentUserId is not a member of event $eventId."
+        val isAuthorized =
+            currentUserId in event.roles && event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)
+        if (!isAuthorized) {
+          _uiState.update { it.copy(isLoading = false, isAuthorized = false) }
+          return@launch
         }
         _uiState.update {
           it.copy(
               event = event,
               members = event.members,
               isLoading = false,
+              isAuthorized = true,
               errorMsg = null,
           )
         }
@@ -153,6 +160,14 @@ class CreateChatViewModel(
 
     viewModelScope.launch {
       try {
+        val event = dataRepository.eventsRepository.getEvent(eventId)
+        if (
+            currentUserId !in event.roles ||
+                !event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)
+        ) {
+          _uiState.update { it.copy(isCreating = false, isAuthorized = false) }
+          return@launch
+        }
         val chatRepository =
             dataRepository.chatRepository
                 ?: throw IllegalStateException("Chat repository is not configured.")
