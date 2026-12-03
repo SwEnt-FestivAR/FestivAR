@@ -118,7 +118,6 @@ fun FestivAR(
     ) {
       authGraph(navController, credentialManager, dataRepository)
       eventGraph(navController, dataRepository)
-      chatGraph(navController, dataRepository)
       taskGraph(navController, dataRepository, voiceNoteServices)
       announcementGraph(navController, dataRepository)
       chatGraph(navController, dataRepository)
