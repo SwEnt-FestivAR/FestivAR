@@ -215,7 +215,8 @@ class ChatDetailsViewModelTest {
 
   /**
    * Breaks if a failed deletion drops the chat, marks it deleted, leaves the deletion running (no
-   * retry), shows no error or keeps it after clearError.
+   * retry), shows no error, keeps it after clearError, or keeps the error of a failed deletion
+   * while the next one runs.
    */
   @Test
   fun aFailedDeletionKeepsTheChatAndShowsItsErrorUntilCleared() = runTest {
@@ -232,8 +233,17 @@ class ChatDetailsViewModelTest {
 
     assertEquals(shown, viewModel.uiState.value)
 
-    chats.deleteFailure = null
     viewModel.deleteChat()
+    assertEquals(deleteFailed, viewModel.uiState.value.errorMsg)
+
+    chats.deleteFailure = null
+    chats.deleteGate = CompletableDeferred()
+    viewModel.deleteChat()
+
+    assertTrue(viewModel.uiState.value.isDeleting)
+    assertNull(viewModel.uiState.value.errorMsg)
+
+    chats.deleteGate?.complete(Unit)
 
     assertTrue(viewModel.uiState.value.isDeleted)
   }
