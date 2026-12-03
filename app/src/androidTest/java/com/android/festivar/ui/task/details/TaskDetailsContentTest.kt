@@ -30,6 +30,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
@@ -336,7 +337,7 @@ class TaskDetailsContentTest {
         onRetry = { retries++ },
     )
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     assertEquals(1, retries)
   }
 

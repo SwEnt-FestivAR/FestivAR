@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.edit
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.create.string
 import org.junit.Rule
@@ -41,7 +43,7 @@ class EditTaskPreviewsTest {
         .onNodeWithTag(EditTaskScreenTestTags.LOAD_ERROR)
         .assertIsDisplayed()
         .assertTextEquals(string(R.string.edit_task_error_load_failed))
-    composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOAD_RETRY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
   }
 
   // Breaks if the form keeps the Create task title and button text.

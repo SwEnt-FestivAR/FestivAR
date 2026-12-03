@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import android.content.ActivityNotFoundException
@@ -32,6 +33,7 @@ import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.announcement.details.AnnouncementDetailsScreenTestTags as Tags
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
@@ -145,7 +147,7 @@ class AnnouncementDetailsScreenTest {
         .assertTextContains(
             composeTestRule.activity.getString(R.string.announcement_details_load_failed)
         )
-    composeTestRule.onNodeWithTag(Tags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     assertEquals(1, retryCount)
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
@@ -231,7 +233,7 @@ class AnnouncementDetailsScreenTest {
     }
 
     composeTestRule.onNodeWithTag(Tags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(Tags.RETRY).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.AUTHOR).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.DESCRIPTION).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.link(link)).performScrollTo().performClick()
@@ -351,7 +353,7 @@ class AnnouncementDetailsScreenTest {
       uiState.value =
           AnnouncementDetailsUiState(errorMsg = R.string.announcement_details_load_failed)
     }
-    composeTestRule.onNodeWithTag(Tags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.onNodeWithTag(Tags.ERROR).assertIsDisplayed()
   }
 
