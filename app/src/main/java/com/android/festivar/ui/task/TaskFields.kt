@@ -40,18 +40,18 @@ import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
  * @param actions Where the input of the fields is reported.
  * @param maxAssignError The error shown under the people needed, or null for none.
  * @param modifier Applied to the column of the fields.
- * @param locationSuggestions What the location field lists below the text. With the default, the
- *   list stays closed.
+ * @param locationSuggestions What the location field lists below the text;
+ *   [LocationSearchState.Idle] lists nothing.
  * @param locationSuggestionTags The test tags of that list.
  */
 @Composable
 internal fun TaskFields(
     state: CreateTaskUiState,
     actions: CreateTaskActions,
+    locationSuggestions: LocationSearchState,
+    locationSuggestionTags: LocationSearchTags,
     modifier: Modifier = Modifier,
     maxAssignError: FieldError? = null,
-    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
-    locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
     FestivarFieldWithError(state.titleError, CreateTaskScreenTestTags.TITLE_ERROR) {
