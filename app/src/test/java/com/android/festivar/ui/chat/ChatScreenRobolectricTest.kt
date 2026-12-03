@@ -23,7 +23,9 @@ import io.mockk.mockk
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +99,47 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if state with null chat and not loading fails to render without loading indicator or
+   * messages.
+   */
+  @Test
+  fun displaysNeitherLoadingNorChatWhenChatNullAndNotLoading() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = null, isLoading = false),
+            currentUserId = "u2",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertDoesNotExist()
+  }
+
+  /** Breaks if state with existing chat and loading true fails to render chat messages. */
+  @Test
+  fun rendersChatWhenLoadingWithExistingChat() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = sampleChat,
+                    authors = mapOf("u1" to userCamille, "u2" to userVous),
+                    isLoading = true,
+                ),
+            currentUserId = "u2",
+            clockToday = chatDate,
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertIsDisplayed()
+  }
+
   /** Breaks if an empty chat fails to display the empty chat placeholder message. */
   @Test
   fun displaysEmptyMessageWhenChatHasNoMessages() {
@@ -166,6 +209,24 @@ class ChatScreenRobolectricTest {
     assertEquals("Chaque table à sa place !!!", sentMessage)
   }
 
+  /** Breaks if clicking disabled send button invokes onSendMessage. */
+  @Test
+  fun sendButtonWhenDisabledDoesNotTriggerSendMessage() {
+    var sentMessage: String? = null
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            onSendMessage = { sentMessage = it },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    assertNull(sentMessage)
+  }
+
   /** Breaks if an error message and retry button are not shown when state has an error. */
   @Test
   fun displaysErrorAndTriggersRetry() {
@@ -213,6 +274,37 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
+  }
+
+  /** Breaks if ChatScreen default onBack or onSendMessage lambda fails to wire to ViewModel. */
+  @Test
+  fun chatScreenWithDefaultOnBackAndSendMessage() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .performTextInput("Hello from ChatScreen")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    val updated = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(
+        "Hello from ChatScreen",
+        (updated.messages.last().content as MessageContent.Text).text,
+    )
   }
 
   /** Breaks if past dates are not rendered with date headers. */
