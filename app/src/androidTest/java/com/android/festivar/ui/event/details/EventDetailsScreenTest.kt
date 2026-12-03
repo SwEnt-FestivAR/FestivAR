@@ -79,7 +79,7 @@ class EventDetailsScreenTest {
           members = listOf(User(uid = "user", name = "Sami K.")),
           startDate = eventStartDate,
           endDate = eventEndDate,
-          location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5191, 6.5668)),
+          location = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012)),
           tasks =
               List(
                   size = tasksListSize,
@@ -145,11 +145,20 @@ class EventDetailsScreenTest {
                 listOf(User(uid = "owner", name = "Olivia"), User(uid = "user", name = "Sami")),
             startDate = eventStartDate,
             endDate = eventEndDate,
+            location = eventSameMonth.location,
         )
 
     setContent(event, currentUserId = "user")
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
+  }
+
+  /** Breaks if an event without a position still shows a map card. */
+  @Test
+  fun mapCardIsAbsentWithoutALocation() {
+    setContent(eventSameMonth.copy(location = null))
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
   }
 
   /** Breaks if the dates and the place are not on one line under the title. */
@@ -354,6 +363,32 @@ class EventDetailsScreenTest {
         .assertIsDisplayed()
         .assertTextEquals("Announcements")
     composeTestRule.onNodeWithText(announcement.title).assertDoesNotExist()
+  }
+
+  /** Breaks if the event details lose the way into AR, or label it as something else. */
+  @Test
+  fun theArRowIsShownUnderTheAnnouncements() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .assertIsDisplayed()
+        .assertTextEquals("AR view")
+  }
+
+  /**
+   * Breaks if the AR row calls nothing, calls twice, or does not pass the title of the event, which
+   * the AR view shows at its top.
+   */
+  @Test
+  fun clickingTheArRowCallsOnArClickedWithTheTitleOfTheEvent() {
+    val titles = mutableListOf<String>()
+
+    setContent(eventSameMonth, onArClicked = { titles += it })
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).performClick()
+
+    assertEquals(listOf(eventSameMonth.title), titles)
   }
 
   /** Breaks if clicking the announcements row does not invoke the callback exactly once. */
@@ -717,6 +752,7 @@ class EventDetailsScreenTest {
       onChatsClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
+      onArClicked: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
       CompositionLocalProvider(
@@ -731,6 +767,7 @@ class EventDetailsScreenTest {
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,
+            onArClicked = onArClicked,
         )
       }
     }

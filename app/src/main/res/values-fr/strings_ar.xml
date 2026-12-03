@@ -18,4 +18,16 @@
     <string name="ar_unknown_title">Impossible de vérifier la RA</string>
     <string name="ar_unknown_body">La vérification n\'a pas pu aboutir, peut-être parce que le téléphone est hors ligne.</string>
     <string name="ar_try_again">Réessayer</string>
+    <string name="ar_failed_title">La RA ne fonctionne pas</string>
+    <string name="ar_failed_body">La vue RA n\'a pas pu fonctionner. Si une autre application utilise la caméra, fermez-la, puis réessayez.</string>
+    <string name="ar_hint_scanning">Déplacez lentement votre téléphone pour scanner le sol</string>
+    <string name="ar_state_scanning">Recherche</string>
+    <string name="ar_state_found">Sol trouvé</string>
+    <string name="ar_state_placed">Repère placé</string>
+    <string name="ar_sheet_scanning_title">Recherche du sol</string>
+    <string name="ar_sheet_scanning_body">Pointez la caméra vers le sol et déplacez lentement le téléphone d\'un côté à l\'autre.</string>
+    <string name="ar_sheet_found_title">Sol trouvé</string>
+    <string name="ar_sheet_found_body">Touchez le sol à l\'endroit où placer le repère.</string>
+    <string name="ar_sheet_placed_title">Repère placé</string>
+    <string name="ar_sheet_placed_body">Touchez à nouveau le sol pour le déplacer.</string>
 </resources>

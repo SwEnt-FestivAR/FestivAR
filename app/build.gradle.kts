@@ -156,6 +156,10 @@ sonar {
         "sonar.coverage.jacoco.xmlReportPaths",
         "${project.layout.buildDirectory.get()}/reports/jacoco/jacocoTestReport/jacocoTestReport.xml",
     )
+    // Files that cannot run in a test, left out of the coverage only. ArCamera.kt is the camera
+    // view of AR: it needs a live ARCore session, which neither a unit test nor the CI emulator
+    // has.
+    property("sonar.coverage.exclusions", "**/ui/ar/ArCamera.kt")
   }
 }
 
