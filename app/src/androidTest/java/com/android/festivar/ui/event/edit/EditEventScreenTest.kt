@@ -6,11 +6,15 @@ package com.android.festivar.ui.event.edit
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -441,7 +445,7 @@ class EditEventScreenTest {
 
     composeTestRule
         .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
-        .assertTextEquals("", includeEditableText = true)
+        .assertVenueIsEmpty()
   }
 
   /** Breaks if the venue the event already has is blanked when the focus passes through it. */
@@ -493,9 +497,17 @@ class EditEventScreenTest {
     composeTestRule
         .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
         .assertIsDisplayed()
-        .assertTextEquals("", includeEditableText = true)
+        .assertVenueIsEmpty()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
   }
+
+  /** Asserts the text typed in the field is empty; its label is not part of what is typed. */
+  private fun SemanticsNodeInteraction.assertVenueIsEmpty() =
+      assert(
+          SemanticsMatcher("has no text typed") {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty().isEmpty()
+          }
+      )
 
   /** A range that ended long ago, which the edit screen must still open with its days selected. */
   private fun pastRange(): DateTimeRange {
