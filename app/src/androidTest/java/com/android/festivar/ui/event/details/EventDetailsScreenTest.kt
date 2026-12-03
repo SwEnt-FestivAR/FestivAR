@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -124,13 +125,28 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("tasks still open").assertIsDisplayed()
   }
 
-  /** Breaks if the map card is missing from the screen, or exposes a click action. */
+  /** Breaks if the map card is missing from the screen, or is not clickable. */
   @Test
-  fun mapCardIsDisplayedAndNotClickable() {
+  fun mapCardIsDisplayedAndClickable() {
     setContent(eventSameMonth)
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasNoClickAction()
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasClickAction()
+  }
+
+  /** Breaks if tapping the map card does not call the map callback, once. */
+  @Test
+  fun tappingTheMapCardCallsOnMapClickedOnce() {
+    var mapClicks = 0
+    setContent(eventSameMonth, onMapClicked = { mapClicks++ })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, mapClicks)
   }
 
   /** Breaks if a member without any right does not see the map card. */
@@ -153,12 +169,41 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
   }
 
+  /** Breaks if a member without any right cannot open the full map from the map card. */
+  @Test
+  fun aMemberWithoutRightsCanOpenTheFullMap() {
+    var mapClicks = 0
+    val event =
+        Event(
+            eventId = EVENT_ID,
+            ownerId = "owner",
+            title = "Fête de l'Asso 2026",
+            members = listOf(User(uid = "owner"), User(uid = "user")),
+            startDate = eventStartDate,
+            endDate = eventEndDate,
+            location = eventSameMonth.location,
+        )
+    setContent(event, currentUserId = "user", onMapClicked = { mapClicks++ })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, mapClicks)
+  }
+
   /** Breaks if an event without a position still shows a map card. */
   @Test
   fun mapCardIsAbsentWithoutALocation() {
     setContent(eventSameMonth.copy(location = null))
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertDoesNotExist()
   }
 
   /** Breaks if the dates and the place are not on one line under the title. */
@@ -724,6 +769,7 @@ class EventDetailsScreenTest {
       dataRepository: DataRepository = dataRepositoryWith(EventsRepositoryLocal(listOf(event))),
       onEventDeleted: () -> Unit = {},
       onChatsClicked: () -> Unit = {},
+      onMapClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
   ) {
@@ -737,6 +783,7 @@ class EventDetailsScreenTest {
             onAnnouncementsClicked = onAnnouncementsClicked,
             onChatsClicked = onChatsClicked,
             onEditClicked = onEditClicked,
+            onMapClicked = onMapClicked,
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,
