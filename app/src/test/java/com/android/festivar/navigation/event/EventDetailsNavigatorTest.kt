@@ -53,4 +53,12 @@ class EventDetailsNavigatorTest {
 
     verify { navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false) }
   }
+
+  /** Breaks if the AR row opens another screen, or the AR view of another event or title. */
+  @Test
+  fun arNavigatesToTheArViewOfThatEvent() {
+    navigator.onArClicked("event-123", "Balelec")
+
+    verify { navController.navigate(AppScreens.ar("event-123", "Balelec")) }
+  }
 }

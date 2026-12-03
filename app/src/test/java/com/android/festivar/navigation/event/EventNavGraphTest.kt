@@ -10,10 +10,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.core.os.bundleOf
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.model.ar.ArAvailability
+import com.android.festivar.model.ar.ArSupport
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
@@ -22,6 +28,8 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
+import com.android.festivar.ui.ar.ArEntryTestTags
+import com.android.festivar.ui.ar.ArEntryViewModel
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
@@ -40,6 +48,81 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EventNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  /**
+   * Breaks if the AR route and `AppScreens.ar` no longer agree on the event or on the title, for
+   * instance a title argument named otherwise in the route, or a title that does not come back as
+   * it was typed: the AR view would open without the name of its event. It also breaks if the back
+   * arrow of the AR destination does not return to the event.
+   */
+  @Test
+  fun arRoute_receivesTheEventAndItsDecodedTitleAndBackReturnsToDetails() {
+    val eventId = "event-123"
+    val title = "Fête de l'Asso & co/2026"
+    val event =
+        Event(
+            eventId = eventId,
+            ownerId = "owner-1",
+            title = title,
+            startDate = ZonedDateTime.now().plusDays(1),
+            endDate = ZonedDateTime.now().plusDays(2),
+        )
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository =
+                FakeAuthRepository(
+                    currentUser = mockk<FirebaseUser> { every { uid } returns "owner-1" }
+                ),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    lateinit var navController: NavHostController
+
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.eventDetails(eventId)) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle {
+      navController.navigate(AppScreens.ar(eventId, title))
+      // The checks of the way in are answered here, before the destination is drawn: the real
+      // ones ask ARCore, which a unit test does not have.
+      val arEntry = viewModelFactory {
+        initializer { ArEntryViewModel(ArSupport { ArAvailability.UNSUPPORTED }) }
+      }
+      ViewModelProvider(checkNotNull(navController.currentBackStackEntry), arEntry)[
+          ArEntryViewModel::class.java]
+    }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ArEntryTestTags.UNAVAILABLE_TITLE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    val arguments = navController.currentBackStackEntry?.arguments
+    assertEquals(eventId, arguments?.getString("eventId"))
+    assertEquals(title, arguments?.getString("title"))
+
+    composeTestRule.onNodeWithTag(ArEntryTestTags.BACK).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route ==
+          "${AppScreens.EventDetails.name}/{eventId}"
+    }
+  }
+
+  /**
+   * Breaks if reading a text argument crashes, or gives something else than an empty text, when the
+   * destination was opened without it.
+   */
+  @Test
+  fun textArgument_isEmptyWithoutArgumentsOrWithoutThatOne() {
+    assertEquals("", null.textArgument("title"))
+    assertEquals("", bundleOf("eventId" to "e1").textArgument("title"))
+    assertEquals("Balelec", bundleOf("title" to "Balelec").textArgument("title"))
+  }
 
   @Test
   fun editEventRoute_loadsEventFromArgumentAndBackReturnsToDetails() {

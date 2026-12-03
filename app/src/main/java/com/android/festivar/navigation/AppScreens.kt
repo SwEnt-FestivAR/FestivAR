@@ -5,6 +5,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
+import java.net.URLEncoder
+
 // This enum defines the different screens in the app, used for navigation purposes.
 // Screens without their real implementation yet show a placeholder in the navigation graph
 enum class AppScreens {
@@ -27,7 +29,8 @@ enum class AppScreens {
   EditTask,
   MyTasks,
   ChatsOverview,
-  CreateChat;
+  CreateChat,
+  Ar;
 
   companion object {
     fun eventDetails(eventId: String) = "${EventDetails.name}/$eventId"
@@ -56,6 +59,13 @@ enum class AppScreens {
     fun chatsOverview(eventId: String) = "${ChatsOverview.name}/$eventId"
 
     fun createChat(eventId: String) = "${CreateChat.name}/$eventId"
+
+    /**
+     * The AR view of the event [eventId]. [title], the name of the event, is shown at the top of
+     * the view; it is encoded, since a name can hold any character.
+     */
+    fun ar(eventId: String, title: String) =
+        "${Ar.name}/$eventId?title=${URLEncoder.encode(title, "UTF-8").replace("+", "%20")}"
   }
 }
 

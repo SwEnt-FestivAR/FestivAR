@@ -146,4 +146,12 @@ class BottomBarStateTest {
   fun aNullRouteHasNoBar() {
     assertNull(bottomBarStateFor(null, null))
   }
+
+  /**
+   * Breaks if the bottom bar is drawn over the AR view, which is the camera on the whole screen.
+   */
+  @Test
+  fun theArViewShowsNoBar() {
+    assertNull(bottomBarStateFor("${AppScreens.Ar.name}/{eventId}?title={title}", from = null))
+  }
 }
