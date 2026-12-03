@@ -14,6 +14,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import com.android.festivar.model.map.Location
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.NO_MAX_LENGTH
 
 /**
  * The text field of a place, with the places that match what is typed in a Material 3 menu under
@@ -23,7 +24,8 @@ import com.android.festivar.ui.components.forms.FestivarTextField
  * It only shows [state]: the ViewModel owns a [LocationSearch], and passes its `query`, `state`,
  * `onQueryChange` and `select` here. The menu is open while the field is enabled, has the focus and
  * there is something to show, and it places itself above the field when there is no room under it.
- * A new query forgets the last list: the menu closes while the search runs.
+ * A new query forgets the last list: the menu closes while the search runs. The text has no length
+ * limit: the name of a place can be long, and it is neither cut nor drawn as invalid.
  *
  * @param query The text of the field.
  * @param state What the menu shows.
@@ -66,6 +68,7 @@ fun LocationSearchField(
                 }
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled),
         enabled = enabled,
+        maxLength = NO_MAX_LENGTH,
     )
     ExposedDropdownMenu(
         expanded = expanded,

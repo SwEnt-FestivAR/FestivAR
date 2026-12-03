@@ -10,6 +10,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -392,7 +395,53 @@ class LocationSearchFieldTest {
     assertEquals(1, lost)
   }
 
+  /**
+   * Breaks if a place name longer than 80 characters, e.g. a Nominatim name, is drawn as invalid or
+   * is cut when the field is tapped.
+   */
+  @Test
+  fun longPlaceName_isNotInvalidAndNotCutWhenTapped() {
+    setField({ LocationSearchState.Idle }, query = LONG_NAME)
+
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick()
+
+    composeTestRule
+        .onNodeWithTag(FIELD_TAG)
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        .assertTextContains(LONG_NAME)
+  }
+
+  /** Breaks if the text typed past 80 characters is cut or the field turns invalid. */
+  @Test
+  fun typingPast80Characters_isNotCutNorInvalid() {
+    composeTestRule.setContent {
+      AppTheme {
+        var query by remember { mutableStateOf("") }
+        LocationSearchField(
+            query = query,
+            state = LocationSearchState.Idle,
+            onQueryChange = { query = it },
+            onSelect = {},
+            label = LABEL,
+            modifier = Modifier.testTag(FIELD_TAG),
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick().performTextInput(LONG_NAME)
+
+    composeTestRule
+        .onNodeWithTag(FIELD_TAG)
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        .assertTextContains(LONG_NAME)
+  }
+
   private companion object {
+    /** A Nominatim display name of 111 characters, longer than the 80 of a default field. */
+    const val LONG_NAME =
+        "EPFL, Route de la Sorge, Le Motty, Quartier Sorge, Ecublens, District de l'Ouest lausannois, " +
+            "Vaud, 1015, Suisse"
+
     const val FIELD_TAG = "locationField"
     const val LABEL = "Location"
     const val OTHER_FIELD_TAG = "otherField"
