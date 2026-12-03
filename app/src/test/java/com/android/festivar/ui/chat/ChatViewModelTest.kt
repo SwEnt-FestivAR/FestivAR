@@ -199,15 +199,23 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if sendMessage failure sets an error message and restores normal state. */
+  /** Breaks if sendMessage failure sets an error message and retry re-sends the failed message. */
   @Test
-  fun sendMessageFailureShowsError() {
+  fun sendMessageFailureShowsErrorAndCanBeRetried() {
     val vm = viewModel().also { it.loadChat() }
     localChatRepo.addMessageFailure = IOException("offline")
 
     vm.sendMessage(MessageContent.Text("Fail"))
 
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+
+    localChatRepo.addMessageFailure = null
+    vm.retry()
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals("Fail", (updatedChat.messages.last().content as MessageContent.Text).text)
+    assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
   }
 
@@ -606,10 +614,19 @@ class ChatViewModelTest {
 
   /** Breaks if startPolling and stopPolling do not manage polling correctly. */
   @Test
-  fun startAndStopPollingManagesPollingJob() {
+  fun startAndStopPollingManagesPollingJob() = runTest {
     val vm = viewModel()
     vm.startPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(1, localChatRepo.getCallCount)
+
     vm.stopPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(6_001)
+    runCurrent()
+    assertEquals(0, localChatRepo.getCallCount)
   }
 
   /** Breaks if polling does not refresh changed chat data or ignore polling repository errors. */
@@ -644,19 +661,33 @@ class ChatViewModelTest {
 
   /** Breaks if clearing the ViewModel does not stop polling. */
   @Test
-  fun onClearedStopsPolling() {
+  fun onClearedStopsPolling() = runTest {
     val vm = viewModel()
     vm.startPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(1, localChatRepo.getCallCount)
+
     val method = vm.javaClass.getDeclaredMethod("onCleared").apply { isAccessible = true }
     method.invoke(vm)
+
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(6_001)
+    runCurrent()
+    assertEquals(0, localChatRepo.getCallCount)
   }
 
   /** Breaks if startPolling launches multiple concurrent polling jobs when already active. */
   @Test
-  fun startPollingIgnoredWhenAlreadyActive() {
+  fun startPollingIgnoredWhenAlreadyActive() = runTest {
     val vm = viewModel()
     vm.startPolling()
     vm.startPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(1, localChatRepo.getCallCount)
     vm.stopPolling()
   }
 

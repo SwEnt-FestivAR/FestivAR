@@ -45,11 +45,14 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -116,15 +119,19 @@ class ChatScreenRobolectricTest {
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false),
+            state =
+                ChatUiState(
+                    chat = sampleChat.copy(name = "Equipe Securite"),
+                    isLoading = false,
+                ),
             currentUserId = "u2",
-            chatTitle = "General",
+            chatTitle = "Equipe Securite",
             onBack = { backClicked = true },
         )
       }
     }
 
-    composeTestRule.onNodeWithText("General").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
   }
@@ -142,6 +149,47 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if state with null chat and not loading fails to render without loading indicator or
+   * messages.
+   */
+  @Test
+  fun displaysNeitherLoadingNorChatWhenChatNullAndNotLoading() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = null, isLoading = false),
+            currentUserId = "u2",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertDoesNotExist()
+  }
+
+  /** Breaks if state with existing chat and loading true fails to render chat messages. */
+  @Test
+  fun rendersChatWhenLoadingWithExistingChat() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = sampleChat,
+                    authors = mapOf("u1" to userCamille, "u2" to userVous),
+                    isLoading = true,
+                ),
+            currentUserId = "u2",
+            clockToday = chatDate,
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertIsDisplayed()
   }
 
   /** Breaks if an empty chat fails to display the empty chat placeholder message. */
@@ -217,6 +265,7 @@ class ChatScreenRobolectricTest {
   @Test
   fun attachImageButtonTriggersPhotoPicker() {
     val launchPhotoPicker = mockk<(String) -> Unit>(relaxed = true)
+
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
@@ -229,6 +278,24 @@ class ChatScreenRobolectricTest {
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
     verify(exactly = 1) { launchPhotoPicker("image/*") }
+  }
+
+  /** Breaks if clicking disabled send button invokes onSendMessage. */
+  @Test
+  fun sendButtonWhenDisabledDoesNotTriggerSendMessage() {
+    var sentMessage: String? = null
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            onSendMessage = { sentMessage = it },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    assertNull(sentMessage)
   }
 
   /** Breaks if an error message and retry button are not shown when state has an error. */
@@ -255,11 +322,47 @@ class ChatScreenRobolectricTest {
     assertTrue(retryClicked)
   }
 
+  /** Breaks if a send failure displays an error and tapping retry retries the failed send. */
+  @Test
+  fun displaysSendErrorAndRetriesFailedSend() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    localChatRepo.addMessageFailure = IOException("offline")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+
+    composeTestRule.waitForIdle()
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .performTextInput("Retry this message")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
+
+    localChatRepo.addMessageFailure = null
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.waitForIdle()
+
+    val updated = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(
+        "Retry this message",
+        (updated.messages.last().content as MessageContent.Text).text,
+    )
+  }
+
   /** Breaks if connecting ChatScreen to ViewModel fails to render and load data. */
   @Test
   fun chatScreenConnectsToViewModelCorrectly() {
+    val customChat = sampleChat.copy(name = "Equipe Securite")
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
-    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val localChatRepo = ScriptedChatRepository(customChat)
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
@@ -274,10 +377,41 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("General").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
+  }
+
+  /** Breaks if ChatScreen default onBack or onSendMessage lambda fails to wire to ViewModel. */
+  @Test
+  fun chatScreenWithDefaultOnBackAndSendMessage() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .performTextInput("Hello from ChatScreen")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    val updated = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(
+        "Hello from ChatScreen",
+        (updated.messages.last().content as MessageContent.Text).text,
+    )
   }
 
   /** Breaks if attach image button remains enabled when the user cannot send. */
@@ -484,6 +618,7 @@ class ChatScreenRobolectricTest {
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
+    var addMessageFailure: Exception? = null
 
     override fun getNewUid(): String = "m99"
 
@@ -507,6 +642,7 @@ class ChatScreenRobolectricTest {
         chatId: String,
         message: ChatMessage,
     ) {
+      addMessageFailure?.let { throw it }
       chatState = chatState.addMessage(message)
     }
 

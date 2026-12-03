@@ -100,6 +100,7 @@ class ChatViewModel(
 
   private var loadJob: Job? = null
   private var pollJob: Job? = null
+  private var lastFailedMessage: MessageContent? = null
 
   /** Loads the chat and the user profiles of its members and message authors. */
   fun loadChat() {
@@ -113,6 +114,7 @@ class ChatViewModel(
         val authorsMap = users.associateBy { it.uid }
         val isMember = chat.members.contains(currentUserId)
 
+        lastFailedMessage = null
         _uiState.update {
           it.copy(
               chat = chat,
@@ -180,6 +182,16 @@ class ChatViewModel(
     stopPolling()
   }
 
+  /** Retries the last failed message send, or reloads the chat if loading failed. */
+  fun retry() {
+    val failed = lastFailedMessage
+    if (failed != null) {
+      sendMessage(failed)
+    } else {
+      loadChat()
+    }
+  }
+
   /**
    * Sends a message with the given [content] to the chat.
    *
@@ -188,6 +200,7 @@ class ChatViewModel(
   fun sendMessage(content: MessageContent) {
     if (!_uiState.value.canSend) return
 
+    lastFailedMessage = null
     _uiState.update { it.copy(isSending = true, errorMsg = null) }
     viewModelScope.launch {
       val messageId = chatRepository.getNewUid()
@@ -205,6 +218,7 @@ class ChatViewModel(
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error sending message to chat $chatId", e)
+        lastFailedMessage = content
         _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
         return@launch
       }
@@ -359,6 +373,7 @@ class ChatViewModel(
 
   /** Clears [ChatUiState.errorMsg]. */
   fun clearError() {
+    lastFailedMessage = null
     _uiState.update { it.copy(errorMsg = null) }
   }
 }

@@ -112,17 +112,19 @@ fun ChatScreen(
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
 
   val context = LocalContext.current
+  val computedTitle = uiState.chat?.name?.ifBlank { chatTitle } ?: chatTitle
+
   ChatContent(
       state = uiState,
       currentUserId = viewModel.currentUserId,
       modifier = modifier,
-      chatTitle = chatTitle,
+      chatTitle = computedTitle,
       onBack = onBack,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onSendImageMessage = { uri, text ->
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
       },
-      onRetry = viewModel::loadChat,
+      onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
   )
 }
