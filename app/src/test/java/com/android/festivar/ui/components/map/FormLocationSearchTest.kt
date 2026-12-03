@@ -194,7 +194,7 @@ class FormLocationSearchTest {
     val field = Field()
     val search = formSearch(field, FakeLocationRepository(listOf(vidy)))
     search.seed(vidy)
-    search.onQueryChange(vidy.name + " ")
+    search.onQueryChange("Parc")
     assertEquals(vidy, search.locationFor(vidy.name + " "))
   }
 
