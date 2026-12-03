@@ -116,6 +116,56 @@ class ArPlacementTest {
     }
   }
 
+  /** Breaks if a tap straight in front of an anchor that faces north is not stored to its north. */
+  @Test
+  fun inFrontOfAnAnchorFacingNorthIsNorthOnThePlan() {
+    val position = toPlanPosition(x = 0.0, z = -5.0, origin, 0.0)
+
+    assertEquals(0.0, position.x, TOLERANCE)
+    assertEquals(5.0, position.y, TOLERANCE)
+  }
+
+  /**
+   * Breaks if the way back turns the plan the wrong way round: to the right of an anchor that faces
+   * east is the south.
+   */
+  @Test
+  fun toTheRightOfAnAnchorFacingEastIsSouthOnThePlan() {
+    val position = toPlanPosition(x = 3.0, z = 0.0, origin, 90.0)
+
+    assertEquals(0.0, position.x, TOLERANCE)
+    assertEquals(-3.0, position.y, TOLERANCE)
+  }
+
+  /**
+   * Breaks if a position stored from a tap is not drawn where the tap was: the way back must undo
+   * the way in, for an anchor anywhere on the plan and facing any direction.
+   */
+  @Test
+  fun thePlanPositionOfAPlaceIsThePositionItCameFrom() {
+    val anchor = LocalPosition(-8.0, 3.5)
+    listOf(0.0, 37.0, 90.0, 180.0, 271.5, 359.0).forEach { heading ->
+      val position = LocalPosition(12.25, -6.0)
+      val placement = toArPlacement(position, 0.0, anchor, heading)
+
+      val back = toPlanPosition(placement.x, placement.z, anchor, heading)
+
+      assertEquals("x at heading $heading", position.x, back.x, TOLERANCE)
+      assertEquals("y at heading $heading", position.y, back.y, TOLERANCE)
+    }
+  }
+
+  /** Breaks if a place or a heading that is not a number gives a position instead of an error. */
+  @Test
+  fun aPlaceThatIsNotFiniteIsRefused() {
+    assertThrows(IllegalArgumentException::class.java) {
+      toPlanPosition(Double.NaN, 0.0, origin, 0.0)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      toPlanPosition(0.0, 0.0, origin, Double.NaN)
+    }
+  }
+
   private companion object {
     const val TOLERANCE = 1e-9
   }
