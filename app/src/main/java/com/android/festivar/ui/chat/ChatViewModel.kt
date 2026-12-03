@@ -4,6 +4,7 @@ package com.android.festivar.ui.chat
 import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,19 +18,30 @@ import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Clock
 import java.time.ZonedDateTime
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val LOG_TAG = "ChatViewModel"
+private const val MAX_CHAT_IMAGE_SIZE_BYTES = 10L * 1024L * 1024L
+
+private class ChatImageTooLargeException : IOException()
 
 /**
  * UI state of the chat screen.
@@ -69,6 +81,7 @@ class ChatViewModel(
     private val dataRepository: DataRepository,
     val currentUserId: String,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
   private val chatRepository: ChatRepository =
@@ -244,24 +257,44 @@ class ChatViewModel(
   }
 
   /** Uploads an image from [uri] via [contentResolver] and sends an image message to the chat. */
-  fun sendImageMessage(uri: Uri, contentResolver: ContentResolver, text: String = "") {
+  fun sendImageMessage(
+      uri: Uri,
+      contentResolver: ContentResolver,
+      cacheDir: File,
+      text: String = "",
+  ) {
     if (!_uiState.value.canSend) return
     _uiState.update { it.copy(isSending = true, errorMsg = null) }
     viewModelScope.launch {
+      var tempFile: File? = null
+      var uploadedImageUrl: String? = null
       try {
-        val inputStream = contentResolver.openInputStream(uri)
-        requireNotNull(inputStream) { "Unable to read selected image." }
-        val tempFile = File.createTempFile("chat_image_", ".png")
-        tempFile.deleteOnExit()
-        tempFile.outputStream().use { output -> inputStream.copyTo(output) }
-        val storedImage = StoredImage(tempFile)
-        val imageUrl = imageStorage.upload(storedImage, "chat")
-        if (!tempFile.delete()) {
-          Log.w(LOG_TAG, "Could not delete temporary chat image file")
+        val mimeType =
+            withContext(ioDispatcher) { contentResolver.getType(uri)?.lowercase(Locale.ROOT) }
+                ?: throw IOException("Unable to determine selected image type.")
+        if (!mimeType.startsWith("image/")) {
+          throw IOException("Selected file is not an image.")
         }
+        val extension =
+            MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+                ?: throw IOException("Unsupported selected image type.")
+
+        val storedImage =
+            withContext(ioDispatcher) {
+              val file = File.createTempFile("chat_image_", ".$extension", cacheDir)
+              tempFile = file
+              val inputStream =
+                  contentResolver.openInputStream(uri)
+                      ?: throw IOException("Unable to read selected image.")
+              inputStream.use { input ->
+                file.outputStream().use { output -> copyImageWithSizeLimit(input, output) }
+              }
+              StoredImage(file, mimeType)
+            }
+        uploadedImageUrl = imageStorage.upload(storedImage, "chat")
 
         val messageId = chatRepository.getNewUid()
-        val messageContent = MessageContent.Text(text = text, imageUrl = imageUrl)
+        val messageContent = MessageContent.Text(text = text, imageUrl = uploadedImageUrl)
         val message =
             ChatMessage(
                 messageId = messageId,
@@ -270,6 +303,7 @@ class ChatViewModel(
                 content = messageContent,
             )
         chatRepository.addMessage(chatId, message)
+        uploadedImageUrl = null
 
         val currentChat = checkNotNull(_uiState.value.chat)
         val updatedChat = currentChat.addMessage(message)
@@ -279,13 +313,47 @@ class ChatViewModel(
               isSending = false,
           )
         }
+      } catch (e: ChatImageTooLargeException) {
+        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_image_too_large) }
       } catch (e: CancellationException) {
+        uploadedImageUrl?.let { deleteUploadedImage(it) }
         _uiState.update { it.copy(isSending = false) }
         throw e
       } catch (e: Exception) {
+        uploadedImageUrl?.let { deleteUploadedImage(it) }
         Log.e(LOG_TAG, "Error sending image message to chat $chatId", e)
         _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
+      } finally {
+        tempFile?.let { file ->
+          withContext(NonCancellable + ioDispatcher) {
+            if (file.exists() && !file.delete()) {
+              Log.w(LOG_TAG, "Could not delete temporary chat image file")
+            }
+          }
+        }
       }
+    }
+  }
+
+  private suspend fun deleteUploadedImage(imageUrl: String) {
+    try {
+      withContext(NonCancellable) { imageStorage.delete(imageUrl) }
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Could not delete orphaned chat image", e)
+    }
+  }
+
+  private fun copyImageWithSizeLimit(input: InputStream, output: OutputStream) {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var copiedBytes = 0L
+    while (true) {
+      val bytesRead = input.read(buffer)
+      if (bytesRead < 0) return
+      if (copiedBytes + bytesRead > MAX_CHAT_IMAGE_SIZE_BYTES) {
+        throw ChatImageTooLargeException()
+      }
+      output.write(buffer, 0, bytesRead)
+      copiedBytes += bytesRead
     }
   }
 

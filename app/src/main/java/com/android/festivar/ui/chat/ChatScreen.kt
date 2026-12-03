@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,7 +120,7 @@ fun ChatScreen(
       onBack = onBack,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onSendImageMessage = { uri, text ->
-        viewModel.sendImageMessage(uri, context.contentResolver, text)
+        viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
       },
       onRetry = viewModel::loadChat,
       launchPhotoPicker = launchPhotoPicker,
@@ -155,6 +156,17 @@ fun ChatContent(
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+  var textInput by remember { mutableStateOf("") }
+  var pendingImageSend by remember { mutableStateOf(false) }
+  LaunchedEffect(state.isSending, state.errorMsg) {
+    if (pendingImageSend && !state.isSending) {
+      pendingImageSend = false
+      if (state.errorMsg == null) {
+        selectedImageUri = null
+        textInput = ""
+      }
+    }
+  }
   val photoPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -197,12 +209,16 @@ fun ChatContent(
         ChatInputBar(
             canSend = state.canSend,
             selectedImageUri = selectedImageUri,
+            textInput = textInput,
+            onTextInputChange = { textInput = it },
             onSendMessage = { text ->
-              if (selectedImageUri != null) {
-                onSendImageMessage(selectedImageUri!!, text)
-                selectedImageUri = null
+              val imageUri = selectedImageUri
+              if (imageUri != null) {
+                pendingImageSend = true
+                onSendImageMessage(imageUri, text)
               } else {
                 onSendMessage(text)
+                textInput = ""
               }
             },
             onAttachImageClick = { launchPicker("image/*") },
@@ -226,7 +242,15 @@ fun ChatContent(
               modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
           )
           TextButton(
-              onClick = onRetry,
+              onClick = {
+                val imageUri = selectedImageUri
+                if (imageUri != null) {
+                  pendingImageSend = true
+                  onSendImageMessage(imageUri, textInput)
+                } else {
+                  onRetry()
+                }
+              },
               modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
           ) {
             Text(stringResource(R.string.chat_retry))
@@ -329,6 +353,8 @@ fun ChatContent(
  *
  * @param canSend Whether sending messages is enabled in current state.
  * @param selectedImageUri Currently selected pending image URI, if any.
+ * @param textInput Current message draft.
+ * @param onTextInputChange Callback invoked when the draft text changes.
  * @param onSendMessage Callback invoked when sending text or image with caption.
  * @param onAttachImageClick Callback invoked when tapping the attach image button.
  * @param onRemoveSelectedImage Callback invoked when removing the selected image preview.
@@ -338,11 +364,12 @@ fun ChatContent(
 private fun ChatInputBar(
     canSend: Boolean,
     selectedImageUri: Uri?,
+    textInput: String,
+    onTextInputChange: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onAttachImageClick: () -> Unit,
     onRemoveSelectedImage: () -> Unit,
 ) {
-  var textInput by remember { mutableStateOf("") }
   val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
 
   Column(
@@ -358,7 +385,7 @@ private fun ChatInputBar(
       ) {
         GlideImage(
             model = selectedImageUri,
-            contentDescription = "Selected image preview",
+            contentDescription = stringResource(R.string.chat_selected_image_description),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
@@ -402,7 +429,7 @@ private fun ChatInputBar(
       Spacer(Modifier.width(8.dp))
       OutlinedTextField(
           value = textInput,
-          onValueChange = { textInput = it },
+          onValueChange = onTextInputChange,
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
@@ -417,7 +444,6 @@ private fun ChatInputBar(
                 onClick = {
                   if (sendEnabled) {
                     onSendMessage(textInput)
-                    textInput = ""
                   }
                 },
                 enabled = sendEnabled,
