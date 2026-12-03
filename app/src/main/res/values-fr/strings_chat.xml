@@ -10,4 +10,6 @@
     <string name="chat_author_you">Vous</string>
     <string name="chat_retry">Réessayer</string>
     <string name="chat_empty">Aucun message pour l\'instant. Commencez la discussion !</string>
+    <string name="chat_attach_image">Joindre une image</string>
 </resources>
+

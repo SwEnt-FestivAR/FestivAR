@@ -1,6 +1,8 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
@@ -9,10 +11,14 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -132,6 +138,25 @@ class ChatViewModelTest {
     assertEquals(2, updatedChat.messages.size)
     assertEquals("Hi there", (updatedChat.messages.last().content as MessageContent.Text).text)
     assertEquals("u2", updatedChat.messages.last().authorId)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage does not upload the image and add an image message to the chat. */
+  @Test
+  fun sendImageMessageUploadsImageAndAddsMessage() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake image".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "Check this photo")
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(2, updatedChat.messages.size)
+    val content = updatedChat.messages.last().content as MessageContent.Text
+    assertEquals("Check this photo", content.text)
+    assertTrue(content.imageUrl?.isNotEmpty() == true)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
   }
@@ -370,6 +395,102 @@ class ChatViewModelTest {
 
     assertFalse(vm.uiState.value.isSending)
     assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if sendImageMessage failure sets an error message and restores normal state. */
+  @Test
+  fun sendImageMessageFailureShowsError() {
+    val imageStorage = mockk<ImageStorage>()
+    coEvery { imageStorage.upload(any(), any()) } throws IOException("upload error")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = localChatRepo,
+            imageStorage = imageStorage,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "caption")
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /**
+   * Breaks if sendImageMessage cancellation exception is rethrown and does not leave isSending
+   * true.
+   */
+  @Test
+  fun sendImageMessageCancellationExceptionDoesNotSetError() {
+    val imageStorage = mockk<ImageStorage>()
+    coEvery { imageStorage.upload(any(), any()) } throws CancellationException("cancelled")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = localChatRepo,
+            imageStorage = imageStorage,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "caption")
+
+    assertFalse(vm.uiState.value.isSending)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if sendImageMessage does not report a missing image stream as send failure. */
+  @Test
+  fun sendImageMessageMissingStreamShowsError() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/missing.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns null
+
+    vm.sendImageMessage(uri, resolver)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage starts without a loaded, sendable chat. */
+  @Test
+  fun sendImageMessageIgnoredBeforeChatLoad() {
+    val vm = viewModel()
+    val uri = Uri.parse("content://media/ignored.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+
+    vm.sendImageMessage(uri, resolver)
+
+    assertNull(vm.uiState.value.chat)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage sends a blank caption or ignores the image-only branch. */
+  @Test
+  fun sendImageMessageAllowsBlankCaption() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/image-only.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("image".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, "")
+
+    val message = runBlocking { localChatRepo.getChat("c1") }.messages.last()
+    val content = message.content as MessageContent.Text
+    assertEquals("", content.text)
+    assertTrue(content.imageUrl?.isNotEmpty() == true)
   }
 
   /** Breaks if startPolling and stopPolling do not manage polling correctly. */
