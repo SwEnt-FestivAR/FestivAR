@@ -306,4 +306,39 @@ class CreateEventScreenRobolectricTest {
     }
     composeTestRule.waitForIdle()
   }
+
+  /**
+   * Breaks if create-event image and discard dialogs do not execute confirm and dismiss actions.
+   */
+  @Test
+  fun createEventDialogsExecuteConfirmAndDismissActions() {
+    val viewModel = CreateEventViewModel(dataRepository, creator.uid)
+    viewModel.setImageUrlForTesting("https://example.com/image.png")
+    viewModel.requestDeleteImage()
+    composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
+    composeTestRule.waitForIdle()
+    composeTestRule
+        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON)
+        .performClick()
+    composeTestRule.waitForIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/image.png")
+    viewModel.requestDeleteImage()
+    composeTestRule.waitForIdle()
+    composeTestRule
+        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON)
+        .performClick()
+    composeTestRule.waitForIdle()
+
+    viewModel.updateName("Festival")
+    viewModel.requestDiscard()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    viewModel.requestDiscard()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+  }
 }

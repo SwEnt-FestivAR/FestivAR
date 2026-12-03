@@ -48,7 +48,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
-import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
@@ -249,8 +248,7 @@ fun TaskDetailsContent(
       if (task != null && status != null) {
         Body(task, status) { showPeople = true }
         VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
-        // The location of a task is not stored yet: every task is at EPFL until it is.
-        TaskMapCard(EPFL_LOCATION, task.location?.name.orEmpty())
+        task.location?.let { TaskMapCard(it.position, it.name) }
       }
     }
   }
@@ -521,7 +519,11 @@ private val previewTask =
                 "the path. Ask Marie for the gaffer tape.",
         startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, previewZone),
         endTime = ZonedDateTime.of(2026, 10, 17, 9, 50, 0, 0, previewZone),
-        location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
+        location =
+            Location(
+                "Centre sportif universitaire de Dorigny",
+                GeoPosition(46.51951352520137, 6.580084656998283),
+            ),
         maxAssign = 1,
         ownerId = previewUser.uid,
     )
