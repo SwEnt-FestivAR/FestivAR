@@ -75,6 +75,13 @@ private fun ArCamera(
     pendingTap.set(null)
     groundSeen.set(false)
   }
+  // The view model starts over after a failure, so what is remembered here must start over with
+  // it, whichever way the failure is told. With the ground still marked as seen, it would not be
+  // reported again and the screen would stay on "scanning".
+  val fail = {
+    forgetTheSession()
+    onSessionFailed()
+  }
 
   ARSceneView(
       modifier = Modifier.fillMaxSize(),
@@ -86,17 +93,14 @@ private fun ArCamera(
         forgetTheSession()
         onSessionStarted()
       },
-      onSessionFailure = {
-        forgetTheSession()
-        onSessionFailed()
-      },
+      onSessionFailure = { fail() },
       // No frame comes while the session is paused or cannot run: a tap made just before must not
       // be placed when the frames come back, maybe minutes later.
       onSessionPaused = { pendingTap.set(null) },
       onSessionResumed = { onSessionResumed() },
       onARCoreAvailability = { problem ->
         pendingTap.set(null)
-        if (problem != null) onSessionFailed()
+        if (problem != null) fail()
       },
       // The message of a failure is ArFailedMessage, drawn by the screen in the app's languages.
       arCoreAvailabilityOverlay = null,
