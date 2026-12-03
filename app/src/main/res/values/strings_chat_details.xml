@@ -2,4 +2,16 @@
 <resources>
     <string name="chat_details_load_failed">Failed to load chat.</string>
     <string name="chat_details_delete_failed">Unable to delete the chat. Please try again.</string>
+    <!-- Title of the top bar while the chat is not loaded yet; once loaded, the title is the name of the chat -->
+    <string name="chat_details_title_fallback">Chat</string>
+    <string name="chat_details_navigate_back">Back</string>
+    <string name="chat_details_more_actions">More chat actions</string>
+    <string name="chat_details_edit_chat">Edit chat</string>
+    <string name="chat_details_delete_chat">Delete chat</string>
+    <string name="chat_details_delete_confirmation_title">Delete %1$s?</string>
+    <string name="chat_details_delete_confirmation_message">Its messages go with it. This cannot be undone.</string>
+    <string name="chat_details_delete_confirm">Delete</string>
+    <string name="chat_details_keep_chat">Keep it</string>
+    <!-- Line under the name of the signed-in user: their role, then You, e.g. Admin · You -->
+    <string name="chat_details_member_role_you">%1$s · You</string>
 </resources>
