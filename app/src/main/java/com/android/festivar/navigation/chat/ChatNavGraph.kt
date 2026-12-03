@@ -52,7 +52,11 @@ fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: 
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       ChatScreen(
           viewModel = viewModel { ChatViewModel(chatId, dataRepository, firebaseUser.uid) },
-          onBack = { navController.popBackStack() },
+          onBack = {
+            if (navController.currentBackStackEntry == backStackEntry) {
+              navController.popBackStack()
+            }
+          },
       )
     }
   }
