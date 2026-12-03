@@ -311,6 +311,30 @@ class ChatViewModelTest {
     assertTrue(vm.uiState.value.canSend)
   }
 
+  /** Breaks if canSend returns false when chat members list is empty. */
+  @Test
+  fun canSendIsTrueWhenChatMembersListIsEmpty() {
+    val emptyMembersChat = chat.copy(members = emptyList())
+    val vm = viewModel(dataRepository(ScriptedChatRepository(emptyMembersChat)))
+    vm.loadChat()
+    assertFalse(vm.uiState.value.isMember)
+    assertTrue(vm.uiState.value.canSend)
+  }
+
+  /** Breaks if retry when lastFailedMessage is null fails to reload the chat. */
+  @Test
+  fun retryWithNoFailedMessageCallsLoadChat() {
+    localChatRepo.getFailure = IOException("offline")
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(R.string.chat_load_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = null
+    vm.retry()
+    assertEquals(chat, vm.uiState.value.chat)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
   /**
    * Breaks if CancellationException during user fetch after add sets error or leaves isSending
    * true.
