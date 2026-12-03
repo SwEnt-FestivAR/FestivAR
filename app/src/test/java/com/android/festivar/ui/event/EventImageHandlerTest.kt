@@ -71,12 +71,12 @@ class EventImageHandlerTest {
 
   /**
    * Breaks if confirmDeleteImage does not clear image URL without deleting from storage
-   * immediately.
+   * immediately for edit state.
    */
   @Test
   fun confirmDeleteImageClearsUrlWithoutImmediateStorageDeletion() = runTest {
     var state =
-        CreateEventUIState(
+        EditEventUIState(
             imageUrl = "https://example.com/image.png",
             showDeleteImageConfirmation = true,
         )
@@ -86,6 +86,25 @@ class EventImageHandlerTest {
     assertNull(state.imageUrl)
     assertFalse(state.showDeleteImageConfirmation)
     coVerify(exactly = 0) { imageStorage.delete(any()) }
+  }
+
+  /**
+   * Breaks if confirmDeleteImage deletes image from storage immediately for create state.
+   */
+  @Test
+  fun confirmDeleteImageDeletesFromStorageForCreateState() = runTest {
+    var state =
+        CreateEventUIState(
+            imageUrl = "https://example.com/image.png",
+            showDeleteImageConfirmation = true,
+        )
+    coEvery { imageStorage.delete(any()) } returns Unit
+
+    imageHandler.confirmDeleteImage(state, this) { update -> state = update(state) }
+
+    assertNull(state.imageUrl)
+    assertFalse(state.showDeleteImageConfirmation)
+    coVerify { imageStorage.delete("https://example.com/image.png") }
   }
 
   /** Breaks if deleteTemporaryImage does not delete existing file. */
