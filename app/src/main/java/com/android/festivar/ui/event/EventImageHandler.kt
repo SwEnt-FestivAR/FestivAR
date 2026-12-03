@@ -155,20 +155,13 @@ class EventImageHandler(
       newImageUrl = imageStorage.upload(storedImage, "events")
       updateState { setImageUrlState(it, newImageUrl, false, null) }
       if (!shouldDeferDeletion(currentState)) {
-        var oldImageDeletionFailed = false
-        if (!oldImageUrl.isNullOrBlank() && oldImageUrl != newImageUrl) {
-          try {
-            imageStorage.delete(oldImageUrl)
-          } catch (e: CancellationException) {
-            throw e
-          } catch (e: Exception) {
-            Log.e(LOG_TAG, "Error deleting old event image", e)
-            oldImageDeletionFailed = true
-          }
-        }
-        if (oldImageDeletionFailed) {
-          updateState { setImageUrlState(it, newImageUrl, false, saveErrorResId) }
-        }
+        deleteOldImageIfNeeded(
+            oldImageUrl,
+            newImageUrl,
+            saveErrorResId,
+            updateState,
+            setImageUrlState,
+        )
       }
     } catch (e: CancellationException) {
       throw e
@@ -182,6 +175,24 @@ class EventImageHandler(
         }
       }
       updateState { setImageUrlState(it, null, false, saveErrorResId) }
+    }
+  }
+
+  private suspend fun <S> deleteOldImageIfNeeded(
+      oldImageUrl: String?,
+      newImageUrl: String,
+      @StringRes saveErrorResId: Int,
+      updateState: ((S) -> S) -> Unit,
+      setImageUrlState: (S, String?, Boolean, Int?) -> S,
+  ) {
+    if (oldImageUrl.isNullOrBlank() || oldImageUrl == newImageUrl) return
+    try {
+      imageStorage.delete(oldImageUrl)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Error deleting old event image", e)
+      updateState { setImageUrlState(it, newImageUrl, false, saveErrorResId) }
     }
   }
 
