@@ -5,8 +5,8 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.navigation.event
 
+import android.os.Bundle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -32,11 +32,10 @@ internal fun requireEventId(eventId: String): String {
   return eventId
 }
 
-/** The destinations of the event feature. */
-/** The text argument [name] of this destination, empty when the route was opened without it. */
-private fun NavBackStackEntry.textArgument(name: String) =
-    savedStateHandle.getStateFlow(name, "").value
+/** The text argument [name] of a destination, empty when the route was opened without it. */
+internal fun Bundle?.textArgument(name: String): String = this?.getString(name).orEmpty()
 
+/** The destinations of the event feature. */
 fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository: DataRepository) {
   composable(route = AppScreens.EventsOverview.name) {
     val navigator = EventsOverviewNavigator(navController)
@@ -147,8 +146,8 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
               },
           ),
   ) { backStackEntry ->
-    requireEventId(backStackEntry.textArgument("eventId"))
-    val title = backStackEntry.textArgument("title")
+    requireEventId(backStackEntry.arguments.textArgument("eventId"))
+    val title = backStackEntry.arguments.textArgument("title")
     val navigator = ArNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) {
       // No map is offered from here: the event has no map screen to open yet.
