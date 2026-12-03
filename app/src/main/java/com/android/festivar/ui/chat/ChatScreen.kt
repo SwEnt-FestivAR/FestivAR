@@ -231,121 +231,168 @@ fun ChatContent(
     Column(
         modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
     ) {
-      state.errorMsg?.let { errorRes ->
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+      ChatErrorMessage(
+          errorMsg = state.errorMsg,
+          selectedImageUri = selectedImageUri,
+          textInput = textInput,
+          onSendImageMessage = onSendImageMessage,
+          onRetry = onRetry,
+          setPendingImageSend = { pendingImageSend = it },
+      )
+
+      ChatBodyContent(
+          state = state,
+          currentUserId = currentUserId,
+          clockToday = clockToday,
+      )
+    }
+  }
+}
+
+@Composable
+private fun ChatErrorMessage(
+    errorMsg: Int?,
+    selectedImageUri: Uri?,
+    textInput: String,
+    onSendImageMessage: (Uri, String) -> Unit,
+    onRetry: () -> Unit,
+    setPendingImageSend: (Boolean) -> Unit,
+) {
+  errorMsg?.let { errorRes ->
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+          text = stringResource(errorRes),
+          color = MaterialTheme.colorScheme.error,
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
+      )
+      TextButton(
+          onClick = {
+            val imageUri = selectedImageUri
+            if (imageUri != null) {
+              setPendingImageSend(true)
+              onSendImageMessage(imageUri, textInput)
+            } else {
+              onRetry()
+            }
+          },
+          modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
+      ) {
+        Text(stringResource(R.string.chat_retry))
+      }
+    }
+  }
+}
+
+@Composable
+private fun ChatBodyContent(
+    state: ChatUiState,
+    currentUserId: String,
+    clockToday: LocalDate,
+) {
+  if (state.isLoading && (state.chat == null)) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+      CircularProgressIndicator(
+          modifier = Modifier.size(32.dp).testTag(ChatScreenTestTags.LOADING),
+      )
+    }
+  } else {
+    state.chat?.let { chat ->
+      if (chat.messages.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(32.dp),
+            contentAlignment = Alignment.Center,
         ) {
           Text(
-              text = stringResource(errorRes),
-              color = MaterialTheme.colorScheme.error,
-              style = MaterialTheme.typography.bodyMedium,
-              modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
+              text = stringResource(R.string.chat_empty),
+              style = MaterialTheme.typography.bodyLarge,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.testTag(ChatScreenTestTags.EMPTY_CHAT),
           )
-          TextButton(
-              onClick = {
-                val imageUri = selectedImageUri
-                if (imageUri != null) {
-                  pendingImageSend = true
-                  onSendImageMessage(imageUri, textInput)
-                } else {
-                  onRetry()
-                }
-              },
-              modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
-          ) {
-            Text(stringResource(R.string.chat_retry))
-          }
+        }
+      } else {
+        ChatMessagesList(
+            chat = chat,
+            currentUserId = currentUserId,
+            authors = state.authors,
+            clockToday = clockToday,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun ChatMessagesList(
+    chat: Chat,
+    currentUserId: String,
+    authors: Map<String, User>,
+    clockToday: LocalDate,
+) {
+  val listState = rememberLazyListState()
+  val groupedMessages =
+      remember(chat.messages) { chat.messages.groupBy { it.sentAt.toLocalDate() } }
+
+  LazyColumn(
+      state = listState,
+      modifier = Modifier.fillMaxSize().testTag(ChatScreenTestTags.MESSAGE_LIST),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    groupedMessages.forEach { (date, messagesInDay) ->
+      item(key = "date_$date") {
+        val headerText =
+            if (date == clockToday) {
+              stringResource(R.string.chat_today)
+            } else {
+              formatDate(date).uppercase()
+            }
+        Box(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .testTag(ChatScreenTestTags.dateHeader(date.toString())),
+            contentAlignment = Alignment.Center,
+        ) {
+          Text(
+              text = headerText,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              fontWeight = FontWeight.SemiBold,
+          )
         }
       }
 
-      if (state.isLoading && (state.chat == null)) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-          CircularProgressIndicator(
-              modifier = Modifier.size(32.dp).testTag(ChatScreenTestTags.LOADING),
-          )
-        }
-      } else
-          state.chat?.let { chat ->
-            if (chat.messages.isEmpty()) {
-              Box(
-                  modifier = Modifier.fillMaxSize().padding(32.dp),
-                  contentAlignment = Alignment.Center,
-              ) {
-                Text(
-                    text = stringResource(R.string.chat_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag(ChatScreenTestTags.EMPTY_CHAT),
-                )
-              }
+      items(
+          items = messagesInDay,
+          key = { it.messageId },
+      ) { message ->
+        val isCurrentUser = message.authorId == currentUserId
+        val authorUser = authors[message.authorId]
+        val authorName =
+            if (isCurrentUser) {
+              stringResource(R.string.chat_author_you)
             } else {
-              val listState = rememberLazyListState()
-
-              val groupedMessages =
-                  remember(chat.messages) { chat.messages.groupBy { it.sentAt.toLocalDate() } }
-
-              LazyColumn(
-                  state = listState,
-                  modifier = Modifier.fillMaxSize().testTag(ChatScreenTestTags.MESSAGE_LIST),
-                  contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                  verticalArrangement = Arrangement.spacedBy(4.dp),
-              ) {
-                groupedMessages.forEach { (date, messagesInDay) ->
-                  item(key = "date_$date") {
-                    val headerText =
-                        if (date == clockToday) {
-                          stringResource(R.string.chat_today)
-                        } else {
-                          formatDate(date).uppercase()
-                        }
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(vertical = 12.dp)
-                                .testTag(ChatScreenTestTags.dateHeader(date.toString())),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                      Text(
-                          text = headerText,
-                          style = MaterialTheme.typography.labelSmall,
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
-                          fontWeight = FontWeight.SemiBold,
-                      )
-                    }
-                  }
-
-                  items(
-                      items = messagesInDay,
-                      key = { it.messageId },
-                  ) { message ->
-                    val isCurrentUser = message.authorId == currentUserId
-                    val authorUser = state.authors[message.authorId]
-                    val authorName =
-                        if (isCurrentUser) {
-                          stringResource(R.string.chat_author_you)
-                        } else {
-                          authorUser?.name ?: message.authorId
-                        }
-                    val formattedTime = formatTime(message.sentAt.toLocalTime())
-
-                    ChatMessageRow(
-                        message = message,
-                        authorName = authorName,
-                        authorUser = authorUser,
-                        isCurrentUser = isCurrentUser,
-                        formattedTime = formattedTime,
-                    )
-                  }
-                }
-              }
+              authorUser?.name ?: message.authorId
             }
-          }
+        val formattedTime = formatTime(message.sentAt.toLocalTime())
+
+        ChatMessageRow(
+            message = message,
+            authorName = authorName,
+            authorUser = authorUser,
+            isCurrentUser = isCurrentUser,
+            formattedTime = formattedTime,
+        )
+      }
     }
   }
 }
@@ -497,7 +544,7 @@ internal fun ChatScreenPreview() {
                       messageId = "m4",
                       authorId = "u2",
                       sentAt = ZonedDateTime.of(2026, 10, 17, 14, 1, 0, 0, ZoneOffset.UTC),
-                      content = MessageContent.Text("Super, à tout l'heure !"),
+                      content = MessageContent.Text("Super, à todo l'heure !"),
                   ),
               ),
           members = listOf("u1", "u2"),
