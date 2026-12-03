@@ -70,8 +70,8 @@ class EventImageHandlerTest {
   }
 
   /**
-   * Breaks if confirmDeleteImage does not clear image URL without deleting from storage
-   * immediately for edit state.
+   * Breaks if confirmDeleteImage does not clear image URL without deleting from storage immediately
+   * for edit state.
    */
   @Test
   fun confirmDeleteImageClearsUrlWithoutImmediateStorageDeletion() = runTest {
@@ -88,9 +88,7 @@ class EventImageHandlerTest {
     coVerify(exactly = 0) { imageStorage.delete(any()) }
   }
 
-  /**
-   * Breaks if confirmDeleteImage deletes image from storage immediately for create state.
-   */
+  /** Breaks if confirmDeleteImage deletes image from storage immediately for create state. */
   @Test
   fun confirmDeleteImageDeletesFromStorageForCreateState() = runTest {
     var state =
