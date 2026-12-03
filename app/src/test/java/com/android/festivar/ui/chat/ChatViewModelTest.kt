@@ -612,6 +612,54 @@ class ChatViewModelTest {
     assertTrue(content.imageUrl?.isNotEmpty() == true)
   }
 
+  /** Breaks if sendImageMessage accepts non-image mime types. */
+  @Test
+  fun sendImageMessageRejectsNonImageMimeType() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/doc.pdf")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "application/pdf"
+
+    vm.sendImageMessage(uri, resolver, cacheDir)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sendImageMessage accepts an image mime type with unknown extension. */
+  @Test
+  fun sendImageMessageRejectsUnsupportedExtension() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/img.raw")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/x-unknown-custom"
+
+    vm.sendImageMessage(uri, resolver, cacheDir)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if deletion error in deleteUploadedImage crashes or sets incorrect error state. */
+  @Test
+  fun sendImageMessageHandlesDeleteUploadedImageError() {
+    val imageStorage = mockk<ImageStorage>()
+    val imageUrl = "https://example.com/orphan.png"
+    coEvery { imageStorage.upload(any(), "chat") } returns imageUrl
+    coEvery { imageStorage.delete(imageUrl) } throws IOException("delete error")
+    localChatRepo.addMessageFailure = IOException("write failed")
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1))
+
+    vm.sendImageMessage(uri, resolver, cacheDir)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
+  }
+
   /** Breaks if startPolling and stopPolling do not manage polling correctly. */
   @Test
   fun startAndStopPollingManagesPollingJob() = runTest {
