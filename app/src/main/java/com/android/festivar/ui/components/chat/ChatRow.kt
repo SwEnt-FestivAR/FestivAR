@@ -175,7 +175,9 @@ private fun lastMessagePreview(
   val content =
       when (val value = message.content) {
         is MessageContent.Text -> value.text
-        is MessageContent.Voice -> stringResource(R.string.chat_row_voice_message)
+        // Voice is the only other kind of content today: a new kind of MessageContent must get its
+        // own branch here
+        else -> stringResource(R.string.chat_row_voice_message)
       }
   val sender =
       lastMessageSender(author, isOwn, stringResource(R.string.chat_row_sender_you))
