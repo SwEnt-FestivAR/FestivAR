@@ -27,6 +27,14 @@ class EventDetailsNavigatorTest {
     verify { navController.navigate(AppScreens.taskOverview("event-123")) }
   }
 
+  /** Breaks if the map card opens a screen other than the full-screen map of that event. */
+  @Test
+  fun mapNavigatesToTheEventMapOfThatEvent() {
+    navigator.onMapClicked("event-123")
+
+    verify { navController.navigate(AppScreens.eventMap("event-123")) }
+  }
+
   /** Breaks if Edit event opens a screen other than the Edit Event screen of that event. */
   @Test
   fun editNavigatesToEditEventOfThatEvent() {

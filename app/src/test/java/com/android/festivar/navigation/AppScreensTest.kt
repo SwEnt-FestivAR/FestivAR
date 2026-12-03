@@ -20,6 +20,12 @@ class AppScreensTest {
     )
   }
 
+  /** Breaks if the event map route loses the event id that its screen reads. */
+  @Test
+  fun eventMapCarriesTheEventId() {
+    assertEquals("EventMap/e1", AppScreens.eventMap("e1"))
+  }
+
   /**
    * Breaks if the chats overview route drops the event id or names another screen than the graph.
    */
