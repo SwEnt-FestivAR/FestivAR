@@ -149,9 +149,10 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
   ) { backStackEntry ->
     requireEventId(backStackEntry.textArgument("eventId"))
     val title = backStackEntry.textArgument("title")
+    val navigator = ArNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) {
       // No map is offered from here: the event has no map screen to open yet.
-      ArRoute(title = title, onBack = { navController.popBackStack() }, onOpenMap = null)
+      ArRoute(title = title, onBack = navigator.onBack, onOpenMap = null)
     }
   }
 }
