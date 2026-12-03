@@ -4,7 +4,6 @@ package com.android.festivar.ui.event.details
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,6 +94,7 @@ object EventDetailsScreenTestTags {
   const val SEE_TASKS_BUTTON = "seeTasksButton"
   const val ANNOUNCEMENTS_ROW = "announcementsRow"
   const val CHATS_ROW = "chatsRow"
+  const val AR_ROW = "arRow"
   const val MEMBERS_CARD = "membersCard"
   const val MEMBERS_SHEET = "membersSheet"
   const val MORE_ACTIONS_BUTTON = "eventMoreActionsButton"
@@ -111,6 +114,7 @@ class EventDetailsActions(
     val onTasksButtonClicked: () -> Unit = {},
     val onAnnouncementsClicked: () -> Unit = {},
     val onChatsClicked: () -> Unit = {},
+    val onArClicked: (title: String) -> Unit = {},
     val onEditClicked: () -> Unit = {},
     val onDeleteEvent: () -> Unit = {},
     val onChangeRole: (userId: String, newRole: Role) -> Unit = { _, _ -> },
@@ -134,6 +138,7 @@ class EventDetailsActions(
  * @param onEventDeleted called once the event is deleted, to leave the screen.
  * @param onKicked called once a reload finds that the current user is no longer a member of the
  *   event (e.g. they were kicked), to leave the screen.
+ * @param onArClicked called with the title of the event when the "AR view" row is clicked.
  */
 @Composable
 fun EventDetailsScreen(
@@ -146,6 +151,7 @@ fun EventDetailsScreen(
     modifier: Modifier = Modifier,
     onEventDeleted: () -> Unit = {},
     onKicked: () -> Unit = {},
+    onArClicked: (title: String) -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsState()
   // Reloads each time the screen comes back, so a change made elsewhere (e.g. a kick) shows up.
@@ -164,6 +170,7 @@ fun EventDetailsScreen(
               onTasksButtonClicked = onTasksButtonClicked,
               onAnnouncementsClicked = onAnnouncementsClicked,
               onChatsClicked = onChatsClicked,
+              onArClicked = onArClicked,
               onEditClicked = onEditClicked,
               onDeleteEvent = viewModel::deleteEvent,
               onChangeRole = viewModel::changeRole,
@@ -368,7 +375,8 @@ private fun OpenTasksStat(event: Event) {
 
 /**
  * The card under the join code, as in Figma: the "Announcements" row, the "Chats" row if the
- * current user can see the chats, then the [MembersEntry] row if they can see the members.
+ * current user can see the chats, the "AR view" row, then the [MembersEntry] row if they can see
+ * the members.
  */
 @Composable
 private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventDetailsActions) {
@@ -379,7 +387,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
               .background(MaterialTheme.colorScheme.surfaceContainerLow)
   ) {
     EventLinkRow(
-        iconRes = R.drawable.ic_notifications,
+        icon = painterResource(R.drawable.ic_notifications),
         textRes = R.string.event_details_announcements,
         tag = EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW,
         onClick = actions.onAnnouncementsClicked,
@@ -387,12 +395,20 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
     if (state.permissions.canSeeChats) {
       Hairline(modifier = Modifier.padding(start = 68.dp))
       EventLinkRow(
-          iconRes = R.drawable.ic_forum,
+          icon = painterResource(R.drawable.ic_forum),
           textRes = R.string.event_details_chats,
           tag = EventDetailsScreenTestTags.CHATS_ROW,
           onClick = actions.onChatsClicked,
       )
     }
+    Hairline(modifier = Modifier.padding(start = 68.dp))
+    EventLinkRow(
+        // The design has no icon for AR yet: this one comes from the Material icons.
+        icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
+        textRes = R.string.event_details_ar,
+        tag = EventDetailsScreenTestTags.AR_ROW,
+        onClick = { actions.onArClicked(event.title) },
+    )
     if (state.permissions.canSeeMembers) {
       Hairline(modifier = Modifier.padding(start = 68.dp))
       MembersEntry(event = event, state = state, actions = actions)
@@ -404,14 +420,14 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
  * Row of the [EventLinks] card opening another screen of the event: an icon in a circle, a label
  * and a chevron.
  *
- * @param iconRes the icon shown in the circle.
+ * @param icon the icon shown in the circle.
  * @param textRes the label of the row.
  * @param tag the test tag of the row.
  * @param onClick called when the row is clicked.
  */
 @Composable
 private fun EventLinkRow(
-    @DrawableRes iconRes: Int,
+    icon: Painter,
     @StringRes textRes: Int,
     tag: String,
     onClick: () -> Unit,
@@ -432,7 +448,7 @@ private fun EventLinkRow(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
     ) {
       Icon(
-          painter = painterResource(iconRes),
+          painter = icon,
           contentDescription = null,
           tint = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.size(24.dp),

@@ -6,6 +6,7 @@
 package com.android.festivar.navigation.event
 
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -14,6 +15,7 @@ import androidx.navigation.navArgument
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.RequireSignedIn
+import com.android.festivar.ui.ar.ArRoute
 import com.android.festivar.ui.event.create.CreateEventScreen
 import com.android.festivar.ui.event.create.CreateEventViewModel
 import com.android.festivar.ui.event.details.EventDetailsScreen
@@ -31,6 +33,10 @@ internal fun requireEventId(eventId: String): String {
 }
 
 /** The destinations of the event feature. */
+/** The text argument [name] of this destination, empty when the route was opened without it. */
+private fun NavBackStackEntry.textArgument(name: String) =
+    savedStateHandle.get<String>(name).orEmpty()
+
 fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository: DataRepository) {
   composable(route = AppScreens.EventsOverview.name) {
     val navigator = EventsOverviewNavigator(navController)
@@ -95,6 +101,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
           onEditClicked = { navigator.onEdit(eventId) },
           onEventDeleted = navigator.onEventDeleted,
           onKicked = navigator.onKicked,
+          onArClicked = { title -> navigator.onArClicked(eventId, title) },
       )
     }
   }
@@ -125,6 +132,26 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
           onBack = navigator.onBack,
           onOpenEvent = navigator.onOpenEvent,
       )
+    }
+  }
+
+  // Reached through AppScreens.ar(eventId, title)
+  composable(
+      route = "${AppScreens.Ar.name}/{eventId}?title={title}",
+      arguments =
+          listOf(
+              navArgument("eventId") { type = NavType.StringType },
+              navArgument("title") {
+                type = NavType.StringType
+                defaultValue = ""
+              },
+          ),
+  ) { backStackEntry ->
+    requireEventId(backStackEntry.textArgument("eventId"))
+    val title = backStackEntry.textArgument("title")
+    RequireSignedIn(navController, dataRepository) {
+      // No map is offered from here: the event has no map screen to open yet.
+      ArRoute(title = title, onBack = { navController.popBackStack() }, onOpenMap = null)
     }
   }
 }
