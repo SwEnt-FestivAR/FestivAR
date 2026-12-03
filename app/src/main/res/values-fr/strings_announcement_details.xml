@@ -12,5 +12,4 @@
     <string name="announcement_details_open_link">Ouvrir le lien</string>
     <string name="announcement_details_pin_to_top">Épingler en haut</string>
     <string name="announcement_details_unpin_from_top">Désépingler</string>
-    <string name="announcement_details_retry">Réessayer</string>
 </resources>

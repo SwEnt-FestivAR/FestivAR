@@ -1,6 +1,7 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
 import android.text.format.DateFormat
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +51,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.layout.floatingShadow
@@ -71,7 +74,6 @@ object TaskOverviewScreenTestTags {
   const val EMPTY = "overviewEmpty"
   const val NO_RESULTS = "overviewNoResults"
   const val ERROR_MESSAGE = "overviewError"
-  const val RETRY = "overviewRetry"
   const val ADD_TASK = "overviewAddTask"
 
   fun row(taskId: String) = "overviewRow$taskId"
@@ -278,9 +280,8 @@ private fun ErrorLine(message: String, onRetry: () -> Unit) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.weight(1f).testTag(TaskOverviewScreenTestTags.ERROR_MESSAGE),
     )
-    TextButton(onClick = onRetry, Modifier.testTag(TaskOverviewScreenTestTags.RETRY)) {
-      Text(stringResource(R.string.overview_retry))
-    }
+    Spacer(modifier = Modifier.width(12.dp))
+    RetryButton(onClick = onRetry)
   }
 }
 

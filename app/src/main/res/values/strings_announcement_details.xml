@@ -12,5 +12,4 @@
     <string name="announcement_details_open_link">Open link</string>
     <string name="announcement_details_pin_to_top">Pin to top</string>
     <string name="announcement_details_unpin_from_top">Unpin from top</string>
-    <string name="announcement_details_retry">Retry</string>
 </resources>

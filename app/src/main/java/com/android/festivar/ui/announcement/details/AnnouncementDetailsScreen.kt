@@ -32,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.announcementPriorityLabelRes
 import com.android.festivar.ui.announcement.announcementPriorityPillStyle
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
@@ -77,7 +77,6 @@ object AnnouncementDetailsScreenTestTags {
   const val PIN_BUTTON = "announcementDetailsPinButton"
   const val LOADING = "announcementDetailsLoading"
   const val ERROR = "announcementDetailsError"
-  const val RETRY = "announcementDetailsRetry"
 
   fun link(url: String) = "announcementDetailsLink:$url"
 }
@@ -221,12 +220,7 @@ fun AnnouncementDetailsContent(
             modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.ERROR),
         )
         if (state.announcement == null) {
-          TextButton(
-              onClick = onRetry,
-              modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.RETRY),
-          ) {
-            Text(stringResource(R.string.announcement_details_retry))
-          }
+          RetryButton(onClick = onRetry)
         }
       }
       if (state.isLoading && state.announcement == null) {

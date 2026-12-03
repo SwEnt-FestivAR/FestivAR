@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored by Copilot
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.profile
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
@@ -69,7 +71,6 @@ object ProfileScreenTestTags {
   const val UPGRADE_BUTTON = "profileUpgradeButton"
   const val UPGRADE_SHEET = "profileUpgradeSheet"
   const val SIGN_OUT_BUTTON = "profileSignOutButton"
-  const val RETRY_BUTTON = "profileRetryButton"
   const val ERROR_MESSAGE = "profileErrorMessage"
   const val SURNAME_ERROR = "profileSurnameError"
   const val NAME_ERROR = "profileNameError"
@@ -280,12 +281,7 @@ internal fun ProfileScreenContent(
     // The load failed: there is nothing to edit, so only offer to try again or to sign out.
     if (uiState.user == null) {
       Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        Button(
-            onClick = onRetryClick,
-            modifier = Modifier.testTag(ProfileScreenTestTags.RETRY_BUTTON),
-        ) {
-          Text(text = stringResource(R.string.profile_retry))
-        }
+        RetryButton(onClick = onRetryClick)
       }
       SignOutButton(
           onClick = onSignOutClick,
