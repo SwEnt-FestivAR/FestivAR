@@ -54,7 +54,7 @@ class EventDetailsMembersTest {
       event: Event,
       currentUserId: String = organizer.uid,
       eventsRepository: EventsRepository = EventsRepositoryLocal(listOf(event)),
-      onChatClicked: () -> Unit = {},
+      onChatsClicked: () -> Unit = {},
   ) {
     composeTestRule.setContent {
       AppTheme {
@@ -68,9 +68,8 @@ class EventDetailsMembersTest {
             onBack = {},
             onTasksButtonClicked = {},
             onAnnouncementsClicked = {},
-            onChatsClicked = {},
+            onChatsClicked = onChatsClicked,
             onEditClicked = {},
-            onChatClicked = onChatClicked,
         )
       }
     }
@@ -326,14 +325,14 @@ class EventDetailsMembersTest {
     composeTestRule.onAllNodesWithTag(EventDetailsScreenTestTags.ACTION_ERROR).assertCountEquals(0)
   }
 
-  /** Breaks if tapping the chat row fails to trigger onChatClicked. */
+  /** Breaks if tapping the chats row fails to trigger onChatsClicked. */
   @Test
   fun tappingChatRowTriggersCallback() {
-    var chatClicked = false
-    setContent(event, onChatClicked = { chatClicked = true })
+    var chatsClicked = false
+    setContent(event, onChatsClicked = { chatsClicked = true })
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHAT_ROW).performClick()
-    assertTrue(chatClicked)
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).performClick()
+    assertTrue(chatsClicked)
   }
 
   private fun openMemberDialogOf(user: User) {

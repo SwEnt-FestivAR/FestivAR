@@ -24,6 +24,7 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
+import com.android.festivar.navigation.chat.chatGraph
 import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
@@ -341,6 +342,7 @@ class EventNavGraphTest {
         navController = rememberNavController()
         NavHost(navController, startDestination = AppScreens.EventsOverview.name) {
           eventGraph(navController, dataRepository)
+          chatGraph(navController, dataRepository)
         }
       }
     }
