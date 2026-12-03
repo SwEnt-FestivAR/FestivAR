@@ -26,9 +26,12 @@ import org.junit.runner.RunWith
 class FullScreenMapTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** Breaks if the map is not on screen when it is given a location and a pin. */
+  /**
+   * Breaks if the map is not on screen when it is given one location. A pin in its content only
+   * checks that it does not break the map: no test can see the pin.
+   */
   @Test
-  fun map_withOneLocationAndItsPin_isDisplayed() {
+  fun map_withOneLocation_isDisplayed() {
     composeTestRule.setContent {
       AppTheme {
         FullScreenMap(listOf(EPFL_LOCATION), onBack = {}, Modifier.fillMaxSize()) {
