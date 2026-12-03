@@ -208,6 +208,18 @@ class FormLocationSearchTest {
     assertNull(search.selected.value)
   }
 
+  /** Breaks if seeding again keeps the typing done before it. */
+  @Test
+  fun seed_againForgetsThatTheUserTyped() = runTest {
+    val field = Field()
+    val search = formSearch(field, FakeLocationRepository(listOf(vidy)))
+    search.onQueryChange("Parc")
+    search.seed(null)
+    field.text = "Salle polyvalente"
+    search.onFocusLost()
+    assertEquals("Salle polyvalente", field.text)
+  }
+
   /** Breaks if a place chosen after seeding a stored one does not replace it and name the text. */
   @Test
   fun select_afterSeedReplacesTheStoredPlaceAndTheText() = runTest {
