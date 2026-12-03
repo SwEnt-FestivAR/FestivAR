@@ -137,7 +137,20 @@ class ArViewModelTest {
     assertEquals(ArPhase.ANCHOR_PLACED, state.phase)
   }
 
-  /** Breaks if "Try again" leaves the failure message up, or an old anchor on show. */
+  /**
+   * Breaks if a report of the session that failed, a last frame for instance, shows the ground or
+   * an anchor under the failure message.
+   */
+  @Test
+  fun whatAFailedSessionStillReportsIsIgnored() {
+    viewModel.onSessionFailed()
+    viewModel.onPlaneFound()
+    viewModel.onAnchorPlaced()
+
+    assertEquals(ArUiState(failed = true), state)
+  }
+
+  /** Breaks if "Try again" leaves the failure message up. */
   @Test
   fun tryingAgainTakesTheMessageDownAndStartsOver() {
     viewModel.onPlaneFound()
