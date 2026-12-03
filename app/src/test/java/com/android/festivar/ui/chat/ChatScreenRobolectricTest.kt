@@ -20,6 +20,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -255,6 +256,41 @@ class ChatScreenRobolectricTest {
     assertTrue(retryClicked)
   }
 
+  /** Breaks if a send failure displays an error and tapping retry retries the failed send. */
+  @Test
+  fun displaysSendErrorAndRetriesFailedSend() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    localChatRepo.addMessageFailure = IOException("offline")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+
+    composeTestRule.waitForIdle()
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .performTextInput("Retry this message")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
+
+    localChatRepo.addMessageFailure = null
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.waitForIdle()
+
+    val updated = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(
+        "Retry this message",
+        (updated.messages.last().content as MessageContent.Text).text,
+    )
+  }
+
   /** Breaks if connecting ChatScreen to ViewModel fails to render and load data. */
   @Test
   fun chatScreenConnectsToViewModelCorrectly() {
@@ -343,6 +379,7 @@ class ChatScreenRobolectricTest {
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
+    var addMessageFailure: Exception? = null
 
     override fun getNewUid(): String = "m99"
 
@@ -366,6 +403,7 @@ class ChatScreenRobolectricTest {
         chatId: String,
         message: ChatMessage,
     ) {
+      addMessageFailure?.let { throw it }
       chatState = chatState.addMessage(message)
     }
 

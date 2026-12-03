@@ -136,15 +136,23 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if sendMessage failure sets an error message and restores normal state. */
+  /** Breaks if sendMessage failure sets an error message and retry re-sends the failed message. */
   @Test
-  fun sendMessageFailureShowsError() {
+  fun sendMessageFailureShowsErrorAndCanBeRetried() {
     val vm = viewModel().also { it.loadChat() }
     localChatRepo.addMessageFailure = IOException("offline")
 
     vm.sendMessage(MessageContent.Text("Fail"))
 
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+
+    localChatRepo.addMessageFailure = null
+    vm.retry()
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals("Fail", (updatedChat.messages.last().content as MessageContent.Text).text)
+    assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
   }
 

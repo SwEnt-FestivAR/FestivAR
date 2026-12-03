@@ -101,7 +101,7 @@ fun ChatScreen(
       chatTitle = computedTitle,
       onBack = onBack,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
-      onRetry = viewModel::loadChat,
+      onRetry = viewModel::retry,
   )
 }
 
