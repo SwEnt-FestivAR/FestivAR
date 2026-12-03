@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.chat.overview
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.components.chat
 
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatDate
@@ -12,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class ChatsOverviewLabelsTest {
+class ChatRowLabelsTest {
   private val today = LocalDate.of(2026, 10, 19)
 
   private fun labelOf(date: LocalDate, time: LocalTime = LocalTime.of(14, 2)): String =
@@ -37,11 +38,11 @@ class ChatsOverviewLabelsTest {
   // or if a blank name or a deleted author still gives a sender instead of none.
   @Test
   fun senderIsOwnLabelThenTheAuthorsNameOrNone() {
-    val item = ChatsOverviewItem("bar", "Bar team", lastMessageAuthor = User("u1", "Andi"))
+    val author = User("u1", "Andi")
 
-    assertEquals("You", lastMessageSender(item.copy(isLastMessageOwn = true), "You"))
-    assertEquals("Andi", lastMessageSender(item, "You"))
-    assertNull(lastMessageSender(item.copy(lastMessageAuthor = User("u1", "  ")), "You"))
-    assertNull(lastMessageSender(item.copy(lastMessageAuthor = null), "You"))
+    assertEquals("You", lastMessageSender(author, true, "You"))
+    assertEquals("Andi", lastMessageSender(author, false, "You"))
+    assertNull(lastMessageSender(User("u1", "  "), false, "You"))
+    assertNull(lastMessageSender(null, false, "You"))
   }
 }
