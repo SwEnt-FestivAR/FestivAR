@@ -414,9 +414,110 @@ class ChatScreenRobolectricTest {
     )
   }
 
-  /** Breaks if attach image button remains enabled when the user cannot send. */
+  /** Breaks if ChatScreen displays the default title when chat is null. */
   @Test
-  fun disabledStateRendersDisabledAttachButton() {
+  fun chatScreenWithNullChatDisplaysDefaultTitle() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val failingRepo =
+        object : ChatRepository by ScriptedChatRepository(sampleChat) {
+          override suspend fun getChat(chatId: String): Chat {
+            throw IOException("offline")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = failingRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("General").assertIsDisplayed()
+  }
+
+  /** Breaks if a message from an author missing from the authors map fails to display authorId. */
+  @Test
+  fun rendersMessageWithUnknownAuthorIdFallback() {
+    val unknownAuthorMessage =
+        sampleChat.copy(
+            messages =
+                listOf(
+                    ChatMessage(
+                        messageId = "m99",
+                        authorId = "u_unknown",
+                        sentAt = ZonedDateTime.of(2026, 10, 17, 13, 58, 0, 0, ZoneOffset.UTC),
+                        content = MessageContent.Text("Hello from unknown"),
+                    )
+                )
+        )
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = unknownAuthorMessage,
+                    authors = emptyMap(),
+                    isLoading = false,
+                ),
+            currentUserId = "u2",
+            clockToday = chatDate,
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("U_UNKNOWN · 13:58").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Hello from unknown").assertIsDisplayed()
+  }
+
+  /** Breaks if typing text into input bar when canSend is false enables the send button. */
+  @Test
+  fun typingMessageWhenCanSendIsFalseKeepsSendButtonDisabled() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = false),
+            currentUserId = "u99",
+        )
+      }
+    }
+
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .performTextInput("Cannot send this")
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
+  }
+
+  /** Breaks if ChatContent default callback parameter lambdas throw when executed. */
+  @Test
+  fun chatContentDefaultCallbacksExecuteWithoutErrors() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = sampleChat,
+                    isLoading = false,
+                    errorMsg = R.string.chat_load_failed,
+                ),
+            currentUserId = "u2",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Typing text")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    }
+
+    /** Breaks if attach image button remains enabled when the user cannot send. */
+    @Test
+    fun disabledStateRendersDisabledAttachButton() {
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
