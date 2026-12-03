@@ -34,6 +34,8 @@ class EventImageHandler(
     private val ioDispatcher: CoroutineDispatcher,
 ) {
 
+  private fun <S> shouldDeferDeletion(state: S): Boolean = state is EditEventUIState
+
   /** Opens the delete image confirmation dialog if an image is present. */
   fun <S> requestDeleteImage(
       currentState: S,
@@ -49,13 +51,24 @@ class EventImageHandler(
   }
 
   /** Confirms deleting the image from storage and removes it from the form state. */
-  @Suppress("UNUSED_PARAMETER")
   fun <S> confirmDeleteImage(
       currentState: S,
       coroutineScope: CoroutineScope,
       updateState: ((S) -> S) -> Unit,
   ) {
+    val imageUrl = getImageUrl(currentState)
     updateState { setImageUrlNull(it) }
+    if (!shouldDeferDeletion(currentState) && !imageUrl.isNullOrEmpty()) {
+      coroutineScope.launch(ioDispatcher) {
+        withContext(NonCancellable) {
+          try {
+            imageStorage.delete(imageUrl)
+          } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error deleting image", e)
+          }
+        }
+      }
+    }
   }
 
   /** Deletes a temporary image file from disk. */
@@ -111,6 +124,7 @@ class EventImageHandler(
               storedImage = storedImage,
               oldImageUrl = currentImageUrl,
               saveErrorResId = saveErrorResId,
+              currentState = currentState,
               updateState = updateState,
               setImageUrlState = ::setImageUrlState,
           )
@@ -132,6 +146,7 @@ class EventImageHandler(
       storedImage: StoredImage,
       oldImageUrl: String?,
       @StringRes saveErrorResId: Int,
+      currentState: S,
       updateState: ((S) -> S) -> Unit,
       setImageUrlState: (S, String?, Boolean, Int?) -> S,
   ) {
@@ -139,6 +154,22 @@ class EventImageHandler(
     try {
       newImageUrl = imageStorage.upload(storedImage, "events")
       updateState { setImageUrlState(it, newImageUrl, false, null) }
+      if (!shouldDeferDeletion(currentState)) {
+        var oldImageDeletionFailed = false
+        if (!oldImageUrl.isNullOrBlank() && oldImageUrl != newImageUrl) {
+          try {
+            imageStorage.delete(oldImageUrl)
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error deleting old event image", e)
+            oldImageDeletionFailed = true
+          }
+        }
+        if (oldImageDeletionFailed) {
+          updateState { setImageUrlState(it, newImageUrl, false, saveErrorResId) }
+        }
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
