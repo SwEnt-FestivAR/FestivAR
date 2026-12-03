@@ -1,0 +1,68 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.event.map
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.map.geometry.GeoPosition
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+private const val LOG_TAG = "EventMapViewModel"
+
+/**
+ * UI state of the full-screen map of an event.
+ *
+ * @property isLoading true until the event is loaded or its loading failed.
+ * @property location where the event is, or null while loading, if the event has no location, or if
+ *   it could not be loaded. Once [isLoading] is false, null means that there is nothing to show.
+ */
+data class EventMapUIState(val isLoading: Boolean = true, val location: GeoPosition? = null)
+
+/**
+ * Loads the event shown by the full-screen map, to give its location. Loading starts when the
+ * screen calls [fetchLocation], each time it comes back to the foreground. A reload keeps the
+ * location shown until its result, and a failed one leaves the state with no location.
+ *
+ * @param dataRepository repository giving access to the events repository used to load the event.
+ * @param eventId identifier of the event whose location the map shows.
+ */
+class EventMapViewModel(private val dataRepository: DataRepository, private val eventId: String) :
+    ViewModel() {
+  private val _uiState = MutableStateFlow(EventMapUIState())
+  val uiState: StateFlow<EventMapUIState> = _uiState.asStateFlow()
+
+  /** The load in progress, cancelled when a newer one starts so an older result never wins. */
+  private var fetchJob: Job? = null
+
+  /**
+   * Loads [eventId] and updates the state with its location, or with none if the event has no
+   * location or could not be loaded. It cancels the previous load, and a cancelled load changes
+   * nothing.
+   */
+  fun fetchLocation() {
+    fetchJob?.cancel()
+    fetchJob = viewModelScope.launch {
+      val location =
+          try {
+            dataRepository.eventsRepository.getEvent(eventId).location?.position
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            // The map has nothing to show without the event: the screen leaves, like for an
+            // event without a location.
+            Log.e(LOG_TAG, "Could not load the event $eventId", e)
+            null
+          }
+      ensureActive()
+      _uiState.update { EventMapUIState(isLoading = false, location = location) }
+    }
+  }
+}
