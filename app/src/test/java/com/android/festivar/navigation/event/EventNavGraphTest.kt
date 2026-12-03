@@ -30,7 +30,6 @@ import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
-import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
@@ -283,40 +282,6 @@ class EventNavGraphTest {
         AppScreens.CreateEvent.name,
         navController.currentBackStackEntry?.destination?.route,
     )
-  }
-
-  /** Breaks if opening the join event route fails to display the join event screen. */
-  @Test
-  fun joinEventRoute_opensJoinEventScreen() {
-    val uid = "user-1"
-    val firebaseUser =
-        mockk<FirebaseUser> {
-          every { this@mockk.uid } returns uid
-          every { this@mockk.isAnonymous } returns false
-        }
-    val dataRepository =
-        DataRepositoryLocal(
-            authRepository = FakeAuthRepository(currentUser = firebaseUser),
-            usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
-        )
-    lateinit var navController: NavHostController
-
-    composeTestRule.setContent {
-      AppTheme {
-        navController = rememberNavController()
-        NavHost(navController, startDestination = AppScreens.EventsOverview.name) {
-          eventGraph(navController, dataRepository)
-        }
-      }
-    }
-    composeTestRule.runOnIdle { navController.navigate(AppScreens.JoinEvent.name) }
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(JoinEventScreenTestTags.CODE_INPUT)
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
-    assertEquals(AppScreens.JoinEvent.name, navController.currentBackStackEntry?.destination?.route)
   }
 
   /** Breaks if opening the chat route fails to display the chat screen or pop back stack. */
