@@ -513,11 +513,11 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Typing text")
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
-    }
+  }
 
-    /** Breaks if attach image button remains enabled when the user cannot send. */
-    @Test
-    fun disabledStateRendersDisabledAttachButton() {
+  /** Breaks if attach image button remains enabled when the user cannot send. */
+  @Test
+  fun disabledStateRendersDisabledAttachButton() {
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
