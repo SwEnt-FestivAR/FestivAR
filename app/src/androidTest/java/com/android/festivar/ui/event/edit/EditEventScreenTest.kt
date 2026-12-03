@@ -443,9 +443,7 @@ class EditEventScreenTest {
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
-        .assertVenueIsEmpty()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).assertVenueIsEmpty()
   }
 
   /** Breaks if the venue the event already has is blanked when the focus passes through it. */
