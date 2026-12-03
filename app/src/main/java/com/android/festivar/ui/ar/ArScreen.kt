@@ -74,6 +74,7 @@ object ArScreenTestTags {
  * @param onBack called by the back arrow of every screen, and by "Not now" on the camera request.
  * @param onOpenMap called when AR is not available and the user takes the map instead, or `null`
  *   when there is no map to offer.
+ * @param modifier applied to the screens of the checks and to the AR screen.
  * @param entry the checks before AR, by default the ones of this phone.
  * @param camera the camera view of [ArScreen], by default [ArCamera].
  */
@@ -124,6 +125,9 @@ fun ArRoute(
  * @param onBack called by the back arrow.
  * @param onCheckAgain called by "Try again" after a failure. It is expected to check the phone
  *   again and to show this screen anew if AR can start, which is what [ArRoute] does.
+ * @param modifier applied to the whole screen.
+ * @param viewModel holds the step and the failure of the AR session, by default the one of the
+ *   screen's owner.
  * @param camera the camera view, which tells [viewModel] what the AR session saw. It is [ArCamera]
  *   by default, and a parameter so that a test can put a stand-in there.
  */

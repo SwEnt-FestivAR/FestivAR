@@ -46,12 +46,22 @@ internal fun ArCamera(viewModel: ArViewModel) {
 /**
  * The camera view, the only part that talks to ARCore. It draws the detected planes, reports the
  * first piece of ground it sees, and keeps one anchor where the user last tapped the ground, shown
- * as a ball. It cannot run without a real AR session, so it holds no decision: those are in
- * [ArViewModel]. For the same reason no test can run this file, and it is left out of the coverage
- * measured by Sonar (`sonar.coverage.exclusions`): nothing else belongs here.
+ * as a ball.
+ *
+ * It reads the session: which plane is ground that ARCore tracks, and whether a tap meets it. It
+ * reports each of these once and remembers no more than that needs. What the screen shows for a
+ * report, the step and the failure message, is decided in [ArViewModel]. The file cannot run
+ * without a real AR session, so no test can run it, and it is left out of the coverage measured by
+ * Sonar (`sonar.coverage.exclusions`): nothing else belongs here.
  *
  * Whatever keeps the session from running is reported as a failure, the missing AR services
  * included: the checks before this screen are where each case gets its own words.
+ *
+ * @param onSessionStarted called when a new AR session is created.
+ * @param onSessionResumed called when the session runs again, after a pause or a failure.
+ * @param onPlaneFound called once per session, when the first piece of ground is tracked.
+ * @param onAnchorPlaced called each time a tap on the ground places or moves the anchor.
+ * @param onSessionFailed called when the session cannot start, stops, or ARCore is not available.
  */
 @Composable
 private fun ArCamera(
