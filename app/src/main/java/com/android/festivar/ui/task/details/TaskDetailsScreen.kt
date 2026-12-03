@@ -514,7 +514,11 @@ private val previewTask =
                 "the path. Ask Marie for the gaffer tape.",
         startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, previewZone),
         endTime = ZonedDateTime.of(2026, 10, 17, 9, 50, 0, 0, previewZone),
-        location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
+        location =
+            Location(
+                "Centre sportif universitaire de Dorigny",
+                GeoPosition(46.51951352520137, 6.580084656998283),
+            ),
         maxAssign = 1,
         ownerId = previewUser.uid,
     )
