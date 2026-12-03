@@ -155,6 +155,18 @@ class FormLocationSearchTest {
     assertEquals(vidy, search.selected.value)
   }
 
+  /** Breaks if the stored name typed back with an edge space is blanked on focus loss. */
+  @Test
+  fun onFocusLost_keepsTheStoredNameTypedBackWithAnEdgeSpace() = runTest {
+    val field = Field().apply { text = vidy.name }
+    val search = formSearch(field, FakeLocationRepository(listOf(vidy)))
+    search.seed(vidy)
+    search.onQueryChange("Parc")
+    search.onQueryChange(vidy.name + " ")
+    search.onFocusLost()
+    assertEquals(vidy, search.selected.value)
+  }
+
   /** Breaks if a place chosen over a seeded one is not the one the form saves. */
   @Test
   fun location_isTheChosenPlaceOverTheSeededOne() = runTest {
