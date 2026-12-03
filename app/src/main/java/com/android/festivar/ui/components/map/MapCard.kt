@@ -1,13 +1,17 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -27,6 +31,9 @@ import com.android.festivar.ui.theme.AppTheme
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberUpdatedMarkerState
+
+/** Size of the expand button over the map card, as in Figma. */
+private val ExpandIconSize = 40.dp
 
 /** Height of the map card of the detail screens of an event and of a task, as in Figma. */
 internal val DetailMapCardHeight = 156.dp
@@ -87,12 +94,19 @@ fun MapCard(
     // window. This layer sits above the map so that no touch reaches it.
     TouchBlocker(Modifier.matchParentSize().testTag(MapCardTestTags.TOUCH_BLOCKER))
     if (onClick != null) {
+      // Not a button of its own: the card is the click target, and this only tells so
       Icon(
-          imageVector = Icons.Outlined.OpenInFull,
+          imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
           contentDescription = null,
           tint = MaterialTheme.colorScheme.onSurface,
           modifier =
-              Modifier.align(Alignment.TopEnd).padding(12.dp).testTag(MapCardTestTags.OPEN_MAP),
+              Modifier.align(Alignment.TopEnd)
+                  .padding(12.dp)
+                  .size(ExpandIconSize)
+                  .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                  .padding(10.dp)
+                  .testTag(MapCardTestTags.OPEN_MAP),
       )
     }
   }
