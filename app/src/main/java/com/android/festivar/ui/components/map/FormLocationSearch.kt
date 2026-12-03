@@ -78,9 +78,7 @@ internal class FormLocationSearch(
    */
   fun onFocusLost() {
     if (!typed) return
-    if (selected.value == null) {
-      seededLocation?.takeIf { it.name.trim() == search.query.value.trim() }?.let(search::select)
-    }
+    if (selected.value == null) locationFor(search.query.value)?.let(search::select)
     search.onFocusLost()
     setText(search.query.value)
   }
