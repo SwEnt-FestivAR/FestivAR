@@ -71,15 +71,19 @@ class ChatScreenRobolectricTest {
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false),
+            state =
+                ChatUiState(
+                    chat = sampleChat.copy(name = "Equipe Securite"),
+                    isLoading = false,
+                ),
             currentUserId = "u2",
-            chatTitle = "General",
+            chatTitle = "Equipe Securite",
             onBack = { backClicked = true },
         )
       }
     }
 
-    composeTestRule.onNodeWithText("General").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
   }
@@ -254,8 +258,9 @@ class ChatScreenRobolectricTest {
   /** Breaks if connecting ChatScreen to ViewModel fails to render and load data. */
   @Test
   fun chatScreenConnectsToViewModelCorrectly() {
+    val customChat = sampleChat.copy(name = "Equipe Securite")
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
-    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val localChatRepo = ScriptedChatRepository(customChat)
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
@@ -270,7 +275,7 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("General").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)

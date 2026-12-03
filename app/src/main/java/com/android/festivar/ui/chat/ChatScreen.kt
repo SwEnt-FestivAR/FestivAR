@@ -92,11 +92,13 @@ fun ChatScreen(
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadChat() }
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
 
+  val computedTitle = uiState.chat?.name?.ifBlank { chatTitle } ?: chatTitle
+
   ChatContent(
       state = uiState,
       currentUserId = viewModel.currentUserId,
       modifier = modifier,
-      chatTitle = chatTitle,
+      chatTitle = computedTitle,
       onBack = onBack,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onRetry = viewModel::loadChat,
