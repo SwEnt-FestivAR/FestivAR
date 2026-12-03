@@ -145,6 +145,18 @@ class LocationSearch(
     _state.value = LocationSearchState.Idle
   }
 
+  /**
+   * Called when the field loses the focus. A text that names no chosen place is not kept: the field
+   * goes blank, the search in progress is cancelled and the list closes, so that what the form
+   * holds is always a chosen place or nothing. A chosen place stays.
+   */
+  fun onFocusLost() {
+    if (_selected.value != null) return
+    searchJob?.cancel()
+    _query.value = ""
+    _state.value = LocationSearchState.Idle
+  }
+
   private companion object {
     const val TAG = "LocationSearch"
     const val DEBOUNCE_MILLIS = 400L

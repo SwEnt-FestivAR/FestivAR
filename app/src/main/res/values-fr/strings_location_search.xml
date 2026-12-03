@@ -1,0 +1,7 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="location_search_no_result_title">Aucun lieu trouvé</string>
+    <string name="location_search_no_result_hint">Vérifiez l’orthographe, ou essayez le nom de la ville.</string>
+    <string name="location_search_error_title">La recherche n’est pas disponible</string>
+    <string name="location_search_error_hint">Vérifiez votre connexion et réessayez.</string>
+</resources>

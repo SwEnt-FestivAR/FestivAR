@@ -58,7 +58,7 @@ class VoiceNoteRecordingTest {
     val other =
         VoiceNoteRecording(
             CoroutineScope(Dispatchers.Unconfined),
-            host.copy(ownerId = "someone"),
+            host.withoutManagePermission(),
             services,
         )
 
@@ -568,14 +568,15 @@ class VoiceNoteRecordingTest {
 
   private class RecordingHost(
       initialTask: Task,
-      currentUserId: String = initialTask.ownerId,
+      canManage: Boolean = true,
   ) : VoiceNoteHost {
     private val _state =
         MutableStateFlow(
             TaskDetailsUiState(
-                currentUserId = currentUserId,
+                currentUserId = initialTask.ownerId,
                 task = initialTask,
                 isLoading = false,
+                permissions = TaskDetailsPermissions(manageVoiceNotePermission = canManage),
             ),
         )
     var saveFailure: Exception? = null
@@ -604,8 +605,9 @@ class VoiceNoteRecordingTest {
           )
     }
 
-    fun copy(ownerId: String): RecordingHost =
-        RecordingHost(_state.value.task!!.copy(ownerId = ownerId), _state.value.currentUserId)
+    /** The same task for a user whose role may not manage its voice note. */
+    fun withoutManagePermission(): RecordingHost =
+        RecordingHost(_state.value.task!!, canManage = false)
 
     fun blockSaving() {
       _state.value = _state.value.copy(isUpdating = true)

@@ -1,3 +1,4 @@
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
@@ -43,6 +44,21 @@ class ChatNavGraphValidationTest {
   @Test
   fun requireChatId_withoutArguments_throws() {
     assertThrowsWithMessage("chatId argument is required") { requireChatId(null as String?) }
+  }
+
+  /** Breaks if a valid chat route changes its event id. */
+  @Test
+  fun requireNonBlankChatEventId_returnsEventId() {
+    assertEquals("event-1", requireNonBlankChatEventId("event-1"))
+  }
+
+  /** Breaks if a chat route accepts a blank event id. */
+  @Test
+  fun requireNonBlankChatEventId_rejectsBlankEventId() {
+    val exception =
+        assertThrows(IllegalArgumentException::class.java) { requireNonBlankChatEventId(" \t ") }
+
+    assertEquals("eventId must not be blank", exception.message)
   }
 
   private fun assertThrowsWithMessage(expectedMessage: String, block: () -> Unit) {
