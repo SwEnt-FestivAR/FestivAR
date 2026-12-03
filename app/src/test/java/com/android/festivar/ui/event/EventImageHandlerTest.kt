@@ -69,33 +69,20 @@ class EventImageHandlerTest {
     assertFalse(state.showDeleteImageConfirmation)
   }
 
-  /** Breaks if confirmDeleteImage does not clear image URL and call storage delete. */
+  /** Breaks if confirmDeleteImage does not clear image URL without deleting from storage immediately. */
   @Test
-  fun confirmDeleteImageClearsUrlAndDeletesFromStorage() = runTest {
+  fun confirmDeleteImageClearsUrlWithoutImmediateStorageDeletion() = runTest {
     var state =
         CreateEventUIState(
             imageUrl = "https://example.com/image.png",
             showDeleteImageConfirmation = true,
         )
-    coEvery { imageStorage.delete(any()) } returns Unit
 
     imageHandler.confirmDeleteImage(state, this) { update -> state = update(state) }
 
     assertNull(state.imageUrl)
     assertFalse(state.showDeleteImageConfirmation)
-    coVerify { imageStorage.delete("https://example.com/image.png") }
-  }
-
-  /** Breaks if confirmDeleteImage fails to handle storage deletion exception. */
-  @Test
-  fun confirmDeleteImageHandlesDeletionException() = runTest {
-    var state = EditEventUIState(imageUrl = "https://example.com/image.png")
-    coEvery { imageStorage.delete(any()) } throws RuntimeException("Delete failed")
-
-    imageHandler.confirmDeleteImage(state, this) { update -> state = update(state) }
-
-    assertNull(state.imageUrl)
-    coVerify { imageStorage.delete("https://example.com/image.png") }
+    coVerify(exactly = 0) { imageStorage.delete(any()) }
   }
 
   /** Breaks if deleteTemporaryImage does not delete existing file. */
@@ -232,9 +219,9 @@ class EventImageHandlerTest {
     assertEquals(1, failedState.errorMsg)
   }
 
-  /** Breaks if old-image deletion failure does not report save error while retaining new image. */
+  /** Breaks if image upload cancellation is converted into a save error. */
   @Test
-  fun updateImageReportsOldImageDeletionFailure() = runTest {
+  fun updateImagePropagatesUploadCancellation() = runTest {
     val uri = mockk<Uri>()
     val resolver = mockk<ContentResolver>()
     val mimeTypeMap = mockk<MimeTypeMap>()
@@ -244,41 +231,7 @@ class EventImageHandlerTest {
     every { resolver.getType(uri) } returns "image/png"
     every { resolver.openInputStream(uri) } returns
         ByteArrayInputStream("image bytes".toByteArray())
-    coEvery { imageStorage.upload(any(), "events") } returns "https://example.com/new.png"
-    coEvery { imageStorage.delete("https://example.com/old.png") } throws
-        IOException("delete failed")
-    var state = CreateEventUIState(imageUrl = "https://example.com/old.png")
-
-    imageHandler.updateImage(
-        uri,
-        resolver,
-        File(requireNotNull(System.getProperty("java.io.tmpdir"))),
-        state,
-        this,
-        1,
-    ) { update ->
-      state = update(state)
-    }
-
-    advanceUntilIdle()
-    assertEquals("https://example.com/new.png", state.imageUrl)
-    assertEquals(1, state.errorMsg)
-  }
-
-  /** Breaks if replacing an old image cancellation is converted into a save error. */
-  @Test
-  fun updateImagePropagatesOldImageDeleteCancellation() = runTest {
-    val uri = mockk<Uri>()
-    val resolver = mockk<ContentResolver>()
-    val mimeTypeMap = mockk<MimeTypeMap>()
-    mockkStatic(MimeTypeMap::class)
-    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
-    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
-    every { resolver.getType(uri) } returns "image/png"
-    every { resolver.openInputStream(uri) } returns
-        ByteArrayInputStream("image bytes".toByteArray())
-    coEvery { imageStorage.upload(any(), "events") } returns "https://example.com/new.png"
-    coEvery { imageStorage.delete("https://example.com/old.png") } throws
+    coEvery { imageStorage.upload(any(), "events") } throws
         CancellationException("cancelled")
     var state = CreateEventUIState(imageUrl = "https://example.com/old.png")
 
@@ -294,6 +247,7 @@ class EventImageHandlerTest {
     }
 
     advanceUntilIdle()
+    assertNull(state.errorMsg)
   }
 
   /** Breaks if setImageUrl does not update image URL for different state types or default. */
