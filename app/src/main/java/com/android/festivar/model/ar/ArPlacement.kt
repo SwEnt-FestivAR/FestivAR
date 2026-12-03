@@ -59,3 +59,29 @@ fun toArPlacement(
       yawDegrees = normalizeDegrees(anchorHeadingDegrees - rotationDegrees),
   )
 }
+
+/**
+ * The position on the plan of what sits [x] metres to the right of the anchor and [z] metres behind
+ * it, for an anchor that stands at [anchorPosition] on the plan and faces [anchorHeadingDegrees].
+ * The exact inverse of the place given by [toArPlacement]: it is how a tap on the ground in AR
+ * becomes a position that can be stored.
+ *
+ * @param x Metres to the right of the anchor, negative to its left.
+ * @param z Metres behind the anchor, negative in front of it, as ARCore counts.
+ * @param anchorPosition Where the anchor is on the plan.
+ * @param anchorHeadingDegrees The compass heading the anchor faces: 0 is north, 90 is east.
+ * @throws IllegalArgumentException if the heading is not finite, or if [x] or [z] is not.
+ */
+fun toPlanPosition(
+    x: Double,
+    z: Double,
+    anchorPosition: LocalPosition,
+    anchorHeadingDegrees: Double,
+): LocalPosition {
+  val heading = Math.toRadians(normalizeDegrees(anchorHeadingDegrees))
+  val forward = -z
+  return LocalPosition(
+      x = anchorPosition.x + x * cos(heading) + forward * sin(heading),
+      y = anchorPosition.y - x * sin(heading) + forward * cos(heading),
+  )
+}
