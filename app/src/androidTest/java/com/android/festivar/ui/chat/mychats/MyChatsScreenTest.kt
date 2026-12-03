@@ -181,6 +181,32 @@ class MyChatsScreenTest {
       get() = registry
   }
 
+  private val event =
+      Event(
+          "e1",
+          "owner",
+          "Balelec",
+          members = listOf(User("owner"), User(USER_ID)),
+          roles = mapOf("owner" to Role.OWNER, USER_ID to Role.STAFF),
+          startDate = at(8, 0),
+          endDate = at(23, 0),
+          chatIds = listOf("e1"),
+      )
+
+  /** A ViewModel of [USER_ID] reading [events] and the General chat of [event], with a message. */
+  private fun viewModel(events: EventsRepository): MyChatsViewModel {
+    val general = Chat("e1", "e1", messages = listOf(text("m1", USER_ID, at(10, 0), "Hello")))
+    return MyChatsViewModel(
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = events,
+            usersRepository = UsersRepositoryLocal(listOf(User(USER_ID, "Andi"))),
+            chatRepository = ChatRepositoryLocal(listOf(general)),
+        ),
+        currentUserId = USER_ID,
+    )
+  }
+
   private fun waitForTag(tag: String) = composeTestRule.waitUntil {
     composeTestRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
   }
@@ -191,30 +217,9 @@ class MyChatsScreenTest {
    */
   @Test
   fun theScreenFetchesOnEachResumeRetriesAndReportsTheTappedEvent() {
-    val event =
-        Event(
-            "e1",
-            "owner",
-            "Balelec",
-            members = listOf(User("owner"), User(USER_ID)),
-            roles = mapOf("owner" to Role.OWNER, USER_ID to Role.STAFF),
-            startDate = at(8, 0),
-            endDate = at(23, 0),
-            chatIds = listOf("e1"),
-        )
-    val general = Chat("e1", "e1", messages = listOf(text("m1", USER_ID, at(10, 0), "Hello")))
     val events = FlakyEventsRepository(listOf(event))
     events.fails = true
-    val viewModel =
-        MyChatsViewModel(
-            DataRepositoryLocal(
-                FakeAuthRepository(),
-                eventsRepository = events,
-                usersRepository = UsersRepositoryLocal(listOf(User(USER_ID, "Andi"))),
-                chatRepository = ChatRepositoryLocal(listOf(general)),
-            ),
-            currentUserId = USER_ID,
-        )
+    val viewModel = viewModel(events)
     val selected = mutableListOf<String>()
     val lifecycleOwner = TestLifecycleOwner()
     composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
@@ -236,5 +241,20 @@ class MyChatsScreenTest {
     events.fails = true
     composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
     waitForTag(RefreshableListTestTags.INLINE_ERROR)
+  }
+
+  /**
+   * Breaks if a screen composed without a select callback does not load its chats or crashes when a
+   * row is tapped.
+   */
+  @Test
+  fun aScreenWithoutSelectCallbackLoadsItsChatsAndSurvivesATap() {
+    val viewModel = viewModel(EventsRepositoryLocal(listOf(event)))
+    composeTestRule.setContent { AppTheme { MyChatsScreen(viewModel = viewModel) } }
+
+    waitForTag(MyChatsScreenTestTags.chatRow("e1"))
+    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow("e1")).performClick()
+    assertEquals("Balelec", rowTexts("e1").first())
+    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow("e1")).assertIsDisplayed()
   }
 }
