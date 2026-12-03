@@ -368,18 +368,10 @@ class TaskTest {
     }
   }
 
-  /** Only the owner can manage the voice note. */
-  @Test
-  fun canManageVoiceNote_isTrueOnlyForTheOwner() {
-    assertTrue(ownedTask.canManageVoiceNote("owner"))
-    assertFalse(ownedTask.canManageVoiceNote("someone"))
-    assertFalse(ownedTask.canManageVoiceNote(""))
-  }
-
   /** Attaching a note returns a new task and leaves the original untouched. */
   @Test
   fun attachVoiceNote_returnsATaskHoldingTheNote() {
-    val task = ownedTask.attachVoiceNote(voiceNote("a"), "owner")
+    val task = ownedTask.attachVoiceNote(voiceNote("a"))
 
     assertEquals(voiceNote("a"), task.voiceNote)
     assertNull(ownedTask.voiceNote)
@@ -388,31 +380,19 @@ class TaskTest {
   /** A task has only one note: attaching a second one fails. */
   @Test
   fun attachVoiceNote_fails_whenTheTaskAlreadyHasOne() {
-    val task = ownedTask.attachVoiceNote(voiceNote("a"), "owner")
+    val task = ownedTask.attachVoiceNote(voiceNote("a"))
 
     val exception =
-        assertThrows(IllegalStateException::class.java) {
-          task.attachVoiceNote(voiceNote("b"), "owner")
-        }
+        assertThrows(IllegalStateException::class.java) { task.attachVoiceNote(voiceNote("b")) }
     assertEquals("The task already has a voice note.", exception.message)
-  }
-
-  /** Only the owner can attach a note. */
-  @Test
-  fun attachVoiceNote_fails_whenTheUserIsNotTheOwner() {
-    val exception =
-        assertThrows(SecurityException::class.java) {
-          ownedTask.attachVoiceNote(voiceNote("a"), "someone")
-        }
-    assertEquals("Only the owner can attach a voice note.", exception.message)
   }
 
   /** The note can be replaced by removing the first one. */
   @Test
   fun attachVoiceNote_succeeds_afterTheNoteWasRemoved() {
-    val task = ownedTask.attachVoiceNote(voiceNote("a"), "owner")
+    val task = ownedTask.attachVoiceNote(voiceNote("a"))
 
-    val replaced = task.removeVoiceNote("owner").attachVoiceNote(voiceNote("b"), "owner")
+    val replaced = task.removeVoiceNote().attachVoiceNote(voiceNote("b"))
 
     assertEquals(voiceNote("b"), replaced.voiceNote)
   }
@@ -420,27 +400,16 @@ class TaskTest {
   /** Removing the note returns a task without one. */
   @Test
   fun removeVoiceNote_returnsATaskWithoutNote() {
-    val task = ownedTask.attachVoiceNote(voiceNote("a"), "owner")
+    val task = ownedTask.attachVoiceNote(voiceNote("a"))
 
-    assertNull(task.removeVoiceNote("owner").voiceNote)
+    assertNull(task.removeVoiceNote().voiceNote)
   }
 
   /** There is nothing to remove from a task without note. */
   @Test
   fun removeVoiceNote_fails_whenTheTaskHasNone() {
-    val exception =
-        assertThrows(IllegalStateException::class.java) { ownedTask.removeVoiceNote("owner") }
+    val exception = assertThrows(IllegalStateException::class.java) { ownedTask.removeVoiceNote() }
     assertEquals("The task has no voice note.", exception.message)
-  }
-
-  /** Only the owner can remove the note, and it stays on the task otherwise. */
-  @Test
-  fun removeVoiceNote_fails_whenTheUserIsNotTheOwner() {
-    val task = ownedTask.attachVoiceNote(voiceNote("a"), "owner")
-
-    val exception = assertThrows(SecurityException::class.java) { task.removeVoiceNote("someone") }
-    assertEquals("Only the owner can remove a voice note.", exception.message)
-    assertEquals(voiceNote("a"), task.voiceNote)
   }
 
   /** The other changes of a task keep its voice note and owner. */

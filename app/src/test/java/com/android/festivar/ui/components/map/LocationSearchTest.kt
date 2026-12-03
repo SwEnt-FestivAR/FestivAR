@@ -435,4 +435,59 @@ class LocationSearchTest {
     advanceTimeBy(101.milliseconds)
     assertEquals(listOf("vid"), repository.queries)
   }
+
+  /** Breaks if a text that names no chosen place is kept when the field loses the focus. */
+  @Test
+  fun focusLost_afterTyping_blanksTheFieldAndClosesTheList() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.onQueryChange("vid")
+    advanceUntilIdle()
+
+    search.onFocusLost()
+
+    assertEquals("", search.query.value)
+    assertEquals(LocationSearchState.Idle, search.state.value)
+    assertNull(search.selected.value)
+  }
+
+  /** Breaks if the chosen place is lost when the field loses the focus. */
+  @Test
+  fun focusLost_afterChoosingAPlace_keepsThePlace() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.select(vidy)
+
+    search.onFocusLost()
+
+    assertEquals(vidy.name, search.query.value)
+    assertEquals(vidy, search.selected.value)
+  }
+
+  /** Breaks if the edited name of a chosen place is kept when the field loses the focus. */
+  @Test
+  fun focusLost_afterEditingAChosenPlace_blanksTheField() = runTest {
+    val search = search(FakeLocationRepository { listOf(vidy) })
+    search.select(vidy)
+    search.onQueryChange("Parc")
+
+    search.onFocusLost()
+
+    assertEquals("", search.query.value)
+    assertNull(search.selected.value)
+  }
+
+  /** Breaks if the answer of a search still running shows after the field lost the focus. */
+  @Test
+  fun focusLost_whileSearching_dropsTheAnswer() = runTest {
+    val answer = CompletableDeferred<List<Location>>()
+    val search = search(FakeLocationRepository { answer.await() })
+    search.onQueryChange("vid")
+    advanceTimeBy(301.milliseconds)
+
+    search.onFocusLost()
+    answer.complete(listOf(vidy))
+    advanceUntilIdle()
+
+    assertEquals(LocationSearchState.Idle, search.state.value)
+    assertEquals("", search.query.value)
+  }
 }

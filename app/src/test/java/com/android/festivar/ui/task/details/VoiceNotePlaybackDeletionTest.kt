@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot App
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import com.android.festivar.model.audio.PlayerState
@@ -124,10 +125,10 @@ class VoiceNotePlaybackDeletionTest {
     assertTrue(player.released)
   }
 
-  /** Breaks if a non-owner deletion can save or delete the note. */
+  /** Breaks if a user whose role may not manage the note can save or delete it. */
   @Test
   fun deletion_isIgnoredWhenUserCannotDeleteTheNote() {
-    val nonOwnerHost = PlaybackHost(task, currentUserId = "someone")
+    val nonOwnerHost = PlaybackHost(task, canManage = false)
     val subject =
         VoiceNoteDeletion(
             scope,
@@ -236,10 +237,10 @@ class VoiceNotePlaybackDeletionTest {
     assertFalse(controller.uiState.value.showDeleteConfirm)
   }
 
-  /** Breaks if a non-owner can request or confirm voice-note deletion. */
+  /** Breaks if a user whose role may not manage the note can request or confirm its deletion. */
   @Test
   fun controller_blocksNonOwnerDeletion() {
-    val nonOwnerHost = PlaybackHost(task, currentUserId = "volunteer")
+    val nonOwnerHost = PlaybackHost(task, canManage = false)
     val controller = VoiceNoteController(scope, nonOwnerHost, services)
 
     controller.requestDelete()
@@ -385,14 +386,15 @@ class VoiceNotePlaybackDeletionTest {
 
   private class PlaybackHost(
       initialTask: Task,
-      currentUserId: String = initialTask.ownerId,
+      canManage: Boolean = true,
   ) : VoiceNoteHost {
     private val _state =
         MutableStateFlow(
             TaskDetailsUiState(
-                currentUserId = currentUserId,
+                currentUserId = initialTask.ownerId,
                 task = initialTask,
                 isLoading = false,
+                permissions = TaskDetailsPermissions(manageVoiceNotePermission = canManage),
             ),
         )
     var saveFailure: Exception? = null

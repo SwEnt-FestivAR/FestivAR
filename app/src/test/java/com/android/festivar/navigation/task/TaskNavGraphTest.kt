@@ -348,10 +348,8 @@ class TaskNavGraphTest {
             navController,
             startDestination = AppScreens.taskDetails("t1", TaskOrigin.MY_TASKS),
         ) {
-          taskGraph(
-              navController,
-              DataRepositoryLocal(authRepository, tasksRepository = repository),
-          )
+          // The details read the event of the task, where the user's role lets them see it.
+          taskGraph(navController, dataRepository(authRepository))
         }
       }
     }
