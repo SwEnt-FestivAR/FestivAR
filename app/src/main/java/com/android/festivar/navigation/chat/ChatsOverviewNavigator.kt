@@ -3,6 +3,7 @@ package com.android.festivar.navigation.chat
 
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import com.android.festivar.navigation.AppScreens
 
 /**
  * Navigation out of the chats overview.
@@ -19,5 +20,12 @@ class ChatsOverviewNavigator(
    */
   val onBack: () -> Unit = {
     if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
+  }
+
+  /** Opens chat creation only while this overview is the current destination. */
+  val onCreateChat: (String) -> Unit = { eventId ->
+    if (navController.currentBackStackEntry == backStackEntry) {
+      navController.navigate(AppScreens.createChat(eventId))
+    }
   }
 }

@@ -1,3 +1,4 @@
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
@@ -11,6 +12,8 @@ import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.RequireSignedIn
 import com.android.festivar.navigation.announcement.requireEventId
+import com.android.festivar.ui.chat.create.CreateChatScreen
+import com.android.festivar.ui.chat.create.CreateChatViewModel
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
 import com.android.festivar.ui.chat.overview.ChatsOverviewViewModel
 
@@ -22,17 +25,38 @@ fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: 
       route = "${AppScreens.ChatsOverview.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val eventId = requireEventId(backStackEntry)
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
     val navigator = ChatsOverviewNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
-      // The create-chat and chat routes come with their screens, which are not on main yet.
       ChatsOverviewScreen(
           viewModel =
               viewModel { ChatsOverviewViewModel(eventId, dataRepository, firebaseUser.uid) },
           onBack = navigator.onBack,
-          onCreateChat = {},
-          onSelectChat = {},
+          onCreateChat = { navigator.onCreateChat(eventId) },
       )
     }
   }
+  composable(
+      route = "${AppScreens.CreateChat.name}/{eventId}",
+      arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
+    val navigator = CreateChatNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      CreateChatScreen(
+          viewModel =
+              viewModel(key = "$eventId:${firebaseUser.uid}") {
+                CreateChatViewModel(eventId, firebaseUser.uid, dataRepository)
+              },
+          onBack = navigator.onBack,
+          onChatCreated = navigator.onChatCreated,
+      )
+    }
+  }
+}
+
+/** Returns a non-blank [eventId] or rejects an invalid chat route. */
+internal fun requireNonBlankChatEventId(eventId: String): String {
+  require(eventId.isNotBlank()) { "eventId must not be blank" }
+  return eventId
 }

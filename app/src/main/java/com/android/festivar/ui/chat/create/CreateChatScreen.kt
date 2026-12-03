@@ -30,9 +30,11 @@ fun CreateChatScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   val currentOnChatCreated by rememberUpdatedState(onChatCreated)
+  val currentOnBack by rememberUpdatedState(onBack)
 
   LaunchedEffect(viewModel) { viewModel.load() }
   LaunchedEffect(state.isCreated) { if (state.isCreated) currentOnChatCreated() }
+  LaunchedEffect(state.isAuthorized) { if (state.isAuthorized == false) currentOnBack() }
 
   ChatFormContent(
       form = state.form,

@@ -3,6 +3,7 @@ package com.android.festivar.navigation.chat
 
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import com.android.festivar.navigation.AppScreens
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -31,5 +32,25 @@ class ChatsOverviewNavigatorTest {
     navigator.onBack()
 
     verify(exactly = 0) { navController.popBackStack() }
+  }
+
+  /** Breaks if the overview cannot open the create-chat route while it is current. */
+  @Test
+  fun createChatClickNavigatesWhenAtCurrentEntry() {
+    every { navController.currentBackStackEntry } returns backStackEntry
+
+    navigator.onCreateChat("event-1")
+
+    verify { navController.navigate(AppScreens.createChat("event-1")) }
+  }
+
+  /** Breaks if a tap during the overview exit transition opens another create-chat route. */
+  @Test
+  fun createChatClickDoesNotNavigateWhenNotAtCurrentEntry() {
+    every { navController.currentBackStackEntry } returns mockk()
+
+    navigator.onCreateChat("event-1")
+
+    verify(exactly = 0) { navController.navigate(AppScreens.createChat("event-1")) }
   }
 }
