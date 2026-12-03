@@ -32,8 +32,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Tests of how [CreateEventViewModel] wires the venue to the shared venue search and saves the place
- * chosen. The rules of the search itself are tested in `FormLocationSearchTest`.
+ * Tests of how [CreateEventViewModel] wires the venue to the shared venue search and saves the
+ * place chosen. The rules of the search itself are tested in `FormLocationSearchTest`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateEventViewModelLocationTest {
