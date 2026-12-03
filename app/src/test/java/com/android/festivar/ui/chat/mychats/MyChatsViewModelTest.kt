@@ -78,9 +78,9 @@ class MyChatsViewModelTest {
   /**
    * Breaks if the list is not most recent message first (events without message last), lists an
    * event of a visitor or of another user, takes a last message from a chat the user cannot see or
-   * that the event does not list, takes the last listed chat instead of the newest message, fails
-   * on a missing chat or on a deleted author (item without author), or gets the author, the own
-   * flag or the zone wrong.
+   * that the event does not list, takes the last listed chat instead of the newest message, takes
+   * the first message of a chat instead of its last, fails on a missing chat or on a deleted author
+   * (item without author), or gets the author, the own flag or the zone wrong.
    */
   @Test
   fun refreshListsTheEventsOfTheUserMostRecentMessageFirst() = runTest {
@@ -101,7 +101,8 @@ class MyChatsViewModelTest {
             chat("gala-hidden", "e1", message("d", "alice", 15)),
             chat("e2", "e2"),
             chat("e3", "e3", message("e", "alice", 9), members = listOf("alice")),
-            chat("fest-team", "e3", teamMessage),
+            // An older message is stored first: the last message of the chat is the newest.
+            chat("fest-team", "e3", message("i", "alice", 7), teamMessage),
             // Listed last and visible, but older: only the newest message wins.
             chat("fest-old", "e3", message("h", "alice", 8)),
             chat("e4", "e4", message("f", "alice", 14)),
