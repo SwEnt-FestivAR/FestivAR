@@ -118,8 +118,8 @@ class ChatDetailsScreenTest {
   /**
    * Breaks if the title is left on the fallback or built from the event title, the count is not the
    * number of members, a role comes from another member, "You" is on everyone or no one, a former
-   * member is given a role, members are re-sorted (the state lists noah first), a menu is shown
-   * without the right, or back is not wired.
+   * member is given a default role such as Staff, members are re-sorted (the state lists noah
+   * first), a menu is shown without the right, or back is not wired.
    */
   @Test
   fun aLoadedChatShowsItsNameInTheTopBarItsCountAndMembers() {
@@ -133,7 +133,8 @@ class ChatDetailsScreenTest {
     composeTestRule.onNode(inRow("noah", "Noah Favre")).assertIsDisplayed()
     composeTestRule.onNode(inRow("noah", "Team lead")).assertIsDisplayed()
     composeTestRule.onNode(inRow("noah", "You", substring = true)).assertDoesNotExist()
-    val roleOrYou = hasText("Team lead") or hasText("Admin", true) or hasText("You", true)
+    val roleOrYou =
+        hasText("Team lead") or hasText("Admin", true) or hasText("Staff") or hasText("You", true)
     val zedRow = hasAnyAncestor(hasTestTag(UserListTestTags.row("zed")))
     composeTestRule.onNode(zedRow and roleOrYou).assertDoesNotExist()
     assertAbsent(tags.MORE_BUTTON, tags.LOADING, tags.ERROR_MESSAGE)
@@ -183,8 +184,9 @@ class ChatDetailsScreenTest {
 
   /**
    * Breaks if nothing loaded shows no spinner or a crash on the missing chat, the error is shown
-   * while loading or with a menu, Retry is not wired, a refresh replaces the chat, a failed action
-   * replaces the chat by the full-screen error or shows nowhere, or Dismiss is not wired.
+   * while loading or with a menu, the notice is shown over the error screen, Retry is not wired, a
+   * refresh replaces the chat, a failed action replaces the chat by the full-screen error or shows
+   * nowhere, or Dismiss is not wired.
    */
   @Test
   fun loadingLoadErrorAndErrorsOverAShownChat() {
@@ -203,9 +205,14 @@ class ChatDetailsScreenTest {
     )
     composeTestRule.onNodeWithTag(tags.ERROR_MESSAGE).assertTextEquals("Failed to load chat.")
     assertTitle("Chat")
-    assertAbsent(tags.LOADING, tags.MORE_BUTTON)
+    assertAbsent(tags.LOADING, tags.MORE_BUTTON, tags.ACTION_ERROR)
     tap(RetryButtonTestTags.BUTTON)
     assertEquals(1, callbacks.retries)
+
+    // A retry in progress after a failed load shows the spinner, not the error.
+    setState(ChatDetailsUIState(errorMsg = R.string.chat_details_load_failed))
+    composeTestRule.onNodeWithTag(tags.LOADING).assertIsDisplayed()
+    assertAbsent(tags.ERROR_MESSAGE, RetryButtonTestTags.BUTTON)
 
     setState(loaded.copy(isLoading = true))
     assertTitle("Bar crew")
@@ -226,7 +233,8 @@ class ChatDetailsScreenTest {
 
   /**
    * Breaks if load is never called (spinner for ever), Retry is wired to nothing, or the chat is
-   * loaded on the first composition only so its name stays stale after "Edit chat".
+   * loaded on the first composition only so its name stays stale after "Edit chat", or the screen's
+   * back arrow is not wired to `onBack`.
    */
   @Test
   fun theScreenLoadsRetriesAndReloadsWhenItComesBack() {
@@ -241,6 +249,8 @@ class ChatDetailsScreenTest {
     waitForTitle("Bar crew")
     composeTestRule.onNode(inRow("noah", "Noah Favre")).assertIsDisplayed()
     assertEquals(0, callbacks.backs)
+    tap(tags.BACK_BUTTON)
+    assertEquals(1, callbacks.backs)
 
     composeTestRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.CREATED }
     runBlocking { chats.editChat("bar", bar.copy(name = "Bar team")) }
