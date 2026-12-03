@@ -12,14 +12,19 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.images.ImageStorage
+import com.android.festivar.model.images.ImageStorageLocal
+import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.coroutines.Continuation
@@ -47,6 +52,8 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class ChatViewModelTest {
+  private lateinit var cacheDir: File
+
   private val sentAt = ZonedDateTime.of(2026, 11, 20, 16, 0, 0, 0, ZoneOffset.UTC)
   private val chat =
       Chat(
@@ -67,24 +74,40 @@ class ChatViewModelTest {
   @Before
   fun setUp() {
     Dispatchers.setMain(UnconfinedTestDispatcher())
+    cacheDir = Files.createTempDirectory("chat-image-test").toFile()
   }
 
   @After
   fun tearDown() {
+    cacheDir.deleteRecursively()
     Dispatchers.resetMain()
   }
 
-  private fun dataRepository(chatRepo: ChatRepository? = localChatRepo): DataRepository =
+  private fun dataRepository(
+      chatRepo: ChatRepository? = localChatRepo,
+      imageStorage: ImageStorage? = null,
+  ): DataRepository =
       DataRepositoryLocal(
           authRepository = mockk(),
           tasksRepository = mockk(),
           eventsRepository = mockk(),
           usersRepository = users,
           chatRepository = chatRepo,
+          imageStorage = imageStorage ?: ImageStorageLocal(),
       )
 
   private fun viewModel(dataRepo: DataRepository = dataRepository()) =
-      ChatViewModel("c1", dataRepo, "u2")
+      ChatViewModel("c1", dataRepo, "u2", ioDispatcher = UnconfinedTestDispatcher())
+
+  private class TrackingInputStream(bytes: ByteArray) : ByteArrayInputStream(bytes) {
+    var wasClosed = false
+      private set
+
+    override fun close() {
+      wasClosed = true
+      super.close()
+    }
+  }
 
   /** Breaks if loadChat does not retrieve the chat and author user details successfully. */
   @Test
@@ -145,13 +168,28 @@ class ChatViewModelTest {
   /** Breaks if sendImageMessage does not upload the image and add an image message to the chat. */
   @Test
   fun sendImageMessageUploadsImageAndAddsMessage() {
-    val vm = viewModel().also { it.loadChat() }
+    var uploadedImage: StoredImage? = null
+    val imageStorage =
+        object : ImageStorage by ImageStorageLocal() {
+          override suspend fun upload(storedImage: StoredImage, subFolder: String): String {
+            uploadedImage = storedImage
+            return "https://example.com/image.jpg"
+          }
+        }
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
     val uri = Uri.parse("content://media/image.png")
     val resolver = mockk<ContentResolver>(relaxed = true)
-    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake image".toByteArray())
+    every { resolver.getType(uri) } returns "image/jpeg"
+    val inputStream = TrackingInputStream("fake image".toByteArray())
+    every { resolver.openInputStream(uri) } returns inputStream
 
-    vm.sendImageMessage(uri, resolver, "Check this photo")
+    vm.sendImageMessage(uri, resolver, cacheDir, "Check this photo")
 
+    val storedImage = checkNotNull(uploadedImage)
+    assertEquals("jpg", storedImage.file.extension)
+    assertEquals("image/jpeg", storedImage.mimeType)
+    assertFalse(storedImage.file.exists())
+    assertTrue(inputStream.wasClosed)
     val updatedChat = runBlocking { localChatRepo.getChat("c1") }
     assertEquals(2, updatedChat.messages.size)
     val content = updatedChat.messages.last().content as MessageContent.Text
@@ -400,26 +438,87 @@ class ChatViewModelTest {
   /** Breaks if sendImageMessage failure sets an error message and restores normal state. */
   @Test
   fun sendImageMessageFailureShowsError() {
-    val imageStorage = mockk<ImageStorage>()
-    coEvery { imageStorage.upload(any(), any()) } throws IOException("upload error")
-    val dataRepo =
-        DataRepositoryLocal(
-            authRepository = mockk(),
-            tasksRepository = mockk(),
-            eventsRepository = mockk(),
-            usersRepository = users,
-            chatRepository = localChatRepo,
-            imageStorage = imageStorage,
-        )
-    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    var uploadedImage: StoredImage? = null
+    val imageStorage =
+        object : ImageStorage by ImageStorageLocal() {
+          override suspend fun upload(storedImage: StoredImage, subFolder: String): String {
+            uploadedImage = storedImage
+            throw IOException("upload error")
+          }
+        }
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
     val uri = Uri.parse("content://media/image.png")
     val resolver = mockk<ContentResolver>(relaxed = true)
-    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake".toByteArray())
+    every { resolver.getType(uri) } returns "image/png"
+    val inputStream = TrackingInputStream("fake".toByteArray())
+    every { resolver.openInputStream(uri) } returns inputStream
 
-    vm.sendImageMessage(uri, resolver, "caption")
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
 
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
+    assertFalse(checkNotNull(uploadedImage).file.exists())
+    assertTrue(inputStream.wasClosed)
+  }
+
+  /** Breaks if images larger than 10 MB are copied or uploaded. */
+  @Test
+  fun sendImageMessageRejectsImagesLargerThanLimit() {
+    val imageStorage = mockk<ImageStorage>()
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
+    val uri = Uri.parse("content://media/large.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    val inputStream = TrackingInputStream(ByteArray(10 * 1024 * 1024 + 1))
+    every { resolver.openInputStream(uri) } returns inputStream
+
+    vm.sendImageMessage(uri, resolver, cacheDir)
+
+    assertEquals(R.string.chat_image_too_large, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    assertTrue(inputStream.wasClosed)
+    coVerify(exactly = 0) { imageStorage.upload(any(), any()) }
+  }
+
+  /** Breaks if a failed image-message write leaves its uploaded image in storage. */
+  @Test
+  fun sendImageMessageDeletesUploadWhenMessageWriteFails() {
+    val imageStorage = mockk<ImageStorage>()
+    val imageUrl = "https://example.com/orphan.png"
+    coEvery { imageStorage.upload(any(), "chat") } returns imageUrl
+    coEvery { imageStorage.delete(imageUrl) } returns Unit
+    localChatRepo.addMessageFailure = IOException("write failed")
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1))
+
+    vm.sendImageMessage(uri, resolver, cacheDir)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
+  }
+
+  /** Breaks if cancellation during message persistence leaves an uploaded image orphaned. */
+  @Test
+  fun sendImageMessageDeletesUploadWhenMessageWriteIsCancelled() {
+    val imageStorage = mockk<ImageStorage>()
+    val imageUrl = "https://example.com/cancelled.png"
+    coEvery { imageStorage.upload(any(), "chat") } returns imageUrl
+    coEvery { imageStorage.delete(imageUrl) } returns Unit
+    localChatRepo.addMessageFailure = CancellationException("write cancelled")
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1))
+
+    vm.sendImageMessage(uri, resolver, cacheDir)
+
+    assertFalse(vm.uiState.value.isSending)
+    assertNull(vm.uiState.value.errorMsg)
+    coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
   }
 
   /**
@@ -428,8 +527,14 @@ class ChatViewModelTest {
    */
   @Test
   fun sendImageMessageCancellationExceptionDoesNotSetError() {
-    val imageStorage = mockk<ImageStorage>()
-    coEvery { imageStorage.upload(any(), any()) } throws CancellationException("cancelled")
+    var uploadedImage: StoredImage? = null
+    val imageStorage =
+        object : ImageStorage by ImageStorageLocal() {
+          override suspend fun upload(storedImage: StoredImage, subFolder: String): String {
+            uploadedImage = storedImage
+            throw CancellationException("cancelled")
+          }
+        }
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
@@ -439,15 +544,19 @@ class ChatViewModelTest {
             chatRepository = localChatRepo,
             imageStorage = imageStorage,
         )
-    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val vm = viewModel(dataRepo).also { it.loadChat() }
     val uri = Uri.parse("content://media/image.png")
     val resolver = mockk<ContentResolver>(relaxed = true)
-    every { resolver.openInputStream(uri) } returns ByteArrayInputStream("fake".toByteArray())
+    every { resolver.getType(uri) } returns "image/png"
+    val inputStream = TrackingInputStream("fake".toByteArray())
+    every { resolver.openInputStream(uri) } returns inputStream
 
-    vm.sendImageMessage(uri, resolver, "caption")
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
 
     assertFalse(vm.uiState.value.isSending)
     assertNull(vm.uiState.value.errorMsg)
+    assertFalse(checkNotNull(uploadedImage).file.exists())
+    assertTrue(inputStream.wasClosed)
   }
 
   /** Breaks if sendImageMessage does not report a missing image stream as send failure. */
@@ -456,9 +565,10 @@ class ChatViewModelTest {
     val vm = viewModel().also { it.loadChat() }
     val uri = Uri.parse("content://media/missing.png")
     val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
     every { resolver.openInputStream(uri) } returns null
 
-    vm.sendImageMessage(uri, resolver)
+    vm.sendImageMessage(uri, resolver, cacheDir)
 
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
@@ -471,7 +581,7 @@ class ChatViewModelTest {
     val uri = Uri.parse("content://media/ignored.png")
     val resolver = mockk<ContentResolver>(relaxed = true)
 
-    vm.sendImageMessage(uri, resolver)
+    vm.sendImageMessage(uri, resolver, cacheDir)
 
     assertNull(vm.uiState.value.chat)
     assertFalse(vm.uiState.value.isSending)
@@ -483,9 +593,10 @@ class ChatViewModelTest {
     val vm = viewModel().also { it.loadChat() }
     val uri = Uri.parse("content://media/image-only.png")
     val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
     every { resolver.openInputStream(uri) } returns ByteArrayInputStream("image".toByteArray())
 
-    vm.sendImageMessage(uri, resolver, "")
+    vm.sendImageMessage(uri, resolver, cacheDir, "")
 
     val message = runBlocking { localChatRepo.getChat("c1") }.messages.last()
     val content = message.content as MessageContent.Text
