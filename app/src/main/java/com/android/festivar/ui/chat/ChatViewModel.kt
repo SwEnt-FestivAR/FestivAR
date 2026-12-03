@@ -16,7 +16,9 @@ import com.android.festivar.model.user.UsersRepository
 import java.time.Clock
 import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +47,7 @@ data class ChatUiState(
 ) {
   /** Whether messages can be sent. */
   val canSend: Boolean
-    get() = chat != null && !isLoading && !isSending && isMember
+    get() = chat != null && !isLoading && !isSending && (chat.members.isEmpty() || isMember)
 }
 
 /**
@@ -61,7 +63,7 @@ data class ChatUiState(
 class ChatViewModel(
     private val chatId: String,
     private val dataRepository: DataRepository,
-    private val currentUserId: String,
+    val currentUserId: String,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -79,12 +81,14 @@ class ChatViewModel(
   val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
   private var loadJob: Job? = null
+  private var pollJob: Job? = null
+  private var lastFailedMessage: MessageContent? = null
 
   /** Loads the chat and the user profiles of its members and message authors. */
   fun loadChat() {
     if (_uiState.value.isSending || loadJob?.isActive == true) return
     loadJob = viewModelScope.launch {
-      _uiState.update { it.copy(isLoading = true) }
+      _uiState.update { it.copy(isLoading = (_uiState.value.chat == null)) }
       try {
         val chat = chatRepository.getChat(chatId)
         val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
@@ -92,6 +96,7 @@ class ChatViewModel(
         val authorsMap = users.associateBy { it.uid }
         val isMember = chat.members.contains(currentUserId)
 
+        lastFailedMessage = null
         _uiState.update {
           it.copy(
               chat = chat,
@@ -101,12 +106,71 @@ class ChatViewModel(
               isMember = isMember,
           )
         }
+        startPolling()
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading chat $chatId", e)
         _uiState.update { it.copy(isLoading = false, errorMsg = R.string.chat_load_failed) }
       }
+    }
+  }
+
+  /** Starts periodic polling for new messages in the background while viewing the chat. */
+  fun startPolling() {
+    if (pollJob?.isActive == true) return
+    pollJob = viewModelScope.launch {
+      while (true) {
+        delay(3.seconds)
+        pollChatUpdate()
+      }
+    }
+  }
+
+  private suspend fun pollChatUpdate() {
+    if (_uiState.value.isSending) return
+    try {
+      val chat = chatRepository.getChat(chatId)
+      val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
+      val users = usersRepository.getListUsers(userIds)
+      val authorsMap = users.associateBy { it.uid }
+      val isMember = chat.members.contains(currentUserId)
+
+      _uiState.update { state ->
+        if (state.chat != chat) {
+          state.copy(
+              chat = chat,
+              authors = authorsMap,
+              isMember = isMember,
+          )
+        } else {
+          state
+        }
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      // Ignore network errors during background polling
+    }
+  }
+
+  /** Stops periodic polling. */
+  fun stopPolling() {
+    pollJob?.cancel()
+    pollJob = null
+  }
+
+  override fun onCleared() {
+    stopPolling()
+  }
+
+  /** Retries the last failed message send, or reloads the chat if loading failed. */
+  fun retry() {
+    val failed = lastFailedMessage
+    if (failed != null) {
+      sendMessage(failed)
+    } else {
+      loadChat()
     }
   }
 
@@ -118,6 +182,7 @@ class ChatViewModel(
   fun sendMessage(content: MessageContent) {
     if (!_uiState.value.canSend) return
 
+    lastFailedMessage = null
     _uiState.update { it.copy(isSending = true, errorMsg = null) }
     viewModelScope.launch {
       val messageId = chatRepository.getNewUid()
@@ -135,6 +200,7 @@ class ChatViewModel(
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error sending message to chat $chatId", e)
+        lastFailedMessage = content
         _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
         return@launch
       }
@@ -188,6 +254,7 @@ class ChatViewModel(
 
   /** Clears [ChatUiState.errorMsg]. */
   fun clearError() {
+    lastFailedMessage = null
     _uiState.update { it.copy(errorMsg = null) }
   }
 }

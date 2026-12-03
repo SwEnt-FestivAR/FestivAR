@@ -16,13 +16,17 @@ import io.mockk.mockk
 import java.io.IOException
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlin.coroutines.Continuation
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -132,15 +136,23 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if sendMessage failure sets an error message and restores normal state. */
+  /** Breaks if sendMessage failure sets an error message and retry re-sends the failed message. */
   @Test
-  fun sendMessageFailureShowsError() {
+  fun sendMessageFailureShowsErrorAndCanBeRetried() {
     val vm = viewModel().also { it.loadChat() }
     localChatRepo.addMessageFailure = IOException("offline")
 
     vm.sendMessage(MessageContent.Text("Fail"))
 
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+
+    localChatRepo.addMessageFailure = null
+    vm.retry()
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals("Fail", (updatedChat.messages.last().content as MessageContent.Text).text)
+    assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
   }
 
@@ -299,6 +311,30 @@ class ChatViewModelTest {
     assertTrue(vm.uiState.value.canSend)
   }
 
+  /** Breaks if canSend returns false when chat members list is empty. */
+  @Test
+  fun canSendIsTrueWhenChatMembersListIsEmpty() {
+    val emptyMembersChat = chat.copy(members = emptyList())
+    val vm = viewModel(dataRepository(ScriptedChatRepository(emptyMembersChat)))
+    vm.loadChat()
+    assertFalse(vm.uiState.value.isMember)
+    assertTrue(vm.uiState.value.canSend)
+  }
+
+  /** Breaks if retry when lastFailedMessage is null fails to reload the chat. */
+  @Test
+  fun retryWithNoFailedMessageCallsLoadChat() {
+    localChatRepo.getFailure = IOException("offline")
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(R.string.chat_load_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = null
+    vm.retry()
+    assertEquals(chat, vm.uiState.value.chat)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
   /**
    * Breaks if CancellationException during user fetch after add sets error or leaves isSending
    * true.
@@ -368,6 +404,170 @@ class ChatViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if startPolling and stopPolling do not manage polling correctly. */
+  @Test
+  fun startAndStopPollingManagesPollingJob() = runTest {
+    val vm = viewModel()
+    vm.startPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(1, localChatRepo.getCallCount)
+
+    vm.stopPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(6_001)
+    runCurrent()
+    assertEquals(0, localChatRepo.getCallCount)
+  }
+
+  /** Breaks if polling does not refresh changed chat data or ignore polling repository errors. */
+  @Test
+  fun pollingRefreshesChatAndIgnoresPollingErrors() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(chat, vm.uiState.value.chat)
+
+    val updated =
+        chat.copy(
+            messages =
+                chat.messages +
+                    ChatMessage(
+                        "m2",
+                        "u2",
+                        sentAt.plusMinutes(1),
+                        MessageContent.Text("Polled"),
+                    )
+        )
+    localChatRepo.chatState = updated
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(updated, vm.uiState.value.chat)
+
+    localChatRepo.getFailure = IOException("poll offline")
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+  }
+
+  /** Breaks if clearing the ViewModel does not stop polling. */
+  @Test
+  fun onClearedStopsPolling() = runTest {
+    val vm = viewModel()
+    vm.startPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(1, localChatRepo.getCallCount)
+
+    val method = vm.javaClass.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    method.invoke(vm)
+
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(6_001)
+    runCurrent()
+    assertEquals(0, localChatRepo.getCallCount)
+  }
+
+  /** Breaks if startPolling launches multiple concurrent polling jobs when already active. */
+  @Test
+  fun startPollingIgnoredWhenAlreadyActive() = runTest {
+    val vm = viewModel()
+    vm.startPolling()
+    vm.startPolling()
+    localChatRepo.getCallCount = 0
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(1, localChatRepo.getCallCount)
+    vm.stopPolling()
+  }
+
+  /** Breaks if polling updates the chat state while sending is in progress. */
+  @Test
+  fun pollingIgnoredWhileSending() {
+    val gate = CompletableDeferred<Unit>()
+    localChatRepo.beforeAdd = { gate.await() }
+    try {
+      val vm = viewModel().also { it.loadChat() }
+
+      vm.sendMessage(MessageContent.Text("Sending"))
+      assertTrue(vm.uiState.value.isSending)
+
+      localChatRepo.chatState =
+          chat.copy(
+              messages =
+                  chat.messages +
+                      ChatMessage("m99", "u1", sentAt.plusDays(1), MessageContent.Text("New"))
+          )
+
+      val method = vm.javaClass.getDeclaredMethod("pollChatUpdate", Continuation::class.java)
+      method.isAccessible = true
+      runBlocking { method.invoke(vm, null) }
+      assertEquals(chat, vm.uiState.value.chat)
+    } finally {
+      gate.complete(Unit)
+      localChatRepo.beforeAdd = {}
+    }
+  }
+
+  /** Breaks if loadChat starts a reload while a message send is still in progress. */
+  @Test
+  fun loadChatIgnoredWhileSending() {
+    val gate = CompletableDeferred<Unit>()
+    localChatRepo.beforeAdd = { gate.await() }
+    try {
+      val vm = viewModel().also { it.loadChat() }
+
+      vm.sendMessage(MessageContent.Text("Waiting"))
+      assertTrue(vm.uiState.value.isSending)
+      vm.loadChat()
+
+      assertTrue(vm.uiState.value.isSending)
+    } finally {
+      gate.complete(Unit)
+      localChatRepo.beforeAdd = {}
+    }
+  }
+
+  /** Breaks if polling does not handle unchanged chat state correctly. */
+  @Test
+  fun pollingWithUnchangedChatKeepsState() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    localChatRepo.chatState = chat // same chat
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(chat, vm.uiState.value.chat)
+    vm.stopPolling()
+  }
+
+  /** Breaks if polling cancellation exception is rethrown. */
+  @Test
+  fun pollingCancellationExceptionRethrows() = runTest {
+    val cancelingRepo =
+        object : ChatRepository by localChatRepo {
+          override suspend fun getChat(chatId: String): Chat {
+            throw CancellationException("poll cancelled")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = cancelingRepo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2")
+    vm.loadChat()
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+  }
+
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
     var getFailure: Exception? = null
@@ -375,6 +575,7 @@ class ChatViewModelTest {
     var addMessageFailure: Exception? = null
     var getCallCount = 0
     var beforeGet: suspend () -> Unit = {}
+    var beforeAdd: suspend () -> Unit = {}
     var uidCounter = 10
 
     override fun getNewUid(): String = "m${uidCounter++}"
@@ -392,8 +593,10 @@ class ChatViewModelTest {
       return chatState
     }
 
-    override suspend fun getChatsForEvent(eventId: String): List<Chat> =
-        listOf(chatState).filter { it.eventId == eventId }
+    override suspend fun getChatsForEvent(eventId: String): List<Chat> {
+      getFailure?.let { throw it }
+      return listOf(chatState).filter { it.eventId == eventId }
+    }
 
     override suspend fun addChat(chat: Chat) {
       chatState = chat
@@ -408,6 +611,7 @@ class ChatViewModelTest {
     }
 
     override suspend fun addMessage(chatId: String, message: ChatMessage) {
+      beforeAdd()
       addMessageFailure?.let { throw it }
       chatState = chatState.addMessage(message)
     }
