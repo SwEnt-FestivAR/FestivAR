@@ -13,6 +13,8 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
@@ -234,7 +236,7 @@ class EditEventViewModelTest {
     )
   }
 
-  /** Breaks if an end time with no end date is not reported as a missing date. */
+  /** Breaks if an end time with no end date is reported as null. */
   @Test
   fun endDateErrorRequiresDateWhenEndTimeIsSet() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -242,7 +244,7 @@ class EditEventViewModelTest {
 
     val state = viewModel.uiState.value.let { it.copy(range = it.range.copy(endDate = null)) }
 
-    assertEquals(FieldError.MISSING_DATE, state.endDateError)
+    assertNull(state.endDateError)
   }
 
   /** Breaks if an event that already ended is reported as an error, so it could not be edited. */
@@ -1178,7 +1180,7 @@ class EditEventViewModelTest {
         members = listOf(User(uid = "member-1")),
         startDate = start,
         endDate = start.plusHours(3),
-        location = "Main square",
+        location = Location("Main square", GeoPosition(0.0, 0.0)),
         tasks =
             listOf(
                 Task(

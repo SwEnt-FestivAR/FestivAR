@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -39,7 +41,7 @@ class EditEventScreenRobolectricTest {
                   LocalTime.of(10, 0),
                   ZoneId.of("Europe/Zurich"),
               ),
-          location = "Parc de Vidy",
+          location = Location("Parc de Vidy", GeoPosition(0.0, 0.0)),
       )
 
   /** Breaks if the edit event screen preview shows core elements. */
