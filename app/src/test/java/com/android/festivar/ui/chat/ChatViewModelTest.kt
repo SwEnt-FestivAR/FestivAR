@@ -596,6 +596,68 @@ class ChatViewModelTest {
     }
   }
 
+  /** Breaks if clearError does not reset the error message in the UI state. */
+  @Test
+  fun clearErrorClearsErrorMsg() {
+    localChatRepo.getFailure = IOException("offline")
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(R.string.chat_load_failed, vm.uiState.value.errorMsg)
+
+    vm.clearError()
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if loadChat rethrows CancellationException properly without setting load failure state.
+   */
+  @Test
+  fun loadChatCancellationExceptionRethrows() = runTest {
+    val cancelingRepo =
+        object : ChatRepository by localChatRepo {
+          override suspend fun getChat(chatId: String): Chat {
+            throw CancellationException("cancelled")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = cancelingRepo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2")
+    assertThrows(CancellationException::class.java) {
+      vm.loadChat()
+      runCurrent()
+    }
+  }
+
+  /** Breaks if sendMessage rethrows CancellationException properly when addMessage is cancelled. */
+  @Test
+  fun sendMessageCancellationExceptionRethrows() = runTest {
+    val cancelingRepo =
+        object : ChatRepository by localChatRepo {
+          override suspend fun addMessage(chatId: String, message: ChatMessage) {
+            throw CancellationException("cancelled add")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = mockk(),
+            usersRepository = users,
+            chatRepository = cancelingRepo,
+        )
+    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    assertThrows(CancellationException::class.java) {
+      vm.sendMessage(MessageContent.Text("Cancel add"))
+      runCurrent()
+    }
+  }
+
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
     var getFailure: Exception? = null
