@@ -229,4 +229,46 @@ class ImageStorageFirebaseTest {
 
     assertThrows(CancellationException::class.java) { runBlocking { repository.delete(imageUrl) } }
   }
+
+  // Breaks if upload of a file without extension and null mimeType fails to use png defaults.
+  @Test
+  fun upload_fileWithoutExtensionAndNullMimeType_usesPngDefaults() = runTest {
+    val fileNoExt = File.createTempFile("test_no_ext", "")
+    val image = StoredImage(fileNoExt, mimeType = null)
+    val uploadTask: UploadTask = mockk()
+    every { uploadTask.isComplete } returns true
+    every { uploadTask.isCanceled } returns false
+    every { uploadTask.isSuccessful } returns true
+    every { uploadTask.result } returns mockk()
+    every { uploadTask.exception } returns null
+
+    every { fileRef.putFile(image.uri, any()) } returns uploadTask
+    every { fileRef.downloadUrl } returns Tasks.forResult(Uri.parse("https://example.com/img.png"))
+
+    val url = repository.upload(image, "/profile/")
+    assertEquals("https://example.com/img.png", url)
+    fileNoExt.delete()
+  }
+
+  // Breaks if emulator storage URL with non-image decoded path throws IOException.
+  @Test
+  fun delete_emulatorUrlNotStartingWithImage_throwsIOException() = runTest {
+    val badUrl = "http://10.0.2.2:9199/v0/b/bucket/o/notimage%2Ffile.png?alt=media"
+    every { firebaseStorage.getReferenceFromUrl(badUrl) } throws
+        IllegalArgumentException("Invalid URL")
+
+    assertThrows(IOException::class.java) { runBlocking { repository.delete(badUrl) } }
+  }
+
+  // Breaks if a StorageException with non-404 errorCode throws IOException.
+  @Test
+  fun delete_otherStorageException_throwsIOException() = runTest {
+    val imageUrl =
+        "https://firebasestorage.googleapis.com/v0/b/bucket/o/image%2Fprofile%2F12345.png?alt=media"
+    val otherStorageException = mockk<StorageException>()
+    every { otherStorageException.errorCode } returns StorageException.ERROR_QUOTA_EXCEEDED
+    every { fileRef.delete() } returns Tasks.forException(otherStorageException)
+
+    assertThrows(IOException::class.java) { runBlocking { repository.delete(imageUrl) } }
+  }
 }
