@@ -25,8 +25,7 @@ fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: 
       route = "${AppScreens.ChatsOverview.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val eventId = requireEventId(backStackEntry)
-    require(eventId.isNotBlank()) { "eventId must not be blank" }
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
     val navigator = ChatsOverviewNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       ChatsOverviewScreen(
@@ -41,20 +40,23 @@ fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: 
       route = "${AppScreens.CreateChat.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val eventId = requireEventId(backStackEntry)
-    require(eventId.isNotBlank()) { "eventId must not be blank" }
-    val leave: () -> Unit = {
-      if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
-    }
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
+    val navigator = CreateChatNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       CreateChatScreen(
           viewModel =
               viewModel(key = "$eventId:${firebaseUser.uid}") {
                 CreateChatViewModel(eventId, firebaseUser.uid, dataRepository)
               },
-          onBack = leave,
-          onChatCreated = leave,
+          onBack = navigator.onBack,
+          onChatCreated = navigator.onChatCreated,
       )
     }
   }
+}
+
+/** Returns a non-blank [eventId] or rejects an invalid chat route. */
+internal fun requireNonBlankChatEventId(eventId: String): String {
+  require(eventId.isNotBlank()) { "eventId must not be blank" }
+  return eventId
 }
