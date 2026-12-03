@@ -114,7 +114,7 @@ class EventDetailsActions(
     val onTasksButtonClicked: () -> Unit = {},
     val onAnnouncementsClicked: () -> Unit = {},
     val onChatsClicked: () -> Unit = {},
-    val onArClicked: (title: String) -> Unit = {},
+    val onArClicked: () -> Unit = {},
     val onEditClicked: () -> Unit = {},
     val onDeleteEvent: () -> Unit = {},
     val onChangeRole: (userId: String, newRole: Role) -> Unit = { _, _ -> },
@@ -170,7 +170,7 @@ fun EventDetailsScreen(
               onTasksButtonClicked = onTasksButtonClicked,
               onAnnouncementsClicked = onAnnouncementsClicked,
               onChatsClicked = onChatsClicked,
-              onArClicked = onArClicked,
+              onArClicked = { uiState.event?.let { onArClicked(it.title) } },
               onEditClicked = onEditClicked,
               onDeleteEvent = viewModel::deleteEvent,
               onChangeRole = viewModel::changeRole,
@@ -407,7 +407,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
         icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
         textRes = R.string.event_details_ar,
         tag = EventDetailsScreenTestTags.AR_ROW,
-        onClick = { actions.onArClicked(event.title) },
+        onClick = actions.onArClicked,
     )
     if (state.permissions.canSeeMembers) {
       Hairline(modifier = Modifier.padding(start = 68.dp))

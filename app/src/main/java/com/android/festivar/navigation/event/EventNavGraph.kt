@@ -35,7 +35,7 @@ internal fun requireEventId(eventId: String): String {
 /** The destinations of the event feature. */
 /** The text argument [name] of this destination, empty when the route was opened without it. */
 private fun NavBackStackEntry.textArgument(name: String) =
-    savedStateHandle.get<String>(name).orEmpty()
+    savedStateHandle.getStateFlow(name, "").value
 
 fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository: DataRepository) {
   composable(route = AppScreens.EventsOverview.name) {
