@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.model.chat
 
 import com.android.festivar.model.voicenote.VoiceNote
@@ -111,6 +112,15 @@ class ChatTest {
     assertInvalid("The text cannot be empty.") { MessageContent.Text(" \t") }
   }
 
+  /** Breaks if text content rejects blank text when image is present or vice versa. */
+  @Test
+  fun textContentAllowsBlankTextWhenImagePresent() {
+    val content = MessageContent.Text(text = "   ", imageUrl = "https://example.com/img.png")
+    assertEquals("   ", content.text)
+    assertEquals("https://example.com/img.png", content.imageUrl)
+    assertInvalid("The text cannot be empty.") { MessageContent.Text("   ", null) }
+  }
+
   /**
    * Breaks if addMessage accepts duplicate IDs or an older message is not inserted chronologically.
    */
@@ -159,6 +169,7 @@ class ChatTest {
   }
 
   /** Breaks if text message serialization loses fields or image URLs. */
+  /** Breaks if text message serialization with an image loses fields or image URLs. */
   @Test
   fun textMessageMapRoundTrips() {
     val original =
@@ -175,12 +186,19 @@ class ChatTest {
             "messageId" to "m1",
             "authorId" to "u1",
             "sentAt" to sentAt.toString(),
-            "type" to "TEXT",
+            "type" to "IMAGE",
             "text" to "Hello",
             "imageUrl" to "https://example.com/1.jpg",
         ),
         original.toMap(),
     )
+    assertEquals(original, ChatMessage.fromMap(original.toMap()))
+  }
+
+  /** Breaks if plain text message serialization without image does not round trip from its map. */
+  @Test
+  fun plainTextMessageMapRoundTrips() {
+    val original = message(content = MessageContent.Text("Hello"))
     assertEquals(original, ChatMessage.fromMap(original.toMap()))
   }
 
@@ -235,5 +253,59 @@ class ChatTest {
     assertInvalid("Invalid chat message data: 'voiceNote' is missing or invalid.") {
       ChatMessage.fromMap(stored - "voiceNote")
     }
+  }
+
+  /** Breaks if chat message fromMap rejects or accepts IMAGE type correctly. */
+  @Test
+  fun fromMapParsesImageMessageType() {
+    val map =
+        mapOf(
+            "messageId" to "m1",
+            "authorId" to "u1",
+            "sentAt" to sentAt.toString(),
+            "type" to "IMAGE",
+            "text" to "Photo",
+            "imageUrl" to "https://example.com/img.png",
+        )
+    val msg = ChatMessage.fromMap(map)
+    assertEquals("m1", msg.messageId)
+    val content = msg.content as MessageContent.Text
+    assertEquals("Photo", content.text)
+    assertEquals("https://example.com/img.png", content.imageUrl)
+  }
+
+  /** Breaks if image message type with missing text field defaults text to empty string. */
+  @Test
+  fun fromMapDefaultsMissingTextForImageMessageType() {
+    val map =
+        mapOf(
+            "messageId" to "m1",
+            "authorId" to "u1",
+            "sentAt" to sentAt.toString(),
+            "type" to "IMAGE",
+            "imageUrl" to "https://example.com/img.png",
+        )
+    val msg = ChatMessage.fromMap(map)
+    val content = msg.content as MessageContent.Text
+    assertEquals("", content.text)
+    assertEquals("https://example.com/img.png", content.imageUrl)
+  }
+
+  /** Breaks if legacy imageUrls storage is no longer reconstructed as an image message. */
+  @Test
+  fun fromMapReadsLegacyImageUrls() {
+    val map =
+        mapOf(
+            "messageId" to "m1",
+            "authorId" to "u1",
+            "sentAt" to sentAt.toString(),
+            "type" to "TEXT",
+            "text" to "Legacy photo",
+            "imageUrls" to listOf("https://example.com/legacy.png"),
+        )
+
+    val content = (ChatMessage.fromMap(map).content as MessageContent.Text)
+    assertEquals("Legacy photo", content.text)
+    assertEquals("https://example.com/legacy.png", content.imageUrl)
   }
 }

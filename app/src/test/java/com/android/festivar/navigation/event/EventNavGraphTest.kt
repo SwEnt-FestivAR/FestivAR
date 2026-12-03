@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.event
@@ -21,6 +22,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.ar.ArAvailability
 import com.android.festivar.model.ar.ArSupport
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
@@ -28,8 +31,10 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
+import com.android.festivar.navigation.chat.chatGraph
 import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.ar.ArEntryViewModel
+import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
@@ -360,6 +365,47 @@ class EventNavGraphTest {
         AppScreens.CreateEvent.name,
         navController.currentBackStackEntry?.destination?.route,
     )
+  }
+
+  /** Breaks if opening the chat route fails to display the chat screen or pop back stack. */
+  @Test
+  fun chatRoute_opensChatScreenAndBackPopsStack() {
+    val uid = "user-1"
+    val chatId = "chat-1"
+    val chat = Chat(chatId = chatId, eventId = "event-1", members = listOf(uid))
+    val firebaseUser =
+        mockk<FirebaseUser> {
+          every { this@mockk.uid } returns uid
+          every { this@mockk.isAnonymous } returns false
+        }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository = FakeAuthRepository(currentUser = firebaseUser),
+            usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
+            chatRepository = ChatRepositoryLocal(listOf(chat)),
+        )
+    lateinit var navController: NavHostController
+
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.EventsOverview.name) {
+          eventGraph(navController, dataRepository)
+          chatGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat(chatId)) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatScreenTestTags.SCREEN)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route == AppScreens.EventsOverview.name
+    }
   }
 
   /**

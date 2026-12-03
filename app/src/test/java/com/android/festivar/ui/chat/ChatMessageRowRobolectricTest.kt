@@ -1,6 +1,7 @@
-package com.android.festivar.ui.chat
-
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini
+
+package com.android.festivar.ui.chat
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -48,6 +49,18 @@ class ChatMessageRowRobolectricTest {
           authorId = "u1",
           sentAt = ZonedDateTime.of(2026, 10, 17, 14, 0, 0, 0, ZoneOffset.UTC),
           content = MessageContent.Voice(mockk(relaxed = true)),
+      )
+
+  private val incomingImageMessage =
+      ChatMessage(
+          messageId = "m4",
+          authorId = "u1",
+          sentAt = ZonedDateTime.of(2026, 10, 17, 13, 58, 0, 0, ZoneOffset.UTC),
+          content =
+              MessageContent.Text(
+                  text = "Chaque table à sa place !",
+                  imageUrl = "https://example.com/image.png",
+              ),
       )
 
   /**
@@ -146,7 +159,30 @@ class ChatMessageRowRobolectricTest {
         .assertDoesNotExist()
   }
 
-  /** Breaks if a non-text message displays a chat message row. */
+  /**
+   * Breaks if an incoming image message fails to display author name, timestamp, image, or text
+   * content.
+   */
+  @Test
+  fun displaysIncomingImageMessageCorrectly() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatMessageRow(
+            message = incomingImageMessage,
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "13:58",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if a non-text/image message displays a chat message row. */
   @Test
   fun nonTextMessageReturnsEarlyWithoutDisplayingRow() {
     composeTestRule.setContent {
@@ -180,5 +216,25 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("MANON · 13:59").assertIsDisplayed()
     composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+  }
+
+  /** Breaks if incoming image message preview fails to render without errors. */
+  @Test
+  fun incomingImageMessagePreviewRendersSuccessfully() {
+    composeTestRule.setContent { IncomingImageMessagePreview() }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("KIM · 06:07").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if outgoing image message preview fails to render without errors. */
+  @Test
+  fun outgoingImageMessagePreviewRendersSuccessfully() {
+    composeTestRule.setContent { OutgoingImageMessagePreview() }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("MANON · 06:07").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
   }
 }

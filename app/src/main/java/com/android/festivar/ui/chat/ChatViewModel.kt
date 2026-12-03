@@ -1,7 +1,10 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.content.ContentResolver
+import android.net.Uri
 import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,19 +14,34 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Clock
 import java.time.ZonedDateTime
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val LOG_TAG = "ChatViewModel"
+private const val MAX_CHAT_IMAGE_SIZE_BYTES = 10L * 1024L * 1024L
+
+private class ChatImageTooLargeException : IOException()
 
 /**
  * UI state of the chat screen.
@@ -45,7 +63,7 @@ data class ChatUiState(
 ) {
   /** Whether messages can be sent. */
   val canSend: Boolean
-    get() = chat != null && !isLoading && !isSending && isMember
+    get() = chat != null && !isLoading && !isSending && (chat.members.isEmpty() || isMember)
 }
 
 /**
@@ -61,14 +79,16 @@ data class ChatUiState(
 class ChatViewModel(
     private val chatId: String,
     private val dataRepository: DataRepository,
-    private val currentUserId: String,
+    val currentUserId: String,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
   private val chatRepository: ChatRepository =
       dataRepository.chatRepository
           ?: throw IllegalStateException("Chat repository is not configured.")
   private val usersRepository: UsersRepository = dataRepository.usersRepository
+  private val imageStorage = dataRepository.imageStorage
 
   init {
     require(chatId.isNotBlank()) { "chatId must not be blank" }
@@ -79,12 +99,14 @@ class ChatViewModel(
   val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
   private var loadJob: Job? = null
+  private var pollJob: Job? = null
+  private var lastFailedMessage: MessageContent? = null
 
   /** Loads the chat and the user profiles of its members and message authors. */
   fun loadChat() {
     if (_uiState.value.isSending || loadJob?.isActive == true) return
     loadJob = viewModelScope.launch {
-      _uiState.update { it.copy(isLoading = true) }
+      _uiState.update { it.copy(isLoading = (_uiState.value.chat == null)) }
       try {
         val chat = chatRepository.getChat(chatId)
         val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
@@ -92,6 +114,7 @@ class ChatViewModel(
         val authorsMap = users.associateBy { it.uid }
         val isMember = chat.members.contains(currentUserId)
 
+        lastFailedMessage = null
         _uiState.update {
           it.copy(
               chat = chat,
@@ -101,12 +124,71 @@ class ChatViewModel(
               isMember = isMember,
           )
         }
+        startPolling()
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading chat $chatId", e)
         _uiState.update { it.copy(isLoading = false, errorMsg = R.string.chat_load_failed) }
       }
+    }
+  }
+
+  /** Starts periodic polling for new messages in the background while viewing the chat. */
+  fun startPolling() {
+    if (pollJob?.isActive == true) return
+    pollJob = viewModelScope.launch {
+      while (true) {
+        delay(3.seconds)
+        pollChatUpdate()
+      }
+    }
+  }
+
+  private suspend fun pollChatUpdate() {
+    if (_uiState.value.isSending) return
+    try {
+      val chat = chatRepository.getChat(chatId)
+      val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
+      val users = usersRepository.getListUsers(userIds)
+      val authorsMap = users.associateBy { it.uid }
+      val isMember = chat.members.contains(currentUserId)
+
+      _uiState.update { state ->
+        if (state.chat != chat) {
+          state.copy(
+              chat = chat,
+              authors = authorsMap,
+              isMember = isMember,
+          )
+        } else {
+          state
+        }
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      // Ignore network errors during background polling
+    }
+  }
+
+  /** Stops periodic polling. */
+  fun stopPolling() {
+    pollJob?.cancel()
+    pollJob = null
+  }
+
+  override fun onCleared() {
+    stopPolling()
+  }
+
+  /** Retries the last failed message send, or reloads the chat if loading failed. */
+  fun retry() {
+    val failed = lastFailedMessage
+    if (failed != null) {
+      sendMessage(failed)
+    } else {
+      loadChat()
     }
   }
 
@@ -118,6 +200,7 @@ class ChatViewModel(
   fun sendMessage(content: MessageContent) {
     if (!_uiState.value.canSend) return
 
+    lastFailedMessage = null
     _uiState.update { it.copy(isSending = true, errorMsg = null) }
     viewModelScope.launch {
       val messageId = chatRepository.getNewUid()
@@ -135,6 +218,7 @@ class ChatViewModel(
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error sending message to chat $chatId", e)
+        lastFailedMessage = content
         _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
         return@launch
       }
@@ -186,8 +270,110 @@ class ChatViewModel(
     }
   }
 
+  /** Uploads an image from [uri] via [contentResolver] and sends an image message to the chat. */
+  fun sendImageMessage(
+      uri: Uri,
+      contentResolver: ContentResolver,
+      cacheDir: File,
+      text: String = "",
+  ) {
+    if (!_uiState.value.canSend) return
+    _uiState.update { it.copy(isSending = true, errorMsg = null) }
+    viewModelScope.launch {
+      var tempFile: File? = null
+      var uploadedImageUrl: String? = null
+      try {
+        val mimeType =
+            withContext(ioDispatcher) { contentResolver.getType(uri)?.lowercase(Locale.ROOT) }
+                ?: throw IOException("Unable to determine selected image type.")
+        if (!mimeType.startsWith("image/")) {
+          throw IOException("Selected file is not an image.")
+        }
+        val extension =
+            MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+                ?: throw IOException("Unsupported selected image type.")
+
+        val storedImage =
+            withContext(ioDispatcher) {
+              val file = File.createTempFile("chat_image_", ".$extension", cacheDir)
+              tempFile = file
+              val inputStream =
+                  contentResolver.openInputStream(uri)
+                      ?: throw IOException("Unable to read selected image.")
+              inputStream.use { input ->
+                file.outputStream().use { output -> copyImageWithSizeLimit(input, output) }
+              }
+              StoredImage(file, mimeType)
+            }
+        uploadedImageUrl = imageStorage.upload(storedImage, "chat")
+
+        val messageId = chatRepository.getNewUid()
+        val messageContent = MessageContent.Text(text = text, imageUrl = uploadedImageUrl)
+        val message =
+            ChatMessage(
+                messageId = messageId,
+                authorId = currentUserId,
+                sentAt = ZonedDateTime.now(clock),
+                content = messageContent,
+            )
+        chatRepository.addMessage(chatId, message)
+        uploadedImageUrl = null
+
+        val currentChat = checkNotNull(_uiState.value.chat)
+        val updatedChat = currentChat.addMessage(message)
+        _uiState.update {
+          it.copy(
+              chat = updatedChat,
+              isSending = false,
+          )
+        }
+      } catch (e: ChatImageTooLargeException) {
+        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_image_too_large) }
+      } catch (e: CancellationException) {
+        uploadedImageUrl?.let { deleteUploadedImage(it) }
+        _uiState.update { it.copy(isSending = false) }
+        throw e
+      } catch (e: Exception) {
+        uploadedImageUrl?.let { deleteUploadedImage(it) }
+        Log.e(LOG_TAG, "Error sending image message to chat $chatId", e)
+        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
+      } finally {
+        tempFile?.let { file ->
+          withContext(NonCancellable + ioDispatcher) {
+            if (file.exists() && !file.delete()) {
+              Log.w(LOG_TAG, "Could not delete temporary chat image file")
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private suspend fun deleteUploadedImage(imageUrl: String) {
+    try {
+      withContext(NonCancellable) { imageStorage.delete(imageUrl) }
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Could not delete orphaned chat image", e)
+    }
+  }
+
+  private fun copyImageWithSizeLimit(input: InputStream, output: OutputStream) {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var copiedBytes = 0L
+    while (true) {
+      val bytesRead = input.read(buffer)
+      if (bytesRead < 0) return
+      if (copiedBytes + bytesRead > MAX_CHAT_IMAGE_SIZE_BYTES) {
+        throw ChatImageTooLargeException()
+      }
+      output.write(buffer, 0, bytesRead)
+      copiedBytes += bytesRead
+    }
+  }
+
   /** Clears [ChatUiState.errorMsg]. */
   fun clearError() {
+    lastFailedMessage = null
     _uiState.update { it.copy(errorMsg = null) }
   }
 }
