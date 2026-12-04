@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.Location
@@ -72,10 +71,7 @@ class TaskFieldsLocationTest {
   }
 
   private fun focusLocation() {
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD)
-        .performScrollTo()
-        .performClick()
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).performClick()
   }
 
   /** Breaks if a form that passes no search shows places or stops reporting the typed text. */
@@ -138,10 +134,7 @@ class TaskFieldsLocationTest {
   fun whileSaving_theFieldIsDisabled() {
     show(LocationSearchState.Idle, CreateTaskUiState(isSaving = true))
 
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD)
-        .performScrollTo()
-        .assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).assertIsNotEnabled()
   }
 
   /** Breaks if the field is disabled while the task is not being saved. */
@@ -149,10 +142,7 @@ class TaskFieldsLocationTest {
   fun whenNotSaving_theFieldIsEnabled() {
     show(LocationSearchState.Idle)
 
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD)
-        .performScrollTo()
-        .assertIsEnabled()
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).assertIsEnabled()
   }
 
   /** Breaks if the tags given for the menu do not reach it. */
