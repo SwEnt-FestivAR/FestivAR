@@ -162,6 +162,9 @@ class ArPlacementTest {
       toPlanPosition(Double.NaN, 0.0, origin, 0.0)
     }
     assertThrows(IllegalArgumentException::class.java) {
+      toPlanPosition(0.0, Double.NaN, origin, 0.0)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
       toPlanPosition(0.0, 0.0, origin, Double.NaN)
     }
   }
