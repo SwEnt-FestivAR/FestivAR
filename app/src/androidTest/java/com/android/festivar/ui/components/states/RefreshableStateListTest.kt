@@ -1,9 +1,12 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -44,6 +47,12 @@ class RefreshableStateListTest {
     const val ERROR = "Failed to load: Network down"
 
     fun itemTag(item: String) = "item_$item"
+
+    /** The filter empty state of the list if [isShown], null otherwise. */
+    fun filterEmptyState(isShown: Boolean): (@Composable LazyItemScope.() -> Unit)? =
+        if (isShown) {
+          { FilterEmptyMessage(FILTER_EMPTY_MESSAGE) }
+        } else null
   }
 
   /** The arguments of the list, which a test can change after the list is shown. */
@@ -74,10 +83,9 @@ class RefreshableStateListTest {
         RefreshableStateList(
             isLoading = state.isLoading,
             hasNoItems = state.hasNoItems,
-            hasNoShownItems = state.hasNoShownItems,
             errorMessage = state.errorMessage,
             onRefresh = { state.refreshes++ },
-            filterEmptyMessage = FILTER_EMPTY_MESSAGE,
+            filterEmptyState = filterEmptyState(state.hasNoShownItems),
             emptyState = {
               Text(
                   text = "No items yet",
@@ -263,10 +271,9 @@ class RefreshableStateListTest {
         RefreshableStateList(
             isLoading = false,
             hasNoItems = !showsItems,
-            hasNoShownItems = !showsItems,
             errorMessage = null,
             onRefresh = {},
-            filterEmptyMessage = FILTER_EMPTY_MESSAGE,
+            filterEmptyState = filterEmptyState(!showsItems),
             emptyState = {
               Text(
                   text = "No items yet",

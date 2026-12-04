@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import androidx.annotation.DrawableRes
@@ -193,11 +194,8 @@ fun ChatsOverviewContent(
     RefreshableStateList(
         isLoading = uiState.isLoading,
         hasNoItems = uiState.hasNoChats,
-        // There is no filter: every loaded chat is shown
-        hasNoShownItems = false,
         errorMessage = uiState.errorMsg?.let { stringResource(it) },
         onRefresh = onRefresh,
-        filterEmptyMessage = "",
         emptyState = {
           EmptyState(
               icon = R.drawable.ic_forum,

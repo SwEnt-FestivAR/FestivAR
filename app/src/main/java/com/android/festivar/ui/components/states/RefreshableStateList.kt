@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,20 @@ import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 
+/** The space between the error line and the list, and between the items. */
+private val DefaultSpacing = 16.dp
+/** The space on both sides of the items and of the error line above them. */
+private val SidePadding = 20.dp
+/** The room below the last item, so that it can scroll above a floating button. */
+private val FloatingButtonClearance = 88.dp
+/** The space between an error message and its retry. */
+private val RetrySpacing = 12.dp
+/** The space on both sides of the error state. */
+private val ErrorSidePadding = 24.dp
+
+private val DefaultContentPadding =
+    PaddingValues(start = SidePadding, end = SidePadding, bottom = FloatingButtonClearance)
+
 object RefreshableListTestTags {
   const val PULL_TO_REFRESH = "refreshableListPullToRefresh"
   const val LOADING = "refreshableListLoading"
@@ -53,19 +68,19 @@ object RefreshableListTestTags {
  * items. Every state is in the list, so that the user can always pull it down to refresh.
  *
  * In order, it shows a spinner on the first load, an error state with a retry when nothing could be
- * loaded, the [emptyState] when there is no item at all, the [filterEmptyMessage] when the selected
- * filter shows nothing, and the [content] otherwise. With items shown, a failed refresh keeps them
- * and only adds an error line with a retry above the list.
+ * loaded, the [emptyState] when there is no item at all, the [filterEmptyState] if there is one,
+ * and the [content] otherwise. With items shown, a failed refresh keeps them and only adds an error
+ * line with a retry above the list.
  *
  * @param isLoading Whether the items are being loaded.
  * @param hasNoItems Whether there is no item at all, whatever the filter.
- * @param hasNoShownItems Whether the selected filter shows no item. Ignored when [hasNoItems] is
- *   true, since no item is shown then either.
  * @param errorMessage The error to show, worded by the screen; null if there is none.
  * @param onRefresh Called when the user pulls the list down or clicks on "Retry".
- * @param filterEmptyMessage The text shown when the selected filter shows no item.
- * @param emptyState The state shown when there is no item at all, filling the list.
  * @param modifier The modifier of the error line and the list together.
+ * @param filterEmptyState The state shown instead of the items when the selected filter shows none,
+ *   e.g. a [FilterEmptyMessage]; null when it shows some, or when there is no filter. Ignored when
+ *   [hasNoItems] is true.
+ * @param emptyState The state shown when there is no item at all, filling the list.
  * @param listKey A new scroll state is used for each key, e.g. so that a new filter starts at the
  *   top.
  * @param listTestTag The test tag of the list, applied only when it shows items.
@@ -79,18 +94,17 @@ object RefreshableListTestTags {
 fun RefreshableStateList(
     isLoading: Boolean,
     hasNoItems: Boolean,
-    hasNoShownItems: Boolean,
     errorMessage: String?,
     onRefresh: () -> Unit,
-    filterEmptyMessage: String,
-    emptyState: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    filterEmptyState: (@Composable LazyItemScope.() -> Unit)? = null,
+    emptyState: @Composable () -> Unit = {},
     listKey: Any? = null,
     listTestTag: String? = null,
-    contentPadding: PaddingValues = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp),
+    contentPadding: PaddingValues = DefaultContentPadding,
     content: LazyListScope.() -> Unit,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = modifier) {
+  Column(verticalArrangement = Arrangement.spacedBy(DefaultSpacing), modifier = modifier) {
     // With items shown, a failed refresh keeps them and only adds a line above them
     if (errorMessage != null && !hasNoItems) {
       InlineError(message = errorMessage, onRetry = onRefresh)
@@ -103,13 +117,13 @@ fun RefreshableStateList(
         modifier = Modifier.fillMaxSize().testTag(RefreshableListTestTags.PULL_TO_REFRESH),
     ) {
       val listState = key(listKey) { rememberLazyListState() }
-      val showsItems = !hasNoItems && !hasNoShownItems
+      val showsItems = !hasNoItems && filterEmptyState == null
       val layoutDirection = LocalLayoutDirection.current
       // Only a list of items gets the tag: the loading, error and empty states are not a list for
       // the user
       LazyColumn(
           state = listState,
-          verticalArrangement = Arrangement.spacedBy(16.dp),
+          verticalArrangement = Arrangement.spacedBy(DefaultSpacing),
           contentPadding =
               if (showsItems) contentPadding
               else
@@ -128,7 +142,7 @@ fun RefreshableStateList(
           // Only on the first load: a later refresh keeps the current list instead of a spinner
           isLoading && hasNoItems ->
               item {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillParentMaxSize()) {
+                CenteredState {
                   CircularProgressIndicator(
                       color = MaterialTheme.colorScheme.onSurface,
                       modifier = Modifier.testTag(RefreshableListTestTags.LOADING),
@@ -137,26 +151,30 @@ fun RefreshableStateList(
               }
           errorMessage != null && hasNoItems ->
               item { ErrorState(message = errorMessage, onRetry = onRefresh) }
-          hasNoItems ->
-              item {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillParentMaxSize()) {
-                  emptyState()
-                }
-              }
-          hasNoShownItems ->
-              item {
-                Text(
-                    text = filterEmptyMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(RefreshableListTestTags.FILTER_EMPTY),
-                )
-              }
+          hasNoItems -> item { CenteredState(emptyState) }
+          filterEmptyState != null -> item { filterEmptyState() }
           else -> content()
         }
       }
     }
   }
+}
+
+/** A state filling the list, with [content] in its middle. */
+@Composable
+private fun LazyItemScope.CenteredState(content: @Composable () -> Unit) {
+  Box(contentAlignment = Alignment.Center, modifier = Modifier.fillParentMaxSize()) { content() }
+}
+
+/** The usual filter empty state: one line saying that the selected filter shows nothing. */
+@Composable
+fun FilterEmptyMessage(message: String) {
+  Text(
+      text = message,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag(RefreshableListTestTags.FILTER_EMPTY),
+  )
 }
 
 /**
@@ -169,7 +187,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
       verticalAlignment = Alignment.CenterVertically,
       modifier =
           Modifier.fillMaxWidth()
-              .padding(horizontal = 20.dp)
+              .padding(horizontal = SidePadding)
               .testTag(RefreshableListTestTags.INLINE_ERROR),
   ) {
     Text(
@@ -178,7 +196,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.weight(1f),
     )
-    Spacer(modifier = Modifier.width(12.dp))
+    Spacer(modifier = Modifier.width(RetrySpacing))
     RetryButton(onClick = onRetry)
   }
 }
@@ -190,11 +208,11 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
 @Composable
 private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
   Column(
-      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      verticalArrangement = Arrangement.spacedBy(RetrySpacing, Alignment.CenterVertically),
       horizontalAlignment = Alignment.CenterHorizontally,
       modifier =
           Modifier.fillParentMaxSize()
-              .padding(horizontal = 24.dp)
+              .padding(horizontal = ErrorSidePadding)
               .testTag(RefreshableListTestTags.ERROR_STATE),
   ) {
     Text(
@@ -215,11 +233,8 @@ internal fun RefreshableStateListPreview() {
     RefreshableStateList(
         isLoading = false,
         hasNoItems = false,
-        hasNoShownItems = false,
         errorMessage = "Failed to load: no connection",
         onRefresh = {},
-        filterEmptyMessage = "Nothing here.",
-        emptyState = {},
     ) {
       items(listOf("First item", "Second item", "Third item")) { Text(text = it) }
     }
