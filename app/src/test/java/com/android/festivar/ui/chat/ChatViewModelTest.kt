@@ -5,6 +5,12 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.model.audio.Audio
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.audio.RecorderState
+import com.android.festivar.model.audio.VoicePlayer
+import com.android.festivar.model.audio.VoiceRecorder
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
@@ -17,6 +23,7 @@ import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.ui.task.details.VoiceNoteServices
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -25,6 +32,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.coroutines.Continuation
@@ -32,6 +40,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -846,6 +855,68 @@ class ChatViewModelTest {
     advanceTimeBy(3_001)
     runCurrent()
     vm.stopPolling()
+  }
+
+  /**
+   * Breaks if startRecording and confirmSendVoice do not record, upload and send a voice message.
+   */
+  @Test
+  fun voiceMessageRecordingAndConfirmSendSucceeds() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any()) } returns "https://example.com/audio.m4a"
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    val chat = localChatRepo.getChat("c1")
+    val message = chat.messages.last()
+    assertTrue(message.content is MessageContent.Voice)
+    assertEquals("u2", message.authorId)
+  }
+
+  /** Breaks if togglePlay does not invoke player play on voice note playback. */
+  @Test
+  fun togglePlayTriggersPlayer() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+
+    val storage = mockk<AudioRepository>()
+    val player = mockk<VoicePlayer>(relaxed = true)
+    val playerState = MutableStateFlow<PlayerState>(PlayerState.Idle)
+    every { player.state } returns playerState
+    every { player.play(any()) } answers
+        {
+          playerState.value = PlayerState.Playing(invocation.args[0] as String)
+        }
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm = ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services)
+
+    vm.togglePlay("https://example.com/audio.m4a")
+    coVerify { player.play("https://example.com/audio.m4a") }
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {

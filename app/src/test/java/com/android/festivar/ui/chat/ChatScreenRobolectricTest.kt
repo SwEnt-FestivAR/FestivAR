@@ -39,6 +39,8 @@ import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
+import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -715,6 +717,25 @@ class ChatScreenRobolectricTest {
     assertEquals("", message.text)
     assertEquals("https://example.com/img.png", message.imageUrl)
     coVerify(exactly = 1) { imageStorage.upload(any(), "chat") }
+  }
+
+  /** Breaks if ChatScreen mic button does not display the voice note record bar. */
+  @Test
+  fun chatScreenMicButtonDisplaysRecordBar() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.RECORD_BAR).assertIsDisplayed()
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {

@@ -182,9 +182,9 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
   }
 
-  /** Breaks if a non-text/image message displays a chat message row. */
+  /** Breaks if a voice message fails to display the chat message row and voice player. */
   @Test
-  fun nonTextMessageReturnsEarlyWithoutDisplayingRow() {
+  fun voiceMessageDisplaysRowAndPlayerCorrectly() {
     composeTestRule.setContent {
       AppTheme {
         ChatMessageRow(
@@ -197,7 +197,8 @@ class ChatMessageRowRobolectricTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("chatMessageVoicePlayer").assertIsDisplayed()
   }
 
   /** Breaks if incoming message preview fails to render without errors. */

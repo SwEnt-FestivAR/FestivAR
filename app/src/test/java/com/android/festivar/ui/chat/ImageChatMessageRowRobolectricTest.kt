@@ -148,11 +148,9 @@ class ImageChatMessageRowRobolectricTest {
         .assertDoesNotExist()
   }
 
-  /**
-   * Breaks if a non-text/image message (e.g. voice) fails to return early without displaying row.
-   */
+  /** Breaks if a voice message fails to display the chat message row and voice player. */
   @Test
-  fun nonTextOrImageMessageReturnsEarlyWithoutDisplayingRow() {
+  fun voiceMessageDisplaysRowAndPlayerCorrectly() {
     val voiceMessage =
         ChatMessage(
             messageId = "m5",
@@ -172,7 +170,8 @@ class ImageChatMessageRowRobolectricTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("chatMessageVoicePlayer").assertIsDisplayed()
   }
 
   /**
