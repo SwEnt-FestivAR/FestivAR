@@ -10,17 +10,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -54,7 +53,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -75,16 +73,19 @@ import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.theme.NumeralLarge
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+/** The space around the page. */
+private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+
 /** Test tags named after the tags of the "Event details" frames in Figma. */
 object EventDetailsScreenTestTags {
   const val BACK_BUTTON = "backButton"
   const val EVENT_NAME = "eventName"
-  const val FETCH_ERROR = "eventDetailsFetchError"
   const val OPEN_TASKS_STAT = "openTasksStat"
   const val JOIN_CODE_ROW = "joinCodeRow"
   const val JOIN_CODE_VALUE = "joinCodeValue"
@@ -120,10 +121,11 @@ class EventDetailsActions(
     val onChangeRole: (userId: String, newRole: Role) -> Unit = { _, _ -> },
     val onKick: (userId: String) -> Unit = {},
     val onErrorShown: () -> Unit = {},
+    val onRefresh: () -> Unit = {},
 )
 
 /**
- * Displays the details of an event loaded by [viewModel].
+ * Displays the details of an event loaded by [viewModel]. Swiping down reloads it.
  *
  * The screen is stateless with respect to data loading: it observes the ViewModel's state and
  * forwards user actions through [EventDetailsActions].
@@ -176,6 +178,7 @@ fun EventDetailsScreen(
               onChangeRole = viewModel::changeRole,
               onKick = viewModel::kickMember,
               onErrorShown = viewModel::clearError,
+              onRefresh = viewModel::fetchEvent,
           ),
       modifier = modifier,
   )
@@ -222,27 +225,17 @@ private fun EventDetailsContent(
         }
       },
   ) { paddingValues ->
-    when {
-      event != null ->
-          EventInfo(
-              event = event,
-              state = state,
-              actions = actions,
-              modifier = modifier.padding(paddingValues),
-          )
-      state.errorMsg != null ->
-          Box(
-              modifier = Modifier.fillMaxSize().padding(10.dp),
-              contentAlignment = Alignment.Center,
-          ) {
-            Text(
-                text = stringResource(state.errorMsg),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag(EventDetailsScreenTestTags.FETCH_ERROR),
-            )
-          }
+    RefreshableStateList(
+        isLoading = state.isLoading,
+        hasNoItems = event == null,
+        errorMessage =
+            if (state.hasLoadError) stringResource(R.string.event_details_fetch_error) else null,
+        onRefresh = actions.onRefresh,
+        modifier = modifier.fillMaxSize().padding(paddingValues),
+        contentPadding = PagePadding,
+    ) {
+      // The whole page is the only item of the list
+      if (event != null) item { EventInfo(event = event, state = state, actions = actions) }
     }
   }
   if (showDeleteConfirmation && event != null) {
@@ -273,14 +266,9 @@ private fun EventInfo(
     event: Event,
     state: EventDetailsUIState,
     actions: EventDetailsActions,
-    modifier: Modifier = Modifier,
 ) {
   Column(
-      modifier =
-          modifier
-              .fillMaxSize()
-              .verticalScroll(rememberScrollState())
-              .padding(start = 20.dp, top = 16.dp, end = 20.dp),
+      modifier = Modifier.fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -733,7 +721,7 @@ internal fun EventDetailsMembersListPreview() {
 internal fun FetchErrorPreview() {
   AppTheme {
     EventDetailsContent(
-        state = EventDetailsUIState(errorMsg = R.string.event_details_fetch_error),
+        state = EventDetailsUIState(hasLoadError = true),
         actions = EventDetailsActions(onBack = {}, onTasksButtonClicked = {}),
     )
   }
