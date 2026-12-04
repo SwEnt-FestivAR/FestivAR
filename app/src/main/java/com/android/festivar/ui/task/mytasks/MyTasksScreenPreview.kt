@@ -158,7 +158,7 @@ internal fun MyTasksNoMatchPreview() {
   AppTheme { MyTasksContent(state) }
 }
 
-/** A refresh failed: the last loaded tasks stay shown under the snackbar. */
+/** A refresh failed: the last loaded tasks stay shown under the error and its Retry. */
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 internal fun MyTasksRefreshErrorPreview() {

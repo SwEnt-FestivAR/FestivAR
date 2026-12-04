@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -72,7 +70,7 @@ import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.states.FilterChip
-import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.tasks.PinKind
 import com.android.festivar.ui.components.tasks.TaskRow
 import com.android.festivar.ui.task.priorityLabelRes
@@ -91,12 +89,9 @@ object MyTasksScreenTestTags {
   const val EVENTS_TOGGLE = "myTasksEventsToggle"
   const val EVENTS_PANEL = "myTasksEventsPanel"
   const val EVENTS_CLEAR = "myTasksEventsClear"
-  const val LOADING = "myTasksLoading"
   const val EMPTY = "myTasksEmpty"
   const val NO_MATCH = "myTasksNoMatch"
   const val CLEAR_FILTERS = "myTasksClearFilters"
-  const val ERROR = "myTasksError"
-  const val RETRY = "myTasksRetry"
   const val LIST = "myTasksList"
 
   fun statusChip(status: MyTaskStatus) = "myTasksStatus${status.name}"
@@ -118,7 +113,8 @@ private val PRIORITY_ORDER =
 /**
  * My tasks: every task the signed-in user has taken, across their events. The list reloads every
  * time the screen comes back to the front, so a task taken or given back elsewhere shows up on
- * return. The bottom bar is not part of this screen: the nav graph places it around it.
+ * return, and when the user swipes it down. The bottom bar is not part of this screen: the nav
+ * graph places it around it.
  *
  * @param viewModel holds the user's tasks; the nav graph builds it with the signed-in user.
  * @param onOpenTask Called with the task's id when a row is tapped, to open its task details.
@@ -140,7 +136,7 @@ fun MyTasksScreen(
       onClearChips = viewModel::clearChips,
       onClearEvents = viewModel::clearEvents,
       onClearFilters = viewModel::clearFilters,
-      onRetry = viewModel::refresh,
+      onRefresh = viewModel::refresh,
       onOpenTask = onOpenTask,
   )
 }
@@ -161,7 +157,7 @@ fun MyTasksScreen(
  * @param onClearEvents when we click "Clear" in the unfolded events selector; unchecks every event.
  * @param onClearFilters when we click "Clear filters" in the "No tasks match" state; drops every
  *   filter and the search.
- * @param onRetry when we click "Retry" in the error snackbar; reloads the tasks.
+ * @param onRefresh when we swipe the list down or click "Retry" on an error; reloads the tasks.
  * @param onOpenTask when we click a task row, with the task's id; opens its details.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,7 +172,7 @@ fun MyTasksContent(
     onClearChips: () -> Unit = {},
     onClearEvents: () -> Unit = {},
     onClearFilters: () -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onOpenTask: (String) -> Unit = {},
 ) {
   var filtersOpen by rememberSaveable { mutableStateOf(false) }
@@ -200,163 +196,154 @@ fun MyTasksContent(
         )
       },
   ) { padding ->
-    Box(Modifier.fillMaxSize().padding(padding)) {
-      Column(Modifier.fillMaxSize().padding(top = 4.dp)) {
-        if (state.searchOpen) {
-          OutlinedTextField(
-              value = state.query,
-              onValueChange = onQueryChange,
-              placeholder = { Text(stringResource(R.string.tasks_search_hint)) },
-              singleLine = true,
-              shape = MaterialTheme.shapes.medium,
-              modifier =
-                  Modifier.fillMaxWidth()
-                      .padding(horizontal = 20.dp, vertical = 4.dp)
-                      .testTag(MyTasksScreenTestTags.SEARCH_FIELD),
-          )
-        }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          FiltersZone(
-              state = state,
-              open = filtersOpen,
-              onToggleOpen = { filtersOpen = !filtersOpen },
-              onToggleStatus = onToggleStatus,
-              onTogglePriority = onTogglePriority,
-              onClearChips = onClearChips,
-          )
-          EventsSelector(
-              state = state,
-              open = eventsOpen,
-              onToggleOpen = { eventsOpen = !eventsOpen },
-              onToggleEvent = onToggleEvent,
-              onClearEvents = onClearEvents,
-          )
-        }
-        Body(state, onClearFilters, onOpenTask)
-      }
-      state.errorMsg?.let { message ->
-        NoticeSnackbar(
-            message = stringResource(message),
-            actionLabel = stringResource(R.string.action_retry),
-            onAction = onRetry,
+    Column(Modifier.fillMaxSize().padding(padding).padding(top = 4.dp)) {
+      if (state.searchOpen) {
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = onQueryChange,
+            placeholder = { Text(stringResource(R.string.tasks_search_hint)) },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
             modifier =
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .testTag(MyTasksScreenTestTags.ERROR),
-            actionModifier = Modifier.testTag(MyTasksScreenTestTags.RETRY),
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .testTag(MyTasksScreenTestTags.SEARCH_FIELD),
         )
+      }
+      Column(
+          Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        FiltersZone(
+            state = state,
+            open = filtersOpen,
+            onToggleOpen = { filtersOpen = !filtersOpen },
+            onToggleStatus = onToggleStatus,
+            onTogglePriority = onTogglePriority,
+            onClearChips = onClearChips,
+        )
+        EventsSelector(
+            state = state,
+            open = eventsOpen,
+            onToggleOpen = { eventsOpen = !eventsOpen },
+            onToggleEvent = onToggleEvent,
+            onClearEvents = onClearEvents,
+        )
+      }
+      Body(state, onRefresh, onClearFilters, onOpenTask)
+    }
+  }
+}
+
+/**
+ * What sits under the filters: the list, which the user can swipe down to reload, with its loading,
+ * error and empty states.
+ */
+@Composable
+private fun Body(
+    state: MyTasksUiState,
+    onRefresh: () -> Unit,
+    onClearFilters: () -> Unit,
+    onOpenTask: (String) -> Unit,
+) {
+  val timeFormat = rememberTimeFormat()
+  val today = LocalDate.now()
+
+  RefreshableStateList(
+      isLoading = state.isLoading,
+      hasNoItems = state.totalTasks == 0,
+      errorMessage = state.errorMsg?.let { stringResource(it) },
+      onRefresh = onRefresh,
+      modifier = Modifier.fillMaxSize(),
+      emptyState = { if (state.hasNoTasks) NoTasks() },
+      // "No tasks match" is not a list for the user
+      listTestTag = MyTasksScreenTestTags.LIST.takeUnless { state.nothingMatches },
+  ) {
+    // The filter empty state of the list has no button, so this one is an item
+    if (state.nothingMatches) {
+      item {
+        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+          NoMatch(onClearFilters)
+        }
+      }
+    }
+
+    // One item per day, so that the space between items does not part the rows of a day
+    state.sections.forEach { section ->
+      item(key = MyTasksScreenTestTags.section(section.day)) {
+        DaySection(section, today, timeFormat, onOpenTask)
       }
     }
   }
 }
 
-/** What sits under the filters: the spinner, one of the two empty states, or the list. */
+/** What is shown when you have no tasks. */
 @Composable
-private fun Body(
-    state: MyTasksUiState,
-    onClearFilters: () -> Unit,
-    onOpenTask: (String) -> Unit,
-) {
-  when {
-
-    // What is shown when you are still loading.
-    state.isLoading && state.totalTasks == 0 ->
-        CenteredBox {
-          CircularProgressIndicator(Modifier.size(32.dp).testTag(MyTasksScreenTestTags.LOADING))
-        }
-
-    // What is shown when you have no tasks.
-    state.hasNoTasks ->
-        CenteredBox {
-          Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(12.dp),
-              modifier = Modifier.padding(horizontal = 24.dp).testTag(MyTasksScreenTestTags.EMPTY),
-          ) {
-            Text(
-                stringResource(R.string.mytasks_empty_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                stringResource(R.string.mytasks_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-          }
-        }
-
-    // What is shown when, due to the filters, no tasks is displayed.
-    state.nothingMatches ->
-        CenteredBox {
-          Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              modifier = Modifier.testTag(MyTasksScreenTestTags.NO_MATCH),
-          ) {
-            Text(
-                stringResource(R.string.mytasks_no_match),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(
-                onClick = onClearFilters,
-                modifier = Modifier.testTag(MyTasksScreenTestTags.CLEAR_FILTERS),
-            ) {
-              Text(stringResource(R.string.mytasks_clear_filters))
-            }
-          }
-        }
-
-    // What is shown in the normal case.
-    else -> TaskList(state, onOpenTask)
+private fun NoTasks() {
+  Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.padding(horizontal = 24.dp).testTag(MyTasksScreenTestTags.EMPTY),
+  ) {
+    Text(
+        stringResource(R.string.mytasks_empty_title),
+        style = MaterialTheme.typography.headlineSmall,
+    )
+    Text(
+        stringResource(R.string.mytasks_empty_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
   }
 }
 
-/** Fills the rest of the screen and centres [content] in it. */
+/** What is shown when, due to the filters, no tasks is displayed. */
 @Composable
-private fun CenteredBox(content: @Composable () -> Unit) {
-  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+private fun NoMatch(onClearFilters: () -> Unit) {
+  Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      modifier = Modifier.testTag(MyTasksScreenTestTags.NO_MATCH),
+  ) {
+    Text(
+        stringResource(R.string.mytasks_no_match),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(
+        onClick = onClearFilters,
+        modifier = Modifier.testTag(MyTasksScreenTestTags.CLEAR_FILTERS),
+    ) {
+      Text(stringResource(R.string.mytasks_clear_filters))
+    }
+  }
 }
 
-/** The rows day by day, each one opening its task details when tapped. */
+/** The label of one day and its rows, each one opening its task details when tapped. */
 @Composable
-private fun TaskList(state: MyTasksUiState, onOpenTask: (String) -> Unit) {
-
-  val timeFormat = rememberTimeFormat()
-  val today = LocalDate.now()
-
-  // The bottom padding keeps the last row clear of the error snackbar
-  LazyColumn(
-      Modifier.fillMaxSize().testTag(MyTasksScreenTestTags.LIST),
-      contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp),
-  ) {
-
-    // We show each section one by one.
-    state.sections.forEach { section ->
-      val sectionTag = MyTasksScreenTestTags.section(section.day)
-
-      // On the section, its label.
-      item(key = sectionTag) {
-        SectionLabel(dayLabel(section.day, today), Modifier.testTag(sectionTag))
-      }
-
-      // Each task row.
-      section.rows.forEach { row ->
-        item(key = row.task.taskId) {
-          TaskRow(
-              title = row.task.title,
-              subtitle = row.subtitle(),
-              time = row.startTime?.format(timeFormat) ?: "",
-              trailing = row.trailing(),
-              pinKind = if (row.task.completed) PinKind.DONE else PinKind.MINE,
-              onClick = { onOpenTask(row.task.taskId) },
-              modifier = Modifier.testTag(MyTasksScreenTestTags.row(row.task.taskId)),
-          )
-          Hairline()
-        }
+private fun DaySection(
+    section: MyTasksDaySection,
+    today: LocalDate,
+    timeFormat: DateTimeFormatter,
+    onOpenTask: (String) -> Unit,
+) {
+  Column {
+    SectionLabel(
+        dayLabel(section.day, today),
+        Modifier.testTag(MyTasksScreenTestTags.section(section.day)),
+    )
+    section.rows.forEach { row ->
+      key(row.task.taskId) {
+        TaskRow(
+            title = row.task.title,
+            subtitle = row.subtitle(),
+            time = row.startTime?.format(timeFormat) ?: "",
+            trailing = row.trailing(),
+            pinKind = if (row.task.completed) PinKind.DONE else PinKind.MINE,
+            onClick = { onOpenTask(row.task.taskId) },
+            modifier = Modifier.testTag(MyTasksScreenTestTags.row(row.task.taskId)),
+        )
+        Hairline()
       }
     }
   }
