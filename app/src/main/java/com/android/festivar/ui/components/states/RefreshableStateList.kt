@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,9 @@ object RefreshableListTestTags {
  * List that the user can pull down to refresh, showing the loading, error and empty states of its
  * items. Every state is in the list, so that the user can always pull it down to refresh.
  *
+ * A screen showing one page instead of a list puts it in a single item, and leaves out the
+ * arguments about filtering and the empty state.
+ *
  * In order, it shows a spinner on the first load, an error state with a retry when nothing could be
  * loaded, the [emptyState] when there is no item at all, the [filterEmptyMessage] when the selected
  * filter shows nothing, and the [content] otherwise. With items shown, a failed refresh keeps them
@@ -79,12 +83,12 @@ object RefreshableListTestTags {
 fun RefreshableStateList(
     isLoading: Boolean,
     hasNoItems: Boolean,
-    hasNoShownItems: Boolean,
     errorMessage: String?,
     onRefresh: () -> Unit,
-    filterEmptyMessage: String,
-    emptyState: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    hasNoShownItems: Boolean = false,
+    filterEmptyMessage: String = "",
+    emptyState: @Composable () -> Unit = {},
     listKey: Any? = null,
     listTestTag: String? = null,
     contentPadding: PaddingValues = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp),
