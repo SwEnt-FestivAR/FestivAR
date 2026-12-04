@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
@@ -52,5 +53,25 @@ class ChatsOverviewNavigatorTest {
     navigator.onCreateChat("event-1")
 
     verify(exactly = 0) { navController.navigate(AppScreens.createChat("event-1")) }
+  }
+
+  /** Breaks if selecting a chat on the overview does not navigate to that chat while current. */
+  @Test
+  fun selectChatClickNavigatesWhenAtCurrentEntry() {
+    every { navController.currentBackStackEntry } returns backStackEntry
+
+    navigator.onSelectChat("chat-1")
+
+    verify { navController.navigate(AppScreens.chat("chat-1")) }
+  }
+
+  /** Breaks if selecting a chat during transition opens another chat route. */
+  @Test
+  fun selectChatClickDoesNotNavigateWhenNotAtCurrentEntry() {
+    every { navController.currentBackStackEntry } returns mockk()
+
+    navigator.onSelectChat("chat-1")
+
+    verify(exactly = 0) { navController.navigate(AppScreens.chat("chat-1")) }
   }
 }
