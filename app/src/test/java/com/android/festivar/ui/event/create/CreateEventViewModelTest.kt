@@ -345,7 +345,11 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.createdEventId != null)
   }
 
-  /** Red if calling createEvent twice creates more than one event. */
+  /**
+   * Breaks if a second createEvent starts a save once the event is created: the guard is read from
+   * isSaving, which createEvent sets before it launches anything, only when it lets the call
+   * through.
+   */
   @Test
   fun createEventDoesNotCreateAnotherEventAfterSuccess() = runBlocking {
     fillRequiredFields()
@@ -354,7 +358,7 @@ class CreateEventViewModelTest {
     waitForCreatedEventId()
 
     viewModel.createEvent()
-    delay(10.milliseconds)
+    assertFalse(viewModel.uiState.value.isSaving)
 
     assertEquals(1, eventsRepository.getAllEvents().size)
   }
