@@ -30,8 +30,8 @@ import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
 
 /**
  * The fields shared by the task forms: title, description, location, dates and times, priority,
- * people needed and estimated time, one below the other. Every field is disabled while the task is
- * being saved. The test tags are those of [CreateTaskScreenTestTags] on every form.
+ * people needed and estimated time, one below the other. The test tags are those of
+ * [CreateTaskScreenTestTags] on every form.
  *
  * @param state The values of the fields and their errors.
  * @param actions Where the input of the fields is reported.
