@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -167,16 +168,16 @@ class TaskOverviewContentTest {
     composeTestRule.setContent {
       TaskOverviewContent(
           TaskOverviewUiState(isLoading = false, errorMsg = "Network down"),
-          onRetry = { retried = true },
+          onRefresh = { retried = true },
       )
     }
 
     composeTestRule
-        .onNodeWithTag(TaskOverviewScreenTestTags.ERROR_MESSAGE)
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
         .assertTextContains("Network down")
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertTrue(retried)
   }
 
@@ -185,7 +186,7 @@ class TaskOverviewContentTest {
   fun loadingShowsTheSpinnerAndNeitherTheEmptyLineNorRows() {
     setContent(TaskOverviewUiState(isLoading = true))
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(TaskOverviewScreenTestTags.section(OverviewGroup.NOW))
@@ -197,8 +198,24 @@ class TaskOverviewContentTest {
   fun aRefreshKeepsTheRowsAndHidesTheSpinner() {
     setContent(TaskOverviewUiState(isLoading = true, sections = rows))
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertDoesNotExist()
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row("open")).assertIsDisplayed()
+  }
+
+  /** Breaks if a failed reload under a filter showing nothing replaces it with the error state. */
+  @Test
+  fun aFailedReloadOfAnEmptyFilterKeepsItsLineUnderTheError() {
+    setContent(
+        TaskOverviewUiState(
+            isLoading = false,
+            errorMsg = "Network down",
+            counts = mapOf(OverviewFilter.ALL to 1),
+        )
+    )
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_STATE).assertDoesNotExist()
   }
 
   /** Turns red when the open search field stops showing the state's query. */

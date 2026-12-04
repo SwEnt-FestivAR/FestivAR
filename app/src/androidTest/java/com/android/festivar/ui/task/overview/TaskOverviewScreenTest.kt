@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
@@ -24,6 +26,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicInteger
@@ -198,7 +201,7 @@ class TaskOverviewScreenTest {
 
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.CHIP_DONE).performClick()
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY).assertIsDisplayed()
     assertRowGone(power.taskId)
   }
 
@@ -279,13 +282,37 @@ class TaskOverviewScreenTest {
     assertEquals(1, counting.loads.get())
   }
 
-  /** Reads through [inner] and counts every load in [loads]. */
+  /** Breaks if swiping down does not reload, or a failed reload hides the rows or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheRowsWithARetry() {
+    setOverview()
+    composeTestRule.waitForIdle()
+    val loadsBefore = counting.loads.get()
+    counting.fails = true
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.PULL_TO_REFRESH).performTouchInput {
+      swipeDown()
+    }
+    composeTestRule.waitUntil(5_000) { counting.loads.get() == loadsBefore + 1 }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row(power.taskId)).assertIsDisplayed()
+
+    counting.fails = false
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertDoesNotExist()
+  }
+
+  /** Reads through [inner], counting every load in [loads] and failing it while [fails] is set. */
   private class CountingRepository(private val inner: TasksRepositoryLocal) :
       TasksRepository by inner {
     val loads = AtomicInteger()
+    @Volatile var fails = false
 
     override suspend fun getAllTasks(eventId: String): List<Task> {
       loads.incrementAndGet()
+      check(!fails) { "fetch failed" }
       return inner.getAllTasks(eventId)
     }
   }
