@@ -32,12 +32,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 
-/** The space between the error line and the list, and between the items. */
+/** The space between the error line and the list, and by default between the items. */
 private val DefaultSpacing = 16.dp
 /** The space on both sides of the items and of the error line above them. */
 private val SidePadding = 20.dp
@@ -47,6 +48,9 @@ private val FloatingButtonClearance = 88.dp
 private val RetrySpacing = 12.dp
 /** The space on both sides of the error state. */
 private val ErrorSidePadding = 24.dp
+
+/** The item spacing of a list whose rows touch each other. */
+val TouchingRowsSpacing = 0.dp
 
 private val DefaultContentPadding =
     PaddingValues(start = SidePadding, end = SidePadding, bottom = FloatingButtonClearance)
@@ -72,6 +76,8 @@ object RefreshableListTestTags {
  * and the [content] otherwise. With items shown, a failed refresh keeps them and only adds an error
  * line with a retry above the list.
  *
+ * A screen showing one page instead of a list puts it in the list with [page].
+ *
  * @param isLoading Whether the items are being loaded.
  * @param hasNoItems Whether there is no item at all, whatever the filter.
  * @param errorMessage The error to show, worded by the screen; null if there is none.
@@ -87,6 +93,8 @@ object RefreshableListTestTags {
  * @param contentPadding The padding around the items. By default, the bottom leaves room for the
  *   last item to scroll above a floating button. The states without items keep only its start and
  *   end, so that they stay centered in the list.
+ * @param itemSpacing The space between the items; [TouchingRowsSpacing] for rows that touch each
+ *   other.
  * @param content The items of the list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +110,7 @@ fun RefreshableStateList(
     listKey: Any? = null,
     listTestTag: String? = null,
     contentPadding: PaddingValues = DefaultContentPadding,
+    itemSpacing: Dp = DefaultSpacing,
     content: LazyListScope.() -> Unit,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(DefaultSpacing), modifier = modifier) {
@@ -123,7 +132,7 @@ fun RefreshableStateList(
       // the user
       LazyColumn(
           state = listState,
-          verticalArrangement = Arrangement.spacedBy(DefaultSpacing),
+          verticalArrangement = Arrangement.spacedBy(itemSpacing),
           contentPadding =
               if (showsItems) contentPadding
               else
@@ -158,6 +167,14 @@ fun RefreshableStateList(
       }
     }
   }
+}
+
+/**
+ * Adds the whole page of a screen as the only item of a [RefreshableStateList]. Nothing is added
+ * while [value] is null, i.e. not loaded yet.
+ */
+fun <T : Any> LazyListScope.page(value: T?, content: @Composable (T) -> Unit) {
+  if (value != null) item { content(value) }
 }
 
 /** A state filling the list, with [content] in its middle. */
