@@ -5,8 +5,12 @@ package com.android.festivar.ui.event.edit
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.theme.AppTheme
@@ -14,6 +18,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.junit.Assert
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,5 +121,107 @@ class EditEventScreenRobolectricTest {
     composeTestRule
         .onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG)
         .assertIsDisplayed()
+  }
+
+  /** Breaks if EditEventScreen does not fetch event and render content. */
+  @Test
+  fun editEventScreenFetchesEventAndRenders() {
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+
+    composeTestRule.setContent {
+      AppTheme {
+        EditEventScreen(
+            eventId = event.eventId,
+            viewModel = viewModel,
+            onBack = {},
+            onSaved = {},
+            launchPhotoPicker = {},
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.TITLE).assertIsDisplayed()
+  }
+
+  /** Breaks if EditEventScreen does not invoke launchPhotoPicker when image select is clicked. */
+  @Test
+  fun editEventScreenInvokesLaunchPhotoPicker() {
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    var launchedMimeType: String? = null
+
+    composeTestRule.setContent {
+      AppTheme {
+        EditEventScreen(
+            eventId = event.eventId,
+            viewModel = viewModel,
+            onBack = {},
+            onSaved = {},
+            launchPhotoPicker = { mimeType -> launchedMimeType = mimeType },
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.IMAGE_SELECT_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.IMAGE_SELECT_BUTTON).performClick()
+    Assert.assertEquals("image/*", launchedMimeType)
+  }
+
+  /** Breaks if EditEventScreen does not call onBack when user cannot edit event. */
+  @Test
+  fun editEventScreenNavigatesBackWhenCannotEdit() {
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    val viewModel = EditEventViewModel(dataRepo, { "non-member" })
+    var backCalled = false
+
+    composeTestRule.setContent {
+      AppTheme {
+        EditEventScreen(
+            eventId = event.eventId,
+            viewModel = viewModel,
+            onBack = { backCalled = true },
+            onSaved = {},
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    Assert.assertTrue(backCalled)
+  }
+
+  /** Breaks if EditEventScreen runs with default photo picker when launchPhotoPicker is null. */
+  @Test
+  fun editEventScreenRunsWithDefaultPhotoPicker() {
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+
+    composeTestRule.setContent {
+      AppTheme {
+        EditEventScreen(
+            eventId = event.eventId,
+            viewModel = viewModel,
+            onBack = {},
+            onSaved = {},
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.IMAGE_SELECT_BUTTON).assertIsDisplayed()
   }
 }
