@@ -2,4 +2,5 @@
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="full_screen_map_back">Navigate back</string>
+    <string name="map_card_open">Open the full map</string>
 </resources>
