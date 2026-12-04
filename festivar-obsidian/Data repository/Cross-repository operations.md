@@ -86,13 +86,13 @@ Two private helpers do the repeated writes: `editUsers(users, newUsers, undoProc
 - Throws `IllegalArgumentException` if the user is not a member of the event or is its owner (from the model functions).
 
 ### `kickMember`
-- Reads the event and checks `event.canKick(actorId, userId)` before any write; otherwise `IllegalArgumentException("This member cannot kick this user.")`. The KDoc says the actor's role must have the permission to kick and be strictly above the role of the kicked member, and that the Firestore rules check it again on the server.
+- Reads the event and checks `event.canKick(actorId, userId)` before any write; otherwise `IllegalArgumentException("This member cannot kick this user.")`. The KDoc says the actor's role must have the permission to kick and be strictly above the role of the kicked member, and that the Firestore rules check it again on the server. They do not yet: `firestore.rules` lets any signed-in user write any document, so `Event.canKick` is only checked in the app (#949).
 - Then it calls `quitEvent`, which reads the event a second time.
 
 ### `joinTask` and `quitTask`
 - `joinTask` calls `task.addAssignee(user)`. It throws `IllegalStateException` if the task is full and `IllegalArgumentException` if the user is already assigned. If the user already lists the task (for example its owner), `tasksAssigned` is left unchanged. It does not check that the user is a member of the event.
 - `quitTask` removes the user from the assignees and the task from `tasksAssigned`, even if the user is the task's owner. It throws `IllegalArgumentException` if the user is not assigned or does not list the task.
-- Both replace the task inside `event.tasks` with the new version (`event.tasks.map { if (it.taskId == taskId) newTask else it }`), so the copy of the task embedded in the event is updated together with the stored task.
+- Both replace the task inside `event.tasks` with the new version (`event.tasks.map { if (it.taskId == taskId) newTask else it }`), so the `Event` in memory and `EventsRepositoryLocal` hold the new version of the task. In Firestore there is no copy to update: the event document stores only the ids of its tasks (`"tasks" to event.tasks.map { it.taskId }` in `EventRepositoryFirebase`), and each task is read again from `tasks`.
 
 ## Files
 

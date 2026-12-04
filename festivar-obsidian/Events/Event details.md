@@ -90,7 +90,7 @@ All work runs in `viewModelScope`; the state is a `MutableStateFlow`.
 - `Event` fields read: `title`, `closed`, `description`, `location`, `tasks` (`completed`, `assignees`), `members`, `roles`, `eventId`. Functions: `roleOf`, `canAct`, `setRole`, and the extensions `canSetRole`, `canKick`. See [[Events model]] and [[Event roles]].
 - `EventsRepository.getEvent` and `editEvent`.
 - `DataRepository.deleteEvent(eventId)`: deletes the event and all its tasks, deletes the chats listed in `chatIds` when a chat repository is configured (a chat that does not exist is skipped), then removes the event from `User.joinedEvents` of each member and its tasks from their `User.tasksAssigned`. Throws `NoSuchElementException`, `IllegalArgumentException` or `DataInconsistencyException`.
-- `DataRepository.kickMember(eventId, actorId, userId)`: checks `Event.canKick` before any write, then does the same cleanup as `quitEvent`: it removes the member from the event (members and roles) and from the assignees of each of its tasks, and the event and its tasks from the user. Its KDoc states that the Firestore rules check the permission again on the server.
+- `DataRepository.kickMember(eventId, actorId, userId)`: checks `Event.canKick` before any write, then does the same cleanup as `quitEvent`: it removes the member from the event (members and roles) and from the assignees of each of its tasks, and the event and its tasks from the user. Its KDoc says the Firestore rules check the permission again on the server. They do not yet: `firestore.rules` lets any signed-in user write any document, so `Event.canKick` is only checked in the app (#949).
 - See [[Data repository]].
 
 ## Navigation

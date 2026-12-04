@@ -7,6 +7,8 @@ area: Events
 
 Every member of an event has exactly one role, and the role decides what the member can do in that event. There are six roles, from visitor to owner. The owner and members with enough rights can change other members' roles and kick members from the members list of [[Event details]]. Roles belong to an event: the same user can be owner of one event and visitor of another.
 
+Roles are checked in the app only: on `main` the Firestore rules let any signed-in user read and write every document, and only `storage.rules` looks at the role, for the voice notes (#949).
+
 ## Behaviour
 
 Roles, from lowest to highest (`Role` enum order):

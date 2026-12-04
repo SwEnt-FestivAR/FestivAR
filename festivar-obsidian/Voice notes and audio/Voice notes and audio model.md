@@ -110,6 +110,8 @@ The file comment of `AudioContracts.kt` gives the intended sequence: record → 
 - create/update: signed in, role in the task's event is `TEAM_LEAD`, `STAFF_MANAGER`, `ADMIN` or `OWNER`, file smaller than 20 MiB, content type absent or matching `audio/.*`;
 - delete: same role check.
 
+The role is read from the event document in Firestore, which any signed-in user can write on `main`, so the role check of create, update and delete can be bypassed until #949.
+
 There is no fake or local implementation of these interfaces in production code, and no listener: everything is one-shot calls and `StateFlow`s.
 
 ## Providers / dependency injection

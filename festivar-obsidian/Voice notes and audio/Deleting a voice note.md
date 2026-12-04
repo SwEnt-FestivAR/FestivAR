@@ -22,7 +22,7 @@ A user who may edit a task (`TaskDetailsPermissions.manageVoiceNotePermission`, 
 
 **Errors.** If saving the task throws, the note stays, and the screen shows its own save error line with "Unable to save the change." (`R.string.task_details_save_failed`, set by `finishSaving(null, failed = true)`). The audio file is not touched in that case. If the coroutine is cancelled, the gate is released without an error.
 
-**Storage rules.** `storage.rules` allows the deletion of `audio/voice-note/{taskId}/{file}` only to a signed-in user whose role in the task's event is `TEAM_LEAD`, `STAFF_MANAGER`, `ADMIN` or `OWNER`.
+**Storage rules.** `storage.rules` allows the deletion of `audio/voice-note/{taskId}/{file}` only to a signed-in user whose role in the task's event is `TEAM_LEAD`, `STAFF_MANAGER`, `ADMIN` or `OWNER`. The role is read from the event document in Firestore, which any signed-in user can write on `main`, so this check can be bypassed until #949.
 
 ## Screen
 
