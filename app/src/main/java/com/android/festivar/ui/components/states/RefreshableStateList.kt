@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.festivar.R
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -243,17 +244,72 @@ private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
   }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+private const val PREVIEW_ERROR = "Failed to load: no connection"
+
+/** The frame of every preview of the list. */
+@Preview(showBackground = true, widthDp = 412, heightDp = 600) private annotation class ListPreview
+
+/** The list in the state given by its arguments, with sample items and a sample empty state. */
 @Composable
-internal fun RefreshableStateListPreview() {
+private fun SampleList(
+    isLoading: Boolean = false,
+    hasNoItems: Boolean = false,
+    errorMessage: String? = null,
+    filterEmptyState: (@Composable LazyItemScope.() -> Unit)? = null,
+) {
   AppTheme {
     RefreshableStateList(
-        isLoading = false,
-        hasNoItems = false,
-        errorMessage = "Failed to load: no connection",
+        isLoading = isLoading,
+        hasNoItems = hasNoItems,
+        errorMessage = errorMessage,
         onRefresh = {},
+        filterEmptyState = filterEmptyState,
+        emptyState = {
+          EmptyState(
+              icon = R.drawable.ic_forum,
+              title = "No items yet",
+              subtitle = "They will show here.",
+          )
+        },
     ) {
       items(listOf("First item", "Second item", "Third item")) { Text(text = it) }
     }
   }
+}
+
+@ListPreview
+@Composable
+internal fun RefreshableStateListLoadingPreview() {
+  SampleList(isLoading = true, hasNoItems = true)
+}
+
+@ListPreview
+@Composable
+internal fun RefreshableStateListErrorPreview() {
+  SampleList(hasNoItems = true, errorMessage = PREVIEW_ERROR)
+}
+
+@ListPreview
+@Composable
+internal fun RefreshableStateListEmptyPreview() {
+  SampleList(hasNoItems = true)
+}
+
+@ListPreview
+@Composable
+internal fun RefreshableStateListFilterEmptyPreview() {
+  SampleList(filterEmptyState = { FilterEmptyMessage("Nothing matches this filter.") })
+}
+
+@ListPreview
+@Composable
+internal fun RefreshableStateListItemsPreview() {
+  SampleList()
+}
+
+/** A failed refresh: the items stay, under the error. */
+@ListPreview
+@Composable
+internal fun RefreshableStateListPreview() {
+  SampleList(errorMessage = PREVIEW_ERROR)
 }
