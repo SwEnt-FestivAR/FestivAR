@@ -31,7 +31,13 @@ fun EventMapScreen(
   val state by viewModel.uiState.collectAsState()
   // Reloads each time the screen comes back, like the Event Details screen.
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.fetchLocation() }
-  LaunchedEffect(state) { if (!state.isLoading && state.location == null) onBack() }
+  // The effect first runs at composition. If `fetchLocation` returns before it has started, `state`
+  // is already "loaded, no location", and since `state` is a delegate read when the body runs, the
+  // body sees that state and calls onBack(). The change of `state` then restarts the effect, which
+  // calls onBack() again. Computing `nothingToShow` here fixes each effect on the decision of its
+  // own composition, so only one of them calls onBack().
+  val nothingToShow = !state.isLoading && state.location == null
+  LaunchedEffect(nothingToShow) { if (nothingToShow) onBack() }
   state.location?.let { EventMapContent(it, onBack, modifier) }
 }
 
