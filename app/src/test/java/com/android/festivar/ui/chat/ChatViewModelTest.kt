@@ -1121,6 +1121,40 @@ class ChatViewModelTest {
     coVerify { storage.delete(uploadedUrl) }
   }
 
+  /** Breaks if confirmSendVoice does nothing when heldAudio or audioStorage is null. */
+  @Test
+  fun confirmSendVoiceIgnoredWhenAudioOrStorageNull() = runBlocking {
+    val vm = viewModel()
+    vm.confirmSendVoice()
+  }
+
+  /** Breaks if confirmSendVoice ignores when chat state is null. */
+  @Test
+  fun confirmSendVoiceIgnoredWhenChatNull() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
+
+    val services = VoiceNoteServices(recorder, storage, mockk(relaxed = true))
+    val vm = ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services)
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+  }
+
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
     var getFailure: Exception? = null

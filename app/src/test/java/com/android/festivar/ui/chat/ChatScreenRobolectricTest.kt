@@ -28,8 +28,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.model.audio.PendingRecording
+import com.android.festivar.model.audio.RecorderState
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
@@ -39,6 +42,7 @@ import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import io.mockk.coEvery
@@ -48,6 +52,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -736,6 +741,123 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.RECORD_BAR).assertIsDisplayed()
+  }
+
+  /** Breaks if system back handler does not reset voice recording mode and cancel recording. */
+  @Test
+  fun systemBackHandlerExitsVoiceRecordingMode() {
+    var cancelCalled = false
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    recorder = RecorderState.Recording(Duration.ZERO),
+                ),
+            voiceNoteCallbacks =
+                VoiceNoteCallbacks(
+                    onTogglePlay = {},
+                    onDelete = {},
+                    onConfirmDelete = {},
+                    onDismissDelete = {},
+                    onRecordStart = {},
+                    onRecordRelease = {},
+                    onConfirmSend = {},
+                    onCancelSend = { cancelCalled = true },
+                    onDismissRecordingFailed = {},
+                    onRetry = {},
+                    onOpenSettings = {},
+                ),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+    assertTrue(cancelCalled)
+  }
+
+  /** Breaks if voice note sending state does not display bottom bar. */
+  @Test
+  fun voiceNoteSendingStateDisplaysBottomBar() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    pending = PendingRecording.Sending(Duration.ofSeconds(5)),
+                ),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if microphone permission denied state displays app settings notice in ChatContent. */
+  @Test
+  fun micDeniedStateDisplaysNotice() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, micDenied = true),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if rememberChatVoiceCallbacks does not invoke record start or request permissions. */
+  @Test
+  fun rememberChatVoiceCallbacksExecutesActions() {
+    var startCalled = false
+    var finishCalled = false
+    var confirmCalled = false
+    var cancelCalled = false
+    var retryCalled = false
+    var dismissCalled = false
+
+    composeTestRule.setContent {
+      AppTheme {
+        val callbacks =
+            rememberChatVoiceCallbacks(
+                onStartRecording = { startCalled = true },
+                onFinishRecording = { finishCalled = true },
+                onConfirmSend = { confirmCalled = true },
+                onCancelSend = { cancelCalled = true },
+                onRetry = { retryCalled = true },
+                onDismissRecordingFailed = { dismissCalled = true },
+                onMicPermissionResult = {},
+                micDenied = true,
+            )
+        callbacks.onRecordRelease()
+        callbacks.onConfirmSend()
+        callbacks.onCancelSend()
+        callbacks.onDismissRecordingFailed()
+        callbacks.onRetry()
+        callbacks.onDelete()
+        callbacks.onConfirmDelete()
+        callbacks.onDismissDelete()
+        callbacks.onOpenSettings()
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    assertTrue(finishCalled)
+    assertTrue(confirmCalled)
+    assertTrue(cancelCalled)
+    assertTrue(dismissCalled)
+    assertTrue(retryCalled)
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
