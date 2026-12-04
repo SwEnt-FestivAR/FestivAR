@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -245,6 +246,18 @@ fun ChatContent(
   var textInput by remember { mutableStateOf("") }
   var pendingImageSend by remember { mutableStateOf(false) }
   var isVoiceRecordingMode by remember { mutableStateOf(false) }
+
+  BackHandler(
+      enabled =
+          isVoiceRecordingMode ||
+              voiceNoteState.isRecording ||
+              voiceNoteState.pending != null ||
+              voiceNoteState.sendFailed,
+  ) {
+    isVoiceRecordingMode = false
+    voiceNoteCallbacks.onCancelSend()
+    voiceNoteCallbacks.onDismissRecordingFailed()
+  }
 
   LaunchedEffect(state.isSending, state.errorMsg) {
     if (pendingImageSend && !state.isSending) {
