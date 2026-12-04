@@ -127,6 +127,7 @@ private fun VoiceNoteRow(
         state.isPlaying,
         callbacks.onTogglePlay,
         Modifier.fillMaxWidth(),
+        waveform = note.waveform,
         trailing = if (state.canManage) ({ VoiceNoteDeleteButton(callbacks.onDelete) }) else null,
     )
   }
