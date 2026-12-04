@@ -65,8 +65,9 @@ class CreateEventViewModelTest {
 
   private lateinit var viewModel: CreateEventViewModel
 
-  private val startDate = LocalDate.now()
-  private val endDate = LocalDate.now().plusDays(1)
+  // Far in the future: the form refuses an end date in the past, so a fixed date must stay ahead.
+  private val startDate = LocalDate.of(2099, 3, 28)
+  private val endDate = startDate.plusDays(1)
   private val startTime = LocalTime.MIDNIGHT
   private val endTime = LocalTime.of(23, 0)
 
@@ -310,8 +311,8 @@ class CreateEventViewModelTest {
   /** Red if an end date in the past is accepted as a valid event date. */
   @Test
   fun outdatedEndDateIsReported() {
-    val oldStartDate = LocalDate.now().minusDays(2)
-    val oldEndDate = LocalDate.now().minusDays(1)
+    val oldStartDate = LocalDate.of(2020, 3, 27)
+    val oldEndDate = LocalDate.of(2020, 3, 28)
     val state =
         CreateEventUIState(
             name = "Summer festival",
