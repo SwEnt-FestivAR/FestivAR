@@ -179,7 +179,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
         modifier = Modifier.weight(1f),
     )
     Spacer(modifier = Modifier.width(12.dp))
-    RetryButton(onClick = onRetry)
+    RetryButton(onClick = onRetry, compact = true)
   }
 }
 

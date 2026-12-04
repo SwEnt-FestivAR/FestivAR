@@ -469,7 +469,7 @@ private fun ErrorLine(message: String, retry: Boolean, onRetry: () -> Unit, onDi
     )
     if (retry) {
       Spacer(modifier = Modifier.width(12.dp))
-      RetryButton(onClick = onRetry)
+      RetryButton(onClick = onRetry, compact = true)
     } else {
       TextButton(
           onClick = onDismiss,

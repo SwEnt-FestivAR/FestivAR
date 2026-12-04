@@ -279,7 +279,8 @@ private fun ChatErrorMessage(
             } else {
               onRetry()
             }
-          }
+          },
+          compact = true,
       )
     }
   }
