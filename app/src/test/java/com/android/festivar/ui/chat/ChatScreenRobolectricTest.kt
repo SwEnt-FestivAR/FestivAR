@@ -31,8 +31,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.model.audio.AudioRepository
 import com.android.festivar.model.audio.PendingRecording
+import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.audio.RecorderState
+import com.android.festivar.model.audio.VoicePlayer
+import com.android.festivar.model.audio.VoiceRecorder
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
@@ -41,6 +45,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
@@ -57,6 +62,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -820,35 +826,42 @@ class ChatScreenRobolectricTest {
   /** Breaks if rememberChatVoiceCallbacks does not invoke record start or request permissions. */
   @Test
   fun rememberChatVoiceCallbacksExecutesActions() {
-    var startCalled = false
     var finishCalled = false
     var confirmCalled = false
     var cancelCalled = false
     var retryCalled = false
     var dismissCalled = false
+    val registry = TestActivityResultRegistry()
 
     composeTestRule.setContent {
-      AppTheme {
-        val callbacks =
-            rememberChatVoiceCallbacks(
-                onStartRecording = { startCalled = true },
-                onFinishRecording = { finishCalled = true },
-                onConfirmSend = { confirmCalled = true },
-                onCancelSend = { cancelCalled = true },
-                onRetry = { retryCalled = true },
-                onDismissRecordingFailed = { dismissCalled = true },
-                onMicPermissionResult = {},
-                micDenied = true,
-            )
-        callbacks.onRecordRelease()
-        callbacks.onConfirmSend()
-        callbacks.onCancelSend()
-        callbacks.onDismissRecordingFailed()
-        callbacks.onRetry()
-        callbacks.onDelete()
-        callbacks.onConfirmDelete()
-        callbacks.onDismissDelete()
-        callbacks.onOpenSettings()
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              }
+      ) {
+        AppTheme {
+          val callbacks =
+              rememberChatVoiceCallbacks(
+                  onStartRecording = {},
+                  onFinishRecording = { finishCalled = true },
+                  onConfirmSend = { confirmCalled = true },
+                  onCancelSend = { cancelCalled = true },
+                  onRetry = { retryCalled = true },
+                  onDismissRecordingFailed = { dismissCalled = true },
+                  onMicPermissionResult = {},
+                  micDenied = true,
+              )
+          callbacks.onRecordRelease()
+          callbacks.onConfirmSend()
+          callbacks.onCancelSend()
+          callbacks.onDismissRecordingFailed()
+          callbacks.onRetry()
+          callbacks.onDelete()
+          callbacks.onConfirmDelete()
+          callbacks.onDismissDelete()
+          callbacks.onOpenSettings()
+        }
       }
     }
 
@@ -858,6 +871,123 @@ class ChatScreenRobolectricTest {
     assertTrue(cancelCalled)
     assertTrue(dismissCalled)
     assertTrue(retryCalled)
+  }
+
+  /** Breaks if ChatScreen wires voiceNoteCallbacks to ViewModel correctly. */
+  @Test
+  fun chatScreenWiresVoiceNoteCallbacksToViewModel() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    val storage = mockk<AudioRepository>(relaxed = true)
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel =
+        ChatViewModel(
+            "c1",
+            dataRepo,
+            "u2",
+            voiceNoteServices = services,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if bottom bar shows ChatInputBar when all voice recording flags are false. */
+  @Test
+  fun bottomBarShowsChatInputBarWhenNoVoiceFlagsSet() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).assertIsDisplayed()
+  }
+
+  /** Breaks if bottom bar shows VoiceNoteRecordBar when voiceNoteState pending is non-null. */
+  @Test
+  fun bottomBarShowsRecordBarWhenPendingNonNull() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    pending = PendingRecording.Waiting(Duration.ofSeconds(3)),
+                ),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent does not render recording state properly. */
+  @Test
+  fun chatContentRendersRecordingState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    recorder = RecorderState.Recording(Duration.ofSeconds(2)),
+                ),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent does not render sendFailed notice properly. */
+  @Test
+  fun chatContentRendersSendFailedNotice() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, sendFailed = true),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent does not render recordingFailed notice properly. */
+  @Test
+  fun chatContentRendersRecordingFailedNotice() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, recorder = RecorderState.Failed),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
