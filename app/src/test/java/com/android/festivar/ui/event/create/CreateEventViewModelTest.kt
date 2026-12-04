@@ -326,13 +326,16 @@ class CreateEventViewModelTest {
     assertFalse(state.isValid)
   }
 
-  /** Red if creating a valid event does not add it to the repository. */
+  /**
+   * Breaks if creating a valid event does not add it to the repository or leaves the state unsaved.
+   */
   @Test
   fun createEventAddsTheFormEventToTheRepository() = runBlocking {
     fillRequiredFields()
     viewModel.createEvent()
 
-    val events = waitForEvents(eventsRepository)
+    waitForCreatedEventId()
+    val events = eventsRepository.getAllEvents()
     assertEquals(1, events.size)
     assertEquals("Summer festival", events.single().title)
     assertEquals(startDate, events.single().startDate.toLocalDate())
@@ -347,7 +350,7 @@ class CreateEventViewModelTest {
     fillRequiredFields()
 
     viewModel.createEvent()
-    waitForEvents(eventsRepository)
+    waitForCreatedEventId()
 
     viewModel.createEvent()
     delay(10.milliseconds)
@@ -491,7 +494,8 @@ class CreateEventViewModelTest {
 
     viewModel.createEvent()
 
-    val event = waitForEvents(eventsRepository).single()
+    waitForCreatedEventId()
+    val event = eventsRepository.getAllEvents().single()
     assertEquals(creator.uid, event.ownerId)
     assertEquals(listOf(creator), event.members)
     assertEquals(Role.OWNER, event.roles[creator.uid])
@@ -1455,15 +1459,14 @@ class CreateEventViewModelTest {
     viewModel.updateNotes("Bring the stage equipment")
   }
 
-  private suspend fun waitForEvents(repository: EventsRepository): List<Event> {
-    var events = emptyList<Event>()
+  /**
+   * Waits until the save is over. The event reaches the repository before the state is updated, so
+   * checking the repository first can read the state in between.
+   */
+  private suspend fun waitForCreatedEventId() {
     withTimeout(5_000.milliseconds) {
-      while (events.isEmpty()) {
-        events = repository.getAllEvents()
-        if (events.isEmpty()) delay(10.milliseconds)
-      }
+      while (viewModel.uiState.value.createdEventId == null) delay(10.milliseconds)
     }
-    return events
   }
 
   private inline fun <T> withMimeTypeMap(extension: String? = "png", block: () -> T): T {
