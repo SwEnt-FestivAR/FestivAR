@@ -252,8 +252,8 @@ class NominatimLocationRepositoryTest {
   }
 
   /**
-   * Breaks if a search that is cancelled lets its request run to the end: a newer query would then
-   * wait behind an answer nobody reads.
+   * Breaks if a search that is cancelled lets its request run to the end: that is network work, and
+   * one of the requests per second the usage policy allows, spent on an answer nobody reads.
    */
   @Test
   fun cancellingASearchCancelsTheRequest() = runTest {
