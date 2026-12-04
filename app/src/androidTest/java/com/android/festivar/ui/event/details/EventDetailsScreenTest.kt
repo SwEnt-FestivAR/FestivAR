@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -44,6 +46,7 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.ZoneId
@@ -312,7 +315,7 @@ class EventDetailsScreenTest {
   fun displaysErrorWhenEventCannotBeFetched() {
     setContentFailingToFetch()
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
     assertTrue(
@@ -327,6 +330,39 @@ class EventDetailsScreenTest {
             .fetchSemanticsNodes()
             .isEmpty()
     )
+  }
+
+  /** Breaks if swiping down does not reload, or a failed reload hides the event or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheEventWithARetry() {
+    val stored = EventsRepositoryLocal(listOf(eventSameMonth))
+    var loads = 0
+    var fails = false
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            loads++
+            check(!fails) { "fetch failed" }
+            return stored.getEvent(eventId)
+          }
+        }
+    setContent(eventSameMonth, dataRepository = dataRepositoryWith(repository))
+    composeTestRule.waitForIdle()
+    val loadsBefore = loads
+    fails = true
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.PULL_TO_REFRESH).performTouchInput {
+      swipeDown()
+    }
+    composeTestRule.waitUntil { loads == loadsBefore + 1 }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertIsDisplayed()
+
+    fails = false
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertDoesNotExist()
   }
 
   /** Red if clicking See tasks does not invoke the supplied callback exactly once. */
