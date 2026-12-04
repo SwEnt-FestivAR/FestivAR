@@ -213,14 +213,20 @@ fun AnnouncementDetailsContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       state.errorMsg?.let { error ->
-        Text(
-            text = stringResource(error),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.ERROR),
-        )
-        if (state.announcement == null) {
-          RetryButton(onClick = onRetry)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+              text = stringResource(error),
+              color = MaterialTheme.colorScheme.error,
+              style = MaterialTheme.typography.bodyMedium,
+              modifier = Modifier.weight(1f).testTag(AnnouncementDetailsScreenTestTags.ERROR),
+          )
+          if (state.announcement == null) {
+            RetryButton(onClick = onRetry, compact = true)
+          }
         }
       }
       if (state.isLoading && state.announcement == null) {
