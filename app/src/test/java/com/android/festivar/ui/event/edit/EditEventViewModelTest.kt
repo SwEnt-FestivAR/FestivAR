@@ -87,7 +87,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.endDate.toLocalDate(), state.range.endDate)
     assertEquals(initialEvent.startDate.toLocalTime(), state.range.startTime)
     assertEquals(initialEvent.endDate.toLocalTime(), state.range.endTime)
-    assertEquals(initialEvent.location, state.venue)
+    assertEquals(initialEvent.location?.name.orEmpty(), state.venue)
     assertEquals(initialEvent.description, state.notes)
     assertFalse(state.hasChanges)
     assertFalse(state.canSave)
@@ -337,7 +337,7 @@ class EditEventViewModelTest {
 
     val saved = eventsRepository.getEvent(initialEvent.eventId)
     assertEquals("Updated festival", saved.title)
-    assertEquals("New venue", saved.location)
+    assertNull(saved.location)
     assertEquals(initialEvent.members, saved.members)
     assertEquals(initialEvent.tasks, saved.tasks)
     assertEquals(initialEvent.announcements, saved.announcements)
@@ -796,9 +796,9 @@ class EditEventViewModelTest {
     }
   }
 
-  /** Breaks if updateImage updates image URL and deletes previous image on replacement. */
+  /** Breaks if updateImage updates image URL and defers deleting previous image on replacement. */
   @Test
-  fun updateImageUpdatesImageUrlAndDeletesPrevious() = runTest {
+  fun updateImageUpdatesImageUrlAndDefersDeletingPrevious() = runTest {
     withMockedExtension {
       val imageStorage = RecordingImageStorage()
       val dataRepo =
@@ -818,7 +818,7 @@ class EditEventViewModelTest {
       advanceUntilIdle()
 
       assertNotNull(viewModel.uiState.value.imageUrl)
-      assertEquals(listOf("https://example.com/old.jpg"), imageStorage.deletedUrls)
+      assertTrue(imageStorage.deletedUrls.isEmpty())
       assertFalse(viewModel.uiState.value.isSaving)
     }
   }
