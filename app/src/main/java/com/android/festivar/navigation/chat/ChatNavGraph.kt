@@ -21,9 +21,14 @@ import com.android.festivar.ui.chat.create.CreateChatScreen
 import com.android.festivar.ui.chat.create.CreateChatViewModel
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
 import com.android.festivar.ui.chat.overview.ChatsOverviewViewModel
+import com.android.festivar.ui.task.details.VoiceNoteServices
 
 /** The destinations of the chat feature. */
-fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: DataRepository) {
+fun NavGraphBuilder.chatGraph(
+    navController: NavHostController,
+    dataRepository: DataRepository,
+    voiceNoteServices: () -> VoiceNoteServices? = { null },
+) {
   // Reached through AppScreens.chatsOverview(eventId). The route carries the id of the event whose
   // chats are shown.
   composable(
@@ -51,7 +56,15 @@ fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: 
     val chatId = requireChatId(backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       ChatScreen(
-          viewModel = viewModel { ChatViewModel(chatId, dataRepository, firebaseUser.uid) },
+          viewModel =
+              viewModel {
+                ChatViewModel(
+                    chatId,
+                    dataRepository,
+                    firebaseUser.uid,
+                    voiceNoteServices = voiceNoteServices(),
+                )
+              },
           onBack = {
             if (navController.currentBackStackEntry == backStackEntry) {
               navController.popBackStack()
