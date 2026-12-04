@@ -1,8 +1,10 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map
 
 import com.android.festivar.model.map.geometry.GeoPosition
 import java.io.IOException
+import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +17,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -42,11 +45,19 @@ class NominatimLocationRepositoryTest {
       """
           .trimIndent()
 
-  private class Canned(private val code: Int, private val body: String) : Interceptor {
+  private class Canned(
+      private val code: Int,
+      private val body: String,
+      private val clock: () -> Long = { 0L },
+  ) : Interceptor {
     val requests = mutableListOf<Request>()
+
+    /** The [clock] at the moment each request arrived, in the order of arrival. */
+    val arrivals = mutableListOf<Long>()
 
     override fun intercept(chain: Interceptor.Chain): Response {
       requests += chain.request()
+      arrivals += clock()
       return Response.Builder()
           .request(chain.request())
           .protocol(Protocol.HTTP_1_1)
@@ -57,11 +68,40 @@ class NominatimLocationRepositoryTest {
     }
   }
 
+  /**
+   * Runs the calls of OkHttp on the thread that makes them. The interceptor then reads the virtual
+   * time of the test at the moment the request leaves, before the test can move on to a later time.
+   */
+  private class SameThread : AbstractExecutorService() {
+    override fun execute(command: Runnable) = command.run()
+
+    override fun shutdown() = Unit
+
+    override fun shutdownNow() = emptyList<Runnable>()
+
+    override fun isShutdown() = false
+
+    override fun isTerminated() = false
+
+    override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+  }
+
   /** A repository answered by [canned], whose clock is the virtual time of the test. */
   private fun TestScope.repository(canned: Canned) =
-      NominatimLocationRepository(OkHttpClient.Builder().addInterceptor(canned).build()) {
+      NominatimLocationRepository(
+          OkHttpClient.Builder().dispatcher(Dispatcher(SameThread())).addInterceptor(canned).build()
+      ) {
         currentTime
       }
+
+  /** Fails unless the first request arrived at 0 and each one a second or more after the last. */
+  private fun assertOneSecondApart(count: Int, arrivals: List<Long>) {
+    assertEquals("Requests arrived at $arrivals.", count, arrivals.size)
+    assertEquals("Requests arrived at $arrivals.", 0L, arrivals.first())
+    arrivals.zipWithNext { before, after ->
+      assertTrue("Requests arrived at $arrivals.", after - before >= 1_000L)
+    }
+  }
 
   /** Breaks if a place loses its name or its coordinates, or if the order of the answer changes. */
   @Test
@@ -176,13 +216,13 @@ class NominatimLocationRepositoryTest {
    */
   @Test
   fun twoSearchesAreOneSecondApart() = runTest {
-    val repository = repository(Canned(200, "[]"))
+    val canned = Canned(200, "[]") { currentTime }
+    val repository = repository(canned)
 
     repository.search("a")
-    assertEquals(0L, currentTime)
     repository.search("b")
 
-    assertEquals(1_000L, currentTime)
+    assertOneSecondApart(2, canned.arrivals)
   }
 
   /**
@@ -191,11 +231,12 @@ class NominatimLocationRepositoryTest {
    */
   @Test
   fun searchesStartedTogetherAreEachOneSecondApart() = runTest {
-    val repository = repository(Canned(200, "[]"))
+    val canned = Canned(200, "[]") { currentTime }
+    val repository = repository(canned)
 
     List(3) { launch { repository.search("a") } }.joinAll()
 
-    assertEquals(2_000L, currentTime)
+    assertOneSecondApart(3, canned.arrivals)
   }
 
   /** Breaks if a search waits although the previous one is already more than a second old. */
