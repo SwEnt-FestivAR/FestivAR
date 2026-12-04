@@ -1,0 +1,55 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.voicenote
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
+
+private val BAR_WIDTH = 3.dp
+private val BAR_GAP = 3.dp
+private val MAX_BAR_HEIGHT = 22.dp
+
+/**
+ * The waveform of a voice note: as many bars as the width allows, centred vertically.
+ *
+ * @param bars The loudness of the note as bars between 0 and 1. The waveform is flat without any.
+ */
+@Composable
+internal fun VoiceWaveform(bars: List<Float>, modifier: Modifier = Modifier) {
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(modifier.height(MAX_BAR_HEIGHT)) {
+    val barWidth = BAR_WIDTH.toPx()
+    val gap = BAR_GAP.toPx()
+    // The last bar has no gap after it.
+    val count = ((size.width + gap) / (barWidth + gap)).toInt()
+    fitBars(bars, count).forEachIndexed { index, level ->
+      // A silent bar is still drawn, as a dot.
+      val barHeight = maxOf(level * size.height, barWidth)
+      drawRoundRect(
+          color = color,
+          topLeft = Offset(index * (barWidth + gap), (size.height - barHeight) / 2),
+          size = Size(barWidth, barHeight),
+          cornerRadius = CornerRadius(barWidth / 2),
+      )
+    }
+  }
+}
+
+/**
+ * Fits [bars] into exactly [count] bars. With less room, neighbours are grouped and the loudest one
+ * is kept; with more room, bars are repeated. Without any bar, the result is flat.
+ */
+internal fun fitBars(bars: List<Float>, count: Int): List<Float> {
+  if (bars.isEmpty()) return List(count) { 0f }
+  return List(count) { index ->
+    val from = index * bars.size / count
+    val to = maxOf(from + 1, (index + 1) * bars.size / count)
+    bars.subList(from, to).max()
+  }
+}
