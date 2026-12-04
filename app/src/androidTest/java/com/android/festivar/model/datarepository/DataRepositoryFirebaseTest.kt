@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
@@ -46,7 +47,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DataRepositoryFirebaseTest {
   private val runId = UUID.randomUUID().toString()
-  private val alice = "alice-$runId"
+  private lateinit var alice: String
   private val bob = "bob-$runId"
   private val carla = "carla-$runId"
   private val e1 = "e1-$runId"
@@ -61,20 +62,21 @@ class DataRepositoryFirebaseTest {
   private val eventsRepository = EventRepositoryFirebase(Firebase.firestore)
   private lateinit var dataRepository: DataRepository
 
-  /** A task of `e1` that is not stored yet, owned by bob and assigned to alice. */
+  /** A task of `e1` that is not stored yet, owned by alice and assigned to bob. */
   private val newTask
     get() =
         Task(
             taskId = t3,
             eventId = e1,
             title = "Clean up",
-            ownerId = bob,
-            assignees = listOf(User(alice)),
+            ownerId = alice,
+            assignees = listOf(User(bob)),
         )
 
   @Before
   fun setUp() = runBlocking {
     Firebase.auth.signInAnonymously().await()
+    alice = Firebase.auth.currentUser!!.uid
     usersRepository.addUser(User(alice, joinedEvents = listOf(e1), tasksAssigned = listOf(t1)))
     usersRepository.addUser(User(bob, joinedEvents = listOf(e1), tasksAssigned = listOf(t1)))
     usersRepository.addUser(User(carla))
@@ -172,7 +174,7 @@ class DataRepositoryFirebaseTest {
     // The assignees are read back with their updated tasks: assertAssignees compares their ids.
     assertEquals(newTask, tasksRepository.getTask(t3).copy(assignees = newTask.assignees))
     assertEquals(listOf(t1, t3), taskIds(e1))
-    assertAssignees(t3, listOf(alice))
+    assertAssignees(t3, listOf(bob))
     assertUser(alice, listOf(e1), listOf(t1, t3))
     assertUser(bob, listOf(e1), listOf(t1, t3))
   }

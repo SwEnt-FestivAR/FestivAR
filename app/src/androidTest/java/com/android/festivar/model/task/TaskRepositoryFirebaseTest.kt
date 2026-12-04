@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -14,6 +15,8 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.firestore
+import io.mockk.every
+import io.mockk.mockk
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -32,6 +35,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TaskRepositoryFirebaseTest {
+  private val runId = UUID.randomUUID().toString()
+  private val user1 = "user-1-$runId"
+  private val user2 = "user-2-$runId"
   private lateinit var repository: TaskRepositoryFirebase
   private lateinit var task: Task
 
@@ -41,8 +47,8 @@ class TaskRepositoryFirebaseTest {
     runBlocking {
       Firebase.auth.signInAnonymously().await()
       val userRepo = UsersRepositoryFirebase(Firebase.firestore)
-      userRepo.addUser(User("user-1"))
-      userRepo.addUser(User("user-2"))
+      userRepo.addUser(User(user1))
+      userRepo.addUser(User(user2))
     }
     task = newTask()
     repository = TaskRepositoryFirebase(Firebase.firestore)
@@ -55,8 +61,8 @@ class TaskRepositoryFirebaseTest {
         Firebase.firestore.collection(TASK_COLLECTION_PATH).document(task.taskId).delete().await()
       }
       val userRepo = UsersRepositoryFirebase(Firebase.firestore)
-      runCatching { userRepo.deleteUser("user-1") }
-      runCatching { userRepo.deleteUser("user-2") }
+      runCatching { userRepo.deleteUser(user1) }
+      runCatching { userRepo.deleteUser(user2) }
       Firebase.auth.signOut()
     }
   }
@@ -169,14 +175,15 @@ class TaskRepositoryFirebaseTest {
   @Test
   fun documentToTask_usesDefaultsForMissingOptionalFields() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
+    val currentUid = Firebase.auth.currentUser!!.uid
     val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(documentId)
     document
         .set(
             mapOf(
                 "eventId" to "event-2",
                 "title" to "Minimal task",
-                "assignees" to listOf("user-2"),
-                "ownerId" to "owner-1",
+                "assignees" to listOf(user2),
+                "ownerId" to currentUid,
                 "voiceNote" to null,
             )
         )
@@ -185,11 +192,11 @@ class TaskRepositoryFirebaseTest {
     try {
       assertEquals(
           Task(
-              ownerId = "owner-1",
+              ownerId = currentUid,
               taskId = documentId,
               eventId = "event-2",
               title = "Minimal task",
-              assignees = listOf(User("user-2")),
+              assignees = listOf(User(user2)),
           ),
           invokeDocumentToTask(document.get().await()),
       )
@@ -202,10 +209,10 @@ class TaskRepositoryFirebaseTest {
   @Test
   fun takenAt_survivesTheRoundTrip() = runBlocking {
     val at = ZonedDateTime.parse("2037-05-12T09:12:00+02:00[Europe/Zurich]")
-    val taken = task.copy(assignees = emptyList()).addAssignee(User("user-1"), at)
+    val taken = task.copy(assignees = emptyList()).addAssignee(User(user1), at)
     repository.addTask(taken)
 
-    val stored = repository.getTask(taken.taskId).takenAt.getValue("user-1")
+    val stored = repository.getTask(taken.taskId).takenAt.getValue(user1)
 
     assertEquals(at.toInstant(), stored.toInstant())
     assertEquals(at.zone, stored.zone)
@@ -217,15 +224,16 @@ class TaskRepositoryFirebaseTest {
   @Test
   fun documentToTask_withABadTakenAtEntry_fails() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
+    val currentUid = Firebase.auth.currentUser!!.uid
     val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(documentId)
     document
         .set(
             mapOf(
                 "eventId" to "event-2",
                 "title" to "Old task",
-                "assignees" to listOf("user-2"),
-                "takenAt" to mapOf("user-2" to 1234),
-                "ownerId" to "owner-1",
+                "assignees" to listOf(user2),
+                "takenAt" to mapOf(user2 to 1234),
+                "ownerId" to currentUid,
             )
         )
         .await()
@@ -293,22 +301,24 @@ class TaskRepositoryFirebaseTest {
     assertEquals(TaskSpot.at(2.5, -7.0), repository.getTask(pinned.taskId).spot)
   }
 
+  /** Breaks if a stored task without an ownerId is accepted. */
   @Test
   fun documentToTask_failsWhenTheOwnerIsMissing() = runBlocking {
-    val documentId = "task-${UUID.randomUUID()}"
-    val document = Firebase.firestore.collection(TASK_COLLECTION_PATH).document(documentId)
-    document.set(mapOf("eventId" to "event-2", "title" to "Old task")).await()
+    val snapshot = mockk<DocumentSnapshot>(relaxed = true)
+    every { snapshot.exists() } returns true
+    every { snapshot.id } returns "task-1"
+    every { snapshot.getString(any()) } returns null
+    every { snapshot.getString("eventId") } returns "event-2"
+    every { snapshot.getString("title") } returns "Old task"
+    every { snapshot.getString("ownerId") } returns null
+    every { snapshot.get(any<String>()) } returns null
+    every { snapshot.get("assignees") } returns emptyList<String>()
 
-    try {
-      val failure = runCatching { invokeDocumentToTask(document.get().await()) }.exceptionOrNull()
+    val failure = runCatching { invokeDocumentToTask(snapshot) }.exceptionOrNull()
 
-      // The method is called through reflection, so the real error is wrapped.
-      val cause = (failure as? java.lang.reflect.InvocationTargetException)?.cause ?: failure
-      assertTrue(cause is IllegalStateException)
-      assertEquals("Task '$documentId' has missing ownerId", cause?.message)
-    } finally {
-      document.delete().await()
-    }
+    // The method is called through reflection, so the real error is wrapped.
+    val cause = generateSequence(failure) { it.cause }.firstOrNull { it is IllegalStateException }
+    assertEquals("Task 'task-1' has missing ownerId", cause?.message)
   }
 
   @Test
@@ -436,9 +446,9 @@ class TaskRepositoryFirebaseTest {
 
   private fun newTask(): Task =
       Task(
-          ownerId = "owner-1",
+          ownerId = Firebase.auth.currentUser?.uid ?: "owner-1",
           taskId = "task-${UUID.randomUUID()}",
-          eventId = "event-1",
+          eventId = "event-1-$runId",
           title = "Task",
           description = "Description",
           startTime = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich")),
@@ -447,7 +457,7 @@ class TaskRepositoryFirebaseTest {
           location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.MEDIUM,
           maxAssign = 2,
-          assignees = listOf(User("user-1")),
+          assignees = listOf(User(user1)),
           completed = false,
       )
 
