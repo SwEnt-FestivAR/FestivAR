@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
@@ -28,6 +30,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Clock
 import java.time.Duration
@@ -234,6 +237,7 @@ class ChatsOverviewScreenTest {
   private fun setScreen(
       chats: ChatRepository,
       userId: String = MEMBER_ID,
+      wrapEvents: (EventsRepository) -> EventsRepository = { it },
   ): Pair<MutableList<String>, AtomicInteger> {
     val event =
         Event(
@@ -251,7 +255,7 @@ class ChatsOverviewScreenTest {
             EVENT_ID,
             DataRepositoryLocal(
                 FakeAuthRepository(),
-                eventsRepository = EventsRepositoryLocal(listOf(event)),
+                eventsRepository = wrapEvents(EventsRepositoryLocal(listOf(event))),
                 usersRepository = UsersRepositoryLocal(listOf(User(MEMBER_ID, "Andi"))),
                 chatRepository = chats,
             ),
@@ -313,5 +317,32 @@ class ChatsOverviewScreenTest {
     composeTestRule.onNodeWithTag(tags.chatRow("bar")).performClick()
     assertEquals(listOf("bar"), selected)
     assertEquals(0, backs.get())
+  }
+
+  /** Breaks if swiping down does not reload the chats, or a failed reload drops them. */
+  @Test
+  fun aFailedSwipeReloadKeepsTheChats() {
+    val loads = AtomicInteger()
+    var fails = false
+    setScreen(
+        ChatRepositoryLocal(listOf(Chat("bar", EVENT_ID, "Bar team", members = listOf(MEMBER_ID)))),
+        wrapEvents = { events ->
+          object : EventsRepository by events {
+            override suspend fun getEvent(eventId: String): Event {
+              loads.incrementAndGet()
+              check(!fails) { "fetch failed" }
+              return events.getEvent(eventId)
+            }
+          }
+        },
+    )
+    val chatRow = ChatsOverviewScreenTestTags.chatRow("bar")
+    waitForTag(chatRow)
+
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = chatRow,
+        loads = { loads.get() },
+        setFails = { fails = it },
+    )
   }
 }

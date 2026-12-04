@@ -310,4 +310,52 @@ class RefreshableStateListTest {
         1f,
     )
   }
+
+  /** Breaks if the items stop following the given spacing, e.g. rows meant to touch drift apart. */
+  @Test
+  fun itemsFollowTheGivenSpacing() {
+    composeTestRule.setContent {
+      AppTheme {
+        RefreshableStateList(
+            isLoading = false,
+            hasNoItems = false,
+            errorMessage = null,
+            onRefresh = {},
+            itemSpacing = 0.dp,
+        ) {
+          items(listOf("First", "Second")) {
+            Text(text = it, modifier = Modifier.testTag(itemTag(it)))
+          }
+        }
+      }
+    }
+
+    val first = composeTestRule.onNodeWithTag(itemTag("First")).getUnclippedBoundsInRoot()
+    val second = composeTestRule.onNodeWithTag(itemTag("Second")).getUnclippedBoundsInRoot()
+    assertEquals(first.bottom.value, second.top.value, 1f)
+  }
+
+  /** Breaks if a page is drawn before it is loaded, or not drawn once it is. */
+  @Test
+  fun aPageIsDrawnOnlyOnceLoaded() {
+    var value by mutableStateOf<String?>(null)
+    composeTestRule.setContent {
+      AppTheme {
+        RefreshableStateList(
+            isLoading = value == null,
+            hasNoItems = value == null,
+            errorMessage = null,
+            onRefresh = {},
+        ) {
+          page(value) { Text(text = it, modifier = Modifier.testTag(itemTag(it))) }
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
+    assertDoesNotExist(itemTag("Page"))
+
+    value = "Page"
+    composeTestRule.onNodeWithTag(itemTag("Page")).assertIsDisplayed()
+  }
 }
