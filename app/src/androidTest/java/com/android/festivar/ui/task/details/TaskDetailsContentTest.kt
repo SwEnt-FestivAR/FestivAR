@@ -34,6 +34,7 @@ import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -86,6 +87,7 @@ class TaskDetailsContentTest {
       isLoading: Boolean = false,
       isUpdating: Boolean = false,
       errorMsg: Int? = null,
+      hasLoadError: Boolean = false,
       ownerName: String = "",
       permissions: TaskDetailsPermissions = volunteer,
   ) =
@@ -97,6 +99,7 @@ class TaskDetailsContentTest {
           errorMsg,
           ownerName,
           permissions = permissions,
+          hasLoadError = hasLoadError,
       )
 
   private fun show(
@@ -106,7 +109,7 @@ class TaskDetailsContentTest {
       onMarkDone: () -> Unit = {},
       onConfirmMarkDone: () -> Unit = onMarkDone,
       onDismissMarkDone: () -> Unit = {},
-      onRetry: () -> Unit = {},
+      onRefresh: () -> Unit = {},
       onDismissError: () -> Unit = {},
       onBack: () -> Unit = {},
       onEdit: (String) -> Unit = {},
@@ -122,7 +125,7 @@ class TaskDetailsContentTest {
         onMarkDone = onMarkDone,
         onConfirmMarkDone = onConfirmMarkDone,
         onDismissMarkDone = onDismissMarkDone,
-        onRetry = onRetry,
+        onRefresh = onRefresh,
         onDismissError = onDismissError,
         onEdit = onEdit,
         onDeleteTask = onDeleteTask,
@@ -334,7 +337,7 @@ class TaskDetailsContentTest {
   @Test
   fun loadingShowsASpinnerAndNoTask() {
     show(state(task = null, isLoading = true))
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertDoesNotExist()
   }
 
@@ -343,11 +346,11 @@ class TaskDetailsContentTest {
   fun loadErrorOffersRetry() {
     var retries = 0
     show(
-        state(task = null, errorMsg = R.string.task_details_load_failed),
-        onRetry = { retries++ },
+        state(task = null, hasLoadError = true),
+        onRefresh = { retries++ },
     )
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertEquals(1, retries)
   }
 
