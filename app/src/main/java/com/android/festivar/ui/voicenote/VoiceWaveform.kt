@@ -3,13 +3,18 @@ package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.festivar.model.audio.WAVEFORM_BAR_COUNT
+import com.android.festivar.ui.theme.AppTheme
 
 private val BAR_WIDTH = 3.dp
 private val BAR_GAP = 3.dp
@@ -51,5 +56,16 @@ internal fun fitBars(bars: List<Float>, count: Int): List<Float> {
     val from = index * bars.size / count
     val to = maxOf(from + 1, (index + 1) * bars.size / count)
     bars.subList(from, to).max()
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun VoiceWaveformPreview() {
+  AppTheme {
+    VoiceWaveform(
+        bars = List(WAVEFORM_BAR_COUNT) { (it * 7 % 10 + 1) / 10f },
+        modifier = Modifier.padding(20.dp).width(160.dp),
+    )
   }
 }
