@@ -3,6 +3,7 @@ package com.android.festivar.ui.task
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -141,6 +142,17 @@ class TaskFieldsLocationTest {
         .onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD)
         .performScrollTo()
         .assertIsNotEnabled()
+  }
+
+  /** Breaks if the field is disabled while the task is not being saved. */
+  @Test
+  fun whenNotSaving_theFieldIsEnabled() {
+    show(LocationSearchState.Idle)
+
+    composeTestRule
+        .onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD)
+        .performScrollTo()
+        .assertIsEnabled()
   }
 
   /** Breaks if the tags given for the menu do not reach it. */
