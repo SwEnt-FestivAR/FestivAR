@@ -190,7 +190,20 @@ class ChatViewModel(
                 waveform = audio.waveform,
             )
         val messageContent = MessageContent.Voice(voiceNote)
-        sendMessage(messageContent)
+        val messageId = chatRepository.getNewUid()
+        val message =
+            ChatMessage(
+                messageId = messageId,
+                authorId = currentUserId,
+                sentAt = now,
+                content = messageContent,
+            )
+        chatRepository.addMessage(chatId, message)
+        val currentChat = _uiState.value.chat
+        if (currentChat != null) {
+          val updatedChat = currentChat.addMessage(message)
+          _uiState.update { it.copy(chat = updatedChat) }
+        }
         dropHeldAudio()
         _pendingRecording.value = null
       } catch (e: CancellationException) {
