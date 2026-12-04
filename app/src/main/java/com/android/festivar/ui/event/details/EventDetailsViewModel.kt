@@ -85,8 +85,11 @@ data class EventDetailsPermissions(
  * @property isDeleted true once the event is deleted; the screen then leaves.
  * @property isKicked true once a load finds that the current user is no longer a member of the
  *   event (e.g. they were kicked); the screen then leaves.
- * @property errorMsg the string resource of the latest failure, or null. Without an [event], the
- *   loading failed; with one, a change or the deletion failed and the event shown is unchanged.
+ * @property errorMsg the string resource of the latest failed change or deletion, or null. The
+ *   event shown is unchanged.
+ * @property isLoading true while the event is being loaded or reloaded.
+ * @property hasLoadError true when the latest load failed. It stays until a load succeeds, and the
+ *   [event] already loaded is kept.
  */
 data class EventDetailsUIState(
     val event: Event? = null,
@@ -96,6 +99,8 @@ data class EventDetailsUIState(
     val isDeleting: Boolean = false,
     val isDeleted: Boolean = false,
     val isKicked: Boolean = false,
+    val isLoading: Boolean = false,
+    val hasLoadError: Boolean = false,
 ) {
   /**
    * Whether the event can be deleted now: only with the permission, and never while a deletion or
@@ -108,9 +113,9 @@ data class EventDetailsUIState(
 /**
  * Loads and exposes the event shown by the Event Details screen.
  *
- * Loading starts when the screen calls [fetchEvent], each time it comes back to the foreground. A
- * reload keeps the event shown until its result. A failed reload clears the currently displayed
- * event and exposes [EventDetailsUIState.errorMsg] so the screen can show an error. A reload that
+ * Loading starts when the screen calls [fetchEvent], each time it comes back to the foreground or
+ * the user reloads it. A reload keeps the event shown until its result. A failed reload keeps it
+ * too and sets [EventDetailsUIState.hasLoadError] so the screen can show an error. A reload that
  * finds the current user is no longer a member sets [EventDetailsUIState.isKicked] so the screen
  * leaves. A load still running when a newer load, a change of role, a kick or the deletion starts
  * is cancelled and never reaches the state. Its organizer can also delete the event with
@@ -138,19 +143,21 @@ class EventDetailsViewModel(
 
   /**
    * Loads [eventId] and updates the UI state with either the event and the permissions of the
-   * current user in it, or a loading error. The event already shown stays until the result; only
-   * the previous error is cleared at the start. If the current user is no longer a member of the
-   * event (e.g. they were kicked), the state only has [EventDetailsUIState.isKicked] set, with no
-   * event, permissions or error. A failure clears the event and its permissions and sets the
-   * loading error. It cancels the previous load so an older result never overwrites a newer one,
-   * and a cancelled load changes nothing, not even with an error. Does nothing while a change is
-   * being saved or the event is being deleted.
+   * current user in it, or a loading error. [EventDetailsUIState.isLoading] is set meanwhile. The
+   * event already shown stays until the result; only the error of a failed change or deletion is
+   * cleared at the start. If the current user is no longer a member of the event (e.g. they were
+   * kicked), the state only has [EventDetailsUIState.isKicked] set, with no event, permissions or
+   * error. A failure keeps the event and its permissions and sets
+   * [EventDetailsUIState.hasLoadError], cleared by the next successful load. It cancels the
+   * previous load so an older result never overwrites a newer one, and a cancelled load changes
+   * nothing, not even with an error. Does nothing while a change is being saved or the event is
+   * being deleted.
    */
   fun fetchEvent() {
     if (_uiState.value.isUpdating || _uiState.value.isDeleting) return
     fetchJob?.cancel()
     fetchJob = viewModelScope.launch {
-      _uiState.update { it.copy(errorMsg = null) }
+      _uiState.update { it.copy(isLoading = true, errorMsg = null) }
       try {
         val event = eventsRepository.getEvent(eventId)
         // A repository that ignores cancellation still returns: stop before the older event (or
@@ -159,20 +166,21 @@ class EventDetailsViewModel(
         if (currentUserId !in event.roles) {
           _uiState.update { EventDetailsUIState(isKicked = true) }
         } else {
-          _uiState.update { it.copy(event = event, permissions = permissionsIn(event)) }
+          _uiState.update {
+            it.copy(
+                event = event,
+                permissions = permissionsIn(event),
+                isLoading = false,
+                hasLoadError = false,
+            )
+          }
         }
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
-        // A cancelled load must not blank the event with its error either.
+        // A cancelled load must not report its error either.
         ensureActive()
-        _uiState.update {
-          it.copy(
-              event = null,
-              permissions = EventDetailsPermissions(),
-              errorMsg = R.string.event_details_fetch_error,
-          )
-        }
+        _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
       }
     }
   }
@@ -188,7 +196,7 @@ class EventDetailsViewModel(
    */
   fun deleteEvent() {
     val before = _uiState.getAndUpdate {
-      if (it.canDelete) it.copy(isDeleting = true, errorMsg = null) else it
+      if (it.canDelete) it.copy(isDeleting = true, isLoading = false, errorMsg = null) else it
     }
     if (!before.canDelete) return
     fetchJob?.cancel()
@@ -247,7 +255,7 @@ class EventDetailsViewModel(
     val canSave = state.event != null && !state.isUpdating && !state.isDeleting
     if (!canSave) return
     fetchJob?.cancel()
-    _uiState.update { it.copy(isUpdating = true, errorMsg = null) }
+    _uiState.update { it.copy(isUpdating = true, isLoading = false, errorMsg = null) }
 
     viewModelScope.launch {
       try {
