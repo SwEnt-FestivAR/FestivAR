@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map.geometry
 
 import kotlin.math.sqrt
@@ -14,6 +15,17 @@ class PolygonGeometryTest {
 
   /** A 10 by 10 m square with its south west corner on the origin, counterclockwise. */
   private val square = listOf(at(0.0, 0.0), at(10.0, 0.0), at(10.0, 10.0), at(0.0, 10.0))
+
+  /** A 10 by 10 m square with its north east quarter cut out, counterclockwise. */
+  private val lShape =
+      listOf(
+          at(0.0, 0.0),
+          at(10.0, 0.0),
+          at(10.0, 5.0),
+          at(5.0, 5.0),
+          at(5.0, 10.0),
+          at(0.0, 10.0),
+      )
 
   private fun assertPosition(expected: LocalPosition, actual: LocalPosition, delta: Double = 1e-9) {
     assertEquals(expected.x, actual.x, delta)
@@ -63,16 +75,6 @@ class PolygonGeometryTest {
    */
   @Test
   fun theCentroidIsTheCentreOfMassNotTheAverageOfTheCorners() {
-    val lShape =
-        listOf(
-            at(0.0, 0.0),
-            at(10.0, 0.0),
-            at(10.0, 5.0),
-            at(5.0, 5.0),
-            at(5.0, 10.0),
-            at(0.0, 10.0),
-        )
-
     assertPosition(at(25.0 / 6, 25.0 / 6), polygonCentroid(lShape))
   }
 
@@ -136,16 +138,6 @@ class PolygonGeometryTest {
    */
   @Test
   fun aPointLevelWithACornerIsCountedOnce() {
-    val lShape =
-        listOf(
-            at(0.0, 0.0),
-            at(10.0, 0.0),
-            at(10.0, 5.0),
-            at(5.0, 5.0),
-            at(5.0, 10.0),
-            at(0.0, 10.0),
-        )
-
     assertTrue(polygonContains(lShape, at(2.0, 5.0)))
     assertFalse(polygonContains(lShape, at(7.0, 7.0)))
     assertFalse(polygonContains(lShape, at(-2.0, 5.0)))
@@ -178,8 +170,10 @@ class PolygonGeometryTest {
   }
 
   /**
-   * Breaks if "on an edge" becomes looser or stricter than a micrometre: a millimetre outside the
-   * square is outside, a nanometre outside is rounding and counts as on the edge.
+   * Breaks if the tolerance of "on an edge" grows to a millimetre or more, or shrinks to a
+   * nanometre or less: a millimetre outside the square is outside, a nanometre outside is rounding
+   * and counts as on the edge. A tolerance anywhere between the two passes, the micrometre in use
+   * included, so this test does not pin the micrometre itself.
    */
   @Test
   fun onAnEdgeMeansWithinAMicrometreOfIt() {
@@ -203,16 +197,6 @@ class PolygonGeometryTest {
   /** Breaks if a plain outline is refused, a triangle and a concave shape included. */
   @Test
   fun plainOutlinesAreSimple() {
-    val lShape =
-        listOf(
-            at(0.0, 0.0),
-            at(10.0, 0.0),
-            at(10.0, 5.0),
-            at(5.0, 5.0),
-            at(5.0, 10.0),
-            at(0.0, 10.0),
-        )
-
     assertTrue(isSimplePolygon(square))
     assertTrue(isSimplePolygon(square.reversed()))
     assertTrue(isSimplePolygon(listOf(at(0.0, 0.0), at(4.0, 0.0), at(0.0, 3.0))))
