@@ -87,7 +87,9 @@ data class TaskDetailsPermissions(
  * @property isLoading true while the task is being loaded.
  * @property isUpdating true while an action is being saved, so a second tap does nothing. Actions
  *   are also disabled while [isLoading], so a reload cannot overwrite a saved change.
- * @property errorMsg the string resource of the last failure, or null.
+ * @property errorMsg the string resource of the last failed save or deletion, or null.
+ * @property hasLoadError true when the latest load failed. It stays until a load succeeds, and the
+ *   [task] already loaded is kept.
  * @property ownerName the name of the owner of [task], who is credited with its voice note. Blank
  *   when the current user is the owner, when the task has no voice note, or if it is unknown.
  * @property showMarkDoneConfirmation true while asking for confirmation before marking the task
@@ -103,6 +105,7 @@ data class TaskDetailsUiState(
     val ownerName: String = "",
     val showMarkDoneConfirmation: Boolean = false,
     val permissions: TaskDetailsPermissions = TaskDetailsPermissions(),
+    val hasLoadError: Boolean = false,
 ) {
   /** The badge of [task], computed from it so the two cannot differ; null while [task] is null. */
   val status: TaskStatus?
@@ -153,7 +156,7 @@ data class TaskDetailsUiState(
  * who may edit the task can record, send and delete it.
  *
  * Nothing loads until [load] is called: the screen calls it on every resume, the first one
- * included, so a load at construction would read the task twice on open.
+ * included, and when the user reloads, so a load at construction would read the task twice on open.
  *
  * @param taskId the task to show.
  * @param currentUser the signed-in user. The caller must pass it: this class does not check that
@@ -188,10 +191,11 @@ class TaskDetailsViewModel(
   private var loadJob: Job? = null
 
   /**
-   * Loads the task and its event, and the permissions of the current user in it; on failure the
-   * error is set and the version already shown, if any, stays shown with its permissions. A user
-   * who may not see the task is not given it. A successful load clears a load error but keeps a
-   * save error. Does nothing while an action is saving or another load is running.
+   * Loads the task and its event, and the permissions of the current user in it; on failure
+   * [TaskDetailsUiState.hasLoadError] is set and the version already shown, if any, stays shown
+   * with its permissions. A user who may not see the task is not given it. A successful load clears
+   * a load error but keeps a save error. Does nothing while an action is saving or another load is
+   * running.
    */
   fun load() {
     if (_uiState.value.isUpdating || loadJob?.isActive == true) return
@@ -202,7 +206,7 @@ class TaskDetailsViewModel(
         val event = eventsRepository.getEvent(task.eventId)
         val permissions = permissionsIn(event, task)
         val ownerName = if (permissions.seeTaskPermission) ownerNameOf(task) else ""
-        // Only a load error is cleared: a save error stays until the user dismisses it, even
+        // Only the load error is cleared: a save error stays until the user dismisses it, even
         // when the task reloads on resume.
         _uiState.update {
           it.copy(
@@ -210,14 +214,14 @@ class TaskDetailsViewModel(
               permissions = permissions,
               ownerName = ownerName,
               isLoading = false,
-              errorMsg = it.errorMsg.takeUnless { e -> e == R.string.task_details_load_failed },
+              hasLoadError = false,
           )
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading task $taskId", e)
-        _uiState.update { it.copy(isLoading = false, errorMsg = R.string.task_details_load_failed) }
+        _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
       }
     }
   }
@@ -346,7 +350,7 @@ class TaskDetailsViewModel(
     }
   }
 
-  /** Clears the error message. */
+  /** Clears the save error message. */
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
   // editTask overwrites the whole task, so two users acting at once can lose a change:
