@@ -142,7 +142,7 @@ interface AudioRepository {
    *
    * @throws IOException if the storage cannot be reached or refuses the file.
    */
-  suspend fun upload(audio: Audio, taskId: String): String
+  suspend fun upload(audio: Audio, taskId: String, subFolder: String = "voice-note"): String
 
   /**
    * Deletes the audio file at [audioUrl].

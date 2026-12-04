@@ -180,7 +180,7 @@ class ChatViewModel(
     viewModelScope.launch {
       var url: String? = null
       try {
-        url = storage.upload(audio, chatId)
+        url = storage.upload(audio, chatId, subFolder = "chat")
         val voiceNote =
             VoiceNote(
                 id = newId,

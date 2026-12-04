@@ -877,7 +877,7 @@ class ChatViewModelTest {
         }
 
     val storage = mockk<AudioRepository>()
-    coEvery { storage.upload(any(), any()) } returns "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
 
     val player = mockk<VoicePlayer>(relaxed = true)
     every { player.state } returns MutableStateFlow(PlayerState.Idle)
@@ -1066,7 +1066,7 @@ class ChatViewModelTest {
         }
 
     val storage = mockk<AudioRepository>()
-    coEvery { storage.upload(any(), any()) } throws IOException("Upload failed")
+    coEvery { storage.upload(any(), any(), any()) } throws IOException("Upload failed")
 
     val player = mockk<VoicePlayer>(relaxed = true)
     every { player.state } returns MutableStateFlow(PlayerState.Idle)
@@ -1101,7 +1101,7 @@ class ChatViewModelTest {
 
     val storage = mockk<AudioRepository>()
     val uploadedUrl = "https://example.com/audio.m4a"
-    coEvery { storage.upload(any(), any()) } returns uploadedUrl
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
     coEvery { storage.delete(uploadedUrl) } returns Unit
     localChatRepo.addMessageFailure = IOException("Write failed")
 
