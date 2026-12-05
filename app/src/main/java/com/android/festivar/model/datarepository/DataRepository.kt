@@ -538,6 +538,35 @@ interface DataRepository {
   }
 
   /**
+   * Stores the new version of each [Task] that changed, then the new version of a [User], and
+   * remembers how to undo each write, in the same way as the other writes of an operation.
+   *
+   * @param tasks The current versions of the tasks, read before any write.
+   * @param newTasks The new versions of the tasks, in the same order as [tasks]. A task equal to its
+   *   current version is not written.
+   * @param user The current version of the user, read before any write.
+   * @param newUser The new version of the user.
+   * @param undoProcess The undos of the operation, to which the undo of each write is added.
+   */
+  private suspend fun editTasksAndUser(
+      tasks: List<Task>,
+      newTasks: List<Task>,
+      user: User,
+      newUser: User,
+      undoProcess: ArrayDeque<suspend () -> Unit>,
+  ) {
+    for ((old, new) in tasks.zip(newTasks)) {
+      if (old != new) {
+        tasksRepository.editTask(new.taskId, new)
+        undoProcess.addFirst { tasksRepository.editTask(old.taskId, old) }
+      }
+    }
+
+    usersRepository.editUser(user.uid, newUser)
+    undoProcess.addFirst { usersRepository.editUser(user.uid, user) }
+  }
+
+  /**
    * Stores the new version of each [User] and remembers how to undo each write, in the same way as
    * the other writes of an operation.
    *
