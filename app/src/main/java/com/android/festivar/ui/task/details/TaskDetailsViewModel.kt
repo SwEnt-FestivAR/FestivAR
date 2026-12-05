@@ -372,7 +372,7 @@ class TaskDetailsViewModel(
           val currentTask = repository.getTask(taskId)
           val event = eventsRepository.getEvent(currentTask.eventId)
           val permissions = permissionsIn(event, currentTask)
-          if (stillAllowed != null && !stillAllowed(permissions)) {
+          if (stillAllowed?.invoke(permissions) == false) {
             Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
             finishSaving(null, permissions = permissions)
             return@launch
@@ -409,14 +409,11 @@ class TaskDetailsViewModel(
             } catch (_: Exception) {
               null to TaskDetailsPermissions(seeTaskPermission = false)
             }
-        _uiState.update {
-          it.copy(
-              task = latest.first?.takeIf { _ -> latest.second.seeTaskPermission },
-              permissions = latest.second,
-              isUpdating = false,
-              errorMsg = R.string.task_details_save_failed,
-          )
-        }
+        finishSaving(
+            updated = latest.first?.takeIf { latest.second.seeTaskPermission },
+            failed = true,
+            permissions = latest.second,
+        )
       }
     }
   }
@@ -465,12 +462,14 @@ class TaskDetailsViewModel(
       updated: Task?,
       failed: Boolean = false,
       permissions: TaskDetailsPermissions? = null,
-  ) = _uiState.update {
-    it.copy(
-        task = updated ?: it.task,
-        permissions = permissions ?: it.permissions,
+  ) = _uiState.update { state ->
+    val newPermissions = permissions ?: state.permissions
+    val newTask = (updated ?: state.task)?.takeIf { newPermissions.seeTaskPermission }
+    state.copy(
+        task = newTask,
+        permissions = newPermissions,
         isUpdating = false,
-        errorMsg = if (failed) R.string.task_details_save_failed else it.errorMsg,
+        errorMsg = if (failed) R.string.task_details_save_failed else state.errorMsg,
     )
   }
 

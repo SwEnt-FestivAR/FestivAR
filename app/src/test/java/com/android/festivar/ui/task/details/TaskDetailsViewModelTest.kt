@@ -1100,4 +1100,44 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
     assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
   }
+
+  /** Breaks if markDone() on a task changed in Firestore leaves the task shown when the user can no longer see it. */
+  @Test
+  fun markDone_onATaskChangedSinceLoad_whenUserLostSeeTaskPermission_savesNothingAndLeavesScreen() {
+    val initialTask = task(assignees = listOf(me))
+    val vm = viewModel(initialTask)
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    val changedTask = initialTask.copy(title = "Changed title")
+    runBlocking {
+      repository.local.editTask("t1", changedTask)
+      val event = events.getEvent("e1")
+      events.editEvent(
+          "e1",
+          event.copy(members = listOf(eventOwner), roles = mapOf(eventOwner.uid to Role.OWNER)),
+      )
+    }
+
+    vm.markDone()
+
+    assertFalse(stored().completed)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a failed markDone() when the task can no longer be re-read fails to leave the screen or show an error. */
+  @Test
+  fun failedMarkDone_whenFetchInCatchFails_showsErrorAndLeavesScreen() {
+    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
+    coEvery { mockDataRepository.tasksRepository.editTask(any(), any()) } throws IOException("offline")
+    controlledEvents.getFailure = IOException("offline")
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
 }
