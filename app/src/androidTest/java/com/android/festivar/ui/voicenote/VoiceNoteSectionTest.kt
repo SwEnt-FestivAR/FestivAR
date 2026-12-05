@@ -72,6 +72,7 @@ class VoiceNoteSectionTest {
       VoiceNoteCallbacks.NoOp.let {
         VoiceNoteCallbacks(
             onTogglePlay = onTogglePlay,
+            onSeek = it.onSeek,
             onDelete = onDelete,
             onConfirmDelete = onConfirmDelete,
             onDismissDelete = onDismissDelete,

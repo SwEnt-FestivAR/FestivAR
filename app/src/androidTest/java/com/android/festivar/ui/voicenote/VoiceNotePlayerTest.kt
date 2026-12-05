@@ -21,7 +21,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,8 +32,10 @@ import com.android.festivar.R
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.confirmVerified
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import java.time.Duration
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +50,7 @@ class VoiceNotePlayerTest {
   // without any call
   private val onTogglePlay = mockk<() -> Unit>(relaxed = true)
   private val onDelete = mockk<() -> Unit>(relaxed = true)
+  private val onSeek = mockk<(Duration) -> Unit>(relaxed = true)
 
   private fun text(id: Int) =
       ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
@@ -54,6 +60,7 @@ class VoiceNotePlayerTest {
       cardTag: String,
       isPlaying: Boolean = false,
       position: Duration? = null,
+      enabled: Boolean = true,
       trailing: (@Composable () -> Unit)? = null,
   ) {
     Box(Modifier.width(372.dp).testTag(cardTag)) {
@@ -62,7 +69,9 @@ class VoiceNotePlayerTest {
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
           modifier = Modifier.fillMaxWidth(),
+          enabled = enabled,
           position = position,
+          onSeek = onSeek,
           trailing = trailing,
       )
     }
@@ -71,16 +80,31 @@ class VoiceNotePlayerTest {
   private fun show(
       isPlaying: Boolean = false,
       position: Duration? = null,
+      enabled: Boolean = true,
       trailing: (@Composable () -> Unit)? = null,
-  ) = composeTestRule.setContent {
-    AppTheme { PlayerCard(CARD, isPlaying = isPlaying, position = position, trailing = trailing) }
+  ) =
+      composeTestRule.setContent {
+        AppTheme {
+          PlayerCard(
+              CARD,
+              isPlaying = isPlaying,
+              position = position,
+              enabled = enabled,
+              trailing = trailing,
+          )
+        }
+      }
+
+  /** The time the card asked to move to: the argument of its only call to onSeek. */
+  private fun seekedTo(): Duration {
+    val position = slot<Duration>()
+    verify(exactly = 1) { onSeek(capture(position)) }
+    return position.captured
   }
 
   /** The waveform, the only node of the card that gives a progress. */
   private fun waveform() =
-      composeTestRule.onNode(
-          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-      )
+      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
 
   private fun hasProgress(progress: Float) =
       SemanticsMatcher.expectValue(
@@ -231,6 +255,59 @@ class VoiceNotePlayerTest {
 
     tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
     waveform().assert(hasProgress(1f))
+  }
+
+  /** Breaks if a tap at the start, middle or end of the waveform does not move the note there. */
+  @Test
+  fun tapsAtTheStartMiddleAndEndMoveTheNoteThere() {
+    show()
+    val positions = mutableListOf<Duration>()
+
+    waveform().performTouchInput { click(centerLeft) }
+    waveform().performTouchInput { click(center) }
+    waveform().performTouchInput { click(centerRight) }
+
+    verify(exactly = 3) { onSeek(capture(positions)) }
+    assertEquals(Duration.ZERO, positions[0])
+    assertEquals(Duration.ofSeconds(7), positions[1])
+    // The last pixel is a little before the very end of the note.
+    assertTrue(positions[2] >= Duration.ofMillis(13_900))
+  }
+
+  /**
+   * Breaks if dragging does not show the new position at once, moves the note before the finger is
+   * lifted, or keeps showing the dragged position once it is lifted.
+   */
+  @Test
+  fun dragShowsThePositionAtOnceThenMovesTheNoteAndShowsItsPositionOnRelease() {
+    show(isPlaying = true, position = Duration.ZERO)
+
+    waveform().performTouchInput {
+      down(centerLeft)
+      moveTo(center)
+    }
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+    verify(exactly = 0) { onSeek(any()) }
+    waveform().performTouchInput { up() }
+
+    assertEquals(Duration.ofSeconds(7), seekedTo())
+    // The card does not move the note itself: it shows the position it is given again.
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:00")
+  }
+
+  /** Breaks if a card that has nothing to play can be moved in. */
+  @Test
+  fun disabledCardCannotBeMovedIn() {
+    show(enabled = false)
+
+    waveform().performTouchInput {
+      click(center)
+      swipeRight()
+    }
+
+    verify(exactly = 0) { onSeek(any()) }
+    waveform().assert(hasProgress(0f))
   }
 
   private companion object {

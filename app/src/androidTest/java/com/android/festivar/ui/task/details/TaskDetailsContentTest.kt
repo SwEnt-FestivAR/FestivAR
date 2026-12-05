@@ -300,6 +300,7 @@ class TaskDetailsContentTest {
   ) =
       VoiceNoteCallbacks(
           onTogglePlay = onTogglePlay,
+          onSeek = VoiceNoteCallbacks.NoOp.onSeek,
           onDelete = onDelete,
           onConfirmDelete = VoiceNoteCallbacks.NoOp.onConfirmDelete,
           onDismissDelete = VoiceNoteCallbacks.NoOp.onDismissDelete,
