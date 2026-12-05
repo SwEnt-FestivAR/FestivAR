@@ -1003,7 +1003,6 @@ class EditEventViewModelTest {
     return tempDir
   }
 
-  /** Breaks if fetchEvent with a blank eventId does not handle error correctly. */
   /** Breaks if fetching a blank event id does not show the fetch error, or keeps loading. */
   @Test
   fun fetchEventBlankIdSetsError() = runTest {
@@ -1254,6 +1253,54 @@ class EditEventViewModelTest {
     val withoutImage = EditEventUIState().load(initialEvent.copy(imageUrl = ""))
     assertNull(withoutImage.imageUrl)
     assertEquals("", withoutImage.toEvent().imageUrl)
+  }
+
+  /** Breaks if saveChanges fails to delete superseded original image from storage on save. */
+  @Test
+  fun saveChangesDeletesSupersededOriginalImageOnSave() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/replacement.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/original.jpg"), imageStorage.deletedUrls)
+  }
+
+  /** Breaks if confirmDiscard fails to delete uploaded replacement images from storage. */
+  @Test
+  fun confirmDiscardDeletesUploadedReplacementImages() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
+    viewModel.requestDiscard()
+    viewModel.confirmDiscard()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
+    assertEquals("https://example.com/original.jpg", viewModel.uiState.value.imageUrl)
   }
 
   /**
