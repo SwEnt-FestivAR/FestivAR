@@ -481,7 +481,8 @@ class EditEventScreenRobolectricTest {
     composeTestRule
         .onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON)
         .performClick()
-    Assert.assertTrue(confirmCalled || dismissCalled)
+    Assert.assertTrue(confirmCalled)
+    Assert.assertTrue(dismissCalled)
   }
 
   /** Breaks if EditEventActions default handlers execute without error. */
