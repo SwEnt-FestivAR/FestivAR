@@ -1044,6 +1044,26 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
+  /** Breaks if save cancellation during verification resets saving state and is rethrown. */
+  @Test
+  fun saveCancellationDuringVerificationRethrows() = runTest {
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            throw CancellationException("save cancelled")
+          }
+        }
+    viewModel = createViewModel(repository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
   /** Breaks if save failure verification exception does not result in save failed error state. */
   @Test
   fun saveFailureVerificationExceptionShowsError() = runTest {
@@ -1068,6 +1088,67 @@ class EditEventViewModelTest {
     advanceUntilIdle()
 
     assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if verification rejects an event whose saved form values match the submitted draft. */
+  @Test
+  fun saveFailureVerificationRecognizesMatchingStoredEvent() = runTest {
+    var getCount = 0
+    val repository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+
+          override suspend fun getEvent(eventId: String): Event {
+            getCount++
+            val event = eventsRepository.getEvent(eventId)
+            return if (getCount >= 3) event.copy(title = "Updated festival") else event
+          }
+        }
+    viewModel = createViewModel(repository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(initialEvent.eventId, viewModel.uiState.value.savedEventId)
+  }
+
+  /** Breaks if edit-image state changes do not update draft changes or confirmation dialog. */
+  @Test
+  fun editImageStateAndConfirmationHelpersWork() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/edit.png")
+    assertTrue(viewModel.uiState.value.hasImage)
+    assertTrue(viewModel.uiState.value.hasChanges)
+
+    viewModel.requestDeleteImage()
+    assertTrue(viewModel.uiState.value.showDeleteImageConfirmation)
+    viewModel.cancelDeleteImage()
+    assertFalse(viewModel.uiState.value.showDeleteImageConfirmation)
+
+    viewModel.setImageUrlForTesting(null)
+    assertFalse(viewModel.uiState.value.hasImage)
+  }
+
+  /**
+   * Breaks if edit image URL loading and event conversion lose image or leave stale image state.
+   */
+  @Test
+  fun editImageLoadAndConversionPreserveImageUrl() {
+    val withImage =
+        EditEventUIState().load(initialEvent.copy(imageUrl = "https://example.com/festival.png"))
+    assertEquals("https://example.com/festival.png", withImage.imageUrl)
+    assertEquals("https://example.com/festival.png", withImage.toEvent().imageUrl)
+
+    val withoutImage = EditEventUIState().load(initialEvent.copy(imageUrl = ""))
+    assertNull(withoutImage.imageUrl)
+    assertEquals("", withoutImage.toEvent().imageUrl)
   }
 
   /**
