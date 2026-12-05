@@ -2,6 +2,10 @@
 package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -17,8 +21,15 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +53,8 @@ import java.time.Duration
  *   yet, which has nothing to play.
  * @param waveform The bars of the note, between 0 and 1. The waveform is flat without any.
  * @param position How far the note was played, or `null` if it is neither playing nor paused.
+ * @param onSeek Moves the note to a position, when the user lifts the finger from the waveform.
+ *   While the finger holds it, the thumb and the time follow the finger.
  * @param trailing An action at the end of the card, `null` if there is none. The card is narrower
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
@@ -54,9 +67,29 @@ internal fun VoiceNotePlayer(
     enabled: Boolean = true,
     waveform: List<Float> = emptyList(),
     position: Duration? = null,
+    onSeek: (Duration) -> Unit = {},
     trailing: (@Composable () -> Unit)? = null,
 ) {
-  val progress = if (position == null) 0f else position.toMillis().toFloat() / duration.toMillis()
+  // Where the finger holds the waveform, between 0 and 1, or `null` when it does not.
+  var heldAt by remember { mutableStateOf<Float?>(null) }
+  // The gesture lives as long as the card, so it reads the latest values.
+  val currentDuration by rememberUpdatedState(duration)
+  val currentOnSeek by rememberUpdatedState(onSeek)
+  val playedProgress =
+      if (position == null) 0f else position.toMillis().toFloat() / duration.toMillis()
+  // A card with nothing to play cannot be moved in.
+  val seek =
+      if (enabled) {
+        Modifier.seekGesture(
+            onMove = { heldAt = it },
+            onRelease = { fraction ->
+              heldAt = null
+              if (fraction != null) currentOnSeek(currentDuration.at(fraction))
+            },
+        )
+      } else {
+        Modifier
+      }
   Row(
       modifier
           .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
@@ -70,9 +103,15 @@ internal fun VoiceNotePlayer(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     PlayButton(isPlaying, enabled, onTogglePlay)
-    VoiceWaveform(waveform, Modifier.weight(1f), progress)
+    VoiceWaveform(
+        waveform,
+        Modifier.weight(1f).then(seek),
+        progress = heldAt ?: playedProgress,
+        showThumb = enabled,
+        isPressed = heldAt != null,
+    )
     Text(
-        formatVoiceDuration(position ?: duration),
+        formatVoiceDuration(heldAt?.let { duration.at(it) } ?: position ?: duration),
         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag(VoiceNoteTestTags.VOICE_NOTE_DURATION),
@@ -80,6 +119,41 @@ internal fun VoiceNotePlayer(
     trailing?.invoke()
   }
 }
+
+/** The time at [fraction] of the note, between 0 (the start) and 1 (the end). */
+private fun Duration.at(fraction: Float): Duration =
+    Duration.ofMillis((toMillis() * fraction).toLong())
+
+/**
+ * Follows the finger on the waveform. [onMove] gets where it is, between 0 and 1, as soon as it
+ * touches and while it slides. [onRelease] gets where it was lifted, or `null` if the page took the
+ * gesture to scroll.
+ */
+private fun Modifier.seekGesture(onMove: (Float) -> Unit, onRelease: (Float?) -> Unit) =
+    pointerInput(Unit) {
+      fun fractionAt(x: Float) = if (size.width == 0) 0f else (x / size.width).coerceIn(0f, 1f)
+      awaitEachGesture {
+        val down = awaitFirstDown()
+        var fraction = fractionAt(down.position.x)
+        onMove(fraction)
+        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+        if (drag == null) {
+          // The finger was lifted without sliding (a tap), or the page scrolls.
+          val lifted = currentEvent.changes.any { it.id == down.id && it.changedToUp() }
+          onRelease(if (lifted) fraction else null)
+          return@awaitEachGesture
+        }
+        fraction = fractionAt(drag.position.x)
+        onMove(fraction)
+        val lifted =
+            horizontalDrag(drag.id) { change ->
+              fraction = fractionAt(change.position.x)
+              onMove(fraction)
+              change.consume()
+            }
+        onRelease(if (lifted) fraction else null)
+      }
+    }
 
 /** The trash of the owner, 40dp like the play button, to put at the end of the player. */
 @Composable
