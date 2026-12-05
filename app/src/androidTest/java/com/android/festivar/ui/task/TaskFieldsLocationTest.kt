@@ -58,11 +58,14 @@ class TaskFieldsLocationTest {
       AppTheme {
         TaskFields(
             state = state,
-            actions = TaskFormActions(onLocationChange = { typed += it }),
+            actions =
+                TaskFormActions(
+                    onLocationChange = { typed += it },
+                    onLocationSelect = { selected += it },
+                    onLocationFocusLost = { focusLost++ },
+                ),
             locationSuggestions = locationSuggestions,
-            onLocationSelect = { selected += it },
             locationSuggestionTags = tags,
-            onLocationFocusLost = { focusLost++ },
             enabled = enabled,
         )
       }
