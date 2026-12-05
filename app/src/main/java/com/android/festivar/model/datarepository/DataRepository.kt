@@ -8,6 +8,9 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
+import com.android.festivar.model.event.role.Permission.CAN_SEE_TASK
+import com.android.festivar.model.event.role.Permission.CAN_TAKE_TASK
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
@@ -426,6 +429,69 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     require(event.canKick(actorId, userId)) { "This member cannot kick this user." }
     quitEvent(eventId, userId)
+  }
+
+  /**
+   * Gives [newRole] to the member [userId] of an [Event].
+   *
+   * If [newRole] lacks [CAN_SEE_TASK] or [CAN_TAKE_TASK], the member is also removed from the
+   * assignees of every [Task] of the event, in [tasksRepository] and in [Event.tasks], and the
+   * tasks they were assigned to are removed from their [User.tasksAssigned]. The tasks they own
+   * without being assigned stay listed, and [Task.ownerId] is never changed. Otherwise only
+   * [Event.roles] is written.
+   *
+   * The [Event.tasks] of the stored event are replaced by the tasks stored in [tasksRepository].
+   *
+   * @param eventId The identifier of the [Event].
+   * @param actorId The [User.uid] of the member who changes the role.
+   * @param userId The [User.uid] of the member whose role is changed.
+   * @param newRole The [Role] that [userId] gets.
+   * @throws NoSuchElementException If the event or the user does not exist.
+   * @throws IllegalArgumentException If [actorId] or [userId] is not a member of the event, or if
+   *   [actorId] is not allowed to give [newRole] to [userId]. Nothing is written then.
+   * @throws DataInconsistencyException If a write failed and could not be fully undone.
+   */
+  suspend fun changeRole(eventId: String, actorId: String, userId: String, newRole: Role) {
+
+    // Get the event and check the permission before any write.
+    val event = eventsRepository.getEvent(eventId)
+    val eventWithRole = event.setRole(actorId, userId, newRole)
+
+    val losesTasks =
+        !newRole.hasPermission(CAN_SEE_TASK) || !newRole.hasPermission(CAN_TAKE_TASK)
+    if (!losesTasks) {
+      eventsRepository.editEvent(eventId, eventWithRole)
+      return
+    }
+
+    // Get the necessary objects.
+    val user = usersRepository.getUser(userId)
+    val tasks = tasksRepository.getAllTasks(eventId)
+
+    // Compute the new versions that have to be stored.
+    val newTasks = tasks.map { task ->
+      if (task.assignees.any { it.uid == userId }) task.removeAssignee(userId) else task
+    }
+    val newEvent = eventWithRole.copy(tasks = newTasks)
+    var newUser = user
+    for ((old, new) in tasks.zip(newTasks)) {
+      if (old != new && newUser.tasksAssigned.contains(old.taskId)) {
+        newUser = newUser.removeAssignedTask(old.taskId)
+      }
+    }
+
+    // Store the changes.
+    val undoProcess = ArrayDeque<suspend () -> Unit>()
+    try {
+
+      eventsRepository.editEvent(eventId, newEvent)
+      undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
+
+      editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
+    } catch (e: Exception) {
+      rollback(undoProcess, e)
+      throw e
+    }
   }
 
   /**
