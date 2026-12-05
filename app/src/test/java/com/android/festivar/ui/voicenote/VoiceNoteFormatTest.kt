@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VoiceNoteFormatTest {
+  /** Breaks if the seconds of a duration are not shown with two digits. */
   @Test
   fun formatsSecondsWithTwoDigits() {
     assertEquals("0:14", formatVoiceDuration(Duration.ofSeconds(14)))
@@ -22,12 +23,14 @@ class VoiceNoteFormatTest {
     assertEquals("0:00", formatVoiceDuration(Duration.ZERO))
   }
 
+  /** Breaks if the minutes of a duration under an hour are not shown before the seconds. */
   @Test
   fun formatsMinutes() {
     assertEquals("1:05", formatVoiceDuration(Duration.ofSeconds(65)))
     assertEquals("12:00", formatVoiceDuration(Duration.ofMinutes(12)))
   }
 
+  /** Breaks if a duration under an hour shows hours, or one of an hour or more does not. */
   @Test
   fun addsHoursFromOneHourOn() {
     assertEquals("59:59", formatVoiceDuration(Duration.ofSeconds(3599)))
@@ -36,11 +39,13 @@ class VoiceNoteFormatTest {
     assertEquals("12:05:09", formatVoiceDuration(Duration.ofSeconds(12 * 3600 + 5 * 60 + 9)))
   }
 
+  /** Breaks if the seconds of a duration are rounded up instead of down. */
   @Test
   fun roundsSecondsDown() {
     assertEquals("0:01", formatVoiceDuration(Duration.ofMillis(1999)))
   }
 
+  /** Breaks if a negative duration is not shown as zero. */
   @Test
   fun negativeCountsAsZero() {
     assertEquals("0:00", formatVoiceDuration(Duration.ofSeconds(-5)))

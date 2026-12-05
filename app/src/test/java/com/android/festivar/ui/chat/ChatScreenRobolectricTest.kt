@@ -165,8 +165,7 @@ class ChatScreenRobolectricTest {
   }
 
   /**
-   * Breaks if state with null chat and not loading fails to render without loading indicator or
-   * messages.
+   * Breaks if a chat that is not loading and has no data still shows the loader or a message list.
    */
   @Test
   fun displaysNeitherLoadingNorChatWhenChatNullAndNotLoading() {
@@ -183,7 +182,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertDoesNotExist()
   }
 
-  /** Breaks if state with existing chat and loading true fails to render chat messages. */
+  /** Breaks if reloading a chat that is already shown hides its messages behind the loader. */
   @Test
   fun rendersChatWhenLoadingWithExistingChat() {
     composeTestRule.setContent {
@@ -220,7 +219,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.EMPTY_CHAT).assertIsDisplayed()
   }
 
-  /** Breaks if messages, date header, author labels, or message text are not rendered correctly. */
+  /**
+   * Breaks if the chat does not show the date header of its day, the author and time line of a
+   * message from another user, or the text of each message.
+   */
   @Test
   fun rendersMessagesAndDateHeadersCorrectly() {
     composeTestRule.setContent {
@@ -311,7 +313,7 @@ class ChatScreenRobolectricTest {
     assertNull(sentMessage)
   }
 
-  /** Breaks if an error message and retry button are not shown when state has an error. */
+  /** Breaks if a load error shows no error, or its Retry does not call onRetry. */
   @Test
   fun displaysErrorAndTriggersRetry() {
     var retryClicked = false
@@ -335,7 +337,7 @@ class ChatScreenRobolectricTest {
     assertTrue(retryClicked)
   }
 
-  /** Breaks if a send failure displays an error and tapping retry retries the failed send. */
+  /** Breaks if a failed send shows no error, or Retry does not send the failed message again. */
   @Test
   fun displaysSendErrorAndRetriesFailedSend() {
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
@@ -370,7 +372,10 @@ class ChatScreenRobolectricTest {
     )
   }
 
-  /** Breaks if connecting ChatScreen to ViewModel fails to render and load data. */
+  /**
+   * Breaks if ChatScreen does not show the chat its ViewModel loaded, with its name and messages,
+   * or Back does not call onBack.
+   */
   @Test
   fun chatScreenConnectsToViewModelCorrectly() {
     val customChat = sampleChat.copy(name = "Equipe Securite")
@@ -396,7 +401,10 @@ class ChatScreenRobolectricTest {
     assertTrue(backClicked)
   }
 
-  /** Breaks if ChatScreen default onBack or onSendMessage lambda fails to wire to ViewModel. */
+  /**
+   * Breaks if the default onBack of ChatScreen crashes, or sending from the screen does not store
+   * the message through the ViewModel.
+   */
   @Test
   fun chatScreenWithDefaultOnBackAndSendMessage() {
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
@@ -427,7 +435,7 @@ class ChatScreenRobolectricTest {
     )
   }
 
-  /** Breaks if ChatScreen displays the default title when chat is null. */
+  /** Breaks if a chat that cannot be loaded does not show the default title. */
   @Test
   fun chatScreenWithNullChatDisplaysDefaultTitle() {
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
@@ -451,7 +459,9 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("General").assertIsDisplayed()
   }
 
-  /** Breaks if a message from an author missing from the authors map fails to display authorId. */
+  /**
+   * Breaks if a message whose author is not loaded is hidden, or is not credited to its author id.
+   */
   @Test
   fun rendersMessageWithUnknownAuthorIdFallback() {
     val unknownAuthorMessage =
@@ -505,7 +515,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
-  /** Breaks if ChatContent default callback parameter lambdas throw when executed. */
+  /**
+   * Breaks if a default callback of ChatContent crashes when its button is tapped or the user
+   * types.
+   */
   @Test
   fun chatContentDefaultCallbacksExecuteWithoutErrors() {
     composeTestRule.setContent {
@@ -621,7 +634,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
-  /** Breaks if selected image can be attached, removed, or sent with a caption. */
+  /**
+   * Breaks if a chosen image does not enable Send, is not sent with its caption, or removing it
+   * does not disable Send again.
+   */
   @Test
   fun selectedImagePreviewCanBeRemovedOrSent() {
     val registry = TestActivityResultRegistry()
@@ -666,7 +682,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
-  /** Breaks if the preview composable fails to render without throwing exceptions. */
+  /** Breaks if the preview of the chat screen no longer renders its sample message. */
   @Test
   fun chatScreenPreviewRendersSuccessfully() {
     composeTestRule.setContent { ChatScreenPreview() }
@@ -674,7 +690,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
   }
 
-  /** Breaks if ChatScreen does not wire sendImageMessage to ViewModel correctly. */
+  /**
+   * Breaks if picking an image and tapping Send does not upload it to the chat folder and add one
+   * message with that image URL and an empty text, or shows an error.
+   */
   @Test
   fun chatScreenWiresSendImageMessageToViewModel() {
     val registry = TestActivityResultRegistry()

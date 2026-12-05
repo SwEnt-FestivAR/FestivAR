@@ -139,8 +139,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if loadChat failure sets an error and stops loading state without clearing error on
-   * retry.
+   * Breaks if a failed load does not show the load error and stop loading, or loading again does
+   * not show the chat and clear the error.
    */
   @Test
   fun loadChatFailureCanBeRetried() {
@@ -211,7 +211,10 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if sendMessage failure sets an error message and retry re-sends the failed message. */
+  /**
+   * Breaks if a failed send does not show the send error, or retry does not send the failed message
+   * again and clear the error.
+   */
   @Test
   fun sendMessageFailureShowsErrorAndCanBeRetried() {
     val vm = viewModel().also { it.loadChat() }
@@ -231,7 +234,7 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if cancellation exceptions during loading or sending are swallowed as errors. */
+  /** Breaks if a cancelled chat load is shown as a load error. */
   @Test
   fun cancellationExceptionsAreRethrownAndDoNotSetError() {
     localChatRepo.getFailure = CancellationException("cancelled")
@@ -264,7 +267,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if ChatViewModel throws exception when initialized with unconfigured chat repository.
+   * Breaks if a ChatViewModel built without a chat repository does not fail with an
+   * IllegalStateException.
    */
   @Test
   fun unconfiguredChatRepositoryThrowsIllegalStateException() {
@@ -286,7 +290,7 @@ class ChatViewModelTest {
     assertEquals(chat, vm.uiState.value.chat)
   }
 
-  /** Breaks if sendMessage runs when chat is null or cannot send. */
+  /** Breaks if sending a message before the chat is loaded crashes or sets a chat. */
   @Test
   fun sendMessageIgnoredWhenChatNullOrCannotSend() {
     val vm = viewModel() // chat is null initially
@@ -294,7 +298,7 @@ class ChatViewModelTest {
     assertNull(vm.uiState.value.chat)
   }
 
-  /** Breaks if sendMessage handles cancellation without setting error or leaving isSending true. */
+  /** Breaks if a cancelled send shows an error or leaves isSending true. */
   @Test
   fun sendMessageCancellationExceptionDoesNotSetError() {
     val vm = viewModel().also { it.loadChat() }
@@ -339,8 +343,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if sendMessage does not handle exceptions from getUsers after adding a message
-   * successfully.
+   * Breaks if a failure to read the users after a message was added shows an error or leaves
+   * isSending true.
    */
   @Test
   fun sendMessageHandlesGetUsersExceptionAfterAdd() {
@@ -373,10 +377,7 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /**
-   * Breaks if canSend computed property does not correctly evaluate chat, loading, sending, and
-   * membership states.
-   */
+  /** Breaks if a message can be sent before the chat is loaded, or cannot once it is. */
   @Test
   fun canSendStateEvaluations() {
     val vm = viewModel()
@@ -386,7 +387,10 @@ class ChatViewModelTest {
     assertTrue(vm.uiState.value.canSend)
   }
 
-  /** Breaks if canSend returns false when chat members list is empty. */
+  /**
+   * Breaks if a chat with an empty members list counts the user as a member, or does not let them
+   * send.
+   */
   @Test
   fun canSendIsTrueWhenChatMembersListIsEmpty() {
     val emptyMembersChat = chat.copy(members = emptyList())
@@ -396,7 +400,10 @@ class ChatViewModelTest {
     assertTrue(vm.uiState.value.canSend)
   }
 
-  /** Breaks if retry when lastFailedMessage is null fails to reload the chat. */
+  /**
+   * Breaks if retry, with no failed message to send again, does not load the chat again and clear
+   * the error.
+   */
   @Test
   fun retryWithNoFailedMessageCallsLoadChat() {
     localChatRepo.getFailure = IOException("offline")
@@ -411,8 +418,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if CancellationException during user fetch after add sets error or leaves isSending
-   * true.
+   * Breaks if a cancellation while reading the authors after a send shows an error or leaves the
+   * chat sending.
    */
   @Test
   fun sendMessageCancellationDuringUserFetchDoesNotSetError() {
@@ -446,8 +453,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if CancellationException during chat refresh after send sets error or leaves isSending
-   * true.
+   * Breaks if a cancellation while refreshing the chat after a send shows an error or leaves the
+   * chat sending.
    */
   @Test
   fun sendMessageCancellationDuringRefreshDoesNotSetError() {
@@ -479,7 +486,10 @@ class ChatViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
-  /** Breaks if sendImageMessage failure sets an error message and restores normal state. */
+  /**
+   * Breaks if a failed image upload does not show the send error, leaves the chat sending, or
+   * leaves the copied file or the stream open.
+   */
   @Test
   fun sendImageMessageFailureShowsError() {
     var uploadedImage: StoredImage? = null
@@ -566,8 +576,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if sendImageMessage cancellation exception is rethrown and does not leave isSending
-   * true.
+   * Breaks if a cancelled image upload shows an error, leaves the chat sending, or leaves the
+   * copied file or the stream open.
    */
   @Test
   fun sendImageMessageCancellationExceptionDoesNotSetError() {
@@ -631,7 +641,7 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if sendImageMessage sends a blank caption or ignores the image-only branch. */
+  /** Breaks if an image sent with a blank caption is refused, or is sent without its image. */
   @Test
   fun sendImageMessageAllowsBlankCaption() {
     val vm = viewModel().also { it.loadChat() }
@@ -676,7 +686,10 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
-  /** Breaks if deletion error in deleteUploadedImage crashes or sets incorrect error state. */
+  /**
+   * Breaks if the uploaded image that cannot be deleted, after its message could not be written,
+   * crashes or hides the send error.
+   */
   @Test
   fun sendImageMessageHandlesDeleteUploadedImageError() {
     val imageStorage = mockk<ImageStorage>()
@@ -696,7 +709,10 @@ class ChatViewModelTest {
     coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
   }
 
-  /** Breaks if startPolling and stopPolling do not manage polling correctly. */
+  /**
+   * Breaks if startPolling does not read the chat again every three seconds, or stopPolling does
+   * not stop it.
+   */
   @Test
   fun startAndStopPollingManagesPollingJob() = runTest {
     val vm = viewModel()
@@ -713,7 +729,7 @@ class ChatViewModelTest {
     assertEquals(0, localChatRepo.getCallCount)
   }
 
-  /** Breaks if polling does not refresh changed chat data or ignore polling repository errors. */
+  /** Breaks if polling does not show the changed chat, or a polling error crashes it. */
   @Test
   fun pollingRefreshesChatAndIgnoresPollingErrors() = runTest {
     val vm = viewModel()
@@ -822,7 +838,7 @@ class ChatViewModelTest {
     }
   }
 
-  /** Breaks if polling does not handle unchanged chat state correctly. */
+  /** Breaks if a poll that reads back the same chat changes the chat in the state. */
   @Test
   fun pollingWithUnchangedChatKeepsState() = runTest {
     val vm = viewModel()
@@ -835,7 +851,7 @@ class ChatViewModelTest {
     vm.stopPolling()
   }
 
-  /** Breaks if polling cancellation exception is rethrown. */
+  /** Breaks if a cancellation while polling the chat crashes instead of only ending that poll. */
   @Test
   fun pollingCancellationExceptionRethrows() = runTest {
     val cancelingRepo =

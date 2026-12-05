@@ -17,6 +17,7 @@ class LoginNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = LoginNavigator(navController)
 
+  /** Breaks if Create account does not open the sign-up route. */
   @Test
   fun signUpClickNavigatesToSignUp() {
     navigator.onSignUpClick()
@@ -24,6 +25,7 @@ class LoginNavigatorTest {
     verify { navController.navigate(AppScreens.SignUp.name) }
   }
 
+  /** Breaks if Forgot password does not open its route. */
   @Test
   fun forgotPasswordClickNavigatesToForgotPassword() {
     navigator.onForgotPasswordClick()
@@ -31,6 +33,7 @@ class LoginNavigatorTest {
     verify { navController.navigate(AppScreens.ForgotPassword.name) }
   }
 
+  /** Breaks if returning to login does not pop back to the login route. */
   @Test
   fun returnToLoginPopsBackToLogin() {
     navigator.onReturnToLogin()
@@ -38,6 +41,10 @@ class LoginNavigatorTest {
     verify { navController.popBackStack(AppScreens.Login.name, inclusive = false) }
   }
 
+  /**
+   * Breaks if signing in does not open the events overview with the whole graph popped, so back
+   * could return to login.
+   */
   @Test
   fun signedInNavigatesToEventsOverview() {
     val options = slot<NavOptionsBuilder.() -> Unit>()

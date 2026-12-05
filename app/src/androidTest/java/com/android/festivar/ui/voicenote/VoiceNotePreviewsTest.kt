@@ -84,7 +84,7 @@ class VoiceNotePreviewsTest {
     composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.VOICE_NOTE_SENDING).assertIsDisplayed()
   }
 
-  /** Breaks if the recording failed preview no longer shows the notice with its Dismiss action. */
+  /** Breaks if the recording failed preview no longer shows the failure notice. */
   @Test
   fun recordingFailedPreview_showsTheNotice() {
     composeTestRule.setContent { VoiceNoteRecordingFailedPreview() }

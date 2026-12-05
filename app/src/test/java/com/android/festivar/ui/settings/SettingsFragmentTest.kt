@@ -24,8 +24,7 @@ import org.robolectric.Robolectric
 
 @RunWith(AndroidJUnit4::class)
 class SettingsFragmentTest {
-  // Fails if theme strings ("light", "dark", "system", "unknown") do not map to the correct
-  // AppCompatDelegate night mode integers.
+  /** Breaks if light, dark, system or an unknown theme maps to the wrong night mode. */
   @Test
   fun themePreferenceAppliesSelectedNightMode() {
     assertEquals(AppCompatDelegate.MODE_NIGHT_NO, nightModeForTheme("light"))
@@ -34,8 +33,10 @@ class SettingsFragmentTest {
     assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, nightModeForTheme("unknown"))
   }
 
-  // Fails if language code strings ("fr", "en", "system", "de") do not map to the expected
-  // LocaleListCompat values or empty locale lists.
+  /**
+   * Breaks if fr or en does not give its locale, or system or an unsupported code gives a non-empty
+   * list.
+   */
   @Test
   fun localeFromStringElseBranch() {
     assertEquals(LocaleListCompat.forLanguageTags("fr"), localeFromString("fr"))
@@ -44,7 +45,7 @@ class SettingsFragmentTest {
     assertEquals(LocaleListCompat.getEmptyLocaleList(), localeFromString("de"))
   }
 
-  // Fails if theme and language helper mappings fail their expected values.
+  /** Breaks if a theme or a language maps to the wrong night mode or locale list. */
   @Test
   fun settingsFragmentMapsThemeAndLanguagePreferences() {
     assertEquals(AppCompatDelegate.MODE_NIGHT_NO, nightModeForTheme("light"))
@@ -55,8 +56,10 @@ class SettingsFragmentTest {
     assertEquals(LocaleListCompat.getEmptyLocaleList(), localeFromString("system"))
   }
 
-  // Fails if changing the theme preference value in settings does not update the default night mode
-  // correctly or accepts invalid non-string types.
+  /**
+   * Breaks if choosing a theme does not apply its night mode, or a value that is not text is
+   * accepted.
+   */
   @Test
   fun changingThemePreferenceAppliesSelectedNightMode() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -72,8 +75,10 @@ class SettingsFragmentTest {
     assertFalse(preference?.callChangeListener(123) == true)
   }
 
-  // Fails if changing the language preference value in settings does not apply the selected
-  // application locale correctly or accepts invalid non-string types.
+  /**
+   * Breaks if choosing a language does not apply its locale, or a value that is not text is
+   * accepted.
+   */
   @Test
   fun changingLanguagePreferenceAppliesSelectedLocale() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -89,8 +94,9 @@ class SettingsFragmentTest {
     assertFalse(preference?.callChangeListener(456) == true)
   }
 
-  // Fails if saved theme and language preferences in SharedPreferences are not applied on startup
-  // when settings are not opened.
+  /**
+   * Breaks if the saved theme and language are not applied at startup without opening the settings.
+   */
   @Test
   fun savedPreferencesApplyWithoutOpeningSettings() {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("fr"))
@@ -108,8 +114,7 @@ class SettingsFragmentTest {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
   }
 
-  // Fails if resetting application locales to system does not update stored language preference to
-  // "system" and apply system locales.
+  /** Breaks if app locales reset to the system do not store system as the language. */
   @Test
   fun resetToSystemClearsStoredLanguagePreferenceAndAppliesSystemLocale() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -126,8 +131,7 @@ class SettingsFragmentTest {
     assertEquals(LocaleListCompat.getEmptyLocaleList(), AppCompatDelegate.getApplicationLocales())
   }
 
-  // Fails if settings fragment crashes or fails to initialize when SharedPreferences are empty or
-  // null.
+  /** Breaks if the settings fragment crashes when the saved preferences are empty. */
   @Test
   fun settingsFragmentWithNullPreferencesInSharedPreferences() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -139,9 +143,7 @@ class SettingsFragmentTest {
     fragment.onCreatePreferences(null, null)
   }
 
-  // Fails if the settings fragment language preference value does not reflect the current active
-  // app
-  // locales on creation.
+  /** Breaks if the language preference does not show the active app locale when created. */
   @Test
   fun settingsFragmentSyncsWithAppLocalesOnCreate() {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("fr"))
@@ -157,8 +159,7 @@ class SettingsFragmentTest {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
   }
 
-  // Fails if applying saved settings does not synchronize active OS-level app locales back to
-  // SharedPreferences.
+  /** Breaks if applying the saved settings does not store the active app locale as the language. */
   @Test
   fun applySavedSettingsSyncsSystemLocaleToPreferences() {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
@@ -174,9 +175,7 @@ class SettingsFragmentTest {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
   }
 
-  // Fails if the settings fragment language preference does not default to "system" when
-  // application
-  // locales are empty.
+  /** Breaks if the language preference is not system when the app locales are empty. */
   @Test
   fun settingsFragmentDefaultsToSystemWhenLocalesAreEmpty() {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
@@ -189,8 +188,7 @@ class SettingsFragmentTest {
     assertEquals("system", preference?.value)
   }
 
-  // Fails if the settings fragment language preference does not reflect non-empty application
-  // locales on creation.
+  /** Breaks if the language preference does not show a non-empty app locale when created. */
   @Test
   fun settingsFragmentReflectsNonEmptyLocalesOnCreate() {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
@@ -204,8 +202,7 @@ class SettingsFragmentTest {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
   }
 
-  // Fails if applying saved settings with system/default language preference fails to keep
-  // application locales empty.
+  /** Breaks if a saved system language sets an app locale instead of keeping them empty. */
   @Test
   fun applySavedSettingsWithSystemOrDefaultLanguage() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -220,9 +217,7 @@ class SettingsFragmentTest {
     assertEquals(LocaleListCompat.getEmptyLocaleList(), AppCompatDelegate.getApplicationLocales())
   }
 
-  // Fails if the settings fragment fails to initialize when the language preference key is missing
-  // or
-  // null.
+  /** Breaks if the settings fragment crashes when it has no language preference. */
   @Test
   fun settingsFragmentWithNullLanguagePreference() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -233,9 +228,7 @@ class SettingsFragmentTest {
         .commitNow()
   }
 
-  // Fails if applying saved settings with an unsupported locale incorrectly persists the
-  // unsupported
-  // language tag to SharedPreferences.
+  /** Breaks if an unsupported app locale is stored as the language. */
   @Test
   fun applySavedSettingsWithUnsupportedLocale() {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("de"))
@@ -250,7 +243,7 @@ class SettingsFragmentTest {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
   }
 
-  // Fails if settings fragment crashes when a locale has a null language code.
+  /** Breaks if a locale without a language code crashes the fragment or is not shown as system. */
   @Test
   fun settingsFragmentWithNullLocaleLanguage() {
     mockkStatic(AppCompatDelegate::class)
@@ -273,9 +266,7 @@ class SettingsFragmentTest {
     }
   }
 
-  // Fails if applySavedSettings throws an exception when SharedPreferences returns a null
-  // preference
-  // string.
+  /** Breaks if applying the saved settings crashes when the stored language is null. */
   @Test
   fun applySavedSettingsWithNullPreferenceString() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
@@ -293,8 +284,7 @@ class SettingsFragmentTest {
     }
   }
 
-  // Fails if applySavedSettings crashes when encountering a null locale language during OS locale
-  // synchronization.
+  /** Breaks if applying the saved settings crashes on a locale without a language code. */
   @Test
   fun applySavedSettingsWithNullLocaleLanguage() {
     mockkStatic(AppCompatDelegate::class)

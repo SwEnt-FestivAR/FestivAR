@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 class MainActivityTest {
   @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+  /** Breaks if the main activity does not show the login screen to a signed-out user. */
   @Test
   fun rendersLoginScreen() {
     val authRepository = FakeAuthRepository(currentUser = null)

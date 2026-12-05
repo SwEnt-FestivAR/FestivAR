@@ -52,6 +52,7 @@ class UsersRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getNewUid does not return a Firestore document id, or returns the same id twice. */
   @Test
   fun getNewUid_returnsUniqueFirestoreDocumentIds() {
     val first = repository.getNewUid()
@@ -62,6 +63,7 @@ class UsersRepositoryFirebaseTest {
     assertNotEquals(first, second)
   }
 
+  /** Breaks if the stored data includes the uid or loses a field of the user. */
   @Test
   fun toFirestoreData_doesNotStoreUidAndSerializesUserFields() {
     val data = invokeToFirestoreData(user)
@@ -74,6 +76,10 @@ class UsersRepositoryFirebaseTest {
     assertEquals(user.tasksAssigned, data["tasksAssigned"])
   }
 
+  /**
+   * Breaks if a user read from Firestore does not take its uid from the document id, or loses a
+   * field.
+   */
   @Test
   fun documentToUser_usesDocumentIdAsUid() = runBlocking {
     val document = Firebase.firestore.collection(USER_COLLECTION_PATH).document(user.uid)
@@ -82,6 +88,7 @@ class UsersRepositoryFirebaseTest {
     assertEquals(user, invokeDocumentToUser(document.get().await()))
   }
 
+  /** Breaks if a document missing fields is not read with their default values. */
   @Test
   fun documentToUser_usesDefaultsForMissingFields() = runBlocking {
     val documentId = repository.getNewUid()
@@ -95,6 +102,7 @@ class UsersRepositoryFirebaseTest {
     )
   }
 
+  /** Breaks if getAllUsers misses a stored user. */
   @Test
   fun getAllUsers_returnsStoredUsers() = runBlocking {
     val anotherUser = user.copy(uid = repository.getNewUid())
@@ -105,6 +113,7 @@ class UsersRepositoryFirebaseTest {
     assertTrue(repository.getAllUsers().containsAll(listOf(user, anotherUser)))
   }
 
+  /** Breaks if getUser does not return the user stored under its uid. */
   @Test
   fun getUser_returnsUserByDocumentId() = runBlocking {
     repository.addUser(user)
@@ -112,11 +121,16 @@ class UsersRepositoryFirebaseTest {
     assertEquals(user, repository.getUser(user.uid))
   }
 
+  /** Breaks if getUser does not throw NoSuchElementException for an unknown uid. */
   @Test
   fun getUser_throwsWhenUserDoesNotExist() = runBlocking {
     assertThrows<NoSuchElementException> { repository.getUser(user.uid) }
   }
 
+  /**
+   * Breaks if getListUsers does not return the requested users in the requested order, repeats
+   * included.
+   */
   @Test
   fun getListUsers_returnsRequestedUsersInInputOrder() = runBlocking {
     val anotherUser = user.copy(uid = repository.getNewUid())
@@ -130,6 +144,7 @@ class UsersRepositoryFirebaseTest {
     )
   }
 
+  /** Breaks if getListUsers fails or loses users past the Firestore query limit of 30. */
   @Test
   fun getListUsers_chunksRequestsOverFirestoreQueryLimit() = runBlocking {
     val users = (1..31).map { user.copy(uid = repository.getNewUid()) }
@@ -139,11 +154,13 @@ class UsersRepositoryFirebaseTest {
     assertEquals(users, repository.getListUsers(users.map(User::uid)))
   }
 
+  /** Breaks if getListUsers with no uid returns users or fails. */
   @Test
   fun getListUsers_returnsEmptyListForEmptyInput() = runBlocking {
     assertTrue(repository.getListUsers(emptyList()).isEmpty())
   }
 
+  /** Breaks if getListUsers does not throw NoSuchElementException when one uid is unknown. */
   @Test
   fun getListUsers_throwsWhenAUserDoesNotExist() = runBlocking {
     repository.addUser(user)
@@ -153,6 +170,7 @@ class UsersRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if addUser does not store the user, or accepts a uid already stored. */
   @Test
   fun addUser_storesUserAndThrowsWhenUidAlreadyExists() = runBlocking {
     repository.addUser(user)
@@ -161,6 +179,7 @@ class UsersRepositoryFirebaseTest {
     assertThrows<IllegalArgumentException> { repository.addUser(user) }
   }
 
+  /** Breaks if editUser does not replace the stored user. */
   @Test
   fun editUser_updatesExistingUser() = runBlocking {
     repository.addUser(user)
@@ -171,6 +190,7 @@ class UsersRepositoryFirebaseTest {
     assertEquals(updatedUser, repository.getUser(user.uid))
   }
 
+  /** Breaks if editUser accepts a new value with another uid. */
   @Test
   fun editUser_throwsWhenUidDiffers() = runBlocking {
     assertThrows<IllegalArgumentException> {
@@ -178,11 +198,13 @@ class UsersRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if editUser does not throw NoSuchElementException for an unknown uid. */
   @Test
   fun editUser_throwsWhenUserDoesNotExist() = runBlocking {
     assertThrows<NoSuchElementException> { repository.editUser(user.uid, user) }
   }
 
+  /** Breaks if deleteUser keeps the user. */
   @Test
   fun deleteUser_removesUser() = runBlocking {
     repository.addUser(user)
@@ -192,11 +214,13 @@ class UsersRepositoryFirebaseTest {
     assertThrows<NoSuchElementException> { repository.getUser(user.uid) }
   }
 
+  /** Breaks if deleteUser does not throw NoSuchElementException for an unknown uid. */
   @Test
   fun deleteUser_throwsWhenUserDoesNotExist() = runBlocking {
     assertThrows<NoSuchElementException> { repository.deleteUser(user.uid) }
   }
 
+  /** Breaks if two concurrent deletes of the same user both succeed. */
   @Test
   fun deleteUser_concurrentDeletesOnlySucceedOnce() = runBlocking {
     repository.addUser(user)

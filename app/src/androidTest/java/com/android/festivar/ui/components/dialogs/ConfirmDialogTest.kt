@@ -47,6 +47,7 @@ class ConfirmDialogTest {
     }
   }
 
+  /** Breaks if the dialog loses its title, message or one of its buttons. */
   @Test
   fun showsTheTitleTheMessageAndBothButtons() {
     setDialog()
@@ -57,6 +58,7 @@ class ConfirmDialogTest {
     composeTestRule.onNodeWithText("Keep editing").assertIsDisplayed()
   }
 
+  /** Breaks if the confirm button does not call onConfirm once, or also calls onDismiss. */
   @Test
   fun confirmButtonCallsOnConfirmOnly() {
     setDialog()
@@ -67,6 +69,7 @@ class ConfirmDialogTest {
     assertEquals(0, dismissed)
   }
 
+  /** Breaks if a non-destructive dialog does not confirm and dismiss like a destructive one. */
   @Test
   fun aNonDestructiveDialogConfirmsAndDismissesTheSame() {
     setDialog(destructive = false)
@@ -78,6 +81,7 @@ class ConfirmDialogTest {
     assertEquals(1, dismissed)
   }
 
+  /** Breaks if the dismiss button does not call onDismiss once, or also calls onConfirm. */
   @Test
   fun dismissButtonCallsOnDismissOnly() {
     setDialog()
@@ -88,6 +92,7 @@ class ConfirmDialogTest {
     assertEquals(1, dismissed)
   }
 
+  /** Breaks if the discard dialog loses its title or one of the shared texts. */
   @Test
   fun discardDialog_showsTheTitleAndTheSharedTexts() {
     setDiscardDialog()
@@ -98,6 +103,7 @@ class ConfirmDialogTest {
     composeTestRule.onNodeWithText("Keep editing").assertIsDisplayed()
   }
 
+  /** Breaks if Discard does not call onConfirm once, or also calls onDismiss. */
   @Test
   fun discardDialog_discardCallsOnConfirmOnly() {
     setDiscardDialog()
@@ -108,6 +114,7 @@ class ConfirmDialogTest {
     assertEquals(0, dismissed)
   }
 
+  /** Breaks if Keep editing does not call onDismiss once, or also calls onConfirm. */
   @Test
   fun discardDialog_keepEditingCallsOnDismissOnly() {
     setDiscardDialog()

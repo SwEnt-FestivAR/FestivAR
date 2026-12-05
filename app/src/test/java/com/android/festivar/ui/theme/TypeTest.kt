@@ -38,7 +38,8 @@ class TypeTest {
   }
 
   /**
-   * Display, headline and title (large, medium) styles of the Figma design use Bricolage Grotesque.
+   * Breaks if a display, headline, titleLarge or titleMedium style differs from Figma or stops
+   * using Bricolage Grotesque.
    */
   @Test
   fun bricolageStyles_matchFigma() {
@@ -62,7 +63,7 @@ class TypeTest {
     assertStyle("titleMedium", t.titleMedium, b, FontWeight.SemiBold, 18.sp, 24.sp, 0.em)
   }
 
-  /** Title small, body and label styles of the Figma design use Figtree. */
+  /** Breaks if a titleSmall, body or label style differs from Figma or stops using Figtree. */
   @Test
   fun figtreeStyles_matchFigma() {
     val f = Figtree
@@ -76,7 +77,7 @@ class TypeTest {
     assertStyle("labelSmall", t.labelSmall, f, FontWeight.SemiBold, 13.sp, 16.sp, 0.04.em)
   }
 
-  /** Numeral styles have no Material slot and are exposed on their own. */
+  /** Breaks if a numeral style differs from the Figma design. */
   @Test
   fun numeralStyles_matchFigma() {
     val f = Figtree
@@ -92,13 +93,13 @@ class TypeTest {
             .map { it.toVariationValue(Density(1f)) }
       }
 
-  /** Figma sets the optical size of every Bricolage Grotesque weight to 14. */
+  /** Breaks if a Bricolage Grotesque weight loses its optical size of 14. */
   @Test
   fun bricolageOpticalSize_isFourteen() {
     assertEquals(List(2) { 14f }, opticalSizes(BricolageGrotesqueFonts))
   }
 
-  /** Figtree has no optical size in the Figma design, so it keeps the font default. */
+  /** Breaks if a Figtree font sets an optical size. */
   @Test
   fun figtreeOpticalSize_isNotSet() {
     assertEquals(emptyList<Float>(), opticalSizes(FigtreeFonts))
@@ -140,7 +141,10 @@ class TypeTest {
         else -> error("Unexpected font family $family")
       }.map { it.weight }
 
-  /** A style whose weight is not declared in its family would silently fall back to another one. */
+  /**
+   * Breaks if a style uses a weight its font family does not declare, so it silently falls back to
+   * another one.
+   */
   @Test
   fun everyStyleWeight_isDeclaredInItsFontFamily() {
     allStyles.forEach { (name, style) ->
@@ -152,7 +156,7 @@ class TypeTest {
     }
   }
 
-  /** Every declared weight is used by at least one style, so no font entry is dead weight. */
+  /** Breaks if a declared font weight is used by no style. */
   @Test
   fun everyDeclaredWeight_isUsedByAStyle() {
     listOf(BricolageGrotesque, Figtree).forEach { family ->
@@ -163,7 +167,7 @@ class TypeTest {
     }
   }
 
-  /** The design only uses the two Figma families, so no style may fall back to the system font. */
+  /** Breaks if a style falls back to a font family other than Bricolage Grotesque or Figtree. */
   @Test
   fun everyStyle_usesAFigmaFontFamily() {
     allStyles.forEach { (name, style) ->
@@ -174,7 +178,7 @@ class TypeTest {
     }
   }
 
-  /** Guards against a Material slot being left on the default typography. */
+  /** Breaks if a Material typography slot is left on its default style. */
   @Test
   fun appTypography_overridesEveryMaterialSlot() {
     val d = Typography()
@@ -202,7 +206,7 @@ class TypeTest {
     }
   }
 
-  /** Line height must leave room for the glyphs, otherwise text gets clipped. */
+  /** Breaks if a style has a line height smaller than its font size, so its text gets clipped. */
   @Test
   fun lineHeight_isNeverSmallerThanFontSize() {
     allStyles.forEach { (name, style) ->
@@ -210,7 +214,9 @@ class TypeTest {
     }
   }
 
-  /** Each entry must point at the bundled font file and carry its own weight on the wght axis. */
+  /**
+   * Breaks if a font entry does not use its bundled file or its wght axis differs from its weight.
+   */
   @Test
   fun fontEntries_useBundledFilesAndMatchingWeightAxis() {
     listOf(
@@ -232,7 +238,7 @@ class TypeTest {
         }
   }
 
-  /** Fonts must not declare the same weight twice, Compose would pick one arbitrarily. */
+  /** Breaks if a font family declares the same weight twice. */
   @Test
   fun fontFamilies_haveNoDuplicateWeights() {
     listOf(BricolageGrotesqueFonts, FigtreeFonts).forEach { fonts ->
@@ -241,7 +247,7 @@ class TypeTest {
     }
   }
 
-  /** The OFL requires the license to ship with the font files. */
+  /** Breaks if a bundled font file or its OFL license is missing. */
   @Test
   fun bundledFonts_shipTheirLicense() {
     listOf("bricolage_grotesque", "figtree").forEach { name ->

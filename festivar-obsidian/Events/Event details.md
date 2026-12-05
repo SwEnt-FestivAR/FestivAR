@@ -1,0 +1,127 @@
+---
+co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+tags: [festivar, events]
+area: Events
+---
+# Event details
+
+The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count and "See tasks" button (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
+
+## Behaviour
+
+- Reached by tapping a card on [[Events overview]], or after joining or opening an event on [[Join event]].
+- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), so changes made on other screens or by other people show up when coming back.
+  - Until the first load ends the body is empty: there is no loading indicator.
+  - A reload keeps the event shown until its result arrives.
+  - If the load fails, the event is cleared and the centred text "Something wrong happened while fetching the event. Please try again" is shown. There is no retry button; the next resume loads again.
+  - If the loaded event does not list the current user in `roles` (for example they were kicked), the state is reset to `isKicked = true` and the screen calls `onKicked`, which returns to the overview.
+- Content, top to bottom:
+  1. Top bar: a back arrow and, if the user can edit the event and no deletion is running, a "More event actions" menu with "Edit event" and, if the user can delete it and nothing is being updated or deleted, "Delete event".
+  2. Title with a status pill: "Open", or "Closed" when `event.closed`.
+  3. Subtitle: the event days, then " · " and the location name when there is a location.
+  4. Description, when not blank.
+  5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
+  6. Join code row: the label "JOIN CODE" and the code from `joinCodeOf(event)`. The code is selectable so it can be copied. There is no share action.
+  7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
+  8. Map card centred on the event location with the event pin, only when the event has a location. The card is not clickable.
+  9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.
+- Deleting: "Delete event" opens the dialog "Delete <title>?" / "Its tasks, structures and team go with it. This cannot be undone." with "Delete" and "Keep it". Confirming calls `deleteEvent()`. On success the screen calls `onEventDeleted` and returns to the overview. On failure the event stays and a snackbar shows "Unable to delete the event. Please try again.".
+- Members:
+  - The "Members" row is a `PeopleRow` given the members, the title "Members" and the subtitle "<n> member(s)". Tapping it opens a bottom sheet titled "Members" with the subtitle "<n> members · <event title>". Members are listed from the highest role to the lowest, grouped under "Owner", "Admins", "Staff managers", "Team leads", "Staff", "Visitors". Each row shows a role badge and "<n> task(s)", the number of event tasks the member is assigned to.
+  - Tapping a member opens a dialog with their role badge, their task count, and the actions the current user may take on them: "Change role" and/or "Kick". Both are disabled while a change is being saved. A member with no allowed action gets a dialog without actions.
+  - "Change role" opens a picker titled "Change the role of <first name>" listing the roles the current user can give, highest first, with the member's present role marked "Current". Picking one opens the confirmation "Make <first name> <role>?" / "<full name> will get the permissions of this role in <event title>." with "Change role" and "Cancel". Confirming calls `changeRole(userId, newRole)` and closes the dialogs.
+  - "Kick" opens the confirmation "Kick <full name>?" / "They leave <event title> and lose its tasks. They can join again with the join code." with "Kick" and "Cancel". Confirming calls `kickMember(userId)` and closes the dialogs.
+  - When the name is empty, the user id is shown instead.
+  - If the selected member is no longer in the event after a reload, their dialogs close.
+  - A failed role change shows the snackbar "Could not change the role. Please try again."; a failed kick shows "Could not kick this member. Please try again.". The snackbar has a "Dismiss" action that clears the error.
+- Not offered by this screen: closing an event, leaving an event, and transferring ownership. `Event.close()` and `Event.transferOwnership()` exist in the model but no screen in this area calls them.
+
+## Screen
+
+Files in `ui/event/details/`.
+
+- `EventDetailsScreen(viewModel, onBack, onTasksButtonClicked, onAnnouncementsClicked, onChatsClicked, onEditClicked, modifier, onEventDeleted, onKicked, onArClicked: (title: String) -> Unit)` in `EventDetailsScreen.kt`: collects `uiState`, fetches on `ON_RESUME`, and calls the latest `onEventDeleted` / `onKicked` (through `rememberUpdatedState`) when `isDeleted` / `isKicked` become true. It builds `EventDetailsActions` and draws the private `EventDetailsContent`.
+- `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`.
+- `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: `EventInfo` when an event is loaded, else the fetch error text. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
+- `EventInfo`, `OpenTasksStat`, `JoinCodeRow`, `EventLinks`, `EventLinkRow` (private) draw the sections above.
+- `MembersEntry(event, state, actions, startOpen = false)` in `EventDetailsMembers.kt`: the `PeopleRow`, the `UserListBottomSheet`, and the private `MemberActions`, which switches between `MemberDialog`, `OptionPickerDialog` and two `FestivarConfirmDialog`s. State held with `rememberSaveable`: `showMembers`, `selectedId`, and per member `pickingRole`, `pendingRole`, `confirmingKick`.
+- `EventMembers.kt`: `Event.membersByRole()` sorts members by descending `Role.ordinal`; `Event.tasksOf(userId)` counts the tasks whose `assignees` contain the user.
+- `RoleDisplay.kt`: `Role.labelRes()`, `Role.categoryRes()`, `Role.pillStyle()` (owner `INK`; admin and staff manager `LIME`; team lead `MUTED`; staff and visitor `OUTLINED`), `RoleBadge(role)` and `roleTag(role)` for the list rows.
+- `EventLocationCard.kt`: `EventLocationCard(location: GeoPosition)` draws a `MapCard` of height `DetailMapCardHeight` with one `MapPin` of kind `MapPinKind.EVENT`; `eventMapPin(location)` builds the pin data, an internal `EventMapPin(kind, position)`.
+- Shared components: `StatusPill`, `PillStyle` (`ui/components`); `formatEventDateAndLocation` (`ui/components/datetime`); `FestivarConfirmDialog`, `MemberDialog`, `MemberDialogAction`, `OptionPickerDialog` (`ui/components/dialogs`); `EditDeleteMenu`, `DeleteMenuItem`, `Hairline` (`ui/components/layout`); `NoticeSnackbar` (`ui/components/states`); `PeopleRow`, `UserListBottomSheet`, `UserTag` (`ui/components/people`); `MapCard`, `MapPin`, `MapPinKind` (`ui/components/map`).
+- Test tags: `EventDetailsScreenTestTags`.
+
+## ViewModel
+
+`EventDetailsViewModel` in `ui/event/details/EventDetailsViewModel.kt`.
+
+Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId: String`. It uses `dataRepository.eventsRepository`, `dataRepository.deleteEvent` and `dataRepository.kickMember`.
+
+`EventDetailsUIState`:
+
+| Field | Meaning |
+|---|---|
+| `event: Event?` | The loaded event, `null` until a load succeeds or after a failed load. |
+| `permissions: EventDetailsPermissions` | What the current user can do; everything false or empty until loaded. |
+| `isUpdating` | A role change or a kick is being saved. |
+| `errorMsg: Int?` | String resource of the latest failure. Without an event it is the load error; with one it is an action error. |
+| `isDeleting` | The deletion is running. Stays true after a success. |
+| `isDeleted` | The event was deleted; the screen leaves. |
+| `isKicked` | A load found the user is no longer a member; the screen leaves. |
+| `canDelete` (computed) | `permissions.canDeleteEvent && !isUpdating && !isDeleting`. |
+
+`EventDetailsPermissions`: `canEditEvent`, `canDeleteEvent`, `canSeeMembers`, `canSeeTasks`, `canManageRoles`, `canSeeChats` (each from `event.canAct(currentUserId, <permission>)`), and `members: Map<String, MemberPermissions>` by user id, read through `onMember(userId)` (an unknown member gets no action).
+
+`MemberPermissions`: `assignableRoles: List<Role>` (the roles for which `event.canSetRole(currentUserId, userId, role)` is true, from highest to lowest), `canKick` (`event.canKick(currentUserId, userId)`), and the computed `canChangeRole` (`assignableRoles` not empty).
+
+Functions:
+
+- `fetchEvent()`: does nothing while updating or deleting. Cancels the previous load, clears `errorMsg`, calls `eventsRepository.getEvent(eventId)`, then `ensureActive()`. Sets `isKicked` or the event with its permissions. A failure (after another `ensureActive()`) clears the event and permissions and sets `R.string.event_details_fetch_error`.
+- `deleteEvent()`: atomically sets `isDeleting` if `canDelete` (`getAndUpdate`), cancels the load in progress, then calls `dataRepository.deleteEvent(eventId)`. Success sets `isDeleted`. A failure resets `isDeleting` and sets `R.string.event_details_delete_error`.
+- `changeRole(userId, newRole)`: reads the latest event, applies `setRole(currentUserId, userId, newRole)` and saves it with `eventsRepository.editEvent`. Error message: `R.string.event_details_change_role_failed`.
+- `kickMember(userId)`: calls `dataRepository.kickMember(eventId, currentUserId, userId)`, then reads the event again. Error message: `R.string.event_details_kick_failed`.
+- `clearError()`: sets `errorMsg = null`.
+- Private `save(failedMsg, applyAndResult)`: shared by the two changes. Requires a loaded event and no running change or deletion, cancels the load in progress, sets `isUpdating`, then shows the returned event with recomputed permissions or the error. The cancelled load is not restarted.
+
+All work runs in `viewModelScope`; the state is a `MutableStateFlow`.
+
+## Model
+
+- `Event` fields read: `title`, `closed`, `description`, `location`, `tasks` (`completed`, `assignees`), `members`, `roles`, `eventId`. Functions: `roleOf`, `canAct`, `setRole`, and the extensions `canSetRole`, `canKick`. See [[Events model]] and [[Event roles]].
+- `EventsRepository.getEvent` and `editEvent`.
+- `DataRepository.deleteEvent(eventId)`: deletes the event and all its tasks, deletes the chats listed in `chatIds` when a chat repository is configured (a chat that does not exist is skipped), then removes the event from `User.joinedEvents` of each member and its tasks from their `User.tasksAssigned`. Throws `NoSuchElementException`, `IllegalArgumentException` or `DataInconsistencyException`.
+- `DataRepository.kickMember(eventId, actorId, userId)`: checks `Event.canKick` before any write, then does the same cleanup as `quitEvent`: it removes the member from the event (members and roles) and from the assignees of each of its tasks, and the event and its tasks from the user. Its KDoc says the Firestore rules check the permission again on the server. They do not yet: `firestore.rules` lets any signed-in user write any document, so `Event.canKick` is only checked in the app (#949).
+- See [[Data repository]].
+
+## Navigation
+
+- Route: `"EventDetails/{eventId}"` (`AppScreens.eventDetails(eventId)`), one string argument that must not be blank. The ViewModel is keyed by `"$eventId:${firebaseUser.uid}"`, so another sign-in gets a new ViewModel.
+- `EventDetailsNavigator`:
+  - `onBack`: `popBackStack()`.
+  - `onEventDeleted`, `onKicked`: `popBackStack(AppScreens.EventsOverview.name, inclusive = false)`.
+  - `onTasksButtonClicked(eventId)`: `AppScreens.taskOverview(eventId)` ([[Tasks]]).
+  - `onAnnouncementsClicked(eventId)`: `AppScreens.announcementFeed(eventId)` ([[Announcements]]).
+  - `onChatsClicked(eventId)`: `AppScreens.chatsOverview(eventId)` ([[Chat]]).
+  - `onEdit(eventId)`: `AppScreens.editEvent(eventId)` ([[Edit event]]).
+  - `onArClicked(eventId, title)`: `AppScreens.ar(eventId, title)`.
+- The AR destination is also registered in `eventGraph`: route `"Ar/{eventId}?title={title}"` with `title` defaulting to `""` (the title is URL-encoded by `AppScreens.ar`). It draws `ArRoute(title, onBack, onOpenMap = null)`; no map is offered from there. `ArNavigator.onBack` pops only if the AR entry is still the current one, so a second tap during the exit transition does not also close the event details. The AR screen itself is described in [[Map and AR]].
+
+## Files
+
+- `app/src/main/java/com/android/festivar/ui/event/details/EventDetailsScreen.kt`
+- `app/src/main/java/com/android/festivar/ui/event/details/EventDetailsViewModel.kt`
+- `app/src/main/java/com/android/festivar/ui/event/details/EventDetailsMembers.kt`
+- `app/src/main/java/com/android/festivar/ui/event/details/EventMembers.kt`
+- `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`
+- `app/src/main/java/com/android/festivar/ui/event/details/RoleDisplay.kt`
+- `app/src/main/java/com/android/festivar/navigation/event/EventDetailsNavigator.kt`
+- `app/src/main/java/com/android/festivar/navigation/event/ArNavigator.kt`
+- `app/src/main/java/com/android/festivar/navigation/event/EventNavGraph.kt`
+- `app/src/main/res/values/strings_event_details.xml`
+
+## Related
+
+- [[Events]]
+- [[Event roles]], [[Edit event]], [[Join event]], [[Events overview]]
+- [[Events model]]
+- [[Tasks]], [[Announcements]], [[Chat]], [[Map and AR]], [[Data repository]], [[Shared components]]

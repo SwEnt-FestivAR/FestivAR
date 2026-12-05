@@ -17,15 +17,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +69,74 @@ class MapCardTest {
     setCard(emptyList())
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if a card given no click callback still exposes a click action or shows the expand icon.
+   */
+  @Test
+  fun card_withoutOnClick_isNotClickable() {
+    setCard(listOf(EPFL_LOCATION))
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasNoClickAction()
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if tapping a card with a click callback does not call it, once, or hides the expand
+   * icon.
+   */
+  @Test
+  fun card_withOnClick_callsItOnceWhenTapped() {
+    var clicks = 0
+    composeTestRule.setContent {
+      AppTheme {
+        MapCard(
+            listOf(EPFL_LOCATION),
+            Modifier.fillMaxWidth().height(156.dp),
+            onClick = { clicks++ },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasClickAction()
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertIsDisplayed()
+        .performClick()
+
+    assertEquals(1, clicks)
+  }
+
+  /**
+   * Breaks if the click of the card loses its accessibility label, or takes another string than the
+   * one that says that it opens the full map.
+   */
+  @Test
+  fun card_withOnClick_labelsTheClickForAccessibility() {
+    composeTestRule.setContent {
+      AppTheme {
+        MapCard(listOf(EPFL_LOCATION), Modifier.fillMaxWidth().height(156.dp), onClick = {})
+      }
+    }
+
+    val label =
+        composeTestRule
+            .onNodeWithTag(MapCardTestTags.CARD)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .label
+
+    assertEquals(
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.map_card_open),
+        label,
+    )
   }
 
   /**

@@ -17,7 +17,7 @@ class AvatarPreviewsTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
-  // Breaks if the fallback preview loses initials or the person icon.
+  /** Breaks if the fallback preview loses the initials or the person icon. */
   @Test
   fun avatarPreview_showsAllAvatarFallbacks() {
     composeTestRule.setContent { AvatarPreview() }
@@ -29,7 +29,7 @@ class AvatarPreviewsTest {
         .assertIsDisplayed()
   }
 
-  // Breaks if the profile-picture preview stops composing the Glide image.
+  /** Breaks if the profile picture preview stops showing the picture. */
   @Test
   fun profilePicturePreview_showsProfilePicture() {
     composeTestRule.setContent { AvatarProfilePicturePreview() }
