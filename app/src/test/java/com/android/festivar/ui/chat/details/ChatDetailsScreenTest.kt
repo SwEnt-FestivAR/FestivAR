@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.details
 
 import android.annotation.SuppressLint
@@ -45,7 +46,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
+// The header leaves too little of the default 320x470dp window for the third row.
+@Config(qualifiers = "w360dp-h640dp")
 @RunWith(AndroidJUnit4::class)
 class ChatDetailsScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
@@ -55,7 +59,7 @@ class ChatDetailsScreenTest {
   private val noah = User("noah", "Noah", "Favre")
   private val zed = User("zed", "Zed", "Gone")
 
-  // The event title is set on purpose: a top bar title built from it would differ from the name.
+  // The event title is set on purpose: a header name built from it would differ from the chat name.
   private val loaded =
       ChatDetailsUIState(
           chat = Chat("bar", "event-1", name = "Bar crew", members = listOf("me", "noah", "zed")),
@@ -116,25 +120,28 @@ class ChatDetailsScreenTest {
       composeTestRule.onNodeWithTag(UserListTestTags.row(uid)).getUnclippedBoundsInRoot().top
 
   /**
-   * Breaks if the title is left on the fallback or built from the event title, the count is not the
-   * number of members, a role comes from another member, "You" is on everyone or no one, a former
-   * member is given a default role such as Staff, members are re-sorted (the state lists noah
-   * first), a menu is shown without the right, or back is not wired.
+   * Breaks if the top bar shows the chat name again, the header shows the event title as the name
+   * or omits it, "(you)" is on the wrong member or on none, the role line still carries "You", a
+   * former member is given a role such as Staff, the count is not the number of members, members
+   * are re-sorted (the state lists noah first), a menu is shown without the right, or back is not
+   * wired.
    */
   @Test
-  fun aLoadedChatShowsItsNameInTheTopBarItsCountAndMembers() {
+  fun aLoadedChatShowsTheHeaderTheCountAndTheMembers() {
     val (callbacks, _) = setContent(loaded)
 
-    assertTitle("Bar crew")
+    assertTitle("Chat details")
+    composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
+    composeTestRule.onNodeWithTag(tags.EVENT_NAME).assertTextEquals("Fête de l'Asso 2026")
     composeTestRule.onNodeWithTag(tags.MEMBER_COUNT).assertTextEquals("3 members")
     assertTrue(top("noah") < top("me") && top("me") < top("zed"))
-    composeTestRule.onNode(inRow("me", "Léa Martin")).assertIsDisplayed()
-    composeTestRule.onNode(inRow("me", "Admin · You")).assertIsDisplayed()
+    composeTestRule.onNode(inRow("me", "Léa Martin (you)")).assertIsDisplayed()
+    composeTestRule.onNode(inRow("me", "Admin")).assertIsDisplayed()
     composeTestRule.onNode(inRow("noah", "Noah Favre")).assertIsDisplayed()
     composeTestRule.onNode(inRow("noah", "Team lead")).assertIsDisplayed()
-    composeTestRule.onNode(inRow("noah", "You", substring = true)).assertDoesNotExist()
+    composeTestRule.onNode(inRow("noah", "(you)", substring = true)).assertDoesNotExist()
     val roleOrYou =
-        hasText("Team lead") or hasText("Admin", true) or hasText("Staff") or hasText("You", true)
+        hasText("Team lead") or hasText("Admin", true) or hasText("Staff") or hasText("(you)", true)
     val zedRow = hasAnyAncestor(hasTestTag(UserListTestTags.row("zed")))
     composeTestRule.onNode(zedRow and roleOrYou).assertDoesNotExist()
     assertAbsent(tags.MORE_BUTTON, tags.LOADING, tags.ERROR_MESSAGE)
@@ -183,18 +190,19 @@ class ChatDetailsScreenTest {
   }
 
   /**
-   * Breaks if nothing loaded shows no spinner or a crash on the missing chat, the error is shown
-   * while loading or with a menu, the notice is shown over the error screen, Retry is not wired, a
-   * refresh replaces the chat, a failed action replaces the chat by the full-screen error or shows
-   * nowhere, or Dismiss is not wired.
+   * Breaks if the title depends on the state, the header is drawn without a chat, nothing loaded
+   * shows no spinner or a crash on the missing chat, the error is shown while loading or with a
+   * menu, the notice is shown over the error screen, Retry is not wired, a refresh replaces the
+   * chat, a failed action replaces the chat by the full-screen error or shows nowhere, or Dismiss
+   * is not wired.
    */
   @Test
   fun loadingLoadErrorAndErrorsOverAShownChat() {
     val (callbacks, setState) = setContent(ChatDetailsUIState())
 
     composeTestRule.onNodeWithTag(tags.LOADING).assertIsDisplayed()
-    assertTitle("Chat")
-    assertAbsent(UserListTestTags.LIST, tags.ERROR_MESSAGE)
+    assertTitle("Chat details")
+    assertAbsent(UserListTestTags.LIST, tags.ERROR_MESSAGE, tags.CHAT_NAME)
 
     setState(
         ChatDetailsUIState(
@@ -204,8 +212,8 @@ class ChatDetailsScreenTest {
         )
     )
     composeTestRule.onNodeWithTag(tags.ERROR_MESSAGE).assertTextEquals("Failed to load chat.")
-    assertTitle("Chat")
-    assertAbsent(tags.LOADING, tags.MORE_BUTTON, tags.ACTION_ERROR)
+    assertTitle("Chat details")
+    assertAbsent(tags.LOADING, tags.MORE_BUTTON, tags.ACTION_ERROR, tags.CHAT_NAME)
     tap(RetryButtonTestTags.BUTTON)
     assertEquals(1, callbacks.retries)
 
@@ -215,7 +223,7 @@ class ChatDetailsScreenTest {
     assertAbsent(tags.ERROR_MESSAGE, RetryButtonTestTags.BUTTON)
 
     setState(loaded.copy(isLoading = true))
-    assertTitle("Bar crew")
+    composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
     composeTestRule.onNodeWithTag(tags.MEMBER_COUNT).assertIsDisplayed()
     assertAbsent(tags.LOADING)
 
@@ -224,7 +232,7 @@ class ChatDetailsScreenTest {
     composeTestRule
         .onNodeWithText("Unable to delete the chat. Please try again.")
         .assertIsDisplayed()
-    assertTitle("Bar crew")
+    composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
     composeTestRule.onNodeWithTag(tags.MEMBER_COUNT).assertIsDisplayed()
     assertAbsent(tags.ERROR_MESSAGE)
     tap(tags.ACTION_ERROR_DISMISS)
@@ -246,7 +254,7 @@ class ChatDetailsScreenTest {
     waitForTag(RetryButtonTestTags.BUTTON)
     chats.fails = false
     tap(RetryButtonTestTags.BUTTON)
-    waitForTitle("Bar crew")
+    waitForChatName("Bar crew")
     composeTestRule.onNode(inRow("noah", "Noah Favre")).assertIsDisplayed()
     assertEquals(0, callbacks.backs)
     tap(tags.BACK_BUTTON)
@@ -255,7 +263,7 @@ class ChatDetailsScreenTest {
     composeTestRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.CREATED }
     runBlocking { chats.editChat("bar", bar.copy(name = "Bar team")) }
     composeTestRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
-    waitForTitle("Bar team")
+    waitForChatName("Bar team")
   }
 
   /**
@@ -267,7 +275,7 @@ class ChatDetailsScreenTest {
   fun confirmingDeletesTheChatThenLeavesAndAFailureStays() {
     val chats = FlakyChatRepository(listOf(bar))
     val callbacks = setScreen(chats)
-    waitForTitle("Bar crew")
+    waitForChatName("Bar crew")
 
     // The deletion reads the chat first, so it fails before anything is deleted.
     chats.fails = true
@@ -315,9 +323,9 @@ class ChatDetailsScreenTest {
     composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
   }
 
-  private fun waitForTitle(text: String) = composeTestRule.waitUntil {
+  private fun waitForChatName(text: String) = composeTestRule.waitUntil {
     composeTestRule
-        .onAllNodes(hasTestTag(tags.TITLE) and hasText(text))
+        .onAllNodes(hasTestTag(tags.CHAT_NAME) and hasText(text))
         .fetchSemanticsNodes()
         .isNotEmpty()
   }

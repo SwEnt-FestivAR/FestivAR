@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.details
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,12 +27,12 @@ class ChatDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(tags.MORE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if the volunteer preview is drawn with the organizer's rights. */
+  /** Breaks if the volunteer preview is drawn with the organizer's rights or without the chat. */
   @Test
   fun volunteerPreview_showsTheChatWithoutMenu() {
     composeTestRule.setContent { ChatDetailsVolunteerPreview() }
 
-    composeTestRule.onNodeWithTag(tags.TITLE).assertTextEquals("Bar crew")
+    composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
     composeTestRule.onNodeWithTag(tags.MORE_BUTTON).assertDoesNotExist()
   }
 
