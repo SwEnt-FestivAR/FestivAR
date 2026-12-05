@@ -123,11 +123,11 @@ class VoiceWaveformTest {
   /** Breaks if a wide waveform leaves empty room on the right instead of filling its width. */
   @Test
   fun wideWaveformFillsItsWidth() {
-    // 400 pixels hold 67 bars, so the bars of the note are repeated up to the last one.
-    draw(List(40) { if (it == 39) 1f else 0f }, width = 400)
+    // 300 pixels hold 50 bars, so the bars of the note are repeated up to the last one.
+    draw(List(40) { if (it == 39) 1f else 0f }, width = 300)
 
-    assertEquals(67, drawnBars())
-    assertTrue(heightOf(66) >= FULL_HEIGHT)
+    assertEquals(50, drawnBars())
+    assertTrue(heightOf(49) >= FULL_HEIGHT)
   }
 
   /** Breaks if bars are drawn as played before anything of the note was played. */

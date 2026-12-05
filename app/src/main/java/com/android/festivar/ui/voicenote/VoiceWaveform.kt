@@ -14,18 +14,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.model.audio.WAVEFORM_BAR_COUNT
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.voiceNoteThumb
 
 private val BAR_WIDTH = 3.dp
 private val BAR_GAP = 3.dp
 private val MAX_BAR_HEIGHT = 22.dp
 private val THUMB_RADIUS = 6.dp
 private val PRESSED_THUMB_RADIUS = 9.dp
-private val THUMB_COLOR = Color(0xFF34B7F1)
 
 /**
  * The waveform of a voice note: as many bars as the width allows, centred vertically.
@@ -64,7 +63,7 @@ internal fun VoiceWaveform(
     }
     if (showThumb) {
       val thumbX = progress.coerceIn(0f, 1f) * size.width
-      drawCircle(THUMB_COLOR, thumbRadius.toPx(), Offset(thumbX, size.height / 2))
+      drawCircle(voiceNoteThumb, thumbRadius.toPx(), Offset(thumbX, size.height / 2))
     }
   }
 }
