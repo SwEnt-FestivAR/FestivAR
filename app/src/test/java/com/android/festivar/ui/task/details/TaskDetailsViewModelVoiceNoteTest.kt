@@ -628,8 +628,8 @@ class TaskDetailsViewModelVoiceNoteTest {
   // Position
 
   /**
-   * Breaks if the section does not follow the position of the player while the note plays, or
-   * loses it when the note is paused.
+   * Breaks if the section does not follow the position of the player while the note plays, or loses
+   * it when the note is paused.
    */
   @Test
   fun position_followsThePlayerAndIsKeptWhilePaused() {

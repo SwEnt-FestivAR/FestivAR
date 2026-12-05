@@ -16,12 +16,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -82,18 +82,17 @@ class VoiceNotePlayerTest {
       position: Duration? = null,
       enabled: Boolean = true,
       trailing: (@Composable () -> Unit)? = null,
-  ) =
-      composeTestRule.setContent {
-        AppTheme {
-          PlayerCard(
-              CARD,
-              isPlaying = isPlaying,
-              position = position,
-              enabled = enabled,
-              trailing = trailing,
-          )
-        }
-      }
+  ) = composeTestRule.setContent {
+    AppTheme {
+      PlayerCard(
+          CARD,
+          isPlaying = isPlaying,
+          position = position,
+          enabled = enabled,
+          trailing = trailing,
+      )
+    }
+  }
 
   /** The time the card asked to move to: the argument of its only call to onSeek. */
   private fun seekedTo(): Duration {
@@ -104,7 +103,9 @@ class VoiceNotePlayerTest {
 
   /** The waveform, the only node of the card that gives a progress. */
   private fun waveform() =
-      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+      composeTestRule.onNode(
+          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+      )
 
   private fun hasProgress(progress: Float) =
       SemanticsMatcher.expectValue(
