@@ -21,14 +21,14 @@ class TaskSearchTest {
           ownerId = "owner-1",
       )
 
-  // Breaks if an empty query, or one of spaces, tabs or line breaks, hides tasks.
+  /** Breaks if an empty query, or one of spaces, tabs or line breaks, hides tasks. */
   @Test
   fun aBlankQueryMatchesEveryTask() {
     assertTrue(task.matchesQuery(""))
     assertTrue(task.matchesQuery("\t\n "))
   }
 
-  // Breaks if only the start of the title, or only the whole title, is searched.
+  /** Breaks if only the start of the title, or only the whole title, is searched. */
   @Test
   fun anyPartOfTheTitleMatches() {
     assertTrue(task.matchesQuery("power"))
@@ -36,13 +36,13 @@ class TaskSearchTest {
     assertTrue(task.matchesQuery("Run power to stage"))
   }
 
-  // Breaks if the location is not searched.
+  /** Breaks if the location is not searched. */
   @Test
   fun aPartOfTheLocationMatches() {
     assertTrue(task.matchesQuery("marquee"))
   }
 
-  // Breaks if the case matters, accented letters included.
+  /** Breaks if the case matters, accented letters included. */
   @Test
   fun theCaseIsIgnored() {
     assertTrue(task.matchesQuery("POWER"))
@@ -50,15 +50,17 @@ class TaskSearchTest {
     assertTrue(task.copy(title = "Fête de la musique").matchesQuery("FÊTE"))
   }
 
-  // Breaks if the spaces around the query are searched, or the ones inside dropped or merged.
+  /** Breaks if the spaces around the query are searched, or the ones inside dropped or merged. */
   @Test
   fun onlyTheSpacesAroundTheQueryAreIgnored() {
     assertTrue(task.matchesQuery("  power "))
     assertFalse(task.matchesQuery("power  to"))
   }
 
-  // Breaks if a text found nowhere, or only in the description, matches, or if the title and the
-  // location are searched as one text joined together.
+  /**
+   * Breaks if a text found nowhere or only in the description matches, or the title and location
+   * are searched as one text.
+   */
   @Test
   fun aQueryOutsideTheTitleAndTheLocationDoesNotMatch() {
     assertFalse(task.matchesQuery("bar"))
@@ -66,7 +68,7 @@ class TaskSearchTest {
     assertFalse(task.matchesQuery("stage Main"))
   }
 
-  // Breaks if the query is read as a regular expression instead of plain text.
+  /** Breaks if the query is read as a regular expression instead of plain text. */
   @Test
   fun theQueryIsPlainText() {
     assertTrue(task.copy(title = "Stage (A) check").matchesQuery("(A)"))

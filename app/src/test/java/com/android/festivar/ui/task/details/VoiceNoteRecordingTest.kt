@@ -268,7 +268,7 @@ class VoiceNoteRecordingTest {
     file.deleteRecursively()
   }
 
-  /** Breaks if dropping a recording whose file is already gone still returns to idle. */
+  /** Breaks if cancelling a recording whose file is already gone does not return to Idle. */
   @Test
   fun cancelSend_dropsTheRecordingWhenItsFileIsAlreadyGone() {
     val subject = recording
@@ -390,7 +390,9 @@ class VoiceNoteRecordingTest {
     assertEquals(RecordingStage.Idle, subject.stage.value)
   }
 
-  /** Breaks if retrying a waiting recording bypasses the send-stage guard. */
+  /**
+   * Breaks if retrying a recording that still waits for confirmation uploads it or drops its file.
+   */
   @Test
   fun retrySend_isIgnoredFromWaiting() = runTest {
     val subject = recording
@@ -498,7 +500,10 @@ class VoiceNoteRecordingTest {
     assertEquals(listOf("https://fake/task/1.m4a"), storage.deletions)
   }
 
-  /** Breaks if a new recording cannot replace an unsent failed recording. */
+  /**
+   * Breaks if a new recording does not delete the file of a recording that could not be sent, or
+   * does not start.
+   */
   @Test
   fun newRecording_dropsAnUnsentRecording() {
     storage.uploadFailure = IOException("offline")

@@ -26,6 +26,7 @@ class ProfileNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = ProfileNavigator(navController)
 
+  /** Breaks if back from the profile does not pop the back stack. */
   @Test
   fun backClickGoesBackToThePreviousScreen() {
     navigator.onBack()
@@ -33,6 +34,10 @@ class ProfileNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /**
+   * Breaks if signing out does not open the login with the whole graph popped, so back could return
+   * to the app.
+   */
   @Test
   fun signedOutNavigatesToLoginAndClearsTheBackStack() {
     val options = slot<NavOptionsBuilder.() -> Unit>()
@@ -45,6 +50,7 @@ class ProfileNavigatorTest {
     assertTrue(navOptions.isPopUpToInclusive())
   }
 
+  /** Breaks if the settings button does not launch an intent. */
   @Test
   fun settingsClickLaunchesSettingsActivity() {
     var launchedIntent: Intent? = null
@@ -55,6 +61,9 @@ class ProfileNavigatorTest {
     assertNotNull(launchedIntent)
   }
 
+  /**
+   * Breaks if the settings button does not start the SettingsActivity from the navigator's context.
+   */
   @Test
   fun settingsClickStartsSettingsActivityFromNavigatorContext() {
     val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()

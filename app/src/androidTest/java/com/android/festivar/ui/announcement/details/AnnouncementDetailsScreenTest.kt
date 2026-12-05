@@ -76,6 +76,10 @@ class AnnouncementDetailsScreenTest {
           )
       )
 
+  /**
+   * Breaks if a detail of the announcement is not shown, or the pin button does not save the pin
+   * and switch its label each way.
+   */
   @Test
   fun showsDetailsAndSwitchesPinButtonAfterSaving() {
     val viewModel =
@@ -126,6 +130,10 @@ class AnnouncementDetailsScreenTest {
     assertFalse(runBlocking { events.getEvent("event-1").announcements.single().pinned })
   }
 
+  /**
+   * Breaks if an announcement that cannot be loaded shows no error, Retry does not call onRetry, or
+   * the pin button shows.
+   */
   @Test
   fun showsLoadingErrorAndRetriesWhenAnnouncementIsUnavailable() {
     var retryCount = 0
@@ -150,6 +158,10 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
+  /**
+   * Breaks if an unknown author does not get the fallback name, empty optional details are shown,
+   * or Back does not call onBack.
+   */
   @Test
   fun showsFallbackAuthorAndHidesEmptyOptionalDetails() {
     val announcement = announcement.copy(priority = AnnouncementPriority.INFO)
@@ -183,6 +195,10 @@ class AnnouncementDetailsScreenTest {
     assertEquals(1, backCount)
   }
 
+  /**
+   * Breaks if a refresh hides the details already shown or shows the spinner, empty details are
+   * shown, or Pin is enabled without an author.
+   */
   @Test
   fun showsExistingDetailsWhileRefreshingAndDisablesPinWithoutAuthor() {
     composeTestRule.setContent {
@@ -206,6 +222,10 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertIsNotEnabled()
   }
 
+  /**
+   * Breaks if a loaded announcement shows Retry with a save error, shows a blank author or content,
+   * or an http link does not open or show without its scheme.
+   */
   @Test
   fun opensHttpLinkAndHidesBlankAuthorAndRetryForLoadedAnnouncement() {
     val link = "http://vidyfest.ch/map"
@@ -239,6 +259,7 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithText("vidyfest.ch/map").assertIsDisplayed()
   }
 
+  /** Breaks if a link that no app can open, an invalid one or a refused one crashes the screen. */
   @Test
   fun failedUriLaunchDoesNotCrashTheScreen() {
     var openAttempts = 0
@@ -290,6 +311,7 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.link(announcement.links.single())).assertIsDisplayed()
   }
 
+  /** Breaks if the screen ignores its modifier, or Back does not call onBack once. */
   @Test
   fun screenUsesModifierAndBackCallback() {
     var backCount = 0
@@ -323,6 +345,7 @@ class AnnouncementDetailsScreenTest {
     assertEquals(1, backCount)
   }
 
+  /** Breaks if the default actions of the content crash or change what is shown. */
   @Test
   fun defaultContentActionsAreNoOps() {
     val uiState =
@@ -387,6 +410,7 @@ class AnnouncementDetailsScreenTest {
     assertEquals(1, edits)
   }
 
+  /** Breaks if the preview loses the title, author, description or link of the announcement. */
   @Test
   fun previewRendersRepresentativeAnnouncementDetails() {
     composeTestRule.setContent { AnnouncementDetailsContentPreview() }
@@ -422,7 +446,10 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
-  /** Breaks if a member whose role may not pin or edit is shown either button by the screen. */
+  /**
+   * Breaks if the screen shows a visitor the pin or the edit button, or sends them back from the
+   * announcement.
+   */
   @Test
   fun visitorSeesTheAnnouncementWithoutThePinButton() {
     var backCount = 0
@@ -444,7 +471,8 @@ class AnnouncementDetailsScreenTest {
   }
 
   /**
-   * Breaks if the screen does not show the edit button to a role that may edit the announcement.
+   * Breaks if the screen does not show the owner the edit button, or tapping it does not call
+   * onEdit.
    */
   @Test
   fun ownerSeesTheEditButtonThatCallsOnEdit() {

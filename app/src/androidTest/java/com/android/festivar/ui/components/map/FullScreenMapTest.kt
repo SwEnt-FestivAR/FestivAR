@@ -27,8 +27,8 @@ class FullScreenMapTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
-   * Breaks if the map is not on screen when it is given one location. A pin in its content only
-   * checks that it does not break the map: no test can see the pin.
+   * Breaks if the map is not on screen when it is given one location and a pin, which only checks
+   * that the pin does not break the map since no test can see it.
    */
   @Test
   fun map_withOneLocation_isDisplayed() {

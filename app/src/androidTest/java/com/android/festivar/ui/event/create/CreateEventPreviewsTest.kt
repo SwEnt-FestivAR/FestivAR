@@ -18,6 +18,9 @@ import org.junit.runner.RunWith
 class CreateEventPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  /**
+   * Breaks if the preview of the Create event screen stops showing one of its fields or buttons.
+   */
   @Test
   fun createEventScreenPreview_ShowsAllContent() {
     composeTestRule.setContent { CreateEventScreenPreview() }

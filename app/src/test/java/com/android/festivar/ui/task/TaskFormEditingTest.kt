@@ -20,7 +20,9 @@ class TaskFormEditingTest {
   private val state = MutableStateFlow(CreateTaskUiState())
   private val editing = TaskFormEditing().also { it.applyEdit = { change -> state.update(change) } }
 
-  // Breaks if the title setter does not mark the title as edited, so a blank title shows no error.
+  /**
+   * Breaks if the title setter does not mark the title as edited, so a blank title shows no error.
+   */
   @Test
   fun theTitleSetterMarksTheTitleAsEdited() {
     editing.updateTitle("Run power to stage")
@@ -29,7 +31,7 @@ class TaskFormEditingTest {
     assertTrue(state.value.titleEdited)
   }
 
-  // Breaks if decrementing goes below MIN_MAX_ASSIGN.
+  /** Breaks if decrementing goes below MIN_MAX_ASSIGN. */
   @Test
   fun decrementStopsAtTheMinimum() {
     editing.incrementMaxAssign()
@@ -51,35 +53,37 @@ class TaskFormEditingTest {
     assertEquals(expected(before), state.value)
   }
 
-  // Breaks if updateDescription writes another field or drops the text.
+  /** Breaks if updateDescription writes another field or drops the text. */
   @Test
   fun updateDescriptionChangesOnlyTheDescription() =
       assertOnly({ it.copy(description = "Blue crate") }) {
         editing.updateDescription("Blue crate")
       }
 
-  // Breaks if updateLocation writes another field or drops the text.
+  /** Breaks if updateLocation writes another field or drops the text. */
   @Test
   fun updateLocationChangesOnlyTheLocation() =
       assertOnly({ it.copy(location = "Stage") }) { editing.updateLocation("Stage") }
 
-  // Breaks if updatePriority writes another field or ignores the priority.
+  /** Breaks if updatePriority writes another field or ignores the priority. */
   @Test
   fun updatePriorityChangesOnlyThePriority() =
       assertOnly({ it.copy(priority = Priority.HIGH) }) { editing.updatePriority(Priority.HIGH) }
 
-  // Breaks if incrementMaxAssign adds more than one or touches another field.
+  /** Breaks if incrementMaxAssign adds more than one or touches another field. */
   @Test
   fun incrementMaxAssignAddsOneAndChangesNothingElse() =
       assertOnly({ it.copy(maxAssign = MIN_MAX_ASSIGN + 1) }) { editing.incrementMaxAssign() }
 
-  // Breaks if typed digits are not parsed as the new number, or another field changes.
+  /** Breaks if typed digits are not parsed as the new number, or another field changes. */
   @Test
   fun updateMaxAssignChangesOnlyTheMaximum() =
       assertOnly({ it.copy(maxAssign = 12) }) { editing.updateMaxAssign("12") }
 
-  // Breaks if updateEstimatedMinutes keeps a non digit or more than MAX_ESTIMATED_DIGITS digits,
-  // so the number no longer fits in an Int.
+  /**
+   * Breaks if updateEstimatedMinutes keeps a non digit or more than MAX_ESTIMATED_DIGITS digits, so
+   * the number no longer fits in an Int.
+   */
   @Test
   fun updateEstimatedMinutesKeepsOnlyDigitsUpToTheLimit() {
     assertOnly({ it.copy(estimatedMinutes = "60") }) { editing.updateEstimatedMinutes("6x0") }

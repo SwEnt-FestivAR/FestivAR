@@ -19,7 +19,10 @@ class UserListCategorizeTest {
   private fun categorize(users: List<User>, categories: Map<User, String?>) =
       com.android.festivar.ui.components.people.categorize(users, { categories[it] }, unknown)
 
-  /** Without categoryOf, all the users are in one category without header, in their order. */
+  /**
+   * Breaks if, without categoryOf, the users are not in a single category without header, in their
+   * order.
+   */
   @Test
   fun withoutCategoryOfAllUsersAreInOneCategoryWithoutHeader() {
     assertEquals(
@@ -28,7 +31,10 @@ class UserListCategorizeTest {
     )
   }
 
-  /** Categories come in the order they first appear, and users keep their order inside them. */
+  /**
+   * Breaks if the categories are not in their order of first appearance, or the users change order
+   * inside them.
+   */
   @Test
   fun keepsTheOrderOfCategoriesAndOfUsers() {
     val categories = mapOf(ana to "Volunteers", ben to "Organizer", cleo to "Volunteers")
@@ -42,7 +48,9 @@ class UserListCategorizeTest {
     )
   }
 
-  /** Users without category go in the last category, even when they come first. */
+  /**
+   * Breaks if users without a category are not put in the last category, even when they come first.
+   */
   @Test
   fun usersWithoutCategoryGoInTheLastCategory() {
     assertEquals(
@@ -51,7 +59,7 @@ class UserListCategorizeTest {
     )
   }
 
-  /** A category named like the last one is merged with it rather than shown twice. */
+  /** Breaks if a category named like the last one is shown twice instead of merged with it. */
   @Test
   fun aCategoryNamedLikeTheLastOneIsMergedWithIt() {
     val categories = mapOf(ana to null, ben to unknown, cleo to "Organizer")
@@ -62,7 +70,7 @@ class UserListCategorizeTest {
     )
   }
 
-  /** No users give no category, except the single category without header of a plain list. */
+  /** Breaks if no users give a category, or a plain list without users loses its empty category. */
   @Test
   fun noUsersGiveNoCategoryButOneEmptyWithoutCategoryOf() {
     assertEquals(emptyList<UserCategory>(), categorize(emptyList(), emptyMap()))

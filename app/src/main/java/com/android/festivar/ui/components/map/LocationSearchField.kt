@@ -52,7 +52,8 @@ fun LocationSearchField(
     onFocusLost: () -> Unit = {},
 ) {
   var focused by remember { mutableStateOf(false) }
-  val expanded = focused && enabled && state.hasSuggestions()
+  // A field that gets disabled loses the focus, so `focused` also closes the menu then.
+  val expanded = focused && state.hasSuggestions()
 
   // The menu follows the focus and the state only: a tap on the field does not toggle it.
   ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = {}) {

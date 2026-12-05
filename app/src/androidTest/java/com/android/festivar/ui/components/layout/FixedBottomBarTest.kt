@@ -44,9 +44,9 @@ class FixedBottomBarTest {
   }
 
   /**
-   * Breaks if the bar leaves the bottom of the page, or if its content is not kept above the system
-   * navigation bar. The navigation bar is simulated with 48dp of insets, so the test does not
-   * depend on the navigation mode of the device or on the padding of the bar.
+   * Breaks if the bar leaves the bottom of the page, or its content is not kept above the system
+   * navigation bar, simulated with 48dp of insets so the test does not depend on the navigation
+   * mode of the device or on the padding of the bar.
    */
   @Test
   fun staysAtTheBottomAboveTheNavigationBar() {
