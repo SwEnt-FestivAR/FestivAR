@@ -398,15 +398,7 @@ interface DataRepository {
       eventsRepository.editEvent(eventId, newEvent)
       undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
 
-      for ((old, new) in tasks.zip(newTasks)) {
-        if (old != new) {
-          tasksRepository.editTask(new.taskId, new)
-          undoProcess.addFirst { tasksRepository.editTask(old.taskId, old) }
-        }
-      }
-
-      usersRepository.editUser(userId, newUser)
-      undoProcess.addFirst { usersRepository.editUser(userId, user) }
+      editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
     } catch (e: Exception) {
       rollback(undoProcess, e)
       throw e
