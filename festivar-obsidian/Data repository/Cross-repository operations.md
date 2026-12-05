@@ -99,7 +99,7 @@ Three private helpers do the repeated writes:
 - If `newRole` has both `CAN_SEE_TASK` and `CAN_TAKE_TASK` (a promotion, or a change between staff roles), only the event is written, with the new role. No task or user is read or written.
 - If `newRole` lacks one of them (today only `VISITOR`; both are checked in case the roles change), it then reads the user and `tasksRepository.getAllTasks(eventId)`, and:
   - removes the user from the assignees of every task that lists them, in `tasksRepository` and in the event (`event.copy(tasks = newTasks)`, as in `quitEvent`);
-  - removes from the user's `tasksAssigned` only the tasks they were assigned to. A task they own without being assigned stays listed, so it still shows in their My Tasks;
+  - removes from the user's `tasksAssigned` only the tasks they were assigned to. A task they own without being assigned stays listed, but My Tasks does not show it, since it only shows the tasks the user is assigned to;
   - never changes `Task.ownerId`.
 - Writes the event, then the tasks and the user through `editTasksAndUser`. A failed write undoes the earlier ones, including the role change, with `rollback`.
 - Unlike `quitEvent`, the member stays in the event and keeps the event in `joinedEvents`.
