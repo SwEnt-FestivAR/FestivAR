@@ -12,7 +12,7 @@ class GpsSampleTest {
     assertEquals(expectedMessage, exception.message)
   }
 
-  /** Breaks if a perfect reading (accuracy 0) is refused. */
+  /** Breaks if a sample loses its position, or a perfect reading of accuracy 0 is refused. */
   @Test
   fun aGpsSampleKeepsItsPositionAndAccuracy() {
     val position = GeoPosition(46.5191, 6.5668)

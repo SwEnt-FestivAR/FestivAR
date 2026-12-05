@@ -62,6 +62,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.showCreateTaskScreen()
   }
 
+  /**
+   * Breaks if the screen loses its back button, title, Create button or a field, Create is enabled
+   * on an empty form, or an error shows.
+   */
   @Test
   fun displayAllComponents() {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).assertIsDisplayed()
@@ -77,8 +81,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.checkNoFieldErrorIsDisplayed()
   }
 
-  // Breaks if the description loses its long limit and counter, or if another field (e.g. the
-  // title) gets a counter too.
+  /**
+   * Breaks if the description loses its long limit and counter, or if another field (e.g. the
+   * title) gets a counter too.
+   */
   @Test
   fun onlyTheDescriptionShowsACharacterCounter() {
     composeTestRule.checkTheOnlyCounterIsUnder(
@@ -87,6 +93,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     )
   }
 
+  /**
+   * Breaks if a blank title shows no error or allows Create, or the error stays once a title is
+   * entered.
+   */
   @Test
   fun aBlankTitleShowsAnErrorUntilATitleIsEntered() {
     composeTestRule.enterCreateTaskTitle(" ") // Title is mandatory
@@ -143,6 +153,9 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertNull(viewModel.uiState.value.range.startDate)
   }
 
+  /**
+   * Breaks if the people needed do not start at one with the minus disabled and the plus enabled.
+   */
   @Test
   fun thePeopleNeededStepperStartsAtOneWithTheMinusDisabled() {
     composeTestRule.checkCreateTaskMaxAssignIs(1)
@@ -154,6 +167,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
         .assertIsEnabled()
   }
 
+  /**
+   * Breaks if plus and minus do not change the people needed by one, down to one, or the stepper
+   * shows an error.
+   */
   @Test
   fun thePlusAndMinusChangeThePeopleNeededByOneDownToOne() {
     composeTestRule.enterCreateTaskTitle("Run power to stage")
@@ -176,6 +193,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsEnabled()
   }
 
+  /**
+   * Breaks if an estimate of zero shows no error or allows Create, or the error stays once it is
+   * cleared.
+   */
   @Test
   fun anEstimatedTimeOfZeroShowsAnErrorUntilItIsFixedOrCleared() {
     composeTestRule.enterCreateTaskTitle("Run power to stage")
@@ -189,6 +210,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsEnabled()
   }
 
+  /** Breaks if a minus sign typed in the estimated time is kept. */
   @Test
   fun aMinusSignTypedInTheEstimatedTimeIsNotKept() {
     composeTestRule.enterCreateTaskEstimatedTime("-")
@@ -202,6 +224,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
         .assert(hasText("30", substring = true) and !hasText("-", substring = true))
   }
 
+  /** Breaks if the priority, the people needed or the estimated time are not saved on the task. */
   @Test
   fun savingThePriorityThePeopleAndTheEstimatedTimeAddsThemToTheTask() {
     composeTestRule.enterCreateTaskTitle("Run power to stage")
@@ -216,6 +239,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(Duration.ofMinutes(90), saved.estimatedTime)
   }
 
+  /**
+   * Breaks if saving a complete form does not store the task with its fields, or does not call
+   * onCreated instead of onBack.
+   */
   @Test
   fun savingACompleteFormAddsTheTaskAndRedirects() {
     composeTestRule.enterCreateTaskDetails(completeForm)
@@ -232,6 +259,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(0, backCount)
   }
 
+  /**
+   * Breaks if a failed save shows no error or stores a task, or the retry does not save it and
+   * clear the error.
+   */
   @Test
   fun aFailedSaveShowsAnErrorAndCanBeRetried() {
     addTaskFails = true
@@ -258,6 +289,10 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(1, createdCount)
   }
 
+  /**
+   * Breaks if back leaves or the inputs stay enabled while saving, or they are not enabled again
+   * once saved.
+   */
   @Test
   fun savingBlocksBackAndDisablesInputsUntilSaveFinishes() {
     addTaskGate = CompletableDeferred()
@@ -279,12 +314,14 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertIsEnabled()
   }
 
+  /** Breaks if the back arrow on an untouched form asks before leaving. */
   @Test
   fun goingBackFromAnUntouchedFormLeavesWithoutAsking() {
     composeTestRule.clickOnBack()
     assertEquals(1, backCount)
   }
 
+  /** Breaks if the back arrow on an edited form leaves without asking, or Keep editing leaves. */
   @Test
   fun goingBackFromAnEditedFormAsksBeforeLeaving() {
     composeTestRule.enterCreateTaskDetails(completeForm)
@@ -298,6 +335,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(0, backCount)
   }
 
+  /** Breaks if system back on an untouched form asks before leaving. */
   @Test
   fun systemBackFromAnUntouchedFormLeavesWithoutAsking() {
     Espresso.pressBack()
@@ -307,6 +345,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(1, backCount)
   }
 
+  /** Breaks if system back on an edited form leaves without asking. */
   @Test
   fun systemBackFromAnEditedFormAsksBeforeLeaving() {
     composeTestRule.enterCreateTaskDetails(completeForm)
@@ -318,6 +357,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(0, backCount)
   }
 
+  /** Breaks if system back on the open discard dialog leaves instead of closing it. */
   @Test
   fun systemBackDismissesTheOpenDiscardDialogAndStaysOnTheForm() {
     composeTestRule.enterCreateTaskDetails(completeForm)
@@ -333,6 +373,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(0, backCount)
   }
 
+  /** Breaks if going back once the task is created asks before leaving. */
   @Test
   fun goingBackOnceTheTaskIsCreatedLeavesWithoutAsking() {
     composeTestRule.enterCreateTaskDetails(completeForm)
@@ -344,6 +385,7 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     assertEquals(1, backCount)
   }
 
+  /** Breaks if discarding an edited form saves the task or stays on the screen. */
   @Test
   fun discardingAnEditedFormLeavesTheScreenWithoutSaving() {
     composeTestRule.enterCreateTaskDetails(completeForm)

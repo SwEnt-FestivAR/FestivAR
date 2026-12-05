@@ -65,7 +65,7 @@ class ChatsOverviewNavigatorTest {
     verify { navController.navigate(AppScreens.chat("chat-1")) }
   }
 
-  /** Breaks if selecting a chat during transition opens another chat route. */
+  /** Breaks if a tap on a chat during the overview exit transition opens another chat route. */
   @Test
   fun selectChatClickDoesNotNavigateWhenNotAtCurrentEntry() {
     every { navController.currentBackStackEntry } returns mockk()

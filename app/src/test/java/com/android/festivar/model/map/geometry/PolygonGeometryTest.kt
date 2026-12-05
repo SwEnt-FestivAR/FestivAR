@@ -131,8 +131,8 @@ class PolygonGeometryTest {
   }
 
   /**
-   * Breaks if a ray passing exactly through a corner is counted twice or not at all: (5, 5) is in
-   * the notch of the L, level with its inner corner.
+   * Breaks if a ray passing exactly through a corner is counted twice or not at all: (2, 5) and
+   * (-2, 5) are level with the inner corner of the L, and (7, 7) is in its notch.
    */
   @Test
   fun aPointLevelWithACornerIsCountedOnce() {

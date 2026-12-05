@@ -63,7 +63,10 @@ class BottomBarBackStackTest {
     composeTestRule.waitForIdle()
   }
 
-  // Breaks if the Events tab stops working from a tab opened through the bar.
+  /**
+   * Breaks if tapping Events from a tab opened through the bar, such as Profile, does not show the
+   * events overview.
+   */
   @Test
   fun theEventsTabLeavesATabOpenedFromTheBar() {
     tap(NavigationTab.PROFILE)
@@ -72,7 +75,7 @@ class BottomBarBackStackTest {
     assertEquals(AppScreens.EventsOverview.name, currentRoute())
   }
 
-  // Breaks if the profile opened from the bar blocks the other tabs.
+  /** Breaks if the profile opened from the bar blocks the other tabs. */
   @Test
   fun theMyTasksTabLeavesTheProfile() {
     tap(NavigationTab.PROFILE)
@@ -82,7 +85,7 @@ class BottomBarBackStackTest {
     assertEquals(AppScreens.MyTasks.name, currentRoute())
   }
 
-  // Breaks if the Events tab forgets the event the user was in when they come back from a tab.
+  /** Breaks if the Events tab forgets the event the user was in when they come back from a tab. */
   @Test
   fun theEventsTabComesBackToTheEventLeftOpen() {
     open(AppScreens.EventDetails)
@@ -93,7 +96,9 @@ class BottomBarBackStackTest {
     assertEquals(AppScreens.EventDetails.name, currentRoute())
   }
 
-  // Breaks if tab switches pile up, so that back from a tab no longer lands on the events overview.
+  /**
+   * Breaks if tab switches pile up, so that back from a tab no longer lands on the events overview.
+   */
   @Test
   fun backFromATabReturnsToTheEventsOverview() {
     tap(NavigationTab.PROFILE)

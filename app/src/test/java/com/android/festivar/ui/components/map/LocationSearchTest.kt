@@ -106,7 +106,10 @@ class LocationSearchTest {
     assertEquals(LocationSearchState.Results(listOf(vidy)), search.state.value)
   }
 
-  /** Breaks if a key typed before the pause ends does not restart the wait or sends a request. */
+  /**
+   * Breaks if a key typed before the pause ends does not restart the wait, so that a request is
+   * sent for a text the user was still typing.
+   */
   @Test
   fun typingFast_sendsOnlyTheLastQuery() = runTest {
     val repository = FakeLocationRepository { listOf(vidy) }

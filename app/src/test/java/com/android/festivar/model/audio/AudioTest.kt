@@ -14,6 +14,7 @@ class AudioTest {
 
   private val tempFile = File.createTempFile("sample", ".m4a")
 
+  /** Breaks if an Audio no longer keeps its file, file name or duration. */
   @Test
   fun init_withValidFileAndPositiveDuration_succeeds() {
     val audio =
@@ -26,6 +27,7 @@ class AudioTest {
     assertEquals(Duration.ofSeconds(5), audio.duration)
   }
 
+  /** Breaks if an Audio with a zero duration is accepted or refused with another message. */
   @Test
   fun init_withZeroDuration_throwsIllegalArgumentException() {
     val exception =
@@ -35,6 +37,7 @@ class AudioTest {
     assertEquals("The duration must be positive.", exception.message)
   }
 
+  /** Breaks if an Audio with a negative duration is accepted or refused with another message. */
   @Test
   fun init_withNegativeDuration_throwsIllegalArgumentException() {
     val exception =

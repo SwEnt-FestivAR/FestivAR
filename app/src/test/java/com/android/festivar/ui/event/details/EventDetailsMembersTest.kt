@@ -219,7 +219,10 @@ class EventDetailsMembersTest {
         .forEach { composeTestRule.onAllNodesWithTag(it).assertCountEquals(0) }
   }
 
-  /** Breaks if an element is shown or hidden by another permission than its own. */
+  /**
+   * Breaks if a staff member cannot see the tasks and the members, or is shown the menu of the
+   * event.
+   */
   @Test
   fun aStaffSeesTheTasksAndTheMembersButNotTheMenu() {
     setContent(MembersFixture.eventWithRoles(sara to Role.STAFF), currentUserId = sara.uid)

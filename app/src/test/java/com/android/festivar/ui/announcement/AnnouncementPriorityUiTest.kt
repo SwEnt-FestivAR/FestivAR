@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AnnouncementPriorityUiTest {
-  // Breaks if a priority gets the pill of another one, e.g. an urgent announcement in amber.
+  /** Breaks if a priority gets the pill of another one, e.g. an urgent announcement in amber. */
   @Test
   fun eachPriorityHasItsPillStyle() {
     assertEquals(PillStyle.ERROR, announcementPriorityPillStyle(AnnouncementPriority.URGENT))

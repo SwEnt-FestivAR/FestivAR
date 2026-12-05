@@ -165,6 +165,10 @@ class DataRepositoryFirebaseTest {
 
   // ********************************* Operations ********************************* //
 
+  /**
+   * Breaks if adding a task in Firestore does not store it and link it to its event, owner and
+   * assignees.
+   */
   @Test
   fun addTask_storesTheTaskAndLinksItToItsEventOwnerAndAssignees() = runBlocking {
     dataRepository.addTask(newTask)
@@ -177,6 +181,10 @@ class DataRepositoryFirebaseTest {
     assertUser(bob, listOf(e1), listOf(t1, t3))
   }
 
+  /**
+   * Breaks if deleting a task in Firestore leaves it in the repository, its event, its owner or its
+   * assignees.
+   */
   @Test
   fun deleteTask_removesTheTaskFromTheRepositoryItsEventOwnerAndAssignees() = runBlocking {
     dataRepository.deleteTask(t1)
@@ -187,6 +195,7 @@ class DataRepositoryFirebaseTest {
     assertUser(bob, listOf(e1), emptyList())
   }
 
+  /** Breaks if creating an event in Firestore does not store its members and add it to them. */
   @Test
   fun createEvent_storesTheEventAndAddsItToItsMembers() = runBlocking {
     val event =
@@ -206,6 +215,10 @@ class DataRepositoryFirebaseTest {
     assertUser(carla, listOf(e3), emptyList())
   }
 
+  /**
+   * Breaks if deleting an event in Firestore leaves the event or its tasks, or keeps them on its
+   * members.
+   */
   @Test
   fun deleteEvent_removesTheEventItsTasksAndUnlinksItsMembers() = runBlocking {
     dataRepository.deleteEvent(e1)
@@ -216,6 +229,10 @@ class DataRepositoryFirebaseTest {
     assertUser(bob, emptyList(), emptyList())
   }
 
+  /**
+   * Breaks if joining an event in Firestore does not add the user to its members and the event to
+   * the user.
+   */
   @Test
   fun joinEvent_addsTheUserToTheMembersAndTheEventToTheUser() = runBlocking {
     dataRepository.joinEvent(e1, carla)
@@ -224,6 +241,7 @@ class DataRepositoryFirebaseTest {
     assertUser(carla, listOf(e1), emptyList())
   }
 
+  /** Breaks if quitting an event in Firestore leaves the user in its members or its tasks. */
   @Test
   fun quitEvent_removesTheUserFromTheMembersAndTheTasksOfTheEvent() = runBlocking {
     dataRepository.quitEvent(e1, bob)
@@ -233,6 +251,10 @@ class DataRepositoryFirebaseTest {
     assertUser(bob, emptyList(), emptyList())
   }
 
+  /**
+   * Breaks if joining a task in Firestore does not add the user to its assignees and the task to
+   * the user.
+   */
   @Test
   fun joinTask_addsTheUserToTheAssigneesAndTheTaskToTheUser() = runBlocking {
     dataRepository.joinTask(t1, carla)
@@ -241,6 +263,10 @@ class DataRepositoryFirebaseTest {
     assertUser(carla, emptyList(), listOf(t1))
   }
 
+  /**
+   * Breaks if quitting a task in Firestore leaves the user in its assignees or the task in the
+   * user's tasks.
+   */
   @Test
   fun quitTask_removesTheUserFromTheAssigneesAndTheTaskFromTheUser() = runBlocking {
     dataRepository.quitTask(t1, bob)
@@ -251,7 +277,10 @@ class DataRepositoryFirebaseTest {
 
   // ********************************* Failures ********************************* //
 
-  // Each lookup reaches a different repository read: getEvent, getTask, getListUsers and getUser.
+  /**
+   * Breaks if an unknown event, task or user does not throw NoSuchElementException from each
+   * repository read, or changes any data.
+   */
   @Test
   fun unknownIds_throwNoSuchElementExceptionAndChangeNothing() = runBlocking {
     val unknown = "unknown-$runId"
@@ -265,8 +294,8 @@ class DataRepositoryFirebaseTest {
   }
 
   /**
-   * deleteEvent deletes the event and its task, then edits alice before bob. Once bob's edit fails,
-   * the undos write the deleted documents back with addTask and addEvent, and alice's old version.
+   * Breaks if a failed write while deleting an event is not undone in Firestore, the deleted
+   * documents included.
    */
   @Test
   fun failingWrite_isUndoneInFirestore() = runBlocking {

@@ -16,8 +16,10 @@ import org.junit.Test
 class ChatsOverviewPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  // Breaks if the preview stops showing the overview of the Figma: the event's title, the general
-  // chat and the user's own last message, with the "New chat" button.
+  /**
+   * Breaks if the preview loses the event's title, the general chat, the user's own last message or
+   * the New chat button.
+   */
   @Test
   fun preview_showsTheChatsOfTheFigma() {
     composeTestRule.setContent { ChatsOverviewContentPreview() }
@@ -30,8 +32,9 @@ class ChatsOverviewPreviewsTest {
     composeTestRule.onNodeWithTag(ChatsOverviewScreenTestTags.CREATE_CHAT_FAB).assertIsDisplayed()
   }
 
-  // Breaks if the volunteer preview shows the "New chat" button or loses its note without team
-  // chats.
+  /**
+   * Breaks if the volunteer preview shows the New chat button or loses its note without team chats.
+   */
   @Test
   fun volunteerPreview_showsTheNoteWithoutTheButton() {
     composeTestRule.setContent { ChatsOverviewVolunteerPreview() }
