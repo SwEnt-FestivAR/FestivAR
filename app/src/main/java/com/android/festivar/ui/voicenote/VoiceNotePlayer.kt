@@ -73,7 +73,12 @@ internal fun VoiceNotePlayer(
     VoiceWaveform(waveform, Modifier.weight(1f), progress)
     Text(
         formatVoiceDuration(position ?: duration),
-        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+        // Digits of the same width, so that the waveform keeps its width while the time counts.
+        style =
+            MaterialTheme.typography.bodySmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag(VoiceNoteTestTags.VOICE_NOTE_DURATION),
     )
