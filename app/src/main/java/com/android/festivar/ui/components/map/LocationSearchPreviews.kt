@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -97,15 +99,19 @@ internal fun LocationSearchFieldPreview() {
   }
 }
 
-/** The typed field with each menu under it: places, long names that wrap, no result, an error. */
+/**
+ * The typed field with each menu under it: one place, which has no divider, several places, long
+ * names that wrap, no result, an error.
+ */
 @Preview(showBackground = true)
 @Composable
 internal fun LocationSuggestionsPreview() {
   AppTheme {
     Column(
-        Modifier.padding(PreviewPadding),
+        Modifier.verticalScroll(rememberScrollState()).padding(PreviewPadding),
         verticalArrangement = Arrangement.spacedBy(PreviewSpacing),
     ) {
+      PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace)))
       PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace, PreviewSecondPlace)))
       PreviewFieldWithMenu(
           LocationSearchState.Results(listOf(PreviewLongPlace, PreviewSecondLongPlace))
