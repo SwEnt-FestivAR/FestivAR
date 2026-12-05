@@ -55,6 +55,23 @@
     <string name="priority_urgent">Urgent</string>
     <string name="create_task_discard_title">Discard this task?</string>
     <string name="create_task_error_save_failed">Unable to create the task.</string>
+    <!-- Chat create/edit form -->
+    <string name="create_chat_title">Create chat</string>
+    <string name="chat_form_back">Navigate back</string>
+    <string name="create_chat_button">Create chat</string>
+    <string name="create_chat_description">Make a chat for your crew, like Bar or Stage.</string>
+    <string name="create_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
+    <string name="chat_form_name_label">Chat name</string>
+    <string name="chat_form_members">Members</string>
+    <string name="chat_form_loading_members">Loading event members</string>
+    <string name="chat_form_members_unavailable">Members unavailable</string>
+    <string name="chat_form_choose_members">Choose members</string>
+    <string name="chat_form_done">Done</string>
+    <plurals name="chat_form_members_selected">
+        <item quantity="one">%d member selected</item>
+        <item quantity="other">%d members selected</item>
+    </plurals>
+    <string name="create_task_error_permission_check_failed">Unable to check your role in this event.</string>
     <string name="create_chat_error_load_failed">Unable to load event members.</string>
     <string name="create_chat_error_save_failed">Unable to create the chat.</string>
     <!-- Join event screen -->
@@ -87,4 +104,5 @@
     <string name="nav_task_details">Task details</string>
     <!-- The days of an event, then its location, e.g. "Fri 16 Oct · Parc de Vidy" -->
     <string name="event_dates_location" translatable="false">%1$s · %2$s</string>
+    <string name="chat_image_content_description" translatable="false">Chat image</string>
 </resources>

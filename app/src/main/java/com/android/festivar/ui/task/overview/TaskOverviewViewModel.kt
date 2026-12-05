@@ -1,10 +1,12 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.task.Task
 import java.time.Clock
 import java.time.Duration
@@ -42,6 +44,21 @@ enum class OverviewGroup {
 }
 
 /**
+ * What the signed-in user may do on the task overview, decided by their role in the event. A user
+ * who is not a member of the event, e.g. one kicked out since the overview was opened, may do
+ * nothing.
+ *
+ * @property canSeeTasks Whether the user may see the tasks of the event. `true` until a load proves
+ *   otherwise, so that the screen does not leave before the event is loaded or after a failed load.
+ * @property canCreateTask Whether the user may create a task, which shows the Add task button.
+ *   `false` until the event is loaded.
+ */
+data class TaskOverviewPermissions(
+    val canSeeTasks: Boolean = true,
+    val canCreateTask: Boolean = false,
+)
+
+/**
  * One overview row as data; the screen turns it into words. [peopleNeeded] is the task's
  * [Task.maxAssign], and [isFull] means no place is left on it.
  */
@@ -75,6 +92,8 @@ data class OverviewSectionUi(
  *   [TaskOverviewViewModel.refresh] runs.
  * @property noResultsFor the trimmed query when it is not blank and no task matches it, so the
  *   screen names the search instead of the empty line; null otherwise.
+ * @property permissions what the signed-in user may do on the overview, updated by each successful
+ *   load. A failed load keeps the previous ones.
  */
 data class TaskOverviewUiState(
     val filter: OverviewFilter = OverviewFilter.OPEN,
@@ -85,6 +104,7 @@ data class TaskOverviewUiState(
     val isLoading: Boolean = true,
     val errorMsg: String? = null,
     val noResultsFor: String? = null,
+    val permissions: TaskOverviewPermissions = TaskOverviewPermissions(),
 )
 
 /**
@@ -99,10 +119,15 @@ data class TaskOverviewUiState(
  * Nothing loads until [refresh] is called: the screen calls it on every resume, the first one
  * included, so a load at construction would fetch the tasks twice on open.
  *
- * @param userId the signed-in user, whose tasks MINE holds; the nav graph sends a signed-out user
- *   to the login before building this ViewModel.
- * @param dataRepository the app's data; the event's tasks are read from its
- *   [DataRepository.tasksRepository], and nothing is written.
+ * Each load also computes the [TaskOverviewPermissions] of the signed-in user from their role in
+ * the loaded event. A user who may not see the tasks, e.g. a visitor or a user no longer a member
+ * of the event, gets none of them, without error, and the tasks are not fetched.
+ *
+ * @param userId the signed-in user, whose tasks MINE holds and whose role in the event decides the
+ *   [TaskOverviewPermissions]; the nav graph sends a signed-out user to the login before building
+ *   this ViewModel.
+ * @param dataRepository the app's data; the event is read from its
+ *   [DataRepository.eventsRepository] and its tasks from its [DataRepository.tasksRepository].
  * @param clock decides what "now" is, so the NOW group can be tested.
  */
 class TaskOverviewViewModel(
@@ -131,19 +156,36 @@ class TaskOverviewViewModel(
   }
 
   /**
-   * Reloads this event's tasks; on failure the last sections stay and [errorMsg] is set. A load
-   * still running is cancelled first, so the newest call is the only one that can touch the state.
+   * Reloads this event, the user's permissions in it and its tasks; on failure the last sections
+   * and permissions stay and [errorMsg] is set. A user who may not see the tasks gets none of them,
+   * without error. A load still running is cancelled first, so the newest call is the only one that
+   * can touch the state.
    */
   fun refresh() {
     load?.cancel()
     load = viewModelScope.launch {
       _uiState.update { it.copy(isLoading = true) }
       try {
+        val event = dataRepository.eventsRepository.getEvent(eventId)
+        val isMember = userId in event.roles
+        val permissions =
+            TaskOverviewPermissions(
+                canSeeTasks = isMember && event.canAct(userId, Permission.CAN_SEE_TASK),
+                canCreateTask = isMember && event.canAct(userId, Permission.CAN_CREATE_TASK),
+            )
         tasks =
-            dataRepository.tasksRepository
-                .getAllTasks(eventId)
-                .sortedWith(compareBy(nullsLast()) { it: Task -> it.startTime }.thenBy { it.title })
-        _uiState.update { derive(it.copy(isLoading = false, errorMsg = null)) }
+            if (permissions.canSeeTasks) {
+              dataRepository.tasksRepository
+                  .getAllTasks(eventId)
+                  .sortedWith(
+                      compareBy(nullsLast()) { it: Task -> it.startTime }.thenBy { it.title }
+                  )
+            } else {
+              emptyList()
+            }
+        _uiState.update {
+          derive(it.copy(isLoading = false, errorMsg = null, permissions = permissions))
+        }
         tasksChanged.trySend(Unit)
       } catch (e: CancellationException) {
         throw e
@@ -251,7 +293,7 @@ class TaskOverviewViewModel(
               matches(it, state.filter) &&
                   (query.isEmpty() ||
                       it.title.contains(query, ignoreCase = true) ||
-                      it.location.contains(query, ignoreCase = true))
+                      it.location?.name.orEmpty().contains(query, ignoreCase = true))
             }
             .groupBy { sectionOf(it, now) }
             .toSortedMap(
@@ -305,7 +347,7 @@ class TaskOverviewViewModel(
   private fun row(task: Task) =
       OverviewRowUi(
           task = task,
-          location = task.location,
+          location = task.location?.name.orEmpty(),
           peopleNeeded = task.maxAssign,
           estimatedMinutes = task.estimatedTime?.toMinutes()?.toInt(),
           startTime = task.startTime?.withZoneSameInstant(clock.zone)?.toLocalTime(),

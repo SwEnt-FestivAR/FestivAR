@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import androidx.lifecycle.ViewModelStore
@@ -9,6 +10,9 @@ import com.android.festivar.model.audio.PendingRecording
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.audio.VoiceRecorderException
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
@@ -42,10 +46,12 @@ import org.junit.runner.RunWith
 class TaskDetailsViewModelVoiceNoteTest {
   private val repository = EditFailingRepository()
   private val users = UsersRepositoryLocal()
+  private val events = EventsRepositoryLocal()
   private val dataRepository =
       DataRepositoryLocal(
           authRepository = mockk(),
           tasksRepository = repository,
+          eventsRepository = events,
           usersRepository = users,
       )
   private val recorder = FakeVoiceRecorder()
@@ -55,6 +61,7 @@ class TaskDetailsViewModelVoiceNoteTest {
       VoiceNoteServices(recorder, storage, player, newId = { "id-${++ids}" }, now = { recordedAt })
   private val owner = User(uid = "owner")
   private val volunteer = User(uid = "volunteer")
+  private val teamLead = User(uid = "lead")
   private val recordedAt = ZonedDateTime.of(2026, 10, 17, 9, 12, 0, 0, ZoneOffset.UTC)
   private var ids = 0
 
@@ -70,6 +77,25 @@ class TaskDetailsViewModelVoiceNoteTest {
   @Before
   fun setUp() {
     Dispatchers.setMain(UnconfinedTestDispatcher())
+    // The owner of the task owns the event, so their role may edit it: they manage the note.
+    runBlocking {
+      events.addEvent(
+          Event(
+              eventId = "e1",
+              ownerId = owner.uid,
+              title = "Summer festival",
+              members = listOf(owner, volunteer, teamLead),
+              roles =
+                  mapOf(
+                      owner.uid to Role.OWNER,
+                      volunteer.uid to Role.STAFF,
+                      teamLead.uid to Role.TEAM_LEAD,
+                  ),
+              startDate = recordedAt,
+              endDate = recordedAt.plusHours(10),
+          )
+      )
+    }
   }
 
   @After
@@ -143,6 +169,33 @@ class TaskDetailsViewModelVoiceNoteTest {
     assertFalse(state.canManage)
     assertEquals(note, state.note)
     assertFalse(state.showRecordBar)
+  }
+
+  /** Breaks if a team lead cannot manage the note of a task they do not own. */
+  @Test
+  fun teamLead_canManageTheNoteOfATaskOfSomeoneElse() {
+    val state = viewModel(task(note), teamLead).section
+    assertTrue(state.canManage)
+    assertEquals(note, state.note)
+  }
+
+  /** Breaks if owning the task is enough to manage its note, whatever the role of the owner. */
+  @Test
+  fun taskOwnerWhoseRoleCannotEdit_canOnlyListen() {
+    val state = viewModel(task(note, ownerId = volunteer.uid), volunteer).section
+    assertFalse(state.canManage)
+    assertEquals(note, state.note)
+  }
+
+  /** Breaks if a team lead's recording is refused for not being the owner of the task. */
+  @Test
+  fun teamLead_canRecordAndSendANoteOnATaskOfSomeoneElse() {
+    val vm = viewModel(task(), teamLead)
+
+    vm.recordAndSend()
+
+    assertNotNull(stored().voiceNote)
+    assertNull(vm.uiState.value.errorMsg)
   }
 
   /** Breaks if a volunteer sees the section of a task that has no note. */

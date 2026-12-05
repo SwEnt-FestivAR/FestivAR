@@ -15,13 +15,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
-import com.android.festivar.ui.components.FestivarFieldWithError
-import com.android.festivar.ui.components.FestivarTextField
-import com.android.festivar.ui.components.FieldError
-import com.android.festivar.ui.components.LONG_TEXT_MAX_LENGTH
+import com.android.festivar.model.map.Location
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.DatesAndTimesFieldTags
 import com.android.festivar.ui.components.datetime.FestivarDatesAndTimes
+import com.android.festivar.ui.components.forms.FestivarFieldWithError
+import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
+import com.android.festivar.ui.components.map.LocationSearchField
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.components.map.LocationSearchTags
 
 /**
  * Identifies the event fields and validation messages rendered by [EventFields].
@@ -45,6 +49,11 @@ data class EventFieldsTestTags(
  * The caller owns the form state, supplies screen-specific [testTags], and handles the callbacks.
  * [timesError] is shown under the times; [allowPast] lets the dates picker choose days that are
  * over, for the screen that edits an existing event.
+ *
+ * The venue is a [LocationSearchField]: [venue] is its text, [venueSuggestions] the list under it,
+ * [onVenueSelect] the place the user taps, [venueSuggestionTags] the test tags of the list and
+ * [onVenueFocusLost] called when the venue loses the focus, for the form to blank a text that names
+ * no chosen place.
  */
 @Composable
 fun EventFields(
@@ -61,6 +70,10 @@ fun EventFields(
     onRangeChange: (DateTimeRange) -> Unit,
     onVenueChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
+    venueSuggestions: LocationSearchState = LocationSearchState.Idle,
+    onVenueSelect: (Location) -> Unit = {},
+    venueSuggestionTags: LocationSearchTags = LocationSearchTags(),
+    onVenueFocusLost: () -> Unit = {},
 ) {
   Column {
     FestivarFieldWithError(nameError, testTags.nameError) {
@@ -91,12 +104,16 @@ fun EventFields(
     )
     Spacer(modifier = Modifier.height(14.dp))
 
-    FestivarTextField(
-        value = venue,
-        onValueChange = onVenueChange,
+    LocationSearchField(
+        query = venue,
+        state = venueSuggestions,
+        onQueryChange = onVenueChange,
+        onSelect = onVenueSelect,
         label = stringResource(R.string.create_event_field_venue),
-        enabled = enabled,
         modifier = Modifier.testTag(testTags.venue),
+        enabled = enabled,
+        tags = venueSuggestionTags,
+        onFocusLost = onVenueFocusLost,
     )
     Spacer(modifier = Modifier.height(8.dp))
 

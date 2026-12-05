@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,16 +32,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
-import com.android.festivar.ui.components.FestivarChipSelector
-import com.android.festivar.ui.components.FestivarFieldError
-import com.android.festivar.ui.components.FestivarFieldWithError
-import com.android.festivar.ui.components.FestivarStepper
-import com.android.festivar.ui.components.FestivarTextField
-import com.android.festivar.ui.components.FieldError
-import com.android.festivar.ui.components.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.DatesAndTimesFieldTags
 import com.android.festivar.ui.components.datetime.FestivarDatesAndTimes
+import com.android.festivar.ui.components.forms.FestivarChipSelector
+import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.forms.FestivarFieldWithError
+import com.android.festivar.ui.components.forms.FestivarStepper
+import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.task.DiscardTaskDialog
 import com.android.festivar.ui.task.TaskFormBackHandling
 import com.android.festivar.ui.task.TaskFormLabels
@@ -98,7 +97,8 @@ class CreateTaskActions(
  * Create task screen, connected to its [viewModel], which knows the event the task belongs to and
  * its owner.
  *
- * @param onBack Called when the user leaves without creating a task.
+ * @param onBack Called when the user leaves without creating a task, and when their role in the
+ *   event cannot create one ([CreateTaskUiState.canActTask]).
  * @param onTaskCreated Called once the task has been saved.
  */
 @Composable
@@ -113,6 +113,11 @@ fun CreateTaskScreen(
   // The latest callback is called, even if the caller passed a new one during the save.
   val currentOnTaskCreated by rememberUpdatedState(onTaskCreated)
   LaunchedEffect(state.isCreated) { if (state.isCreated) currentOnTaskCreated() }
+
+  // A user whose role cannot create a task leaves at once, without the discard dialog: whatever
+  // they typed could not be saved anyway.
+  val canActTask = state.canActTask
+  LaunchedEffect(canActTask) { if (!canActTask) onBack() }
 
   TaskFormBackHandling(
       needsConfirmation = state.needsDiscardConfirmation,

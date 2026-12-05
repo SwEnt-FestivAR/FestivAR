@@ -12,8 +12,8 @@ enum class ArAvailability {
   SUPPORTED,
 
   /**
-   * The phone can run AR but Google Play Services for AR is missing or too old. The AR session asks
-   * for the install before it starts.
+   * The phone can run AR but Google Play Services for AR is missing or too old. The way into AR
+   * asks for the install before the AR session starts.
    */
   NEEDS_INSTALL,
 

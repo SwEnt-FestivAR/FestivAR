@@ -6,7 +6,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import com.android.festivar.ui.components.EmptyStateTestTags
+import com.android.festivar.ui.components.states.EmptyStateTestTags
 import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test

@@ -255,11 +255,8 @@ class TaskNavGraphTest {
    */
   @Test
   fun createTaskRoute_backButton_returnsToThePreviousScreen() {
-    val navController =
-        openOnTopOfStart(
-            AppScreens.createTask("event-1"),
-            FakeAuthRepository(currentUser = mockk(relaxed = true)),
-        )
+    // The owner of the event, whose role can create a task: any other user leaves at once.
+    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
 
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
@@ -273,8 +270,8 @@ class TaskNavGraphTest {
    */
   @Test
   fun createTaskRoute_doubleTapBackPopsOnlyOnce() {
-    val navController =
-        openOnTopOfStart(AppScreens.createTask("event-1"), mockk<AuthRepository>(relaxed = true))
+    // The owner of the event, whose role can create a task: any other user leaves at once.
+    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
 
     composeTestRule.mainClock.autoAdvance = false
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
@@ -351,10 +348,8 @@ class TaskNavGraphTest {
             navController,
             startDestination = AppScreens.taskDetails("t1", TaskOrigin.MY_TASKS),
         ) {
-          taskGraph(
-              navController,
-              DataRepositoryLocal(authRepository, tasksRepository = repository),
-          )
+          // The details read the event of the task, where the user's role lets them see it.
+          taskGraph(navController, dataRepository(authRepository))
         }
       }
     }

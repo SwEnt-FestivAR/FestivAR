@@ -1,6 +1,7 @@
 package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
 
 import androidx.activity.compose.BackHandler
@@ -45,10 +46,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
-import com.android.festivar.ui.components.FestivarConfirmDialog
-import com.android.festivar.ui.components.FestivarDiscardDialog
-import com.android.festivar.ui.components.FestivarFieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.event.create.IconsType

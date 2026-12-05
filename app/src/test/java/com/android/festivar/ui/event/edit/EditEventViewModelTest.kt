@@ -20,8 +20,8 @@ import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.FieldError
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.forms.FieldError
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic

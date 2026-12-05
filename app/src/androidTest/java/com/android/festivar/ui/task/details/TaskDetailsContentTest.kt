@@ -8,10 +8,9 @@ package com.android.festivar.ui.task.details
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.center
-import androidx.compose.ui.test.down
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -24,16 +23,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.up
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.PeopleCardTestTags
-import com.android.festivar.ui.components.UserListTestTags
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.people.PeopleCardTestTags
+import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -63,10 +63,21 @@ class TaskDetailsContentTest {
           description = "Use the blue crate.",
           startTime = ZonedDateTime.of(2026, 10, 17, 9, 30, 0, 0, ZoneId.of("Europe/Zurich")),
           endTime = ZonedDateTime.of(2026, 10, 17, 9, 50, 0, 0, ZoneId.of("Europe/Zurich")),
-          location = "Stage, north corner",
+          location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
           maxAssign = 2,
           assignees = listOf(sami),
           ownerId = "owner-1",
+      )
+
+  /** What a staff member may do: take tasks and mark the ones they hold done. */
+  private val volunteer = TaskDetailsPermissions(takePermission = true, markDonePermission = true)
+
+  /** What a role that may edit the task may do on it. */
+  private val editor =
+      volunteer.copy(
+          editPermission = true,
+          deletePermission = true,
+          manageVoiceNotePermission = true,
       )
 
   /** The state seen by [sami]; the status is derived from [task] as the ViewModel does. */
@@ -76,7 +87,17 @@ class TaskDetailsContentTest {
       isUpdating: Boolean = false,
       errorMsg: Int? = null,
       ownerName: String = "",
-  ) = TaskDetailsUiState(sami.uid, task, isLoading, isUpdating, errorMsg, ownerName)
+      permissions: TaskDetailsPermissions = volunteer,
+  ) =
+      TaskDetailsUiState(
+          sami.uid,
+          task,
+          isLoading,
+          isUpdating,
+          errorMsg,
+          ownerName,
+          permissions = permissions,
+      )
 
   private fun show(
       state: TaskDetailsUiState,
@@ -485,7 +506,7 @@ class TaskDetailsContentTest {
     val edited = mutableListOf<String>()
     var deletes = 0
     show(
-        state(task.copy(ownerId = sami.uid)),
+        state(permissions = editor),
         onEdit = { edited += it },
         onDeleteTask = { deletes++ },
     )
@@ -506,7 +527,7 @@ class TaskDetailsContentTest {
   @Test
   fun deleteConfirmationCanBeDismissed() {
     var deletes = 0
-    show(state(task.copy(ownerId = sami.uid)), onDeleteTask = { deletes++ })
+    show(state(permissions = editor), onDeleteTask = { deletes++ })
 
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DELETE_MENU_ITEM).performClick()
@@ -514,6 +535,45 @@ class TaskDetailsContentTest {
 
     assertEquals(0, deletes)
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DELETE_DIALOG).assertDoesNotExist()
+  }
+
+  /** Breaks if a user whose role may not edit the task is offered the edit menu. */
+  @Test
+  fun noMenuWithoutTheEditPermission() {
+    show(state(task.copy(ownerId = sami.uid)))
+
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
+        .assertDoesNotExist()
+  }
+
+  /** Breaks if the menu offers to delete the task to a user whose role may not delete it. */
+  @Test
+  fun menuWithoutTheDeletePermissionOffersOnlyTheEdit() {
+    show(state(permissions = editor.copy(deletePermission = false)))
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.EDIT_MENU_ITEM).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DELETE_MENU_ITEM).assertDoesNotExist()
+  }
+
+  /** Breaks if an open task offers "Take" to a user whose role may not take tasks. */
+  @Test
+  fun openTaskOffersNoTakeWithoutTheTakePermission() {
+    show(state(task.copy(assignees = emptyList()), permissions = TaskDetailsPermissions()))
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.FIXED_BOTTOM_BAR).assertDoesNotExist()
+  }
+
+  /** Breaks if "Mark done" can be tapped by a user whose role may not mark tasks done. */
+  @Test
+  fun yourTaskDisablesMarkDoneWithoutTheMarkDonePermission() {
+    show(state(permissions = volunteer.copy(markDonePermission = false)))
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON).assertIsEnabled()
   }
 
   // Voice note

@@ -11,6 +11,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.ui.components.datetime.FestivarTimePickerDialogPreview
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialogPreview
+import com.android.festivar.ui.components.forms.FestivarChipSelectorPreview
+import com.android.festivar.ui.components.forms.FestivarStepperPreview
+import com.android.festivar.ui.components.forms.FormFieldsPreview
+import com.android.festivar.ui.components.map.LocationSearchFieldPreview
+import com.android.festivar.ui.components.map.LocationSuggestionsPreview
+import com.android.festivar.ui.components.map.PreviewPlace
+import com.android.festivar.ui.components.states.EmptyStatePreview
+import com.android.festivar.ui.components.states.InfoNotePreview
+import com.android.festivar.ui.components.states.NoticeSnackbarPreview
+import com.android.festivar.ui.components.states.RefreshableStateListPreview
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +88,33 @@ class ComponentPreviewsTest {
 
     composeTestRule.onNodeWithText(string(R.string.info_note_sample_message)).assertIsDisplayed()
     composeTestRule.onNodeWithText(string(R.string.action_open_settings)).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the location field preview does not show the place twice: as the value of the field
+   * that holds it, and of the disabled one.
+   */
+  @Test
+  fun locationSearchFieldPreview_showsThePlaceInTheChosenAndTheDisabledField() {
+    composeTestRule.setContent { LocationSearchFieldPreview() }
+
+    composeTestRule.onAllNodesWithText(PreviewPlace.name).assertCountEquals(2)
+  }
+
+  /**
+   * Breaks if the suggestions preview does not render the credit under each of its two lists of
+   * places, and both messages. The messages are checked to exist, not to be displayed: the four
+   * menus are taller than a small screen, as on the emulator of the CI.
+   */
+  @Test
+  fun locationSuggestionsPreview_showsTheResultsAndBothMessages() {
+    composeTestRule.setContent { LocationSuggestionsPreview() }
+
+    composeTestRule
+        .onAllNodesWithText(string(R.string.location_search_attribution))
+        .assertCountEquals(2)
+    composeTestRule.onNodeWithText(string(R.string.location_search_no_result_title)).assertExists()
+    composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertExists()
   }
 
   // The notice snackbar preview renders without crashing and shows the message.
