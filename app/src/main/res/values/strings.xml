@@ -98,6 +98,7 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Events</string>
     <string name="nav_my_tasks">My tasks</string>
+    <string name="nav_my_chats">My chats</string>
     <string name="nav_profile">Profile</string>
     <string name="nav_event_details">Event details</string>
     <string name="nav_event_tasks">Event tasks</string>
