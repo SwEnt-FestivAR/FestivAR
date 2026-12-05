@@ -21,9 +21,10 @@ private const val FULL_TURN_DEGREES = 360.0
  * greater than 0 and at most [PLACED_OBJECT_MAX_SIZE_METERS], and [rotationDegrees] is within 0
  * (included) and 360 (excluded).
  *
- * The constructor rejects a rotation outside that range, so that [copy] stays public and a stored
- * object always has one rotation for one direction. [create] takes any finite rotation and brings
- * it back within range: `create(rotationDegrees = 370.0)` equals the object built with `10.0`.
+ * A rotation is counted in degrees clockwise from north, as on a compass: at 90 the front of the
+ * object faces east. The constructor rejects a rotation outside 0 to 360, so that [copy] stays
+ * public and a stored object always has one rotation for one direction. Bring any finite rotation
+ * back within range with [normalizeDegrees] before building the object.
  *
  * @property objectId Unique identifier of the object within its event.
  * @property eventId Unique identifier of the event the object belongs to.
@@ -57,11 +58,17 @@ data class PlacedObject(
     requireSize("depth", depthMeters)
     requireSize("height", heightMeters)
     require(rotationDegrees >= 0.0 && rotationDegrees < FULL_TURN_DEGREES) {
-      "The rotation must be within 0 and 360 degrees: use create to normalise it."
+      "The rotation must be within 0 and 360 degrees: use normalizeDegrees first."
     }
   }
 
-  /** @return The object as stored in a document, the kind by its name. */
+  /**
+   * The object as a Firestore document: one entry per property, the position as its `x` and `y`,
+   * and the kind by its name, so that reordering the kinds does not change what is stored.
+   * [fromMap] reads it back.
+   *
+   * @return The fields of the document.
+   */
   fun toMap(): Map<String, Any> =
       mapOf(
           OBJECT_ID to objectId,
@@ -89,43 +96,13 @@ data class PlacedObject(
     private const val ROTATION = "rotationDegrees"
 
     /**
-     * Builds a [PlacedObject] from any finite rotation, brought back within 0 (included) and 360
-     * (excluded). The other parameters are those of [PlacedObject].
-     *
-     * @throws IllegalArgumentException If [rotationDegrees] is not finite or another value breaks
-     *   the rules of [PlacedObject].
-     */
-    fun create(
-        objectId: String,
-        eventId: String,
-        name: String,
-        kind: PlacedObjectKind,
-        position: LocalPosition,
-        widthMeters: Double,
-        depthMeters: Double,
-        heightMeters: Double,
-        rotationDegrees: Double,
-    ): PlacedObject =
-        PlacedObject(
-            objectId,
-            eventId,
-            name,
-            kind,
-            position,
-            widthMeters,
-            depthMeters,
-            heightMeters,
-            normalizeDegrees(rotationDegrees),
-        )
-
-    /**
      * Reads an object as [toMap] stores it. A kind name this version does not know becomes
      * [PlacedObjectKind.OTHER], since a newer version of the app may add kinds.
      *
      * @param map The stored object.
-     * @return The [PlacedObject] of [map], its rotation normalised as by [create].
-     * @throws IllegalArgumentException If a field is missing or has the wrong type, or if a value
-     *   breaks the rules of [PlacedObject].
+     * @return The [PlacedObject] of [map], its rotation brought back within 0 and 360.
+     * @throws IllegalArgumentException If a field is missing or has the wrong type, if the stored
+     *   rotation is not finite, or if a value breaks the rules of [PlacedObject].
      */
     fun fromMap(map: Map<*, *>): PlacedObject {
       fun string(field: String): String =
@@ -135,7 +112,7 @@ data class PlacedObject(
           requireNotNull(map[field] as? Number) { "'$field' must be a number." }.toDouble()
 
       val kindName = string(KIND)
-      return create(
+      return PlacedObject(
           objectId = string(OBJECT_ID),
           eventId = string(EVENT_ID),
           name = string(NAME),
@@ -146,7 +123,7 @@ data class PlacedObject(
           widthMeters = number(WIDTH),
           depthMeters = number(DEPTH),
           heightMeters = number(HEIGHT),
-          rotationDegrees = number(ROTATION),
+          rotationDegrees = normalizeDegrees(number(ROTATION)),
       )
     }
   }
