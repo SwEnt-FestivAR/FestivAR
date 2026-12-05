@@ -236,7 +236,10 @@ class ImageStorageFirebaseTest {
     assertThrows(CancellationException::class.java) { runBlocking { repository.delete(imageUrl) } }
   }
 
-  // Breaks if upload of a file without extension and null mimeType fails to use png defaults.
+  /**
+   * Breaks if uploading a file without extension and without a mime type fails instead of falling
+   * back to png, or does not return its download URL.
+   */
   @Test
   fun upload_fileWithoutExtensionAndNullMimeType_usesPngDefaults() = runTest {
     val fileNoExt = File.createTempFile("test_no_ext", "")
@@ -256,7 +259,10 @@ class ImageStorageFirebaseTest {
     fileNoExt.delete()
   }
 
-  // Breaks if emulator storage URL with non-image decoded path throws IOException.
+  /**
+   * Breaks if deleting an emulator URL whose path is not under the image folder is not refused with
+   * an IOException.
+   */
   @Test
   fun delete_emulatorUrlNotStartingWithImage_throwsIOException() = runTest {
     val badUrl = "http://10.0.2.2:9199/v0/b/bucket/o/notimage%2Ffile.png?alt=media"
@@ -266,7 +272,10 @@ class ImageStorageFirebaseTest {
     assertThrows(IOException::class.java) { runBlocking { repository.delete(badUrl) } }
   }
 
-  // Breaks if a StorageException with non-404 errorCode throws IOException.
+  /**
+   * Breaks if a storage failure other than a missing file, such as an exceeded quota, is not
+   * reported as an IOException.
+   */
   @Test
   fun delete_otherStorageException_throwsIOException() = runTest {
     val imageUrl =
