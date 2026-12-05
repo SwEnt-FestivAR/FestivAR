@@ -8,14 +8,16 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationFormViewModel
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -29,7 +31,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeout
 
-abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
+/**
+ * The base of the create and edit event ViewModels: the form setters, the image and, from
+ * [LocationFormViewModel], the location field.
+ *
+ * @param initialState The state of the form when it opens.
+ * @param locationRepository Where the places suggested for the location are searched.
+ */
+abstract class EventFormViewModel<S>(
+    initialState: S,
+    locationRepository: LocationRepository,
+) : LocationFormViewModel(locationRepository) {
   private val _uiState = MutableStateFlow(initialState)
   protected val formState: StateFlow<S> = _uiState.asStateFlow()
   protected val currentState: S
@@ -44,7 +56,7 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   protected abstract fun updateRangeState(state: S, range: DateTimeRange): S
 
-  protected abstract fun updateLocationState(state: S, newLocation: String): S
+  protected abstract fun updateLocationState(state: S, newLocation: String, place: Location?): S
 
   protected abstract fun updateNotesState(state: S, newNotes: String): S
 
@@ -60,9 +72,11 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   fun updateRange(range: DateTimeRange) = edit { updateRangeState(it, range) }
 
-  fun updateLocation(newLocation: String) = edit { updateLocationState(it, newLocation) }
-
   fun updateNotes(newNotes: String) = edit { updateNotesState(it, newNotes) }
+
+  override fun setLocation(text: String, place: Location?) = edit {
+    updateLocationState(it, text, place)
+  }
 
   internal fun deleteTemporaryImageForTesting(file: File) = imageHandler.deleteTemporaryImage(file)
 

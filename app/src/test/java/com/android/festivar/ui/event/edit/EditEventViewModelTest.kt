@@ -24,6 +24,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationSearchState
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -62,6 +63,7 @@ class EditEventViewModelTest {
   private var signedInUserId = initialEvent.ownerId
   private lateinit var eventsRepository: EventsRepositoryLocal
   private lateinit var viewModel: EditEventViewModel
+  private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
 
   @Before
   fun setUp() {
@@ -359,7 +361,7 @@ class EditEventViewModelTest {
   fun saveChangesOfTheLocationTextClearsTheStoredPlace() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
-    viewModel.updateLocation("Somewhere else")
+    viewModel.changeLocation("Somewhere else")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     viewModel.saveChanges()
@@ -381,29 +383,147 @@ class EditEventViewModelTest {
     assertFalse(state.hasChanges)
   }
 
-  /** Breaks if typing the location back to its original text still counts as a change. */
+  /**
+   * Breaks if choosing a place does not fill the location with its name or close the suggestions.
+   */
   @Test
-  fun locationTypedBackToTheOriginalIsNoChange() = runTest {
+  fun selectLocationFillsTheLocationAndClosesTheSuggestions() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.changeLocation("vidy")
+    advanceUntilIdle()
+    assertEquals(LocationSearchState.Results(listOf(vidy)), viewModel.locationSuggestions.value)
+
+    viewModel.selectLocation(vidy)
+
+    assertEquals(vidy.name, viewModel.uiState.value.location)
+    assertEquals(LocationSearchState.Idle, viewModel.locationSuggestions.value)
+  }
+
+  /** Breaks if the place chosen replaces the old location without its position. */
+  @Test
+  fun saveChangesWithAChosenPlaceReplacesTheLocationWithItsPosition() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.changeLocation("vidy")
+    viewModel.selectLocation(vidy)
+    assertTrue(viewModel.uiState.value.canSave)
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(vidy, eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /** Breaks if typing in the location after choosing a place still saves the place chosen. */
+  @Test
+  fun saveChangesAfterEditingAChosenPlaceClearsTheLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.selectLocation(vidy)
+    viewModel.changeLocation("Parc de Vidy")
+    advanceUntilIdle()
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertNull(eventsRepository.getEvent(initialEvent.eventId).location)
+  }
+
+  /**
+   * Breaks if the original place chosen again, with the same name and position, counts as a change.
+   */
+  @Test
+  fun choosingTheOriginalPlaceAgainIsNoChange() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
-    viewModel.updateLocation("Somewhere else")
-    assertTrue(viewModel.uiState.value.hasChanges)
-    viewModel.updateLocation(initialEvent.location!!.name)
+    viewModel.selectLocation(initialEvent.location!!)
 
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
+  /** Breaks if a place of the same name but another position is not saved as a change. */
+  @Test
+  fun aPlaceWithTheSameNameButAnotherPositionIsAChange() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    val moved = initialEvent.location!!.copy(position = GeoPosition(1.0, 2.0))
+
+    viewModel.selectLocation(moved)
+
+    assertTrue(viewModel.uiState.value.canSave)
+    assertEquals(moved, viewModel.uiState.value.toEvent().location)
+  }
+
   /**
-   * Breaks if saving does not write the edited fields, or loses the members, tasks, announcements
-   * or closed state.
+   * Breaks if spaces added to an untouched location drop the original location, count as a change
+   * or start a search.
+   */
+  @Test
+  fun spacesAfterTheOriginalLocationKeepTheLocationAndAreNoChange() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.changeLocation(initialEvent.location!!.name + " ")
+    advanceUntilIdle()
+
+    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertFalse(viewModel.uiState.value.hasChanges)
+    assertEquals(LocationSearchState.Idle, viewModel.locationSuggestions.value)
+  }
+
+  /** Breaks if discarding the draft keeps a place chosen in it instead of the original location. */
+  @Test
+  fun discardingAChosenPlaceRestoresTheOriginalLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.selectLocation(vidy)
+    assertEquals(vidy, viewModel.uiState.value.place)
+
+    viewModel.confirmDiscard()
+
+    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if the original location is lost when the location is typed away and back again. */
+  @Test
+  fun locationTypedAwayAndBackKeepsTheOriginalLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.changeLocation("Somewhere else")
+    assertNull(viewModel.uiState.value.place)
+
+    viewModel.changeLocation(initialEvent.location!!.name)
+
+    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if the location the event already has is blanked by a focus loss without any edit. */
+  @Test
+  fun focusLossKeepsTheUntouchedStoredLocation() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.onLocationFocusLost()
+
+    assertEquals(initialEvent.location!!.name, viewModel.uiState.value.location)
+    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /**
+   * Breaks if saving does not write the edited fields, keeps a location typed by hand, or loses the
+   * members, tasks, announcements or closed state.
    */
   @Test
   fun saveChangesUpdatesEventAndPreservesUneditedEventData() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
-    viewModel.updateLocation("New location")
+    viewModel.changeLocation("New location")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     assertTrue(viewModel.uiState.value.canSave)
@@ -541,6 +661,28 @@ class EditEventViewModelTest {
     assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
     assertEquals("Updated festival", viewModel.uiState.value.name)
     assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if choosing a place leaves the error of a failed save on the screen. */
+  @Test
+  fun choosingAPlaceClearsTheSaveError() = runTest {
+    val failingRepository =
+        object : EventsRepository by eventsRepository {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            error("offline")
+          }
+        }
+    viewModel = createViewModel(failingRepository)
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Updated festival")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+
+    viewModel.selectLocation(vidy)
+
+    assertNull(viewModel.uiState.value.errorMsg)
   }
 
   /** Breaks if a cancelled save shows an error, keeps saving, or loses the edits. */
@@ -1036,18 +1178,7 @@ class EditEventViewModelTest {
     assertTrue(viewModel.uiState.value.hasChanges)
 
     viewModel.updateNotes(initialEvent.description)
-    viewModel.updateLocation("New location")
-    assertTrue(viewModel.uiState.value.hasChanges)
-  }
-
-  /** Breaks if updateLocation does not update location state and register changes. */
-  @Test
-  fun updateLocationUpdatesStateAndChanges() = runTest {
-    viewModel.fetchEvent(initialEvent.eventId)
-    advanceUntilIdle()
-
-    viewModel.updateLocation("New location")
-    assertEquals("New location", viewModel.uiState.value.location)
+    viewModel.changeLocation("New location")
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
@@ -1716,6 +1847,7 @@ class EditEventViewModelTest {
       EditEventViewModel(
           DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
           { signedInUserId },
+          locationRepository = { listOf(vidy) },
       )
 }
 
