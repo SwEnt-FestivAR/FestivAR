@@ -241,12 +241,14 @@ class NominatimLocationRepositoryTest {
   /** Breaks if a search waits although the previous one is already more than a second old. */
   @Test
   fun aSearchAfterASecondDoesNotWait() = runTest {
-    val repository = repository(Canned(200, "[]"))
+    val canned = Canned(200, "[]") { currentTime }
+    val repository = repository(canned)
 
     repository.search("a")
     delay(1_500)
     repository.search("b")
 
+    assertEquals(listOf(0L, 1_500L), canned.arrivals)
     assertEquals(1_500L, currentTime)
   }
 
