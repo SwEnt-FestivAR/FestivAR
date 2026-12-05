@@ -9,6 +9,7 @@ import java.util.UUID
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.tasks.await
 
 /** The collection holding one document per event, each with the objects of its site. */
@@ -54,6 +55,8 @@ class PlacedObjectsRepositoryFirebase(private val db: FirebaseFirestore) : Place
         }
     awaitClose { registration.remove() }
   }
+      // As the local repository: a notification that changes no object emits nothing.
+      .distinctUntilChanged()
 
   override suspend fun addObject(obj: PlacedObject) {
     val document = objectsOf(obj.eventId).document(obj.objectId)
@@ -74,7 +77,7 @@ class PlacedObjectsRepositoryFirebase(private val db: FirebaseFirestore) : Place
     val document = objectsOf(obj.eventId).document(obj.objectId)
     db.runTransaction { transaction ->
           requireExists(transaction.get(document), obj.eventId, obj.objectId)
-          transaction.set(document, obj.toMap())
+          transaction.update(document, obj.toMap())
         }
         .await()
   }
