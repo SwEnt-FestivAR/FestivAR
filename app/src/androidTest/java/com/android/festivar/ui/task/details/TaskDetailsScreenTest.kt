@@ -195,6 +195,15 @@ class TaskDetailsScreenTest {
     assertBadge("Open")
   }
 
+  /** Breaks if the top bar does not show the event name. */
+  @Test
+  fun topBarShowsEventName() {
+    showScreen()
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.EVENT_TITLE)
+        .assertTextContains("Summer festival")
+  }
+
   /** Breaks if taking the task does not store the user on it or show it as Yours. */
   @Test
   fun takingTheTaskSavesItAndShowsItAsYours() {
