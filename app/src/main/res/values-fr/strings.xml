@@ -57,10 +57,14 @@
     <string name="create_task_error_save_failed">Impossible de créer la tâche.</string>
     <!-- Chat create/edit form -->
     <string name="create_chat_title">Créer un chat</string>
+    <string name="edit_chat_title">Modifier le chat</string>
     <string name="chat_form_back">Retour</string>
     <string name="create_chat_button">Créer le chat</string>
+    <string name="edit_chat_button">Enregistrer les modifications</string>
     <string name="create_chat_description">Créez un chat pour votre équipe, comme Bar ou Scène.</string>
+    <string name="edit_chat_description">Modifiez le nom et les membres de ce chat.</string>
     <string name="create_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
+    <string name="edit_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
     <string name="chat_form_name_label">Nom du chat</string>
     <string name="chat_form_members">Membres</string>
     <string name="chat_form_loading_members">Chargement des membres de l’événement</string>
