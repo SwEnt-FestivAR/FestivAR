@@ -373,4 +373,97 @@ class EventImageHandlerTest {
     assertFalse(state.isSaving)
     assertEquals(com.android.festivar.R.string.profile_picture_too_large, state.errorMsg)
   }
+
+  /** Breaks if replacing the image of a new event leaves the old one in storage. */
+  @Test
+  fun updateImageDeletesReplacedImageForCreateState() = runTest {
+    var state = CreateEventUIState(imageUrl = OLD_IMAGE_URL)
+    val (uri, resolver) = selectedImage()
+
+    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
+      state = update(state)
+    }
+    advanceUntilIdle()
+
+    coVerify { imageStorage.delete(OLD_IMAGE_URL) }
+  }
+
+  /** Breaks if replacing an image deletes the one the stored event still points to. */
+  @Test
+  fun updateImageKeepsReplacedImageForEditState() = runTest {
+    var state = EditEventUIState(imageUrl = OLD_IMAGE_URL)
+    val (uri, resolver) = selectedImage()
+
+    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
+      state = update(state)
+    }
+    advanceUntilIdle()
+
+    assertEquals(NEW_IMAGE_URL, state.imageUrl)
+    coVerify(exactly = 0) { imageStorage.delete(any()) }
+  }
+
+  /** Breaks if failing to delete the replaced image drops the new one or hides the error. */
+  @Test
+  fun updateImageKeepsNewImageWhenOldDeletionFails() = runTest {
+    coEvery { imageStorage.delete(OLD_IMAGE_URL) } throws IOException("delete failed")
+    var state = CreateEventUIState(imageUrl = OLD_IMAGE_URL)
+    val (uri, resolver) = selectedImage()
+
+    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
+      state = update(state)
+    }
+    advanceUntilIdle()
+
+    assertEquals(NEW_IMAGE_URL, state.imageUrl)
+    assertEquals(1, state.errorMsg)
+  }
+
+  /** Breaks if changing the image fields of a form state loses or ignores a field. */
+  @Test
+  fun withImageFieldsChangesOnlyTheImageFields() {
+    val create = CreateEventUIState(name = "Concert")
+    val edit = EditEventUIState(name = "Concert")
+
+    assertEquals(
+        create.copy(
+            imageUrl = NEW_IMAGE_URL,
+            isSaving = true,
+            errorMsg = 1,
+            showDeleteImageConfirmation = true,
+        ),
+        create.withImageFields(NEW_IMAGE_URL, true, 1, true),
+    )
+    assertEquals(
+        edit.copy(
+            imageUrl = NEW_IMAGE_URL,
+            isSaving = true,
+            errorMsg = 1,
+            showDeleteImageConfirmation = true,
+        ),
+        edit.withImageFields(NEW_IMAGE_URL, true, 1, true),
+    )
+  }
+
+  private fun temporaryDirectory() = File(requireNotNull(System.getProperty("java.io.tmpdir")))
+
+  /** A readable PNG picked by the user, which the storage uploads to [NEW_IMAGE_URL]. */
+  private fun selectedImage(): Pair<Uri, ContentResolver> {
+    val uri = mockk<Uri>()
+    val resolver = mockk<ContentResolver>()
+    val mimeTypeMap = mockk<MimeTypeMap>()
+    mockkStatic(MimeTypeMap::class)
+    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
+    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns
+        ByteArrayInputStream("image bytes".toByteArray())
+    coEvery { imageStorage.upload(any(), "events") } returns NEW_IMAGE_URL
+    return uri to resolver
+  }
+
+  private companion object {
+    const val OLD_IMAGE_URL = "https://example.com/old.png"
+    const val NEW_IMAGE_URL = "https://example.com/new.png"
+  }
 }
