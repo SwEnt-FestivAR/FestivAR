@@ -4,13 +4,19 @@ package com.android.festivar.ui.voicenote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,13 +40,22 @@ class VoiceWaveformTest {
 
   private lateinit var pixels: PixelMap
 
-  /** Draws [bars] on a white background in a waveform [width] pixels wide, and captures it. */
-  private fun draw(bars: List<Float>, width: Int) {
+  /** The colour of the bars already played, and of the bars still to play. */
+  private var played = Color.Unspecified
+  private var remaining = Color.Unspecified
+
+  /**
+   * Draws [bars], [progress] of them played, on a white background in a waveform [width] pixels
+   * wide, and captures it.
+   */
+  private fun draw(bars: List<Float>, width: Int, progress: Float = 0f) {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f)) {
         AppTheme {
+          played = MaterialTheme.colorScheme.onSurface
+          remaining = MaterialTheme.colorScheme.onSurfaceVariant
           Box(Modifier.background(Color.White)) {
-            VoiceWaveform(bars, Modifier.width(width.dp).testTag(WAVEFORM))
+            VoiceWaveform(bars, Modifier.width(width.dp).testTag(WAVEFORM), progress)
           }
         }
       }
@@ -49,6 +64,9 @@ class VoiceWaveformTest {
   }
 
   private fun isDrawn(x: Int, y: Int) = pixels[x, y] != Color.White
+
+  /** The colour of the bar number [bar], read in its middle. */
+  private fun colourOf(bar: Int) = pixels[bar * STEP + 1, pixels.height / 2]
 
   /** How many pixels high the bar number [bar] is, measured in its middle column. */
   private fun heightOf(bar: Int) = (0 until pixels.height).count { isDrawn(bar * STEP + 1, it) }
@@ -99,8 +117,51 @@ class VoiceWaveformTest {
     assertTrue(heightOf(66) >= FULL_HEIGHT)
   }
 
+  /** Breaks if bars are drawn as played before anything of the note was played. */
+  @Test
+  fun nothingPlayedDrawsNoBarAsPlayed() {
+    draw(LOUD_BARS, width = 237)
+
+    (0 until 40).forEach { assertEquals(remaining, colourOf(it)) }
+  }
+
+  /** Breaks if the bars played are not darker, or if the limit is not at the position. */
+  @Test
+  fun halfPlayedDrawsTheFirstHalfDarker() {
+    draw(LOUD_BARS, width = 237, progress = 0.5f)
+
+    assertTrue(played.luminance() < remaining.luminance())
+    (0 until 20).forEach { assertEquals(played, colourOf(it)) }
+    (20 until 40).forEach { assertEquals(remaining, colourOf(it)) }
+  }
+
+  /** Breaks if the last bars stay light when the whole note was played. */
+  @Test
+  fun fullyPlayedDrawsEveryBarAsPlayed() {
+    draw(LOUD_BARS, width = 237, progress = 1f)
+
+    (0 until 40).forEach { assertEquals(played, colourOf(it)) }
+  }
+
+  /** Breaks if accessibility services cannot read how much of the note was played. */
+  @Test
+  fun progressIsGivenToAccessibilityServices() {
+    draw(LOUD_BARS, width = 237, progress = 0.5f)
+
+    composeTestRule
+        .onNodeWithTag(WAVEFORM)
+        .assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo,
+                ProgressBarRangeInfo(0.5f, 0f..1f),
+            )
+        )
+  }
+
   private companion object {
     const val WAVEFORM = "waveform"
+    /** 40 loud bars, so that the colour of every bar can be read in its middle. */
+    val LOUD_BARS = List(40) { 1f }
     /** The room of a bar: 3 pixels for the bar, 3 for the gap after it. */
     const val STEP = 6
     /** A loud bar is 22 pixels high; one pixel is left for the antialiasing of its ends. */

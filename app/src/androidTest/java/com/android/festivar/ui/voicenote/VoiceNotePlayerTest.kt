@@ -9,8 +9,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -48,6 +53,7 @@ class VoiceNotePlayerTest {
   private fun PlayerCard(
       cardTag: String,
       isPlaying: Boolean = false,
+      position: Duration? = null,
       trailing: (@Composable () -> Unit)? = null,
   ) {
     Box(Modifier.width(372.dp).testTag(cardTag)) {
@@ -56,15 +62,32 @@ class VoiceNotePlayerTest {
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
           modifier = Modifier.fillMaxWidth(),
+          position = position,
           trailing = trailing,
       )
     }
   }
 
-  private fun show(isPlaying: Boolean = false, trailing: (@Composable () -> Unit)? = null) =
+  private fun show(
+      isPlaying: Boolean = false,
+      position: Duration? = null,
+      trailing: (@Composable () -> Unit)? = null,
+  ) =
       composeTestRule.setContent {
-        AppTheme { PlayerCard(CARD, isPlaying = isPlaying, trailing = trailing) }
+        AppTheme {
+          PlayerCard(CARD, isPlaying = isPlaying, position = position, trailing = trailing)
+        }
       }
+
+  /** The waveform, the only node of the card that gives a progress. */
+  private fun waveform() =
+      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+
+  private fun hasProgress(progress: Float) =
+      SemanticsMatcher.expectValue(
+          SemanticsProperties.ProgressBarRangeInfo,
+          ProgressBarRangeInfo(progress, 0f..1f),
+      )
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
@@ -173,6 +196,42 @@ class VoiceNotePlayerTest {
     composeTestRule
         .onNodeWithContentDescription(text(R.string.voice_note_delete))
         .assertIsDisplayed()
+  }
+
+  /** Breaks if a note that is not played shows another time than its whole length. */
+  @Test
+  fun idleNoteShowsItsDuration() {
+    show()
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(0f))
+  }
+
+  /** Breaks if a playing note does not show the time elapsed and the part played. */
+  @Test
+  fun playingNoteShowsTheTimeElapsed() {
+    show(isPlaying = true, position = Duration.ofSeconds(7))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if a paused note goes back to its whole length instead of where it was paused. */
+  @Test
+  fun pausedNoteShowsTheTimeElapsed() {
+    show(isPlaying = false, position = Duration.ofSeconds(7))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if the end of the note does not show the whole note as played. */
+  @Test
+  fun endOfTheNoteShowsTheWholeNotePlayed() {
+    show(isPlaying = true, position = Duration.ofSeconds(14))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(1f))
   }
 
   private companion object {
