@@ -128,6 +128,67 @@ class VoiceNotePlaybackDeletionTest {
     assertEquals(Duration.ofSeconds(3), subject.position.value)
   }
 
+  /** Breaks if seekTo does not move a playing note, or stops playing it. */
+  @Test
+  fun playback_seekToMovesAPlayingNoteAndKeepsItPlaying() {
+    val subject = VoiceNotePlayback(player) { note.audioUrl }
+    subject.toggle()
+
+    subject.seekTo(Duration.ofSeconds(3))
+
+    assertEquals(Duration.ofSeconds(3), subject.position.value)
+    assertEquals(PlayerState.Playing(note.audioUrl), subject.state.value)
+    assertEquals(1, player.played.size)
+  }
+
+  /** Breaks if seekTo on a paused note resumes it or loads it again. */
+  @Test
+  fun playback_seekToMovesAPausedNoteAndKeepsItPaused() {
+    val subject = VoiceNotePlayback(player) { note.audioUrl }
+    subject.toggle()
+    subject.toggle()
+
+    subject.seekTo(Duration.ofSeconds(3))
+
+    assertEquals(Duration.ofSeconds(3), subject.position.value)
+    assertEquals(PlayerState.Paused(note.audioUrl), subject.state.value)
+    assertEquals(1, player.played.size)
+  }
+
+  /** Breaks if seekTo on a stopped note plays it, or does not place it at the position. */
+  @Test
+  fun playback_seekToLoadsAStoppedNotePausedAtThePosition() {
+    val subject = VoiceNotePlayback(player) { note.audioUrl }
+
+    subject.seekTo(Duration.ofSeconds(3))
+
+    assertEquals(listOf(note.audioUrl), player.played)
+    assertEquals(PlayerState.Paused(note.audioUrl), subject.state.value)
+    assertEquals(Duration.ofSeconds(3), subject.position.value)
+  }
+
+  /** Breaks if seekTo moves another note that plays instead of this one. */
+  @Test
+  fun playback_seekToLoadsThisNoteWhenAnotherOnePlays() {
+    val subject = VoiceNotePlayback(player) { note.audioUrl }
+    player.play("other")
+
+    subject.seekTo(Duration.ofSeconds(3))
+
+    assertEquals(listOf("other", note.audioUrl), player.played)
+    assertEquals(PlayerState.Paused(note.audioUrl), subject.state.value)
+    assertEquals(Duration.ofSeconds(3), subject.position.value)
+  }
+
+  /** Breaks if seekTo loads or moves anything when the task has no note. */
+  @Test
+  fun playback_seekToDoesNothingWithoutANote() {
+    VoiceNotePlayback(player) { null }.seekTo(Duration.ofSeconds(3))
+
+    assertTrue(player.played.isEmpty())
+    assertEquals(PlayerState.Idle, player.state.value)
+  }
+
   /** Breaks if releasing playback does not release the player. */
   @Test
   fun playback_releaseReleasesThePlayer() {

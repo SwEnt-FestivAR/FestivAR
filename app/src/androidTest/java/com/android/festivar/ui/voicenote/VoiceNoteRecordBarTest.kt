@@ -71,6 +71,7 @@ class VoiceNoteRecordBarTest {
       VoiceNoteCallbacks.NoOp.let {
         VoiceNoteCallbacks(
             onTogglePlay = onTogglePlay,
+            onSeek = it.onSeek,
             onDelete = it.onDelete,
             onConfirmDelete = it.onConfirmDelete,
             onDismissDelete = it.onDismissDelete,
