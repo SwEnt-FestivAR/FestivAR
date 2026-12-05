@@ -29,6 +29,7 @@ class TasksRepositoryProviderDefaultTest {
 
   @After fun tearDown() = TasksRepositoryProvider.reset()
 
+  /** Breaks if the provider's default repository is not the Firestore one. */
   @Test
   fun repository_isTheFirestoreOneByDefault() {
     val repository = TasksRepositoryProvider.repository
@@ -36,12 +37,13 @@ class TasksRepositoryProviderDefaultTest {
     assertTrue(repository is TaskRepositoryFirebase)
   }
 
-  // The Firestore repository is built once: the whole app shares the same instance.
+  /** Breaks if the provider builds a new repository on each read instead of sharing one. */
   @Test
   fun repository_isBuiltOnce() {
     assertSame(TasksRepositoryProvider.repository, TasksRepositoryProvider.repository)
   }
 
+  /** Breaks if reset keeps an assigned repository instead of going back to the Firestore one. */
   @Test
   fun reset_goesBackToTheFirestoreRepository() {
     TasksRepositoryProvider.repository = TasksRepositoryLocal()

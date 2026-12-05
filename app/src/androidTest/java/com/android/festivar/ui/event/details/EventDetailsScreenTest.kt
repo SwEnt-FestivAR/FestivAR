@@ -97,11 +97,13 @@ class EventDetailsScreenTest {
 
   private val eventSameDay =
       eventSameMonth.copy(endDate = eventEndDate.withDayOfMonth(eventStartDate.dayOfMonth))
-  private val eventDifferentMonth = eventSameMonth.copy(endDate = eventStartDate.plusMonths(1))
-  private val eventDifferentYear = eventSameMonth.copy(endDate = eventStartDate.plusYears(1))
+  private val eventDifferentMonth =
+      eventSameMonth.copy(endDate = eventStartDate.plusMonths(1).withHour(18))
+  private val eventDifferentYear =
+      eventSameMonth.copy(endDate = eventStartDate.plusYears(1).withHour(18))
   private val eventNoTasks = eventSameMonth.copy(tasks = emptyList())
 
-  /** Red if the screen does not display the event information and expected controls. */
+  /** Breaks if the screen does not show the event's information, open tasks and controls. */
   @Test
   fun displaysEventDataAndTaggedElements() {
     val event = eventSameMonth
@@ -168,7 +170,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
   }
 
   /**
@@ -182,7 +184,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · $place")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · $place")
 
     val layouts = mutableListOf<TextLayoutResult>()
     composeTestRule
@@ -203,7 +205,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00")
   }
 
   /** Breaks if the description is not shown as plain text under the subtitle. */
@@ -262,7 +264,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Open")
   }
 
-  /** Breaks if a closed event still shows the Open chip. */
+  /** Breaks if a closed event does not show the Closed chip. */
   @Test
   fun statusChipShowsClosedForClosedEvent() {
     setContent(eventSameMonth.copy(closed = true))
@@ -272,34 +274,36 @@ class EventDetailsScreenTest {
         .assertTextEquals("Closed")
   }
 
-  /** Red if an event ending on its start day is formatted as a multi-day event. */
+  /** Breaks if an event ending on its start day does not show its start and end times. */
   @Test
   fun displaysSameDayEventDate() {
     setContent(eventSameDay)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to 18:00 · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event spanning one month is formatted without both endpoint dates. */
+  /** Breaks if an event over two months omits its start or end times. */
   @Test
   fun displaysDifferentMonthEventDate() {
     setContent(eventDifferentMonth)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct to Mon 16 Nov · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Mon 16 Nov, 18:00 · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event spanning one year omits either year from the displayed date. */
+  /** Breaks if an event over two years omits its start or end times. */
   @Test
   fun displaysDifferentYearEventDate() {
     setContent(eventDifferentYear)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct 2026 to Sat 16 Oct 2027 · Parc de Vidy, Lausanne")
+        .assertTextEquals(
+            "Fri 16 Oct 2026, 10:00 to Sat 16 Oct 2027, 18:00 · Parc de Vidy, Lausanne"
+        )
   }
 
-  /** Red if an event with no tasks displays incorrect task statistics. */
+  /** Breaks if an event without tasks does not show zero of zero open tasks. */
   @Test
   fun displaysNoTasksEventStatistics() {
     setContent(eventNoTasks)
@@ -307,7 +311,9 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("of 0").assertIsDisplayed()
   }
 
-  /** Red if a fetch failure leaves event content or actions visible. */
+  /**
+   * Breaks if a failed fetch does not show the error, or leaves the event or its actions visible.
+   */
   @Test
   fun displaysErrorWhenEventCannotBeFetched() {
     setContentFailingToFetch()
@@ -329,7 +335,7 @@ class EventDetailsScreenTest {
     )
   }
 
-  /** Red if clicking See tasks does not invoke the supplied callback exactly once. */
+  /** Breaks if See tasks does not call its callback exactly once. */
   @Test
   fun clickingSeeTasksButtonCallsOnTasksButtonClicked() {
     val onTasksButtonClicked = mockk<() -> Unit>(relaxed = true)
@@ -470,7 +476,7 @@ class EventDetailsScreenTest {
     assertTrue(announcementsBounds.bottom <= membersTop)
   }
 
-  /** Red if clicking Back does not invoke the supplied callback exactly once. */
+  /** Breaks if Back does not call onBack exactly once. */
   @Test
   fun clickingBackButtonCallsOnBack() {
     val onBack = mockk<() -> Unit>(relaxed = true)

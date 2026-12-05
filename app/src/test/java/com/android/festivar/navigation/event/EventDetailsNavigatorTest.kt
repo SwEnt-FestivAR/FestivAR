@@ -13,6 +13,7 @@ class EventDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = EventDetailsNavigator(navController)
 
+  /** Breaks if back from the event details does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
@@ -20,6 +21,7 @@ class EventDetailsNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /** Breaks if See tasks does not open the task overview of that event. */
   @Test
   fun tasksButtonNavigatesToTaskOverviewOfThatEvent() {
     navigator.onTasksButtonClicked("event-123")

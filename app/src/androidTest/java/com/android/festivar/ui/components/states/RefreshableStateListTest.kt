@@ -114,10 +114,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that the first load shows a single spinner, vertically centered in the list area, and none
-   * of the other states, so that the empty state does not flash before the items arrive. Then that
-   * a refresh with items keeps them, with the pull-to-refresh indicator spinning instead, until it
-   * ends.
+   * Breaks if the first load does not show a single centered spinner alone, or a refresh with items
+   * hides them instead of spinning the pull indicator.
    */
   @Test
   fun loadingShowsTheSpinnerOnlyOnTheFirstLoad() {
@@ -159,9 +157,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that an error with nothing loaded shows the error state with a retry calling onRefresh,
-   * replaced by the spinner while retrying. Then that an error with items keeps them and only adds
-   * the message above them, with a retry too, until the error goes away.
+   * Breaks if an error without items does not show the error state with a retry, or one with items
+   * hides them instead of showing the message above.
    */
   @Test
   fun errorShowsTheErrorStateOrAnInlineErrorAboveTheItems() {
@@ -208,9 +205,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that no item at all shows the empty state, even though the filter shows nothing too, that
-   * a filter showing nothing while other items exist shows the filter's message, and that every
-   * state can be pulled down to refresh.
+   * Breaks if no items do not show the empty state, an empty filter does not show its message, or a
+   * state cannot be pulled to refresh.
    */
   @Test
   fun emptyAndFilterEmptyStatesCanBePulledToRefresh() {
@@ -236,9 +232,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that the list is lazy, the last of 100 items being composed only once scrolled to, that
-   * the scroll is kept while the list key stays the same, e.g. during a refresh, and that a new key
-   * starts back at the top.
+   * Breaks if the list is not lazy, loses its scroll while the key stays the same, or does not go
+   * back to the top on a new key.
    */
   @Test
   fun lazyListKeepsItsScrollUntilANewListKey() {
@@ -260,8 +255,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that the items follow the given content padding, and that the states without items keep
-   * only its start and end, so that they stay centered in the list.
+   * Breaks if the items ignore the content padding, or the states without items do not stay
+   * centered with only its start and end.
    */
   @Test
   fun contentPaddingAppliesToTheItemsOnly() {

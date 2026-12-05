@@ -14,16 +14,19 @@ import org.junit.Test
 class DateTimeFormattersTest {
   private val join = "%1\$s to %2\$s"
 
+  /** Breaks if formatDate does not give the short weekday, the day and the short month. */
   @Test
   fun formatDate_usesShortWeekdayDayAndMonth() {
     assertEquals("Sat 17 Oct", formatDate(LocalDate.of(2026, 10, 17)))
   }
 
+  /** Breaks if formatWeekday gives more than the short weekday. */
   @Test
   fun formatWeekday_usesOnlyTheShortWeekday() {
     assertEquals("Sat", formatWeekday(LocalDate.of(2026, 10, 17)))
   }
 
+  /** Breaks if formatDay does not give the short weekday and the day, or adds the month. */
   @Test
   fun formatDay_usesShortWeekdayAndDayWithoutMonth() {
     assertEquals("Fri 16", formatDay(LocalDate.of(2026, 10, 16)))
@@ -43,6 +46,10 @@ class DateTimeFormattersTest {
     )
   }
 
+  /**
+   * Breaks if the date of an event repeats the month or year its start and end share, or drops one
+   * they do not share.
+   */
   @Test
   fun formatEventDate_accountsForMonthAndYearBoundaries() {
     val start = ZonedDateTime.of(2026, 10, 16, 10, 0, 0, 0, ZoneId.of("Europe/Zurich"))
@@ -105,10 +112,64 @@ class DateTimeFormattersTest {
     )
   }
 
+  /** Breaks if formatTime does not use a 24-hour clock with two digits for hours and minutes. */
   @Test
   fun formatTime_usesTwentyFourHourClockWithPadding() {
     assertEquals("09:30", formatTime(LocalTime.of(9, 30)))
     assertEquals("00:05", formatTime(LocalTime.of(0, 5)))
     assertEquals("21:00", formatTime(LocalTime.of(21, 0)))
+  }
+
+  /** Breaks if formatEventDateTime does not include start and end times with the event days. */
+  @Test
+  fun formatEventDateTime_includesTimesWithDays() {
+    val start = ZonedDateTime.of(2026, 10, 16, 10, 0, 0, 0, ZoneId.of("Europe/Zurich"))
+    val sameDayEnd = start.plusHours(8)
+    val sameMonthEnd = start.plusDays(2)
+    val differentYearEnd = start.plusYears(1)
+    val rangeFormat = "%1\$s to %2\$s"
+
+    assertEquals(
+        "Fri 16 Oct, 10:00 to 18:00",
+        formatEventDateTime(
+            Event(
+                eventId = "same-day",
+                ownerId = "owner",
+                title = "Event",
+                startDate = start,
+                endDate = sameDayEnd,
+            ),
+            join,
+            rangeFormat,
+        ),
+    )
+    assertEquals(
+        "Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00",
+        formatEventDateTime(
+            Event(
+                eventId = "same-month",
+                ownerId = "owner",
+                title = "Event",
+                startDate = start,
+                endDate = sameMonthEnd.plusHours(8),
+            ),
+            join,
+            rangeFormat,
+        ),
+    )
+    assertEquals(
+        "Fri 16 Oct 2026, 10:00 to Sat 16 Oct 2027, 18:00",
+        formatEventDateTime(
+            Event(
+                eventId = "different-year",
+                ownerId = "owner",
+                title = "Event",
+                startDate = start,
+                endDate = differentYearEnd.plusHours(8),
+            ),
+            join,
+            rangeFormat,
+        ),
+    )
   }
 }

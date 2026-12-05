@@ -306,7 +306,10 @@ class FormLocationSearchTest {
     assertEquals(vidy, search.locationFor(vidy.name))
   }
 
-  /** Breaks if a stored text without place survives being typed over and back on focus loss. */
+  /**
+   * Breaks if a stored text without place, once the user types it again, survives the focus loss
+   * although no place was chosen.
+   */
   @Test
   fun onFocusLost_blanksTextTypedOverAStoredTextWithoutPlace() = runTest {
     val field = Field().apply { text = "Salle polyvalente" }

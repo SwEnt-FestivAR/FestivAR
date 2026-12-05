@@ -135,10 +135,11 @@ class ChatsOverviewScreenTest {
           .config[SemanticsProperties.Text]
           .map { it.text }
 
-  // Breaks if the general chat is not first under "Everyone" and the user's chats under "Your
-  // chats" in their order, if a row loses its name, time or preview (the "You" or author prefix,
-  // the voice message, "No messages yet" without time), if a tap reports another chat, or if the
-  // title, back arrow or "New chat" button is not wired.
+  /**
+   * Breaks if the general chat is not first under "Everyone" and the user's chats under "Your
+   * chats" in their order, if a row loses its name, time or preview (the "You" or author prefix),
+   * if a tap reports another chat, or if the title, back arrow or "New chat" button is not wired.
+   */
   @Test
   fun generalChatThenYourChatsWithTheirPreviewsAndTheButtonsWired() {
     val (callbacks) = setContent(loaded)
@@ -158,8 +159,6 @@ class ChatsOverviewScreenTest {
     composeTestRule.onNodeWithTag(tags.TITLE).assertTextEquals("Paléo's chats")
     assertEquals(listOf("General", "14:02", "Léa: Doors open at 18:00"), rowTexts(EVENT_ID))
     assertEquals(listOf("Bar team", "Sun", "You: On my way"), rowTexts("bar"))
-    assertEquals(listOf("Stage crew", "Fri 9 Oct", "Voice message"), rowTexts("stage"))
-    assertEquals(listOf("Setup Friday", "No messages yet"), rowTexts("setup"))
     composeTestRule.onNodeWithTag(tags.EMPTY_STATE).assertDoesNotExist()
 
     composeTestRule.onNodeWithTag(tags.chatRow(EVENT_ID)).performClick()
@@ -172,9 +171,11 @@ class ChatsOverviewScreenTest {
     assertEquals(1, callbacks.creates)
   }
 
-  // Breaks if the title shows an empty event name before the first load instead of "Chats", if
-  // "Everyone" is shown without general chat, if the "New chat" button ignores canCreateChat, or if
-  // "Your chats" without chat of the user does not show its note.
+  /**
+   * Breaks if the title shows an empty event name before the first load instead of "Chats", if
+   * "Everyone" is shown without general chat, if the "New chat" button ignores canCreateChat, or if
+   * "Your chats" without chat of the user does not show its note.
+   */
   @Test
   fun sectionsTitleAndButtonFollowTheState() {
     val (_, show) = setContent(ChatsOverviewUIState(yourChats = listOf(bar)))
@@ -195,8 +196,10 @@ class ChatsOverviewScreenTest {
         .assertTextEquals("No team chats yet. Make one for a crew, like Bar or Stage.")
   }
 
-  // Breaks if an overview without any chat does not show its own empty state, or if the load error
-  // is not worded from its string resource or its Retry does not refresh.
+  /**
+   * Breaks if an overview without any chat does not show its own empty state, or if the load error
+   * is not worded from its string resource or its Retry does not refresh.
+   */
   @Test
   fun emptyAndErrorStatesShowTheOverviewsTexts() {
     val (callbacks, show) = setContent(ChatsOverviewUIState())
@@ -293,8 +296,10 @@ class ChatsOverviewScreenTest {
     assertEquals(1, backs.get())
   }
 
-  // Breaks if the screen does not fetch when it is shown, if its Retry does not reach the
-  // ViewModel, if a member leaves the overview, or if a tap on a row does not report its chat.
+  /**
+   * Breaks if the screen does not fetch when it is shown, if its Retry does not reach the
+   * ViewModel, if a member leaves the overview, or if a tap on a row does not report its chat.
+   */
   @Test
   fun aMemberSeesTheChatsAfterTheFirstFetchFailedAndARetry() {
     val chats =

@@ -246,6 +246,7 @@ class DataRepositoryLocalTest {
 
   // ********************************* Constructor ********************************* //
 
+  /** Breaks if a DataRepositoryLocal built without repositories does not start with no data. */
   @Test
   fun defaultRepositories_startEmpty() = runTest {
     val repository = DataRepositoryLocal(mockk<AuthRepository>())
@@ -257,6 +258,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* addTask ********************************* //
 
+  /**
+   * Breaks if adding a task does not store it and link it to its event, owner and assignees, or
+   * touches other users or events.
+   */
   @Test
   fun addTask_storesTheTaskAndLinksItToItsEventOwnerAndAssignees() = runTest {
     dataRepository.addTask(t3)
@@ -270,6 +275,7 @@ class DataRepositoryLocalTest {
     assertEquals(listOf("t2"), taskIds("e2"))
   }
 
+  /** Breaks if a task whose owner is also assigned to it appears twice in the owner's tasks. */
   @Test
   fun addTask_withTheOwnerAlsoAssigned_linksItOnce() = runTest {
     dataRepository.addTask(t3.copy(assignees = listOf(bob)))
@@ -278,6 +284,10 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /**
+   * Breaks if a task already in its event, already listed by a user or already stored is added
+   * again, even partly.
+   */
   @Test
   fun addTask_alreadyInTheEventListedOrStored_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -294,6 +304,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a task whose event, owner or assignee does not exist is added, even partly. */
   @Test
   fun addTask_unknownEventOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -307,6 +318,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while adding a task leaves the earlier writes in place. */
   @Test
   fun addTask_failingWrite_isUndone() = runTest {
     // bob, the owner, is edited before alice: the last write fails, then the first user's one.
@@ -316,6 +328,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* deleteTask ********************************* //
 
+  /**
+   * Breaks if deleting a task leaves it in the repository, its event, its owner or its assignees,
+   * or touches another task.
+   */
   @Test
   fun deleteTask_removesTheTaskFromTheRepositoryItsEventOwnerAndAssignees() = runTest {
     dataRepository.deleteTask("t1")
@@ -343,6 +359,7 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
   }
 
+  /** Breaks if deleting a task that does not exist does not throw or changes any data. */
   @Test
   fun deleteTask_unknownTask_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -350,6 +367,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while deleting a task leaves the earlier writes in place. */
   @Test
   fun deleteTask_failingWrite_isUndone() = runTest {
     // The assignees are edited before the owner: the owner's write fails last.
@@ -359,6 +377,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* createEvent ********************************* //
 
+  /**
+   * Breaks if creating an event does not store it and add it to its members, or touches a user who
+   * is not a member.
+   */
   @Test
   fun createEvent_storesTheEventAndAddsItToItsMembers() = runTest {
     dataRepository.createEvent(e3)
@@ -383,6 +405,7 @@ class DataRepositoryLocalTest {
     coVerify(exactly = 1) { chatRepository.addChat(Chat(chatId = "chat-2", eventId = "e3")) }
   }
 
+  /** Breaks if an event that already has tasks is created, even partly. */
   @Test
   fun createEvent_withTasks_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -390,6 +413,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if an event whose id is already used is created, even partly. */
   @Test
   fun createEvent_existingId_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -405,11 +429,16 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while creating an event leaves the earlier writes in place. */
   @Test
   fun createEvent_failingWrite_isUndone() = runTest { assertRollsBack("carla") { createEvent(e3) } }
 
   // ********************************* deleteEvent ********************************* //
 
+  /**
+   * Breaks if deleting an event leaves the event or its tasks, keeps them linked to its members, or
+   * touches another event.
+   */
   @Test
   fun deleteEvent_removesTheEventItsTasksAndUnlinksItsMembers() = runTest {
     dataRepository.deleteEvent("e1")
@@ -424,6 +453,10 @@ class DataRepositoryLocalTest {
     assertEquals(t2, tasksRepository.getTask("t2"))
   }
 
+  /**
+   * Breaks if deleting an event keeps one of its tasks, or removes a task from an assignee who is
+   * not a member of the event.
+   */
   @Test
   fun deleteEvent_withAnAssigneeNotMember_deletesEveryTaskButTheAssigneeKeepsIt() = runTest {
     dataRepository.addTask(t3.copy(assignees = listOf(carla)))
@@ -436,6 +469,7 @@ class DataRepositoryLocalTest {
     assertUser("carla", emptyList(), listOf("t3"))
   }
 
+  /** Breaks if deleting an event that does not exist does not throw or changes any data. */
   @Test
   fun deleteEvent_unknownEvent_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -443,6 +477,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while deleting an event leaves the earlier writes in place. */
   @Test
   fun deleteEvent_failingWrite_isUndone() = runTest { assertRollsBack("bob") { deleteEvent("e1") } }
 
@@ -587,6 +622,7 @@ class DataRepositoryLocalTest {
 
   // ********************************* joinEvent ********************************* //
 
+  /** Breaks if joining an event does not add the user to its members and the event to the user. */
   @Test
   fun joinEvent_addsTheUserToTheMembersAndTheEventToTheUser() = runTest {
     dataRepository.joinEvent("e1", "carla")
@@ -595,6 +631,7 @@ class DataRepositoryLocalTest {
     assertUser("carla", listOf("e1"), emptyList())
   }
 
+  /** Breaks if a member can join the same event again, even partly. */
   @Test
   fun joinEvent_alreadyMember_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -602,6 +639,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if joining with an unknown event or user does not throw or changes any data. */
   @Test
   fun joinEvent_unknownEventOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -612,6 +650,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while joining an event leaves the earlier writes in place. */
   @Test
   fun joinEvent_failingWrite_isUndone() = runTest {
     assertRollsBack("carla") { joinEvent("e1", "carla") }
@@ -619,6 +658,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* quitEvent ********************************* //
 
+  /**
+   * Breaks if quitting an event leaves the user in its members or its tasks, or also removes them
+   * from another event.
+   */
   @Test
   fun quitEvent_removesTheUserFromTheMembersAndTheTasksOfThatEventOnly() = runTest {
     dataRepository.quitEvent("e1", "bob")
@@ -630,6 +673,7 @@ class DataRepositoryLocalTest {
     assertAssignees("t2", listOf("bob"))
   }
 
+  /** Breaks if a member assigned to no task changes the event's tasks when quitting it. */
   @Test
   fun quitEvent_notAssignedToItsTasks_leavesTheTasksUnchanged() = runTest {
     dataRepository.joinEvent("e1", "carla")
@@ -667,6 +711,7 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /** Breaks if a user who is not a member can quit the event, even partly. */
   @Test
   fun quitEvent_notMember_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -674,6 +719,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if quitting with an unknown event or user does not throw or changes any data. */
   @Test
   fun quitEvent_unknownEventOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -684,6 +730,10 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /**
+   * Breaks if a failed user or task write while quitting an event leaves the earlier writes in
+   * place.
+   */
   @Test
   fun quitEvent_failingWrite_isUndone() = runTest {
     assertRollsBack("bob") { quitEvent("e1", "bob") }
@@ -729,6 +779,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* joinTask ********************************* //
 
+  /**
+   * Breaks if joining a task does not add the user to its assignees, in the task and its event's
+   * copy, and the task to the user.
+   */
   @Test
   fun joinTask_addsTheUserToTheAssigneesAndTheTaskToTheUser() = runTest {
     dataRepository.joinTask("t1", "carla")
@@ -737,6 +791,7 @@ class DataRepositoryLocalTest {
     assertUser("carla", emptyList(), listOf("t1"))
   }
 
+  /** Breaks if an owner joining their own task gets it twice in their tasks. */
   @Test
   fun joinTask_byItsOwner_keepsTheTaskOnceInTheOwnerTasks() = runTest {
     dataRepository.joinTask("t1", "alice")
@@ -745,6 +800,7 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /** Breaks if an owner who quit their own task does not get it back in their tasks on rejoin. */
   @Test
   fun joinTask_byItsOwnerAfterQuittingIt_addsTheTaskBackToTheOwner() = runTest {
     dataRepository.joinTask("t1", "alice")
@@ -757,6 +813,7 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /** Breaks if joining a task moves it to another position in its event's tasks. */
   @Test
   fun joinTask_keepsThePositionOfTheTaskInItsEvent() = runTest {
     dataRepository.addTask(t3)
@@ -766,6 +823,7 @@ class DataRepositoryLocalTest {
     assertEquals(listOf("t1", "t3"), taskIds("e1"))
   }
 
+  /** Breaks if a user can join a task that is already full, even partly. */
   @Test
   fun joinTask_fullTask_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalStateException::class.java) {
@@ -773,6 +831,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if an assignee can join the same task again, even partly. */
   @Test
   fun joinTask_alreadyAssigned_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -780,6 +839,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if joining with an unknown task or user does not throw or changes any data. */
   @Test
   fun joinTask_unknownTaskOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -790,6 +850,9 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /**
+   * Breaks if a failed user or task write while joining a task leaves the earlier writes in place.
+   */
   @Test
   fun joinTask_failingWrite_isUndone() = runTest {
     assertRollsBack("carla") { joinTask("t1", "carla") }
@@ -798,6 +861,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* quitTask ********************************* //
 
+  /**
+   * Breaks if quitting a task leaves the user in its assignees, in the task or its event's copy, or
+   * the task in the user's tasks.
+   */
   @Test
   fun quitTask_removesTheUserFromTheAssigneesAndTheTaskFromTheUser() = runTest {
     dataRepository.quitTask("t1", "bob")
@@ -806,6 +873,7 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
   }
 
+  /** Breaks if quitting a task moves it to another position in its event's tasks. */
   @Test
   fun quitTask_keepsThePositionOfTheTaskInItsEvent() = runTest {
     dataRepository.addTask(t3)
@@ -815,6 +883,7 @@ class DataRepositoryLocalTest {
     assertEquals(listOf("t1", "t3"), taskIds("e1"))
   }
 
+  /** Breaks if a user who is not assigned can quit the task, even partly. */
   @Test
   fun quitTask_notAssigned_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -822,6 +891,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if quitting with an unknown task or user does not throw or changes any data. */
   @Test
   fun quitTask_unknownTaskOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -832,6 +902,9 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /**
+   * Breaks if a failed user or task write while quitting a task leaves the earlier writes in place.
+   */
   @Test
   fun quitTask_failingWrite_isUndone() = runTest {
     assertRollsBack("bob") { quitTask("t1", "bob") }
@@ -841,8 +914,8 @@ class DataRepositoryLocalTest {
   // ********************************* Rollback ********************************* //
 
   /**
-   * In addTask, bob is edited before alice. Once alice's edit fails, the connection stays lost, so
-   * undoing bob's edit fails too: the task and the event must still be undone.
+   * Breaks if an undo that fails stops the other undos or is not reported as a
+   * DataInconsistencyException carrying both failures.
    */
   @Test
   fun failingUndo_throwsDataInconsistencyExceptionAfterRunningTheOtherUndos() = runTest {

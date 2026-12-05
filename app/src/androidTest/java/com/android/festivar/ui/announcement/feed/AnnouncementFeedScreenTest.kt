@@ -196,9 +196,11 @@ class AnnouncementFeedScreenTest {
   private fun top(tag: String): Float =
       composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot().top.value
 
-  // Breaks if a chip is missing, out of reading order (All first, then by priority, on one line or
-  // wrapped onto two depending on the screen's width), shows a wrong count,
-  // is not the one marked selected, or reports another filter than its own when tapped.
+  /**
+   * Breaks if a chip is missing, out of reading order (All first, then by priority, on one line or
+   * wrapped onto two depending on the screen's width), shows a wrong count, is not the one marked
+   * selected, or reports another filter than its own when tapped.
+   */
   @Test
   fun chipsShowEachFilterAllFirstAndReportTheTappedOne() {
     val callbacks = setContent(figmaState)
@@ -227,8 +229,10 @@ class AnnouncementFeedScreenTest {
     assertEquals(expected.map { it.first }, callbacks.filters)
   }
 
-  // Breaks if the chips don't use their short French labels, or if on a screen too narrow for them
-  // they go past its edge instead of wrapping onto a second line.
+  /**
+   * Breaks if the chips don't use their short French labels, or if on a screen too narrow for them
+   * they go past its edge instead of wrapping onto a second line.
+   */
   @Test
   fun frenchChipsWrapOntoASecondLineOnANarrowScreen() {
     composeTestRule.setContent {
@@ -277,9 +281,11 @@ class AnnouncementFeedScreenTest {
     }
   }
 
-  // Breaks if the pinned announcements are not on top under their header, if the days are not each
-  // under their own header, newest first, or if a row loses its priority, time, title or content. A
-  // pinned row shows its weekday (no date header is above it), a day's row only its time.
+  /**
+   * Breaks if the pinned announcements are not on top under their header, if the days are not each
+   * under their own header, newest first, or if a row loses its priority, time, title or content. A
+   * pinned row shows its weekday (no date header is above it), a day's row only its time.
+   */
   @Test
   fun pinnedComeFirstThenEachDayUnderItsHeaderWithItsRows() {
     setContent(figmaState, tall = true)
@@ -309,8 +315,10 @@ class AnnouncementFeedScreenTest {
     assertEquals(listOf("Warning", "11:30", warning.title, warning.content), rowTexts(warning))
   }
 
-  // Breaks if a day before yesterday gets a "Today" or "Yesterday" prefix instead of its date only,
-  // or if an announcement without content still shows an empty content line.
+  /**
+   * Breaks if a day before yesterday gets a "Today" or "Yesterday" prefix instead of its date only,
+   * or if an announcement without content still shows an empty content line.
+   */
   @Test
   fun olderDayShowsOnlyItsDateAndABlankContentIsHidden() {
     val older = today.minusDays(2)
@@ -327,8 +335,10 @@ class AnnouncementFeedScreenTest {
     assertEquals(listOf("Info", "09:00", water.title), rowTexts(withoutContent))
   }
 
-  // Breaks if a tap on a row reports another announcement, or if the back arrow or the add button
-  // is not connected to its callback.
+  /**
+   * Breaks if a tap on a row reports another announcement, or if the back arrow or the add button
+   * is not connected to its callback.
+   */
   @Test
   fun rowBackAndAddCallTheirCallbacks() {
     val callbacks = setContent(figmaState)
@@ -353,7 +363,9 @@ class AnnouncementFeedScreenTest {
     assertEquals(1, callbacks.adds)
   }
 
-  // Breaks if the add button depends on the state of the feed instead of canAddAnnouncement only.
+  /**
+   * Breaks if the add button depends on the state of the feed instead of canAddAnnouncement only.
+   */
   @Test
   fun addButtonFollowsCanAddAnnouncementInEveryState() {
     var uiState by mutableStateOf(figmaState)
@@ -384,10 +396,12 @@ class AnnouncementFeedScreenTest {
     }
   }
 
-  // Breaks if the feed shows another empty state than its own or offers buttons in it (only the add
-  // button, which follows canAddAnnouncement, may add an announcement), if a filter without
-  // announcements does not show its message, or if the error is not worded from its string resource
-  // or its Retry does not refresh the feed.
+  /**
+   * Breaks if the feed shows another empty state than its own or offers buttons in it (only the add
+   * button, which follows canAddAnnouncement, may add an announcement), if a filter without
+   * announcements does not show its message, or if the error is not worded from its string resource
+   * or its Retry does not refresh the feed.
+   */
   @Test
   fun emptyFilterEmptyAndErrorStatesShowTheFeedsTexts() {
     var uiState by mutableStateOf(AnnouncementFeedUIState())
@@ -560,9 +574,11 @@ class AnnouncementFeedScreenTest {
     assertEquals(0, backs.get())
   }
 
-  // Breaks if the screen does not fetch when it comes to the front, e.g. coming back from adding an
-  // announcement, fetches while behind another screen, hides the progress of the first fetch, or if
-  // a chip does not reach the ViewModel, so the feed is never filtered.
+  /**
+   * Breaks if the screen does not fetch when it comes to the front, e.g. coming back from adding an
+   * announcement, fetches while behind another screen, hides the progress of the first fetch, or if
+   * a chip does not reach the ViewModel, so the feed is never filtered.
+   */
   @Test
   fun screenFetchesEachTimeItComesToTheFrontAndFiltersWithTheChips() {
     val gate = CompletableDeferred<Unit>()

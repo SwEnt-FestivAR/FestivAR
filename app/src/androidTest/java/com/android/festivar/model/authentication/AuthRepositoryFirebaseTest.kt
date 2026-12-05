@@ -50,6 +50,9 @@ class AuthRepositoryFirebaseTest {
     repository = AuthRepositoryFirebase(usersRepository = usersRepository)
   }
 
+  /**
+   * Breaks if a sign-up does not return and sign in the new user, or does not create their profile.
+   */
   @Test
   fun signUpWithEmailAndPassword_returnsCreatedUserAndCreatesProfile() = runBlocking {
     val email = newEmail()
@@ -62,6 +65,7 @@ class AuthRepositoryFirebaseTest {
     assertEquals(profileFor(user.uid, email), usersRepository.getUser(user.uid))
   }
 
+  /** Breaks if a sign-up does not take the profile's name and surname from the email. */
   @Test
   fun signUpWithEmailAndPassword_generatesNameAndSurnameFromEmail() = runBlocking {
     // The +tag keeps the address unique without changing the generated names.
@@ -74,6 +78,7 @@ class AuthRepositoryFirebaseTest {
     assertEquals("Lovelace", profile.surname)
   }
 
+  /** Breaks if a sign-up with an email already in use succeeds. */
   @Test
   fun signUpWithEmailAndPassword_returnsFailureForExistingEmail() = runBlocking {
     val email = newEmail()
@@ -84,6 +89,7 @@ class AuthRepositoryFirebaseTest {
     assertTrue(result.isFailure)
   }
 
+  /** Breaks if an email sign-in does not return the user, or does not create a missing profile. */
   @Test
   fun signInWithEmailAndPassword_returnsUserAndCreatesMissingProfile() = runBlocking {
     val email = newEmail()
@@ -98,6 +104,7 @@ class AuthRepositoryFirebaseTest {
     assertEquals(profileFor(user.uid, email), usersRepository.getUser(user.uid))
   }
 
+  /** Breaks if an email sign-in changes a profile that already exists. */
   @Test
   fun signInWithEmailAndPassword_keepsExistingProfile() = runBlocking {
     val user = signUp(newEmail(), PASSWORD)
@@ -110,6 +117,7 @@ class AuthRepositoryFirebaseTest {
     assertEquals(profile, usersRepository.getUser(user.uid))
   }
 
+  /** Breaks if a sign-in with a wrong password succeeds or leaves a user signed in. */
   @Test
   fun signInWithEmailAndPassword_returnsFailureForWrongPassword() = runBlocking {
     val email = newEmail()
@@ -122,6 +130,7 @@ class AuthRepositoryFirebaseTest {
     assertNull(repository.currentUser)
   }
 
+  /** Breaks if a password reset for an existing email fails. */
   @Test
   fun forgotPassword_returnsSuccessForExistingEmail() = runBlocking {
     val email = newEmail()
@@ -132,6 +141,7 @@ class AuthRepositoryFirebaseTest {
     assertTrue(result.isSuccess)
   }
 
+  /** Breaks if a password reset for an unknown email fails, revealing that it does not exist. */
   @Test
   fun forgotPassword_returnsSuccessForUnknownEmail() = runBlocking {
     val result = repository.forgotPassword(newEmail())
@@ -139,6 +149,7 @@ class AuthRepositoryFirebaseTest {
     assertTrue(result.isSuccess)
   }
 
+  /** Breaks if a password reset for an empty email succeeds. */
   @Test
   fun forgotPassword_returnsFailureForInvalidEmail() = runBlocking {
     val result = repository.forgotPassword("")
@@ -146,6 +157,7 @@ class AuthRepositoryFirebaseTest {
     assertTrue(result.isFailure)
   }
 
+  /** Breaks if signing out fails or keeps a current user. */
   @Test
   fun signOut_clearsCurrentUser() = runBlocking {
     signUp(newEmail(), PASSWORD)
@@ -172,6 +184,10 @@ class AuthRepositoryFirebaseTest {
     assertEquals(listOf(user.uid, null), emitted)
   }
 
+  /**
+   * Breaks if a Google sign-in does not return and sign in the user, or does not create their
+   * profile.
+   */
   @Test
   fun signInWithGoogle_returnsUserAndCreatesProfile() = runBlocking {
     val email = newEmail()
@@ -186,6 +202,7 @@ class AuthRepositoryFirebaseTest {
     assertEquals(profileFor(user.uid, email), usersRepository.getUser(user.uid))
   }
 
+  /** Breaks if a credential that is not a Google one signs in. */
   @Test
   fun signInWithGoogle_returnsFailureForNonGoogleCredential() = runBlocking {
     val credential = CustomCredential("unexpected-credential-type", Bundle())
@@ -195,6 +212,10 @@ class AuthRepositoryFirebaseTest {
     assertTrue(result.isFailure)
   }
 
+  /**
+   * Breaks if an anonymous sign-in does not return an anonymous user, or does not create a profile
+   * with Unknown names.
+   */
   @Test
   fun signInAnonymous_returnsUserAndCreatesProfile() = runBlocking {
     val user = signInAnon()
@@ -212,6 +233,10 @@ class AuthRepositoryFirebaseTest {
     )
   }
 
+  /**
+   * Breaks if upgrading an anonymous account by sign-up changes its uid, or does not update its
+   * email and profile.
+   */
   @Test
   fun upgradeAnonymousAccountWithEmailAndPassword_preservesUidAndUpdatesEmail() = runBlocking {
     val anonUser = signInAnon()
@@ -227,6 +252,10 @@ class AuthRepositoryFirebaseTest {
     assertEquals(profileFor(anonUid, email), usersRepository.getUser(anonUid))
   }
 
+  /**
+   * Breaks if upgrading an anonymous account with Google changes its uid, or does not update its
+   * email and profile.
+   */
   @Test
   fun upgradeAnonymousAccountWithGoogle_preservesUidAndUpdatesEmail() = runBlocking {
     val anonUser = signInAnon()
