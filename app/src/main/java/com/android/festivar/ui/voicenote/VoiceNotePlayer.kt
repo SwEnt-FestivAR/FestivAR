@@ -32,8 +32,8 @@ import java.time.Duration
  * A voice note as the design shows it: the play button, a waveform, the duration and, if there is
  * one, an action of the owner (the trash), all on the same rounded card.
  *
- * The duration and the waveform are fixed: they show the whole length of the note and do not count
- * down or fill while it plays.
+ * While the note plays or is paused, the bars already played are darker and the time elapsed
+ * replaces the duration.
  *
  * @param duration The length of the voice note.
  * @param isPlaying Whether it plays now, which changes the icon of the button.
@@ -41,6 +41,7 @@ import java.time.Duration
  * @param enabled Whether the button can be pressed. It is not for a recording that is not uploaded
  *   yet, which has nothing to play.
  * @param waveform The bars of the note, between 0 and 1. The waveform is flat without any.
+ * @param position How far the note was played, or `null` if it is neither playing nor paused.
  * @param trailing An action at the end of the card, `null` if there is none. The card is narrower
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
@@ -52,8 +53,10 @@ internal fun VoiceNotePlayer(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     waveform: List<Float> = emptyList(),
+    position: Duration? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+  val progress = if (position == null) 0f else position.toMillis().toFloat() / duration.toMillis()
   Row(
       modifier
           .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
@@ -67,9 +70,9 @@ internal fun VoiceNotePlayer(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     PlayButton(isPlaying, enabled, onTogglePlay)
-    VoiceWaveform(waveform, Modifier.weight(1f))
+    VoiceWaveform(waveform, Modifier.weight(1f), progress)
     Text(
-        formatVoiceDuration(duration),
+        formatVoiceDuration(position ?: duration),
         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag(VoiceNoteTestTags.VOICE_NOTE_DURATION),

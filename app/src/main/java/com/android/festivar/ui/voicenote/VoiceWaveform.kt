@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,11 +25,17 @@ private val MAX_BAR_HEIGHT = 22.dp
  * The waveform of a voice note: as many bars as the width allows, centred vertically.
  *
  * @param bars The loudness of the note as bars between 0 and 1. The waveform is flat without any.
+ * @param progress How much of the note was played, between 0 and 1. The bars played are darker.
  */
 @Composable
-internal fun VoiceWaveform(bars: List<Float>, modifier: Modifier = Modifier) {
-  val color = MaterialTheme.colorScheme.onSurfaceVariant
-  Canvas(modifier.height(MAX_BAR_HEIGHT)) {
+internal fun VoiceWaveform(
+    bars: List<Float>,
+    modifier: Modifier = Modifier,
+    progress: Float = 0f,
+) {
+  val played = MaterialTheme.colorScheme.onSurface
+  val remaining = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(modifier.height(MAX_BAR_HEIGHT).progressSemantics(progress)) {
     val barWidth = BAR_WIDTH.toPx()
     val gap = BAR_GAP.toPx()
     // The last bar has no gap after it.
@@ -37,7 +44,7 @@ internal fun VoiceWaveform(bars: List<Float>, modifier: Modifier = Modifier) {
       // A silent bar is still drawn, as a dot.
       val barHeight = maxOf(level * size.height, barWidth)
       drawRoundRect(
-          color = color,
+          color = if ((index + 0.5f) / count < progress) played else remaining,
           topLeft = Offset(index * (barWidth + gap), (size.height - barHeight) / 2),
           size = Size(barWidth, barHeight),
           cornerRadius = CornerRadius(barWidth / 2),
