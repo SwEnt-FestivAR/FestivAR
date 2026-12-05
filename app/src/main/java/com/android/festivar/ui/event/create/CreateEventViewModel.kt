@@ -12,6 +12,9 @@ import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.endDateError
@@ -50,6 +53,8 @@ data class CreateEventUIState(
     val nameEdited: Boolean = false,
     val range: DateTimeRange = DateTimeRange(),
     val location: String = "",
+    /** The place to save for [location], `null` for a text without a position. */
+    val place: Location? = null,
     val notes: String = "",
     val isSaving: Boolean = false,
     val createdEventId: String? = null,
@@ -105,7 +110,7 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = null,
+        location = place,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -124,6 +129,7 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  * @property userId the uid of the signed-in user, blank when nobody is.
  * @property isAnonymous Tells whether the signed-in user has an anonymous account, which cannot
  *   create an [Event]. Read when the ViewModel is created and again before saving.
+ * @param locationRepository Where the places suggested for the location are searched.
  */
 class CreateEventViewModel(
     private val dataRepository: DataRepository,
@@ -131,8 +137,14 @@ class CreateEventViewModel(
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
     private val ioDispatcher: CoroutineDispatcher = IO,
     private val isAnonymous: () -> Boolean = { false },
-) : EventFormViewModel<CreateEventUIState>(CreateEventUIState(canCreateEvent = !isAnonymous())) {
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
+) :
+    EventFormViewModel<CreateEventUIState>(
+        CreateEventUIState(canCreateEvent = !isAnonymous()),
+        locationRepository,
+    ) {
   val uiState: StateFlow<CreateEventUIState> = formState
+
   private var pendingEventId: String? = null
 
   private val imageStorage = dataRepository.imageStorage
@@ -152,8 +164,11 @@ class CreateEventViewModel(
   override fun updateRangeState(state: CreateEventUIState, range: DateTimeRange) =
       state.copy(range = range)
 
-  override fun updateLocationState(state: CreateEventUIState, newLocation: String) =
-      state.copy(location = newLocation)
+  override fun updateLocationState(
+      state: CreateEventUIState,
+      newLocation: String,
+      place: Location?,
+  ) = state.copy(location = newLocation, place = place)
 
   override fun updateNotesState(state: CreateEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
