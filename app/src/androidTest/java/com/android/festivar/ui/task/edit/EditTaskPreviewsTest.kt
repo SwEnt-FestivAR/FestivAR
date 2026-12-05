@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.create.string
 import org.junit.Rule
 import org.junit.Test
@@ -49,11 +49,9 @@ class EditTaskPreviewsTest {
   fun loadedPreview_showsTheEditLabelsAndAnEnabledSave() {
     composeTestRule.setContent { EditTaskLoadedPreview() }
 
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE).assertTextEquals(string(R.string.edit_task))
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE)
-        .assertTextEquals(string(R.string.edit_task))
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
+        .onNodeWithTag(TaskFormTags.SUBMIT_BUTTON)
         .assertTextEquals(string(R.string.edit_task_save))
         .assertIsEnabled()
   }
@@ -63,16 +61,13 @@ class EditTaskPreviewsTest {
   fun errorsPreview_showsTheTitleAndSlotsErrors() {
     composeTestRule.setContent { EditTaskErrorsPreview() }
 
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_ERROR).performScrollTo().assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_ERROR)
-        .performScrollTo()
-        .assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_ERROR)
+        .onNodeWithTag(TaskFormTags.MAX_ASSIGN_ERROR)
         .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals(string(R.string.field_error_too_few_slots))
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsNotEnabled()
   }
 
   /** Breaks if the discard dialog preview loses its buttons. */
@@ -80,8 +75,8 @@ class EditTaskPreviewsTest {
   fun discardDialogPreview_showsTheDialog() {
     composeTestRule.setContent { EditTaskDiscardDialogPreview() }
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.KEEP_EDITING_BUTTON).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.KEEP_EDITING_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_BUTTON).assertIsDisplayed()
   }
 }

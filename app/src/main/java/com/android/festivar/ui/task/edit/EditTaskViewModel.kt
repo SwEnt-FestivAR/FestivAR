@@ -18,7 +18,7 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.task.TaskFormEditing
 import com.android.festivar.ui.task.TaskFormEditor
-import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.TaskFormState
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -31,10 +31,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * UI state of the Edit task screen. The form is the Create task one, filled from [task].
+ * UI state of the Edit task screen. The form is the shared task form, filled from [task].
  *
  * @property task The task as stored, or null until it is loaded (or if it could not be loaded).
- * @property form What the user edits, with the field rules of the Create task form.
+ * @property form What the user edits, with the field rules of the task form.
  * @property canEdit False when the current user is not a member of the event of the task or their
  *   role cannot edit it, so the screen must leave. True until the task is loaded.
  * @property isLoading True while a load runs; false before [EditTaskViewModel.load] is called.
@@ -44,7 +44,7 @@ import kotlinx.coroutines.withTimeout
  */
 data class EditTaskUiState(
     val task: Task? = null,
-    val form: CreateTaskUiState = CreateTaskUiState(),
+    val form: TaskFormState = TaskFormState(),
     val canEdit: Boolean = true,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -81,7 +81,7 @@ data class EditTaskUiState(
    * voice note, owner, event) is kept from [task].
    *
    * @throws IllegalArgumentException if no task is loaded, the form is not valid, or fewer people
-   *   are needed than are assigned (the rules of [CreateTaskUiState.toTask] and [Task]).
+   *   are needed than are assigned (the rules of [TaskFormState.toTask] and [Task]).
    */
   fun toTask(): Task {
     val original = requireNotNull(task) { "No task is loaded." }
@@ -108,10 +108,10 @@ data class EditTaskUiState(
 // A time in the repeated hour of a daylight saving change maps back to the earlier offset.
 // The past is allowed on purpose: a task that has ended must still be saved without changing its
 // dates. The cost is that an upcoming task can be moved into the past, which is accepted.
-private fun Task.toForm(zone: ZoneId): CreateTaskUiState {
+private fun Task.toForm(zone: ZoneId): TaskFormState {
   val start = startTime?.withZoneSameInstant(zone)
   val end = endTime?.withZoneSameInstant(zone)
-  return CreateTaskUiState(
+  return TaskFormState(
       title = title,
       description = description,
       location = location?.name.orEmpty(),
@@ -130,18 +130,15 @@ private fun Task.toForm(zone: ZoneId): CreateTaskUiState {
   )
 }
 
-// What the user cannot see in the form: the edited flag, the flags of the create screen, the flag
-// that allows the past, and spaces around the texts, which the save trims anyway.
-private fun CreateTaskUiState.normalised(): CreateTaskUiState =
+// What the user cannot see in the form: the edited flag, the flag that allows the past, and spaces
+// around the texts, which the save trims anyway.
+private fun TaskFormState.normalised(): TaskFormState =
     copy(
         title = title.trim(),
         description = description.trim(),
         location = location.trim(),
         titleEdited = false,
         allowPast = true,
-        isSaving = false,
-        isCreated = false,
-        errorMsg = null,
     )
 
 private const val TAG = "EditTaskViewModel"
@@ -149,10 +146,10 @@ private const val TAG = "EditTaskViewModel"
 private const val SAVE_TIMEOUT_MS = 15_000L
 
 /**
- * Holds the state of the Edit task screen: loads the task, edits it in the Create task form and
- * saves it through the tasks repository of [dataRepository]. Only a member whose role in the event
- * of the task allows it (see [Event.canEditTask]) gets the form, and the role is checked again
- * before each save.
+ * Holds the state of the Edit task screen: loads the task, edits it in the task form and saves it
+ * through the tasks repository of [dataRepository]. Only a member whose role in the event of the
+ * task allows it (see [Event.canEditTask]) gets the form, and the role is checked again before each
+ * save.
  *
  * @param taskId The task to edit. It cannot be blank.
  * @param currentUserId Gives the uid of the signed-in user, read at each check so a sign out is
@@ -186,7 +183,7 @@ private constructor(
 
   private val eventsRepository: EventsRepository = dataRepository.eventsRepository
 
-  private val _uiState = MutableStateFlow(EditTaskUiState(form = CreateTaskUiState(zone = zone)))
+  private val _uiState = MutableStateFlow(EditTaskUiState(form = TaskFormState(zone = zone)))
 
   /** The state of the form, read by the screen. */
   val uiState: StateFlow<EditTaskUiState> = _uiState.asStateFlow()
@@ -225,7 +222,7 @@ private constructor(
   }
 
   // A finished form ignores every change, since the screen leaves on save.
-  private fun edit(change: (CreateTaskUiState) -> CreateTaskUiState) = _uiState.update {
+  private fun edit(change: (TaskFormState) -> TaskFormState) = _uiState.update {
     if (it.task == null || it.isSaved) it else it.copy(form = change(it.form))
   }
 

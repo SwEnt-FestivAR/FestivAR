@@ -27,9 +27,9 @@ import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.pickDays
-import com.android.festivar.ui.task.create.CreateTaskActions
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.TaskFormActions
+import com.android.festivar.ui.task.TaskFormState
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.ZoneId
@@ -129,12 +129,12 @@ class EditTaskScreenTest {
   private fun showLoadedScreen(userId: String = "owner-1") {
     seed()
     showScreen(userId)
-    composeTestRule.waitUntil(5_000) { exists(CreateTaskScreenTestTags.TITLE_FIELD) }
+    composeTestRule.waitUntil(5_000) { exists(TaskFormTags.TITLE_FIELD) }
   }
 
   private fun editTitle(title: String) =
       composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
+          .onNodeWithTag(TaskFormTags.TITLE_FIELD)
           .performScrollTo()
           .performTextReplacement(title)
 
@@ -149,8 +149,8 @@ class EditTaskScreenTest {
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOADING).assertIsDisplayed()
 
     loadGate?.complete(Unit)
-    composeTestRule.waitUntil(5_000) { exists(CreateTaskScreenTestTags.TITLE_FIELD) }
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assert(hasText(task.title))
+    composeTestRule.waitUntil(5_000) { exists(TaskFormTags.TITLE_FIELD) }
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assert(hasText(task.title))
     assertFalse(exists(EditTaskScreenTestTags.LOADING))
   }
 
@@ -160,12 +160,9 @@ class EditTaskScreenTest {
     val start = ZonedDateTime.of(2020, 3, 10, 9, 0, 0, 0, ZoneId.systemDefault())
     runBlocking { local.addTask(task.copy(startTime = start, endTime = start.plusHours(1))) }
     showScreen()
-    composeTestRule.waitUntil(5_000) { exists(CreateTaskScreenTestTags.TITLE_FIELD) }
+    composeTestRule.waitUntil(5_000) { exists(TaskFormTags.TITLE_FIELD) }
 
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.DATES_FIELD)
-        .performScrollTo()
-        .performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.DATES_FIELD).performScrollTo().performClick()
 
     composeTestRule
         .onNode(
@@ -186,15 +183,15 @@ class EditTaskScreenTest {
             state =
                 EditTaskUiState(
                     task = task,
-                    form = CreateTaskUiState(title = task.title, allowPast = true),
+                    form = TaskFormState(title = task.title, allowPast = true),
                 ),
-            actions = CreateTaskActions(onRangeChange = ranges::add),
+            actions = TaskFormActions(onRangeChange = ranges::add),
             onRetry = {},
         )
       }
     }
 
-    composeTestRule.pickDays(CreateTaskScreenTestTags.DATES_FIELD, pastDay)
+    composeTestRule.pickDays(TaskFormTags.DATES_FIELD, pastDay)
 
     assertEquals(pastDay, ranges.single().startDate)
   }
@@ -207,7 +204,7 @@ class EditTaskScreenTest {
       AppTheme {
         EditTaskContent(
             state = notLoaded,
-            actions = CreateTaskActions(),
+            actions = TaskFormActions(),
             onRetry = {},
         )
       }
@@ -228,8 +225,8 @@ class EditTaskScreenTest {
     seed()
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOAD_RETRY).performClick()
 
-    composeTestRule.waitUntil(5_000) { exists(CreateTaskScreenTestTags.TITLE_FIELD) }
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assert(hasText(task.title))
+    composeTestRule.waitUntil(5_000) { exists(TaskFormTags.TITLE_FIELD) }
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assert(hasText(task.title))
   }
 
   /** Breaks if the screen does not pass maxAssignError or canSave to the form. */
@@ -238,16 +235,16 @@ class EditTaskScreenTest {
     showLoadedScreen()
     repeat(2) {
       composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_DECREASE_BUTTON)
+          .onNodeWithTag(TaskFormTags.MAX_ASSIGN_DECREASE_BUTTON)
           .performScrollTo()
           .performClick()
     }
 
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_ERROR)
+        .onNodeWithTag(TaskFormTags.MAX_ASSIGN_ERROR)
         .performScrollTo()
         .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsNotEnabled()
   }
 
   /** Breaks if the button does not call save, or onSaved is not called exactly once. */
@@ -256,7 +253,7 @@ class EditTaskScreenTest {
     showLoadedScreen()
     editTitle("Run power to the stage")
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
 
     composeTestRule.waitUntil(5_000) { savedCount > 0 }
     composeTestRule.waitForIdle()
@@ -270,12 +267,12 @@ class EditTaskScreenTest {
     showLoadedScreen()
     editTitle("Run power to the stage")
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.KEEP_EDITING_BUTTON).performClick()
     composeTestRule.waitForIdle()
-    assertFalse(exists(CreateTaskScreenTestTags.DISCARD_DIALOG))
+    assertFalse(exists(TaskFormTags.DISCARD_DIALOG))
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.SCREEN).assertIsDisplayed()
     assertEquals(0, backCount)
   }
@@ -292,8 +289,8 @@ class EditTaskScreenTest {
     composeTestRule.waitUntil(5_000) { backCount > 0 }
     composeTestRule.waitForIdle()
     assertEquals(1, backCount)
-    assertFalse(exists(CreateTaskScreenTestTags.TITLE_FIELD))
-    assertFalse(exists(CreateTaskScreenTestTags.DISCARD_DIALOG))
+    assertFalse(exists(TaskFormTags.TITLE_FIELD))
+    assertFalse(exists(TaskFormTags.DISCARD_DIALOG))
   }
 
   /** Breaks if the screen drops the save error from the form, or a failed save clears the edit. */
@@ -303,12 +300,12 @@ class EditTaskScreenTest {
     showLoadedScreen()
     editTitle("Run power to the stage")
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
 
-    composeTestRule.waitUntil(5_000) { exists(CreateTaskScreenTestTags.SAVE_ERROR) }
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.SAVE_ERROR).assertIsDisplayed()
+    composeTestRule.waitUntil(5_000) { exists(TaskFormTags.SAVE_ERROR) }
+    composeTestRule.onNodeWithTag(TaskFormTags.SAVE_ERROR).assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
+        .onNodeWithTag(TaskFormTags.TITLE_FIELD)
         .assert(hasText("Run power to the stage"))
     assertEquals(0, savedCount)
   }
@@ -319,8 +316,8 @@ class EditTaskScreenTest {
     showLoadedScreen()
     editTitle("Run power to the stage")
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_BUTTON).performClick()
 
     composeTestRule.waitForIdle()
     assertEquals(1, backCount)
