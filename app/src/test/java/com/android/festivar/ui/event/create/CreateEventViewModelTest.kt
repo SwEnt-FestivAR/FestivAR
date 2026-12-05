@@ -20,6 +20,8 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.StoredImage
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -72,6 +75,8 @@ class CreateEventViewModelTest {
 
   @Before
   fun setUp() {
+    // The tests type in the location: no real search, which would need the network
+    LocationRepositoryProvider.repository = LocationRepository { emptyList() }
     eventsRepository = EventsRepositoryLocal()
     usersRepository = UsersRepositoryLocal(listOf(creator))
     dataRepository =
@@ -81,6 +86,11 @@ class CreateEventViewModelTest {
             usersRepository = usersRepository,
         )
     viewModel = CreateEventViewModel(dataRepository, creator.uid)
+  }
+
+  @After
+  fun restorePlaceSearch() {
+    LocationRepositoryProvider.reset()
   }
 
   /** Breaks if updating a field of the form does not keep the entered value. */

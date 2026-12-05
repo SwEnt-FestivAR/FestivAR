@@ -98,7 +98,7 @@ class CreateEventViewModelLocationTest {
   /** Breaks if typing in the location does not search places for the typed text. */
   @Test
   fun typingTheLocation_suggestsPlaces() = test {
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
 
     assertEquals(listOf("vidy"), queries)
@@ -112,7 +112,7 @@ class CreateEventViewModelLocationTest {
   /** Breaks if choosing a place does not put its name in the location and close the list. */
   @Test
   fun choosingAPlace_fillsTheLocationAndClosesTheList() = test {
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
 
     viewModel.selectLocation(vidy)
@@ -124,7 +124,7 @@ class CreateEventViewModelLocationTest {
   /** Breaks if the event does not keep the name and the position of the chosen place. */
   @Test
   fun chosenPlace_isSavedWithItsPosition() = test {
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
     viewModel.selectLocation(vidy)
 
@@ -134,7 +134,7 @@ class CreateEventViewModelLocationTest {
   /** Breaks if a location typed but not chosen from the list is saved as a place. */
   @Test
   fun typedLocation_isSavedWithoutLocation() = test {
-    viewModel.changeLocation("Somewhere")
+    viewModel.updateLocation("Somewhere")
     advanceUntilIdle()
 
     assertNull(createAndWait().location)
@@ -143,10 +143,10 @@ class CreateEventViewModelLocationTest {
   /** Breaks if editing the text after choosing a place still saves the place that was chosen. */
   @Test
   fun editingAfterChoosing_savesNoLocation() = test {
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
     viewModel.selectLocation(vidy)
-    viewModel.changeLocation(vidy.name + " parking")
+    viewModel.updateLocation(vidy.name + " parking")
     advanceUntilIdle()
 
     assertNull(createAndWait().location)
@@ -193,7 +193,7 @@ class CreateEventViewModelLocationTest {
     advanceUntilIdle()
     assertEquals(R.string.create_event_error_save_failed, failing.uiState.value.errorMsg)
 
-    failing.changeLocation("vidy")
+    failing.updateLocation("vidy")
 
     assertNull(failing.uiState.value.errorMsg)
   }
@@ -201,7 +201,7 @@ class CreateEventViewModelLocationTest {
   /** Breaks if a location text that names no chosen place survives the loss of the focus. */
   @Test
   fun focusLost_blanksALocationWithoutAChosenPlace() = test {
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
 
     viewModel.onLocationFocusLost()
@@ -214,7 +214,7 @@ class CreateEventViewModelLocationTest {
   /** Breaks if the loss of the focus forgets the place the user chose. */
   @Test
   fun focusLost_keepsTheChosenPlace() = test {
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
     viewModel.selectLocation(vidy)
 

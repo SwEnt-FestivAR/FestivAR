@@ -361,7 +361,7 @@ class EditEventViewModelTest {
   fun saveChangesOfTheLocationTextClearsTheStoredPlace() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
-    viewModel.changeLocation("Somewhere else")
+    viewModel.updateLocation("Somewhere else")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     viewModel.saveChanges()
@@ -390,7 +390,7 @@ class EditEventViewModelTest {
   fun selectLocationFillsTheLocationAndClosesTheSuggestions() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     advanceUntilIdle()
     assertEquals(LocationSearchState.Results(listOf(vidy)), viewModel.locationSuggestions.value)
 
@@ -405,7 +405,7 @@ class EditEventViewModelTest {
   fun saveChangesWithAChosenPlaceReplacesTheLocationWithItsPosition() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
-    viewModel.changeLocation("vidy")
+    viewModel.updateLocation("vidy")
     viewModel.selectLocation(vidy)
     assertTrue(viewModel.uiState.value.canSave)
 
@@ -421,7 +421,7 @@ class EditEventViewModelTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.selectLocation(vidy)
-    viewModel.changeLocation("Parc de Vidy")
+    viewModel.updateLocation("Parc de Vidy")
     advanceUntilIdle()
 
     viewModel.saveChanges()
@@ -465,7 +465,7 @@ class EditEventViewModelTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
-    viewModel.changeLocation(initialEvent.location!!.name + " ")
+    viewModel.updateLocation(initialEvent.location!!.name + " ")
     advanceUntilIdle()
 
     assertEquals(initialEvent.location, viewModel.uiState.value.place)
@@ -492,10 +492,10 @@ class EditEventViewModelTest {
   fun locationTypedAwayAndBackKeepsTheOriginalLocation() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
-    viewModel.changeLocation("Somewhere else")
+    viewModel.updateLocation("Somewhere else")
     assertNull(viewModel.uiState.value.place)
 
-    viewModel.changeLocation(initialEvent.location!!.name)
+    viewModel.updateLocation(initialEvent.location!!.name)
 
     assertEquals(initialEvent.location, viewModel.uiState.value.place)
     assertFalse(viewModel.uiState.value.hasChanges)
@@ -523,7 +523,7 @@ class EditEventViewModelTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
-    viewModel.changeLocation("New location")
+    viewModel.updateLocation("New location")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     assertTrue(viewModel.uiState.value.canSave)
@@ -1152,7 +1152,7 @@ class EditEventViewModelTest {
     assertTrue(viewModel.uiState.value.hasChanges)
 
     viewModel.updateNotes(initialEvent.description)
-    viewModel.changeLocation("New location")
+    viewModel.updateLocation("New location")
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
