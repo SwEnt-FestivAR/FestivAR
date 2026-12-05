@@ -19,11 +19,27 @@ import com.android.festivar.ui.chat.ChatScreen
 import com.android.festivar.ui.chat.ChatViewModel
 import com.android.festivar.ui.chat.create.CreateChatScreen
 import com.android.festivar.ui.chat.create.CreateChatViewModel
+import com.android.festivar.ui.chat.mychats.MyChatsScreen
+import com.android.festivar.ui.chat.mychats.MyChatsViewModel
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
 import com.android.festivar.ui.chat.overview.ChatsOverviewViewModel
 
 /** The destinations of the chat feature. */
 fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: DataRepository) {
+  // Every event the signed-in user can chat in. Its tab on the bottom bar opens it.
+  composable(AppScreens.MyChats.name) { backStackEntry ->
+    val navigator = MyChatsNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      MyChatsScreen(
+          viewModel =
+              viewModel(key = firebaseUser.uid) {
+                MyChatsViewModel(dataRepository, firebaseUser.uid)
+              },
+          onSelectEvent = navigator.onSelectEvent,
+      )
+    }
+  }
+
   // Reached through AppScreens.chatsOverview(eventId). The route carries the id of the event whose
   // chats are shown.
   composable(

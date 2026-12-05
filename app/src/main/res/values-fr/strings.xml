@@ -100,6 +100,7 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Événements</string>
     <string name="nav_my_tasks">Mes tâches</string>
+    <string name="nav_my_chats">Discussions</string>
     <string name="nav_profile">Profil</string>
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
