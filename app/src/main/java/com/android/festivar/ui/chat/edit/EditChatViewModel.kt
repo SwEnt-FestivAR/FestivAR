@@ -13,9 +13,10 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormEditor
 import com.android.festivar.ui.chat.ChatFormState
 import com.android.festivar.ui.chat.ChatFormUiState
+import com.android.festivar.ui.chat.applyChatFormEdit
 import com.android.festivar.ui.chat.canManageChat
 import com.android.festivar.ui.chat.selectedChatMemberIds
-import com.android.festivar.ui.chat.toggleMember
+import com.android.festivar.ui.chat.toggleChatMember
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,7 +117,7 @@ class EditChatViewModel(
   }
 
   override fun applyEdit(change: (ChatFormState) -> ChatFormState) {
-    _uiState.update { if (!it.isEditable) it else it.copy(form = change(it.form), errorMsg = null) }
+    _uiState.applyChatFormEdit(change) { state, form -> state.copy(form = form, errorMsg = null) }
   }
 
   /**
@@ -125,13 +126,8 @@ class EditChatViewModel(
    * @param userId ID of the event member to toggle.
    */
   fun toggleMember(userId: String) {
-    _uiState.update { state ->
-      if (!state.isEditable) {
-        state
-      } else {
-        val selected = state.toggleMember(userId) ?: return@update state
-        state.copy(selectedMemberIds = selected, errorMsg = null)
-      }
+    _uiState.toggleChatMember(userId) { state, selected ->
+      state.copy(selectedMemberIds = selected, errorMsg = null)
     }
   }
 
