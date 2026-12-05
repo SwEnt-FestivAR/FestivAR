@@ -72,16 +72,15 @@ class VoiceNotePlayerTest {
       isPlaying: Boolean = false,
       position: Duration? = null,
       trailing: (@Composable () -> Unit)? = null,
-  ) =
-      composeTestRule.setContent {
-        AppTheme {
-          PlayerCard(CARD, isPlaying = isPlaying, position = position, trailing = trailing)
-        }
-      }
+  ) = composeTestRule.setContent {
+    AppTheme { PlayerCard(CARD, isPlaying = isPlaying, position = position, trailing = trailing) }
+  }
 
   /** The waveform, the only node of the card that gives a progress. */
   private fun waveform() =
-      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+      composeTestRule.onNode(
+          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+      )
 
   private fun hasProgress(progress: Float) =
       SemanticsMatcher.expectValue(
