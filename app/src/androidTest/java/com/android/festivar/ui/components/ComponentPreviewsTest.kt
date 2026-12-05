@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 class ComponentPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  // The form fields preview renders without crashing and shows a value, an error and a picker.
+  /** Breaks if the form fields preview crashes, or loses its value, error or picker. */
   @Test
   fun formFieldsPreview_showsEveryKindOfField() {
     composeTestRule.setContent { FormFieldsPreview() }
@@ -44,7 +44,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText("Sat 17 Oct").assertIsDisplayed()
   }
 
-  // The time dialog preview renders without crashing and shows its OK and Cancel buttons.
+  /** Breaks if the time dialog preview crashes, or loses its OK or Cancel button. */
   @Test
   fun timePickerDialogPreview_showsTheDialog() {
     composeTestRule.setContent { FestivarTimePickerDialogPreview() }
@@ -53,7 +53,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
   }
 
-  // The chip selector preview renders without crashing and shows its label and an option.
+  /** Breaks if the chip selector preview crashes, or loses its label or an option. */
   @Test
   fun chipSelectorPreview_showsTheSelector() {
     composeTestRule.setContent { FestivarChipSelectorPreview() }
@@ -62,7 +62,10 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText("High").assertIsDisplayed()
   }
 
-  // The stepper preview renders without crashing and shows two steppers, at 3 and at the minimum.
+  /**
+   * Breaks if the stepper preview crashes, or does not show its two steppers at 3 and at the
+   * minimum.
+   */
   @Test
   fun stepperPreview_showsTwoSteppers() {
     composeTestRule.setContent { FestivarStepperPreview() }
@@ -72,7 +75,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText("1").assertIsDisplayed()
   }
 
-  // The confirm dialog preview renders without crashing and shows its two buttons.
+  /** Breaks if the confirm dialog preview crashes, or loses one of its buttons. */
   @Test
   fun confirmDialogPreview_showsTheDialog() {
     composeTestRule.setContent { FestivarConfirmDialogPreview() }
@@ -81,7 +84,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText("Keep editing").assertIsDisplayed()
   }
 
-  // The info note preview renders without crashing and shows the note and its action.
+  /** Breaks if the info note preview crashes, or loses its note or its action. */
   @Test
   fun infoNotePreview_showsTheNoteAndItsAction() {
     composeTestRule.setContent { InfoNotePreview() }
@@ -103,8 +106,8 @@ class ComponentPreviewsTest {
 
   /**
    * Breaks if the suggestions preview does not render the credit under each of its two lists of
-   * places, and both messages. The messages are checked to exist, not to be displayed: the four
-   * menus are taller than a small screen, as on the emulator of the CI.
+   * places and both messages, which are checked to exist rather than to be displayed as the four
+   * menus are taller than the small screen of the CI emulator.
    */
   @Test
   fun locationSuggestionsPreview_showsTheResultsAndBothMessages() {
@@ -117,7 +120,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertExists()
   }
 
-  // The notice snackbar preview renders without crashing and shows the message.
+  /** Breaks if the notice snackbar preview crashes, or loses its message or action. */
   @Test
   fun noticeSnackbarPreview_showsTheNotice() {
     composeTestRule.setContent { NoticeSnackbarPreview() }
@@ -128,7 +131,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText(string(R.string.action_retry)).assertIsDisplayed()
   }
 
-  // The refreshable list preview renders without crashing and shows its items under an error.
+  /** Breaks if the refreshable list preview crashes, or loses its items or the error above them. */
   @Test
   fun refreshableStateListPreview_showsTheItemsAndTheError() {
     composeTestRule.setContent { RefreshableStateListPreview() }
@@ -138,7 +141,7 @@ class ComponentPreviewsTest {
     composeTestRule.onNodeWithText(string(R.string.action_retry)).assertIsDisplayed()
   }
 
-  // The empty state preview renders without crashing and shows its title and its action.
+  /** Breaks if the empty state preview crashes, or loses its title or action. */
   @Test
   fun emptyStatePreview_showsTheTitleAndTheAction() {
     composeTestRule.setContent { EmptyStatePreview() }

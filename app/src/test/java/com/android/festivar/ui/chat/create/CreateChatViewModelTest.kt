@@ -380,7 +380,10 @@ class CreateChatViewModelTest {
     assertFalse(vm.uiState.value.isCreated)
   }
 
-  /** Breaks if createChat fails to catch generic exceptions and update state with save error. */
+  /**
+   * Breaks if an unexpected exception while creating the chat crashes, or does not show the save
+   * error and end the creation.
+   */
   @Test
   fun createChatHandlesGenericException() {
     chatRepository.beforeAdd = { throw RuntimeException("Unexpected error") }
@@ -394,7 +397,11 @@ class CreateChatViewModelTest {
     assertFalse(vm.uiState.value.isCreated)
   }
 
-  /** Breaks if canCreate branches fail to properly evaluate valid or invalid uiState conditions. */
+  /**
+   * Breaks if a chat can be created without an event, an authorized user, a name, a current user
+   * among the members, another selected member of the event, or while loading, creating or already
+   * created, or cannot be created with all of them.
+   */
   @Test
   fun canCreateCoverAllBranches() {
     val validForm = ChatFormState(name = "Team Chat")

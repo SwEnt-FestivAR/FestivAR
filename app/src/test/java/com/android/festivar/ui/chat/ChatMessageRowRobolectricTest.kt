@@ -1,6 +1,7 @@
-package com.android.festivar.ui.chat
-
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini
+
+package com.android.festivar.ui.chat
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -50,6 +51,18 @@ class ChatMessageRowRobolectricTest {
           content = MessageContent.Voice(mockk(relaxed = true)),
       )
 
+  private val incomingImageMessage =
+      ChatMessage(
+          messageId = "m4",
+          authorId = "u1",
+          sentAt = ZonedDateTime.of(2026, 10, 17, 13, 58, 0, 0, ZoneOffset.UTC),
+          content =
+              MessageContent.Text(
+                  text = "Chaque table à sa place !",
+                  imageUrl = "https://example.com/image.png",
+              ),
+      )
+
   /**
    * Breaks if an incoming message fails to display author name, timestamp, avatar, or text content.
    */
@@ -76,7 +89,10 @@ class ChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if an incoming message without author user displays an avatar. */
+  /**
+   * Breaks if an incoming message without its author user shows an avatar, or loses its author line
+   * or its text.
+   */
   @Test
   fun displaysIncomingMessageWithoutUserCorrectly() {
     composeTestRule.setContent {
@@ -124,7 +140,10 @@ class ChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if an outgoing message without author user displays an avatar. */
+  /**
+   * Breaks if an outgoing message without its author user shows an avatar, or loses its author line
+   * or its text.
+   */
   @Test
   fun displaysOutgoingMessageWithoutUserCorrectly() {
     composeTestRule.setContent {
@@ -146,7 +165,29 @@ class ChatMessageRowRobolectricTest {
         .assertDoesNotExist()
   }
 
-  /** Breaks if a non-text message displays a chat message row. */
+  /**
+   * Breaks if an incoming image message does not show its author line, its image or its caption.
+   */
+  @Test
+  fun displaysIncomingImageMessageCorrectly() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatMessageRow(
+            message = incomingImageMessage,
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "13:58",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if a voice message, which the row cannot show, still draws a message row. */
   @Test
   fun nonTextMessageReturnsEarlyWithoutDisplayingRow() {
     composeTestRule.setContent {
@@ -164,7 +205,7 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertDoesNotExist()
   }
 
-  /** Breaks if incoming message preview fails to render without errors. */
+  /** Breaks if the incoming message preview no longer shows its author line and its text. */
   @Test
   fun incomingMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { IncomingMessagePreview() }
@@ -173,12 +214,38 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithText("Every table in the right place ?").assertIsDisplayed()
   }
 
-  /** Breaks if outgoing message preview fails to render without errors. */
+  /** Breaks if the outgoing message preview no longer shows its author line and its text. */
   @Test
   fun outgoingMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { OutgoingMessagePreview() }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("MANON · 13:59").assertIsDisplayed()
     composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the incoming image message preview no longer shows its author line, its caption and
+   * its image.
+   */
+  @Test
+  fun incomingImageMessagePreviewRendersSuccessfully() {
+    composeTestRule.setContent { IncomingImageMessagePreview() }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("KIM · 06:07").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the outgoing image message preview no longer shows its author line, its caption and
+   * its image.
+   */
+  @Test
+  fun outgoingImageMessagePreviewRendersSuccessfully() {
+    composeTestRule.setContent { OutgoingImageMessagePreview() }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("MANON · 06:07").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
   }
 }

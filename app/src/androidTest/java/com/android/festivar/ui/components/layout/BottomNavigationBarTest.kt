@@ -62,7 +62,9 @@ class BottomNavigationBarTest {
     }
   }
 
-  /** Breaks if the selected state is wrong for any tab. */
+  /**
+   * Breaks if a tab other than the selected one is shown as selected, or the selected one is not.
+   */
   @Test
   fun onlySelectedTabIsSelected() {
     var selectedTab by mutableStateOf(NavigationTab.EVENTS)
@@ -78,7 +80,7 @@ class BottomNavigationBarTest {
     }
   }
 
-  /** Breaks if an item is wired to the wrong tab. */
+  /** Breaks if tapping a tab does not report that same tab to onTabSelected. */
   @Test
   fun clickOnTabCallsOnTabSelectedWithIt() {
     val clicked = mutableListOf<NavigationTab>()

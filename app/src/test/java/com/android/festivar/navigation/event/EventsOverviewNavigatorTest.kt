@@ -13,6 +13,7 @@ class EventsOverviewNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = EventsOverviewNavigator(navController)
 
+  /** Breaks if selecting an event does not open its details route. */
   @Test
   fun selectEventNavigatesToEventDetails() {
     navigator.onSelectEvent(mockk { every { eventId } returns "e1" })
@@ -20,6 +21,7 @@ class EventsOverviewNavigatorTest {
     verify { navController.navigate(AppScreens.eventDetails("e1")) }
   }
 
+  /** Breaks if Create does not open the Create event route. */
   @Test
   fun addEventNavigatesToCreateEvent() {
     navigator.onAddEvent()
@@ -27,6 +29,7 @@ class EventsOverviewNavigatorTest {
     verify { navController.navigate(AppScreens.CreateEvent.name) }
   }
 
+  /** Breaks if Join does not open the Join event route. */
   @Test
   fun joinEventNavigatesToJoinEvent() {
     navigator.onJoinEvent()

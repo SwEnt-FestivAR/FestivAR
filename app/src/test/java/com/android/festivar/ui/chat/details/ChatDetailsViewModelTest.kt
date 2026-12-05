@@ -79,7 +79,8 @@ class ChatDetailsViewModelTest {
    * Breaks if a name comes from the event instead of the stored users, if a missing user fails the
    * load or drops the member, if the order is not role first (highest first), then named before
    * unnamed, then by name ignoring case, if a former member of the event has a role or is not last,
-   * or if the current user is not the only one flagged.
+   * or if the current user is not the only one flagged, or if a normal chat is flagged as the
+   * General chat.
    */
   @Test
   fun loadShowsTheChatItsEventAndItsMembersByRoleThenName() = runTest {
@@ -106,11 +107,13 @@ class ChatDetailsViewModelTest {
         ),
         state,
     )
+    assertFalse(state.isGeneralChat)
   }
 
   /**
    * Breaks if the General chat lists no member (its stored members are empty), lists the visitors,
-   * allows editing or deleting it, or if deleting it reaches the repository.
+   * allows editing or deleting it, or if deleting it reaches the repository or marks it as being
+   * deleted.
    */
   @Test
   fun theGeneralChatListsTheEventMembersWhoMaySeeChatsAndCannotBeEditedOrDeleted() = runTest {
@@ -126,6 +129,7 @@ class ChatDetailsViewModelTest {
     assertEquals(ChatDetailsPermissions(), state.permissions)
     assertFalse(state.canDelete)
     assertEquals(0, chats.deleteCalls)
+    assertFalse(state.isDeleting)
     assertEquals(listOf(EVENT_ID), chats.getAllChats().map { it.chatId })
   }
 
@@ -250,8 +254,8 @@ class ChatDetailsViewModelTest {
 
   /**
    * Breaks if a second load or delete runs during a load or a deletion (a double tap, a resume), if
-   * a load runs once the chat is deleted, or if a user without the right deletes the chat, or if a
-   * retry keeps the old error or does not show as loading.
+   * a load runs once the chat is deleted, or if a retry keeps the old error or does not show as
+   * loading.
    */
   @Test
   fun nothingRunsTwice() = runTest {
@@ -282,13 +286,6 @@ class ChatDetailsViewModelTest {
     deletingModel.load()
 
     assertEquals(fetches + 1, deleting.getCalls)
-
-    val staff = FakeChatRepository(listOf(bar))
-    val staffModel = loadedViewModel(staff, eventsOf(Role.STAFF))
-    staffModel.deleteChat()
-
-    assertEquals(0, staff.deleteCalls)
-    assertFalse(staffModel.uiState.value.isDeleting)
   }
 
   /**

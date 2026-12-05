@@ -53,8 +53,8 @@ class ImageChatMessageRowRobolectricTest {
       )
 
   /**
-   * Breaks if an incoming image message fails to display author name, timestamp, avatar, image, or
-   * text content.
+   * Breaks if an incoming image message does not show its author line, its caption, its image or
+   * the avatar of its author.
    */
   @Test
   fun displaysIncomingImageMessageCorrectly() {
@@ -78,7 +78,10 @@ class ImageChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if an incoming image message without author user displays an avatar. */
+  /**
+   * Breaks if an incoming image message without its author user shows an avatar, or loses its
+   * author line or its image.
+   */
   @Test
   fun displaysIncomingImageMessageWithoutUserCorrectly() {
     composeTestRule.setContent {
@@ -101,8 +104,8 @@ class ImageChatMessageRowRobolectricTest {
   }
 
   /**
-   * Breaks if an outgoing image message fails to display author name, timestamp, avatar, image, or
-   * text content.
+   * Breaks if an outgoing image message does not show its author line, its caption, its image or
+   * the avatar of its author.
    */
   @Test
   fun displaysOutgoingImageMessageCorrectly() {
@@ -126,7 +129,10 @@ class ImageChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if an outgoing image message without author user displays an avatar. */
+  /**
+   * Breaks if an outgoing image message without its author user shows an avatar, or loses its
+   * author line or its image.
+   */
   @Test
   fun displaysOutgoingImageMessageWithoutUserCorrectly() {
     composeTestRule.setContent {
@@ -148,9 +154,7 @@ class ImageChatMessageRowRobolectricTest {
         .assertDoesNotExist()
   }
 
-  /**
-   * Breaks if a non-text/image message (e.g. voice) fails to return early without displaying row.
-   */
+  /** Breaks if a voice message, which the image row cannot show, still draws a message row. */
   @Test
   fun nonTextOrImageMessageReturnsEarlyWithoutDisplayingRow() {
     val voiceMessage =
@@ -217,7 +221,10 @@ class ImageChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if incoming image message preview fails to render without errors. */
+  /**
+   * Breaks if the incoming image message preview no longer shows its author line, its caption and
+   * its image.
+   */
   @Test
   fun incomingImageMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { IncomingImageMessagePreview() }
@@ -227,7 +234,10 @@ class ImageChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
   }
 
-  /** Breaks if outgoing image message preview fails to render without errors. */
+  /**
+   * Breaks if the outgoing image message preview no longer shows its author line, its caption and
+   * its image.
+   */
   @Test
   fun outgoingImageMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { OutgoingImageMessagePreview() }
@@ -238,8 +248,8 @@ class ImageChatMessageRowRobolectricTest {
   }
 
   /**
-   * Breaks if an image-only message without a caption fails to render the image without crashing or
-   * showing text.
+   * Breaks if an image message without a caption does not show its author line and its image, or
+   * shows an empty text.
    */
   @Test
   fun displaysImageOnlyMessageWithoutCaptionCorrectly() {

@@ -43,6 +43,7 @@ class EditEventScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+  /** Breaks if the preview of the Edit event screen stops showing the form. */
   @Test
   fun previewShowsTheFilledForm() {
     composeTestRule.setContent { EditEventScreenPreview() }
@@ -50,6 +51,10 @@ class EditEventScreenTest {
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if a changed form loses one of its fields or buttons, or Save is disabled or does not
+   * call onSave.
+   */
   @Test
   fun changedEventRendersFormAndSavesOnButtonClick() {
     var saveCount = 0
@@ -82,6 +87,7 @@ class EditEventScreenTest {
     assertEquals(1, saveCount)
   }
 
+  /** Breaks if the discard dialog is not shown, or Keep editing calls the wrong action. */
   @Test
   fun discardDialogButtonsCallTheirActions() {
     var confirmCount = 0
@@ -105,6 +111,10 @@ class EditEventScreenTest {
     assertEquals(1, cancelCount)
   }
 
+  /**
+   * Breaks if the loading or fetch error state is not shown, Retry does not call onRetry, or Save
+   * shows without a loaded event.
+   */
   @Test
   fun loadingAndFetchFailureStatesAreShown() {
     val state = mutableStateOf(EditEventUIState(isLoading = true))
@@ -136,7 +146,7 @@ class EditEventScreenTest {
 
   /**
    * Breaks if the edit screen hides the errors of a blank name, an end not after the start or a
-   * failed save, or keeps Save enabled with them.
+   * failed save, keeps Save enabled with them, or shows no spinner while saving.
    */
   @Test
   fun invalidAndSavingFormsShowErrorsAndDisableSave() {
@@ -162,7 +172,7 @@ class EditEventScreenTest {
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVING_INDICATOR).assertIsDisplayed()
   }
 
-  /** Breaks if the edit screen does not keep the days of an event that already ended selected. */
+  /** Breaks if the date picker of an event that already ended opens without its days selected. */
   @Test
   fun anEventThatEndedOpensItsDaysSelected() {
     composeTestRule.setContent {
@@ -214,6 +224,7 @@ class EditEventScreenTest {
     assertEquals(pastDay, ranges.single().startDate)
   }
 
+  /** Breaks if confirming the discard dialog does not call onConfirmDiscard once. */
   @Test
   fun discardConfirmationCallsConfirmAction() {
     var confirmCount = 0
@@ -230,6 +241,10 @@ class EditEventScreenTest {
     assertEquals(1, confirmCount)
   }
 
+  /**
+   * Breaks if back on a changed form does not ask to discard, or confirming does not call onBack
+   * once.
+   */
   @Test
   fun screenCallsBackWhenDiscardIsConfirmed() {
     val event = testState().event!!
@@ -270,6 +285,10 @@ class EditEventScreenTest {
     assertEquals(1, backCount)
   }
 
+  /**
+   * Breaks if the screen does not load the event, or saving does not call onSaved instead of
+   * onBack.
+   */
   @Test
   fun screenLoadsEventAndCallsSavedCallbackAfterSave() {
     val event = testState().event!!
