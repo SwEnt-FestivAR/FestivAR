@@ -176,7 +176,7 @@ class PolygonGeometryTest {
    * included, so this test does not pin the micrometre itself.
    */
   @Test
-  fun onAnEdgeMeansWithinAMicrometreOfIt() {
+  fun aMillimetreOutsideAnEdgeIsOutsideAndANanometreIsOn() {
     assertFalse(polygonContains(square, at(5.0, -1e-3)))
     assertFalse(polygonContains(square, at(10.0 + 1e-3, 7.5)))
     assertTrue(polygonContains(square, at(5.0, -1e-9)))
