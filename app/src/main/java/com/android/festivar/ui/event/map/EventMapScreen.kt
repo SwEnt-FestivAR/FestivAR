@@ -55,7 +55,5 @@ internal fun EventMapContent(
     modifier: Modifier = Modifier,
 ) {
   val pin = eventMapPin(location)
-  FullScreenMap(listOf(pin.position), onBack, modifier.fillMaxSize()) {
-    MapPin(pin.position, pin.kind)
-  }
+  FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) { MapPin(pin.position, pin.kind) }
 }
