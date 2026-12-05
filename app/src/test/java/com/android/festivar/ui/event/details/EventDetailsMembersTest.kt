@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.details
@@ -54,6 +55,7 @@ class EventDetailsMembersTest {
       event: Event,
       currentUserId: String = organizer.uid,
       eventsRepository: EventsRepository = EventsRepositoryLocal(listOf(event)),
+      onChatsClicked: () -> Unit = {},
   ) {
     composeTestRule.setContent {
       AppTheme {
@@ -67,6 +69,7 @@ class EventDetailsMembersTest {
             onBack = {},
             onTasksButtonClicked = {},
             onAnnouncementsClicked = {},
+            onChatsClicked = onChatsClicked,
             onEditClicked = {},
         )
       }
@@ -321,6 +324,16 @@ class EventDetailsMembersTest {
     composeTestRule.onNodeWithText("Dismiss").performClick()
 
     composeTestRule.onAllNodesWithTag(EventDetailsScreenTestTags.ACTION_ERROR).assertCountEquals(0)
+  }
+
+  /** Breaks if tapping the chats row fails to trigger onChatsClicked. */
+  @Test
+  fun tappingChatRowTriggersCallback() {
+    var chatsClicked = false
+    setContent(event, onChatsClicked = { chatsClicked = true })
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).performClick()
+    assertTrue(chatsClicked)
   }
 
   private fun openMemberDialogOf(user: User) {

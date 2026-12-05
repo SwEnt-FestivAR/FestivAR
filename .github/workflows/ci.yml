@@ -34,6 +34,29 @@ jobs:
       - name: Gradle cache
         uses: gradle/actions/setup-gradle@v6
 
+      # Robolectric downloads the Android jars it runs the tests on from Maven Central while
+      # the tests run. Gradle does not do that download, so the Gradle cache does not hold
+      # them. This cache does: restored here, the jars are found on disk and not downloaded.
+      #
+      # Which jars are needed is decided by the version of Robolectric, by
+      # robolectric.properties, and by the tests that ask for an Android version of their own
+      # with @Config(sdk = ...). The first step lists what those tests ask for, so that a test
+      # asking for a new version changes the key. The restore key then takes the newest cache,
+      # and only the jar that is really new is downloaded.
+      - name: Android versions the unit tests ask for
+        id: robolectric-sdks
+        run: |
+          asked=$(grep -rhoE '(sdk|minSdk|maxSdk) *= *(\[[^]]*\]|[0-9]+)' app/src/test --include='*.kt' | tr -d ' ' | sort -u || true)
+          echo "Asked by the tests: ${asked:-none}"
+          echo "hash=$(echo "$asked" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Robolectric SDK cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdks-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}-${{ steps.robolectric-sdks.outputs.hash }}
+          restore-keys: robolectric-sdks-
+
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
@@ -106,7 +129,15 @@ jobs:
       - name: Start Firebase Emulator
         run: |
           firebase emulators:start --only auth,firestore,storage &
-          sleep 10  # Give emulator time to start
+          # Wait until each emulator answers on its port of firebase.json (auth, firestore,
+          # storage). A fixed sleep let the tests start against an emulator that was not up,
+          # and every test that signs in then failed with "Failed to connect to /10.0.2.2:9099".
+          for port in 9099 8080 9199; do
+            if ! timeout 90 bash -c "until curl -s -o /dev/null http://127.0.0.1:$port; do sleep 1; done"; then
+              echo "::error::The Firebase emulator on port $port did not start within 90 s"
+              exit 1
+            fi
+          done
 
       - name: run tests
         uses: reactivecircus/android-emulator-runner@v2

@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.event
 
 import androidx.navigation.NavHostController
@@ -34,5 +35,32 @@ class EventDetailsNavigatorTest {
     navigator.onEdit("event-123")
 
     verify { navController.navigate(AppScreens.editEvent("event-123")) }
+  }
+
+  /** Breaks if the Chats row opens a screen other than the chats overview of that event. */
+  @Test
+  fun chatsNavigatesToChatsOverviewOfThatEvent() {
+    navigator.onChatsClicked("event-123")
+
+    verify { navController.navigate(AppScreens.chatsOverview("event-123")) }
+  }
+
+  /**
+   * Breaks if a kicked user is not sent back to the overview, e.g. only popped to a screen of the
+   * event they left.
+   */
+  @Test
+  fun kickedGoesBackToTheEventsOverview() {
+    navigator.onKicked()
+
+    verify { navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false) }
+  }
+
+  /** Breaks if the AR row opens another screen, or the AR view of another event or title. */
+  @Test
+  fun arNavigatesToTheArViewOfThatEvent() {
+    navigator.onArClicked("event-123", "Balelec")
+
+    verify { navController.navigate(AppScreens.ar("event-123", "Balelec")) }
   }
 }

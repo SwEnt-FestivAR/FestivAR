@@ -1,0 +1,93 @@
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.navigation.chat
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.navigation.AppScreens
+import com.android.festivar.navigation.RequireSignedIn
+import com.android.festivar.navigation.announcement.requireEventId
+import com.android.festivar.ui.chat.ChatScreen
+import com.android.festivar.ui.chat.ChatViewModel
+import com.android.festivar.ui.chat.create.CreateChatScreen
+import com.android.festivar.ui.chat.create.CreateChatViewModel
+import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
+import com.android.festivar.ui.chat.overview.ChatsOverviewViewModel
+
+/** The destinations of the chat feature. */
+fun NavGraphBuilder.chatGraph(navController: NavHostController, dataRepository: DataRepository) {
+  // Reached through AppScreens.chatsOverview(eventId). The route carries the id of the event whose
+  // chats are shown.
+  composable(
+      route = "${AppScreens.ChatsOverview.name}/{eventId}",
+      arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
+    val navigator = ChatsOverviewNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      ChatsOverviewScreen(
+          viewModel =
+              viewModel { ChatsOverviewViewModel(eventId, dataRepository, firebaseUser.uid) },
+          onBack = navigator.onBack,
+          onCreateChat = { navigator.onCreateChat(eventId) },
+          onSelectChat = navigator.onSelectChat,
+      )
+    }
+  }
+
+  // Reached through AppScreens.chat(chatId). The route carries the id of the viewing chat.
+  composable(
+      route = "${AppScreens.Chat.name}/{chatId}",
+      arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val chatId = requireChatId(backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      ChatScreen(
+          viewModel = viewModel { ChatViewModel(chatId, dataRepository, firebaseUser.uid) },
+          onBack = {
+            if (navController.currentBackStackEntry == backStackEntry) {
+              navController.popBackStack()
+            }
+          },
+      )
+    }
+  }
+
+  composable(
+      route = "${AppScreens.CreateChat.name}/{eventId}",
+      arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
+    val navigator = CreateChatNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      CreateChatScreen(
+          viewModel =
+              viewModel(key = "$eventId:${firebaseUser.uid}") {
+                CreateChatViewModel(eventId, firebaseUser.uid, dataRepository)
+              },
+          onBack = navigator.onBack,
+          onChatCreated = navigator.onChatCreated,
+      )
+    }
+  }
+}
+
+internal fun requireChatId(chatId: String?): String =
+    requireNotNull(chatId) { "chatId argument is required" }
+
+internal fun requireChatId(backStackEntry: NavBackStackEntry): String =
+    requireChatId(backStackEntry.arguments?.getString("chatId"))
+
+/** Returns a non-blank [eventId] or rejects an invalid chat route. */
+internal fun requireNonBlankChatEventId(eventId: String): String {
+  require(eventId.isNotBlank()) { "eventId must not be blank" }
+  return eventId
+}

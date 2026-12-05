@@ -21,4 +21,30 @@ class AppScreensTest {
         AppScreens.taskDetails("t1", TaskOrigin.MY_TASKS),
     )
   }
+
+  /**
+   * Breaks if the chats overview route drops the event id or names another screen than the graph.
+   */
+  @Test
+  fun chatsOverviewCarriesTheEventId() {
+    assertEquals("ChatsOverview/e1", AppScreens.chatsOverview("e1"))
+  }
+
+  /** Breaks if the AR route loses the event or the title its view shows. */
+  @Test
+  fun arCarriesTheEventAndItsTitle() {
+    assertEquals("Ar/e1?title=Balelec", AppScreens.ar("e1", "Balelec"))
+  }
+
+  /**
+   * Breaks if a title is put in the route as it is: a space, an ampersand or a slash in the name of
+   * an event would cut the route or be read as another argument.
+   */
+  @Test
+  fun arEncodesTheTitle() {
+    assertEquals(
+        "Ar/e1?title=F%C3%AAte%20de%20l%27Asso%20%26%20co%2F2026",
+        AppScreens.ar("e1", "Fête de l'Asso & co/2026"),
+    )
+  }
 }

@@ -18,4 +18,16 @@
     <string name="ar_unknown_title">Could not check for AR</string>
     <string name="ar_unknown_body">The check could not be completed, maybe because the phone is offline.</string>
     <string name="ar_try_again">Try again</string>
+    <string name="ar_failed_title">AR is not working</string>
+    <string name="ar_failed_body">The AR view could not run. If another app is using the camera, close it, then try again.</string>
+    <string name="ar_hint_scanning">Move your phone slowly to scan the ground</string>
+    <string name="ar_state_scanning">Scanning</string>
+    <string name="ar_state_found">Ground found</string>
+    <string name="ar_state_placed">Anchor placed</string>
+    <string name="ar_sheet_scanning_title">Looking for the ground</string>
+    <string name="ar_sheet_scanning_body">Point the camera at the ground and move the phone slowly from side to side.</string>
+    <string name="ar_sheet_found_title">Ground found</string>
+    <string name="ar_sheet_found_body">Tap the ground where the anchor should go.</string>
+    <string name="ar_sheet_placed_title">Anchor placed</string>
+    <string name="ar_sheet_placed_body">Tap the ground again to move it.</string>
 </resources>

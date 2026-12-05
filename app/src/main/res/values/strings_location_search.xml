@@ -1,0 +1,8 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="location_search_attribution" translatable="false">© OpenStreetMap contributors</string>
+    <string name="location_search_no_result_title">No place found</string>
+    <string name="location_search_no_result_hint">Check the spelling, or try the name of the town.</string>
+    <string name="location_search_error_title">Search is not available</string>
+    <string name="location_search_error_hint">Check your connection and try again.</string>
+</resources>

@@ -1,3 +1,4 @@
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.model.images
 
 import androidx.core.net.toUri
@@ -14,7 +15,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 /** Represents an image file ready for upload. */
-data class StoredImage(val file: File) {
+data class StoredImage(val file: File, val mimeType: String? = null) {
   val fileName: String
     get() = file.name
 
@@ -43,8 +44,11 @@ class ImageStorageFirebase(private val storageRef: StorageReference) : ImageStor
       val extension = storedImage.file.extension.let { if (it.isNotBlank()) ".$it" else ".png" }
       val fileName = "${getNewUid()}$extension"
       val ref = imageReference.child(subFolder.trim('/')).child(fileName)
-      val guessedMIME = URLConnection.guessContentTypeFromName(storedImage.fileName) ?: "image/png"
-      val metadata = StorageMetadata.Builder().setContentType(guessedMIME).build()
+      val contentType =
+          storedImage.mimeType
+              ?: URLConnection.guessContentTypeFromName(storedImage.fileName)
+              ?: "image/png"
+      val metadata = StorageMetadata.Builder().setContentType(contentType).build()
       ref.putFile(storedImage.uri, metadata).await()
       val downloadUrl = ref.downloadUrl.await().toString()
       return downloadUrl.ifBlank {

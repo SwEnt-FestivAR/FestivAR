@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
@@ -47,20 +48,33 @@ class TaskDetailsScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val sami = User("u1", "Sami", "Kabbaj")
+  private val teamLead = User("owner-1")
+  private val visitor = User("visitor")
   private val task = Task("t1", "e1", "Run power to stage", maxAssign = 1, ownerId = "owner-1")
 
   private lateinit var repository: TasksRepositoryLocal
   private lateinit var dataRepository: DataRepositoryLocal
 
   // Taking the task goes through dataRepository.joinTask, which also reads its event and the user.
+  // The roles in the event decide what each user may do: Sami is staff, the owner of the task a
+  // team lead.
   @Before
   fun setUp() {
     val start = ZonedDateTime.parse("2026-07-01T14:00:00+02:00")
+    val eventOwner = User("owner")
     val event =
         Event(
             eventId = task.eventId,
-            ownerId = "owner",
+            ownerId = eventOwner.uid,
             title = "Summer festival",
+            members = listOf(eventOwner, sami, teamLead, visitor),
+            roles =
+                mapOf(
+                    eventOwner.uid to Role.OWNER,
+                    sami.uid to Role.STAFF,
+                    teamLead.uid to Role.TEAM_LEAD,
+                    visitor.uid to Role.VISITOR,
+                ),
             tasks = listOf(task),
             startDate = start,
             endDate = start.plusHours(10),
@@ -72,15 +86,15 @@ class TaskDetailsScreenTest {
             authRepository = mockk(),
             tasksRepository = repository,
             eventsRepository = EventsRepositoryLocal(listOf(event)),
-            usersRepository = UsersRepositoryLocal(listOf(sami, User("owner-1"))),
+            usersRepository = UsersRepositoryLocal(listOf(sami, teamLead, visitor)),
         )
   }
 
   private fun exists(tag: String) =
       composeTestRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-  private fun showScreen(
-      user: User = sami,
+  private fun setScreen(
+      user: User,
       onBack: () -> Unit = {},
       onEdit: (String) -> Unit = {},
       onTaskDeleted: () -> Unit = {},
@@ -96,16 +110,25 @@ class TaskDetailsScreenTest {
         )
       }
     }
+  }
+
+  private fun showScreen(
+      user: User = sami,
+      onBack: () -> Unit = {},
+      onEdit: (String) -> Unit = {},
+      onTaskDeleted: () -> Unit = {},
+  ) {
+    setScreen(user, onBack, onEdit, onTaskDeleted)
     composeTestRule.waitUntil(5_000) { exists(TaskDetailsScreenTestTags.TITLE) }
   }
 
   /**
-   * Breaks if the owner's menu has no Edit item, or tapping it does not call onEdit with the task.
+   * Breaks if a role that may edit the task gets no edit button, or the tap does not pass the id.
    */
   @Test
   fun theOwnerSeesTheEditButtonAndATapCallsOnEdit() {
     val edited = mutableListOf<String>()
-    showScreen(user = User("owner-1"), onEdit = { edited += it })
+    showScreen(user = teamLead, onEdit = { edited += it })
 
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.EDIT_MENU_ITEM).performClick()
@@ -113,7 +136,7 @@ class TaskDetailsScreenTest {
     assertEquals(listOf(task.taskId), edited)
   }
 
-  /** Breaks if a volunteer gets the owner's menu. */
+  /** Breaks if a staff member, whose role may not edit tasks, is offered the edit. */
   @Test
   fun aVolunteerSeesNoOwnerMenu() {
     showScreen()
@@ -121,11 +144,34 @@ class TaskDetailsScreenTest {
     assertFalse(exists(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON))
   }
 
-  /** Breaks if confirming the deletion from the owner's menu does not call onTaskDeleted once. */
+  /** Breaks if a visitor of the event, who may not see its tasks, stays on the screen. */
+  @Test
+  fun aVisitorIsSentBack() {
+    var backs = 0
+    setScreen(user = visitor, onBack = { backs++ })
+
+    composeTestRule.waitUntil(5_000) { backs == 1 }
+    assertEquals(1, backs)
+    assertFalse(exists(TaskDetailsScreenTestTags.TITLE))
+  }
+
+  /** Breaks if the screen leaves before the task is loaded, for a user who may see it. */
+  @Test
+  fun aVolunteerWhoMaySeeTheTaskIsNotSentBack() {
+    var backs = 0
+    showScreen(onBack = { backs++ })
+
+    assertEquals(0, backs)
+  }
+
+  /**
+   * Breaks if confirming the deletion from the menu of a role that may delete the task does not
+   * call onTaskDeleted once.
+   */
   @Test
   fun successfulDeletionCallsOnTaskDeleted() {
     var deletionCount = 0
-    showScreen(user = User("owner-1"), onTaskDeleted = { deletionCount++ })
+    showScreen(user = teamLead, onTaskDeleted = { deletionCount++ })
 
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DELETE_MENU_ITEM).performClick()

@@ -49,6 +49,7 @@ import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.TaskOrigin
 import com.android.festivar.ui.announcement.create.CreateAnnouncementScreenTestTags
 import com.android.festivar.ui.announcement.feed.AnnouncementFeedScreenTestTags
+import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
@@ -114,6 +115,13 @@ class MainActivityNavigationTest {
     firebaseUser = mockk(relaxed = true) { every { uid } returns testUserId }
   }
 
+  // The events of the seeded task: empty until a task is seeded.
+  private var seededEvents = EventsRepositoryLocal()
+
+  /**
+   * Stores the task in memory, and its event, which the task details read for the role of the
+   * signed-in [firebaseUser]: they own the event, so they may see, edit and record on the task.
+   */
   private fun seedTask(
       taskId: String = "t1",
       eventId: String = "e1",
@@ -124,6 +132,22 @@ class MainActivityNavigationTest {
     val task = Task(taskId, eventId, title, ownerId = ownerId)
     runBlocking { localRepo.addTask(task) }
     TasksRepositoryProvider.repository = localRepo
+    val start = ZonedDateTime.now().plusDays(1)
+    seededEvents =
+        EventsRepositoryLocal(
+            listOf(
+                Event(
+                    eventId = eventId,
+                    ownerId = testUserId,
+                    title = "Test Event",
+                    members = listOf(User(testUserId)),
+                    tasks = listOf(task),
+                    startDate = start,
+                    endDate = start.plusHours(2),
+                )
+            )
+        )
+    EventsRepositoryProvider.repository = seededEvents
   }
 
   /**
@@ -685,6 +709,44 @@ class MainActivityNavigationTest {
     waitUntilTagExists(AnnouncementFeedScreenTestTags.announcementRow(announcement))
   }
 
+  /**
+   * Breaks if the AR row of the event details opens nothing or another screen, or if the way into
+   * AR cannot be left: whatever the phone can do, its back arrow returns to the event.
+   */
+  @Test
+  fun arRowOfTheEventDetailsOpensTheWayIntoArAndBackReturns() {
+    val start = ZonedDateTime.now().plusDays(1)
+    val event =
+        Event(
+            eventId = "e1",
+            ownerId = testUserId,
+            title = "Balelec & co",
+            startDate = start,
+            endDate = start.plusHours(2),
+        )
+    EventsRepositoryProvider.repository = EventsRepositoryLocal(listOf(event))
+    composeTestRule.setContent {
+      FestivAR(
+          credentialManager = mockk<CredentialManager>(relaxed = true),
+          dataRepository =
+              DataRepositoryFirebase(
+                  authRepository = FakeAuthRepository(currentUser = firebaseUser)
+              ),
+          startDestinationOverride = AppScreens.eventDetails(event.eventId),
+      )
+    }
+
+    waitUntilTagExists(EventDetailsScreenTestTags.AR_ROW)
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).performClick()
+
+    // The camera is not granted to the tests, so the way in stops before the camera view.
+    waitUntilTagExists(ArEntryTestTags.BACK)
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ArEntryTestTags.BACK).performClick()
+
+    waitUntilTagExists(EventDetailsScreenTestTags.AR_ROW)
+  }
+
   /** Breaks if the task details route does not show the Task details screen. */
   @Test
   fun taskDetailsRouteDisplaysTaskDetailsScreen() {
@@ -698,6 +760,7 @@ class MainActivityNavigationTest {
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(currentUser = firebaseUser),
                   tasksRepository = TasksRepositoryProvider.repository,
+                  eventsRepository = seededEvents,
               ),
           startDestinationOverride = AppScreens.taskDetails("t1"),
       )
@@ -724,6 +787,7 @@ class MainActivityNavigationTest {
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(currentUser = firebaseUser),
                   tasksRepository = TasksRepositoryProvider.repository,
+                  eventsRepository = seededEvents,
               ),
           startDestinationOverride = AppScreens.taskDetails("t1"),
       )
@@ -1104,6 +1168,7 @@ class MainActivityNavigationTest {
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(currentUser = firebaseUser),
                   tasksRepository = TasksRepositoryProvider.repository,
+                  eventsRepository = seededEvents,
               ),
           startDestinationOverride = route,
       )
