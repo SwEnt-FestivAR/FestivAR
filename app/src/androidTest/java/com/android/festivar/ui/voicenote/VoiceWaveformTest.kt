@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,16 +47,28 @@ class VoiceWaveformTest {
 
   /**
    * Draws [bars], [progress] of them played, on a white background in a waveform [width] pixels
-   * wide, and captures it.
+   * wide, and captures it. The thumb is drawn if [showThumb], held if [isPressed].
    */
-  private fun draw(bars: List<Float>, width: Int, progress: Float = 0f) {
+  private fun draw(
+      bars: List<Float>,
+      width: Int,
+      progress: Float = 0f,
+      showThumb: Boolean = false,
+      isPressed: Boolean = false,
+  ) {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f)) {
         AppTheme {
           played = MaterialTheme.colorScheme.onSurface
           remaining = MaterialTheme.colorScheme.onSurfaceVariant
           Box(Modifier.background(Color.White)) {
-            VoiceWaveform(bars, Modifier.width(width.dp).testTag(WAVEFORM), progress)
+            VoiceWaveform(
+                bars,
+                Modifier.width(width.dp).testTag(WAVEFORM),
+                progress,
+                showThumb = showThumb,
+                isPressed = isPressed,
+            )
           }
         }
       }
@@ -125,14 +138,19 @@ class VoiceWaveformTest {
     (0 until 40).forEach { assertEquals(remaining, colourOf(it)) }
   }
 
-  /** Breaks if the bars played are not darker, or if the limit is not at the position. */
+  /**
+   * Breaks if the bars played are not darker, if the limit is not at the position, if a hidden
+   * thumb is drawn, or if accessibility services cannot read how much of the note was played.
+   */
   @Test
-  fun halfPlayedDrawsTheFirstHalfDarker() {
+  fun halfPlayedWithoutThumbDarkensTheFirstHalfAndGivesTheProgress() {
     draw(LOUD_BARS, width = 237, progress = 0.5f)
 
     assertTrue(played.luminance() < remaining.luminance())
     (0 until 20).forEach { assertEquals(played, colourOf(it)) }
     (20 until 40).forEach { assertEquals(remaining, colourOf(it)) }
+    assertFalse(isThumb(118))
+    composeTestRule.onNodeWithTag(WAVEFORM).assert(hasProgress(0.5f))
   }
 
   /** Breaks if the last bars stay light when the whole note was played. */
@@ -143,20 +161,36 @@ class VoiceWaveformTest {
     (0 until 40).forEach { assertEquals(played, colourOf(it)) }
   }
 
-  /** Breaks if accessibility services cannot read how much of the note was played. */
-  @Test
-  fun progressIsGivenToAccessibilityServices() {
-    draw(LOUD_BARS, width = 237, progress = 0.5f)
+  /** Whether the pixel at ([x], the middle line) is the blue of the thumb. */
+  private fun isThumb(x: Int) = pixels[x, pixels.height / 2].let { it.blue > 0.8f && it.red < 0.5f }
 
-    composeTestRule
-        .onNodeWithTag(WAVEFORM)
-        .assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.ProgressBarRangeInfo,
-                ProgressBarRangeInfo(0.5f, 0f..1f),
-            )
-        )
+  /** Breaks if the thumb is not drawn where the note is, or is already big while not held. */
+  @Test
+  fun shownThumbIsDrawnSmallAtTheProgress() {
+    // The middle of the waveform, at half of the note, is the column 118; 7 pixels from it is
+    // outside a thumb of 6.
+    draw(emptyList(), width = 237, progress = 0.5f, showThumb = true)
+
+    assertTrue(isThumb(118))
+    assertFalse(isThumb(10))
+    assertFalse(isThumb(230))
+    assertFalse(isThumb(125))
   }
+
+  /** Breaks if the thumb does not grow while it is held. */
+  @Test
+  fun heldThumbIsBigger() {
+    // 7 pixels from the middle of the thumb: outside a thumb of 6, inside a thumb of 9.
+    draw(emptyList(), width = 237, progress = 0.5f, showThumb = true, isPressed = true)
+
+    assertTrue(isThumb(125))
+  }
+
+  private fun hasProgress(progress: Float) =
+      SemanticsMatcher.expectValue(
+          SemanticsProperties.ProgressBarRangeInfo,
+          ProgressBarRangeInfo(progress, 0f..1f),
+      )
 
   private companion object {
     const val WAVEFORM = "waveform"
