@@ -112,7 +112,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
       route = "${AppScreens.EventMap.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val eventId = requireEventId(backStackEntry.arguments?.getString("eventId") ?: "")
+    val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
     val navigator = EventDetailsNavigator(navController)
     RequireSignedIn(navController, dataRepository) {
       EventMapScreen(
