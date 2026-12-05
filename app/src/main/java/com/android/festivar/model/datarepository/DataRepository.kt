@@ -9,7 +9,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
 import com.android.festivar.model.images.ImageStorage
-import com.android.festivar.model.map.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.user.User

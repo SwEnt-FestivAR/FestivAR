@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.model.map
+package com.android.festivar.model.map.placedobject
 
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore

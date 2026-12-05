@@ -6,7 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
 import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.event.EventRepositoryFirebase
-import com.android.festivar.model.map.PlacedObjectsRepositoryFirebase
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryFirebase
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.FirebaseApp

@@ -9,8 +9,8 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryProvider
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.ImageStorageFirebase
-import com.android.festivar.model.map.PlacedObjectsRepository
-import com.android.festivar.model.map.PlacedObjectsRepositoryProvider
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryProvider
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryProvider
 import com.android.festivar.model.user.UsersRepository

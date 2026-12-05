@@ -9,8 +9,8 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.ImageStorageLocal
-import com.android.festivar.model.map.PlacedObjectsRepository
-import com.android.festivar.model.map.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.UsersRepository
