@@ -36,8 +36,10 @@ class PeopleCardTest {
 
   private fun count() = composeTestRule.onNodeWithTag(PeopleCardTestTags.COUNT, true)
 
-  // Breaks if the card stops showing the title it is given, or the avatar of its one person, or
-  // counts a single person in the plural.
+  /**
+   * Breaks if the card loses its title or the avatar of its one person, counts one person in the
+   * plural, or shows a +N bubble.
+   */
   @Test
   fun onePersonShowsTheTitleTheAvatarAndTheSingular() {
     setContent(listOf(sara))
@@ -48,7 +50,7 @@ class PeopleCardTest {
     composeTestRule.onNodeWithTag(PeopleCardTestTags.MORE, true).assertDoesNotExist()
   }
 
-  // Breaks if two people get a "+N" bubble, which is only for the ones the stack cannot show.
+  /** Breaks if two people get a +N bubble, which is only for the ones the stack cannot show. */
   @Test
   fun twoPeopleShowBothAvatarsWithoutTheMoreBubble() {
     setContent(listOf(sara, liam))
@@ -59,7 +61,7 @@ class PeopleCardTest {
     composeTestRule.onNodeWithTag(PeopleCardTestTags.MORE, true).assertDoesNotExist()
   }
 
-  // Breaks if the stack draws more than two avatars, or the bubble miscounts the others.
+  /** Breaks if the stack draws more than two avatars, or the bubble miscounts the others. */
   @Test
   fun fourPeopleShowTwoAvatarsAndTheOthersAsACount() {
     setContent(listOf(sara, liam, nora, omar))
@@ -89,7 +91,7 @@ class PeopleCardTest {
     count().assertTextEquals("2 members")
   }
 
-  // Breaks if a tap on the card no longer reaches the caller.
+  /** Breaks if a tap on the card no longer reaches the caller. */
   @Test
   fun aTapCallsBack() {
     var taps = 0

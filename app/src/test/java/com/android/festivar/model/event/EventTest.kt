@@ -129,7 +129,9 @@ class EventTest {
   // Valid events
   // ---------------------------------------------------------------------------------------- //
 
-  /** An event with only the required fields is valid and gets the default values. */
+  /**
+   * Breaks if an event with only the required fields is refused or does not get the default values.
+   */
   @Test
   fun init_succeeds_withOnlyRequiredFields() {
     val event =
@@ -154,7 +156,7 @@ class EventTest {
     assertFalse(event.closed)
   }
 
-  /** An event with every field set to a valid value is valid. */
+  /** Breaks if an event with every field set to a valid value is refused or loses a field. */
   @Test
   fun init_succeeds_withAllFieldsValid() {
     val event = eventWith(members = listOf(alice, bob), tasks = listOf(task("t1"), task("t2")))
@@ -163,7 +165,10 @@ class EventTest {
     assertEquals(listOf(task("t1"), task("t2")), event.tasks)
   }
 
-  /** Breaks if Event no longer gives a default chatIds list or does not retain explicit chatIds. */
+  /**
+   * Breaks if an event without chatIds does not get its eventId as its one chat, or explicit
+   * chatIds, an empty list included, are not kept.
+   */
   @Test
   fun init_setsChatIdsFromEventIdUnlessExplicit() {
     assertEquals(listOf("e1"), event().chatIds)
@@ -175,7 +180,7 @@ class EventTest {
   // init rules
   // ---------------------------------------------------------------------------------------- //
 
-  /** A blank eventId is refused. */
+  /** Breaks if an event with an empty or blank eventId is accepted. */
   @Test
   fun init_fails_whenEventIdIsBlank() {
     assertInvalid(eventIdMessage) { event(eventId = "") }
@@ -191,7 +196,10 @@ class EventTest {
     assertInvalid("A chatId is duplicated.") { event(chatIds = listOf("chat-1", "chat-1")) }
   }
 
-  /** Breaks if chat IDs cannot be added or removed without validation and immutability. */
+  /**
+   * Breaks if addChatId or removeChatId does not add or remove the chat, changes the original, or
+   * accepts a blank, duplicated or unknown chatId.
+   */
   @Test
   fun chatIdsCanBeAddedAndRemoved() {
     val event = event(chatIds = listOf("chat-1"))
@@ -216,14 +224,14 @@ class EventTest {
     assertInvalid(ownerIdMessage) { event(ownerId = " \t\n") }
   }
 
-  /** A blank title is refused. */
+  /** Breaks if an event with an empty or blank title is accepted. */
   @Test
   fun init_fails_whenTitleIsBlank() {
     assertInvalid(titleMessage) { event(title = "") }
     assertInvalid(titleMessage) { event(title = " \t\n") }
   }
 
-  /** Two tasks with the same taskId are refused, even if their other fields are different. */
+  /** Breaks if two tasks with the same taskId but other fields are accepted in an event. */
   @Test
   fun init_fails_whenATaskIdIsDuplicated() {
     assertInvalid(duplicateTaskMessage) {
@@ -231,26 +239,26 @@ class EventTest {
     }
   }
 
-  /** The same user registered twice is refused, even as two different objects. */
+  /** Breaks if the same user registered twice, as two equal objects, is accepted. */
   @Test
   fun init_fails_whenAUserIsRegisteredTwice() {
     assertInvalid(duplicateMemberMessage) { event(members = listOf(User("same"), User("same"))) }
   }
 
-  /** An endDate strictly after startDate is accepted, even by a single nanosecond. */
+  /** Breaks if an endDate strictly after startDate, even by one nanosecond, is refused. */
   @Test
   fun init_succeeds_whenEndDateIsAfterStartDate() {
     event(startDate = start, endDate = start.plusDays(1))
     event(startDate = start, endDate = start.plusNanos(1))
   }
 
-  /** An endDate at the same moment as startDate is refused. */
+  /** Breaks if an endDate at the same moment as startDate is accepted. */
   @Test
   fun init_fails_whenEndDateIsAtTheSameMomentAsStartDate() {
     assertInvalid(dateMessage) { event(startDate = start, endDate = start) }
   }
 
-  /** An endDate at the same instant in another time zone is also refused. */
+  /** Breaks if an endDate at the same instant as startDate but in another time zone is accepted. */
   @Test
   fun init_fails_whenEndDateIsTheSameInstantInAnotherTimeZone() {
     val sameInstantInLondon = start.withZoneSameInstant(ZoneId.of("Europe/London"))
@@ -258,13 +266,13 @@ class EventTest {
     assertInvalid(dateMessage) { event(startDate = start, endDate = sameInstantInLondon) }
   }
 
-  /** An endDate before startDate is refused. */
+  /** Breaks if an endDate before startDate is accepted. */
   @Test
   fun init_fails_whenEndDateIsBeforeStartDate() {
     assertInvalid(dateMessage) { event(startDate = start, endDate = start.minusDays(1)) }
   }
 
-  /** copy() goes through the init block, so it cannot create an invalid event. */
+  /** Breaks if copy() can create an event that breaks one of the init rules. */
   @Test
   fun copy_fails_whenTheCopyBreaksARule() {
     val event = eventWith()
@@ -281,7 +289,7 @@ class EventTest {
   // close, addMember, removeMember, addTask and removeTask
   // **************************************************************************************//
 
-  /** close returns a closed copy, keeps every other field and does not change the original. */
+  /** Breaks if close does not return a closed copy, changes another field or the original. */
   @Test
   fun close_returnsClosedCopy_andKeepsOtherFields() {
     val event = eventWith(members = listOf(alice), tasks = listOf(task("t1")))
@@ -310,7 +318,7 @@ class EventTest {
     assertEquals(listOf(alice), event.members)
   }
 
-  /** addMember refuses a user that is already a member, even as another equal object. */
+  /** Breaks if addMember accepts a user who is already a member, given as another equal object. */
   @Test
   fun addMember_fails_whenUserIsAlreadyMember() {
     val event = eventWith(members = listOf(User("same")))
@@ -337,7 +345,7 @@ class EventTest {
     assertInvalid("The event owner cannot be removed.") { event.removeMember(alice.uid) }
   }
 
-  /** removeMember refuses an id that is not the one of a member. */
+  /** Breaks if removeMember accepts an id that is not the one of a member. */
   @Test
   fun removeMember_fails_whenUserIsNotMember() {
     val event = eventWith(members = listOf(alice))
@@ -347,7 +355,7 @@ class EventTest {
 
   // Members are identified by their uid, whatever their name or surname.
 
-  /** A member registered twice with the same uid is refused, even with other names. */
+  /** Breaks if two members with the same uid but other names are accepted. */
   @Test
   fun init_fails_whenAUidIsRegisteredTwice_withOtherNames() {
     assertInvalid(duplicateMemberMessage) {
@@ -355,7 +363,7 @@ class EventTest {
     }
   }
 
-  /** addMember refuses a user whose uid is already a member, even with other names. */
+  /** Breaks if addMember accepts a user whose uid is already a member's, with other names. */
   @Test
   fun addMember_fails_whenAMemberHasTheSameUid() {
     val event = eventWith(members = listOf(User("u1", name = "Sara", surname = "Keller")))
@@ -375,7 +383,7 @@ class EventTest {
     assertEquals(listOf(alice, sara, bob), event.members)
   }
 
-  /** removeMember identifies a member by its uid only: the name of a member is refused. */
+  /** Breaks if removeMember accepts the name of a member instead of only their uid. */
   @Test
   fun removeMember_fails_whenGivenTheNameOfAMember() {
     val event = eventWith(members = listOf(User("u1", name = "Sara", surname = "Keller")))
@@ -383,7 +391,7 @@ class EventTest {
     assertInvalid(notMemberMessage) { event.removeMember("Sara") }
   }
 
-  /** addTask adds the task at the end, keeps every other field and does not change the original. */
+  /** Breaks if addTask does not add the task at the end, changes another field or the original. */
   @Test
   fun addTask_addsTaskAtTheEnd() {
     val event = eventWith(tasks = listOf(task("t1")))
@@ -394,7 +402,7 @@ class EventTest {
     assertEquals(listOf(task("t1")), event.tasks)
   }
 
-  /** addTask refuses a task whose taskId is already in the event, even if its fields differ. */
+  /** Breaks if addTask accepts a task whose taskId is already in the event, with other fields. */
   @Test
   fun addTask_fails_whenTaskIdIsAlreadyInEvent() {
     val event = eventWith(tasks = listOf(task("t1")))
@@ -402,7 +410,7 @@ class EventTest {
     assertInvalid(taskAlreadyInEventMessage) { event.addTask(task("t1").copy(title = "Other")) }
   }
 
-  /** addTask refuses a task whose eventId is not the event's own. */
+  /** Breaks if addTask accepts a task whose eventId is not the event's own. */
   @Test
   fun addTask_fails_whenTaskBelongsToAnotherEvent() {
     val event = eventWith(tasks = listOf(task("t1")))
@@ -410,7 +418,7 @@ class EventTest {
     assertInvalid(taskOfAnotherEventMessage) { event.addTask(task("t2").copy(eventId = "e2")) }
   }
 
-  /** removeTask removes only the task with the given taskId and does not change the original. */
+  /** Breaks if removeTask removes another task than the given one, or changes the original. */
   @Test
   fun removeTask_removesOnlyTheGivenTask() {
     val event = eventWith(tasks = listOf(task("t1"), task("t2")))
@@ -421,7 +429,7 @@ class EventTest {
     assertEquals(listOf(task("t1"), task("t2")), event.tasks)
   }
 
-  /** removeTask refuses a taskId that is not in the event. */
+  /** Breaks if removeTask accepts a taskId that is not in the event. */
   @Test
   fun removeTask_fails_whenTaskIsNotInEvent() {
     val event = eventWith(tasks = listOf(task("t1")))
@@ -433,7 +441,7 @@ class EventTest {
   // announcements
   // **************************************************************************************//
 
-  /** Two announcements with the same id are refused, even if their other fields differ. */
+  /** Breaks if two announcements with the same id but other fields are accepted in an event. */
   @Test
   fun init_fails_whenAnAnnouncementIdIsDuplicated() {
     assertInvalid(duplicateAnnouncementMessage) {
@@ -441,7 +449,7 @@ class EventTest {
     }
   }
 
-  /** An event can hold exactly the maximum number of announcements. */
+  /** Breaks if an event holding exactly the maximum number of announcements is refused. */
   @Test
   fun init_succeeds_withTheMaximumNumberOfAnnouncements() {
     val event = eventWith(announcements = announcements(MAX_ANNOUNCEMENTS_PER_EVENT))
@@ -449,7 +457,7 @@ class EventTest {
     assertEquals(announcements(MAX_ANNOUNCEMENTS_PER_EVENT), event.announcements)
   }
 
-  /** An event with one announcement more than the maximum is refused. */
+  /** Breaks if an event with one announcement more than the maximum is accepted. */
   @Test
   fun init_fails_whenThereAreTooManyAnnouncements() {
     assertInvalid(tooManyAnnouncementsMessage) {
@@ -457,7 +465,7 @@ class EventTest {
     }
   }
 
-  /** addAnnouncement can fill the last free place of an event. */
+  /** Breaks if addAnnouncement refuses to fill the last free place of an event. */
   @Test
   fun addAnnouncement_succeeds_upToTheMaximum() {
     val event = eventWith(announcements = announcements(MAX_ANNOUNCEMENTS_PER_EVENT - 1))
@@ -467,7 +475,7 @@ class EventTest {
     assertEquals(announcements(MAX_ANNOUNCEMENTS_PER_EVENT), result.announcements)
   }
 
-  /** addAnnouncement refuses a new announcement once the event holds the maximum. */
+  /** Breaks if addAnnouncement accepts a new announcement once the event holds the maximum. */
   @Test
   fun addAnnouncement_fails_whenEventIsFull() {
     val event = eventWith(announcements = announcements(MAX_ANNOUNCEMENTS_PER_EVENT))
@@ -477,7 +485,7 @@ class EventTest {
     }
   }
 
-  /** addAnnouncement adds it at the end and keeps every other field. */
+  /** Breaks if addAnnouncement does not add it at the end or changes another field. */
   @Test
   fun addAnnouncement_addsItAtTheEnd() {
     val event = eventWith(announcements = listOf(announcement("a1")))
@@ -487,7 +495,7 @@ class EventTest {
     assertEquals(event.copy(announcements = listOf(announcement("a1"), announcement("a2"))), result)
   }
 
-  /** addAnnouncement refuses an id that is already in the event, even if its fields differ. */
+  /** Breaks if addAnnouncement accepts an id already in the event, with other fields. */
   @Test
   fun addAnnouncement_fails_whenItsIdIsAlreadyInEvent() {
     val event = eventWith(announcements = listOf(announcement("a1")))
@@ -497,7 +505,7 @@ class EventTest {
     }
   }
 
-  /** editAnnouncement replaces the one with the same id in place. */
+  /** Breaks if editAnnouncement does not replace the one with the same id at its place. */
   @Test
   fun editAnnouncement_replacesTheOneWithTheSameId() {
     val event =
@@ -514,7 +522,7 @@ class EventTest {
     )
   }
 
-  /** editAnnouncement refuses an announcement whose id is not in the event. */
+  /** Breaks if editAnnouncement accepts an announcement whose id is not in the event. */
   @Test
   fun editAnnouncement_fails_whenItsIdIsNotInEvent() {
     val event = eventWith(announcements = listOf(announcement("a1")))
@@ -522,7 +530,7 @@ class EventTest {
     assertInvalid(announcementNotInEventMessage) { event.editAnnouncement(announcement("a2")) }
   }
 
-  /** removeAnnouncement removes only the one with the given id. */
+  /** Breaks if removeAnnouncement removes another announcement than the one with the given id. */
   @Test
   fun removeAnnouncement_removesOnlyTheGivenOne() {
     val event = eventWith(announcements = listOf(announcement("a1"), announcement("a2")))
@@ -532,7 +540,7 @@ class EventTest {
     assertEquals(event.copy(announcements = listOf(announcement("a2"))), result)
   }
 
-  /** removeAnnouncement refuses an id that is not in the event. */
+  /** Breaks if removeAnnouncement accepts an id that is not in the event. */
   @Test
   fun removeAnnouncement_fails_whenItIsNotInEvent() {
     val event = eventWith(announcements = listOf(announcement("a1")))
@@ -540,7 +548,7 @@ class EventTest {
     assertInvalid(announcementNotInEventMessage) { event.removeAnnouncement("unknown") }
   }
 
-  /** announcementOrNull finds the one with the given id among several. */
+  /** Breaks if announcementOrNull does not return the one with the given id among several. */
   @Test
   fun announcementOrNull_returnsTheOneWithTheGivenId() {
     val event =
@@ -551,7 +559,7 @@ class EventTest {
     assertEquals(announcement("a2"), event.announcementOrNull("a2"))
   }
 
-  /** announcementOrNull returns null for an id that is not in the event. */
+  /** Breaks if announcementOrNull does not return null for an id that is not in the event. */
   @Test
   fun announcementOrNull_isNull_whenItIsNotInEvent() {
     val event = eventWith(announcements = listOf(announcement("a1")))
@@ -563,7 +571,7 @@ class EventTest {
   // isPast
   // **************************************************************************************//
 
-  /** An event that is not closed is not past before its end, whether it has started or not. */
+  /** Breaks if an event that is not closed is past before its end, started or not. */
   @Test
   fun isPast_isFalse_beforeTheEnd() {
     val event = event(startDate = start, endDate = start.plusDays(2))
@@ -573,7 +581,7 @@ class EventTest {
     assertFalse(event.isPast(start.plusDays(2).minusNanos(1)))
   }
 
-  /** An event is past from its end on, including exactly at its end. */
+  /** Breaks if an event is not past from its end on, exactly at its end included. */
   @Test
   fun isPast_isTrue_fromTheEnd() {
     val event = event(startDate = start, endDate = start.plusDays(2))
@@ -582,7 +590,7 @@ class EventTest {
     assertTrue(event.isPast(start.plusDays(3)))
   }
 
-  /** A closed event is past, even before it starts or ends. */
+  /** Breaks if a closed event is not past before it starts or ends. */
   @Test
   fun isPast_isTrue_whenClosed_evenBeforeTheEnd() {
     val event = event(startDate = start, endDate = start.plusDays(2)).close()
@@ -591,7 +599,7 @@ class EventTest {
     assertTrue(event.isPast(start.plusDays(1)))
   }
 
-  /** The end is compared as an instant, so the time zone of the given time does not matter. */
+  /** Breaks if isPast compares local times instead of instants across time zones. */
   @Test
   fun isPast_comparesInstants_acrossTimeZones() {
     val end = start.plusDays(2)
@@ -779,7 +787,7 @@ class EventTest {
     assertInvalid(notMemberMessage) { event.transferOwnership(outsider.uid, bob.uid) }
   }
 
-  /** Breaks if the Event data model does not correctly store or preserve the image URL. */
+  /** Breaks if an event does not keep the image URL it is given. */
   @Test
   fun event_storesAndPreservesImageUrl() {
     val event = event().copy(imageUrl = "https://example.com/festival.jpg")

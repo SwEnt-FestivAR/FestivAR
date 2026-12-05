@@ -261,7 +261,10 @@ class LocationSearchFieldTest {
     composeTestRule.onNodeWithTag(FIELD_TAG).assertIsNotEnabled()
   }
 
-  /** Breaks if the menu stays open over a field that is disabled while it has the focus. */
+  /**
+   * Breaks if the menu stays open over a field that is disabled while it has the focus. The field
+   * loses the focus then, which is what closes the menu.
+   */
   @Test
   fun results_fieldDisabledWhileFocused_showNoList() {
     var enabled by mutableStateOf(true)
@@ -284,6 +287,37 @@ class LocationSearchFieldTest {
     composeTestRule.runOnIdle { enabled = false }
 
     composeTestRule.onAllNodesWithTag(tags.list).assertCountEquals(0)
+  }
+
+  /**
+   * Breaks if a focused field that gets disabled keeps the focus: closing the menu of such a field
+   * relies on this loss.
+   */
+  @Test
+  fun disablingAFocusedField_losesTheFocus() {
+    var enabled by mutableStateOf(true)
+    var lost = 0
+    composeTestRule.setContent {
+      AppTheme {
+        LocationSearchField(
+            query = QUERY,
+            state = LocationSearchState.Idle,
+            onQueryChange = {},
+            onSelect = {},
+            label = LABEL,
+            modifier = Modifier.testTag(FIELD_TAG),
+            enabled = enabled,
+            onFocusLost = { lost++ },
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(FIELD_TAG).performClick()
+    assertEquals(0, lost)
+
+    composeTestRule.runOnIdle { enabled = false }
+
+    composeTestRule.waitForIdle()
+    assertEquals(1, lost)
   }
 
   /** Breaks if the list of places is not given the tags the screen passes. */

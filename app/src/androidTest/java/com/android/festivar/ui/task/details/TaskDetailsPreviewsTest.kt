@@ -29,7 +29,7 @@ class TaskDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if the taken preview shows an action that a volunteer cannot perform. */
+  /** Breaks if the taken preview no longer shows the task, or still offers to take it. */
   @Test
   fun takenPreview_showsTaskWithoutActions() {
     composeTestRule.setContent { TaskDetailsTakenPreview() }
@@ -47,7 +47,7 @@ class TaskDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if the done preview shows actions for a completed task. */
+  /** Breaks if the done preview loses its status badge, or still offers to mark the task done. */
   @Test
   fun donePreview_showsDoneTaskWithoutActions() {
     composeTestRule.setContent { TaskDetailsDonePreview() }

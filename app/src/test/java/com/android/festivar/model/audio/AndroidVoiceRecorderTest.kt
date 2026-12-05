@@ -246,7 +246,10 @@ class AndroidVoiceRecorderTest {
     assertCanRecordAgain()
   }
 
-  /** Breaks if the IllegalStateException of a busy microphone looks like a wrong call. */
+  /**
+   * Breaks if a start that fails, because the file cannot be written or the microphone is busy, is
+   * not reported as a recorder failure, keeps the recording, or blocks the next start.
+   */
   @Test
   fun start_failsWhenTheRecorderCannotStart() {
     listOf(IOException("cannot write"), IllegalStateException("busy")).forEach { cause ->
@@ -281,7 +284,10 @@ class AndroidVoiceRecorderTest {
     assertStaysIn(RecorderState.Idle)
   }
 
-  /** Breaks if a zero duration leaks the IllegalArgumentException of Audio. */
+  /**
+   * Breaks if a recording shorter than the minimum, zero included, is not refused and dropped, or
+   * one of exactly the minimum is refused.
+   */
   @Test
   fun stop_dropsARecordingShorterThanTheMinimumAndKeepsOneOfExactlyIt() {
     listOf(0, minMillis - 1).forEach { millis ->
@@ -537,7 +543,10 @@ class AndroidVoiceRecorderTest {
     assertEquals(recordingOf(0), recorder.state.value)
   }
 
-  /** Breaks if a pause with nothing running reaches the recorder instead of being refused. */
+  /**
+   * Breaks if a pause when idle or already paused is not refused, or reaches the recorder or
+   * changes the state.
+   */
   @Test
   fun pause_whenIdleOrAlreadyPausedThrowsAndChangesNothing() {
     assertIllegal { recorder.pause() }
@@ -586,7 +595,10 @@ class AndroidVoiceRecorderTest {
     assertDropped()
   }
 
-  /** Breaks if a resume with nothing paused reaches the recorder instead of being refused. */
+  /**
+   * Breaks if a resume when idle or while recording is not refused, or reaches the recorder or
+   * changes the state.
+   */
   @Test
   fun resume_whenIdleOrRunningThrowsAndChangesNothing() {
     assertIllegal { recorder.resume() }

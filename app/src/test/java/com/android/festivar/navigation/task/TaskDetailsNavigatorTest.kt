@@ -17,6 +17,7 @@ class TaskDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = TaskDetailsNavigator(navController)
 
+  /** Breaks if back from the task details does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
@@ -24,6 +25,7 @@ class TaskDetailsNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /** Breaks if a deleted task does not pop its details from the back stack. */
   @Test
   fun successfulDeletePopsDetailsFromBackStack() {
     navigator.onTaskDeleted()
@@ -31,7 +33,7 @@ class TaskDetailsNavigatorTest {
     verify { navController.popBackStack() }
   }
 
-  // Breaks if edit opens another route, or the navigation drops launchSingleTop.
+  /** Breaks if edit opens another route, or the navigation drops launchSingleTop. */
   @Test
   fun editOpensTheEditTaskRouteSingleTop() {
     val options = slot<NavOptionsBuilder.() -> Unit>()
