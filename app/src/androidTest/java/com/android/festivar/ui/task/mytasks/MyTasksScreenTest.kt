@@ -101,8 +101,8 @@ class MyTasksScreenTest {
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
   /**
-   * Turns red when a section, a row or the words of a row stop showing, or when a tapped row stops
-   * asking to open its task.
+   * Breaks if a section, a row or the words of a row stop showing, or a tapped row stops asking to
+   * open its task.
    */
   @Test
   fun rowsShowUnderTheirDayWithTheirWordsAndOpenTheirTask() {
@@ -124,7 +124,7 @@ class MyTasksScreenTest {
     assertEquals(listOf("open:power"), calls)
   }
 
-  /** Turns red when the search icon or the search field stop calling back. */
+  /** Breaks if the search icon or the search field stop calling back. */
   @Test
   fun theSearchIconAndFieldCallBack() {
     show(listed.copy(searchOpen = true))
@@ -136,9 +136,8 @@ class MyTasksScreenTest {
   }
 
   /**
-   * Turns red when an unfolded chip loses its count or its call back, when "Clear" can be used with
-   * nothing to clear or stops calling back, or when the folded zone stops recalling the active
-   * filters.
+   * Breaks if a chip loses its count or call back, Clear works with nothing to clear or stops
+   * calling back, or the folded zone stops recalling the filters.
    */
   @Test
   fun theFiltersZoneShowsTheChipsAndClearsThem() {
@@ -160,10 +159,8 @@ class MyTasksScreenTest {
   }
 
   /**
-   * Turns red when the folded selector stops saying "All", the checked event or how many are
-   * checked, when an unfolded line stops showing its title and count, naming a missing event,
-   * telling whether it is checked, or calling back, or when the last of many events can no longer
-   * be scrolled to.
+   * Breaks if the events selector stops summing up the checked events, showing, checking or calling
+   * back on a line, or scrolling to the last event.
    */
   @Test
   fun theEventsSelectorShowsTheEventsAndChecksThem() {
@@ -191,9 +188,8 @@ class MyTasksScreenTest {
   }
 
   /**
-   * Turns red when one of the bodies under the filters stops showing in its state: the spinner of
-   * the first load, "No tasks yet", "No match" with its clear, or the error of a failed first load
-   * with its Retry, which must not read as "No tasks yet".
+   * Breaks if the first load spinner, No tasks yet, No match with its clear, or a failed first
+   * load's error with its Retry stops showing in its state.
    */
   @Test
   fun eachStateShowsItsBody() {

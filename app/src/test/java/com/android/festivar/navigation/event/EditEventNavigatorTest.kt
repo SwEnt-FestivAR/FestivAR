@@ -12,6 +12,7 @@ class EditEventNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = EditEventNavigator(navController, "event-123")
 
+  /** Breaks if back from Edit event does not pop back to the details of this event. */
   @Test
   fun backReturnsToThisEventsDetails() {
     navigator.onBack()
@@ -19,6 +20,7 @@ class EditEventNavigatorTest {
     verify { navController.popBackStack(AppScreens.eventDetails("event-123"), false) }
   }
 
+  /** Breaks if saving the edit does not pop back to the details of this event. */
   @Test
   fun saveReturnsToThisEventsDetails() {
     navigator.onSaved()
@@ -26,6 +28,7 @@ class EditEventNavigatorTest {
     verify { navController.popBackStack(AppScreens.eventDetails("event-123"), false) }
   }
 
+  /** Breaks if the Edit event route does not hold the event id. */
   @Test
   fun editRouteIncludesEventId() {
     assertEquals("EditEvent/event-123", AppScreens.editEvent("event-123"))

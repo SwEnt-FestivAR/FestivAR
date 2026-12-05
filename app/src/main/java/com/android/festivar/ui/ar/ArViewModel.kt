@@ -48,13 +48,21 @@ class ArViewModel : ViewModel() {
    */
   fun onSessionStarted() = _uiState.update { ArUiState() }
 
-  /** The session saw the ground. It does not take an anchor already placed away. */
+  /**
+   * The session saw the ground. It does not take an anchor already placed away, and it is ignored
+   * after a failure: a last frame of the session that failed can still arrive.
+   */
   fun onPlaneFound() = _uiState.update {
-    if (it.phase == ArPhase.SCANNING) it.copy(phase = ArPhase.PLANE_FOUND) else it
+    if (!it.failed && it.phase == ArPhase.SCANNING) it.copy(phase = ArPhase.PLANE_FOUND) else it
   }
 
-  /** The user tapped the ground and the anchor is there now, for the first time or moved. */
-  fun onAnchorPlaced() = _uiState.update { it.copy(phase = ArPhase.ANCHOR_PLACED) }
+  /**
+   * The user tapped the ground and the anchor is there now, for the first time or moved. Ignored
+   * after a failure, as [onPlaneFound] is: a failed session has no anchor.
+   */
+  fun onAnchorPlaced() = _uiState.update {
+    if (it.failed) it else it.copy(phase = ArPhase.ANCHOR_PLACED)
+  }
 
   /**
    * The session could not start or stopped. Its anchor and the ground it knew are gone with it, so

@@ -37,7 +37,7 @@ class FormFieldsTest {
 
   private val fieldTag = "field"
 
-  // The field displays the value it is given, and its label is visible.
+  /** Breaks if the text field does not show the value it is given or its label. */
   @Test
   fun textField_showsItsLabelAndValue() {
     composeTestRule.setContent {
@@ -56,7 +56,9 @@ class FormFieldsTest {
     composeTestRule.onNodeWithText("Title").assertIsDisplayed()
   }
 
-  // Typing calls onValueChange with the new text, and the field shows it once the state is updated.
+  /**
+   * Breaks if typing does not call onValueChange with the new text, or the field does not show it.
+   */
   @Test
   fun textField_reportsTypedTextAndShowsIt() {
     var typed = ""
@@ -81,8 +83,10 @@ class FormFieldsTest {
     composeTestRule.onNodeWithTag(fieldTag).assertTextContains("abc")
   }
 
-  // A PasswordVisualTransformation makes the field a password field, so the text is masked and
-  // not exposed to accessibility services.
+  /**
+   * Breaks if a field with a PasswordVisualTransformation is not a password field, exposing its
+   * text.
+   */
   @Test
   fun textField_withAPasswordTransformation_isMarkedAsAPasswordField() {
     composeTestRule.setContent {
@@ -102,7 +106,7 @@ class FormFieldsTest {
         .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
   }
 
-  // Counterpart of the test above: a regular field must not be treated as a password field.
+  /** Breaks if a regular field is treated as a password field. */
   @Test
   fun textField_withoutATransformation_isNotAPasswordField() {
     composeTestRule.setContent {
@@ -121,7 +125,7 @@ class FormFieldsTest {
         .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Password))
   }
 
-  // The trailing icon slot (e.g. the show/hide password button) stays clickable.
+  /** Breaks if the trailing icon of the field can no longer be clicked. */
   @Test
   fun textField_trailingIconIsInteractive() {
     var clicks = 0
@@ -146,8 +150,7 @@ class FormFieldsTest {
     assertEquals(1, clicks)
   }
 
-  // Typing past maxLength must report only the first maxLength characters, so a form never holds
-  // more than its limit; the field then shows that cut-off text.
+  /** Breaks if typing past maxLength reports or shows more than the first maxLength characters. */
   @Test
   fun textField_cutsTypedTextAtMaxLength() {
     var typed = ""
@@ -173,8 +176,10 @@ class FormFieldsTest {
     composeTestRule.onNodeWithTag(fieldTag).assertTextContains("abcde")
   }
 
-  // Typing in the middle of a full field must be refused: breaks if the letter goes in and the end
-  // of the text is cut off instead.
+  /**
+   * Breaks if typing in the middle of a full field is accepted and cuts the end of the text
+   * instead.
+   */
   @Test
   fun textField_whenFull_refusesTextAddedInTheMiddle() {
     var typed = "abcde"
@@ -201,8 +206,7 @@ class FormFieldsTest {
     composeTestRule.onNodeWithTag(fieldTag).assertTextContains("abcde")
   }
 
-  // Without a maxLength, a field must still stop at DEFAULT_MAX_LENGTH: breaks if the default limit
-  // is dropped or changed.
+  /** Breaks if a field without maxLength does not stop at DEFAULT_MAX_LENGTH. */
   @Test
   fun textField_byDefault_stopsAtTheDefaultMaxLength() {
     var typed = ""
@@ -226,8 +230,7 @@ class FormFieldsTest {
     assertEquals(DEFAULT_MAX_LENGTH, typed.length)
   }
 
-  // The counter must show "length/maxLength" and follow what is typed. It is a child of the field,
-  // which merges it, so it is looked up in the unmerged tree.
+  /** Breaks if the counter does not show length/maxLength or does not follow what is typed. */
   @Test
   fun textField_withACounter_showsTheLengthAndUpdatesWhileTyping() {
     composeTestRule.setContent {
@@ -252,7 +255,7 @@ class FormFieldsTest {
     counter.assertTextEquals("5/${DEFAULT_MAX_LENGTH}")
   }
 
-  // Counterpart of the test above: a field with the default showCounter = false has no counter.
+  /** Breaks if a field without showCounter shows a counter. */
   @Test
   fun textField_byDefault_hasNoCounter() {
     composeTestRule.setContent {
@@ -271,7 +274,7 @@ class FormFieldsTest {
         .assertDoesNotExist()
   }
 
-  // The picker field displays the value it is given, e.g. the formatted date.
+  /** Breaks if the picker field does not show the value it is given. */
   @Test
   fun pickerField_showsItsValue() {
     composeTestRule.setContent {
@@ -288,7 +291,7 @@ class FormFieldsTest {
     composeTestRule.onNodeWithTag(fieldTag).assertTextContains("Sat 17 Oct")
   }
 
-  // Tapping the read-only picker field calls onClick exactly once, which is what opens the dialog.
+  /** Breaks if tapping the picker field does not call onClick exactly once. */
   @Test
   fun pickerField_callsOnClickWhenTapped() {
     var clicks = 0
@@ -309,8 +312,7 @@ class FormFieldsTest {
     assertEquals(1, clicks)
   }
 
-  // The error state of the picker field must reach accessibility services, not only the colors:
-  // Material marks an invalid field with the Error semantics.
+  /** Breaks if a picker field in error is not marked invalid for accessibility services. */
   @Test
   fun pickerField_withAnError_isMarkedAsInvalid() {
     composeTestRule.setContent {
@@ -330,7 +332,7 @@ class FormFieldsTest {
         .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
   }
 
-  // Counterpart of the test above: a field with the default isError = false must not be flagged.
+  /** Breaks if a picker field without an error is marked invalid. */
   @Test
   fun pickerField_withoutAnError_isNotMarkedAsInvalid() {
     composeTestRule.setContent {
@@ -349,8 +351,7 @@ class FormFieldsTest {
         .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
   }
 
-  // A text saved before the limit and longer than it is kept, but the field flags it as invalid on
-  // its own: breaks if the field only shows the error the screen passes in.
+  /** Breaks if a field holding more than maxLength is not marked invalid on its own. */
   @Test
   fun textField_holdingMoreThanMaxLength_isMarkedAsInvalid() {
     composeTestRule.setContent {
@@ -370,7 +371,7 @@ class FormFieldsTest {
         .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
   }
 
-  // Counterpart of the test above: a text exactly at the limit is valid. Breaks on an off-by-one.
+  /** Breaks if a field holding exactly maxLength characters is marked invalid. */
   @Test
   fun textField_atMaxLength_isNotMarkedAsInvalid() {
     composeTestRule.setContent {
@@ -390,7 +391,7 @@ class FormFieldsTest {
         .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
   }
 
-  // The error line displays exactly the message it is given.
+  /** Breaks if the error line does not show exactly the message it is given. */
   @Test
   fun fieldError_showsItsMessage() {
     composeTestRule.setContent {

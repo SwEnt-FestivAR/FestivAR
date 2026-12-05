@@ -146,28 +146,28 @@ class ThemeTest {
     return scheme to typography
   }
 
-  /** Forcing light mode gives every color role its AppTheme light color. */
+  /** Breaks if a color role of the light theme does not get its AppTheme light color. */
   @Test
   fun lightTheme_usesEveryAppThemeLightColor() {
     val (scheme, _) = renderTheme(darkTheme = false)
     assertColors(expectedLightColors(scheme))
   }
 
-  /** Forcing dark mode gives every color role its AppTheme dark color. */
+  /** Breaks if a color role of the dark theme does not get its AppTheme dark color. */
   @Test
   fun darkTheme_usesEveryAppThemeDarkColor() {
     val (scheme, _) = renderTheme(darkTheme = true)
     assertColors(expectedDarkColors(scheme))
   }
 
-  /** The light and dark palettes really differ, so switching mode is visible. */
+  /** Breaks if the light and dark themes share their background colors. */
   @Test
   fun lightAndDarkThemes_haveDifferentBackgrounds() {
     assertNotEquals(backgroundLight, backgroundDark)
     assertNotEquals(onBackgroundLight, onBackgroundDark)
   }
 
-  /** Without a parameter, the theme is light when the phone is in light mode. */
+  /** Breaks if the default theme is not light when the phone is in light mode. */
   @Test
   @Config(qualifiers = "notnight")
   fun defaultTheme_isLight_whenSystemIsInLightMode() {
@@ -175,7 +175,7 @@ class ThemeTest {
     assertColors(expectedLightColors(scheme))
   }
 
-  /** Without a parameter, the theme is dark when the phone is in dark mode. */
+  /** Breaks if the default theme is not dark when the phone is in dark mode. */
   @Test
   @Config(qualifiers = "night")
   fun defaultTheme_isDark_whenSystemIsInDarkMode() {
@@ -183,7 +183,7 @@ class ThemeTest {
     assertColors(expectedDarkColors(scheme))
   }
 
-  /** The theme provides the app's own typography, AppTypography. */
+  /** Breaks if the theme does not provide AppTypography. */
   @Test
   fun theme_usesTheAppTypography() {
     assertSame(AppTypography, renderTheme(darkTheme = false).second)

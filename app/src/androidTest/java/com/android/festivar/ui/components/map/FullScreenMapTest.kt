@@ -27,14 +27,14 @@ class FullScreenMapTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
-   * Breaks if the map is not on screen when it is given one location. A pin in its content only
-   * checks that it does not break the map: no test can see the pin.
+   * Breaks if the map is not on screen when it is given a camera center and a pin, which only
+   * checks that the pin does not break the map since no test can see it.
    */
   @Test
-  fun map_withOneLocation_isDisplayed() {
+  fun map_withCameraCenter_isDisplayed() {
     composeTestRule.setContent {
       AppTheme {
-        FullScreenMap(listOf(EPFL_LOCATION), onBack = {}, Modifier.fillMaxSize()) {
+        FullScreenMap(EPFL_LOCATION, onBack = {}, Modifier.fillMaxSize()) {
           MapPin(EPFL_LOCATION, MapPinKind.EVENT)
         }
       }
@@ -47,7 +47,7 @@ class FullScreenMapTest {
   @Test
   fun backButton_isDisplayed() {
     composeTestRule.setContent {
-      AppTheme { FullScreenMap(listOf(EPFL_LOCATION), onBack = {}, Modifier.fillMaxSize()) }
+      AppTheme { FullScreenMap(EPFL_LOCATION, onBack = {}, Modifier.fillMaxSize()) }
     }
 
     composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertIsDisplayed()
@@ -58,9 +58,7 @@ class FullScreenMapTest {
   fun backButton_whenTapped_callsOnBackOnce() {
     var backCalls = 0
     composeTestRule.setContent {
-      AppTheme {
-        FullScreenMap(listOf(EPFL_LOCATION), onBack = { backCalls++ }, Modifier.fillMaxSize())
-      }
+      AppTheme { FullScreenMap(EPFL_LOCATION, onBack = { backCalls++ }, Modifier.fillMaxSize()) }
     }
 
     composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
@@ -68,23 +66,12 @@ class FullScreenMapTest {
     assertEquals(1, backCalls)
   }
 
-  /** Breaks if an empty list of locations crashes the screen or hides the map or the button. */
-  @Test
-  fun withoutLocation_mapAndBackButtonAreDisplayed() {
-    composeTestRule.setContent {
-      AppTheme { FullScreenMap(emptyList(), onBack = {}, Modifier.fillMaxSize()) }
-    }
-
-    composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertIsDisplayed()
-  }
-
   /** Breaks if the dark theme hides the map or the back button. */
   @Test
   fun inDarkTheme_mapAndBackButtonAreDisplayed() {
     composeTestRule.setContent {
       AppTheme(darkTheme = true) {
-        FullScreenMap(listOf(EPFL_LOCATION), onBack = {}, Modifier.fillMaxSize())
+        FullScreenMap(EPFL_LOCATION, onBack = {}, Modifier.fillMaxSize())
       }
     }
 

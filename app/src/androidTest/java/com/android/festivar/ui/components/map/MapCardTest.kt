@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,6 +26,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.theme.AppTheme
@@ -45,27 +48,19 @@ import org.junit.runner.RunWith
 class MapCardTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  private fun setCard(locations: List<GeoPosition>, content: @Composable () -> Unit = {}) {
+  private fun setCard(cameraCenter: GeoPosition, content: @Composable () -> Unit = {}) {
     composeTestRule.setContent {
-      AppTheme { MapCard(locations, Modifier.fillMaxWidth().height(156.dp), content = content) }
+      AppTheme { MapCard(cameraCenter, Modifier.fillMaxWidth().height(156.dp), content = content) }
     }
   }
 
   /** Breaks if the card, or the map it holds, is not on screen when given EPFL. */
   @Test
   fun card_withLocation_showsCardAndMap() {
-    setCard(listOf(EPFL_LOCATION))
+    setCard(EPFL_LOCATION)
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
-  }
-
-  /** Breaks if an empty list of locations crashes the card or hides it. */
-  @Test
-  fun card_withoutLocation_isDisplayed() {
-    setCard(emptyList())
-
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
   }
 
   /**
@@ -73,7 +68,7 @@ class MapCardTest {
    */
   @Test
   fun card_withoutOnClick_isNotClickable() {
-    setCard(listOf(EPFL_LOCATION))
+    setCard(EPFL_LOCATION)
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasNoClickAction()
     // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
@@ -92,7 +87,7 @@ class MapCardTest {
     composeTestRule.setContent {
       AppTheme {
         MapCard(
-            listOf(EPFL_LOCATION),
+            EPFL_LOCATION,
             Modifier.fillMaxWidth().height(156.dp),
             onClick = { clicks++ },
         )
@@ -110,12 +105,37 @@ class MapCardTest {
   }
 
   /**
+   * Breaks if the click of the card loses its accessibility label, or takes another string than the
+   * one that says that it opens the full map.
+   */
+  @Test
+  fun card_withOnClick_labelsTheClickForAccessibility() {
+    composeTestRule.setContent {
+      AppTheme { MapCard(EPFL_LOCATION, Modifier.fillMaxWidth().height(156.dp), onClick = {}) }
+    }
+
+    val label =
+        composeTestRule
+            .onNodeWithTag(MapCardTestTags.CARD)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .label
+
+    assertEquals(
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.map_card_open),
+        label,
+    )
+  }
+
+  /**
    * Breaks if the card no longer covers the map with its touch layer, so that a tap on a marker
    * moves the camera again.
    */
   @Test
   fun card_coversTheMapWithATouchLayer() {
-    setCard(listOf(EPFL_LOCATION))
+    setCard(EPFL_LOCATION)
 
     composeTestRule.onNodeWithTag(MapCardTestTags.TOUCH_BLOCKER).assertIsDisplayed()
   }
@@ -153,7 +173,7 @@ class MapCardTest {
     composeTestRule.setContent {
       AppTheme {
         Box(Modifier.clickable { clicked = true }) {
-          MapCard(listOf(EPFL_LOCATION), Modifier.fillMaxWidth().height(156.dp))
+          MapCard(EPFL_LOCATION, Modifier.fillMaxWidth().height(156.dp))
         }
       }
     }
@@ -167,7 +187,7 @@ class MapCardTest {
   @Test
   fun card_composesTheContentItIsGiven() {
     var composed = false
-    setCard(listOf(EPFL_LOCATION)) { SideEffect { composed = true } }
+    setCard(EPFL_LOCATION) { SideEffect { composed = true } }
 
     // The map composes its content only once it is ready.
     composeTestRule.waitUntil(timeoutMillis = 5_000) { composed }
@@ -176,7 +196,7 @@ class MapCardTest {
   /** Breaks if the card needs a modifier from its caller to be composed. */
   @Test
   fun card_withoutModifier_isComposed() {
-    composeTestRule.setContent { AppTheme { MapCard(listOf(EPFL_LOCATION)) } }
+    composeTestRule.setContent { AppTheme { MapCard(EPFL_LOCATION) } }
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertExists()
   }
@@ -187,7 +207,7 @@ class MapCardTest {
     composeTestRule.setContent {
       AppTheme {
         MapCard(
-            listOf(EPFL_LOCATION),
+            EPFL_LOCATION,
             Modifier.fillMaxWidth().height(156.dp),
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         )
@@ -197,15 +217,15 @@ class MapCardTest {
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
   }
 
-  /** Breaks if the card crashes or disappears when its locations change. */
+  /** Breaks if the card crashes or disappears when its camera center changes. */
   @Test
-  fun card_whenItsLocationsChange_staysDisplayed() {
-    var locations by mutableStateOf(listOf(EPFL_LOCATION))
+  fun card_whenItsCameraCenterChanges_staysDisplayed() {
+    var cameraCenter by mutableStateOf(EPFL_LOCATION)
     composeTestRule.setContent {
-      AppTheme { MapCard(locations, Modifier.fillMaxWidth().height(156.dp)) }
+      AppTheme { MapCard(cameraCenter, Modifier.fillMaxWidth().height(156.dp)) }
     }
 
-    composeTestRule.runOnIdle { locations = listOf(GeoPosition(46.0, 7.0), GeoPosition(47.0, 8.0)) }
+    composeTestRule.runOnIdle { cameraCenter = GeoPosition(46.0, 7.0) }
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
   }
@@ -219,7 +239,7 @@ class MapCardTest {
       AppTheme {
         // Read here, not inside the lambda, so the card gets a new lambda when the label changes.
         val current = label
-        MapCard(listOf(EPFL_LOCATION), Modifier.fillMaxWidth().height(156.dp)) {
+        MapCard(EPFL_LOCATION, Modifier.fillMaxWidth().height(156.dp)) {
           SideEffect { seen = current }
         }
       }
@@ -237,14 +257,13 @@ class MapCardTest {
    */
   @Test
   fun card_whenItsParentRecomposesWithTheSameArguments_staysDisplayed() {
-    val locations = listOf(EPFL_LOCATION)
     val modifier = Modifier.fillMaxWidth().height(156.dp)
     var tick by mutableIntStateOf(0)
     composeTestRule.setContent {
       AppTheme {
         Column {
           Text(tick.toString())
-          MapCard(locations, modifier)
+          MapCard(EPFL_LOCATION, modifier)
         }
       }
     }
