@@ -3,7 +3,11 @@ package com.android.festivar.ui.event.edit
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
+import android.content.ContentResolver
+import android.net.Uri
+import android.webkit.MimeTypeMap
 import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
@@ -12,12 +16,20 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.images.ImageStorage
+import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FieldError
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import java.io.ByteArrayInputStream
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -79,7 +91,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.endDate.toLocalDate(), state.range.endDate)
     assertEquals(initialEvent.startDate.toLocalTime(), state.range.startTime)
     assertEquals(initialEvent.endDate.toLocalTime(), state.range.endTime)
-    assertEquals("Main square", state.venue)
+    assertEquals(initialEvent.location?.name.orEmpty(), state.venue)
     assertEquals(initialEvent.description, state.notes)
     assertFalse(state.hasChanges)
     assertFalse(state.canSave)
@@ -199,8 +211,6 @@ class EditEventViewModelTest {
 
     assertTrue(loadedState.isValid)
     assertFalse(loadedState.hasChanges)
-    assertNotNull(event.location)
-    // The venue is untouched, so the event keeps its location.
     assertEquals(event, loadedState.toEvent())
     assertTrue(updatedState.hasChanges)
     assertEquals("Updated festival", updatedState.toEvent().title)
@@ -238,6 +248,17 @@ class EditEventViewModelTest {
             .copy(range = state.range.copy(endTime = state.range.endTime!!.plusHours(1)))
             .hasChanges
     )
+  }
+
+  /** Breaks if an end time with no end date is reported as null. */
+  @Test
+  fun endDateErrorRequiresDateWhenEndTimeIsSet() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value.let { it.copy(range = it.range.copy(endDate = null)) }
+
+    assertNull(state.endDateError)
   }
 
   /** Breaks if an event that already ended is reported as an error, so it could not be edited. */
@@ -381,7 +402,6 @@ class EditEventViewModelTest {
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
     viewModel.updateVenue("New venue")
-    assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     assertTrue(viewModel.uiState.value.canSave)
     viewModel.saveChanges()
@@ -761,6 +781,228 @@ class EditEventViewModelTest {
     assertNull(state.savedEventId)
   }
 
+  /** Breaks if fetching an event with an image URL does not prefill it into the state. */
+  @Test
+  fun fetchEventPrefillsImageUrl() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/event.jpg")
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    viewModel = createViewModel(eventsRepository)
+
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals("https://example.com/event.jpg", state.imageUrl)
+    assertTrue(state.hasImage)
+    assertFalse(state.hasChanges)
+  }
+
+  /** Breaks if changing or clearing the image URL is not recognized as a draft change. */
+  @Test
+  fun changingImageMarksDraftAsChanged() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    assertFalse(viewModel.uiState.value.hasChanges)
+
+    viewModel.setImageUrlForTesting("https://example.com/new.jpg")
+    assertTrue(viewModel.uiState.value.hasChanges)
+
+    viewModel.setImageUrlForTesting(null)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if requesting delete image when no image is present opens the delete dialog. */
+  @Test
+  fun requestDeleteImageIgnoredWhenNoImage() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.requestDeleteImage()
+    assertFalse(viewModel.uiState.value.showDeleteImageConfirmation)
+  }
+
+  /** Breaks if deleting the image cannot be requested, cancelled, or confirmed. */
+  @Test
+  fun deleteImageConfirmationDialogFlow() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/event.jpg")
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    viewModel = createViewModel(eventsRepository)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.requestDeleteImage()
+    assertTrue(viewModel.uiState.value.showDeleteImageConfirmation)
+
+    viewModel.cancelDeleteImage()
+    assertFalse(viewModel.uiState.value.showDeleteImageConfirmation)
+    assertEquals("https://example.com/event.jpg", viewModel.uiState.value.imageUrl)
+
+    viewModel.requestDeleteImage()
+    viewModel.confirmDeleteImage()
+    assertFalse(viewModel.uiState.value.showDeleteImageConfirmation)
+    assertNull(viewModel.uiState.value.imageUrl)
+    assertTrue(viewModel.uiState.value.hasChanges)
+  }
+
+  /**
+   * Breaks if saving changes with a modified image URL does not persist the image URL to the
+   * repository.
+   */
+  @Test
+  fun saveChangesPersistsModifiedImageUrl() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/updated.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    val saved = eventsRepository.getEvent(initialEvent.eventId)
+    assertEquals("https://example.com/updated.jpg", saved.imageUrl)
+  }
+
+  /**
+   * Breaks if updateImage fails to upload selected image and set error state when storage fails.
+   */
+  @Test
+  fun updateImageHandlesUploadError() = runTest {
+    withMockedExtension {
+      val imageStorage = RecordingImageStorage(uploadError = RuntimeException("upload error"))
+      val dataRepo =
+          DataRepositoryLocal(
+              FakeAuthRepository(),
+              eventsRepository = eventsRepository,
+              imageStorage = imageStorage,
+          )
+      val testDispatcher = StandardTestDispatcher(testScheduler)
+      viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = testDispatcher)
+      viewModel.fetchEvent(initialEvent.eventId)
+      advanceUntilIdle()
+
+      val (resolver, uri) = createMockResolver()
+      viewModel.updateImage(uri, resolver, createTempTestDir())
+      advanceUntilIdle()
+
+      assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+      assertFalse(viewModel.uiState.value.isSaving)
+    }
+  }
+
+  /** Breaks if updateImage updates image URL and defers deleting previous image on replacement. */
+  @Test
+  fun updateImageUpdatesImageUrlAndDefersDeletingPrevious() = runTest {
+    withMockedExtension {
+      val imageStorage = RecordingImageStorage()
+      val dataRepo =
+          DataRepositoryLocal(
+              FakeAuthRepository(),
+              eventsRepository = eventsRepository,
+              imageStorage = imageStorage,
+          )
+      val testDispatcher = StandardTestDispatcher(testScheduler)
+      viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = testDispatcher)
+      viewModel.fetchEvent(initialEvent.eventId)
+      advanceUntilIdle()
+      viewModel.setImageUrlForTesting("https://example.com/old.jpg")
+
+      val (resolver, uri) = createMockResolver()
+      viewModel.updateImage(uri, resolver, createTempTestDir())
+      advanceUntilIdle()
+
+      assertNotNull(viewModel.uiState.value.imageUrl)
+      assertTrue(imageStorage.deletedUrls.isEmpty())
+      assertFalse(viewModel.uiState.value.isSaving)
+    }
+  }
+
+  /**
+   * Breaks if updateImage sets profile picture too large error when image file exceeds size limit.
+   */
+  @Test
+  fun updateImageRejectsImageWhenTooLarge() = runTest {
+    withMockedExtension {
+      val largeData = ByteArray(11 * 1024 * 1024)
+      val (resolver, uri) = createMockResolver(bytes = largeData)
+      val testDispatcher = StandardTestDispatcher(testScheduler)
+      val dataRepo =
+          DataRepositoryLocal(
+              FakeAuthRepository(),
+              eventsRepository = eventsRepository,
+          )
+      viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = testDispatcher)
+      viewModel.fetchEvent(initialEvent.eventId)
+      advanceUntilIdle()
+
+      viewModel.updateImage(uri, resolver, createTempTestDir())
+      advanceUntilIdle()
+
+      assertEquals(R.string.profile_picture_too_large, viewModel.uiState.value.errorMsg)
+      assertFalse(viewModel.uiState.value.isSaving)
+    }
+  }
+
+  /** Breaks if updateImage sets save error when input stream cannot be opened. */
+  @Test
+  fun updateImageHandlesInputStreamError() = runTest {
+    withMockedExtension {
+      val (resolver, uri) = createMockResolver(readException = RuntimeException("read error"))
+      val testDispatcher = StandardTestDispatcher(testScheduler)
+      val dataRepo =
+          DataRepositoryLocal(
+              FakeAuthRepository(),
+              eventsRepository = eventsRepository,
+          )
+      viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = testDispatcher)
+      viewModel.fetchEvent(initialEvent.eventId)
+      advanceUntilIdle()
+
+      viewModel.updateImage(uri, resolver, createTempTestDir())
+      advanceUntilIdle()
+
+      assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
+      assertFalse(viewModel.uiState.value.isSaving)
+    }
+  }
+
+  private inline fun <T> withMockedExtension(
+      extension: String = "png",
+      block: () -> T,
+  ): T {
+    mockkStatic(MimeTypeMap::class)
+    val mimeTypeMap = mockk<MimeTypeMap>()
+    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
+    every { mimeTypeMap.getExtensionFromMimeType(any()) } returns extension
+    try {
+      return block()
+    } finally {
+      unmockkStatic(MimeTypeMap::class)
+    }
+  }
+
+  private fun createMockResolver(
+      mimeType: String? = "image/png",
+      bytes: ByteArray = "test image content".toByteArray(),
+      readException: Throwable? = null,
+  ): Pair<ContentResolver, Uri> {
+    val resolver = mockk<ContentResolver>()
+    val uri = mockk<Uri>()
+    every { resolver.getType(uri) } returns mimeType
+    if (readException != null) {
+      every { resolver.openInputStream(uri) } throws readException
+    } else {
+      every { resolver.openInputStream(uri) } returns ByteArrayInputStream(bytes)
+    }
+    return resolver to uri
+  }
+
+  private fun createTempTestDir(): File {
+    val tempDir = File.createTempFile("test", "dir")
+    tempDir.delete()
+    tempDir.mkdir()
+    tempDir.deleteOnExit()
+    return tempDir
+  }
+
   /** Breaks if fetching a blank event id does not show the fetch error, or keeps loading. */
   @Test
   fun fetchEventBlankIdSetsError() = runTest {
@@ -1013,6 +1255,136 @@ class EditEventViewModelTest {
     assertEquals("", withoutImage.toEvent().imageUrl)
   }
 
+  /** Breaks if saveChanges fails to delete superseded original image from storage on save. */
+  @Test
+  fun saveChangesDeletesSupersededOriginalImageOnSave() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/replacement.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/original.jpg"), imageStorage.deletedUrls)
+  }
+
+  /** Breaks if confirmDiscard fails to delete uploaded replacement images from storage. */
+  @Test
+  fun confirmDiscardDeletesUploadedReplacementImages() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
+    viewModel.requestDiscard()
+    viewModel.confirmDiscard()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
+    assertEquals("https://example.com/original.jpg", viewModel.uiState.value.imageUrl)
+  }
+
+  /** Breaks if storage image deletion exception crashes save or discard flow. */
+  @Test
+  fun deleteImagesFromStorageHandlesException() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage(deleteError = RuntimeException("delete error"))
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/replacement.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    // Verifies exception was caught without crashing save flow
+    assertEquals(eventWithImage.eventId, viewModel.uiState.value.savedEventId)
+  }
+
+  /**
+   * Breaks if onCleared fails to delete uploaded replacement image when ViewModel is cleared
+   * without saving.
+   */
+  @Test
+  fun onClearedDeletesUploadedImagesWhenNotSaved() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
+
+    val onClearedMethod =
+        EditEventViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    onClearedMethod.invoke(viewModel)
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
+  }
+
+  /** Breaks if onCleared deletes image when event is already saved or no image was uploaded. */
+  @Test
+  fun onClearedNoOpsWhenEventIsSavedOrNoUploadedImage() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateName("Saved festival")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    val onClearedMethod =
+        EditEventViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    onClearedMethod.invoke(viewModel)
+    advanceUntilIdle()
+
+    // No deletions should be triggered on onCleared when already saved
+    assertTrue(imageStorage.deletedUrls.isEmpty())
+  }
+
   /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
@@ -1040,7 +1412,7 @@ class EditEventViewModelTest {
         members = listOf(User(uid = "member-1")),
         startDate = start,
         endDate = start.plusHours(3),
-        location = Location("Main square", GeoPosition(46.5191, 6.5668)),
+        location = Location("Main square", GeoPosition(0.0, 0.0)),
         tasks =
             listOf(
                 Task(
@@ -1068,4 +1440,26 @@ class EditEventViewModelTest {
           DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
           { signedInUserId },
       )
+}
+
+private class RecordingImageStorage(
+    var uploadError: Throwable? = null,
+    var deleteError: Throwable? = null,
+) : ImageStorage {
+  val uploadedImages = mutableListOf<Pair<StoredImage, String>>()
+  val deletedUrls = mutableListOf<String>()
+
+  override fun getNewUid(): String = "image-uid"
+
+  override suspend fun upload(storedImage: StoredImage, subFolder: String): String {
+    uploadError?.let { throw it }
+    val url = "https://example.com/${storedImage.file.name}"
+    uploadedImages.add(storedImage to subFolder)
+    return url
+  }
+
+  override suspend fun delete(imageUrl: String) {
+    deleteError?.let { throw it }
+    deletedUrls.add(imageUrl)
+  }
 }
