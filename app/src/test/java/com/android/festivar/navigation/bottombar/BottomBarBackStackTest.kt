@@ -63,7 +63,10 @@ class BottomBarBackStackTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if the Events tab stops working from a tab opened through the bar. */
+  /**
+   * Breaks if tapping Events from a tab opened through the bar, such as Profile, does not show the
+   * events overview.
+   */
   @Test
   fun theEventsTabLeavesATabOpenedFromTheBar() {
     tap(NavigationTab.PROFILE)

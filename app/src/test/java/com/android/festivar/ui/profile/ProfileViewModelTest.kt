@@ -882,8 +882,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Breaks if showing or hiding the upgrade sheet does not correctly toggle activeDialog or reset
-   * credentials.
+   * Breaks if showing the upgrade sheet does not open it for an anonymous user, or hiding it does
+   * not close it and clear the typed email and password.
    */
   @Test
   fun upgradeSheetStateIncludesVisibilityAndCredentialReset() = runTest {
@@ -1198,7 +1198,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Breaks if handleGoogleUpgradeError with an exception does not update UI state error message.
+   * Breaks if a Google upgrade error with an exception does not show the upgrade failure, or leaves
+   * the loading on.
    */
   @Test
   fun handleGoogleUpgradeErrorWithExceptionSetsErrorMsg() = runTest {
@@ -1212,7 +1213,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Breaks if handleGoogleUpgradeError with null exception does not update UI state error message.
+   * Breaks if a Google upgrade error without an exception does not show the upgrade failure, or
+   * leaves the loading on.
    */
   @Test
   fun handleGoogleUpgradeErrorWithNullSetsErrorMsg() = runTest {
@@ -1335,8 +1337,8 @@ class ProfileViewModelTest {
   }
 
   /**
-   * Breaks if upgradeWithGoogle with context catches an exception and does not set upgrade error
-   * message.
+   * Breaks if a failure to get the Google credential does not show the upgrade failure, or leaves
+   * the loading on.
    */
   @Test
   fun upgradeWithGoogleContextFailureShowsError() = runTest {
@@ -1365,7 +1367,7 @@ class ProfileViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
-  /** Breaks if upgradeWithGoogle with context does not reset loading on cancellation. */
+  /** Breaks if a Google sign-in cancelled by the user leaves the loading on or shows an error. */
   @Test
   fun upgradeWithGoogleContextCancellationResetsLoading() = runTest {
     val context = mockk<Context>()

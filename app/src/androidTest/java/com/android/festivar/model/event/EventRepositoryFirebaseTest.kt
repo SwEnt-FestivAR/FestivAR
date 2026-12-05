@@ -88,7 +88,11 @@ class EventRepositoryFirebaseTest {
     assertNotEquals(first, second)
   }
 
-  /** Breaks if an event field, its roles included, is not written to Firestore as expected. */
+  /**
+   * Breaks if a field of the event is not written to Firestore in its stored form: the members as
+   * uids, the dates as ISO text, the location as a map, the tasks as ids, the join code or the
+   * roles as names.
+   */
   @Test
   fun toFirestoreData_serializesEventFields() {
     val data = invokeToFirestoreData(event)
@@ -379,7 +383,10 @@ class EventRepositoryFirebaseTest {
     }
   }
 
-  /** Breaks if legacy chat fields do not fall back to the document ID. */
+  /**
+   * Breaks if an event stored without chatIds does not take its legacy chatId as its chat or,
+   * without that either, its document id.
+   */
   @Test
   fun getEvent_fallsBackToLegacyChatIdThenDocumentId() = runBlocking {
     writeEventDocument()
@@ -426,8 +433,9 @@ class EventRepositoryFirebaseTest {
   }
 
   /**
-   * Breaks if an event saved before roles were stored can no longer be read. TEMPORARY, like
-   * repairRoles in EventRepositoryFirebase: delete it with it.
+   * Breaks if an event saved before roles were stored, with a null or no roles field, does not give
+   * OWNER to its owner and the default role to the other members. TEMPORARY, like repairRoles in
+   * EventRepositoryFirebase: delete it with it.
    */
   @Test
   fun getEvent_withoutRoles_givesOwnerToTheOwnerAndTheDefaultRoleToTheOthers() = runBlocking {
@@ -442,9 +450,10 @@ class EventRepositoryFirebaseTest {
   }
 
   /**
-   * Breaks if roles out of sync with the members, as an older version of the app writes them, make
-   * the event unreadable. TEMPORARY, like repairRoles in EventRepositoryFirebase: delete them
-   * together.
+   * Breaks if roles out of sync with the members, as an older version of the app writes them, are
+   * read as stored: the owner must get OWNER back, a user who left loses their role and another
+   * OWNER drops to the default role. TEMPORARY, like repairRoles in EventRepositoryFirebase: delete
+   * them together.
    */
   @Test
   fun getEvent_repairsRolesOutOfSyncWithTheMembers() = runBlocking {

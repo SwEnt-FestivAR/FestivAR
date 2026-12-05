@@ -170,7 +170,10 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.END_DATE_ERROR).assertIsDisplayed()
   }
 
-  /** Breaks if leaving the dates picker without saving changes the days. */
+  /**
+   * Breaks if leaving the dates picker by its back arrow sets a start date or leaves the picker
+   * open.
+   */
   @Test
   fun cancellingDatePickerKeepsTheDateUnchanged() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -334,7 +337,10 @@ class CreateEventScreenTest {
 
   private val activityResultRegistry = TestActivityResultRegistry()
 
-  /** Breaks if selecting an image via the photo picker contract fails to trigger image update. */
+  /**
+   * Breaks if a chosen image is not kept in the state, or the screen shows no delete image button
+   * for it.
+   */
   @Test
   fun photoPickerContractUpdatesImageWhenUriIsDispatched() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -358,8 +364,8 @@ class CreateEventScreenTest {
   }
 
   /**
-   * Breaks if clicking the delete image button when an image is present does not display the delete
-   * confirmation dialog and handle confirmation correctly.
+   * Breaks if the delete image button of a form with an image does not open the confirmation,
+   * dismissing it removes the image, or confirming it keeps the image.
    */
   @Test
   fun deleteImageButtonOpensConfirmationDialogAndConfirmsDeletion() {
@@ -536,7 +542,10 @@ class CreateEventScreenTest {
     verify(exactly = 1) { onCreated() }
   }
 
-  /** Breaks if image picker remains enabled while saving. */
+  /**
+   * Breaks if the image picker is disabled before saving, or stays enabled while the event is
+   * saved.
+   */
   @Test
   fun savingDisablesImagePickerAndImageViewer() {
     val startDate = LocalDate.now()

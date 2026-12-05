@@ -845,7 +845,7 @@ class CreateTaskViewModelTest {
     assertEquals(1, savedTasks().size)
   }
 
-  /** Breaks if the range setter bypasses the created guard. */
+  /** Breaks if the range can still change once the task is created. */
   @Test
   fun updateRange_afterTheTaskIsCreated_isIgnored() {
     viewModel.updateTitle("Run power to stage")

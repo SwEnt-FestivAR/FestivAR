@@ -165,7 +165,10 @@ class EventTest {
     assertEquals(listOf(task("t1"), task("t2")), event.tasks)
   }
 
-  /** Breaks if Event no longer gives a default chatIds list or does not retain explicit chatIds. */
+  /**
+   * Breaks if an event without chatIds does not get its eventId as its one chat, or explicit
+   * chatIds, an empty list included, are not kept.
+   */
   @Test
   fun init_setsChatIdsFromEventIdUnlessExplicit() {
     assertEquals(listOf("e1"), event().chatIds)
@@ -193,7 +196,10 @@ class EventTest {
     assertInvalid("A chatId is duplicated.") { event(chatIds = listOf("chat-1", "chat-1")) }
   }
 
-  /** Breaks if chat IDs cannot be added or removed without validation and immutability. */
+  /**
+   * Breaks if addChatId or removeChatId does not add or remove the chat, changes the original, or
+   * accepts a blank, duplicated or unknown chatId.
+   */
   @Test
   fun chatIdsCanBeAddedAndRemoved() {
     val event = event(chatIds = listOf("chat-1"))
@@ -781,7 +787,7 @@ class EventTest {
     assertInvalid(notMemberMessage) { event.transferOwnership(outsider.uid, bob.uid) }
   }
 
-  /** Breaks if the Event data model does not correctly store or preserve the image URL. */
+  /** Breaks if an event does not keep the image URL it is given. */
   @Test
   fun event_storesAndPreservesImageUrl() {
     val event = event().copy(imageUrl = "https://example.com/festival.jpg")

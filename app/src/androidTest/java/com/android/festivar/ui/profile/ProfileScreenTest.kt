@@ -377,8 +377,8 @@ class ProfileScreenTest {
   }
 
   /**
-   * Breaks if upgrading the account with Google shows an upgrade error message despite Google
-   * sign-in succeeding.
+   * Breaks if the Google upgrade button does not sign in with the credential it gets, or shows the
+   * upgrade error after a successful sign-in.
    */
   @Test
   fun googleUpgradeButtonRequestsCredentialAndUpgradesAccount() {
@@ -408,10 +408,7 @@ class ProfileScreenTest {
         .assertDoesNotExist()
   }
 
-  /**
-   * Breaks if upgrading with Google catches a CredentialManager exception and does not show an
-   * error snackbar.
-   */
+  /** Breaks if a failure to get the Google credential does not show the upgrade error. */
   @Test
   fun googleUpgradeButtonFailureShowsErrorSnackbar() {
     val credentialManager = mockk<CredentialManager>()
@@ -431,10 +428,7 @@ class ProfileScreenTest {
     composeTestRule.onNodeWithText(string(R.string.profile_anon_upgrade_failed)).assertIsDisplayed()
   }
 
-  /**
-   * Breaks if upgrading with Google catches a CancellationException instead of rethrowing it,
-   * showing an error message when cancelled.
-   */
+  /** Breaks if a Google sign-in cancelled by the user shows the upgrade error. */
   @Test
   fun googleUpgradeButtonCancellationDoesNotShowErrorSnackbar() {
     val credentialManager = mockk<CredentialManager>()

@@ -262,7 +262,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Open")
   }
 
-  /** Breaks if a closed event still shows the Open chip. */
+  /** Breaks if a closed event does not show the Closed chip. */
   @Test
   fun statusChipShowsClosedForClosedEvent() {
     setContent(eventSameMonth.copy(closed = true))

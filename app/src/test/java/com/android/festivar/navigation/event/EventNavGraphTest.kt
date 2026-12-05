@@ -55,10 +55,10 @@ class EventNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
-   * Breaks if the AR route and `AppScreens.ar` no longer agree on the event or on the title, for
-   * instance a title argument named otherwise in the route, or a title that does not come back as
-   * it was typed: the AR view would open without the name of its event. It also breaks if the back
-   * arrow of the AR destination does not return to the event.
+   * Breaks if the AR route and `AppScreens.ar` no longer agree on the event or on the title (a
+   * title argument named otherwise in the route, or a title that does not come back as it was
+   * typed), so the AR view opens without the name of its event, or if the back arrow of the AR
+   * destination does not return to the event details.
    */
   @Test
   fun arRoute_receivesTheEventAndItsDecodedTitleAndBackReturnsToDetails() {
@@ -373,7 +373,10 @@ class EventNavGraphTest {
     )
   }
 
-  /** Breaks if opening the chat route fails to display the chat screen or pop back stack. */
+  /**
+   * Breaks if the chat route does not show the chat screen, or its back button does not return to
+   * the events overview.
+   */
   @Test
   fun chatRoute_opensChatScreenAndBackPopsStack() {
     val uid = "user-1"

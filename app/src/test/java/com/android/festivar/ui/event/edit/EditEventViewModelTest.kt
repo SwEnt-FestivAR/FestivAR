@@ -761,7 +761,7 @@ class EditEventViewModelTest {
     assertNull(state.savedEventId)
   }
 
-  /** Breaks if fetchEvent with a blank eventId does not handle error correctly. */
+  /** Breaks if fetching a blank event id does not show the fetch error, or keeps loading. */
   @Test
   fun fetchEventBlankIdSetsError() = runTest {
     viewModel.fetchEvent("")
@@ -842,7 +842,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.title, viewModel.uiState.value.name)
   }
 
-  /** Breaks if save failure verification timeout does not handle save failure correctly. */
+  /** Breaks if a failed save whose read-back times out does not show the save error. */
   @Test
   fun saveFailureVerificationTimeoutShowsError() = runTest {
     val repository =
@@ -872,7 +872,7 @@ class EditEventViewModelTest {
     assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
   }
 
-  /** Breaks if save failure verification cancellation is not handled correctly. */
+  /** Breaks if a cancellation of the read-back after a failed save leaves the form saving. */
   @Test
   fun saveFailureVerificationCancellationRethrown() = runTest {
     val repository =
@@ -896,7 +896,7 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
-  /** Breaks if save cancellation during verification resets saving state and is rethrown. */
+  /** Breaks if a cancelled save leaves the form saving. */
   @Test
   fun saveCancellationDuringVerificationRethrows() = runTest {
     val repository =
@@ -916,7 +916,10 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
-  /** Breaks if save failure verification exception does not result in save failed error state. */
+  /**
+   * Breaks if a failed save, whose check of the stored event fails too, is not shown as the save
+   * error.
+   */
   @Test
   fun saveFailureVerificationExceptionShowsError() = runTest {
     var callCount = 0
@@ -942,7 +945,10 @@ class EditEventViewModelTest {
     assertEquals(R.string.edit_event_error_save_failed, viewModel.uiState.value.errorMsg)
   }
 
-  /** Breaks if verification rejects an event whose saved form values match the submitted draft. */
+  /**
+   * Breaks if a save that reports a failure, but whose changes are found in the stored event, is
+   * not reported as saved.
+   */
   @Test
   fun saveFailureVerificationRecognizesMatchingStoredEvent() = runTest {
     var getCount = 0
@@ -969,7 +975,10 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.eventId, viewModel.uiState.value.savedEventId)
   }
 
-  /** Breaks if edit-image state changes do not update draft changes or confirmation dialog. */
+  /**
+   * Breaks if setting or removing the image does not change hasImage, setting it does not count as
+   * a change, or asking then cancelling the deletion does not show then hide its dialog.
+   */
   @Test
   fun editImageStateAndConfirmationHelpersWork() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -989,7 +998,8 @@ class EditEventViewModelTest {
   }
 
   /**
-   * Breaks if edit image URL loading and event conversion lose image or leave stale image state.
+   * Breaks if the image URL of the event is lost when the form is loaded or turned back into an
+   * event, or an empty URL is loaded as an image.
    */
   @Test
   fun editImageLoadAndConversionPreserveImageUrl() {

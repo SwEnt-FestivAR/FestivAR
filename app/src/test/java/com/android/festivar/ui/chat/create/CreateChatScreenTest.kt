@@ -64,7 +64,10 @@ class CreateChatScreenTest {
     composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).assertIsNotEnabled()
   }
 
-  /** Breaks if selecting event members fails to enable and submit a valid new chat. */
+  /**
+   * Breaks if the creator can be unselected, or a name and a chosen member do not create the chat
+   * and call onCreated.
+   */
   @Test
   fun selectingMemberAndNameCreatesChat() {
     val vm = viewModel()
@@ -89,7 +92,10 @@ class CreateChatScreenTest {
     assertTrue(created)
   }
 
-  /** Breaks if the preview of the create chat screen fails to render or show its contents. */
+  /**
+   * Breaks if the create chat preview no longer shows its event, its name field and an enabled
+   * submit button.
+   */
   @Test
   fun createChatScreenPreview_rendersWithoutCrashingAndShowsContent() {
     composeTestRule.setContent { CreateChatScreenPreview() }

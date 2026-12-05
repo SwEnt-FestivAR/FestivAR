@@ -70,8 +70,8 @@ class EventImageHandlerTest {
   }
 
   /**
-   * Breaks if confirmDeleteImage does not clear image URL without deleting from storage immediately
-   * for edit state.
+   * Breaks if confirming the deletion on the edit form does not clear the image and close the
+   * dialog, or deletes the image from the storage before the event is saved.
    */
   @Test
   fun confirmDeleteImageClearsUrlWithoutImmediateStorageDeletion() = runTest {
@@ -88,7 +88,10 @@ class EventImageHandlerTest {
     coVerify(exactly = 0) { imageStorage.delete(any()) }
   }
 
-  /** Breaks if confirmDeleteImage deletes image from storage immediately for create state. */
+  /**
+   * Breaks if confirming the deletion on the create form does not clear the image, close the dialog
+   * and delete the image from the storage.
+   */
   @Test
   fun confirmDeleteImageDeletesFromStorageForCreateState() = runTest {
     var state =
@@ -114,7 +117,7 @@ class EventImageHandlerTest {
     assertFalse(tempFile.exists())
   }
 
-  /** Breaks if updateImage ignores an already saving state or accepts a non-image state. */
+  /** Breaks if a new image is read while the form is already saving. */
   @Test
   fun updateImageIgnoresSavingState() = runTest {
     val uri = mockk<Uri>()
@@ -135,7 +138,10 @@ class EventImageHandlerTest {
     verify(exactly = 0) { resolver.openInputStream(any()) }
   }
 
-  /** Breaks if updateImage uploads a selected image but fails to update CreateEvent state. */
+  /**
+   * Breaks if an uploaded image is not set on the create form, or the form stays saving or shows an
+   * error.
+   */
   @Test
   fun updateImageUploadsAndUpdatesCreateState() = runTest {
     val cacheDir = File(requireNotNull(System.getProperty("java.io.tmpdir")))
@@ -162,7 +168,10 @@ class EventImageHandlerTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if updateImage reports read failure instead of reverting CreateEvent saving state. */
+  /**
+   * Breaks if an image that cannot be read leaves the form saving, or does not show the given
+   * error.
+   */
   @Test
   fun updateImageReportsReadFailure() = runTest {
     val uri = mockk<Uri>()
@@ -191,7 +200,10 @@ class EventImageHandlerTest {
     assertEquals(1, state.errorMsg)
   }
 
-  /** Breaks if updateImage replaces an edit image or clears edit state on upload failure. */
+  /**
+   * Breaks if an uploaded image is not set on the edit form, or a failed upload sets an image,
+   * leaves the form saving or shows no error.
+   */
   @Test
   fun updateImageUpdatesEditStateAndHandlesUploadFailure() = runTest {
     val uri = mockk<Uri>()
@@ -269,7 +281,10 @@ class EventImageHandlerTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if setImageUrl does not update image URL for different state types or default. */
+  /**
+   * Breaks if setImageUrl does not set the URL on a create or edit form, or changes a state of
+   * another type.
+   */
   @Test
   fun setImageUrlUpdatesStateCorrectly() {
     val createState = CreateEventUIState()
@@ -284,7 +299,10 @@ class EventImageHandlerTest {
     assertEquals("SomeOtherState", imageHandler.setImageUrl(unknownState, "url3"))
   }
 
-  /** Breaks if edit-image confirmation helpers fail for EditEvent state. */
+  /**
+   * Breaks if the deletion dialog of the edit form does not open, close on cancel, or clear the
+   * image on confirm.
+   */
   @Test
   fun editImageConfirmationHelpersUpdateState() = runTest {
     var state = EditEventUIState(imageUrl = "https://example.com/edit.png")
@@ -300,7 +318,7 @@ class EventImageHandlerTest {
     assertFalse(state.showDeleteImageConfirmation)
   }
 
-  /** Breaks if image operations do not safely no-op for unsupported UI state types. */
+  /** Breaks if an image action on a state that is not an event form changes it or crashes. */
   @Test
   fun unsupportedStateTypesUseSafeDefaults() = runTest {
     val uri = mockk<Uri>()
@@ -335,7 +353,10 @@ class EventImageHandlerTest {
     assertEquals("unknown", unknownState)
   }
 
-  /** Breaks if updateImage does not reject an unreadable selected stream. */
+  /**
+   * Breaks if an image whose stream cannot be opened leaves the form saving, or does not show the
+   * given error.
+   */
   @Test
   fun updateImageRejectsMissingInputStream() = runTest {
     val uri = mockk<Uri>()

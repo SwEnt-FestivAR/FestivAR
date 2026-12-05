@@ -857,7 +857,10 @@ class TaskDetailsViewModelTest {
     assertTrue(state.copy(permissions = TaskDetailsPermissions(takePermission = true)).canTake)
   }
 
-  /** Breaks if a user can mark their task done although their role does not allow it. */
+  /**
+   * Breaks if a user can mark their task done without the mark done permission, or cannot give it
+   * back.
+   */
   @Test
   fun ownTask_cannotBeMarkedDoneWithoutTheMarkDonePermission() {
     val state =

@@ -728,8 +728,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if hasImage, toEvent, or setImageUrlForTesting do not accurately reflect image URL
-   * state.
+   * Breaks if hasImage is true without an image URL or false with one, toEvent drops the image URL,
+   * or setImageUrlForTesting does not set it in the state.
    */
   @Test
   fun uiStateAndViewModelImageHelpersWork() {
@@ -749,7 +749,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if deleteTemporaryImage fails to handle non-existent, deletable, or undeletable files.
+   * Breaks if deleting a temporary image crashes on a missing or undeletable file, or does not
+   * delete an existing one.
    */
   @Test
   fun deleteTemporaryImageHandlesFileStatus() {
@@ -771,8 +772,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if an uploaded image is not treated as draft modification or deleted on confirmed
-   * discard.
+   * Breaks if an uploaded image does not make leaving ask to discard, is not deleted once the
+   * discard is confirmed, or a failed delete stops the discard.
    */
   @Test
   fun uploadedImageRequiresDiscardConfirmationAndDeletesOnConfirm() {
@@ -818,7 +819,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if confirmDiscard attempts image deletion when URL is null/blank or event is created.
+   * Breaks if confirming the discard tries to delete an image when there is none, its URL is blank,
+   * or the event was already created with it.
    */
   @Test
   fun confirmDiscardNoOpsImageDeletionWhenNotNeeded() {
@@ -856,8 +858,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if ViewModel clearance fails to delete uploaded images for uncreated events or crash on
-   * delete error.
+   * Breaks if clearing the ViewModel of an event never created does not delete its uploaded image,
+   * or crashes when that delete fails.
    */
   @Test
   fun onClearedDeletesUploadedImageForUncreatedEvent() {
@@ -900,7 +902,10 @@ class CreateEventViewModelTest {
     }
   }
 
-  /** Breaks if onCleared attempts image deletion when URL is null/blank or event is created. */
+  /**
+   * Breaks if clearing the ViewModel tries to delete an image when there is none, its URL is blank,
+   * or the event was created with it.
+   */
   @Test
   fun onClearedNoOpsImageDeletionWhenNotNeeded() {
     runBlocking {
@@ -938,8 +943,9 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if image deletion dialog, storage removal, or exception handling during delete image
-   * fails.
+   * Breaks if asking to delete the image does not show the dialog, cancelling does not hide it, or
+   * confirming does not remove the image from the form and the storage, even when the storage
+   * delete fails.
    */
   @Test
   fun deleteImageDialogAndConfirmationFlow() {
@@ -992,8 +998,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if requesting or confirming image deletion without an image triggers dialog or storage
-   * delete.
+   * Breaks if asking or confirming the deletion of a missing or blank image shows the dialog or
+   * deletes from the storage.
    */
   @Test
   fun deleteImageNoOpsWhenImageMissing() {
@@ -1026,8 +1032,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if updating image fails to enforce file size limits or default to jpg extension when
-   * mime type is null.
+   * Breaks if an image over 10 MB is accepted without the too large error, or an image without mime
+   * type is not stored as a jpg.
    */
   @Test
   fun updateImageFileValidationAndExtensionFallback() {
@@ -1075,8 +1081,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if updating image when a previous image exists fails to delete old image or skips
-   * deletion when URLs match.
+   * Breaks if a new image does not delete the one it replaces, or deletes it although the new
+   * upload has the same URL.
    */
   @Test
   fun updateImageHandlesImageReplacement() {
@@ -1147,8 +1153,7 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if read or upload exceptions during updateImage fail to report save error or clean up
-   * uploaded image.
+   * Breaks if an image that cannot be read, or cannot be uploaded, does not show the save error.
    */
   @Test
   fun updateImageHandlesReadAndUploadExceptions() {
@@ -1193,8 +1198,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if old image deletion failure or post-upload state update failure fails to log error and
-   * clean up image.
+   * Breaks if a failed delete of the replaced image, or a failure once the new image is uploaded,
+   * does not show the save error, or leaves the new upload in the storage.
    */
   @Test
   fun updateImageHandlesPostUploadErrors() {
@@ -1309,8 +1314,8 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if CancellationException during image read, upload, or old image deletion is swallowed
-   * as save error.
+   * Breaks if a cancellation while reading or uploading the image, or deleting the old one, is
+   * shown as a save error.
    */
   @Test
   fun updateImagePropagatesCancellationExceptions() {
@@ -1371,7 +1376,9 @@ class CreateEventViewModelTest {
     }
   }
 
-  /** Breaks if concurrent image updates are permitted while saving. */
+  /**
+   * Breaks if choosing a second image while the first one uploads replaces the URL of the first.
+   */
   @Test
   fun updateImageRejectsConcurrentUpdatesWhenSaving() {
     runBlocking {

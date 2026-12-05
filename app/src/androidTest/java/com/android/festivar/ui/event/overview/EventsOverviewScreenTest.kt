@@ -674,7 +674,7 @@ class EventsOverviewScreenTest {
     assertEquals(1, adds)
   }
 
-  /** Breaks if an event with an image URL fails to display in the event overview screen. */
+  /** Breaks if an event that has an image URL is not listed on the overview with its title. */
   @Test
   fun eventItem_displaysImageWhenImageUrlIsPresent() {
     val eventWithImage =

@@ -146,7 +146,7 @@ class EditEventScreenTest {
 
   /**
    * Breaks if the edit screen hides the errors of a blank name, an end not after the start or a
-   * failed save, or keeps Save enabled with them.
+   * failed save, keeps Save enabled with them, or shows no spinner while saving.
    */
   @Test
   fun invalidAndSavingFormsShowErrorsAndDisableSave() {

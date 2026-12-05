@@ -529,7 +529,10 @@ class AnnouncementFeedViewModelTest {
     assertFalse(viewModel.uiState.value.permissions.canSeeAnnouncements)
   }
 
-  /** Breaks if a cancelled fetch ending first sets its stale permissions, e.g. sending back. */
+  /**
+   * Breaks if an older fetch that ends after it was cancelled sets its stale permissions, which
+   * would send a member out of the feed.
+   */
   @Test
   fun aCancelledFetchDoesNotChangeThePermissions() = runTest {
     val repository = GatedEventsRepository(ignoresCancellation = true)

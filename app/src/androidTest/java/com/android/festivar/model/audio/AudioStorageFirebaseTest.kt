@@ -263,7 +263,10 @@ class AudioStorageFirebaseTest {
     assertEquals(StorageException.ERROR_NOT_AUTHORIZED, exception.errorCode)
   }
 
-  /** Breaks if the Storage rules stop letting the task owner upload and delete the voice note. */
+  /**
+   * Breaks if the task owner cannot upload and delete the voice note, the file is still there after
+   * the delete, or deleting it a second time throws.
+   */
   @Test
   fun uploadAndDelete_succeedsAgainstStorageEmulator() = runBlocking {
     val taskId = createOwnedTask()

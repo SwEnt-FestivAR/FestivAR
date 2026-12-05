@@ -894,7 +894,7 @@ class EditTaskViewModelTest {
     }
   }
 
-  /** Breaks if the guard lets the range change before load or after save. */
+  /** Breaks if the range can change before the task is loaded or once it is saved. */
   @Test
   fun updateRangeDoesNothingBeforeLoadOrAfterSave() {
     viewModel.updateRange(DateTimeRange(startDate = day))

@@ -775,7 +775,10 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  /** Breaks if the app's default voice-note services are not wired into task details. */
+  /**
+   * Breaks if the app does not give the task details its default voice-note services, so the owner
+   * of the task gets no record button.
+   */
   @Test
   fun taskDetailsRouteWithDefaultServicesShowsRecordButton() {
     seedTask(ownerId = testUserId)

@@ -45,10 +45,10 @@ class MainActivityManifestTest {
   }
 
   /**
-   * Breaks if the Maps API key meta-data leaves the manifest or is left empty: the Maps SDK reads
-   * its key there, and a map crashes at start without it. The value is the key of local.properties
-   * when there is one and the placeholder DEFAULT_API_KEY otherwise, so this cannot tell whether
-   * the secrets plugin works; the APK workflow checks that.
+   * Breaks if the Maps API key meta-data, which the Maps SDK needs or a map crashes at start,
+   * leaves the manifest or is empty; as the value is the placeholder DEFAULT_API_KEY without
+   * local.properties, this cannot tell whether the secrets plugin works, which the APK workflow
+   * checks.
    */
   @Test
   fun theMapsApiKeyIsDeclaredInTheManifest() {
@@ -62,8 +62,8 @@ class MainActivityManifestTest {
 
   /**
    * Breaks if the app's own manifest stops declaring ARCore optional, or the merged manifest says
-   * anything else: with "required" the Play Store hides the app from every phone without AR. The
-   * SceneView manifest says "optional" today, so only the source check sees our entry go.
+   * anything else, which would make the Play Store hide the app from every phone without AR (the
+   * SceneView manifest also says "optional" today, so only the source check sees our entry go).
    */
   @Test
   fun arCoreIsDeclaredOptional() {

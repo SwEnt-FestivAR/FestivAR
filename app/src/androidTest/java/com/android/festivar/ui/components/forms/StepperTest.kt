@@ -97,7 +97,10 @@ class StepperTest {
     checkValueIs(1)
   }
 
-  /** Breaks if minus is enabled or works at the minimum, or plus is disabled there. */
+  /**
+   * Breaks if minus is enabled at the minimum or a tap on it changes the value, or plus is disabled
+   * there.
+   */
   @Test
   fun minusIsDisabledAtTheMinimumAndDoesNothing() {
     setStepper(start = 1)

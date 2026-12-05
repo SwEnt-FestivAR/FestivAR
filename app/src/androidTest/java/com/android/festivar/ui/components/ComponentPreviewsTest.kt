@@ -106,8 +106,8 @@ class ComponentPreviewsTest {
 
   /**
    * Breaks if the suggestions preview does not render the credit under each of its two lists of
-   * places, and both messages. The messages are checked to exist, not to be displayed: the four
-   * menus are taller than a small screen, as on the emulator of the CI.
+   * places and both messages, which are checked to exist rather than to be displayed as the four
+   * menus are taller than the small screen of the CI emulator.
    */
   @Test
   fun locationSuggestionsPreview_showsTheResultsAndBothMessages() {

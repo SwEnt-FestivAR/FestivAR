@@ -446,7 +446,10 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
-  /** Breaks if a member whose role may not pin or edit is shown either button by the screen. */
+  /**
+   * Breaks if the screen shows a visitor the pin or the edit button, or sends them back from the
+   * announcement.
+   */
   @Test
   fun visitorSeesTheAnnouncementWithoutThePinButton() {
     var backCount = 0
@@ -468,7 +471,8 @@ class AnnouncementDetailsScreenTest {
   }
 
   /**
-   * Breaks if the screen does not show the edit button to a role that may edit the announcement.
+   * Breaks if the screen does not show the owner the edit button, or tapping it does not call
+   * onEdit.
    */
   @Test
   fun ownerSeesTheEditButtonThatCallsOnEdit() {

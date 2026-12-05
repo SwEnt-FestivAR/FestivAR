@@ -9,7 +9,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RecordingStageTest {
-  /** Breaks if pending exposes a stage that is not waiting or sending. */
+  /**
+   * Breaks if a waiting or sending recording is not pending with its duration, or another stage is
+   * pending.
+   */
   @Test
   fun pending_returnsWaitingAndSendingRecordings_onlyForHeldStages() {
     val duration = Duration.ofSeconds(7)

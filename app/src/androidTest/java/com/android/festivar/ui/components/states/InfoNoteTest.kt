@@ -28,7 +28,10 @@ class InfoNoteTest {
     composeTestRule.onNodeWithText("Microphone is off.").assertIsDisplayed()
   }
 
-  /** Breaks if the note does not show its action with the message, or the action does not work. */
+  /**
+   * Breaks if the note does not show its action with the message, or a tap on the action does not
+   * call its callback.
+   */
   @Test
   fun showsItsActionUnderTheMessage() {
     composeTestRule.setContent {
