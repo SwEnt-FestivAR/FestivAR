@@ -32,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.announcementPriorityLabelRes
 import com.android.festivar.ui.announcement.announcementPriorityPillStyle
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
@@ -77,7 +77,6 @@ object AnnouncementDetailsScreenTestTags {
   const val PIN_BUTTON = "announcementDetailsPinButton"
   const val LOADING = "announcementDetailsLoading"
   const val ERROR = "announcementDetailsError"
-  const val RETRY = "announcementDetailsRetry"
 
   fun link(url: String) = "announcementDetailsLink:$url"
 }
@@ -214,18 +213,19 @@ fun AnnouncementDetailsContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       state.errorMsg?.let { error ->
-        Text(
-            text = stringResource(error),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.ERROR),
-        )
-        if (state.announcement == null) {
-          TextButton(
-              onClick = onRetry,
-              modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.RETRY),
-          ) {
-            Text(stringResource(R.string.announcement_details_retry))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+              text = stringResource(error),
+              color = MaterialTheme.colorScheme.error,
+              style = MaterialTheme.typography.bodyMedium,
+              modifier = Modifier.weight(1f).testTag(AnnouncementDetailsScreenTestTags.ERROR),
+          )
+          if (state.announcement == null) {
+            RetryButton(onClick = onRetry, compact = true)
           }
         }
       }

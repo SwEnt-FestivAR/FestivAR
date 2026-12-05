@@ -8,11 +8,13 @@ package com.android.festivar.ui.task.details
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,6 +54,7 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.PillStyle
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
@@ -451,7 +454,10 @@ private fun Actions(
   }
 }
 
-/** The failure in the theme's error colour, with a retry when there is no task to show. */
+/**
+ * The failure in the theme's error colour. It offers the shared [RetryButton] when there is no task
+ * to show, and Dismiss otherwise.
+ */
 @Composable
 private fun ErrorLine(message: String, retry: Boolean, onRetry: () -> Unit, onDismiss: () -> Unit) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -461,15 +467,20 @@ private fun ErrorLine(message: String, retry: Boolean, onRetry: () -> Unit, onDi
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.weight(1f).testTag(TaskDetailsScreenTestTags.ERROR_MESSAGE),
     )
-    TextButton(
-        onClick = if (retry) onRetry else onDismiss,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
-        modifier = Modifier.testTag(TaskDetailsScreenTestTags.ERROR_ACTION),
-    ) {
-      Text(stringResource(if (retry) R.string.details_retry else R.string.details_dismiss))
+    if (retry) {
+      Spacer(modifier = Modifier.width(12.dp))
+      RetryButton(onClick = onRetry, compact = true)
+    } else {
+      TextButton(
+          onClick = onDismiss,
+          colors =
+              ButtonDefaults.textButtonColors(
+                  contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+              ),
+          modifier = Modifier.testTag(TaskDetailsScreenTestTags.ERROR_ACTION),
+      ) {
+        Text(stringResource(R.string.details_dismiss))
+      }
     }
   }
 }
