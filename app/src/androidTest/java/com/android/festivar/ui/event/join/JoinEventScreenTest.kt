@@ -106,6 +106,7 @@ class JoinEventScreenTest {
     }
   }
 
+  /** Breaks if typing in the code field does not send the text to the ViewModel. */
   @Test
   fun typingInTheCodeFieldSendsTheTextToTheViewModel() {
     var typed = ""
@@ -116,6 +117,10 @@ class JoinEventScreenTest {
     assertEquals("ab12", typed)
   }
 
+  /**
+   * Breaks if a found event does not show its card and name, or its Join button does not pass its
+   * id.
+   */
   @Test
   fun aFoundEventShowsItsNameAndItsJoinButtonPassesItsId() {
     val joins = mutableListOf<String>()
@@ -140,6 +145,10 @@ class JoinEventScreenTest {
           useUnmergedTree = true,
       )
 
+  /**
+   * Breaks if a member's card does not say they are already in, or its button reads Join instead of
+   * Open.
+   */
   @Test
   fun aMembersCardSaysTheyAreAlreadyInAndItsButtonOpensTheEventInsteadOfJoining() {
     val joins = mutableListOf<String>()
@@ -157,6 +166,7 @@ class JoinEventScreenTest {
     assertEquals(listOf("e1"), joins)
   }
 
+  /** Breaks if a stranger's card shows the member line or the Open label. */
   @Test
   fun aStrangersCardShowsNeitherTheMemberLineNorTheOpenLabel() {
     content(JoinEventUIState(code = "VIDY26", matches = listOf(found)))
@@ -168,6 +178,10 @@ class JoinEventScreenTest {
     buttonWithLabel("e1", string(R.string.join_event_join)).assertExists()
   }
 
+  /**
+   * Breaks if two events sharing a code do not both show with the several note, or the wrong one is
+   * joined.
+   */
   @Test
   fun twoEventsSharingACodeShowTwoCardsAndTheTappedOneIsJoined() {
     val joins = mutableListOf<String>()
@@ -187,6 +201,7 @@ class JoinEventScreenTest {
     assertEquals(listOf("e2"), joins)
   }
 
+  /** Breaks if an unknown code does not show not found, or shows a card or Join button. */
   @Test
   fun anUnknownCodeShowsNotFoundAndNoJoin() {
     content(JoinEventUIState(code = "ZZZZZZ", notFound = true))
@@ -198,6 +213,7 @@ class JoinEventScreenTest {
     composeTestRule.onAllNodes(hasTagPrefix(JoinEventScreenTestTags.join(""))).assertCountEquals(0)
   }
 
+  /** Breaks if Join can be tapped while a join is running. */
   @Test
   fun joinIsDisabledWhileTheJoinIsRunning() {
     content(JoinEventUIState(code = "VIDY26", matches = listOf(found), isJoining = true))
@@ -205,6 +221,7 @@ class JoinEventScreenTest {
     composeTestRule.onNodeWithTag(JoinEventScreenTestTags.join("e1")).assertIsNotEnabled()
   }
 
+  /** Breaks if the code can be typed while a join is running. */
   @Test
   fun theCodeFieldIsDisabledWhileTheJoinIsRunning() {
     content(JoinEventUIState(code = "VIDY26", matches = listOf(found), isJoining = true))
@@ -212,6 +229,7 @@ class JoinEventScreenTest {
     composeTestRule.onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT).assertIsNotEnabled()
   }
 
+  /** Breaks if the error message is not shown with the cards. */
   @Test
   fun anErrorMessageIsShownUnderTheCards() {
     content(
@@ -228,6 +246,7 @@ class JoinEventScreenTest {
         .assertTextEquals(string(R.string.join_event_join_failed))
   }
 
+  /** Breaks if the back button does not call onBack once. */
   @Test
   fun backCallsOnBack() {
     var backs = 0
@@ -238,6 +257,7 @@ class JoinEventScreenTest {
     assertEquals(1, backs)
   }
 
+  /** Breaks if an event with one member is written in the plural. */
   @Test
   fun oneMemberIsWrittenInTheSingular() {
     content(JoinEventUIState(code = "VIDY26", matches = listOf(found.copy(members = 1))))
@@ -254,6 +274,7 @@ class JoinEventScreenTest {
         )
   }
 
+  /** Breaks if an event with several members is written in the singular. */
   @Test
   fun severalMembersAreWrittenInThePlural() {
     content(JoinEventUIState(code = "VIDY26", matches = listOf(found.copy(members = 3))))
@@ -270,6 +291,7 @@ class JoinEventScreenTest {
         )
   }
 
+  /** Breaks if tapping a cell of the code does not focus the code field. */
   @Test
   fun tappingACellFocusesTheCodeField() {
     content(JoinEventUIState())
@@ -279,6 +301,7 @@ class JoinEventScreenTest {
     composeTestRule.onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT).assertIsFocused()
   }
 
+  /** Breaks if the code field does not get its focus back after a failed join. */
   @Test
   fun aFailedJoinGivesTheCodeFieldItsFocusBack() {
     var state by mutableStateOf(JoinEventUIState(code = "VIDY26", matches = listOf(found)))
@@ -292,6 +315,7 @@ class JoinEventScreenTest {
     composeTestRule.onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT).assertIsFocused()
   }
 
+  /** Breaks if the code field is not focused when the screen opens. */
   @Test
   fun theCodeFieldHasFocusWhenTheScreenOpens() {
     screen(mutableListOf())
@@ -299,6 +323,7 @@ class JoinEventScreenTest {
     composeTestRule.onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT).assertIsFocused()
   }
 
+  /** Breaks if joining with a valid code does not open the event. */
   @Test
   fun aValidCodeOpensTheEventOnceJoined() {
     val opened = mutableListOf<String>()
@@ -314,6 +339,7 @@ class JoinEventScreenTest {
     assertEquals(event.eventId, opened.first())
   }
 
+  /** Breaks if the joined event is opened more than once. */
   @Test
   fun theEventIsOpenedExactlyOnce() {
     val opened = mutableListOf<String>()
@@ -329,6 +355,7 @@ class JoinEventScreenTest {
     assertEquals(listOf(event.eventId), opened)
   }
 
+  /** Breaks if coming back to the screen opens the joined event again. */
   @Test
   fun leavingAndReenteringTheScreenDoesNotOpenTheEventAgain() {
     val opened = mutableListOf<String>()
@@ -352,6 +379,7 @@ class JoinEventScreenTest {
     assertEquals(listOf(event.eventId), opened)
   }
 
+  /** Breaks if a cell of the code is not a button named by its position. */
   @Test
   fun eachCodeCellIsAButtonNamedByItsPosition() {
     content(JoinEventUIState())
@@ -364,6 +392,7 @@ class JoinEventScreenTest {
     }
   }
 
+  /** Breaks if the code row or the hidden field lose their description for a screen reader. */
   @Test
   fun theCodeRowAndTheHiddenFieldAreDescribedForAScreenReader() {
     composeTestRule.setContent {

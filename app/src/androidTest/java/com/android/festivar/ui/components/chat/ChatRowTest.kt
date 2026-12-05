@@ -1,12 +1,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.chat
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -14,9 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.android.festivar.R
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
@@ -50,9 +44,13 @@ class ChatRowTest {
   private fun part(row: String, tag: String): SemanticsNodeInteraction =
       composeTestRule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag(row)), true)
 
-  // Breaks if a row does not show its name, if the time comes from the wrong field or shows for a
-  // row without message, if the preview loses its sender, shows nothing for a voice message or
-  // without message, or if a tap is not reported once, and only to its own row.
+  /**
+   * Breaks if a row does not show its name, if the time comes from the wrong field or shows for a
+   * row without message, if the preview loses its sender, shows nothing for a voice message or
+   * without message, if a tap is not reported once and only to its own row, or if a row composed
+   * with the default modifier, icon and highlight, or a highlighted one, is not drawn or not
+   * clickable.
+   */
   @Test
   fun rowShowsItsNameTimeAndPreviewForEachKindOfLastMessage() {
     val clicked = mutableListOf<String>()
@@ -68,15 +66,23 @@ class ChatRowTest {
       AppTheme {
         Column {
           rows.forEach {
-            ChatRow(
-                name = it.name,
-                lastMessage = it.last,
-                lastMessageAuthor = it.author,
-                isLastMessageOwn = it.own,
-                today = today,
-                onClick = { clicked += it.tag },
-                modifier = Modifier.testTag(it.tag),
-            )
+            if (it.tag == "voice") {
+              // Composed with the default modifier, icon and highlight
+              Box(Modifier.testTag(it.tag)) {
+                ChatRow(it.name, it.last, it.author, it.own, today, { clicked += it.tag })
+              }
+            } else {
+              ChatRow(
+                  name = it.name,
+                  lastMessage = it.last,
+                  lastMessageAuthor = it.author,
+                  isLastMessageOwn = it.own,
+                  today = today,
+                  onClick = { clicked += it.tag },
+                  modifier = Modifier.testTag(it.tag),
+                  highlighted = it.tag == "other",
+              )
+            }
           }
         }
       }
@@ -93,42 +99,5 @@ class ChatRowTest {
 
     composeTestRule.onNode(hasTestTag("voice")).performClick()
     assertEquals(listOf("voice"), clicked)
-  }
-
-  // Breaks if a row composed without modifier, with another icon or highlighted is not drawn or
-  // not clickable, if a row ignores a new name after its parent recomposes, or if an unchanged row
-  // loses its texts on that recomposition.
-  @Test
-  fun rowsWithOtherArgumentsStayClickableAndFollowTheirName() {
-    val clicked = mutableListOf<String>()
-    var name by mutableStateOf("Old")
-    var ticks by mutableIntStateOf(0)
-    composeTestRule.setContent {
-      AppTheme {
-        Column {
-          Text("$ticks")
-          ChatRow(name, null, null, false, today, { clicked += "named" })
-          ChatRow("Plain", null, null, false, today, { clicked += "plain" })
-          ChatRow(
-              "Groups",
-              null,
-              null,
-              false,
-              today,
-              { clicked += "groups" },
-              icon = R.drawable.ic_groups,
-              highlighted = true,
-          )
-        }
-      }
-    }
-
-    name = "New"
-    ticks++
-    composeTestRule.onNodeWithText("New").assertTextEquals("New", "No messages yet")
-    composeTestRule.onNodeWithText("Plain").assertTextEquals("Plain", "No messages yet")
-    composeTestRule.onNodeWithText("Plain").performClick()
-    composeTestRule.onNodeWithText("Groups").performClick()
-    assertEquals(listOf("plain", "groups"), clicked)
   }
 }

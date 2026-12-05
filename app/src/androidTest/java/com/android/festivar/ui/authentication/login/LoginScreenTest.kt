@@ -35,6 +35,10 @@ class LoginScreenTest {
 
   private val viewModel = LoginViewModel(DataRepositoryLocal(FakeAuthRepository()))
 
+  /**
+   * Breaks if the login screen loses its title, logo, texts, fields or sign-in buttons, or shows
+   * the password.
+   */
   @Test
   fun displaysLoginFieldsAndMasksPassword() {
     composeTestRule.setContent {
@@ -64,6 +68,7 @@ class LoginScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if typing does not reach the ViewModel, or a refused sign-in shows no error. */
   @Test
   fun textInputUpdatesViewModelAndRejectedSignInShowsError() {
     composeTestRule.setContent {
@@ -90,6 +95,7 @@ class LoginScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if the Done key on the password field does not try to sign in. */
   @Test
   fun passwordDoneImeActionSignsIn() {
     val loginViewModel = LoginViewModel(DataRepositoryLocal(FakeAuthRepository()))
@@ -111,6 +117,7 @@ class LoginScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if Create account is not a button or does not call onSignUpClick. */
   @Test
   fun createAccountFooterUsesButtonAndNavigatesOnClick() {
     var signUpClicked = false
@@ -131,6 +138,7 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { assertTrue(signUpClicked) }
   }
 
+  /** Breaks if Forgot password does not call onForgotPasswordClick. */
   @Test
   fun forgotPasswordButtonInvokesCallback() {
     var forgotPasswordClicked = false
@@ -148,6 +156,7 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { assertTrue(forgotPasswordClicked) }
   }
 
+  /** Breaks if the Google button can be tapped while another sign-in is running. */
   @Test
   fun googleSignInButtonIsDisabledWhileAnotherSignInIsLoading() {
     val authRepository = FakeAuthRepository(signInDeferred = CompletableDeferred())
@@ -171,6 +180,10 @@ class LoginScreenTest {
     )
   }
 
+  /**
+   * Breaks if cancelling the anonymous warning signs in, or continuing does not sign in and call
+   * onSignedIn.
+   */
   @Test
   fun anonymousSignInButtonSignsIn() {
     val user = mockk<FirebaseUser>()
@@ -205,8 +218,10 @@ class LoginScreenTest {
     }
   }
 
-  // An email or a generated password can be much longer than the 80 default: both fields take up
-  // to CREDENTIAL_MAX_LENGTH characters. Breaks if either keeps the default or loses its limit.
+  /**
+   * Breaks if the email or password field keeps the default limit of 80 or loses its limit of
+   * CREDENTIAL_MAX_LENGTH.
+   */
   @Test
   fun emailAndPasswordTakeUpToTheCredentialLimit() {
     composeTestRule.setContent { LoginScreen(viewModel = viewModel, onSignUpClick = {}) }

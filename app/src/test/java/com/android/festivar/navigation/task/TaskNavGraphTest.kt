@@ -332,8 +332,8 @@ class TaskNavGraphTest {
   }
 
   /**
-   * Breaks if the optional origin argument does not parse, so a task opened from My tasks has no
-   * destination.
+   * Breaks if the details route opened from My tasks does not show the task, or loses its MY_TASKS
+   * origin argument.
    */
   @Test
   fun taskDetailsRoute_fromMyTasks_opensTheDetailsAndKeepsTheOrigin() {
@@ -366,7 +366,10 @@ class TaskNavGraphTest {
     )
   }
 
-  /** Breaks if back from an unchanged edit form does not pop the edit route. */
+  /**
+   * Breaks if back from an unchanged edit form does not return to the previous screen, or saves the
+   * task.
+   */
   @Test
   fun editTaskRoute_back_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()

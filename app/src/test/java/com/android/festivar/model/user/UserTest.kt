@@ -13,6 +13,7 @@ class UserTest {
   private val blankEventIdMessage = "A joined event id cannot be empty."
   private val duplicateEventMessage = "A joined event is duplicated."
 
+  /** Breaks if a user with only a uid is refused or does not get the default values. */
   @Test
   fun init_succeeds_withOnlyRequiredFields() {
     val user = User("u1")
@@ -25,6 +26,7 @@ class UserTest {
     assertTrue(user.tasksAssigned.isEmpty())
   }
 
+  /** Breaks if a user with every field set is refused or loses a field. */
   @Test
   fun init_succeeds_withAllFields() {
     val user =
@@ -44,6 +46,7 @@ class UserTest {
     assertEquals(listOf("t1", "t2"), user.tasksAssigned)
   }
 
+  /** Breaks if two users with the same uid but other data are equal. */
   @Test
   fun usersWithTheSameUidButOtherDataAreNotEqual() {
     val sara =
@@ -64,6 +67,7 @@ class UserTest {
     assertNotEquals(sara, sara.copy(tasksAssigned = listOf("t2")))
   }
 
+  /** Breaks if a user with an empty or blank uid is accepted. */
   @Test
   fun init_fails_whenUidIsBlank() {
     for (blank in listOf("", " ", "\t", "\n")) {
@@ -71,16 +75,19 @@ class UserTest {
     }
   }
 
+  /** Breaks if a user with a blank joined event id is accepted. */
   @Test
   fun init_fails_whenJoinedEventIdIsBlank() {
     assertInvalid(blankEventIdMessage) { User("u1", joinedEvents = listOf("e1", " ")) }
   }
 
+  /** Breaks if a user with the same joined event twice is accepted. */
   @Test
   fun init_fails_whenJoinedEventIsDuplicated() {
     assertInvalid(duplicateEventMessage) { User("u1", joinedEvents = listOf("e1", "e1")) }
   }
 
+  /** Breaks if a user with a blank assigned task id is accepted. */
   @Test
   fun init_fails_whenAssignedTaskIdIsBlank() {
     assertInvalid("An assigned task id cannot be empty.") {
@@ -88,6 +95,7 @@ class UserTest {
     }
   }
 
+  /** Breaks if a user with the same assigned task twice is accepted. */
   @Test
   fun init_fails_whenAssignedTaskIsDuplicated() {
     assertInvalid("An assigned task is duplicated.") {
@@ -95,6 +103,7 @@ class UserTest {
     }
   }
 
+  /** Breaks if copy() can create a user that breaks one of the init rules. */
   @Test
   fun copy_fails_whenTheCopyBreaksARule() {
     val user = User("u1", joinedEvents = listOf("e1"))
@@ -108,6 +117,10 @@ class UserTest {
     }
   }
 
+  /**
+   * Breaks if addJoinedEvent does not add the event at the end, changes another field or the
+   * original.
+   */
   @Test
   fun addJoinedEvent_returnsCopyAndPreservesOtherFields() {
     val user = User("u1", name = "Sara", surname = "Keller", joinedEvents = listOf("e1"))
@@ -118,6 +131,7 @@ class UserTest {
     assertEquals(listOf("e1"), user.joinedEvents)
   }
 
+  /** Breaks if addJoinedEvent accepts an event the user already joined. */
   @Test
   fun addJoinedEvent_fails_whenEventIsAlreadyJoined() {
     val user = User("u1", joinedEvents = listOf("e1"))
@@ -125,6 +139,7 @@ class UserTest {
     assertInvalid("This event is already joined by the user.") { user.addJoinedEvent("e1") }
   }
 
+  /** Breaks if addJoinedEvent accepts a blank event id. */
   @Test
   fun addJoinedEvent_fails_whenEventIdIsBlank() {
     val user = User("u1")
@@ -132,6 +147,10 @@ class UserTest {
     assertInvalid(blankEventIdMessage) { user.addJoinedEvent(" ") }
   }
 
+  /**
+   * Breaks if addAssignedTask does not add the task at the end, changes another field or the
+   * original.
+   */
   @Test
   fun addAssignedTask_returnsCopyAndPreservesOtherFields() {
     val user =
@@ -149,6 +168,7 @@ class UserTest {
     assertEquals(listOf("t1"), user.tasksAssigned)
   }
 
+  /** Breaks if addAssignedTask accepts a task already assigned to the user. */
   @Test
   fun addAssignedTask_fails_whenTaskIsAlreadyAssigned() {
     val user = User("u1", tasksAssigned = listOf("t1"))
@@ -156,6 +176,7 @@ class UserTest {
     assertInvalid("This task is already assigned to the user.") { user.addAssignedTask("t1") }
   }
 
+  /** Breaks if addAssignedTask accepts a blank task id. */
   @Test
   fun addAssignedTask_fails_whenTaskIdIsBlank() {
     val user = User("u1")
@@ -163,6 +184,7 @@ class UserTest {
     assertInvalid("An assigned task id cannot be empty.") { user.addAssignedTask(" ") }
   }
 
+  /** Breaks if removeJoinedEvent removes another event, changes another field or the original. */
   @Test
   fun removeJoinedEvent_returnsCopyAndPreservesOtherFields() {
     val user = User("u1", name = "Sara", joinedEvents = listOf("e1", "e2"))
@@ -173,6 +195,7 @@ class UserTest {
     assertEquals(listOf("e1", "e2"), user.joinedEvents)
   }
 
+  /** Breaks if removeJoinedEvent accepts an event the user has not joined. */
   @Test
   fun removeJoinedEvent_fails_whenEventIsNotJoined() {
     val user = User("u1", joinedEvents = listOf("e1"))
@@ -180,6 +203,7 @@ class UserTest {
     assertInvalid("This event has not been joined by the user.") { user.removeJoinedEvent("e2") }
   }
 
+  /** Breaks if removeAssignedTask removes another task, changes another field or the original. */
   @Test
   fun removeAssignedTask_returnsCopyAndPreservesOtherFields() {
     val user = User("u1", tasksAssigned = listOf("t1", "t2"))
@@ -190,6 +214,7 @@ class UserTest {
     assertEquals(listOf("t1", "t2"), user.tasksAssigned)
   }
 
+  /** Breaks if removeAssignedTask accepts a task not assigned to the user. */
   @Test
   fun removeAssignedTask_fails_whenTaskIsNotAssigned() {
     val user = User("u1", tasksAssigned = listOf("t1"))

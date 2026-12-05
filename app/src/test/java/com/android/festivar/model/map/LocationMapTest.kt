@@ -62,7 +62,10 @@ class LocationMapTest {
     assertRefused("The longitude must be a number.", stored)
   }
 
-  /** Breaks if a document saved before the field existed, or with a null field, stops loading. */
+  /**
+   * Breaks if a null stored location, as in a document saved before the field existed, is not read
+   * as no location.
+   */
   @Test
   fun fromStoredOrNull_givesNoLocationWhenAbsent() {
     assertNull(Location.fromStoredOrNull(null))

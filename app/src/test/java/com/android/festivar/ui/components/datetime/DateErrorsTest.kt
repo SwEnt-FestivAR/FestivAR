@@ -24,7 +24,7 @@ class DateErrorsTest {
     assertNull(endDateError(DateTimeRange(endDate = LocalDate.now().plusDays(1))))
   }
 
-  /** Breaks if a valid end date/time range incorrectly reports an error. */
+  /** Breaks if a range that ends the day after it starts, both with times, reports an error. */
   @Test
   fun endDateError_validRangeWithDatesAndTimes_returnsNoError() {
     val startDate = LocalDate.now()
@@ -88,7 +88,7 @@ class DateErrorsTest {
     assertEquals(FieldError.END_BEFORE_START, endDateError(range))
   }
 
-  /** Breaks if a valid date-only range incorrectly reports an error. */
+  /** Breaks if a one-day range with its dates but no times reports an error. */
   @Test
   fun endDateError_validRangeWithDatesOnly_returnsNoError() {
     val date = LocalDate.now().plusDays(1)

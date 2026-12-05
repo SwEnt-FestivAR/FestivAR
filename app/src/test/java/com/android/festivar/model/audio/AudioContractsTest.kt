@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class AudioContractsTest {
 
+  /** Breaks if an Audio with a zero or negative duration is accepted instead of refused. */
   @Test
   fun audio_init_nonPositiveDuration_throwsIllegalArgumentException() {
     val tempFile = File.createTempFile("test", ".m4a")
@@ -26,6 +27,7 @@ class AudioContractsTest {
     tempFile.delete()
   }
 
+  /** Breaks if VoiceRecorderException loses its message or its cause. */
   @Test
   fun voiceRecorderException_createsCorrectly() {
     val cause = RuntimeException("Cause")
@@ -37,6 +39,7 @@ class AudioContractsTest {
     assertEquals("Error message", exceptionNoCause.message)
   }
 
+  /** Breaks if RecorderState.Recording no longer keeps the elapsed time it was given. */
   @Test
   fun recorderState_subtypesWork() {
     val idle = RecorderState.Idle
@@ -47,6 +50,7 @@ class AudioContractsTest {
     assertNotNull(recording.hashCode())
   }
 
+  /** Breaks if a PlayerState subtype no longer keeps the audio URL it was given. */
   @Test
   fun playerState_subtypesWork() {
     val idle = PlayerState.Idle

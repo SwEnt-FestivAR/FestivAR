@@ -34,11 +34,13 @@ class LoginViewModelTest {
   private val authRepository = mockk<AuthRepository>()
   private val viewModel = LoginViewModel(DataRepositoryLocal(authRepository))
 
+  /** Breaks if the ViewModel starts signed in. */
   @Test
   fun initiallyIsNotSignedIn() {
     assertFalse(viewModel.uiState.value.isSignedIn)
   }
 
+  /** Breaks if the password starts visible or togglePasswordVisibility does not show it. */
   @Test
   fun togglePasswordVisibilityUpdatesState() {
     assertFalse(viewModel.uiState.value.isPasswordVisible)
@@ -48,6 +50,10 @@ class LoginViewModelTest {
     assertTrue(viewModel.uiState.value.isPasswordVisible)
   }
 
+  /**
+   * Breaks if the email is sent untrimmed, or a successful sign-in does not end signed in without
+   * error.
+   */
   @Test
   fun signInWithEmailUpdatesStateOnSuccess() {
     val user = mockk<FirebaseUser>()
@@ -67,6 +73,7 @@ class LoginViewModelTest {
     }
   }
 
+  /** Breaks if a sign-in without email and password calls the repository or shows no error. */
   @Test
   fun signInWithEmptyCredentialsShowsErrorWithoutCallingRepository() {
     viewModel.signIn()
@@ -76,6 +83,7 @@ class LoginViewModelTest {
     coVerify(exactly = 0) { authRepository.signInWithEmailAndPassword(any(), any()) }
   }
 
+  /** Breaks if clearError keeps the current error. */
   @Test
   fun clearErrorRemovesCurrentError() {
     viewModel.signIn()
@@ -85,6 +93,7 @@ class LoginViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if a sign-in without a password calls the repository or shows no error. */
   @Test
   fun signInWithEmailButNoPasswordShowsError() {
     viewModel.updateEmail("user@example.com")
@@ -96,6 +105,7 @@ class LoginViewModelTest {
     coVerify(exactly = 0) { authRepository.signInWithEmailAndPassword(any(), any()) }
   }
 
+  /** Breaks if a failed email sign-in does not show the generic error or still signs in. */
   @Test
   fun signInFailureIsShownInState() {
     coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "wrong") } returns
@@ -114,6 +124,7 @@ class LoginViewModelTest {
     )
   }
 
+  /** Breaks if a second email sign-in during a running one calls the repository again. */
   @Test
   fun signInWithConcurrentRequestDoesNotCallRepositoryTwice() {
     val user = mockk<FirebaseUser>()
@@ -137,6 +148,7 @@ class LoginViewModelTest {
     }
   }
 
+  /** Breaks if a successful anonymous sign-in does not end signed in without error. */
   @Test
   fun anonymousSignInUpdatesStateOnSuccess() {
     val user = mockk<FirebaseUser>()
@@ -151,6 +163,7 @@ class LoginViewModelTest {
     coVerify(exactly = 1) { authRepository.signInAnonymous() }
   }
 
+  /** Breaks if a failed anonymous sign-in does not show the generic error or still signs in. */
   @Test
   fun anonymousSignInFailureShowsError() {
     coEvery { authRepository.signInAnonymous() } returns
@@ -167,6 +180,7 @@ class LoginViewModelTest {
     )
   }
 
+  /** Breaks if a sign-in that throws without a message does not show the generic error. */
   @Test
   fun repositoryExceptionWithoutMessageUsesFallbackError() {
     coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } coAnswers
@@ -186,6 +200,9 @@ class LoginViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  /**
+   * Breaks if the Google credential is not passed to the repository, or success does not sign in.
+   */
   @Test
   fun googleSignInUsesRepositoryAndUpdatesAuthenticationState() {
     val context = mockk<Context>()
@@ -207,6 +224,7 @@ class LoginViewModelTest {
     coVerify(exactly = 1) { authRepository.signInWithGoogle(credential) }
   }
 
+  /** Breaks if a Google sign-in refused by the repository does not show the generic error. */
   @Test
   fun googleSignInRepositoryFailureShowsError() {
     val context = mockk<Context>()
@@ -230,6 +248,10 @@ class LoginViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  /**
+   * Breaks if closing the Google picker does not show the cancelled message, or calls the
+   * repository.
+   */
   @Test
   fun googleSignInPickerCancellationShowsCancellationMessage() {
     val context = mockk<Context>()
@@ -247,6 +269,7 @@ class LoginViewModelTest {
     coVerify(exactly = 0) { authRepository.signInWithGoogle(any()) }
   }
 
+  /** Breaks if a credential error does not show its own message, or calls the repository. */
   @Test
   fun googleSignInCredentialErrorShowsClearMessage() {
     val context = mockk<Context>()
@@ -264,6 +287,9 @@ class LoginViewModelTest {
     coVerify(exactly = 0) { authRepository.signInWithGoogle(any()) }
   }
 
+  /**
+   * Breaks if having no Google credential does not show its own message, or calls the repository.
+   */
   @Test
   fun googleSignInWithNoCredentialsShowsClearMessage() {
     val context = mockk<Context>()
@@ -281,6 +307,7 @@ class LoginViewModelTest {
     coVerify(exactly = 0) { authRepository.signInWithGoogle(any()) }
   }
 
+  /** Breaks if a second Google sign-in during a running one calls the repository again. */
   @Test
   fun googleSignInWithConcurrentRequestDoesNotCallRepositoryTwice() {
     val context = mockk<Context>()
