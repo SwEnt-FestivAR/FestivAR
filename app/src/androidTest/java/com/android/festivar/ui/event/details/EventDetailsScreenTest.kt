@@ -296,7 +296,9 @@ class EventDetailsScreenTest {
     setContent(eventDifferentYear)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct 2026, 10:00 to Sat 16 Oct 2027, 18:00 · Parc de Vidy, Lausanne")
+        .assertTextEquals(
+            "Fri 16 Oct 2026, 10:00 to Sat 16 Oct 2027, 18:00 · Parc de Vidy, Lausanne"
+        )
   }
 
   /** Breaks if an event without tasks does not show zero of zero open tasks. */
