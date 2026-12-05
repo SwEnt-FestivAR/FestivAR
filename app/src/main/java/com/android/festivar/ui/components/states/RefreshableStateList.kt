@@ -173,6 +173,9 @@ fun RefreshableStateList(
 /**
  * Adds the whole page of a screen as the only item of a [RefreshableStateList]. Nothing is added
  * while [value] is null, i.e. not loaded yet.
+ *
+ * The page is an item of the list, which scrolls it: it must not have its own vertical scroll,
+ * which would crash with an infinite height.
  */
 fun <T : Any> LazyListScope.page(value: T?, content: @Composable (T) -> Unit) {
   if (value != null) item { content(value) }
