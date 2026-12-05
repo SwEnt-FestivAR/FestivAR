@@ -8,26 +8,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TaskMapCardTest {
-  /** Breaks if the task map draws no pin, a second pin, or a pin that is not a task pin. */
+  /** Breaks if the task map draws a pin that is not a task pin. */
   @Test
-  fun taskMapPins_isOneTaskPin() {
-    val pins = taskMapPins(EPFL_LOCATION)
-
-    assertEquals(1, pins.size)
-    assertEquals(MapPinKind.TASK, pins.single().kind)
+  fun taskMapPin_isATaskPin() {
+    assertEquals(MapPinKind.TASK, taskMapPin(EPFL_LOCATION).kind)
   }
 
   /** Breaks if the task pin is not on the location the card is given. */
   @Test
-  fun taskMapPins_putsThePinOnTheLocation() {
-    assertEquals(EPFL_LOCATION, taskMapPins(EPFL_LOCATION).single().position)
+  fun taskMapPin_putsThePinOnTheLocation() {
+    assertEquals(EPFL_LOCATION, taskMapPin(EPFL_LOCATION).position)
   }
 
   /** Breaks if the pin follows a hardcoded point and not the location the card is given. */
   @Test
-  fun taskMapPins_followsAnotherLocation() {
+  fun taskMapPin_followsAnotherLocation() {
     val elsewhere = GeoPosition(latitude = 46.2, longitude = 6.1)
 
-    assertEquals(elsewhere, taskMapPins(elsewhere).single().position)
+    assertEquals(elsewhere, taskMapPin(elsewhere).position)
   }
 }
