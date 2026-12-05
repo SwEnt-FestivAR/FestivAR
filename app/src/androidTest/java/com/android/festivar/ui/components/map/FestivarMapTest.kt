@@ -26,22 +26,14 @@ import org.junit.runner.RunWith
 class FestivarMapTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** Breaks if the map is not on screen when it is given EPFL as its only location. */
+  /** Breaks if the map is not on screen when it is centred on EPFL. */
   @Test
   fun map_withEpfl_isDisplayed() {
     composeTestRule.setContent {
       AppTheme {
-        Box(Modifier.fillMaxSize()) { FestivarMap(listOf(EPFL_LOCATION), Modifier.fillMaxSize()) }
+        Box(Modifier.fillMaxSize()) { FestivarMap(EPFL_LOCATION, Modifier.fillMaxSize()) }
       }
     }
-
-    composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
-  }
-
-  /** Breaks if an empty list of locations crashes the map or hides it. */
-  @Test
-  fun map_withoutLocation_isDisplayed() {
-    composeTestRule.setContent { AppTheme { FestivarMap(emptyList(), Modifier.fillMaxSize()) } }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
   }
@@ -50,7 +42,7 @@ class FestivarMapTest {
   @Test
   fun map_inDarkTheme_isDisplayed() {
     composeTestRule.setContent {
-      AppTheme(darkTheme = true) { FestivarMap(listOf(EPFL_LOCATION), Modifier.fillMaxSize()) }
+      AppTheme(darkTheme = true) { FestivarMap(EPFL_LOCATION, Modifier.fillMaxSize()) }
     }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
@@ -59,7 +51,7 @@ class FestivarMapTest {
   /** Breaks if the map needs a modifier from its caller to be composed. */
   @Test
   fun map_withoutModifier_isComposed() {
-    composeTestRule.setContent { AppTheme { FestivarMap(listOf(EPFL_LOCATION)) } }
+    composeTestRule.setContent { AppTheme { FestivarMap(EPFL_LOCATION) } }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertExists()
   }
@@ -70,7 +62,7 @@ class FestivarMapTest {
     composeTestRule.setContent {
       AppTheme {
         FestivarMap(
-            listOf(EPFL_LOCATION),
+            EPFL_LOCATION,
             Modifier.fillMaxSize(),
             gesturesEnabled = true,
         ) {
@@ -95,19 +87,19 @@ class FestivarMapTest {
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
   }
 
-  /** Breaks if the map crashes or disappears when its locations, theme or gestures change. */
+  /** Breaks if the map crashes or disappears when its camera center, theme or gestures change. */
   @Test
   fun map_whenItsInputsChange_staysDisplayed() {
-    var locations by mutableStateOf(listOf(EPFL_LOCATION))
+    var cameraCenter by mutableStateOf(EPFL_LOCATION)
     var darkTheme by mutableStateOf(false)
     var gesturesEnabled by mutableStateOf(false)
     composeTestRule.setContent {
       AppTheme(darkTheme = darkTheme) {
-        FestivarMap(locations, Modifier.fillMaxSize(), gesturesEnabled = gesturesEnabled)
+        FestivarMap(cameraCenter, Modifier.fillMaxSize(), gesturesEnabled = gesturesEnabled)
       }
     }
 
-    composeTestRule.runOnIdle { locations = listOf(GeoPosition(46.0, 7.0), GeoPosition(47.0, 8.0)) }
+    composeTestRule.runOnIdle { cameraCenter = GeoPosition(46.0, 7.0) }
     composeTestRule.runOnIdle { darkTheme = true }
     composeTestRule.runOnIdle { gesturesEnabled = true }
 

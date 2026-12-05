@@ -4,7 +4,6 @@ package com.android.festivar.ui.task.details
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.map.MapPinKind
-import com.android.festivar.ui.components.map.cameraPositionFor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,16 +29,5 @@ class TaskMapCardTest {
     val elsewhere = GeoPosition(latitude = 46.2, longitude = 6.1)
 
     assertEquals(elsewhere, taskMapPins(elsewhere).single().position)
-  }
-
-  /** Breaks if the camera of the task card is not on the point where the task pin stands. */
-  @Test
-  fun taskMapCamera_isOnThePin() {
-    val pin = taskMapPins(EPFL_LOCATION).single().position
-
-    val target = cameraPositionFor(taskMapPins(EPFL_LOCATION).map { it.position }).target
-
-    assertEquals(pin.latitude, target.latitude, 0.0)
-    assertEquals(pin.longitude, target.longitude, 0.0)
   }
 }
