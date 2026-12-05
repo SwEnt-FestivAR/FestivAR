@@ -15,6 +15,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
@@ -112,6 +113,13 @@ private fun MemberActions(
   when {
     pendingRole != null -> {
       val newRole = pendingRole!!
+      // Like DataRepository.changeRole: a role that cannot see or take tasks loses them.
+      val losesTasks =
+          !newRole.hasPermission(Permission.CAN_SEE_TASK) ||
+              !newRole.hasPermission(Permission.CAN_TAKE_TASK)
+      val message =
+          if (losesTasks) R.string.event_details_change_role_confirm_message_loses_tasks
+          else R.string.event_details_change_role_confirm_message
       FestivarConfirmDialog(
           title =
               stringResource(
@@ -119,8 +127,7 @@ private fun MemberActions(
                   member.name.ifEmpty { name },
                   stringResource(newRole.labelRes()),
               ),
-          message =
-              stringResource(R.string.event_details_change_role_confirm_message, name, event.title),
+          message = stringResource(message, name, event.title),
           confirmText = stringResource(R.string.event_details_change_role),
           dismissText = stringResource(R.string.action_cancel),
           onConfirm = {
