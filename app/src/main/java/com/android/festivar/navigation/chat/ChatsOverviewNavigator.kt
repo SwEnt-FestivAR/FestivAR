@@ -1,3 +1,4 @@
+// Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
@@ -26,6 +27,13 @@ class ChatsOverviewNavigator(
   val onCreateChat: (String) -> Unit = { eventId ->
     if (navController.currentBackStackEntry == backStackEntry) {
       navController.navigate(AppScreens.createChat(eventId))
+    }
+  }
+
+  /** Opens a chat only while this overview is the current destination. */
+  val onSelectChat: (String) -> Unit = { chatId ->
+    if (navController.currentBackStackEntry == backStackEntry) {
+      navController.navigate(AppScreens.chat(chatId))
     }
   }
 }

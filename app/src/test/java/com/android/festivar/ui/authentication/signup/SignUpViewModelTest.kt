@@ -20,6 +20,9 @@ import org.junit.runner.RunWith
 class SignUpViewModelTest {
   private val authRepository = FakeAuthRepository()
 
+  /**
+   * Breaks if a sign-up does not show loading while running, then the signed-in state on success.
+   */
   @Test
   fun signUp_setsLoadingThenUserOnSuccess() {
     val user = mockk<FirebaseUser>()
@@ -43,6 +46,7 @@ class SignUpViewModelTest {
     Assert.assertNull(state.errorMsg)
   }
 
+  /** Breaks if a failed sign-up does not show the repository's message or still signs in. */
   @Test
   fun signUp_setsErrorWhenRepositoryFails() {
     val failure = IllegalStateException("Account already exists")
@@ -57,6 +61,7 @@ class SignUpViewModelTest {
     Assert.assertFalse(state.isAuthenticated)
   }
 
+  /** Breaks if clearError keeps the current error. */
   @Test
   fun clearError_removesCurrentError() {
     authRepository.signUpBehavior = { _, _ ->
@@ -72,6 +77,7 @@ class SignUpViewModelTest {
     Assert.assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if a second sign-up during a running one calls the repository again. */
   @Test
   fun signUp_ignoresDuplicateRequestWhileLoading() {
     val repositoryStarted = CompletableDeferred<Unit>()

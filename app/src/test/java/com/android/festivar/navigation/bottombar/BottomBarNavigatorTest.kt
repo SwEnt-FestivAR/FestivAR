@@ -22,7 +22,7 @@ class BottomBarNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = BottomBarNavigator(navController)
 
-  // Breaks if the Events tab opens another screen than the events overview.
+  /** Breaks if the Events tab opens another screen than the events overview. */
   @Test
   fun theEventsTabOpensTheEventsOverview() {
     navigator.onTabSelected(NavigationTab.EVENTS, BottomBarState(NavigationTab.PROFILE))
@@ -32,7 +32,7 @@ class BottomBarNavigatorTest {
     }
   }
 
-  // Breaks if the My tasks tab opens another screen than the My tasks destination.
+  /** Breaks if the My tasks tab opens another screen than the My tasks destination. */
   @Test
   fun theMyTasksTabOpensMyTasks() {
     navigator.onTabSelected(NavigationTab.MY_TASKS, BottomBarState(NavigationTab.EVENTS))
@@ -40,7 +40,7 @@ class BottomBarNavigatorTest {
     verify { navController.navigate(AppScreens.MyTasks.name, any<NavOptionsBuilder.() -> Unit>()) }
   }
 
-  // Breaks if the Profile tab opens another screen than the profile.
+  /** Breaks if the Profile tab opens another screen than the profile. */
   @Test
   fun theProfileTabOpensTheProfile() {
     navigator.onTabSelected(NavigationTab.PROFILE, BottomBarState(NavigationTab.EVENTS))
@@ -48,8 +48,10 @@ class BottomBarNavigatorTest {
     verify { navController.navigate(AppScreens.Profile.name, any<NavOptionsBuilder.() -> Unit>()) }
   }
 
-  // Breaks if tab switches pile up on the back stack, or back from a tab stops returning to the
-  // events overview, or a tab loses its state when the user comes back to it.
+  /**
+   * Breaks if tab switches pile up on the back stack, or back from a tab stops returning to the
+   * events overview, or a tab loses its state when the user comes back to it.
+   */
   @Test
   fun aTabSwitchIsSingleTopRestoresStateAndPopsToTheEventsOverview() {
     val options = slot<NavOptionsBuilder.() -> Unit>()
@@ -64,8 +66,10 @@ class BottomBarNavigatorTest {
     assertTrue(navOptions.shouldPopUpToSaveState())
   }
 
-  // Breaks if tapping the selected tab on one of its sub-screens no longer goes back to its start
-  // screen, or navigates on top of it instead of popping.
+  /**
+   * Breaks if tapping the selected tab on one of its sub-screens no longer goes back to its start
+   * screen, or navigates on top of it instead of popping.
+   */
   @Test
   fun reselectingTheNestedTabPopsBackToItsStartScreen() {
     every { navController.popBackStack(AppScreens.EventsOverview.name, false) } returns true
@@ -81,8 +85,10 @@ class BottomBarNavigatorTest {
     }
   }
 
-  // Breaks if a sub-screen reached without its start screen on the stack (a deep link) leaves the
-  // user stuck when they tap the tab.
+  /**
+   * Breaks if a sub-screen reached without its start screen on the stack (a deep link) leaves the
+   * user stuck when they tap the tab.
+   */
   @Test
   fun reselectingTheNestedTabNavigatesWhenItsStartScreenIsNotOnTheStack() {
     every { navController.popBackStack(AppScreens.MyTasks.name, false) } returns false
@@ -95,7 +101,7 @@ class BottomBarNavigatorTest {
     verify { navController.navigate(AppScreens.MyTasks.name, any<NavOptionsBuilder.() -> Unit>()) }
   }
 
-  // Breaks if tapping the selected tab on its own start screen pops the stack under it.
+  /** Breaks if tapping the selected tab on its own start screen pops the stack under it. */
   @Test
   fun reselectingTheTabOnItsStartScreenDoesNotPop() {
     navigator.onTabSelected(NavigationTab.EVENTS, BottomBarState(NavigationTab.EVENTS))

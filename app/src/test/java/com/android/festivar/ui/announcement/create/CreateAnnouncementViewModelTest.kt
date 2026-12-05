@@ -227,7 +227,8 @@ class CreateAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if a blank uid is not checked and an authorless announcement is written or attempted.
+   * Breaks if a user signed out after the screen opened writes an announcement without author, or
+   * gets no save error.
    */
   @Test
   fun aBlankUserIdPublishesNothingAndShowsTheSaveError() {
@@ -617,7 +618,9 @@ class CreateAnnouncementViewModelTest {
     assertEquals(R.string.create_announcement_error_save_failed, state.errorMsg)
   }
 
-  /** Breaks if the init check on eventId is removed, so a blank event fails only at save time. */
+  /**
+   * Breaks if a blank event id is accepted when the ViewModel is built, instead of failing at once.
+   */
   @Test
   fun aBlankEventIdFailsFast() {
     assertThrows(IllegalArgumentException::class.java) {

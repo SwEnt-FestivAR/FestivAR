@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 class NoticeSnackbarTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  /** Breaks if the snackbar does not show its message, or its action does not call the callback. */
   @Test
   fun showsTheMessageAndItsActionCallsTheCallback() {
     val events = mutableListOf<String>()
@@ -40,6 +41,7 @@ class NoticeSnackbarTest {
     assertEquals(listOf("action"), events)
   }
 
+  /** Breaks if the snackbar is not a polite live region, so screen readers do not announce it. */
   @Test
   fun isAPoliteLiveRegion() {
     composeTestRule.setContent {
@@ -51,6 +53,7 @@ class NoticeSnackbarTest {
         .assert(hasAnyDescendant(hasText("Voice note not sent.")))
   }
 
+  /** Breaks if actionModifier is not applied to the action button. */
   @Test
   fun actionModifierIsAppliedToTheActionButton() {
     val events = mutableListOf<String>()

@@ -7,6 +7,10 @@ import org.junit.Test
 
 class EmailHelpersTest {
 
+  /**
+   * Breaks if maskEmail does not keep the first two letters and the domain and hide the rest, or
+   * changes a text without an at sign.
+   */
   @Test
   fun maskEmailWorksCorrectly() {
     assertEquals("sk*****@toilet.com", maskEmail("skibidi@toilet.com"))

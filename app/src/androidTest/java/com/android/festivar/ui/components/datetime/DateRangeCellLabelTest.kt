@@ -32,8 +32,8 @@ class DateRangeCellLabelTest {
   }
 
   /**
-   * Breaks if day 1 is taken for day 11 or 21: in French "1 novembre 2026" is inside "11 novembre
-   * 2026". It cannot happen in English, where "November 1, 2026" is not inside "November 11, 2026".
+   * Breaks if day 1 is taken for day 11 or 21 in French, where "1 novembre 2026" is inside "11
+   * novembre 2026" (in English "November 1, 2026" is not inside "November 11, 2026").
    */
   @Test
   fun the1stIsNotMixedUpWithThe11thAndThe21stInFrench() {

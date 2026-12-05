@@ -10,11 +10,13 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class AnnouncementNavGraphValidationTest {
+  /** Breaks if requireEventId does not return the event id it is given. */
   @Test
   fun requireEventId_withEventId_returnsEventId() {
     assertEquals("event-1", requireEventId("event-1"))
   }
 
+  /** Breaks if requireEventId does not read the event id from the back stack entry's arguments. */
   @Test
   fun requireEventId_withBackStackEntryArguments_returnsEventId() {
     val arguments = mockk<Bundle> { every { getString("eventId") } returns "event-1" }
@@ -24,6 +26,9 @@ class AnnouncementNavGraphValidationTest {
     assertEquals("event-1", requireEventId(backStackEntry))
   }
 
+  /**
+   * Breaks if a back stack entry without arguments is accepted, or refused with another message.
+   */
   @Test
   fun requireEventId_withBackStackEntryWithoutArguments_throws() {
     val backStackEntry = mockk<NavBackStackEntry> { every { arguments } returns null }
@@ -31,11 +36,13 @@ class AnnouncementNavGraphValidationTest {
     assertThrowsWithMessage("eventId argument is required") { requireEventId(backStackEntry) }
   }
 
+  /** Breaks if a missing event id is accepted, or refused with another message. */
   @Test
   fun requireEventId_withoutArguments_throws() {
     assertThrowsWithMessage("eventId argument is required") { requireEventId(null) }
   }
 
+  /** Breaks if requireAnnouncementArguments does not return the two ids it is given. */
   @Test
   fun requireAnnouncementArguments_withArguments_returnsIds() {
     assertEquals(
@@ -44,6 +51,7 @@ class AnnouncementNavGraphValidationTest {
     )
   }
 
+  /** Breaks if a missing announcement id is accepted, or refused with another message. */
   @Test
   fun requireAnnouncementArguments_withoutAnnouncementId_throws() {
     assertThrowsWithMessage("announcementId argument is required") {
@@ -51,6 +59,7 @@ class AnnouncementNavGraphValidationTest {
     }
   }
 
+  /** Breaks if a blank event id is accepted, or refused with another message. */
   @Test
   fun requireAnnouncementArguments_withBlankEventId_throws() {
     assertThrowsWithMessage("eventId must not be blank") {
@@ -58,6 +67,7 @@ class AnnouncementNavGraphValidationTest {
     }
   }
 
+  /** Breaks if a blank announcement id is accepted, or refused with another message. */
   @Test
   fun requireAnnouncementArguments_withBlankAnnouncementId_throws() {
     assertThrowsWithMessage("announcementId must not be blank") {
