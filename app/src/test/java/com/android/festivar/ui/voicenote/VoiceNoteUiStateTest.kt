@@ -134,6 +134,7 @@ class VoiceNoteUiStateTest {
     val callbacks =
         VoiceNoteCallbacks(
             onTogglePlay = { calls += "play" },
+            onSeek = { calls += "seek" },
             onDelete = { calls += "delete" },
             onConfirmDelete = { calls += "confirm" },
             onDismissDelete = { calls += "dismiss" },
@@ -148,6 +149,7 @@ class VoiceNoteUiStateTest {
 
     with(callbacks) {
       onTogglePlay()
+      onSeek(Duration.ZERO)
       onDelete()
       onConfirmDelete()
       onDismissDelete()
@@ -163,6 +165,7 @@ class VoiceNoteUiStateTest {
     assertEquals(
         listOf(
             "play",
+            "seek",
             "delete",
             "confirm",
             "dismiss",
@@ -183,6 +186,7 @@ class VoiceNoteUiStateTest {
   fun noOpCallbacksDoNothing() {
     with(VoiceNoteCallbacks.NoOp) {
       onTogglePlay()
+      onSeek(Duration.ZERO)
       onDelete()
       onConfirmDelete()
       onDismissDelete()
