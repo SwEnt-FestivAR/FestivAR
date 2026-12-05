@@ -36,6 +36,13 @@ private val PreviewLongPlace =
         GeoPosition(46.54, 6.62),
     )
 
+/** A second long name, to show that two of them in a row can be told apart. */
+private val PreviewSecondLongPlace =
+    Location(
+        "Théâtre de Vidy, Avenue Émile-Henri-Jaques-Dalcroze, Lausanne, Vaud, Switzerland",
+        GeoPosition(46.52, 6.60),
+    )
+
 /** A field of the previews: a preview draws no popup, so a menu is drawn under it by hand. */
 @Composable
 private fun PreviewField(query: String, enabled: Boolean = true) {
@@ -90,7 +97,7 @@ internal fun LocationSearchFieldPreview() {
   }
 }
 
-/** The typed field with each menu under it: places, a long name that wraps, no result, an error. */
+/** The typed field with each menu under it: places, long names that wrap, no result, an error. */
 @Preview(showBackground = true)
 @Composable
 internal fun LocationSuggestionsPreview() {
@@ -100,7 +107,9 @@ internal fun LocationSuggestionsPreview() {
         verticalArrangement = Arrangement.spacedBy(PreviewSpacing),
     ) {
       PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace, PreviewSecondPlace)))
-      PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace, PreviewLongPlace)))
+      PreviewFieldWithMenu(
+          LocationSearchState.Results(listOf(PreviewLongPlace, PreviewSecondLongPlace))
+      )
       PreviewFieldWithMenu(LocationSearchState.NoResult)
       PreviewFieldWithMenu(LocationSearchState.Error)
     }

@@ -3,10 +3,12 @@ package com.android.festivar.ui.components.map
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -42,6 +44,21 @@ data class LocationSearchTags(
 
 private val MessageVerticalPadding = 8.dp
 
+private val ItemHorizontalPadding = 12.dp
+
+/** Keeps a name that wraps away from the dividers around it. */
+private val ItemVerticalPadding = 8.dp
+
+/** The width of the icon of a suggestion, and the gap between it and the name. */
+private val ItemIconSize = 24.dp
+private val ItemIconGap = 12.dp
+
+/** Where the name of a suggestion starts, and so the divider above it. */
+private val DividerStartPadding = ItemHorizontalPadding + ItemIconSize + ItemIconGap
+
+/** The test tag of the lines between two suggestions, the same on every screen. */
+internal const val LOCATION_DIVIDER_TAG = "locationSearchDivider"
+
 /** The corners of the menu, as in the Figma frames: rounder than the default menu. */
 internal val locationMenuShape: Shape
   @Composable get() = MaterialTheme.shapes.medium
@@ -65,8 +82,9 @@ internal fun LocationSearchState.hasSuggestions(): Boolean =
     }
 
 /**
- * What a menu under a location field holds for [state]: the places found, then the credit, or the
- * message that none was found or that the search failed. It is meant for the content of the menu.
+ * What a menu under a location field holds for [state]: the places found, a line between each, then
+ * the credit, or the message that none was found or that the search failed. It is meant for the
+ * content of the menu.
  *
  * It shows nothing for [LocationSearchState.Idle] and [LocationSearchState.Searching], which have
  * no frame in Figma.
@@ -84,13 +102,16 @@ internal fun LocationSuggestions(
     LocationSearchState.Idle,
     LocationSearchState.Searching -> Unit
     is LocationSearchState.Results -> {
-      state.locations.forEach { location ->
+      state.locations.forEachIndexed { index, location ->
+        if (index > 0) SuggestionDivider()
         DropdownMenuItem(
             text = { Text(location.name) },
             onClick = { onSelect(location) },
             // Decorative: the name next to it already says what the line is.
             leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
             modifier = Modifier.testTag(tags.result),
+            contentPadding =
+                PaddingValues(horizontal = ItemHorizontalPadding, vertical = ItemVerticalPadding),
         )
       }
       // The credit the Nominatim usage policy requires.
@@ -114,6 +135,15 @@ internal fun LocationSuggestions(
             modifier = Modifier.testTag(tags.error),
         )
   }
+}
+
+/** The line that tells two suggestions apart, since long addresses wrap over several lines. */
+@Composable
+private fun SuggestionDivider() {
+  HorizontalDivider(
+      modifier = Modifier.padding(start = DividerStartPadding).testTag(LOCATION_DIVIDER_TAG),
+      color = MaterialTheme.colorScheme.outlineVariant,
+  )
 }
 
 /** The padding of the lines of a menu that are not items, aligned with the text of the items. */
