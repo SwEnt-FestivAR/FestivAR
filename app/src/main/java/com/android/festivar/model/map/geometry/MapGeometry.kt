@@ -71,6 +71,21 @@ fun distanceMeters(a: GeoPosition, b: GeoPosition): Double {
 fun distanceMeters(a: LocalPosition, b: LocalPosition): Double = hypot(b.x - a.x, b.y - a.y)
 
 /**
+ * [point] turned around the origin by [degrees], clockwise seen from above: with a quarter turn,
+ * what was to the north is to the east. A negative angle turns the other way.
+ *
+ * @throws IllegalArgumentException if [degrees] is not finite.
+ */
+fun rotateClockwise(point: LocalPosition, degrees: Double): LocalPosition {
+  require(degrees.isFinite()) { "The angle must be finite." }
+  val angle = Math.toRadians(degrees)
+  return LocalPosition(
+      point.x * cos(angle) + point.y * sin(angle),
+      -point.x * sin(angle) + point.y * cos(angle),
+  )
+}
+
+/**
  * [degrees] brought back within 0 (included) and 360 (excluded).
  *
  * @throws IllegalArgumentException if [degrees] is not finite: an angle that is not a number would
