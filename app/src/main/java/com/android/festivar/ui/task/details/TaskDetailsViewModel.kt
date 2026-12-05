@@ -101,6 +101,7 @@ data class TaskDetailsUiState(
     val isUpdating: Boolean = false,
     @StringRes val errorMsg: Int? = null,
     val ownerName: String = "",
+    val eventTitle: String = "",
     val showMarkDoneConfirmation: Boolean = false,
     val permissions: TaskDetailsPermissions = TaskDetailsPermissions(),
 ) {
@@ -209,6 +210,7 @@ class TaskDetailsViewModel(
               task = task.takeIf { permissions.seeTaskPermission },
               permissions = permissions,
               ownerName = ownerName,
+              eventTitle = event.title,
               isLoading = false,
               errorMsg = it.errorMsg.takeUnless { e -> e == R.string.task_details_load_failed },
           )
