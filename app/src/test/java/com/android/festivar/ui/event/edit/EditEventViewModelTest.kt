@@ -1303,6 +1303,88 @@ class EditEventViewModelTest {
     assertEquals("https://example.com/original.jpg", viewModel.uiState.value.imageUrl)
   }
 
+  /** Breaks if storage image deletion exception crashes save or discard flow. */
+  @Test
+  fun deleteImagesFromStorageHandlesException() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage(deleteError = RuntimeException("delete error"))
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/replacement.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    // Verifies exception was caught without crashing save flow
+    assertEquals(eventWithImage.eventId, viewModel.uiState.value.savedEventId)
+  }
+
+  /**
+   * Breaks if onCleared fails to delete uploaded replacement image when ViewModel is cleared
+   * without saving.
+   */
+  @Test
+  fun onClearedDeletesUploadedImagesWhenNotSaved() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
+
+    val onClearedMethod =
+        EditEventViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    onClearedMethod.invoke(viewModel)
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
+  }
+
+  /** Breaks if onCleared deletes image when event is already saved or no image was uploaded. */
+  @Test
+  fun onClearedNoOpsWhenEventIsSavedOrNoUploadedImage() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateName("Saved festival")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    val onClearedMethod =
+        EditEventViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    onClearedMethod.invoke(viewModel)
+    advanceUntilIdle()
+
+    // No deletions should be triggered on onCleared when already saved
+    assertTrue(imageStorage.deletedUrls.isEmpty())
+  }
+
   /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.

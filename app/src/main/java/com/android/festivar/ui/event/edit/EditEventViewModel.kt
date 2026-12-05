@@ -33,7 +33,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val SAVE_TIMEOUT_MS = 15_000L
@@ -378,14 +377,12 @@ class EditEventViewModel(
 
   private fun deleteImagesFromStorage(urls: List<String>, actionTag: String) {
     if (urls.isEmpty()) return
-    viewModelScope.launch(ioDispatcher) {
-      withContext(NonCancellable) {
-        for (url in urls) {
-          try {
-            imageStorage.delete(url)
-          } catch (e: Exception) {
-            Log.e(LOG_TAG, "Error deleting image on $actionTag: $url", e)
-          }
+    CoroutineScope(ioDispatcher + NonCancellable).launch {
+      for (url in urls) {
+        try {
+          imageStorage.delete(url)
+        } catch (e: Exception) {
+          Log.e(LOG_TAG, "Error deleting image on $actionTag: $url", e)
         }
       }
     }
@@ -395,17 +392,7 @@ class EditEventViewModel(
     if (currentState.savedEventId == null) {
       val urlsToDelete = uploadedImageUrls.filter { it != originalImageUrl }
       uploadedImageUrls.clear()
-      if (urlsToDelete.isNotEmpty()) {
-        CoroutineScope(ioDispatcher + NonCancellable).launch {
-          for (url in urlsToDelete) {
-            try {
-              imageStorage.delete(url)
-            } catch (e: Exception) {
-              Log.e(LOG_TAG, "Error deleting image on ViewModel cleared: $url", e)
-            }
-          }
-        }
-      }
+      deleteImagesFromStorage(urlsToDelete, "ViewModel cleared")
     }
   }
 
