@@ -24,6 +24,8 @@ import com.android.festivar.ui.event.edit.EditEventScreen
 import com.android.festivar.ui.event.edit.EditEventViewModel
 import com.android.festivar.ui.event.join.JoinEventScreen
 import com.android.festivar.ui.event.join.JoinEventViewModel
+import com.android.festivar.ui.event.map.EventMapScreen
+import com.android.festivar.ui.event.map.EventMapViewModel
 import com.android.festivar.ui.event.overview.EventsOverviewScreen
 import com.android.festivar.ui.event.overview.EventsOverviewViewModel
 
@@ -97,10 +99,25 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
           onTasksButtonClicked = { navigator.onTasksButtonClicked(eventId) },
           onAnnouncementsClicked = { navigator.onAnnouncementsClicked(eventId) },
           onChatsClicked = { navigator.onChatsClicked(eventId) },
+          onMapClicked = { navigator.onMapClicked(eventId) },
           onEditClicked = { navigator.onEdit(eventId) },
           onEventDeleted = navigator.onEventDeleted,
           onKicked = navigator.onKicked,
           onArClicked = { title -> navigator.onArClicked(eventId, title) },
+      )
+    }
+  }
+  // Reached through AppScreens.eventMap(eventId), from the map card of the details
+  composable(
+      route = "${AppScreens.EventMap.name}/{eventId}",
+      arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
+    val navigator = EventDetailsNavigator(navController)
+    RequireSignedIn(navController, dataRepository) {
+      EventMapScreen(
+          viewModel(key = eventId) { EventMapViewModel(dataRepository, eventId) },
+          onBack = navigator.onBack,
       )
     }
   }
