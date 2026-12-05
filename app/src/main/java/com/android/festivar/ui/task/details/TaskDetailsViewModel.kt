@@ -296,11 +296,15 @@ class TaskDetailsViewModel(
 
   /**
    * Completes the task. Does nothing unless the task is yours, and nothing is saved if the latest
-   * role of the user no longer lets them mark it done.
+   * role of the user no longer lets them mark it done or if the task changed since it was loaded.
    */
   fun markDone() {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
-    saveIf({ it.canMarkDone }, stillAllowed = { it.markDonePermission }) {
+    saveIf(
+        allowed = { it.canMarkDone },
+        stillAllowed = { it.markDonePermission },
+        checkStale = true,
+    ) {
       val completedTask = it.complete()
       repository.editTask(taskId, completedTask)
       completedTask
@@ -357,13 +361,32 @@ class TaskDetailsViewModel(
   private fun saveIf(
       allowed: (TaskDetailsUiState) -> Boolean,
       stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = null,
+      checkStale: Boolean = false,
       save: suspend (Task) -> Task,
   ) {
     val task = startSaving(allowed) ?: return
 
     viewModelScope.launch {
       try {
-        if (stillAllowed != null) {
+        if (checkStale) {
+          val currentTask = repository.getTask(taskId)
+          val event = eventsRepository.getEvent(currentTask.eventId)
+          val permissions = permissionsIn(event, currentTask)
+          if (stillAllowed != null && !stillAllowed(permissions)) {
+            Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
+            finishSaving(null, permissions = permissions)
+            return@launch
+          }
+          if (currentTask != task) {
+            Log.w(LOG_TAG, "Task $taskId changed since load")
+            finishSaving(
+                updated = currentTask.takeIf { permissions.seeTaskPermission },
+                failed = true,
+                permissions = permissions,
+            )
+            return@launch
+          }
+        } else if (stillAllowed != null) {
           val latest = latestPermissions()
           if (!stillAllowed(latest)) {
             Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
@@ -378,7 +401,22 @@ class TaskDetailsViewModel(
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error saving task $taskId", e)
-        finishSaving(null, failed = true)
+        val latest =
+            try {
+              val currentTask = repository.getTask(taskId)
+              val event = eventsRepository.getEvent(currentTask.eventId)
+              currentTask to permissionsIn(event, currentTask)
+            } catch (_: Exception) {
+              null to TaskDetailsPermissions(seeTaskPermission = false)
+            }
+        _uiState.update {
+          it.copy(
+              task = latest.first?.takeIf { _ -> latest.second.seeTaskPermission },
+              permissions = latest.second,
+              isUpdating = false,
+              errorMsg = R.string.task_details_save_failed,
+          )
+        }
       }
     }
   }

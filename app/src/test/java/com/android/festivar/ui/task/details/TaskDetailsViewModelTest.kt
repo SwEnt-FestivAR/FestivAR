@@ -1061,4 +1061,43 @@ class TaskDetailsViewModelTest {
     assertFalse(idle.copy(permissions = TaskDetailsPermissions()).canTake)
     assertFalse(idle.copy(task = task(assignees = listOf(other))).canTake)
   }
+
+  /**
+   * Breaks if markDone() completes or hides the error when the task changed in Firestore since it
+   * was loaded.
+   */
+  @Test
+  fun markDone_onATaskChangedSinceLoad_savesNothingShowsTheNewTaskAndAnError() {
+    val initialTask = task(assignees = listOf(me))
+    val vm = viewModel(initialTask)
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    val changedTask = initialTask.copy(title = "Changed title")
+    runBlocking { repository.local.editTask("t1", changedTask) }
+
+    vm.markDone()
+
+    assertFalse(stored().completed)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals("Changed title", vm.uiState.value.task?.title)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if markDone() on a task deleted in Firestore since load saves or stays on the screen.
+   */
+  @Test
+  fun markDone_onATaskDeletedSinceLoad_savesNothingLeavesTheScreenAndShowsAnError() {
+    val initialTask = task(assignees = listOf(me))
+    val vm = viewModel(initialTask)
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
 }
