@@ -108,6 +108,34 @@ jobs:
             ~/.android/adb*
           key: avd-34
 
+      # The emulator needs the system image at every run, and its download sometimes arrives
+      # corrupted: the emulator then never starts and the job fails before any test (#776).
+      # The image is kept in a cache, and a download that leaves no image is tried again.
+      - name: System image cache
+        uses: actions/cache@v6
+        id: system-image-cache
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: system-image-34-google_apis-x86_64
+
+      - name: Install the system image
+        if: steps.system-image-cache.outputs.cache-hit != 'true'
+        run: |
+          image="$ANDROID_HOME/system-images/android-34/google_apis/x86_64"
+          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+          for attempt in 1 2 3; do
+            # sdkmanager only warns when the archive is corrupted, so the image itself is checked.
+            yes | "$sdkmanager" --install 'system-images;android-34;google_apis;x86_64' --channel=0 > /dev/null || true
+            if [ -f "$image/system.img" ]; then
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt left no system image, trying again"
+            rm -rf "$image"
+            sleep 10
+          done
+          echo "::error::The Android system image could not be installed in 3 attempts"
+          exit 1
+
       - name: create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
