@@ -96,11 +96,10 @@ class NominatimLocationRepositoryTest {
 
   /** Fails unless the first request arrived at 0 and each one a second or more after the last. */
   private fun assertOneSecondApart(count: Int, arrivals: List<Long>) {
-    assertEquals("Requests arrived at $arrivals.", count, arrivals.size)
-    assertEquals("Requests arrived at $arrivals.", 0L, arrivals.first())
-    arrivals.zipWithNext { before, after ->
-      assertTrue("Requests arrived at $arrivals.", after - before >= 1_000L)
-    }
+    val message = "Requests arrived at $arrivals."
+    assertEquals(message, count, arrivals.size)
+    assertEquals(message, 0L, arrivals.first())
+    arrivals.zipWithNext { before, after -> assertTrue(message, after - before >= 1_000L) }
   }
 
   /** Breaks if a place loses its name or its coordinates, or if the order of the answer changes. */
