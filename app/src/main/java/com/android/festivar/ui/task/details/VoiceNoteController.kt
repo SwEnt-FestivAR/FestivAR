@@ -86,6 +86,7 @@ internal constructor(
   ) =
       VoiceNoteCallbacks(
           onTogglePlay = ::togglePlay,
+          onSeek = ::seekTo,
           onDelete = ::requestDelete,
           onConfirmDelete = ::confirmDelete,
           onDismissDelete = ::dismissDelete,
@@ -133,6 +134,11 @@ internal constructor(
   /** Plays the voice note, or pauses/resumes it. */
   fun togglePlay() {
     playback?.toggle()
+  }
+
+  /** Moves the voice note to [position], without playing a note that is stopped. */
+  fun seekTo(position: Duration) {
+    playback?.seekTo(position)
   }
 
   /** The owner taps the trash: asks to confirm. Does nothing for the other users. */

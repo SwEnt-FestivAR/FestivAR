@@ -124,6 +124,8 @@ data class VoiceNoteUiState(
 class VoiceNoteCallbacks(
     /** Plays the note, or pauses/resumes it. */
     val onTogglePlay: () -> Unit,
+    /** The user taps or drags the waveform: the note moves to that position. */
+    val onSeek: (Duration) -> Unit,
     /** The owner taps the trash: asks to confirm the deletion. */
     val onDelete: () -> Unit,
     /** The owner confirms the deletion. */
@@ -153,6 +155,7 @@ class VoiceNoteCallbacks(
     val NoOp =
         VoiceNoteCallbacks(
             onTogglePlay = {},
+            onSeek = {},
             onDelete = {},
             onConfirmDelete = {},
             onDismissDelete = {},
