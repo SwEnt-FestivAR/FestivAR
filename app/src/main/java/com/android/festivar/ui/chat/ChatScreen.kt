@@ -247,13 +247,13 @@ fun ChatContent(
   var pendingImageSend by remember { mutableStateOf(false) }
   var isVoiceRecordingMode by remember { mutableStateOf(false) }
 
-  BackHandler(
-      enabled =
-          isVoiceRecordingMode ||
-              voiceNoteState.isRecording ||
-              voiceNoteState.pending != null ||
-              voiceNoteState.sendFailed,
-  ) {
+  val showVoiceBar =
+      isVoiceRecordingMode ||
+          voiceNoteState.isRecording ||
+          voiceNoteState.pending != null ||
+          voiceNoteState.sendFailed
+
+  BackHandler(enabled = showVoiceBar) {
     isVoiceRecordingMode = false
     voiceNoteCallbacks.onCancelSend()
     voiceNoteCallbacks.onDismissRecordingFailed()
@@ -312,12 +312,7 @@ fun ChatContent(
         )
       },
       bottomBar = {
-        if (
-            isVoiceRecordingMode ||
-                voiceNoteState.isRecording ||
-                voiceNoteState.pending != null ||
-                voiceNoteState.sendFailed
-        ) {
+        if (showVoiceBar) {
           FixedBottomBar {
             VoiceNotePlaybackNotice(voiceNoteState, voiceNoteCallbacks)
             VoiceNoteRecordBar(voiceNoteState, voiceNoteCallbacks)

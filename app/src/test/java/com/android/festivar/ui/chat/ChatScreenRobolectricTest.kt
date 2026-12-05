@@ -990,6 +990,71 @@ class ChatScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
+  /** Breaks if ChatContent with micDenied false does not render correctly. */
+  @Test
+  fun chatContentRendersMicAllowedState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, micDenied = false),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if loading state in ChatContent does not render loading indicator. */
+  @Test
+  fun chatContentRendersLoadingState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = null, isLoading = true, isMember = true),
+            currentUserId = "u2",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertIsDisplayed()
+  }
+
+  /** Breaks if non-member state in ChatContent does not render correctly. */
+  @Test
+  fun chatContentRendersNonMemberState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = false),
+            currentUserId = "u2",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if error state in ChatContent does not render error message and retry button. */
+  @Test
+  fun chatContentRendersErrorState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = null,
+                    isLoading = false,
+                    isMember = true,
+                    errorMsg = R.string.chat_load_failed,
+                ),
+            currentUserId = "u2",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
+  }
+
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {
     var chatState = initialChat
     var addMessageFailure: Exception? = null

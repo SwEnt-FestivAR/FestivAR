@@ -75,7 +75,6 @@ fun ChatMessageRow(
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
   val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
   val voiceContent = (message.content as? MessageContent.Voice)
-  if (textContent.isBlank() && imageUrl == null && voiceContent == null) return
 
   val bubbleColor =
       if (isCurrentUser) {
