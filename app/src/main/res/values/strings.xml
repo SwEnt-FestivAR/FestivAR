@@ -57,10 +57,14 @@
     <string name="create_task_error_save_failed">Unable to create the task.</string>
     <!-- Chat create/edit form -->
     <string name="create_chat_title">Create chat</string>
+    <string name="edit_chat_title">Edit chat</string>
     <string name="chat_form_back">Navigate back</string>
     <string name="create_chat_button">Create chat</string>
+    <string name="edit_chat_button">Save changes</string>
     <string name="create_chat_description">Make a chat for your crew, like Bar or Stage.</string>
+    <string name="edit_chat_description">Update the chat name and members.</string>
     <string name="create_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
+    <string name="edit_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
     <string name="chat_form_name_label">Chat name</string>
     <string name="chat_form_members">Members</string>
     <string name="chat_form_loading_members">Loading event members</string>
@@ -74,6 +78,8 @@
     <string name="create_task_error_permission_check_failed">Unable to check your role in this event.</string>
     <string name="create_chat_error_load_failed">Unable to load event members.</string>
     <string name="create_chat_error_save_failed">Unable to create the chat.</string>
+    <string name="edit_chat_error_load_failed">Unable to load the chat.</string>
+    <string name="edit_chat_error_save_failed">Unable to save the chat.</string>
     <!-- Join event screen -->
     <string name="join_event_back">Navigate back</string>
     <string name="join_event_title">Join by code</string>
