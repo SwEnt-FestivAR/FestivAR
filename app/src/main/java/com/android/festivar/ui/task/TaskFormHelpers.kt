@@ -3,6 +3,8 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.task
 
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.ui.components.datetime.DateTimeRange
@@ -10,6 +12,7 @@ import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.datetime.endDateError
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationFormViewModel
 import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -25,6 +28,8 @@ data class TaskFormState(
     val title: String = "",
     val description: String = "",
     val location: String = "",
+    // The place with a position that [location] names, or null for a text without one.
+    val place: Location? = null,
     val range: DateTimeRange = DateTimeRange(),
     val priority: Priority = Priority.NONE,
     // How many people the task needs. A stepper changes it, so it is never below MIN_MAX_ASSIGN.
@@ -115,8 +120,7 @@ data class TaskFormState(
         eventId = eventId,
         title = title.trim(),
         description = description.trim(),
-        // A location typed by hand has no coordinates: the search of the place (#708) sets them.
-        location = null,
+        location = place,
         startTime = startDateTime,
         endTime = endDateTime,
         estimatedTime = estimatedMinutes.toIntOrNull()?.let { Duration.ofMinutes(it.toLong()) },
@@ -156,80 +160,59 @@ const val NO_PEOPLE = MIN_MAX_ASSIGN - 1
  */
 const val MAX_MAX_ASSIGN = 999
 
-/** The setters a task form screen needs, shared by the create and edit ViewModels. */
-interface TaskFormEditor {
+/**
+ * What the create and edit task ViewModels share: the setters of the form and, from
+ * [LocationFormViewModel], its location field. A subclass owns the state and says in [edit] how a
+ * change reaches it.
+ *
+ * @param locationRepository Where the places suggested for the location are searched.
+ */
+abstract class TaskFormViewModel(locationRepository: LocationRepository) :
+    LocationFormViewModel(locationRepository) {
+  /** Applies [change] to the form of the screen, or ignores it once the form takes no change. */
+  protected abstract fun edit(change: (TaskFormState) -> TaskFormState)
+
+  override fun setLocation(text: String, place: Location?) = edit {
+    it.copy(location = text, place = place)
+  }
+
   /** Sets the title and marks it as edited, so that an empty title is reported. */
-  fun updateTitle(title: String)
+  fun updateTitle(title: String) = edit { it.copy(title = title, titleEdited = true) }
 
   /** Sets the description. */
-  fun updateDescription(description: String)
-
-  /** Sets the location. */
-  fun updateLocation(location: String)
+  fun updateDescription(description: String) = edit { it.copy(description = description) }
 
   /** Sets the priority. */
-  fun updatePriority(priority: Priority)
+  fun updatePriority(priority: Priority) = edit { it.copy(priority = priority) }
 
   /** Adds one to the number of people the task needs, up to [MAX_MAX_ASSIGN]. */
-  fun incrementMaxAssign()
+  fun incrementMaxAssign() = edit {
+    it.copy(maxAssign = (it.maxAssign + 1).coerceAtMost(MAX_MAX_ASSIGN))
+  }
 
   /** Removes one from the number of people the task needs, down to [MIN_MAX_ASSIGN]. */
-  fun decrementMaxAssign()
+  fun decrementMaxAssign() = edit {
+    it.copy(maxAssign = (it.maxAssign - 1).coerceAtLeast(MIN_MAX_ASSIGN))
+  }
 
   /**
    * Sets the number of people the task needs from typed digits. An empty text, or a number outside
    * [MIN_MAX_ASSIGN] to [MAX_MAX_ASSIGN], sets [NO_PEOPLE], which the form reports as an error: the
    * number of before does not stay behind a field that shows something else.
    */
-  fun updateMaxAssign(text: String)
+  fun updateMaxAssign(text: String) {
+    val people = text.toIntOrNull()?.takeIf { it in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN } ?: NO_PEOPLE
+    edit { it.copy(maxAssign = people) }
+  }
 
   /**
    * Sets the estimated time, in minutes. Anything but digits is dropped, and at most
    * [MAX_ESTIMATED_DIGITS] digits are kept, so that the number always fits in an `Int`.
    */
-  fun updateEstimatedMinutes(text: String)
-
-  /** Sets the days and times the task starts and ends, all at once. */
-  fun updateRange(range: DateTimeRange)
-}
-
-/**
- * The one implementation of [TaskFormEditor], over a form it does not own: the owning ViewModel
- * decides how a change reaches its state, and when it is ignored.
- */
-internal class TaskFormEditing : TaskFormEditor {
-  /**
-   * Applies a change of a form field. Set by the owning ViewModel in its init, before any setter
-   * runs.
-   */
-  lateinit var applyEdit: ((TaskFormState) -> TaskFormState) -> Unit
-
-  override fun updateTitle(title: String) = applyEdit { it.copy(title = title, titleEdited = true) }
-
-  override fun updateDescription(description: String) = applyEdit {
-    it.copy(description = description)
-  }
-
-  override fun updateLocation(location: String) = applyEdit { it.copy(location = location) }
-
-  override fun updatePriority(priority: Priority) = applyEdit { it.copy(priority = priority) }
-
-  override fun incrementMaxAssign() = applyEdit {
-    it.copy(maxAssign = (it.maxAssign + 1).coerceAtMost(MAX_MAX_ASSIGN))
-  }
-
-  override fun decrementMaxAssign() = applyEdit {
-    it.copy(maxAssign = (it.maxAssign - 1).coerceAtLeast(MIN_MAX_ASSIGN))
-  }
-
-  override fun updateMaxAssign(text: String) {
-    val people = text.toIntOrNull()?.takeIf { it in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN } ?: NO_PEOPLE
-    applyEdit { it.copy(maxAssign = people) }
-  }
-
-  override fun updateEstimatedMinutes(text: String) = applyEdit {
+  fun updateEstimatedMinutes(text: String) = edit {
     it.copy(estimatedMinutes = text.filter(Char::isDigit).take(MAX_ESTIMATED_DIGITS))
   }
 
-  override fun updateRange(range: DateTimeRange) = applyEdit { it.copy(range = range) }
+  /** Sets the days and times the task starts and ends, all at once. */
+  fun updateRange(range: DateTimeRange) = edit { it.copy(range = range) }
 }
