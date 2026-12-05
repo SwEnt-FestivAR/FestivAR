@@ -35,7 +35,8 @@ class DataRepositoryFirebaseTest {
   // No FirebaseApp exists in a plain unit test: if building the data repository built a Firestore
   // repository, this would throw.
   /**
-   * Breaks if DataRepositoryFirebase stops honoring provider overrides without accessing Firestore.
+   * Breaks if DataRepositoryFirebase does not take its default repositories from the providers, or
+   * keeps another auth repository than the one it is given.
    */
   @Test
   fun defaults_areTheRepositoriesOfTheProvidersWithoutTouchingFirestore() {

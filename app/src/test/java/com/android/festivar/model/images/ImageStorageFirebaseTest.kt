@@ -61,7 +61,7 @@ class ImageStorageFirebaseTest {
     repository = ImageStorageFirebase(storageRef)
   }
 
-  // Breaks if UIDs generated are empty, null, or identical.
+  /** Breaks if getNewUid returns an empty id or the same id twice. */
   @Test
   fun getNewUid_generatesUniqueId() {
     val uid1 = repository.getNewUid()
@@ -73,7 +73,10 @@ class ImageStorageFirebaseTest {
     assertNotEquals(uid1, uid2)
   }
 
-  // Breaks if successful upload fails to return expected download URL.
+  /**
+   * Breaks if upload no longer puts the image under the given folder or does not return its
+   * download URL.
+   */
   @Test
   fun upload_success() = runTest {
     val expectedUrl =
@@ -95,7 +98,7 @@ class ImageStorageFirebaseTest {
     verify { fileRef.putFile(storedImage.uri, any()) }
   }
 
-  // Breaks if upload failure does not throw IOException.
+  /** Breaks if a failed upload is not reported as an IOException. */
   @Test
   fun upload_failure_throwsIOException() {
     val uploadTask: UploadTask = mockk()
@@ -111,7 +114,7 @@ class ImageStorageFirebaseTest {
     }
   }
 
-  // Breaks if blank download URL does not throw IOException.
+  /** Breaks if an upload that returns a blank download URL is accepted instead of refused. */
   @Test
   fun upload_blankUrlReturned_throwsIOException() {
     val uploadTask: UploadTask = mockk()
@@ -131,7 +134,7 @@ class ImageStorageFirebaseTest {
     assertEquals("Image upload did not return a valid download URL.", exception.message)
   }
 
-  // Breaks if upload cancellation does not propagate CancellationException.
+  /** Breaks if a cancelled upload is wrapped in another exception instead of being rethrown. */
   @Test
   fun upload_cancellation_propagatesCancellationException() {
     val uploadTask: UploadTask = mockk()
@@ -147,7 +150,7 @@ class ImageStorageFirebaseTest {
     }
   }
 
-  // Breaks if valid image deletion fails.
+  /** Breaks if delete no longer deletes the file that the download URL points to. */
   @Test
   fun delete_success() = runTest {
     val imageUrl =
@@ -160,7 +163,10 @@ class ImageStorageFirebaseTest {
     verify { fileRef.delete() }
   }
 
-  // Breaks if emulator storage URL deletion fails.
+  /**
+   * Breaks if an emulator URL that Firebase cannot resolve is no longer deleted through the path it
+   * contains.
+   */
   @Test
   fun delete_emulatorUrl_success() = runTest {
     val emulatorUrl = "http://10.0.2.2:9199/v0/b/bucket/o/image%2Fprofile%2F12345.png?alt=media"
@@ -177,7 +183,7 @@ class ImageStorageFirebaseTest {
     verify { fileRef.delete() }
   }
 
-  // Breaks if invalid URL deletion does not throw IOException.
+  /** Breaks if deleting a URL that is not a storage URL is not reported as an IOException. */
   @Test
   fun delete_invalidUrl_throwsIOException() = runTest {
     val invalidUrl = "https://example.com/image.png"
@@ -187,7 +193,7 @@ class ImageStorageFirebaseTest {
     assertThrows(IOException::class.java) { runBlocking { repository.delete(invalidUrl) } }
   }
 
-  // Breaks if blank URL deletion attempts storage access.
+  /** Breaks if deleting an empty or blank URL calls Firebase instead of doing nothing. */
   @Test
   fun delete_blankUrl_doesNothing() = runTest {
     repository.delete("")
@@ -196,7 +202,7 @@ class ImageStorageFirebaseTest {
     verify(exactly = 0) { firebaseStorage.getReferenceFromUrl(any()) }
   }
 
-  // Breaks if deleting non-existent object throws an exception.
+  /** Breaks if deleting a file that no longer exists throws instead of succeeding quietly. */
   @Test
   fun delete_notFound_doesNotThrow() = runTest {
     val imageUrl =
@@ -210,7 +216,7 @@ class ImageStorageFirebaseTest {
     verify { fileRef.delete() }
   }
 
-  // Breaks if deletion error does not throw IOException.
+  /** Breaks if a failed delete is not reported as an IOException. */
   @Test
   fun delete_failure_throwsIOException() {
     val imageUrl =
@@ -220,7 +226,7 @@ class ImageStorageFirebaseTest {
     assertThrows(IOException::class.java) { runBlocking { repository.delete(imageUrl) } }
   }
 
-  // Breaks if deletion cancellation does not propagate CancellationException.
+  /** Breaks if a cancelled delete is wrapped in another exception instead of being rethrown. */
   @Test
   fun delete_cancellation_propagatesCancellationException() {
     val imageUrl =
@@ -228,5 +234,56 @@ class ImageStorageFirebaseTest {
     every { fileRef.delete() } returns Tasks.forException(CancellationException("Cancelled"))
 
     assertThrows(CancellationException::class.java) { runBlocking { repository.delete(imageUrl) } }
+  }
+
+  /**
+   * Breaks if uploading a file without extension and without a mime type fails instead of falling
+   * back to png, or does not return its download URL.
+   */
+  @Test
+  fun upload_fileWithoutExtensionAndNullMimeType_usesPngDefaults() = runTest {
+    val fileNoExt = File.createTempFile("test_no_ext", "")
+    val image = StoredImage(fileNoExt, mimeType = null)
+    val uploadTask: UploadTask = mockk()
+    every { uploadTask.isComplete } returns true
+    every { uploadTask.isCanceled } returns false
+    every { uploadTask.isSuccessful } returns true
+    every { uploadTask.result } returns mockk()
+    every { uploadTask.exception } returns null
+
+    every { fileRef.putFile(image.uri, any()) } returns uploadTask
+    every { fileRef.downloadUrl } returns Tasks.forResult(Uri.parse("https://example.com/img.png"))
+
+    val url = repository.upload(image, "/profile/")
+    assertEquals("https://example.com/img.png", url)
+    fileNoExt.delete()
+  }
+
+  /**
+   * Breaks if deleting an emulator URL whose path is not under the image folder is not refused with
+   * an IOException.
+   */
+  @Test
+  fun delete_emulatorUrlNotStartingWithImage_throwsIOException() = runTest {
+    val badUrl = "http://10.0.2.2:9199/v0/b/bucket/o/notimage%2Ffile.png?alt=media"
+    every { firebaseStorage.getReferenceFromUrl(badUrl) } throws
+        IllegalArgumentException("Invalid URL")
+
+    assertThrows(IOException::class.java) { runBlocking { repository.delete(badUrl) } }
+  }
+
+  /**
+   * Breaks if a storage failure other than a missing file, such as an exceeded quota, is not
+   * reported as an IOException.
+   */
+  @Test
+  fun delete_otherStorageException_throwsIOException() = runTest {
+    val imageUrl =
+        "https://firebasestorage.googleapis.com/v0/b/bucket/o/image%2Fprofile%2F12345.png?alt=media"
+    val otherStorageException = mockk<StorageException>()
+    every { otherStorageException.errorCode } returns StorageException.ERROR_QUOTA_EXCEEDED
+    every { fileRef.delete() } returns Tasks.forException(otherStorageException)
+
+    assertThrows(IOException::class.java) { runBlocking { repository.delete(imageUrl) } }
   }
 }

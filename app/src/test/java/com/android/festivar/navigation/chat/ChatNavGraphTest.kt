@@ -124,8 +124,8 @@ class ChatNavGraphTest {
   }
 
   /**
-   * Breaks if the event id or signed-in user does not reach the overview, or if its back arrow pops
-   * the route incorrectly.
+   * Breaks if the event id or the signed-in user does not reach the overview, so its chat is
+   * missing, or its back arrow does not leave the previous screen alone on the back stack.
    */
   @Test
   fun routeShowsTheChatsOfItsEventAndBackPopsIt() {

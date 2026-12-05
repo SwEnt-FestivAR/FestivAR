@@ -135,7 +135,7 @@ class EditAnnouncementViewModelTest {
     }
   }
 
-  /** Breaks if the init check on eventId or on announcementId is removed. */
+  /** Breaks if a blank event id or announcement id is accepted when the ViewModel is built. */
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {

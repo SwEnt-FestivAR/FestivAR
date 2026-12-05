@@ -73,7 +73,10 @@ class AnnouncementTest {
   // init rules
   // ---------------------------------------------------------------------------------------- //
 
-  /** An announcement with only the required fields is valid and gets the default values. */
+  /**
+   * Breaks if an announcement with only the required fields does not get an empty content, INFO
+   * priority, no links and no pin.
+   */
   @Test
   fun anAnnouncementWithOnlyTheRequiredFieldsGetsTheDefaultValues() {
     val announcement =
@@ -90,34 +93,34 @@ class AnnouncementTest {
     assertFalse(announcement.pinned)
   }
 
-  /** A blank announcementId is refused. */
+  /** Breaks if an announcement with an empty or blank announcementId is accepted. */
   @Test
   fun aBlankAnnouncementIdIsRefused() {
     assertInvalid(announcementIdMessage) { announcement(announcementId = "") }
     assertInvalid(announcementIdMessage) { announcement(announcementId = " \t\n") }
   }
 
-  /** A blank title is refused. */
+  /** Breaks if an announcement with an empty or blank title is accepted. */
   @Test
   fun aBlankTitleIsRefused() {
     assertInvalid(titleMessage) { announcement(title = "") }
     assertInvalid(titleMessage) { announcement(title = " \t\n") }
   }
 
-  /** A blank authorId is refused. */
+  /** Breaks if an announcement with an empty or blank authorId is accepted. */
   @Test
   fun aBlankAuthorIdIsRefused() {
     assertInvalid(authorIdMessage) { announcement(authorId = "") }
     assertInvalid(authorIdMessage) { announcement(authorId = " \t\n") }
   }
 
-  /** A blank link is refused. */
+  /** Breaks if an announcement with a blank link is accepted. */
   @Test
   fun aBlankLinkIsRefused() {
     assertInvalid(blankLinkMessage) { announcement(links = listOf(link1, " ")) }
   }
 
-  /** A link present twice is refused, even when the duplicates are not next to each other. */
+  /** Breaks if an announcement with the same link twice, not next to each other, is accepted. */
   @Test
   fun aLinkPresentTwiceIsRefused() {
     assertInvalid(duplicateLinkMessage) { announcement(links = listOf(link1, link2, link1)) }
@@ -138,7 +141,7 @@ class AnnouncementTest {
           { at -> announcementWith().editLinks(listOf(link3), at) },
       )
 
-  /** Every edit function refuses a time before updatedAt, even by a single nanosecond. */
+  /** Breaks if an edit function accepts a time before updatedAt, even by one nanosecond. */
   @Test
   fun everyEditFunctionRefusesATimeBeforeUpdatedAt() {
     for (edit in edits) {
@@ -147,8 +150,7 @@ class AnnouncementTest {
   }
 
   /**
-   * Every edit function accepts a modification at the same instant as updatedAt, even in another
-   * time zone.
+   * Breaks if an edit function refuses the same instant as updatedAt, even in another time zone.
    */
   @Test
   fun everyEditFunctionAcceptsTheSameInstantAsUpdatedAt() {
@@ -164,7 +166,7 @@ class AnnouncementTest {
   // editTitle, editContent, editPriority and editLinks
   // ---------------------------------------------------------------------------------------- //
 
-  /** editTitle replaces only the title and updatedAt, and does not change the original. */
+  /** Breaks if editTitle changes another field than the title and updatedAt, or the original. */
   @Test
   fun editTitleReplacesOnlyTheTitleAndUpdatedAt() {
     val announcement = announcementWith()
@@ -176,13 +178,16 @@ class AnnouncementTest {
     assertEquals(updatedAt, announcement.updatedAt)
   }
 
-  /** editTitle refuses a blank title. */
+  /** Breaks if editTitle accepts a blank title. */
   @Test
   fun editTitleRefusesABlankTitle() {
     assertInvalid(titleMessage) { announcementWith().editTitle(" ", later) }
   }
 
-  /** editContent replaces only the content and updatedAt, even by an empty one. */
+  /**
+   * Breaks if editContent changes another field than the content and updatedAt, or refuses an empty
+   * one.
+   */
   @Test
   fun editContentReplacesOnlyTheContentAndUpdatedAt() {
     val announcement = announcementWith()
@@ -193,7 +198,9 @@ class AnnouncementTest {
     )
   }
 
-  /** editPriority replaces only the priority and updatedAt, for every priority. */
+  /**
+   * Breaks if editPriority changes another field than the priority and updatedAt, or the original.
+   */
   @Test
   fun editPriorityReplacesOnlyThePriorityAndUpdatedAt() {
     val announcement = announcementWith()
@@ -207,7 +214,10 @@ class AnnouncementTest {
     assertEquals(AnnouncementPriority.URGENT, announcement.priority)
   }
 
-  /** editLinks replaces only the links and updatedAt, even by an empty list. */
+  /**
+   * Breaks if editLinks changes another field than the links and updatedAt, or refuses an empty
+   * list.
+   */
   @Test
   fun editLinksReplacesOnlyTheLinksAndUpdatedAt() {
     val announcement = announcementWith()
@@ -219,7 +229,7 @@ class AnnouncementTest {
     assertTrue(announcement.editLinks(emptyList(), later).links.isEmpty())
   }
 
-  /** editLinks refuses a list with a blank or a duplicated link. */
+  /** Breaks if editLinks accepts a list with a blank or a duplicated link. */
   @Test
   fun editLinksRefusesABlankOrDuplicatedLink() {
     val announcement = announcementWith()
@@ -232,7 +242,10 @@ class AnnouncementTest {
   // addLink and removeLink
   // ---------------------------------------------------------------------------------------- //
 
-  /** addLink adds the link at the end, updates updatedAt and does not change the original. */
+  /**
+   * Breaks if addLink does not add the link at the end and update updatedAt, or changes the
+   * original.
+   */
   @Test
   fun addLinkAddsTheLinkAtTheEnd() {
     val announcement = announcementWith(links = listOf(link1, link2))
@@ -243,19 +256,19 @@ class AnnouncementTest {
     assertEquals(listOf(link1, link2), announcement.links)
   }
 
-  /** addLink works on an announcement without any link. */
+  /** Breaks if addLink fails on an announcement without any link. */
   @Test
   fun addLinkWorksOnAnAnnouncementWithoutAnyLink() {
     assertEquals(listOf(link1), announcementWith(links = emptyList()).addLink(link1, later).links)
   }
 
-  /** addLink refuses a blank link. */
+  /** Breaks if addLink accepts a blank link. */
   @Test
   fun addLinkRefusesABlankLink() {
     assertInvalid(blankLinkMessage) { announcementWith().addLink(" ", later) }
   }
 
-  /** addLink refuses a link that is already in the announcement. */
+  /** Breaks if addLink accepts a link already in the announcement. */
   @Test
   fun addLinkRefusesALinkAlreadyInTheAnnouncement() {
     assertInvalid(linkAlreadyExistsMessage) {
@@ -263,7 +276,7 @@ class AnnouncementTest {
     }
   }
 
-  /** removeLink removes only the given link, keeps the order of the others and the original. */
+  /** Breaks if removeLink removes another link, changes the order of the others or the original. */
   @Test
   fun removeLinkRemovesOnlyTheGivenLink() {
     val announcement = announcementWith(links = listOf(link1, link2, link3))
@@ -274,13 +287,13 @@ class AnnouncementTest {
     assertEquals(listOf(link1, link2, link3), announcement.links)
   }
 
-  /** removeLink of the last link gives an announcement without any link. */
+  /** Breaks if removing the last link does not leave the announcement without any link. */
   @Test
   fun removingTheLastLinkGivesAnAnnouncementWithoutAnyLink() {
     assertTrue(announcementWith(links = listOf(link1)).removeLink(link1, later).links.isEmpty())
   }
 
-  /** removeLink refuses a link that is not in the announcement. */
+  /** Breaks if removeLink accepts a link that is not in the announcement. */
   @Test
   fun removeLinkRefusesALinkNotInTheAnnouncement() {
     assertInvalid(linkNotPresentMessage) {
@@ -292,7 +305,7 @@ class AnnouncementTest {
   // togglePin
   // ---------------------------------------------------------------------------------------- //
 
-  /** togglePin pins then unpins and keeps every other field, updatedAt included. */
+  /** Breaks if togglePin does not pin then unpin, or changes another field such as updatedAt. */
   @Test
   fun togglePinPinsThenUnpinsAndKeepsUpdatedAt() {
     val announcement = announcementWith()
@@ -308,7 +321,10 @@ class AnnouncementTest {
   // toMap / fromMap, the format stored in Firestore
   // ---------------------------------------------------------------------------------------- //
 
-  /** Red if a field is renamed or changes type, or if reading back loses a field or the zone. */
+  /**
+   * Breaks if a stored field is renamed or changes type, or if reading back loses a field or the
+   * zone.
+   */
   @Test
   fun toMapKeepsEveryFieldAndFromMapReadsItBack() {
     val full = announcementWith().togglePin()
@@ -329,7 +345,7 @@ class AnnouncementTest {
     listOf(full, announcement()).forEach { assertEquals(it, Announcement.fromMap(it.toMap())) }
   }
 
-  /** Red if an announcement saved without content, links or pin state can no longer be read. */
+  /** Breaks if an announcement stored without content, links or pin state can no longer be read. */
   @Test
   fun fromMapGivesTheDefaultsToAnAbsentOrNullOptionalField() {
     val optional = listOf("content", "links", "pinned")
@@ -340,7 +356,10 @@ class AnnouncementTest {
     assertEquals(expected, Announcement.fromMap(stored + optional.associateWith { null }))
   }
 
-  /** Red if invalid stored data is read with a made-up value instead of refused clearly. */
+  /**
+   * Breaks if invalid stored data is read with a made-up value instead of refused with a clear
+   * message.
+   */
   @Test
   fun fromMapRefusesInvalidData() {
     val stored = announcementWith().toMap()

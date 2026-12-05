@@ -26,7 +26,7 @@ class ProfileViewModelUriTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
-  // Breaks if URI selection stops copying and saving the selected profile picture.
+  /** Breaks if choosing a picture by URI stops copying it and saving it as the profile picture. */
   @Test
   fun updateProfilePictureFromUriCopiesImageAndSavesIt() {
     val user = User(uid = "u1", name = "Sara", surname = "Keller")

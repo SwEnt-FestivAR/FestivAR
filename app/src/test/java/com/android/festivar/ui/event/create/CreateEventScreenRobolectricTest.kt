@@ -60,7 +60,10 @@ class CreateEventScreenRobolectricTest {
     }
   }
 
-  /** Breaks if the create event screen preview content does not display core fields. */
+  /**
+   * Breaks if an empty create event form does not show its title, its name field and its Create
+   * button.
+   */
   @Test
   fun createEventScreenPreviewShowsCoreElements() {
     composeTestRule.setContent {
@@ -78,7 +81,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if image viewer and delete button fail to display when an image is present. */
+  /** Breaks if a form with an image does not show the button to delete it. */
   @Test
   fun createEventScreenDisplaysImageViewerWhenImageIsPresent() {
     val viewModel = CreateEventViewModel(dataRepository, creator.uid)
@@ -89,7 +92,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if the create event screen does not display saving indicator when saving. */
+  /** Breaks if a form that is saving does not show the saving indicator. */
   @Test
   fun createEventScreenShowsSavingIndicatorAndDisablesElements() {
     composeTestRule.setContent {
@@ -131,7 +134,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
   }
 
-  /** Breaks if image selection button triggers the photo picker callback. */
+  /** Breaks if tapping the image button does not open the photo picker for images exactly once. */
   @Test
   fun createEventScreenTriggersPhotoPickerOnSelectImageClick() {
     val launchPhotoPicker = mockk<(String) -> Unit>(relaxed = true)
@@ -145,7 +148,7 @@ class CreateEventScreenRobolectricTest {
     verify(exactly = 1) { launchPhotoPicker("image/*") }
   }
 
-  /** Breaks if CreateEventScreenPreview fails to render. */
+  /** Breaks if the preview of the create event screen no longer renders its title. */
   @Test
   fun createEventScreenPreviewRendersSuccessfully() {
     composeTestRule.setContent { CreateEventScreenPreview() }
@@ -168,7 +171,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SAVE_ERROR).assertIsDisplayed()
   }
 
-  /** Breaks if ImagePlaceholderPicker fails to display warning icon. */
+  /** Breaks if the image placeholder with the warning icon crashes when it is drawn. */
   @Test
   fun imagePlaceholderPickerDisplaysWarningIcon() {
     composeTestRule.setContent {
@@ -182,7 +185,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if ImagePlaceholderPicker fails to display load icon. */
+  /** Breaks if the image placeholder with the load icon crashes when it is drawn. */
   @Test
   fun imagePlaceholderPickerDisplaysLoadIcon() {
     composeTestRule.setContent {
@@ -196,7 +199,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if default CreateEventActions parameter functions fail to execute. */
+  /** Breaks if a default handler of CreateEventActions crashes when it is called. */
   @Test
   fun createEventActionsDefaultHandlersExecuteWithoutError() {
     val actions = CreateEventActions()
@@ -209,7 +212,10 @@ class CreateEventScreenRobolectricTest {
     actions.onDeleteImageClick()
   }
 
-  /** Breaks if selecting an image via default photo picker contract fails to trigger viewmodel. */
+  /**
+   * Breaks if an image picked through the default photo picker crashes the screen when it reaches
+   * the ViewModel.
+   */
   @Test
   fun photoPickerContractDispatchesResultToViewModel() {
     val registry = TestActivityResultRegistry()
@@ -230,7 +236,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if screen fails to trigger onBack when isDiscarded becomes true. */
+  /** Breaks if confirming the discard of a changed form does not call onBack exactly once. */
   @Test
   fun createEventScreenNavigatesBackWhenIsDiscarded() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -253,7 +259,7 @@ class CreateEventScreenRobolectricTest {
     verify(exactly = 1) { onBack() }
   }
 
-  /** Breaks if screen fails to trigger onCreated when createdEventId is set. */
+  /** Breaks if setting an image, a name and a start date on a shown form crashes the screen. */
   @Test
   fun createEventScreenCallsOnCreatedWhenCreatedEventIdSet() {
     val onCreated = mockk<() -> Unit>(relaxed = true)
@@ -274,7 +280,9 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if screen fails to trigger onBack when canCreateEvent is false. */
+  /**
+   * Breaks if an anonymous account, which may not create an event, is not sent back exactly once.
+   */
   @Test
   fun createEventScreenNavigatesBackWhenCanCreateEventIsFalse() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -292,7 +300,7 @@ class CreateEventScreenRobolectricTest {
     verify(exactly = 1) { onBack() }
   }
 
-  /** Breaks if ImageViewer fails to render disabled state when saving. */
+  /** Breaks if the image viewer of a form that is saving crashes when it is drawn. */
   @Test
   fun imageViewerDisablesInteractionsWhenSaving() {
     composeTestRule.setContent {
@@ -308,7 +316,8 @@ class CreateEventScreenRobolectricTest {
   }
 
   /**
-   * Breaks if create-event image and discard dialogs do not execute confirm and dismiss actions.
+   * Breaks if a button of the image deletion dialog or of the discard dialog cannot be found or
+   * crashes when tapped.
    */
   @Test
   fun createEventDialogsExecuteConfirmAndDismissActions() {

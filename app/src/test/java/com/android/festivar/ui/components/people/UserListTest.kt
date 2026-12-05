@@ -69,7 +69,7 @@ class UserListTest {
     }
   }
 
-  /** Test that the title, the subtitle and one header per category with its count are shown. */
+  /** Breaks if the title, the subtitle or a category header with its count is not shown. */
   @Test
   fun showsTitleSubtitleAndCategoryHeaders() {
     setList(title = "Members", subtitle = "3 members", categoryOf = ::categoryOf)
@@ -87,8 +87,8 @@ class UserListTest {
   }
 
   /**
-   * Test that by default only the full names are shown, with no title, no header and no click. The
-   * list is called with its users only, so that the default values are the ones used.
+   * Breaks if the list with its default values shows more than the names, or its rows can be
+   * clicked.
    */
   @Test
   fun byDefaultShowsOnlyTheNames() {
@@ -103,7 +103,7 @@ class UserListTest {
     composeTestRule.onNodeWithTag(UserListTestTags.row(lea.uid)).assertHasNoClickAction()
   }
 
-  /** Test that each user gets its own supporting text and tags, up to the maximum of tags. */
+  /** Breaks if a user's supporting text or one of their tags, up to the maximum, is not shown. */
   @Test
   fun showsTheSupportingTextAndTagsOfEachUser() {
     setList(
@@ -117,7 +117,7 @@ class UserListTest {
     repeat(MAX_TAGS_PER_USER) { composeTestRule.onNodeWithText("Tag $it").assertIsDisplayed() }
   }
 
-  /** Test that a user with more tags than the maximum is refused. */
+  /** Breaks if a user with more tags than the maximum is accepted. */
   @Test
   fun moreTagsThanTheMaximumThrows() {
     assertThrows(IllegalArgumentException::class.java) {
@@ -125,7 +125,7 @@ class UserListTest {
     }
   }
 
-  /** Test that clicking a row gives its user to onUserClick. */
+  /** Breaks if clicking a row does not give its user to onUserClick. */
   @Test
   fun clickingARowGivesItsUser() {
     val clicked = mutableListOf<User>()
@@ -136,7 +136,7 @@ class UserListTest {
     assertEquals(listOf(lea), clicked)
   }
 
-  /** Test that the list scrolls down to a user far below the screen. */
+  /** Breaks if the list cannot scroll down to a user far below the screen. */
   @Test
   fun scrollsToTheLastUser() {
     setList(users = List(50) { User("u$it", name = "User $it") })
@@ -148,7 +148,8 @@ class UserListTest {
   }
 
   /**
-   * Test that a given scroll state starts the list at its position, and is updated by scrolling.
+   * Breaks if the list ignores the given scroll state or modifier, or scrolling does not update the
+   * state.
    */
   @Test
   fun listStartsAtTheGivenScrollStateAndUpdatesIt() {
@@ -176,7 +177,10 @@ class UserListTest {
     assertTrue(listState.firstVisibleItemIndex <= 2)
   }
 
-  /** Test that the sheet passes every option of the list on, a custom last category included. */
+  /**
+   * Breaks if the sheet does not pass one of its options to the list, a custom last category
+   * included.
+   */
   @OptIn(ExperimentalMaterial3Api::class)
   @Test
   fun bottomSheetPassesEveryOptionToTheList() {
@@ -207,7 +211,10 @@ class UserListTest {
     composeTestRule.onNodeWithText("Organizer").assertIsDisplayed()
   }
 
-  /** Test that the sheet shows the list, here a subtitle without title, and forwards clicks. */
+  /**
+   * Breaks if the sheet does not show the list, with a subtitle and no title, or does not forward
+   * clicks.
+   */
   @OptIn(ExperimentalMaterial3Api::class)
   @Test
   fun bottomSheetShowsTheListAndForwardsClicks() {
@@ -230,7 +237,8 @@ class UserListTest {
   }
 
   /**
-   * Test that back closes the sheet through onDismissRequest, and that by default rows ignore taps.
+   * Breaks if back does not call onDismissRequest once, or the rows of the sheet can be clicked by
+   * default.
    */
   @OptIn(ExperimentalMaterial3Api::class)
   @Test

@@ -5,6 +5,7 @@ import org.junit.Test
 
 class PointTest {
 
+  /** Breaks if distanceTo does not give the Euclidean distance between two points. */
   @Test
   fun checkSimpleDistance() {
     val p1 = Point(2.5, 4.0)

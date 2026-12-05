@@ -19,9 +19,10 @@ class ChatRowLabelsTest {
   private fun labelOf(date: LocalDate, time: LocalTime = LocalTime.of(14, 2)): String =
       lastMessageTimeLabel(date.atTime(time).atZone(ZoneId.of("Europe/Zurich")), today)
 
-  // Breaks if a message of today does not show its time, if the weekday window loses yesterday or
-  // its sixth day, or reaches the seventh (which has today's weekday), or if a message dated after
-  // today (e.g. a clock set back) shows a weekday instead of its date.
+  /**
+   * Breaks if a message of today does not show its time, the six days before do not show their
+   * weekday, or an older or future day does not show its date.
+   */
   @Test
   fun todayShowsTheTimeTheSixDaysBeforeTheWeekdayAndOtherDaysTheDate() {
     assertEquals(formatTime(LocalTime.of(14, 2)), labelOf(today))
@@ -34,8 +35,10 @@ class ChatRowLabelsTest {
     }
   }
 
-  // Breaks if the user's own message is not labelled with ownLabel, if another author is not named,
-  // or if a blank name or a deleted author still gives a sender instead of none.
+  /**
+   * Breaks if the user's own message does not show ownLabel, another author is not named, or a
+   * blank or deleted author still gives a sender.
+   */
   @Test
   fun senderIsOwnLabelThenTheAuthorsNameOrNone() {
     val author = User("u1", "Andi")

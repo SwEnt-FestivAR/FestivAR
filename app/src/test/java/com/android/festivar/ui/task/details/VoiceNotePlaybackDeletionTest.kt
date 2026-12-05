@@ -143,7 +143,10 @@ class VoiceNotePlaybackDeletionTest {
     assertFalse(nonOwnerHost.finishedWithFailure)
   }
 
-  /** Breaks if deletion does not stop playback before removing remote audio. */
+  /**
+   * Breaks if deleting does not save the task without its note, or does not stop the playback
+   * before deleting the audio.
+   */
   @Test
   fun deletion_savesTheTaskStopsPlaybackAndDeletesAudio() {
     val calls = mutableListOf<String>()
@@ -299,7 +302,10 @@ class VoiceNotePlaybackDeletionTest {
     assertEquals(PlayerState.Playing(note.audioUrl), player.state.value)
   }
 
-  /** Breaks if permission state or resource release is not routed by the controller. */
+  /**
+   * Breaks if the controller does not ask for a missing microphone, ignores the permission result,
+   * or release does not cancel the recording and free the player.
+   */
   @Test
   fun controller_routesMicrophonePermissionAndRelease() {
     val controller = VoiceNoteController(scope, PlaybackHost(task.copy(voiceNote = null)), services)
@@ -325,7 +331,10 @@ class VoiceNotePlaybackDeletionTest {
     assertTrue(player.released)
   }
 
-  /** Breaks if recording cancellation and send retry are not routed by the controller. */
+  /**
+   * Breaks if cancelling the send dialog does not close it, or retry after a failed upload does not
+   * send the recording.
+   */
   @Test
   fun controller_routesRecordingCancellationAndSendRetry() {
     val emptyHost = PlaybackHost(task.copy(voiceNote = null))
@@ -350,7 +359,10 @@ class VoiceNotePlaybackDeletionTest {
     assertEquals(1, storage.uploads.size)
   }
 
-  /** Breaks if callbacks cannot complete recording or dismiss recorder failures. */
+  /**
+   * Breaks if the callbacks cannot record and send a note, or cannot dismiss a recording that
+   * failed to start.
+   */
   @Test
   fun controller_callbacksRouteRecordingSuccessAndFailureDismissal() {
     val emptyHost = PlaybackHost(task.copy(voiceNote = null))

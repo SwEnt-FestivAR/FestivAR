@@ -101,7 +101,7 @@ class EventDetailsScreenTest {
   private val eventDifferentYear = eventSameMonth.copy(endDate = eventStartDate.plusYears(1))
   private val eventNoTasks = eventSameMonth.copy(tasks = emptyList())
 
-  /** Red if the screen does not display the event information and expected controls. */
+  /** Breaks if the screen does not show the event's information, open tasks and controls. */
   @Test
   fun displaysEventDataAndTaggedElements() {
     val event = eventSameMonth
@@ -262,7 +262,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Open")
   }
 
-  /** Breaks if a closed event still shows the Open chip. */
+  /** Breaks if a closed event does not show the Closed chip. */
   @Test
   fun statusChipShowsClosedForClosedEvent() {
     setContent(eventSameMonth.copy(closed = true))
@@ -272,7 +272,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Closed")
   }
 
-  /** Red if an event ending on its start day is formatted as a multi-day event. */
+  /** Breaks if an event ending on its start day is shown as a multi-day event. */
   @Test
   fun displaysSameDayEventDate() {
     setContent(eventSameDay)
@@ -281,7 +281,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Fri 16 Oct · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event spanning one month is formatted without both endpoint dates. */
+  /** Breaks if an event over two months is not shown with both its dates. */
   @Test
   fun displaysDifferentMonthEventDate() {
     setContent(eventDifferentMonth)
@@ -290,7 +290,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Fri 16 Oct to Mon 16 Nov · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event spanning one year omits either year from the displayed date. */
+  /** Breaks if an event over two years omits one of its years. */
   @Test
   fun displaysDifferentYearEventDate() {
     setContent(eventDifferentYear)
@@ -299,7 +299,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Fri 16 Oct 2026 to Sat 16 Oct 2027 · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event with no tasks displays incorrect task statistics. */
+  /** Breaks if an event without tasks does not show zero of zero open tasks. */
   @Test
   fun displaysNoTasksEventStatistics() {
     setContent(eventNoTasks)
@@ -307,7 +307,9 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("of 0").assertIsDisplayed()
   }
 
-  /** Red if a fetch failure leaves event content or actions visible. */
+  /**
+   * Breaks if a failed fetch does not show the error, or leaves the event or its actions visible.
+   */
   @Test
   fun displaysErrorWhenEventCannotBeFetched() {
     setContentFailingToFetch()
@@ -329,7 +331,7 @@ class EventDetailsScreenTest {
     )
   }
 
-  /** Red if clicking See tasks does not invoke the supplied callback exactly once. */
+  /** Breaks if See tasks does not call its callback exactly once. */
   @Test
   fun clickingSeeTasksButtonCallsOnTasksButtonClicked() {
     val onTasksButtonClicked = mockk<() -> Unit>(relaxed = true)
@@ -363,6 +365,32 @@ class EventDetailsScreenTest {
         .assertIsDisplayed()
         .assertTextEquals("Announcements")
     composeTestRule.onNodeWithText(announcement.title).assertDoesNotExist()
+  }
+
+  /** Breaks if the event details lose the way into AR, or label it as something else. */
+  @Test
+  fun theArRowIsShownUnderTheAnnouncements() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .assertIsDisplayed()
+        .assertTextEquals("AR view")
+  }
+
+  /**
+   * Breaks if the AR row calls nothing, calls twice, or does not pass the title of the event, which
+   * the AR view shows at its top.
+   */
+  @Test
+  fun clickingTheArRowCallsOnArClickedWithTheTitleOfTheEvent() {
+    val titles = mutableListOf<String>()
+
+    setContent(eventSameMonth, onArClicked = { titles += it })
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).performClick()
+
+    assertEquals(listOf(eventSameMonth.title), titles)
   }
 
   /** Breaks if clicking the announcements row does not invoke the callback exactly once. */
@@ -444,7 +472,7 @@ class EventDetailsScreenTest {
     assertTrue(announcementsBounds.bottom <= membersTop)
   }
 
-  /** Red if clicking Back does not invoke the supplied callback exactly once. */
+  /** Breaks if Back does not call onBack exactly once. */
   @Test
   fun clickingBackButtonCallsOnBack() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -726,6 +754,7 @@ class EventDetailsScreenTest {
       onChatsClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
+      onArClicked: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
       CompositionLocalProvider(
@@ -740,6 +769,7 @@ class EventDetailsScreenTest {
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,
+            onArClicked = onArClicked,
         )
       }
     }
