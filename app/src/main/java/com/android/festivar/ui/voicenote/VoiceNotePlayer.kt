@@ -54,7 +54,8 @@ import java.time.Duration
  * @param waveform The bars of the note, between 0 and 1. The waveform is flat without any.
  * @param position How far the note was played, or `null` if it is neither playing nor paused.
  * @param onSeek Moves the note to a position, when the user lifts the finger from the waveform.
- *   While the finger holds it, the thumb and the time follow the finger.
+ *   While the finger holds it, the thumb and the time follow the finger. A note that plays is
+ *   paused as soon as the finger slides, and stays paused where it is lifted.
  * @param trailing An action at the end of the card, `null` if there is none. The card is narrower
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
@@ -75,6 +76,8 @@ internal fun VoiceNotePlayer(
   // The gesture lives as long as the card, so it reads the latest values.
   val currentDuration by rememberUpdatedState(duration)
   val currentOnSeek by rememberUpdatedState(onSeek)
+  val currentIsPlaying by rememberUpdatedState(isPlaying)
+  val currentOnTogglePlay by rememberUpdatedState(onTogglePlay)
   val playedProgress =
       if (position == null) 0f else position.toMillis().toFloat() / duration.toMillis()
   // A card with nothing to play cannot be moved in.
@@ -82,6 +85,7 @@ internal fun VoiceNotePlayer(
       if (enabled) {
         Modifier.seekGesture(
             onMove = { heldAt = it },
+            onDragStart = { if (currentIsPlaying) currentOnTogglePlay() },
             onRelease = { fraction ->
               heldAt = null
               if (fraction != null) currentOnSeek(currentDuration.at(fraction))
@@ -126,10 +130,14 @@ private fun Duration.at(fraction: Float): Duration =
 
 /**
  * Follows the finger on the waveform. [onMove] gets where it is, between 0 and 1, as soon as it
- * touches and while it slides. [onRelease] gets where it was lifted, or `null` if the page took the
- * gesture to scroll.
+ * touches and while it slides. [onDragStart] is called once the finger starts to slide, not on a
+ * tap. [onRelease] gets where it was lifted, or `null` if the page took the gesture to scroll.
  */
-private fun Modifier.seekGesture(onMove: (Float) -> Unit, onRelease: (Float?) -> Unit) =
+private fun Modifier.seekGesture(
+    onMove: (Float) -> Unit,
+    onDragStart: () -> Unit,
+    onRelease: (Float?) -> Unit,
+) =
     pointerInput(Unit) {
       fun fractionAt(x: Float) = if (size.width == 0) 0f else (x / size.width).coerceIn(0f, 1f)
       awaitEachGesture {
@@ -143,6 +151,7 @@ private fun Modifier.seekGesture(onMove: (Float) -> Unit, onRelease: (Float?) ->
           onRelease(if (lifted) fraction else null)
           return@awaitEachGesture
         }
+        onDragStart()
         fraction = fractionAt(drag.position.x)
         onMove(fraction)
         val lifted =
