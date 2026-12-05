@@ -31,8 +31,8 @@ object TaskMapCardTestTags {
 internal data class TaskMapPin(val kind: MapPinKind, val position: GeoPosition)
 
 /**
- * What the task map draws for a task at [location]: one task pin on it, and nothing else. The map
- * looks at the position of the pins, so the camera is on the pin.
+ * What the task map draws for a task at [location]: one task pin on it, and nothing else. The
+ * camera is centred on [location], where that pin stands.
  */
 internal fun taskMapPins(location: GeoPosition): List<TaskMapPin> =
     listOf(TaskMapPin(MapPinKind.TASK, location))
@@ -56,7 +56,7 @@ fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Mod
           .background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
   ) {
     MapCard(
-        locations = pins.map { it.position },
+        cameraCenter = location,
         modifier = Modifier.fillMaxWidth().height(123.dp),
         shape = RectangleShape,
     ) {
