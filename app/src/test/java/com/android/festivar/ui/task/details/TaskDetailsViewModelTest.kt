@@ -899,6 +899,13 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.permissions.markDonePermission)
   }
 
+  /** Breaks if load() does not populate eventTitle from the task's event. */
+  @Test
+  fun load_populatesEventTitleFromTheEvent() {
+    val vm = viewModel(task())
+    assertEquals("Summer festival", vm.uiState.value.eventTitle)
+  }
+
   /** Breaks if a role changed meanwhile is not applied once an action is saved. */
   @Test
   fun save_appliesTheLatestRoleOfTheUser() {
