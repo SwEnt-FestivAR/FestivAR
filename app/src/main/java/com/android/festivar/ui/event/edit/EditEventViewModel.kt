@@ -26,11 +26,14 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val SAVE_TIMEOUT_MS = 15_000L
@@ -193,8 +196,22 @@ class EditEventViewModel(
   val uiState: StateFlow<EditEventUIState> = formState
   private var loadJob: Job? = null
 
+  private var originalImageUrl: String? = null
+  private val uploadedImageUrls = mutableSetOf<String>()
+
   init {
     require(saveTimeoutMs > 0) { "saveTimeoutMs must be positive" }
+  }
+
+  override fun updateState(change: (EditEventUIState) -> EditEventUIState) {
+    super.updateState { oldState ->
+      val newState = change(oldState)
+      val newUrl = newState.imageUrl
+      if (!newUrl.isNullOrBlank() && newUrl != originalImageUrl) {
+        uploadedImageUrls.add(newUrl)
+      }
+      newState
+    }
   }
 
   override fun clearError(state: EditEventUIState) = state.copy(errorMsg = null)
@@ -235,6 +252,7 @@ class EditEventViewModel(
       try {
         val event = eventsRepository.getEvent(eventId)
         if (canEdit(event)) {
+          originalImageUrl = event.imageUrl.ifBlank { null }
           updateState { it.load(event) }
         } else {
           updateState { it.copy(isLoading = false, canEditEvent = false) }
@@ -264,6 +282,10 @@ class EditEventViewModel(
 
   /** Discards the draft and restores the loaded event, or marks an unloaded form as discarded. */
   fun confirmDiscard() {
+    val urlsToDelete = uploadedImageUrls.filter { it != originalImageUrl }
+    uploadedImageUrls.clear()
+    deleteImagesFromStorage(urlsToDelete, "discard")
+
     updateState {
       val original = it.event
       if (original == null) {
@@ -309,6 +331,8 @@ class EditEventViewModel(
                 imageUrl = updatedEvent.imageUrl,
             )
         withTimeout(saveTimeoutMs) { eventsRepository.editEvent(eventToSave.eventId, eventToSave) }
+        val savedImageUrl = eventToSave.imageUrl.ifBlank { null }
+        cleanUpSupersededImagesOnSave(savedImageUrl)
         updateState { it.load(eventToSave).copy(savedEventId = eventToSave.eventId) }
       } catch (e: TimeoutCancellationException) {
         onSaveFailed(updatedEvent, e)
@@ -332,9 +356,56 @@ class EditEventViewModel(
         )
 
     if (storedEvent != null && storedEvent.hasSameFormValuesAs(updatedEvent)) {
+      val savedImageUrl = storedEvent.imageUrl.ifBlank { null }
+      cleanUpSupersededImagesOnSave(savedImageUrl)
       updateState { it.load(storedEvent).copy(savedEventId = storedEvent.eventId) }
     } else {
       updateState { it.copy(isSaving = false, errorMsg = R.string.edit_event_error_save_failed) }
+    }
+  }
+
+  private fun cleanUpSupersededImagesOnSave(savedImageUrl: String?) {
+    val urlsToDelete = mutableListOf<String>()
+    val original = originalImageUrl
+    if (!original.isNullOrBlank() && original != savedImageUrl) {
+      urlsToDelete.add(original)
+    }
+    urlsToDelete.addAll(uploadedImageUrls.filter { it != savedImageUrl })
+    uploadedImageUrls.clear()
+    originalImageUrl = savedImageUrl
+    deleteImagesFromStorage(urlsToDelete, "save")
+  }
+
+  private fun deleteImagesFromStorage(urls: List<String>, actionTag: String) {
+    if (urls.isEmpty()) return
+    viewModelScope.launch(ioDispatcher) {
+      withContext(NonCancellable) {
+        for (url in urls) {
+          try {
+            imageStorage.delete(url)
+          } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error deleting image on $actionTag: $url", e)
+          }
+        }
+      }
+    }
+  }
+
+  override fun onCleared() {
+    if (currentState.savedEventId == null) {
+      val urlsToDelete = uploadedImageUrls.filter { it != originalImageUrl }
+      uploadedImageUrls.clear()
+      if (urlsToDelete.isNotEmpty()) {
+        CoroutineScope(ioDispatcher + NonCancellable).launch {
+          for (url in urlsToDelete) {
+            try {
+              imageStorage.delete(url)
+            } catch (e: Exception) {
+              Log.e(LOG_TAG, "Error deleting image on ViewModel cleared: $url", e)
+            }
+          }
+        }
+      }
     }
   }
 
