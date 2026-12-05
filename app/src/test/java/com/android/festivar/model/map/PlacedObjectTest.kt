@@ -20,20 +20,6 @@ class PlacedObjectTest {
           rotationDegrees = 45.0,
       )
 
-  /** The same object built through [PlacedObject.create] with [rotation]. */
-  private fun createWithRotation(rotation: Double) =
-      PlacedObject.create(
-          stage.objectId,
-          stage.eventId,
-          stage.name,
-          stage.kind,
-          stage.position,
-          stage.widthMeters,
-          stage.depthMeters,
-          stage.heightMeters,
-          rotation,
-      )
-
   private fun assertRejected(build: () -> Unit) {
     assertThrows(IllegalArgumentException::class.java) { build() }
   }
@@ -169,29 +155,6 @@ class PlacedObjectTest {
   /** Breaks if the constructor accepts a rotation of 360, the same direction as 0. */
   @Test fun init_rejectsFullTurnRotation() = assertRejected { stage.copy(rotationDegrees = 360.0) }
 
-  // ********************************* create ********************************* //
-
-  /** Breaks if create stops bringing a rotation above a full turn back within range. */
-  @Test
-  fun create_normalisesRotationAboveFullTurn() {
-    assertEquals(stage.copy(rotationDegrees = 10.0), createWithRotation(370.0))
-  }
-
-  /** Breaks if create stops bringing a negative rotation back within range. */
-  @Test
-  fun create_normalisesNegativeRotation() {
-    assertEquals(stage.copy(rotationDegrees = 270.0), createWithRotation(-90.0))
-  }
-
-  /** Breaks if create turns a full turn into 360 instead of 0. */
-  @Test
-  fun create_normalisesFullTurnToZero() {
-    assertEquals(stage.copy(rotationDegrees = 0.0), createWithRotation(360.0))
-  }
-
-  /** Breaks if create accepts a NaN rotation. */
-  @Test fun create_rejectsNanRotation() = assertRejected { createWithRotation(Double.NaN) }
-
   // ********************************* toMap and fromMap ********************************* //
 
   /** Breaks if toMap or fromMap loses or changes a field. */
@@ -255,6 +218,26 @@ class PlacedObjectTest {
   @Test
   fun fromMap_rejectsValueBreakingARule() {
     val stored = stage.toMap() + ("heightMeters" to 0.0)
+
+    assertThrows(IllegalArgumentException::class.java) { PlacedObject.fromMap(stored) }
+  }
+
+  /**
+   * Breaks if fromMap turns a stored full turn into 360, or leaves a negative rotation as it is.
+   */
+  @Test
+  fun fromMap_normalisesFullTurnAndNegativeRotation() {
+    val fullTurn = PlacedObject.fromMap(stage.toMap() + ("rotationDegrees" to 360.0))
+    val negative = PlacedObject.fromMap(stage.toMap() + ("rotationDegrees" to -90.0))
+
+    assertEquals(0.0, fullTurn.rotationDegrees, 0.0)
+    assertEquals(270.0, negative.rotationDegrees, 0.0)
+  }
+
+  /** Breaks if fromMap accepts a stored rotation that is not a number. */
+  @Test
+  fun fromMap_rejectsNanRotation() {
+    val stored = stage.toMap() + ("rotationDegrees" to Double.NaN)
 
     assertThrows(IllegalArgumentException::class.java) { PlacedObject.fromMap(stored) }
   }
