@@ -32,6 +32,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.task.DiscardTaskDialog
 import com.android.festivar.ui.task.TaskFormActions
 import com.android.festivar.ui.task.TaskFormBackHandling
@@ -75,6 +76,7 @@ fun EditTaskScreen(
     modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsState()
+  val locationSuggestions by viewModel.locationSuggestions.collectAsState()
   LaunchedEffect(Unit) { viewModel.load() }
 
   // The latest callback is called, even if the caller passed a new one during the save.
@@ -93,6 +95,7 @@ fun EditTaskScreen(
         actions = taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save),
         onRetry = viewModel::load,
         modifier = modifier,
+        locationSuggestions = locationSuggestions,
     )
   }
 }
@@ -105,6 +108,8 @@ fun EditTaskScreen(
  *
  * @param actions The form's input; `onSubmit` saves the edit.
  * @param onRetry Loads the task again after a failed load.
+ * @param locationSuggestions What the location field lists below the text. With the default, the
+ *   list stays closed.
  */
 @Composable
 fun EditTaskContent(
@@ -112,6 +117,7 @@ fun EditTaskContent(
     actions: TaskFormActions,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
 ) {
   Box(modifier = modifier.testTag(EditTaskScreenTestTags.SCREEN)) {
     val loadError = state.errorMsg
@@ -126,6 +132,7 @@ fun EditTaskContent(
               canSubmit = state.canSave,
               errorMsg = state.errorMsg,
               maxAssignError = state.maxAssignError,
+              locationSuggestions = locationSuggestions,
           )
       loadError != null && !state.isLoading ->
           NoForm(actions.onBack) { LoadError(loadError, onRetry) }
