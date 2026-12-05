@@ -9,6 +9,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
 import com.android.festivar.model.images.ImageStorage
+import com.android.festivar.model.map.PlacedObjectsRepository
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.user.User
@@ -36,6 +37,8 @@ import kotlinx.coroutines.withContext
  * @property eventsRepository The repository storing the [Event]s.
  * @property usersRepository The repository storing the [User]s.
  * @property chatRepository The repository storing the chats, when configured.
+ * @property placedObjectsRepository The repository storing the objects placed on the site of each
+ *   event, when configured.
  */
 interface DataRepository {
 
@@ -45,6 +48,7 @@ interface DataRepository {
   val usersRepository: UsersRepository
   val chatRepository: ChatRepository?
   val imageStorage: ImageStorage
+  val placedObjectsRepository: PlacedObjectsRepository?
 
   /**
    * Runs every undo, even if some fail, without being canceled by the calling coroutine.
