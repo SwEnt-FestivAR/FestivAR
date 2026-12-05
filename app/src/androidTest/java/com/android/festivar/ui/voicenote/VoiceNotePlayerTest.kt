@@ -258,10 +258,13 @@ class VoiceNotePlayerTest {
     waveform().assert(hasProgress(1f))
   }
 
-  /** Breaks if a tap at the start, middle or end of the waveform does not move the note there. */
+  /**
+   * Breaks if a tap at the start, middle or end of the waveform does not move the note there, or
+   * pauses a note that plays.
+   */
   @Test
-  fun tapsAtTheStartMiddleAndEndMoveTheNoteThere() {
-    show()
+  fun tapsAtTheStartMiddleAndEndMoveThePlayingNoteThereWithoutPausingIt() {
+    show(isPlaying = true)
     val positions = mutableListOf<Duration>()
 
     waveform().performTouchInput { click(centerLeft) }
@@ -273,14 +276,15 @@ class VoiceNotePlayerTest {
     assertEquals(Duration.ofSeconds(7), positions[1])
     // The last pixel is a little before the very end of the note.
     assertTrue(positions[2] >= Duration.ofMillis(13_900))
+    verify(exactly = 0) { onTogglePlay() }
   }
 
   /**
-   * Breaks if dragging does not show the new position at once, moves the note before the finger is
-   * lifted, or keeps showing the dragged position once it is lifted.
+   * Breaks if dragging does not pause the playing note and show the new position at once, moves the
+   * note before the finger is lifted, or keeps showing the dragged position once it is lifted.
    */
   @Test
-  fun dragShowsThePositionAtOnceThenMovesTheNoteAndShowsItsPositionOnRelease() {
+  fun dragPausesTheNoteShowsThePositionAtOnceThenMovesTheNoteOnRelease() {
     show(isPlaying = true, position = Duration.ZERO)
 
     waveform().performTouchInput {
@@ -289,6 +293,7 @@ class VoiceNotePlayerTest {
     }
     tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
     waveform().assert(hasProgress(0.5f))
+    verify(exactly = 1) { onTogglePlay() }
     verify(exactly = 0) { onSeek(any()) }
     waveform().performTouchInput { up() }
 
