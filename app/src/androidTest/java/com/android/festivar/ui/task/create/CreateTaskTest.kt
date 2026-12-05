@@ -29,6 +29,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
@@ -76,6 +77,9 @@ abstract class CreateTaskTest {
   var addTaskFails = false
   var addTaskGate: CompletableDeferred<Unit>? = null
 
+  /** The place search: it finds nothing, so no test calls Nominatim, unless a subclass says. */
+  open val locationRepository = LocationRepository { emptyList() }
+
   @Before
   open fun setUp() {
     repository = TasksRepositoryLocal()
@@ -110,7 +114,13 @@ abstract class CreateTaskTest {
             eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = UsersRepositoryLocal(listOf(owner, staff)),
         )
-    viewModel = CreateTaskViewModel(EVENT_ID, userId, dataRepository)
+    viewModel =
+        CreateTaskViewModel(
+            EVENT_ID,
+            userId,
+            dataRepository,
+            locationRepository = locationRepository,
+        )
     createdCount = 0
     backCount = 0
     addTaskFails = false
