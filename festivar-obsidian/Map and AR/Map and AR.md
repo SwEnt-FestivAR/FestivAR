@@ -3,6 +3,8 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, map-and-ar]
 area: Map and AR
 ---
+
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Map and AR
 
 This area holds the shared Google map composables (a read-only map card with a pin on the details screens of an event and of a task, and a full-screen map), the search of a place by name through Nominatim for the location field of the forms, and the AR view of an event (ARCore through SceneView: ground detection and one anchor placed by a tap). Its model is the named place `Location`, the coordinate types `GeoPosition` and `LocalPosition`, a library of pure geometry functions, and the check of whether the phone can run AR.
@@ -20,7 +22,7 @@ State of the code today: the map only shows a stored `Location` of an event or a
 
 ## Other areas
 
-- [[Events]]: the event details screen shows the map card and the "AR view" row; the event forms hold the venue field.
+- [[Events]]: the event details screen shows the map card and the "AR view" row; the event forms hold the location field.
 - [[Tasks]]: the task details screen shows the task map card.
 - [[Navigation and app shell]]: the `Ar` route.
 - [[Shared components]]: `FestivarTextField`, `FixedBottomBar`.
