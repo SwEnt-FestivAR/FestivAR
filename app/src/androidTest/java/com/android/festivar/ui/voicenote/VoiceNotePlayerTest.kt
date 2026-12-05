@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -31,6 +34,7 @@ import io.mockk.confirmVerified
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.Duration
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -234,6 +238,24 @@ class VoiceNotePlayerTest {
 
     tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
     waveform().assert(hasProgress(1f))
+  }
+
+  /**
+   * Breaks if the waveform grows or shrinks while the time counts, because the digits of the time
+   * are not all as wide (a 1 is narrower than a 0).
+   */
+  @Test
+  fun waveformKeepsItsWidthWhileTheTimeCounts() {
+    var position by mutableStateOf(Duration.ZERO)
+    composeTestRule.setContent {
+      AppTheme { PlayerCard(CARD, isPlaying = true, position = position) }
+    }
+    val width = waveform().getBoundsInRoot().let { it.right - it.left }.value
+
+    position = Duration.ofSeconds(11)
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:11")
+    assertEquals(width, waveform().getBoundsInRoot().let { it.right - it.left }.value, 0f)
   }
 
   private companion object {
