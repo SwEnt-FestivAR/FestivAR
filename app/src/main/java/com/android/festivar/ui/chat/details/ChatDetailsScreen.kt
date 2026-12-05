@@ -1,11 +1,18 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.details
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +53,7 @@ import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.people.UserList
+import com.android.festivar.ui.components.people.defaultUserListName
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.event.details.labelRes
 import com.android.festivar.ui.theme.AppTheme
@@ -52,6 +61,8 @@ import com.android.festivar.ui.theme.AppTheme
 object ChatDetailsScreenTestTags {
   const val BACK_BUTTON = "chatDetailsBackButton"
   const val TITLE = "chatDetailsTitle"
+  const val CHAT_NAME = "chatDetailsChatName"
+  const val EVENT_NAME = "chatDetailsEventName"
   const val MORE_BUTTON = "chatDetailsMoreButton"
   const val EDIT_CHAT = "chatDetailsEditChat"
   const val DELETE_CHAT = "chatDetailsDeleteChat"
@@ -66,9 +77,10 @@ object ChatDetailsScreenTestTags {
 }
 
 /**
- * Screen showing a chat: its name in the top bar, the number of its members and the members with
- * their role. A user whose role may edit the chat gets a menu to edit or delete it. The chat is
- * fetched again every time the screen comes back to the front, e.g. after editing it.
+ * Screen showing a chat: "Chat details" in the top bar, a header with the chat icon, its name and
+ * its event title, the number of its members and the members with their role. A user whose role may
+ * edit the chat gets a menu to edit or delete it. The chat is fetched again every time the screen
+ * comes back to the front, e.g. after editing it.
  *
  * A user who may not see the chat leaves the screen, and so does everyone once the chat is deleted.
  *
@@ -154,8 +166,7 @@ fun ChatDetailsContent(
             },
             title = {
               Text(
-                  // The chat is null until the first load succeeds
-                  text = chat?.name ?: stringResource(R.string.chat_details_title_fallback),
+                  text = stringResource(R.string.chat_details_title),
                   style = MaterialTheme.typography.titleLarge,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
@@ -198,7 +209,11 @@ fun ChatDetailsContent(
       },
   ) { padding ->
     when {
-      chat != null -> Members(uiState.members, Modifier.fillMaxSize().padding(padding))
+      chat != null ->
+          Column(Modifier.fillMaxSize().padding(padding)) {
+            ChatHeader(name = chat.name, eventTitle = uiState.eventTitle)
+            Members(uiState.members, Modifier.weight(1f))
+          }
       uiState.errorMsg != null && !uiState.isLoading ->
           Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
             Column(
@@ -244,23 +259,63 @@ fun ChatDetailsContent(
   }
 }
 
-/** The number of [members], then their list, each with their role under their name. */
+/** The round chat icon, the [name] of the chat and the [eventTitle] of its event, centred. */
+@Composable
+private fun ChatHeader(name: String, eventTitle: String) {
+  Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp),
+  ) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.size(72.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+    ) {
+      Icon(
+          painter = painterResource(R.drawable.ic_groups),
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.size(32.dp),
+      )
+    }
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text = name,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(ChatDetailsScreenTestTags.CHAT_NAME),
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = eventTitle,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(ChatDetailsScreenTestTags.EVENT_NAME),
+    )
+    // The member count adds 8dp of padding above itself
+    Spacer(Modifier.height(12.dp))
+  }
+}
+
+/**
+ * The number of [members], then their list, each with their role under their name. The signed-in
+ * member is followed by "(you)".
+ */
 @Composable
 private fun Members(members: List<ChatDetailsMember>, modifier: Modifier = Modifier) {
-  // Not a composable lambda in UserList, so the lines are computed here
-  val supporting = members.associate { member ->
-    val roleLabel = member.role?.let { stringResource(it.labelRes()) }
-    member.user.uid to
-        when {
-          roleLabel == null -> null
-          member.isCurrentUser -> stringResource(R.string.chat_details_member_role_you, roleLabel)
-          else -> roleLabel
-        }
+  // Not composable lambdas in UserList, so the lines are computed here
+  val roles = members.associate { member ->
+    member.user.uid to member.role?.let { stringResource(it.labelRes()) }
   }
+  val me = members.firstOrNull { it.isCurrentUser }?.user
+  val myName = me?.let { stringResource(R.string.chat_details_member_you, defaultUserListName(it)) }
   Column(modifier) {
     Text(
         text = pluralStringResource(R.plurals.join_event_members, members.size, members.size),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
         modifier =
             Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)
                 .testTag(ChatDetailsScreenTestTags.MEMBER_COUNT),
@@ -268,7 +323,10 @@ private fun Members(members: List<ChatDetailsMember>, modifier: Modifier = Modif
     UserList(
         users = members.map { it.user },
         modifier = Modifier.weight(1f),
-        supportingText = { supporting[it.uid] },
+        displayName = {
+          if (myName != null && it.uid == me?.uid) myName else defaultUserListName(it)
+        },
+        supportingText = { roles[it.uid] },
     )
   }
 }
@@ -284,6 +342,7 @@ private val previewMembers =
 private fun previewState(permissions: ChatDetailsPermissions) =
     ChatDetailsUIState(
         chat = Chat("bar", "event-1", name = "Bar crew"),
+        eventTitle = "Fête de l'Asso 2026",
         members = previewMembers,
         permissions = permissions,
         isLoading = false,

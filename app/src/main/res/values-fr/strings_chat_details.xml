@@ -2,8 +2,7 @@
 <resources>
     <string name="chat_details_load_failed">Impossible de charger la discussion.</string>
     <string name="chat_details_delete_failed">Impossible de supprimer la discussion. Réessayez.</string>
-    <!-- Title of the top bar while the chat is not loaded yet; once loaded, the title is the name of the chat -->
-    <string name="chat_details_title_fallback">Discussion</string>
+    <string name="chat_details_title">Détails de la discussion</string>
     <string name="chat_details_navigate_back">Retour</string>
     <string name="chat_details_more_actions">Plus d’actions pour la discussion</string>
     <string name="chat_details_edit_chat">Modifier la discussion</string>
@@ -12,6 +11,6 @@
     <string name="chat_details_delete_confirmation_message">Ses messages partent avec elle. Cette action est irréversible.</string>
     <string name="chat_details_delete_confirm">Supprimer</string>
     <string name="chat_details_keep_chat">Garder la discussion</string>
-    <!-- Line under the name of the signed-in user: their role, then You, e.g. Admin · You -->
-    <string name="chat_details_member_role_you">%1$s · Vous</string>
+    <!-- Name line of the signed-in member, e.g. Léa Martin (you) -->
+    <string name="chat_details_member_you">%1$s (vous)</string>
 </resources>
