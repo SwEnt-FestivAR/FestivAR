@@ -113,7 +113,9 @@ class VoiceNoteSectionTest {
 
   /** The waveform, the only node of the section that gives a progress. */
   private fun waveform() =
-      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+      composeTestRule.onNode(
+          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+      )
 
   private fun hasProgress(progress: Float) =
       SemanticsMatcher.expectValue(
