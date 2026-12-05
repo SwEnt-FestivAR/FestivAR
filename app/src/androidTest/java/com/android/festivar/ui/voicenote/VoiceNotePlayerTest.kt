@@ -90,7 +90,10 @@ class VoiceNotePlayerTest {
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
-  /** Breaks if the play button or the duration is drawn outside the card. */
+  /**
+   * Breaks if the play button or the duration is drawn outside the card, or the play button is not
+   * left of the duration.
+   */
   @Test
   fun playButtonAndDurationAreInsideTheCard() {
     show()

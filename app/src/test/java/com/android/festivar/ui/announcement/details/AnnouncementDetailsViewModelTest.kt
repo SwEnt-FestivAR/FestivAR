@@ -135,6 +135,10 @@ class AnnouncementDetailsViewModelTest {
     assertFalse(otherLead.uiState.value.permissions.canEditAnnouncement)
   }
 
+  /**
+   * Breaks if the ViewModel fetches before load, or load does not give the announcement, the
+   * author's name and the event end time.
+   */
   @Test
   fun loadProvidesAnnouncementAuthorAndEventEndTime() {
     val vm = viewModel()
@@ -157,6 +161,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(state.errorMsg)
   }
 
+  /** Breaks if a failed load shows no error or cannot be retried. */
   @Test
   fun loadFailureCanBeRetried() {
     events.getFailure = IOException("offline")
@@ -175,6 +180,10 @@ class AnnouncementDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if a second load starts while one is running, or a pin is saved before the announcement
+   * is loaded.
+   */
   @Test
   fun loadIgnoresRepeatedCallsAndToggleBeforeAnnouncementLoads() {
     val gate = CompletableDeferred<Unit>()
@@ -194,6 +203,7 @@ class AnnouncementDetailsViewModelTest {
     assertEquals(announcement, vm.uiState.value.announcement)
   }
 
+  /** Breaks if an announcement missing from its event shows no error or keeps loading. */
   @Test
   fun loadReportsMissingAnnouncement() {
     val repository =
@@ -209,6 +219,7 @@ class AnnouncementDetailsViewModelTest {
     assertFalse(vm.uiState.value.isLoading)
   }
 
+  /** Breaks if a cancelled load shows an error or blocks the next load. */
   @Test
   fun loadDoesNotConvertCancellationIntoAnErrorAndCanRetry() {
     events.getFailure = CancellationException("fetch cancelled")
@@ -225,6 +236,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a blank part of the author's name leaves a space in it. */
   @Test
   fun loadJoinsOnlyNonBlankAuthorNameParts() {
     val blankSurnameUsers = UsersRepositoryLocal(listOf(User(uid = "author-1", name = "Marie")))
@@ -235,6 +247,10 @@ class AnnouncementDetailsViewModelTest {
     assertEquals("Marie", vm.uiState.value.authorName)
   }
 
+  /**
+   * Breaks if a deleted author hides the announcement or gives an error instead of the fallback
+   * author text.
+   */
   @Test
   fun loadShowsAnnouncementWhenAuthorNoLongerExists() {
     val deletedAuthorRepository =
@@ -258,6 +274,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a pin is not saved, or a second tap or load during the save starts another one. */
   @Test
   fun togglePinPersistsAndBlocksConcurrentTaps() {
     val gate = CompletableDeferred<Unit>()
@@ -282,6 +299,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if saving a pin overwrites an edit made to the announcement elsewhere. */
   @Test
   fun togglePinPreservesConcurrentAnnouncementEdits() {
     val vm = viewModel().also { it.load() }
@@ -295,6 +313,7 @@ class AnnouncementDetailsViewModelTest {
     assertEquals(stored, vm.uiState.value.announcement)
   }
 
+  /** Breaks if a failed pin changes the announcement, shows no error, or cannot be retried. */
   @Test
   fun failedPinUpdateKeepsTheAnnouncementAndShowsError() {
     events.editFailure = IOException("offline")
@@ -314,6 +333,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if a cancelled pin keeps updating or shows an error. */
   @Test
   fun cancelledPinUpdateClearsUpdatingWithoutShowingAnError() {
     events.editFailure = CancellationException("update cancelled")
@@ -342,6 +362,27 @@ class AnnouncementDetailsViewModelTest {
     assertEquals(announcement, state.announcement)
   }
 
+  /** Breaks if pinning an announcement changed since the load saves or shows no error. */
+  @Test
+  fun togglePinOnAnAnnouncementChangedSinceTheLoadShowsAnErrorWithoutSaving() {
+    val vm = viewModel().also { it.load() }
+    assertTrue(vm.uiState.value.canTogglePin)
+
+    // Another device changes the announcement while the details are open
+    val changedAnnouncement = announcement.copy(content = "Changed elsewhere.")
+    runBlocking {
+      localEvents.editEvent("event-1", event.copy(announcements = listOf(changedAnnouncement)))
+    }
+    vm.togglePin()
+
+    val state = vm.uiState.value
+    assertEquals(R.string.announcement_details_save_failed, state.errorMsg)
+    assertFalse(state.isUpdating)
+    assertEquals(0, events.editCalls)
+    assertEquals(changedAnnouncement, state.announcement)
+  }
+
+  /** Breaks if the ViewModel accepts a blank event or announcement id. */
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {

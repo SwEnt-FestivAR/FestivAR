@@ -9,8 +9,10 @@ class UsersRepositoryProviderTest {
   // The provider is process-wide: undo the assignment so other tests do not inherit it.
   @After fun tearDown() = UsersRepositoryProvider.reset()
 
-  // No FirebaseApp exists in a plain unit test: if setting or reading the repository built the
-  // Firestore one, these would throw.
+  /**
+   * Breaks if assigning or reading the repository builds the Firestore one, or does not return the
+   * assigned repository.
+   */
   @Test
   fun repository_canBeSwappedWithoutTouchingFirestore() {
     val local = UsersRepositoryLocal()

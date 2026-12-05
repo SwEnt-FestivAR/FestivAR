@@ -24,11 +24,13 @@ class ForgotPasswordViewModelTest {
   private val authRepository = mockk<AuthRepository>()
   private val viewModel = ForgotPasswordViewModel(DataRepositoryLocal(authRepository))
 
+  /** Breaks if the ViewModel does not start from an empty state. */
   @Test
   fun initiallyHasEmptyState() {
     assertEquals(ForgotPasswordUIState(), viewModel.uiState.value)
   }
 
+  /** Breaks if typing a new email keeps the error or the success of the previous request. */
   @Test
   fun updateEmailClearsPreviousFeedback() {
     coEvery { authRepository.forgotPassword(any()) } returns
@@ -44,6 +46,7 @@ class ForgotPasswordViewModelTest {
     assertFalse(viewModel.uiState.value.isRequestSuccessful)
   }
 
+  /** Breaks if a blank email is sent to the repository or shows no EMPTY_EMAIL error. */
   @Test
   fun blankEmailShowsErrorWithoutCallingRepository() {
     viewModel.updateEmail("   ")
@@ -55,6 +58,7 @@ class ForgotPasswordViewModelTest {
     coVerify(exactly = 0) { authRepository.forgotPassword(any()) }
   }
 
+  /** Breaks if the email is sent untrimmed, or a successful request does not show its success. */
   @Test
   fun successfulRequestTrimsEmailAndShowsSuccess() {
     coEvery { authRepository.forgotPassword("user@example.com") } returns Result.success(Unit)
@@ -69,6 +73,7 @@ class ForgotPasswordViewModelTest {
     coVerify(exactly = 1) { authRepository.forgotPassword("user@example.com") }
   }
 
+  /** Breaks if a failed request does not show REQUEST_FAILED or shows a success. */
   @Test
   fun failedRequestShowsGenericError() {
     coEvery { authRepository.forgotPassword("user@example.com") } returns
@@ -83,6 +88,7 @@ class ForgotPasswordViewModelTest {
     assertFalse(viewModel.uiState.value.isRequestSuccessful)
   }
 
+  /** Breaks if a request that throws without a message does not show REQUEST_FAILED. */
   @Test
   fun requestExceptionWithoutMessageShowsFallback() {
     coEvery { authRepository.forgotPassword("user@example.com") } throws
@@ -99,6 +105,7 @@ class ForgotPasswordViewModelTest {
     )
   }
 
+  /** Breaks if a cancelled request shows an error or a success. */
   @Test
   fun requestCancellationIsNotShownAsRequestFailure() {
     coEvery { authRepository.forgotPassword("user@example.com") } throws
@@ -112,6 +119,7 @@ class ForgotPasswordViewModelTest {
     assertFalse(viewModel.uiState.value.isRequestSuccessful)
   }
 
+  /** Breaks if a second request during a running one calls the repository again. */
   @Test
   fun concurrentRequestsCallRepositoryOnlyOnce() {
     val result = CompletableDeferred<Result<Unit>>()
@@ -130,6 +138,7 @@ class ForgotPasswordViewModelTest {
     coVerify(exactly = 1) { authRepository.forgotPassword("user@example.com") }
   }
 
+  /** Breaks if a successful request can be sent again before the email changes. */
   @Test
   fun successfulRequestCannotBeRepeatedUntilEmailChanges() {
     coEvery { authRepository.forgotPassword("user@example.com") } returns Result.success(Unit)

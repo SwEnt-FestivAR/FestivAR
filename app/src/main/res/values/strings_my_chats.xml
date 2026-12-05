@@ -1,0 +1,4 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="my_chats_load_failed">Failed to load chats.</string>
+</resources>

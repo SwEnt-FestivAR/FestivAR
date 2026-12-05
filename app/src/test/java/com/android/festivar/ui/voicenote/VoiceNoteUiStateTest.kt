@@ -163,7 +163,10 @@ class VoiceNoteUiStateTest {
     assertFalse(VoiceNoteUiState(note = note, canManage = true, pending = waiting).showSendDialog)
   }
 
-  /** Breaks if a recorder that failed by itself is not reported as a failed recording. */
+  /**
+   * Breaks if a recorder that failed by itself is not reported as a failed recording, or an idle
+   * one is.
+   */
   @Test
   fun recordingFailedOnlyForAFailedRecorder() {
     assertTrue(VoiceNoteUiState(recorder = RecorderState.Failed).recordingFailed)

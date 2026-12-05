@@ -72,7 +72,7 @@ class TaskOverviewContentTest {
     composeTestRule.setContent { TaskOverviewContent(state) }
   }
 
-  /** Turns red when the length stops reading "<m> min", "<h> h" or "<h> h <m> min". */
+  /** Breaks if a length stops reading <m> min, <h> h or <h> h <m> min. */
   @Test
   fun lengthsAreWordedInMinutesHoursOrBoth() {
     setContent(TaskOverviewUiState(isLoading = false, sections = rows))
@@ -82,7 +82,7 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithText("1 h 30 min").assertIsDisplayed()
   }
 
-  /** Turns red when a zero estimate shows as "0 min" or an odd one stops reading "1 h 1 min". */
+  /** Breaks if a zero estimate shows as 0 min, or an odd one stops reading 1 h 1 min. */
   @Test
   fun aZeroEstimateIsHiddenAndAnOddOneReadsHoursAndMinutes() {
     val sections =
@@ -98,7 +98,7 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithText("1 h 1 min").assertIsDisplayed()
   }
 
-  /** Turns red when the pin precedence (done, then mine, then taken, then open) changes. */
+  /** Breaks if the spoken pin stops putting done over mine over taken over open. */
   @Test
   fun thePinSpeaksDoneOverMineOverTakenOverOpen() {
     val sections =
@@ -130,7 +130,7 @@ class TaskOverviewContentTest {
         }
   }
 
-  /** Turns red when a dated section stops naming its day beside the part of the day. */
+  /** Breaks if a dated section stops naming its day beside the part of the day. */
   @Test
   fun aDatedSectionShowsItsDay() {
     val day = LocalDate.of(2026, 10, 11)
@@ -143,7 +143,7 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithText("MORNING · SUN 11 OCT").assertIsDisplayed()
   }
 
-  /** Turns red when a done, mine, full or open row, or a section, stops rendering. */
+  /** Breaks if a done, mine, full or open row, or a section, stops rendering. */
   @Test
   fun everyKindOfRowAndEverySectionRenders() {
     setContent(TaskOverviewUiState(isLoading = false, sections = rows))
@@ -160,7 +160,10 @@ class TaskOverviewContentTest {
     }
   }
 
-  /** Turns red when the error message or its retry stops showing, or retry stops calling back. */
+  /**
+   * Breaks if the error message or its retry stops showing, the empty line shows, or retry stops
+   * calling back.
+   */
   @Test
   fun anErrorShowsItsMessageAndRetryCallsBack() {
     var retried = false
@@ -180,7 +183,7 @@ class TaskOverviewContentTest {
     assertTrue(retried)
   }
 
-  /** Turns red when the first load shows the empty line or rows instead of the spinner. */
+  /** Breaks if the first load shows the empty line or rows instead of the spinner. */
   @Test
   fun loadingShowsTheSpinnerAndNeitherTheEmptyLineNorRows() {
     setContent(TaskOverviewUiState(isLoading = true))
@@ -192,7 +195,7 @@ class TaskOverviewContentTest {
         .assertDoesNotExist()
   }
 
-  /** Turns red when a refresh over existing rows hides them behind the spinner. */
+  /** Breaks if a refresh over existing rows hides them behind the spinner. */
   @Test
   fun aRefreshKeepsTheRowsAndHidesTheSpinner() {
     setContent(TaskOverviewUiState(isLoading = true, sections = rows))
@@ -201,7 +204,7 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row("open")).assertIsDisplayed()
   }
 
-  /** Turns red when the open search field stops showing the state's query. */
+  /** Breaks if the open search field stops showing the state's query. */
   @Test
   fun anOpenSearchShowsTheQuery() {
     setContent(TaskOverviewUiState(isLoading = false, searchOpen = true, query = "bunt"))
@@ -212,7 +215,7 @@ class TaskOverviewContentTest {
         .assertTextContains("bunt")
   }
 
-  /** Turns red when a search that finds nothing shows the filter hint instead of its own query. */
+  /** Breaks if a search finding nothing shows the empty line instead of naming its query. */
   @Test
   fun aSearchThatFindsNothingNamesItsQueryInsteadOfTheEmptyLine() {
     setContent(
@@ -235,7 +238,7 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
   }
 
-  /** Turns red when the screen shows the no-results line without the ViewModel asking for it. */
+  /** Breaks if the no results line shows without the ViewModel asking for it. */
   @Test
   fun anEmptyListWithoutNoResultsShowsTheEmptyLine() {
     setContent(TaskOverviewUiState(isLoading = false, searchOpen = true, query = "   "))
