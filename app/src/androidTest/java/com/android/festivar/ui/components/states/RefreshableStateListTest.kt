@@ -2,7 +2,10 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -27,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.ui.theme.AppTheme
@@ -45,6 +49,9 @@ class RefreshableStateListTest {
     const val EMPTY_STATE = "testEmptyState"
     const val FILTER_EMPTY_MESSAGE = "Nothing in this filter."
     const val ERROR = "Failed to load: Network down"
+    /** Several screens high, so that its end can only be reached by scrolling. */
+    val TALL_PAGE_HEIGHT = 3000.dp
+    const val SWIPES_TO_THE_END = 6
 
     fun itemTag(item: String) = "item_$item"
 
@@ -337,8 +344,9 @@ class RefreshableStateListTest {
     composeTestRule.setContent {
       AppTheme {
         RefreshableStateList(
-            isLoading = value == null,
-            hasNoItems = value == null,
+            // The list calls its content while the page is still null
+            isLoading = false,
+            hasNoItems = false,
             errorMessage = null,
             onRefresh = {},
         ) {
@@ -347,10 +355,40 @@ class RefreshableStateListTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     assertDoesNotExist(itemTag("Page"))
 
     value = "Page"
     composeTestRule.onNodeWithTag(itemTag("Page")).assertIsDisplayed()
+  }
+
+  /** Breaks if a page taller than the list cannot be scrolled to its end. */
+  @Test
+  fun aTallPageScrolls() {
+    composeTestRule.setContent {
+      AppTheme {
+        RefreshableStateList(
+            isLoading = false,
+            hasNoItems = false,
+            errorMessage = null,
+            onRefresh = {},
+        ) {
+          page("Page") {
+            Column {
+              Text(text = it)
+              Spacer(modifier = Modifier.height(TALL_PAGE_HEIGHT))
+              Text(text = "End", modifier = Modifier.testTag(itemTag("End")))
+            }
+          }
+        }
+      }
+    }
+
+    repeat(SWIPES_TO_THE_END) {
+      composeTestRule.onNodeWithTag(RefreshableListTestTags.PULL_TO_REFRESH).performTouchInput {
+        swipeUp()
+      }
+    }
+
+    composeTestRule.onNodeWithTag(itemTag("End")).assertIsDisplayed()
   }
 }
