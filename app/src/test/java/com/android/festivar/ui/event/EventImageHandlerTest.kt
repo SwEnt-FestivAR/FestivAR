@@ -65,7 +65,7 @@ class EventImageHandlerTest {
   @Test
   fun cancelDeleteImageHidesConfirmation() {
     var state = CreateEventUIState(showDeleteImageConfirmation = true)
-    imageHandler.cancelDeleteImage { update -> state = update(state) }
+    imageHandler.cancelDeleteImage<CreateEventUIState> { update -> state = update(state) }
     assertFalse(state.showDeleteImageConfirmation)
   }
 
@@ -281,10 +281,7 @@ class EventImageHandlerTest {
     assertNull(state.errorMsg)
   }
 
-  /**
-   * Breaks if setImageUrl does not set the URL on a create or edit form, or changes a state of
-   * another type.
-   */
+  /** Breaks if setImageUrl does not set the URL on a create or edit form. */
   @Test
   fun setImageUrlUpdatesStateCorrectly() {
     val createState = CreateEventUIState()
@@ -294,9 +291,6 @@ class EventImageHandlerTest {
     val editState = EditEventUIState()
     val updatedEdit = imageHandler.setImageUrl(editState, "url2")
     assertEquals("url2", updatedEdit.imageUrl)
-
-    val unknownState = "SomeOtherState"
-    assertEquals("SomeOtherState", imageHandler.setImageUrl(unknownState, "url3"))
   }
 
   /**
@@ -309,48 +303,13 @@ class EventImageHandlerTest {
 
     imageHandler.requestDeleteImage(state) { update -> state = update(state) }
     assertTrue(state.showDeleteImageConfirmation)
-    imageHandler.cancelDeleteImage { update -> state = update(state) }
+    imageHandler.cancelDeleteImage<EditEventUIState> { update -> state = update(state) }
     assertFalse(state.showDeleteImageConfirmation)
 
     imageHandler.requestDeleteImage(state) { update -> state = update(state) }
     imageHandler.confirmDeleteImage(state, this) { update -> state = update(state) }
     assertNull(state.imageUrl)
     assertFalse(state.showDeleteImageConfirmation)
-  }
-
-  /** Breaks if an image action on a state that is not an event form changes it or crashes. */
-  @Test
-  fun unsupportedStateTypesUseSafeDefaults() = runTest {
-    val uri = mockk<Uri>()
-    val resolver = mockk<ContentResolver>()
-    val mimeTypeMap = mockk<MimeTypeMap>()
-    mockkStatic(MimeTypeMap::class)
-    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
-    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
-    every { resolver.getType(uri) } returns "image/png"
-    every { resolver.openInputStream(uri) } returns
-        ByteArrayInputStream("image bytes".toByteArray())
-    coEvery { imageStorage.upload(any(), "events") } returns "https://example.com/new.png"
-    var unknownState = "unknown"
-
-    imageHandler.requestDeleteImage(unknownState) { update -> unknownState = update(unknownState) }
-    imageHandler.cancelDeleteImage { update -> unknownState = update(unknownState) }
-    imageHandler.confirmDeleteImage(unknownState, this) { update ->
-      unknownState = update(unknownState)
-    }
-    imageHandler.updateImage(
-        uri,
-        resolver,
-        File(requireNotNull(System.getProperty("java.io.tmpdir"))),
-        unknownState,
-        this,
-        1,
-    ) { update ->
-      unknownState = update(unknownState)
-    }
-
-    advanceUntilIdle()
-    assertEquals("unknown", unknownState)
   }
 
   /**
