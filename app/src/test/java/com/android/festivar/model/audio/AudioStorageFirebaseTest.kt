@@ -62,6 +62,7 @@ class AudioStorageFirebaseTest {
     repository = AudioStorageFirebase(storageRef)
   }
 
+  /** Breaks if getNewUid returns an empty id or the same id twice. */
   @Test
   fun getNewUid_generatesUniqueId() {
     val uid1 = repository.getNewUid()
@@ -73,6 +74,10 @@ class AudioStorageFirebaseTest {
     assertNotEquals(uid1, uid2)
   }
 
+  /**
+   * Breaks if upload no longer puts the file under the task's voice-note folder or does not return
+   * its download URL.
+   */
   @Test
   fun upload_success() = runTest {
     val expectedUrl =
@@ -94,6 +99,7 @@ class AudioStorageFirebaseTest {
     verify { fileRef.putFile(audio.uri, any()) }
   }
 
+  /** Breaks if a failed upload is not reported as an IOException. */
   @Test
   fun upload_failure_throwsIOException() {
     val uploadTask: UploadTask = mockk()
@@ -107,6 +113,7 @@ class AudioStorageFirebaseTest {
     assertThrows(IOException::class.java) { runBlocking { repository.upload(audio, "task1") } }
   }
 
+  /** Breaks if an upload that returns a blank download URL is accepted instead of refused. */
   @Test
   fun upload_blankUrlReturned_throwsIOException() {
     val uploadTask: UploadTask = mockk()
@@ -124,6 +131,7 @@ class AudioStorageFirebaseTest {
     assertEquals("Audio upload did not return a valid download URL.", exception.message)
   }
 
+  /** Breaks if a cancelled upload is wrapped in another exception instead of being rethrown. */
   @Test
   fun upload_cancellation_propagatesCancellationException() {
     val uploadTask: UploadTask = mockk()
@@ -139,6 +147,7 @@ class AudioStorageFirebaseTest {
     }
   }
 
+  /** Breaks if delete no longer deletes the file that the download URL points to. */
   @Test
   fun delete_success() = runTest {
     val audioUrl =
@@ -151,6 +160,10 @@ class AudioStorageFirebaseTest {
     verify { fileRef.delete() }
   }
 
+  /**
+   * Breaks if an emulator URL that Firebase cannot resolve is no longer deleted through the path it
+   * contains.
+   */
   @Test
   fun delete_emulatorUrl_success() = runTest {
     val emulatorUrl =
@@ -168,6 +181,7 @@ class AudioStorageFirebaseTest {
     verify { fileRef.delete() }
   }
 
+  /** Breaks if deleting a URL that is not a storage URL is not reported as an IOException. */
   @Test
   fun delete_invalidUrl_throwsIOException() = runTest {
     val invalidUrl = "https://example.com/song.m4a"
@@ -177,6 +191,7 @@ class AudioStorageFirebaseTest {
     assertThrows(IOException::class.java) { runBlocking { repository.delete(invalidUrl) } }
   }
 
+  /** Breaks if deleting an empty or blank URL calls Firebase instead of doing nothing. */
   @Test
   fun delete_blankUrl_doesNothing() = runTest {
     repository.delete("")
@@ -185,6 +200,7 @@ class AudioStorageFirebaseTest {
     verify(exactly = 0) { firebaseStorage.getReferenceFromUrl(any()) }
   }
 
+  /** Breaks if deleting a file that no longer exists throws instead of succeeding quietly. */
   @Test
   fun delete_notFound_doesNotThrow() = runTest {
     val audioUrl =
@@ -198,6 +214,7 @@ class AudioStorageFirebaseTest {
     verify { fileRef.delete() }
   }
 
+  /** Breaks if a failed delete is not reported as an IOException. */
   @Test
   fun delete_failure_throwsIOException() {
     val audioUrl =
@@ -207,6 +224,7 @@ class AudioStorageFirebaseTest {
     assertThrows(IOException::class.java) { runBlocking { repository.delete(audioUrl) } }
   }
 
+  /** Breaks if a cancelled delete is wrapped in another exception instead of being rethrown. */
   @Test
   fun delete_cancellation_propagatesCancellationException() {
     val audioUrl =

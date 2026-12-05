@@ -8,7 +8,7 @@ import org.junit.Test
 
 class ImageStorageLocalTest {
 
-  // Breaks if local upload stops returning the source image URI.
+  /** Breaks if the local upload stops returning the URI of the source image. */
   @Test
   fun upload_returnsImageUri() = runTest {
     val file = File.createTempFile("avatar", ".png").apply { deleteOnExit() }

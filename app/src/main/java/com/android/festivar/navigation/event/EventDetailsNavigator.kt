@@ -33,4 +33,8 @@ class EventDetailsNavigator(private val navController: NavHostController) {
   val onEdit: (String) -> Unit = { eventId ->
     navController.navigate(AppScreens.editEvent(eventId))
   }
+  /** Opens the AR view of the event, which shows the title of the event at its top. */
+  val onArClicked: (eventId: String, title: String) -> Unit = { eventId, title ->
+    navController.navigate(AppScreens.ar(eventId, title))
+  }
 }

@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.model.chat
 
 import com.android.festivar.model.voicenote.VoiceNote
@@ -120,9 +121,10 @@ data class ChatMessage(
           when (val value = content) {
             is MessageContent.Text ->
                 mapOf(
-                    "type" to "TEXT",
+                    "type" to if (value.imageUrl != null) "IMAGE" else "TEXT",
                     "text" to value.text,
-                ) + (value.imageUrl?.let { mapOf("imageUrl" to it) } ?: emptyMap())
+                    "imageUrl" to (value.imageUrl ?: ""),
+                )
             is MessageContent.Voice ->
                 mapOf(
                     "type" to "VOICE",
@@ -162,14 +164,19 @@ data class ChatMessage(
       val type = stringField("type")
       val content: MessageContent =
           when (type) {
-            "TEXT" -> {
-              val text = stringField("text")
+            "TEXT",
+            "IMAGE" -> {
+              val text =
+                  when (type) {
+                    "TEXT" -> stringField("text")
+                    else -> (map["text"] as? String) ?: ""
+                  }
               val imageUrl =
                   map["imageUrl"]?.let { value ->
-                    require(value is String && value.isNotBlank()) {
+                    require(value is String) {
                       "Invalid chat message data: 'imageUrl' is missing or invalid."
                     }
-                    value
+                    value.ifBlank { null }
                   } ?: (map["imageUrls"] as? List<*>)?.firstOrNull() as? String
               MessageContent.Text(text, imageUrl)
             }

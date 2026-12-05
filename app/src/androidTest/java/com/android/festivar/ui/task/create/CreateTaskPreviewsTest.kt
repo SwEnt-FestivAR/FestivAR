@@ -36,7 +36,7 @@ class CreateTaskPreviewsTest {
         )
   }
 
-  // The empty form starts with one person, so the minus button of the stepper is disabled.
+  /** Breaks if the empty preview does not start with one person and a disabled minus button. */
   @Test
   fun emptyPreview_showsTheDefaults() {
     composeTestRule.setContent { CreateTaskEmptyPreview() }
@@ -52,7 +52,7 @@ class CreateTaskPreviewsTest {
         .assertIsNotEnabled()
   }
 
-  // The filled form shows the three new fields with their values.
+  /** Breaks if the filled preview loses the title, the people needed or the estimated time. */
   @Test
   fun filledPreview_showsTheNewFields() {
     composeTestRule.setContent { CreateTaskFilledPreview() }
@@ -62,8 +62,7 @@ class CreateTaskPreviewsTest {
     composeTestRule.onNodeWithText("90").performScrollTo().assertIsDisplayed()
   }
 
-  // The errors preview shows the title error and the estimated time error, and no error for the
-  // number of people.
+  /** Breaks if the errors preview does not show the title and estimated time errors. */
   @Test
   fun errorsPreview_showsTheTwoErrors() {
     composeTestRule.setContent { CreateTaskErrorsPreview() }
@@ -79,7 +78,7 @@ class CreateTaskPreviewsTest {
         .assertTextEquals(string(R.string.field_error_invalid_estimated_time))
   }
 
-  // The dialog preview shows the dialog with both buttons over the form.
+  /** Breaks if the dialog preview does not show the dialog with both its buttons. */
   @Test
   fun discardDialogPreview_showsTheDialog() {
     composeTestRule.setContent { CreateTaskDiscardDialogPreview() }

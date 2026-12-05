@@ -26,16 +26,19 @@ class VoiceNoteTest {
 
   // ----------------------------------- creation ------------------------------------------- //
 
+  /** Breaks if a voice note with a zero duration is accepted. */
   @Test
   fun init_rejects_zeroDuration() {
     assertInvalid("The duration must be positive.") { note(duration = Duration.ZERO) }
   }
 
+  /** Breaks if a voice note with an empty or blank id is accepted. */
   @Test
   fun init_rejects_blankId() {
     listOf("", " ", "\t\n").forEach { assertInvalid("The id cannot be empty.") { note(id = it) } }
   }
 
+  /** Breaks if a voice note with an empty or blank audioUrl is accepted. */
   @Test
   fun init_rejects_blankAudioUrl() {
     listOf("", " ", "\t\n").forEach {
@@ -43,6 +46,7 @@ class VoiceNoteTest {
     }
   }
 
+  /** Breaks if a voice note with a negative duration is accepted. */
   @Test
   fun init_rejects_negativeDuration() {
     assertInvalid("The duration must be positive.") { note(duration = Duration.ofMillis(-1)) }

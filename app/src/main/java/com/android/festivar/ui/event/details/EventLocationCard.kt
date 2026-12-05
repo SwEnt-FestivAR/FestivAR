@@ -32,7 +32,7 @@ internal fun eventMapPin(location: GeoPosition): EventMapPin =
 internal fun EventLocationCard(location: GeoPosition, onClick: () -> Unit) {
   val pin = eventMapPin(location)
   MapCard(
-      locations = listOf(pin.position),
+      cameraCenter = pin.position,
       modifier = Modifier.fillMaxWidth().height(DetailMapCardHeight),
       onClick = onClick,
   ) {
