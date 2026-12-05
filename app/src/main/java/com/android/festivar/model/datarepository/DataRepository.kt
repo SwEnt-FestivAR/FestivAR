@@ -457,8 +457,7 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     val eventWithRole = event.setRole(actorId, userId, newRole)
 
-    val losesTasks =
-        !newRole.hasPermission(CAN_SEE_TASK) || !newRole.hasPermission(CAN_TAKE_TASK)
+    val losesTasks = !newRole.hasPermission(CAN_SEE_TASK) || !newRole.hasPermission(CAN_TAKE_TASK)
     if (!losesTasks) {
       eventsRepository.editEvent(eventId, eventWithRole)
       return
@@ -600,8 +599,8 @@ interface DataRepository {
    * remembers how to undo each write, in the same way as the other writes of an operation.
    *
    * @param tasks The current versions of the tasks, read before any write.
-   * @param newTasks The new versions of the tasks, in the same order as [tasks]. A task equal to its
-   *   current version is not written.
+   * @param newTasks The new versions of the tasks, in the same order as [tasks]. A task equal to
+   *   its current version is not written.
    * @param user The current version of the user, read before any write.
    * @param newUser The new version of the user.
    * @param undoProcess The undos of the operation, to which the undo of each write is added.
