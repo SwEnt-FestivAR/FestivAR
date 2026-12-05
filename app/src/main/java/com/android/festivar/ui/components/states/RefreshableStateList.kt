@@ -246,9 +246,6 @@ private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
 
 private const val PREVIEW_ERROR = "Failed to load: no connection"
 
-/** The frame of every preview of the list. */
-@Preview(showBackground = true, widthDp = 412, heightDp = 600) private annotation class ListPreview
-
 /** The list in the state given by its arguments, with sample items and a sample empty state. */
 @Composable
 private fun SampleList(
@@ -277,38 +274,38 @@ private fun SampleList(
   }
 }
 
-@ListPreview
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 internal fun RefreshableStateListLoadingPreview() {
   SampleList(isLoading = true, hasNoItems = true)
 }
 
-@ListPreview
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 internal fun RefreshableStateListErrorPreview() {
   SampleList(hasNoItems = true, errorMessage = PREVIEW_ERROR)
 }
 
-@ListPreview
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 internal fun RefreshableStateListEmptyPreview() {
   SampleList(hasNoItems = true)
 }
 
-@ListPreview
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 internal fun RefreshableStateListFilterEmptyPreview() {
   SampleList(filterEmptyState = { FilterEmptyMessage("Nothing matches this filter.") })
 }
 
-@ListPreview
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 internal fun RefreshableStateListItemsPreview() {
   SampleList()
 }
 
 /** A failed refresh: the items stay, under the error. */
-@ListPreview
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 internal fun RefreshableStateListPreview() {
   SampleList(errorMessage = PREVIEW_ERROR)
