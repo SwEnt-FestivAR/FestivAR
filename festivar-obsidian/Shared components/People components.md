@@ -85,7 +85,7 @@ The `ui/components/people` package holds the components that show users: the rou
   - `onUserClick: ((User) -> Unit)? = null`: called when a row is tapped.
 - `UserTag` is a data class: `label: String`, `containerColor: Color = Color.Unspecified`, `contentColor: Color = Color.Unspecified`.
 - Test tags: `UserListTestTags`: `LIST = "userList"` on the `LazyColumn`, `TITLE = "userListTitle"`, `SUBTITLE = "userListSubtitle"`, `header(category) = "userListHeader_$category"` on each category header, `row(uid) = "userListRow_$uid"` on each user row.
-- Used in: no screen calls `UserList` directly; it is only called by `UserListBottomSheet`. `UserTag` is built in `ui/event/details/RoleDisplay.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
+- Used in: `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]) and `UserListBottomSheet`. `UserTag` is built in `ui/event/details/RoleDisplay.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
 ### categorize
 

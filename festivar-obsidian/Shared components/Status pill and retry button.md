@@ -42,7 +42,7 @@ The tag pill of the user list (`UserTagPill` in [[People components]]) draws the
   - `onClick: () -> Unit`: called when the user taps the button.
   - `modifier: Modifier = Modifier`: applied to the button, before the test tag.
 - Test tags: `RetryButtonTestTags.BUTTON = "retryButton"`, set on the button itself. `RefreshableListTestTags.RETRY` in [[Refreshable state list]] is an alias of this value.
-- Used in: `ui/announcement/edit/EditAnnouncementScreen.kt` ([[Announcements]]) and inside `RefreshableStateList` ([[Refreshable state list]]), which puts it in its inline error and in its error state.
+- Used in: `ui/announcement/edit/EditAnnouncementScreen.kt` ([[Announcements]]), `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]) and inside `RefreshableStateList` ([[Refreshable state list]]), which puts it in its inline error and in its error state.
 
 ## Files
 
