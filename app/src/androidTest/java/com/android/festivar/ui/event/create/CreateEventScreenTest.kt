@@ -130,15 +130,14 @@ class CreateEventScreenTest {
   fun fieldsReceiveAndDisplayInput() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
+    // The location is left out: a text typed there without picking a place is cleared when the
+    // field loses the focus. CreateEventLocationScreenTest covers the location field.
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
     composeTestRule
         .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
         .performTextInput("Summer festival")
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-        .performTextInput("Main square")
     composeTestRule
         .onNodeWithTag(CreateEventScreenTestTags.DESCRIPTION_FIELD)
         .performTextInput("Bring the stage equipment")
@@ -147,7 +146,6 @@ class CreateEventScreenTest {
     // name off the top of a small screen. Hide it, as a user would to check the form.
     Espresso.closeSoftKeyboard()
     composeTestRule.onNodeWithText("Summer festival").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Main square").assertIsDisplayed()
     composeTestRule.onNodeWithText("Bring the stage equipment").assertIsDisplayed()
 
     composeTestRule.pickDays(CreateEventScreenTestTags.DATES_FIELD, startDate, endDate)
