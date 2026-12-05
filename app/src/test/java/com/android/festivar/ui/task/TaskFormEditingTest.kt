@@ -6,6 +6,7 @@ import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.task.create.MAX_ESTIMATED_DIGITS
+import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
 import java.time.LocalDate
 import java.time.LocalTime
@@ -38,6 +39,34 @@ class TaskFormEditingTest {
     repeat(3) { editing.decrementMaxAssign() }
 
     assertEquals(MIN_MAX_ASSIGN, state.value.maxAssign)
+  }
+
+  /**
+   * Breaks if incrementing goes above MAX_MAX_ASSIGN: with no limit the number ends up wrapping to
+   * a negative one, which Task refuses.
+   */
+  @Test
+  fun incrementStopsAtTheMaximum() {
+    editing.updateMaxAssign(MAX_MAX_ASSIGN.toString())
+    repeat(3) { editing.incrementMaxAssign() }
+
+    assertEquals(MAX_MAX_ASSIGN, state.value.maxAssign)
+  }
+
+  /**
+   * Breaks if a typed number below the minimum, above the maximum or too large for an Int replaces
+   * the number of people.
+   */
+  @Test
+  fun aTypedNumberOutOfRangeIsIgnored() {
+    editing.updateMaxAssign("12")
+
+    listOf("0", (MAX_MAX_ASSIGN + 1).toString(), Int.MAX_VALUE.toString(), "99999999999", "")
+        .forEach { typed ->
+          editing.updateMaxAssign(typed)
+
+          assertEquals("after typing '$typed'", 12, state.value.maxAssign)
+        }
   }
 
   private val day = LocalDate.of(2026, 10, 17)

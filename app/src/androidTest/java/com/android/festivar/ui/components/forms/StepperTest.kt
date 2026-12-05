@@ -32,7 +32,12 @@ class StepperTest {
   private var decreased = 0
 
   /** A stepper that keeps its own value, like a screen would, starting at [start]. */
-  private fun setStepper(start: Int, min: Int = 1, typeable: Boolean = false) {
+  private fun setStepper(
+      start: Int,
+      min: Int = 1,
+      max: Int = Int.MAX_VALUE,
+      typeable: Boolean = false,
+  ) {
     composeTestRule.setContent {
       AppTheme {
         var value by remember { mutableIntStateOf(start) }
@@ -47,6 +52,7 @@ class StepperTest {
             decreaseDescription = "Fewer",
             increaseDescription = "More",
             minValue = min,
+            maxValue = max,
             typeable = typeable,
             onValueChange = { it.toIntOrNull()?.let { typed -> value = typed } },
             modifier = Modifier.testTag(STEPPER),
@@ -130,6 +136,42 @@ class StepperTest {
     setStepper(start = 5, min = 5)
 
     composeTestRule.onNodeWithTag(MINUS).assertIsNotEnabled()
+  }
+
+  /**
+   * Breaks if plus is enabled at the maximum or a tap on it changes the value, or minus is disabled
+   * there.
+   */
+  @Test
+  fun plusIsDisabledAtTheMaximumAndDoesNothing() {
+    setStepper(start = 9, max = 9)
+
+    composeTestRule.onNodeWithTag(PLUS).assertIsNotEnabled().performClick()
+
+    checkValueIs(9)
+    composeTestRule.onNodeWithTag(MINUS).assertIsEnabled()
+  }
+
+  /** Breaks if plus is not disabled once the value reaches the maximum, or stays so below it. */
+  @Test
+  fun plusIsDisabledOnceTheMaximumIsReachedAndEnabledAgainBelowIt() {
+    setStepper(start = 8, max = 9)
+
+    composeTestRule.onNodeWithTag(PLUS).assertIsEnabled().performClick()
+    composeTestRule.onNodeWithTag(PLUS).assertIsNotEnabled()
+
+    composeTestRule.onNodeWithTag(MINUS).performClick()
+    composeTestRule.onNodeWithTag(PLUS).assertIsEnabled()
+  }
+
+  /** Breaks if more digits can be typed than the maximum has. */
+  @Test
+  fun typedDigitsAreCutToTheLengthOfTheMaximum() {
+    setStepper(start = 3, max = 999, typeable = true)
+
+    composeTestRule.onNodeWithText("3").performTextReplacement("12345")
+
+    checkValueIs(123)
   }
 
   /** Breaks if a typeable stepper does not take the typed digits as its value. */
