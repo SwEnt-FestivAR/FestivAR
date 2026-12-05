@@ -97,8 +97,10 @@ class EventDetailsScreenTest {
 
   private val eventSameDay =
       eventSameMonth.copy(endDate = eventEndDate.withDayOfMonth(eventStartDate.dayOfMonth))
-  private val eventDifferentMonth = eventSameMonth.copy(endDate = eventStartDate.plusMonths(1))
-  private val eventDifferentYear = eventSameMonth.copy(endDate = eventStartDate.plusYears(1))
+  private val eventDifferentMonth =
+      eventSameMonth.copy(endDate = eventStartDate.plusMonths(1).withHour(18))
+  private val eventDifferentYear =
+      eventSameMonth.copy(endDate = eventStartDate.plusYears(1).withHour(18))
   private val eventNoTasks = eventSameMonth.copy(tasks = emptyList())
 
   /** Breaks if the screen does not show the event's information, open tasks and controls. */
