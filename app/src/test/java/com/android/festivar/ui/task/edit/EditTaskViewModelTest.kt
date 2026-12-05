@@ -923,7 +923,7 @@ class EditTaskViewModelTest {
     assertEquals(takenAt, stored().takenAt)
   }
 
-  /** Breaks if saving an edit drops the pin of the task on the venue plan. */
+  /** Breaks if saving an edit drops the pin of the task on the site plan. */
   @Test
   fun savingKeepsTheSpot() {
     val pinned = seeded.copy(spot = TaskSpot.at(2.5, -7.0))

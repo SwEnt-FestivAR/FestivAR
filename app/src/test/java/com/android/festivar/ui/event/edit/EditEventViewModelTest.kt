@@ -79,7 +79,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.endDate.toLocalDate(), state.range.endDate)
     assertEquals(initialEvent.startDate.toLocalTime(), state.range.startTime)
     assertEquals(initialEvent.endDate.toLocalTime(), state.range.endTime)
-    assertEquals("Main square", state.venue)
+    assertEquals("Main square", state.location)
     assertEquals(initialEvent.description, state.notes)
     assertFalse(state.hasChanges)
     assertFalse(state.canSave)
@@ -200,7 +200,7 @@ class EditEventViewModelTest {
     assertTrue(loadedState.isValid)
     assertFalse(loadedState.hasChanges)
     assertNotNull(event.location)
-    // The venue is untouched, so the event keeps its location.
+    // The location is untouched, so the event keeps its location.
     assertEquals(event, loadedState.toEvent())
     assertTrue(updatedState.hasChanges)
     assertEquals("Updated festival", updatedState.toEvent().title)
@@ -317,7 +317,7 @@ class EditEventViewModelTest {
     assertEquals(FieldError.END_BEFORE_START, state.endDateError)
   }
 
-  /** Breaks if editing something other than the venue erases the location of the event. */
+  /** Breaks if editing something other than the location erases the location of the event. */
   @Test
   fun saveChangesOfTheTitleKeepsTheLocation() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
@@ -331,12 +331,12 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.location, eventsRepository.getEvent(initialEvent.eventId).location)
   }
 
-  /** Breaks if a venue typed by hand, which has no coordinates, keeps the old location. */
+  /** Breaks if a location typed by hand, which has no coordinates, keeps the old location. */
   @Test
-  fun saveChangesOfTheVenueClearsTheLocation() = runTest {
+  fun saveChangesOfTheLocationTextClearsTheStoredPlace() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
-    viewModel.updateVenue("Somewhere else")
+    viewModel.updateLocation("Somewhere else")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     viewModel.saveChanges()
@@ -345,28 +345,28 @@ class EditEventViewModelTest {
     assertNull(eventsRepository.getEvent(initialEvent.eventId).location)
   }
 
-  /** Breaks if an event without a location fills the venue with anything but an empty text. */
+  /** Breaks if an event without a location fills the location with anything but an empty text. */
   @Test
-  fun fetchEventWithoutLocationPrefillsAnEmptyVenue() = runTest {
+  fun fetchEventWithoutLocationPrefillsAnEmptyLocation() = runTest {
     eventsRepository.editEvent(initialEvent.eventId, initialEvent.copy(location = null))
 
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
     val state = viewModel.uiState.value
-    assertEquals("", state.venue)
+    assertEquals("", state.location)
     assertFalse(state.hasChanges)
   }
 
-  /** Breaks if typing the venue back to its original text still counts as a change. */
+  /** Breaks if typing the location back to its original text still counts as a change. */
   @Test
-  fun venueTypedBackToTheOriginalIsNoChange() = runTest {
+  fun locationTypedBackToTheOriginalIsNoChange() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
-    viewModel.updateVenue("Somewhere else")
+    viewModel.updateLocation("Somewhere else")
     assertTrue(viewModel.uiState.value.hasChanges)
-    viewModel.updateVenue(initialEvent.location!!.name)
+    viewModel.updateLocation(initialEvent.location!!.name)
 
     assertFalse(viewModel.uiState.value.hasChanges)
   }
@@ -380,7 +380,7 @@ class EditEventViewModelTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
-    viewModel.updateVenue("New venue")
+    viewModel.updateLocation("New location")
     assertNotNull(eventsRepository.getEvent(initialEvent.eventId).location)
 
     assertTrue(viewModel.uiState.value.canSave)
@@ -791,18 +791,18 @@ class EditEventViewModelTest {
     assertTrue(viewModel.uiState.value.hasChanges)
 
     viewModel.updateNotes(initialEvent.description)
-    viewModel.updateVenue("New venue")
+    viewModel.updateLocation("New location")
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
-  /** Breaks if updateVenue does not update venue state and register changes. */
+  /** Breaks if updateLocation does not update location state and register changes. */
   @Test
-  fun updateVenueUpdatesStateAndChanges() = runTest {
+  fun updateLocationUpdatesStateAndChanges() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
 
-    viewModel.updateVenue("New venue")
-    assertEquals("New venue", viewModel.uiState.value.venue)
+    viewModel.updateLocation("New location")
+    assertEquals("New location", viewModel.uiState.value.location)
     assertTrue(viewModel.uiState.value.hasChanges)
   }
 
