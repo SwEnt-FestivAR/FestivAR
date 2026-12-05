@@ -30,6 +30,7 @@ import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
 
 /**
@@ -123,6 +124,7 @@ internal fun TaskFields(
           decreaseDescription = stringResource(R.string.create_task_max_assign_decrease),
           increaseDescription = stringResource(R.string.create_task_max_assign_increase),
           minValue = MIN_MAX_ASSIGN,
+          maxValue = MAX_MAX_ASSIGN,
           typeable = true,
           onValueChange = actions.onMaxAssignChange,
           enabled = !state.isSaving,

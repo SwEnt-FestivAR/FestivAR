@@ -92,6 +92,14 @@ data class CreateTaskUiState(
         else FieldError.INVALID_ESTIMATED_TIME
 
   /**
+   * The error shown under the people needed, or `null`. The form itself keeps the number within
+   * [MIN_MAX_ASSIGN] and [MAX_MAX_ASSIGN]; a task loaded for editing may hold another one.
+   */
+  val maxAssignError: FieldError?
+    get() =
+        if (maxAssign in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN) null else FieldError.PEOPLE_OUT_OF_RANGE
+
+  /**
    * Whether the user changed anything in the form, so that leaving it would lose something. Keep it
    * in sync with the form fields: a field missing here is lost without asking.
    */
@@ -119,15 +127,19 @@ data class CreateTaskUiState(
 
   /** Whether it has a title and no field error; [canCreate] adds the saving and created flags. */
   internal val isValid: Boolean
-    get() = title.isNotBlank() && endDateError == null && estimatedTimeError == null
+    get() =
+        title.isNotBlank() &&
+            endDateError == null &&
+            estimatedTimeError == null &&
+            maxAssignError == null
 
   /**
    * Builds the [Task] described by this form.
    *
    * @param ownerId The uid of the user creating the task, who becomes its owner.
    * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
-   *   before the start, or already in the past) or a wrong estimated time, or if [ownerId] is
-   *   blank.
+   *   before the start, or already in the past), a wrong estimated time or a number of people out
+   *   of range, or if [ownerId] is blank.
    */
   fun toTask(taskId: String, eventId: String, ownerId: String): Task {
     require(isValid) { "The form is not valid." }
@@ -153,6 +165,9 @@ internal const val MAX_ESTIMATED_DIGITS = 9
 
 /** The fewest people a task can need, and the number of people a new task starts with. */
 const val MIN_MAX_ASSIGN = 1
+
+/** The most people a task can need. Without a limit the number could leave the range of `Int`. */
+const val MAX_MAX_ASSIGN = 999
 
 private const val TAG = "CreateTaskViewModel"
 
