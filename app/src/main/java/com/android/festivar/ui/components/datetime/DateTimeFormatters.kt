@@ -61,8 +61,8 @@ fun formatEventDateAndLocation(event: Event): String {
 }
 
 /**
- * Formats the days and start/end times of an [event], e.g. "Fri 16 Oct, 10:00 to 18:00" for a one-day
- * event or "Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00" for a multi-day event.
+ * Formats the days and start/end times of an [event], e.g. "Fri 16 Oct, 10:00 to 18:00" for a
+ * one-day event or "Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00" for a multi-day event.
  */
 fun formatEventDateTime(event: Event, join: String, rangeFormat: String): String {
   val start = event.startDate
@@ -84,8 +84,8 @@ fun formatEventDateTime(event: Event, join: String, rangeFormat: String): String
 }
 
 /**
- * Formats the days, start/end times, and the location of an [event] on one line, e.g.
- * "Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy".
+ * Formats the days, start/end times, and the location of an [event] on one line, e.g. "Fri 16 Oct,
+ * 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy".
  */
 @Composable
 fun formatEventDateTimeAndLocation(event: Event): String {
