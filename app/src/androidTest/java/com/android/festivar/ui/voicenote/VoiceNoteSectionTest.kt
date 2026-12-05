@@ -4,10 +4,13 @@ package com.android.festivar.ui.voicenote
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -106,6 +109,16 @@ class VoiceNoteSectionTest {
   }
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  /** The waveform, the only node of the section that gives a progress. */
+  private fun waveform() =
+      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+
+  private fun hasProgress(progress: Float) =
+      SemanticsMatcher.expectValue(
+          SemanticsProperties.ProgressBarRangeInfo,
+          ProgressBarRangeInfo(progress, 0f..1f),
+      )
 
   /** The label is drawn in capitals by `SectionLabel`, so it is matched without the case. */
   private fun label() =
@@ -348,6 +361,45 @@ class VoiceNoteSectionTest {
   fun volunteerNeverSeesTheDeleteDialog() {
     show(VoiceNoteUiState(note = note, canManage = false, showDeleteConfirm = true))
     tag(VoiceNoteTestTags.CONFIRM_DELETE).assertDoesNotExist()
+  }
+
+  /** Breaks if the section does not give the position of a playing note to its player. */
+  @Test
+  fun playingNoteShowsTheTimeElapsed() {
+    show(
+        VoiceNoteUiState(
+            note = note,
+            player = PlayerState.Playing(note.audioUrl),
+            position = Duration.ofSeconds(7),
+        )
+    )
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if the part played is lost when the note is paused. */
+  @Test
+  fun pausedNoteKeepsThePartPlayed() {
+    show(
+        VoiceNoteUiState(
+            note = note,
+            player = PlayerState.Paused(note.audioUrl),
+            position = Duration.ofSeconds(7),
+        )
+    )
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if a stopped note still shows a part played, or not its whole length. */
+  @Test
+  fun stoppedNoteShowsNothingPlayed() {
+    show(VoiceNoteUiState(note = note, position = Duration.ofSeconds(7)))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(0f))
   }
 
   /** Breaks if the section does not give the bars of the note to its player, which is then flat. */
