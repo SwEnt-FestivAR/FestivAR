@@ -37,25 +37,25 @@ object FullScreenMapTestTags {
  * nothing else: no search bar, no chips and no sheet. The user can move, zoom, rotate and tilt the
  * map. The Google credit that the map draws in its bottom left corner stays uncovered.
  *
- * It does not know what it shows: the screen that opens it gives the [locations] to look at and
+ * It does not know what it shows: the screen that opens it gives the [cameraCenter] to look at and
  * draws the pins as [content], so the event and the task screens share it, and a later screen can
  * add more pins without changing it. It takes the size of its [modifier] and adds no padding for
  * the system bars: the app is not drawn edge to edge, so the map already sits between them.
  *
- * @param locations Where the camera looks, at their barycenter. With none, it looks at EPFL.
+ * @param cameraCenter Where the camera looks, for example the location of the event.
  * @param onBack Called when the user taps the back button.
  * @param content Pins, markers and polygons, drawn on the map.
  */
 @Composable
 fun FullScreenMap(
-    locations: List<GeoPosition>,
+    cameraCenter: GeoPosition,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {},
 ) {
   Box(modifier) {
     FestivarMap(
-        locations = locations,
+        cameraCenter = cameraCenter,
         modifier = Modifier.fillMaxSize(),
         gesturesEnabled = true,
         content = content,
@@ -94,7 +94,5 @@ private fun MapBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 internal fun FullScreenMapPreview() {
-  AppTheme {
-    FullScreenMap(listOf(EPFL_LOCATION), onBack = {}) { MapPin(EPFL_LOCATION, MapPinKind.EVENT) }
-  }
+  AppTheme { FullScreenMap(EPFL_LOCATION, onBack = {}) { MapPin(EPFL_LOCATION, MapPinKind.EVENT) } }
 }
