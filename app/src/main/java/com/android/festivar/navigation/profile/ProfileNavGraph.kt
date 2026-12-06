@@ -19,7 +19,8 @@ fun NavGraphBuilder.profileGraph(navController: NavHostController, dataRepositor
   composable(route = AppScreens.Profile.name) {
     val navigator = ProfileNavigator(navController)
     // Only a tap on Sign out makes the sign-out expected: any other sign-out while the profile is
-    // open (an account disabled, a session that expires) still shows the unexpected sign-out message.
+    // open (an account disabled, a session that expires) still shows the unexpected sign-out
+    // message.
     val signOutTapped = remember { mutableStateOf(false) }
     RequireSignedIn(
         navController,

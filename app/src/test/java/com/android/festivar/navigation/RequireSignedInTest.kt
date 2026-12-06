@@ -37,7 +37,7 @@ class RequireSignedInTest {
 
   private lateinit var authRepository: FakeAuthRepository
 
-  private fun open(user: FirebaseUser?, signOutIsExpected: Boolean = false) {
+  private fun open(user: FirebaseUser?, signOutIsExpected: () -> Boolean = { false }) {
     authRepository = FakeAuthRepository(currentUser = user)
     val dataRepository = DataRepositoryLocal(authRepository = authRepository)
     composeTestRule.setContent {
@@ -188,8 +188,28 @@ class RequireSignedInTest {
    */
   @Test
   fun anExpectedSignOutDoesNotTellTheLoginItWasUnexpected() {
-    open(mockk<FirebaseUser> { every { uid } returns "user-1" }, signOutIsExpected = true)
+    open(mockk<FirebaseUser> { every { uid } returns "user-1" }, signOutIsExpected = { true })
 
+    runBlocking { authRepository.signOut() }
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertNull(unexpectedSignOutFlag())
+  }
+
+  /**
+   * Breaks if the gate reads signOutIsExpected before the sign-out (for example when the route
+   * opens), so a sign-out that became expected after that is told to the login as unexpected.
+   */
+  @Test
+  fun signOutIsExpectedIsReadWhenTheUserIsSignedOut() {
+    var signOutTapped = false
+    open(
+        mockk<FirebaseUser> { every { uid } returns "user-1" },
+        signOutIsExpected = { signOutTapped },
+    )
+
+    signOutTapped = true
     runBlocking { authRepository.signOut() }
     composeTestRule.waitForIdle()
 

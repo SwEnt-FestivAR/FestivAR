@@ -117,6 +117,7 @@ class ProfileScreenTest {
       authRepository: AuthRepository = FakeAuthRepository(),
       onBack: () -> Unit = {},
       onSignedOut: () -> Unit = {},
+      onSignOutStarted: () -> Unit = {},
       onSettingsClick: () -> Unit = {},
       credentialManager: CredentialManager = mockk(relaxed = true),
       launchPhotoPicker: ((String) -> Unit)? = null,
@@ -142,6 +143,7 @@ class ProfileScreenTest {
             profileViewModel = viewModel,
             onBack = onBack,
             onSignedOut = onSignedOut,
+            onSignOutStarted = onSignOutStarted,
             credentialManager = credentialManager,
             onSettingsClick = onSettingsClick,
             launchPhotoPicker = launchPhotoPicker,
@@ -623,6 +625,58 @@ class ProfileScreenTest {
     waitForTag(ProfileScreenTestTags.ERROR_MESSAGE)
     composeTestRule.onNodeWithText(string(R.string.profile_sign_out_failed)).assertIsDisplayed()
     assertFalse(signedOut)
+  }
+
+  /**
+   * Breaks if Sign out stops calling onSignOutStarted, or calls it only once the sign-out has
+   * started, too late for the caller to know that this sign-out is expected.
+   */
+  @Test
+  fun signOutCallsOnSignOutStartedBeforeSigningOut() {
+    var signingOutWhenStarted: Boolean? = null
+    lateinit var viewModel: ProfileViewModel
+    viewModel =
+        setProfile(
+            authRepository = neverSigningOut(),
+            onSignOutStarted = { signingOutWhenStarted = viewModel.uiState.value.isSigningOut },
+        )
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(false, signingOutWhenStarted)
+    assertTrue(viewModel.uiState.value.isSigningOut)
+  }
+
+  /**
+   * Breaks if an anonymous user's Sign out calls onSignOutStarted when the warning only opens, or
+   * no longer calls it once they confirm.
+   */
+  @Test
+  fun anonymousSignOutCallsOnSignOutStartedOnlyOnceConfirmed() {
+    var started = false
+    setProfile(authRepository = anonymousAuthRepository(), onSignOutStarted = { started = true })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    assertFalse(started)
+
+    composeTestRule.onNodeWithText(string(R.string.action_continue_anyway)).performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(started)
+  }
+
+  /** Breaks if cancelling the anonymous sign-out warning calls onSignOutStarted. */
+  @Test
+  fun cancellingAnonymousSignOutDoesNotCallOnSignOutStarted() {
+    var started = false
+    setProfile(authRepository = anonymousAuthRepository(), onSignOutStarted = { started = true })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+    composeTestRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+    composeTestRule.waitForIdle()
+
+    assertFalse(started)
   }
 
   /** Breaks if the back arrow stops calling onBack. */
