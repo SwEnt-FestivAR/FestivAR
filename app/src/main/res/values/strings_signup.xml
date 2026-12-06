@@ -4,10 +4,15 @@
     <string name="signup_title">Create an account</string>
     <string name="signup_description">Your organizer adds you to an event by code once you are in.</string>
     <string name="signup_email" translatable="false">Email</string>
+    <string name="signup_email_invalid">Enter a valid email address.</string>
     <string name="signup_password">Password</string>
     <string name="signup_confirm_password">Confirm password</string>
     <string name="signup_passwords_do_not_match">Passwords do not match</string>
     <string name="signup_password_hint">8 characters or more.</string>
+    <string name="signup_discard_title">Discard sign-up details?</string>
+    <string name="signup_discard_message">Your email and password will be cleared if you leave this screen.</string>
+    <string name="signup_discard_confirm">Discard</string>
+    <string name="signup_discard_cancel">Keep editing</string>
     <string name="signup_hide_password">Hide password</string>
     <string name="signup_show_password">Show password</string>
     <string name="signup_hide_confirmation_password">Hide confirmation password</string>

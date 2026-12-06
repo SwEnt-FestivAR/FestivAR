@@ -19,6 +19,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -58,6 +59,17 @@ class SignUpScreenTest {
     composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).assertIsNotEnabled()
   }
 
+  /** Breaks if an invalid email disables Sign up without explaining what needs correction. */
+  @Test
+  fun invalidEmail_showsValidationMessage() {
+    composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
+
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD).performTextInput("not-an-email")
+
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.EMAIL_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).assertIsNotEnabled()
+  }
+
   /**
    * Breaks if Sign up is not enabled once the form is filled, or does not send the typed email and
    * password.
@@ -85,11 +97,39 @@ class SignUpScreenTest {
     )
   }
 
+  /** Breaks if keyboard-added email whitespace disables Sign up or reaches the repository. */
+  @Test
+  fun signUpButton_acceptsAndTrimsKeyboardAddedEmailWhitespace() {
+    composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com ")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_FIELD)
+        .performTextInput("secure-password")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("secure-password")
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON)
+        .assertIsEnabled()
+        .performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "user@example.com" to "secure-password",
+        authRepository.lastSignUpCredentials,
+    )
+  }
+
   /** Breaks if a sign-up error is not shown in the snackbar, or OK does not clear it. */
   @Test
   fun signUpAuthError_isDisplayedInSnackbar() {
-    val errorMessage = "The email address is already in use."
-    authRepository.signUpErrorMessage = errorMessage
+    val errorMessage =
+        "Unable to sign up. Check your connection or sign in if you already have an account."
+    authRepository.signUpErrorMessage = "The email address is already in use."
     composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
 
     composeTestRule
@@ -214,6 +254,33 @@ class SignUpScreenTest {
     }
 
     composeTestRule.onNodeWithContentDescription("Back").performClick()
+
+    assertTrue(callbackInvoked)
+  }
+
+  /** Breaks if leaving with an entered draft silently discards it. */
+  @Test
+  fun backButton_confirmsBeforeDiscardingDraft() {
+    var callbackInvoked = false
+    composeTestRule.setContent {
+      SignUpScreen(
+          onBackClick = { callbackInvoked = true },
+          viewModel = viewModel,
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithContentDescription("Back").performClick()
+    composeTestRule.onNodeWithText("Discard sign-up details?").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.DISCARD_CANCEL_BUTTON).performClick()
+
+    assertFalse(callbackInvoked)
+    assertEquals("user@example.com", viewModel.uiState.value.email)
+
+    composeTestRule.onNodeWithContentDescription("Back").performClick()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.DISCARD_CONFIRM_BUTTON).performClick()
 
     assertTrue(callbackInvoked)
   }
