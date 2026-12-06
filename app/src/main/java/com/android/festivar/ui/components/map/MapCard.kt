@@ -125,8 +125,8 @@ internal fun TouchBlocker(modifier: Modifier) {
 @Preview(showBackground = true)
 @Composable
 internal fun MapCardPreview() {
-  // Two titled markers around the center of the card: tapping one is how to check by hand that the
-  // card neither moves its camera nor opens an info window.
+  // Two titled markers, one on the center of the card and one beside it: tapping one is how to
+  // check by hand that the card neither moves its camera nor opens an info window.
   val locations =
       listOf(
           EPFL_LOCATION,
