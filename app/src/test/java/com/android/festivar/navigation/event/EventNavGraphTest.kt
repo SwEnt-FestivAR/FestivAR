@@ -28,6 +28,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
@@ -40,9 +42,12 @@ import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.ar.ArEntryViewModel
 import com.android.festivar.ui.ar.ArViewModel
 import com.android.festivar.ui.chat.ChatScreenTestTags
+import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
+import com.android.festivar.ui.event.map.EventMapTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
@@ -528,5 +533,107 @@ class EventNavGraphTest {
     }
     composeTestRule.runOnIdle { navController.navigate(AppScreens.CreateEvent.name) }
     return navController
+  }
+
+  private fun locatedEvent(eventId: String, ownerId: String, location: Location?) =
+      Event(
+          eventId = eventId,
+          ownerId = ownerId,
+          title = "Festival",
+          startDate = ZonedDateTime.now().plusDays(1),
+          endDate = ZonedDateTime.now().plusDays(2),
+          location = location,
+      )
+
+  private fun setEventGraph(event: Event, userId: String): NavHostController {
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository =
+                FakeAuthRepository(
+                    currentUser = mockk<FirebaseUser> { every { uid } returns userId }
+                ),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.eventDetails(event.eventId)) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    return navController
+  }
+
+  private fun waitForRoute(navController: NavHostController, screen: AppScreens) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route == "${screen.name}/{eventId}"
+    }
+  }
+
+  /**
+   * Breaks if tapping the map card of an event with a location does not open the full map, or if
+   * its back button does not return to the details of that event.
+   */
+  @Test
+  fun mapCard_opensTheFullMapAndBackReturnsToTheDetails() {
+    val event = locatedEvent("event-123", "owner-1", Location("EPFL", GeoPosition(46.52, 6.56)))
+    val navController = setEventGraph(event, "owner-1")
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+      composeTestRule
+          .onAllNodesWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+    waitForRoute(navController, AppScreens.EventMap)
+
+    assertEquals("event-123", navController.currentBackStackEntry?.arguments?.getString("eventId"))
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    waitForRoute(navController, AppScreens.EventDetails)
+  }
+
+  /** Breaks if a member who is not the organizer cannot open the full map. */
+  @Test
+  fun mapCard_opensTheFullMapForAMember() {
+    val event =
+        locatedEvent("event-123", "owner-1", Location("EPFL", GeoPosition(46.52, 6.56)))
+            .addMember(User(uid = "member-1"))
+    val navController = setEventGraph(event, "member-1")
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+      composeTestRule
+          .onAllNodesWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+    waitForRoute(navController, AppScreens.EventMap)
+
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertExists()
+  }
+
+  /**
+   * Breaks if the map route of an event without a location shows a map of nowhere, or leaves
+   * without a word instead of explaining, and keeps the user from going back to the details.
+   */
+  @Test
+  fun eventMapRoute_withoutLocationExplainsAndBackReturnsToTheDetails() {
+    val event = locatedEvent("event-123", "owner-1", null)
+    val navController = setEventGraph(event, "owner-1")
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.eventMap("event-123")) }
+    waitForRoute(navController, AppScreens.EventMap)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag(EventMapTestTags.ERROR).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
+
+    waitForRoute(navController, AppScreens.EventDetails)
   }
 }
