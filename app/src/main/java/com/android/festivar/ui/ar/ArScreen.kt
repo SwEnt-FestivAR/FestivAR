@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -149,7 +151,8 @@ internal fun arViewModel(
 
 /**
  * The AR screen: the camera with the ground it detects, a hint that tells the user what to do next,
- * and an anchor placed where the user taps the ground. A second tap moves the anchor.
+ * an anchor placed where the user taps the ground, and the objects of the event around it, with the
+ * controls of [ArLayoutOverlay]. The anchor moves only when the user asks to realign it.
  *
  * It expects a phone that can show AR with the camera granted, which is what [ArEntryRoute] checks.
  * A session that still cannot run, or that stops, shows [ArFailedMessage] over the camera.
@@ -174,6 +177,20 @@ fun ArScreen(
     camera: @Composable (ArViewModel) -> Unit = { ArCamera(it) },
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val actions =
+      remember(viewModel) {
+        ArLayoutActions(
+            onKindToggled = viewModel::onKindToggled,
+            onAddRequested = viewModel::onAddRequested,
+            onAddCancelled = viewModel::onAddCancelled,
+            onDeleteSelected = viewModel::onDeleteSelected,
+            onAnchorReferenceChosen = viewModel::onAnchorReferenceChosen,
+            onHeadingNudged = viewModel::onHeadingNudged,
+            onRealignRequested = viewModel::onRealignRequested,
+            onRealignCancelled = viewModel::onRealignCancelled,
+            onChangeShown = viewModel::onChangeShown,
+        )
+      }
   ArScreenContent(
       state = state,
       title = title,
@@ -182,6 +199,7 @@ fun ArScreen(
         viewModel.onRetry()
         onCheckAgain()
       },
+      actions = actions,
       modifier = modifier,
   ) {
     camera(viewModel)
@@ -190,8 +208,9 @@ fun ArScreen(
 
 /**
  * What the AR screen stacks, without logic: the [camera], [ArFailedMessage] over it when [state]
- * failed, whose "Try again" calls [onRetry], and [ArOverlay] on top, with [title] and a back arrow
- * that calls [onBack]. The camera is a parameter so that a test can put a stand-in there.
+ * failed, whose "Try again" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow
+ * that calls [onBack], and the controls of the layout, which call [actions]. The camera is a
+ * parameter so that a test can put a stand-in there.
  */
 @Composable
 fun ArScreenContent(
@@ -199,32 +218,33 @@ fun ArScreenContent(
     title: String,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    actions: ArLayoutActions,
     modifier: Modifier = Modifier,
     camera: @Composable () -> Unit,
 ) {
   Box(modifier.fillMaxSize()) {
     camera()
     if (state.failed) ArFailedMessage(onRetry = onRetry)
-    ArOverlay(state = state, title = title, onBack = onBack)
+    ArOverlay(state = state, title = title, onBack = onBack, actions = actions)
   }
 }
 
 /**
  * What is drawn over the camera, without logic, as the AR frames of the Figma: the back arrow,
  * which calls [onBack], a pill with [title] and the step of [state], a dark hint in the middle
- * while the ground is looked for, and a sheet at the bottom that says what to do next. Only the
- * back arrow is left while the message of a failure has the screen.
+ * while the ground is looked for, and a sheet at the bottom that says what to do next. Between the
+ * top row and the sheet, [ArLayoutOverlay] draws the controls of the layout, which call [actions].
+ * Only the back arrow is left while the message of a failure has the screen.
  */
 @Composable
-fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit) {
-  Box(Modifier.fillMaxSize()) {
+fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLayoutActions) {
+  Column(Modifier.fillMaxSize()) {
     // Clear of the status bar and of a camera cutout, in portrait and in landscape.
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            Modifier.align(Alignment.TopCenter)
-                .fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal
@@ -248,12 +268,19 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit) {
       }
       if (state.showsHint) ArTitlePill(title = title, phase = state.phase)
     }
-    if (state.showsHint) {
-      if (state.phase == ArPhase.SCANNING) {
+    // The top row and the sheet already keep clear of the system bars above and below: the
+    // controls between them must not leave that room a second time.
+    Box(
+        Modifier.weight(1f)
+            .fillMaxWidth()
+            .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+    ) {
+      if (state.showsHint && state.phase == ArPhase.SCANNING) {
         ArScanningHint(Modifier.align(Alignment.Center).padding(horizontal = 24.dp))
       }
-      ArSheet(phase = state.phase, modifier = Modifier.align(Alignment.BottomCenter))
+      ArLayoutOverlay(state, actions)
     }
+    if (state.showsHint) ArSheet(phase = state.phase)
   }
 }
 
@@ -329,12 +356,12 @@ private fun ArScanningHint(modifier: Modifier) {
 
 /** The sheet at the bottom of the AR view: what the step of [phase] is, and what to do in it. */
 @Composable
-private fun ArSheet(phase: ArPhase, modifier: Modifier) {
+private fun ArSheet(phase: ArPhase) {
   Surface(
       shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
       color = MaterialTheme.colorScheme.surface,
       contentColor = MaterialTheme.colorScheme.onSurface,
-      modifier = modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -420,14 +447,23 @@ private const val PREVIEW_TITLE = "Fête de l'Asso"
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)
 @Composable
 internal fun ArOverlayScanningPreview() {
-  AppTheme { ArOverlay(ArUiState(ArPhase.SCANNING), PREVIEW_TITLE, onBack = {}) }
+  AppTheme {
+    ArOverlay(ArUiState(ArPhase.SCANNING), PREVIEW_TITLE, onBack = {}, actions = PREVIEW_ACTIONS)
+  }
 }
 
 /** The view once the anchor is placed. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)
 @Composable
 internal fun ArOverlayPlacedPreview() {
-  AppTheme { ArOverlay(ArUiState(ArPhase.ANCHOR_PLACED), PREVIEW_TITLE, onBack = {}) }
+  AppTheme {
+    ArOverlay(
+        ArUiState(ArPhase.ANCHOR_PLACED),
+        PREVIEW_TITLE,
+        onBack = {},
+        actions = PREVIEW_ACTIONS,
+    )
+  }
 }
 
 /** The message of a session that could not start, with the back arrow over it. */
@@ -436,6 +472,6 @@ internal fun ArOverlayPlacedPreview() {
 internal fun ArFailedPreview() {
   AppTheme {
     ArFailedMessage(onRetry = {})
-    ArOverlay(ArUiState(failed = true), PREVIEW_TITLE, onBack = {})
+    ArOverlay(ArUiState(failed = true), PREVIEW_TITLE, onBack = {}, actions = PREVIEW_ACTIONS)
   }
 }

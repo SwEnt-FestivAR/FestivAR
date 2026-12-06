@@ -50,6 +50,7 @@ class ArOverlayTest {
             title = TITLE,
             onBack = { backs++ },
             onRetry = { retries++ },
+            actions = PREVIEW_ACTIONS,
         ) {
           Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { tapsOnTheCamera++ } })
         }
