@@ -31,14 +31,18 @@ class ActionGuardTest {
         val guarded =
             rememberActionGuard(isRunning) {
               count++
-              isRunning = true
             }
         Button(onClick = guarded) { Text("Act") }
+        Button(onClick = { isRunning = true }) { Text("Run") }
         Button(onClick = { isRunning = false }) { Text("Stop") }
       }
     }
 
     composeTestRule.onNodeWithText("Act").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(1, count)
+
+    composeTestRule.onNodeWithText("Run").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Act").performClick()
     composeTestRule.waitForIdle()
