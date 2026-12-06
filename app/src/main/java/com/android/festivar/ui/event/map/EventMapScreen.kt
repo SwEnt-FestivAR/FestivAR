@@ -1,13 +1,14 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.map
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -15,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -26,13 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.ui.components.map.FullScreenMap
 import com.android.festivar.ui.components.map.MapPin
+import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.event.details.eventMapPin
 
 /** Test tags of the loading and error states of the event map. */
@@ -139,19 +139,17 @@ private fun EventMapScaffold(
 
 @Composable
 private fun EventMapError(onRetry: () -> Unit) {
-  Column(
-      Modifier.padding(horizontal = 32.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+  EmptyState(
+      icon = R.drawable.ic_map,
+      title = stringResource(R.string.event_map_error),
+      subtitle = stringResource(R.string.event_map_error_hint),
+      modifier = Modifier.testTag(EventMapTestTags.ERROR),
   ) {
-    Text(
-        text = stringResource(R.string.event_map_error),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.testTag(EventMapTestTags.ERROR),
-    )
-    TextButton(onClick = onRetry, modifier = Modifier.testTag(EventMapTestTags.RETRY)) {
+    Button(
+        onClick = onRetry,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.weight(1f).height(52.dp).testTag(EventMapTestTags.RETRY),
+    ) {
       Text(stringResource(R.string.action_retry))
     }
   }
