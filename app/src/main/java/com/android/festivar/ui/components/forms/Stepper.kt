@@ -73,7 +73,8 @@ private val LabelFontSize = 12.sp
  * @param maxValue The highest number, where the plus button is disabled. Typed digits are cut to
  *   the number of digits it has.
  * @param typeable Whether the number can be entered with the keyboard.
- * @param onValueChange Called with typed digits.
+ * @param onValueChange Called with typed digits, which can be empty. An owner that cannot use them
+ *   sets [value] below [minValue]: the field then keeps what was typed.
  */
 @Composable
 fun FestivarStepper(
@@ -93,7 +94,12 @@ fun FestivarStepper(
     increaseModifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
-  var typedValue by remember(value) { mutableStateOf(value.toString()) }
+  var typedValue by remember { mutableStateOf(value.toString()) }
+  // What is typed stays while it stands for the value, an empty field for a value below the
+  // minimum: the field is not filled again under the fingers. A value changed from outside (a
+  // button, a reload) shows instead.
+  val shownValue =
+      if ((typedValue.toIntOrNull() ?: (minValue - 1)) == value) typedValue else value.toString()
   Box(
       modifier =
           modifier.fillMaxWidth().semantics {
@@ -120,7 +126,7 @@ fun FestivarStepper(
         )
         if (typeable) {
           BasicTextField(
-              value = typedValue,
+              value = shownValue,
               onValueChange = {
                 // Cutting by length is exact only while the maximum is all nines (9, 99, 999): with
                 // another maximum the number itself must be compared as well.

@@ -8,6 +8,7 @@ import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.task.create.MAX_ESTIMATED_DIGITS
 import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
+import com.android.festivar.ui.task.create.NO_PEOPLE
 
 /** The setters a task form screen needs, shared by the create and edit ViewModels. */
 interface TaskFormEditor {
@@ -30,8 +31,9 @@ interface TaskFormEditor {
   fun decrementMaxAssign()
 
   /**
-   * Sets the number of people the task needs from typed digits. A number outside [MIN_MAX_ASSIGN]
-   * to [MAX_MAX_ASSIGN] is ignored.
+   * Sets the number of people the task needs from typed digits. An empty text, or a number outside
+   * [MIN_MAX_ASSIGN] to [MAX_MAX_ASSIGN], sets [NO_PEOPLE], which the form reports as an error: the
+   * number of before does not stay behind a field that shows something else.
    */
   fun updateMaxAssign(text: String)
 
@@ -75,10 +77,8 @@ internal class TaskFormEditing : TaskFormEditor {
   }
 
   override fun updateMaxAssign(text: String) {
-    text
-        .toIntOrNull()
-        ?.takeIf { it in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN }
-        ?.let { value -> applyEdit { it.copy(maxAssign = value) } }
+    val people = text.toIntOrNull()?.takeIf { it in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN } ?: NO_PEOPLE
+    applyEdit { it.copy(maxAssign = people) }
   }
 
   override fun updateEstimatedMinutes(text: String) = applyEdit {
