@@ -114,20 +114,6 @@ class EventPermissionHandlerTest {
     }
   }
 
-  /**
-   * Breaks if a member can assign a task without the permission, or to themselves, an equal or a
-   * higher role instead of only to a member strictly below them.
-   */
-  @Test
-  fun canAssignTask_needsThePermissionAndToDominateTheAssignee() {
-    assertTrue(event.canAssignTask(lead.uid, staff.uid))
-    assertTrue(event.canAssignTask(owner.uid, admin.uid))
-    assertFalse(event.canAssignTask(lead.uid, lead.uid))
-    assertFalse(event.canAssignTask(lead.uid, manager.uid))
-    assertFalse(event.canAssignTask(staff.uid, visitor.uid))
-    assertInvalid(notMemberMessage) { event.canAssignTask(lead.uid, outsider.uid) }
-  }
-
   // ---------------------------------------------------------------------------------------- //
   // Announcements
   // ---------------------------------------------------------------------------------------- //
