@@ -68,7 +68,7 @@ class EventDetailsViewModelTest {
     assertEquals(event, viewModel.uiState.value.event)
   }
 
-  /** Breaks if a failed fetch does not show the fetch error. */
+  /** Breaks if a repository failure does not report a load error, or keeps loading. */
   @Test
   fun fetchEventReportsErrorWhenRepositoryFails() = runTest {
     val viewModel =
@@ -88,12 +88,13 @@ class EventDetailsViewModelTest {
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.event)
-    assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
+    assertTrue(viewModel.uiState.value.hasLoadError)
+    assertFalse(viewModel.uiState.value.isLoading)
   }
 
-  /** Breaks if a failed reload leaves the previous event shown. */
+  /** Breaks if a failed reload drops the event shown, or reports no load error. */
   @Test
-  fun failedRefetchClearsPreviouslyLoadedEvent() = runTest {
+  fun failedRefetchKeepsTheEventAndReportsTheError() = runTest {
     var shouldFail = false
     val event = testEvent("event-1")
     val repository =
@@ -111,8 +112,8 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertNull(viewModel.uiState.value.event)
-    assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
+    assertEquals(event, viewModel.uiState.value.event)
+    assertTrue(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if a successful reload keeps the error of the failed one. */
@@ -131,14 +132,14 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
 
     advanceUntilIdle()
-    assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
+    assertTrue(viewModel.uiState.value.hasLoadError)
 
     shouldFail = false
     viewModel.fetchEvent()
     advanceUntilIdle()
 
     assertEquals(event, viewModel.uiState.value.event)
-    assertNull(viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if a cancelled fetch shows the fetch error. */
@@ -160,7 +161,7 @@ class EventDetailsViewModelTest {
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.event)
-    assertNull(viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if the owner of the event cannot edit it, so they never get the menu. */
@@ -198,9 +199,9 @@ class EventDetailsViewModelTest {
     assertEquals(EventDetailsUIState(isKicked = true), viewModel.uiState.value)
   }
 
-  /** Breaks if a failed reload keeps the owner's rights over an event that is not shown. */
+  /** Breaks if a failed reload takes the owner's rights away from the event still shown. */
   @Test
-  fun failedRefetchRemovesThePermissions() = runTest {
+  fun failedRefetchKeepsThePermissions() = runTest {
     var shouldFail = false
     val event = testEvent("event-1")
     val repository =
@@ -217,7 +218,7 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertFalse(viewModel.uiState.value.permissions.canEditEvent)
+    assertTrue(viewModel.uiState.value.permissions.canEditEvent)
   }
 
   // ******************************* Roles and members ******************************* //
@@ -386,6 +387,7 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
     advanceUntilIdle()
     assertEquals(rolesEvent, viewModel.uiState.value.event)
+    assertTrue(viewModel.uiState.value.isLoading)
     gate.complete(Unit)
     advanceUntilIdle()
 

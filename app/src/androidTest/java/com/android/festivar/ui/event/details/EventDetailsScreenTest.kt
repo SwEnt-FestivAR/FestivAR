@@ -44,6 +44,8 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.ZoneId
@@ -318,7 +320,7 @@ class EventDetailsScreenTest {
   fun displaysErrorWhenEventCannotBeFetched() {
     setContentFailingToFetch()
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
     assertTrue(
@@ -332,6 +334,28 @@ class EventDetailsScreenTest {
             .onAllNodesWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON)
             .fetchSemanticsNodes()
             .isEmpty()
+    )
+  }
+
+  /** Breaks if swiping down does not reload, or a failed reload hides the event or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheEventWithARetry() {
+    val stored = EventsRepositoryLocal(listOf(eventSameMonth))
+    var loads = 0
+    var fails = false
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            loads++
+            check(!fails) { "fetch failed" }
+            return stored.getEvent(eventId)
+          }
+        }
+    setContent(eventSameMonth, dataRepository = dataRepositoryWith(repository))
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = EventDetailsScreenTestTags.EVENT_NAME,
+        loads = { loads },
+        setFails = { fails = it },
     )
   }
 
