@@ -65,10 +65,11 @@ class EditTaskScreenTest {
       )
 
   // FAKE: the in-memory repository. STUB over it: getTask waits for loadGate while it is not null,
-  // so the spinner can be seen before the task arrives, and fails while loadFails; editTask fails
-  // while editFails.
+  // so the spinner can be seen before the task arrives, and fails while loadFails. editTask waits
+  // for saveGate the same way, so a save can be kept running, and fails while editFails.
   private val local = TasksRepositoryLocal()
   private var loadGate: CompletableDeferred<Unit>? = null
+  private var saveGate: CompletableDeferred<Unit>? = null
   private var editFails = false
   private var loadFails = false
   private val repository =
@@ -80,6 +81,7 @@ class EditTaskScreenTest {
         }
 
         override suspend fun editTask(taskId: String, newValue: Task) {
+          saveGate?.await()
           if (editFails) throw IllegalStateException("offline")
           local.editTask(taskId, newValue)
         }
@@ -144,6 +146,13 @@ class EditTaskScreenTest {
           .onNodeWithTag(TaskFormTags.TITLE_FIELD)
           .performScrollTo()
           .performTextReplacement(title)
+
+  private fun startASave() {
+    saveGate = CompletableDeferred()
+    showLoadedScreen()
+    editTitle("Run power to the stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
+  }
 
   /** Breaks if the spinner is not shown while loading, or the form is not filled from the task. */
   @Test
@@ -377,5 +386,30 @@ class EditTaskScreenTest {
 
     composeTestRule.waitForIdle()
     assertEquals(1, backCount)
+  }
+
+  /** Breaks if the form can still be edited while it is being saved. */
+  @Test
+  fun whileSaving_theFieldsAreDisabled() {
+    startASave()
+
+    listOf(
+            TaskFormTags.TITLE_FIELD,
+            TaskFormTags.DESCRIPTION_FIELD,
+            TaskFormTags.LOCATION_FIELD,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+  }
+
+  /** Breaks if the user can leave while the save is still running. */
+  @Test
+  fun whileSaving_backDoesNothing() {
+    startASave()
+
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
+
+    composeTestRule.waitForIdle()
+    assertFalse(exists(TaskFormTags.DISCARD_DIALOG))
+    assertEquals(0, backCount)
   }
 }
