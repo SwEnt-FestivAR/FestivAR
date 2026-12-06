@@ -372,7 +372,7 @@ fun SignInButton(
       if (showGoogle) {
         Icon(
             painter = painterResource(id = R.drawable.ic_google_logo),
-            contentDescription = "Google Logo",
+            contentDescription = null,
             tint = Color.Unspecified,
         )
       }
