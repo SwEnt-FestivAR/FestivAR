@@ -1459,6 +1459,88 @@ class EditEventViewModelTest {
   }
 
   /**
+   * Breaks if cleanUpSupersededImagesOnSave handles null, blank, unchanged, or updated original
+   * image URLs incorrectly.
+   */
+  @Test
+  fun cleanUpSupersededImagesOnSaveCoversAllBranches() = runTest {
+    // Branch 1: original is null
+    val eventWithoutImage = initialEvent.copy(imageUrl = "")
+    val imageStorage1 = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithoutImage))
+    var dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage1,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithoutImage.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Renamed 1")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    assertTrue(imageStorage1.deletedUrls.isEmpty())
+
+    // Branch 3: original is non-blank and unchanged (original == savedImageUrl)
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage3 = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage3,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Renamed 3")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    assertTrue(imageStorage3.deletedUrls.isEmpty())
+
+    // Branch 2: original is blank "" (set via reflection)
+    val imageStorage2 = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage2,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+    val origField =
+        EditEventViewModel::class.java.getDeclaredField("originalImageUrl").apply {
+          isAccessible = true
+        }
+    origField.set(viewModel, "   ")
+    viewModel.updateName("Renamed 2")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    assertTrue(imageStorage2.deletedUrls.isEmpty())
+
+    // Branch 4: original is non-blank and different from savedImageUrl
+    val imageStorage4 = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage4,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+    viewModel.setImageUrlForTesting("https://example.com/replacement.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    assertEquals(listOf("https://example.com/original.jpg"), imageStorage4.deletedUrls)
+  }
+
+  /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
    *
