@@ -3,7 +3,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.task
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -15,15 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.android.festivar.R
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskContent
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
@@ -62,28 +58,16 @@ internal fun TaskFormBackHandling(
     onBack: () -> Unit,
     @StringRes dialogTitle: Int,
     content: @Composable (requestBack: () -> Unit) -> Unit,
-) {
-  var askToDiscard by rememberSaveable { mutableStateOf(false) }
-  val requestBack = {
-    if (!isSaving) {
-      if (needsConfirmation) askToDiscard = true else onBack()
-    }
-  }
-  BackHandler(onBack = requestBack)
-
-  content(requestBack)
-
-  if (askToDiscard) {
-    DiscardTaskDialog(
-        onConfirm = {
-          askToDiscard = false
-          onBack()
+) =
+    FormBackHandling(
+        isSaving = { isSaving },
+        needsConfirmation = { needsConfirmation },
+        onBack = onBack,
+        discardDialog = { onConfirm, onDismiss ->
+          DiscardTaskDialog(onConfirm = onConfirm, onDismiss = onDismiss, title = dialogTitle)
         },
-        onDismiss = { askToDiscard = false },
-        title = dialogTitle,
+        content = content,
     )
-  }
-}
 
 /**
  * The discard dialog of the task forms, shown when going back from an edited form.
