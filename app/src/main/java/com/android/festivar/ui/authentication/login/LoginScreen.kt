@@ -94,8 +94,8 @@ fun LoginScreen(
   var confirmAnonPopup by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(uiState.isSignedIn) { if (uiState.isSignedIn) onSignedIn() }
   LaunchedEffect(uiState.errorMsg) {
-    uiState.errorMsg?.let { error ->
-      snackbarHostState.showSnackbar(error)
+    uiState.errorMsg?.let { errorRes ->
+      snackbarHostState.showSnackbar(context.getString(errorRes))
       viewModel.clearError()
     }
   }
@@ -372,7 +372,7 @@ fun SignInButton(
       if (showGoogle) {
         Icon(
             painter = painterResource(id = R.drawable.ic_google_logo),
-            contentDescription = "Google Logo",
+            contentDescription = null,
             tint = Color.Unspecified,
         )
       }

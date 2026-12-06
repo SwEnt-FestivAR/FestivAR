@@ -23,6 +23,17 @@
     <string name="people_more">+%d</string>
     <!-- Samples shown in the previews of the shared components -->
     <string name="notice_snackbar_sample_message">Error in the launched process.</string>
+    <string name="auth_enter_credentials">Enter your email address and password</string>
+    <string name="auth_wrong_password">Wrong password</string>
+    <string name="auth_unknown_account">No account found for this email</string>
+    <string name="auth_email_already_used">Email already used</string>
+    <string name="auth_weak_password">Password must be at least 8 characters</string>
+    <string name="auth_no_network">No network connection</string>
+    <string name="auth_signin_cancelled">Sign-in cancelled</string>
+    <string name="auth_no_credentials">No credentials available</string>
+    <string name="auth_failed_credentials">Failed to get credentials</string>
+    <string name="auth_signin_failed">Unable to sign in. Check your details and try again.</string>
+    <string name="auth_signup_failed">Unable to sign up. Please try again.</string>
     <string name="info_note_sample_message">Microphone is off for FestivAR. Turn it on in Settings to record a note.</string>
     <string name="discard_message">What you typed will be lost.</string>
     <string name="discard_confirm">Discard</string>
