@@ -6,9 +6,9 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * The shortest horizontal forward vector [anchorHeadingDegrees] accepts. For a unit vector it
- * refuses a camera that looks within about 6 degrees of straight up or down, whose direction on the
- * ground is mostly noise.
+ * The shortest horizontal forward vector [anchorHeadingDegrees] gives a heading for. For a unit
+ * vector it leaves out a camera that looks within about 6 degrees of straight up or down, whose
+ * direction on the ground is mostly noise.
  */
 const val MIN_HORIZONTAL_FORWARD_LENGTH = 0.1
 
@@ -30,8 +30,10 @@ const val MIN_HORIZONTAL_FORWARD_LENGTH = 0.1
  * @param cameraForwardZ The z component of the direction the camera looks.
  * @param anchorForwardX The x component of the forward axis (-z) of the anchor.
  * @param anchorForwardZ The z component of the forward axis (-z) of the anchor.
- * @throws IllegalArgumentException if a direction is shorter than [MIN_HORIZONTAL_FORWARD_LENGTH]
- *   on the ground, such as that of a camera that looks straight down, or a value is not finite.
+ * @return The heading, or `null` when a direction is shorter than [MIN_HORIZONTAL_FORWARD_LENGTH]
+ *   on the ground: a phone held straight down over the spot it taps faces no direction, which is a
+ *   normal way to hold it and not a mistake of the caller.
+ * @throws IllegalArgumentException if a value is not finite, which no pose of ARCore should give.
  */
 fun anchorHeadingDegrees(
     cameraHeadingDegrees: Double,
@@ -39,12 +41,17 @@ fun anchorHeadingDegrees(
     cameraForwardZ: Double,
     anchorForwardX: Double,
     anchorForwardZ: Double,
-): Double {
-  require(hypot(cameraForwardX, cameraForwardZ) >= MIN_HORIZONTAL_FORWARD_LENGTH) {
-    "The camera does not look in any direction on the ground."
+): Double? {
+  require(
+      listOf(cameraForwardX, cameraForwardZ, anchorForwardX, anchorForwardZ).all { it.isFinite() }
+  ) {
+    "A direction must be finite."
   }
-  require(hypot(anchorForwardX, anchorForwardZ) >= MIN_HORIZONTAL_FORWARD_LENGTH) {
-    "The anchor does not face any direction on the ground."
+  if (
+      hypot(cameraForwardX, cameraForwardZ) < MIN_HORIZONTAL_FORWARD_LENGTH ||
+          hypot(anchorForwardX, anchorForwardZ) < MIN_HORIZONTAL_FORWARD_LENGTH
+  ) {
+    return null
   }
   val turn =
       clockwiseFromForward(anchorForwardX, anchorForwardZ) -
