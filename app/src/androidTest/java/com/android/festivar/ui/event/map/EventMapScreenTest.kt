@@ -80,20 +80,23 @@ class EventMapScreenTest {
     assertEquals(1, backCalls)
   }
 
-  /** Breaks if the screen stays on a map of nowhere for an event without a location. */
+  /**
+   * Breaks if the screen leaves by itself, or shows no explanation, for an event without a
+   * location.
+   */
   @Test
-  fun withoutALocation_leavesWithoutShowingTheMap() {
+  fun withoutALocation_explainsAndStays() {
     show(EventsRepositoryLocal(listOf(event(null))))
 
-    waitUntil { backCalls > 0 }
+    waitUntil { isOnScreen(EventMapTestTags.ERROR) }
 
-    assertEquals(1, backCalls)
+    assertEquals(0, backCalls)
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
   }
 
-  /** Breaks if a failing load leaves the user on an empty screen instead of leaving it. */
+  /** Breaks if a failing load leaves the user on an empty screen, or leaves it without a word. */
   @Test
-  fun whenTheEventCannotBeLoaded_leaves() {
+  fun whenTheEventCannotBeLoaded_explainsAndStays() {
     show(
         object : EventsRepository by EventsRepositoryLocal() {
           override suspend fun getEvent(eventId: String): Event {
@@ -102,17 +105,40 @@ class EventMapScreenTest {
         }
     )
 
-    waitUntil { backCalls > 0 }
+    waitUntil { isOnScreen(EventMapTestTags.ERROR) }
 
+    assertEquals(0, backCalls)
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
   }
 
+  /** Breaks if the retry button does not load the event again, and show its map once it works. */
+  @Test
+  fun retry_loadsTheEventAgain() {
+    val local = EventsRepositoryLocal(listOf(event(Location("EPFL", GeoPosition(46.52, 6.56)))))
+    var failing = true
+    show(
+        object : EventsRepository by local {
+          override suspend fun getEvent(eventId: String): Event {
+            if (failing) throw IllegalStateException("fetch failed")
+            return local.getEvent(eventId)
+          }
+        }
+    )
+    waitUntil { isOnScreen(EventMapTestTags.RETRY) }
+
+    failing = false
+    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).performClick()
+
+    waitUntil { isOnScreen(FestivarMapTestTags.MAP) }
+    assertEquals(0, backCalls)
+  }
+
   /**
-   * Breaks if the screen leaves, or shows a map, before the event is loaded: there is no location
+   * Breaks if the screen shows an error, or a map, before the event is loaded: there is no location
    * yet, which is not the same as having none.
    */
   @Test
-  fun whileTheEventLoads_showsNothingAndStays() {
+  fun whileTheEventLoads_showsTheSpinnerAndStays() {
     val gate = CompletableDeferred<Unit>()
     val local = EventsRepositoryLocal(listOf(event(Location("EPFL", GeoPosition(46.52, 6.56)))))
     show(
@@ -123,9 +149,10 @@ class EventMapScreenTest {
           }
         }
     )
-    composeTestRule.waitForIdle()
+    waitUntil { isOnScreen(EventMapTestTags.LOADING) }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventMapTestTags.ERROR).assertDoesNotExist()
     assertEquals(0, backCalls)
 
     gate.complete(Unit)
