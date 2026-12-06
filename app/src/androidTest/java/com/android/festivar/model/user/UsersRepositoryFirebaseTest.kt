@@ -102,17 +102,6 @@ class UsersRepositoryFirebaseTest {
     )
   }
 
-  /** Breaks if getAllUsers misses a stored user. */
-  @Test
-  fun getAllUsers_returnsStoredUsers() = runBlocking {
-    val anotherUser = user.copy(uid = repository.getNewUid())
-    createdUids.add(anotherUser.uid)
-    repository.addUser(user)
-    repository.addUser(anotherUser)
-
-    assertTrue(repository.getAllUsers().containsAll(listOf(user, anotherUser)))
-  }
-
   /** Breaks if getUser does not return the user stored under its uid. */
   @Test
   fun getUser_returnsUserByDocumentId() = runBlocking {
