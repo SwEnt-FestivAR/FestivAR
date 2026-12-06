@@ -39,10 +39,13 @@ class ActionGuardTest {
     }
 
     composeTestRule.onNodeWithText("Act").performClick()
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Act").performClick()
+    composeTestRule.waitForIdle()
     assertEquals(1, count)
 
     composeTestRule.onNodeWithText("Stop").performClick()
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Act").performClick()
     assertEquals(2, count)
   }
