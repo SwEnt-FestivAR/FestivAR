@@ -149,9 +149,9 @@ data class TaskDetailsUiState(
  * back and mark it done. Each action saves its change through [dataRepository] and shows the task
  * only once saved. Each action first reads the latest stored task, and the screen leaves if it was
  * deleted. Taking and giving back also check it: if it changed so that the action no longer
- * applies, nothing is saved and its latest version is shown. They read the task again after
- * saving, since the stored assignee is the user's stored profile; marking done shows the completed
- * task directly.
+ * applies, nothing is saved and its latest version is shown. They read the task again after saving,
+ * since the stored assignee is the user's stored profile; marking done shows the completed task
+ * directly.
  *
  * It also gives the voice note of the task ([voiceNote]): everybody can play it, and only a user
  * who may edit the task can record, send and delete it.
@@ -266,7 +266,8 @@ class TaskDetailsViewModel(
   /**
    * Adds the current user to the task's assignees, and the task to the user's [User.tasksAssigned]
    * and to its event. Does nothing unless [TaskDetailsUiState.canTake], and nothing is saved if the
-   * latest stored task is no longer open or the latest role of the user no longer lets them take it.
+   * latest stored task is no longer open or the latest role of the user no longer lets them take
+   * it.
    */
   fun take() =
       saveIf({ it.canTake }, stillAllowed = { it.takePermission }, stillStatus = TaskStatus.OPEN) {
