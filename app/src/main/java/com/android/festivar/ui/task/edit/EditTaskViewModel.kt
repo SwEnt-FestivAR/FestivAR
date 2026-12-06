@@ -150,8 +150,9 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  * before each save.
  *
  * @param taskId The task to edit. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user, read at each check so a sign out is
- *   seen.
+ * @param userId The uid of the signed-in user, whose role in the event decides whether they can
+ *   edit the task. The signed-in gate closes the screen on sign-out, so it stays the same for the
+ *   life of the view model.
  * @param dataRepository Gives the tasks repository the task is read from and saved to, and the
  *   events repository the roles are read from.
  * @param saveTimeoutMs How long each step of a save may last before it is reported as failed: the
@@ -162,7 +163,7 @@ private const val SAVE_TIMEOUT_MS = 15_000L
 class EditTaskViewModel
 private constructor(
     private val taskId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
     private val saveTimeoutMs: Long,
     private val zone: ZoneId,
@@ -171,11 +172,11 @@ private constructor(
 
   constructor(
       taskId: String,
-      currentUserId: () -> String,
+      userId: String,
       dataRepository: DataRepository,
       saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
       zone: ZoneId = ZoneId.systemDefault(),
-  ) : this(taskId, currentUserId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
+  ) : this(taskId, userId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
 
   private val repository: TasksRepository = dataRepository.tasksRepository
 
@@ -235,8 +236,8 @@ private constructor(
 
   /**
    * Saves the edited task. Does nothing unless [EditTaskUiState.canSave]. The latest stored event
-   * is read first: if the current user can no longer edit the task (role changed, removed from the
-   * event, signed out), nothing is written and [EditTaskUiState.canEdit] is set to false; if the
+   * is read first: if the current user can no longer edit the task (role changed or removed from
+   * the event), nothing is written and [EditTaskUiState.canEdit] is set to false; if the
    * event cannot be read, nothing is written and the save error is shown.
    */
   fun save() {
@@ -281,16 +282,14 @@ private constructor(
 
   /**
    * Tells whether the current user can edit [task] in this [Event], as decided by
-   * [Event.canEditTask]. A non-member (kicked out, or signed out with a blank uid) cannot edit, and
-   * is checked first since [Event.roleOf] throws for them.
+   * [Event.canEditTask]. A non-member (kicked out) cannot edit, and is checked first since
+   * [Event.roleOf] throws for them.
    *
    * @param task The task to edit, linked to this [Event].
    * @return `true` if the current user can edit [task], `false` otherwise.
    */
-  private fun Event.allowsEditing(task: Task): Boolean {
-    val userId = currentUserId()
-    return userId in roles && canEditTask(userId, task)
-  }
+  private fun Event.allowsEditing(task: Task): Boolean =
+      userId in roles && canEditTask(userId, task)
 
   /**
    * Reads the latest stored event of [task] and tells whether the current user can still edit it. A
