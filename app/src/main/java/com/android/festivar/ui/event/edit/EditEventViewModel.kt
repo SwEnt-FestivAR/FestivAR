@@ -179,7 +179,7 @@ private fun Event.range() =
 
 class EditEventViewModel(
     private val dataRepository: DataRepository,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
     private val ioDispatcher: CoroutineDispatcher = IO,
 ) : EventFormViewModel<EditEventUIState>(EditEventUIState()) {
@@ -280,11 +280,6 @@ class EditEventViewModel(
   fun saveChanges() {
     val state = currentState
     if (!state.canSave) return
-    if (currentUserId().isBlank()) {
-      Log.e("EditEventViewModel", "Cannot save event without a signed-in user")
-      updateState { it.copy(errorMsg = R.string.edit_event_error_save_failed) }
-      return
-    }
     val updatedEvent = state.toEvent()
     updateState { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
@@ -359,8 +354,6 @@ class EditEventViewModel(
    * @return `true` if the current user is a member of [event] whose role can edit it, `false`
    *   otherwise.
    */
-  private fun canEdit(event: Event): Boolean {
-    val uid = currentUserId()
-    return uid in event.roles && event.canAct(uid, Permission.CAN_EDIT_EVENT)
-  }
+  private fun canEdit(event: Event): Boolean =
+      userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
 }
