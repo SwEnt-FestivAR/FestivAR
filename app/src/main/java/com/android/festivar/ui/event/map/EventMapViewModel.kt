@@ -20,7 +20,8 @@ private const val LOG_TAG = "EventMapViewModel"
 /**
  * UI state of the full-screen map of an event.
  *
- * @property isLoading true until the event is loaded or its loading failed.
+ * @property isLoading true until the event is loaded or its loading failed, and again while a retry
+ *   runs with nothing to show.
  * @property location where the event is, or null while loading, if the event has no location, or if
  *   it could not be loaded. Once [isLoading] is false, null means that there is nothing to show.
  */
@@ -29,7 +30,8 @@ data class EventMapUIState(val isLoading: Boolean = true, val location: GeoPosit
 /**
  * Loads the event shown by the full-screen map, to give its location. Loading starts when the
  * screen calls [fetchLocation], each time it comes back to the foreground. A reload keeps the
- * location shown until its result, and a failed one leaves the state with no location.
+ * location shown until its result, a reload with nothing to show is loading again, and a failed one
+ * leaves the state with no location.
  *
  * @param dataRepository repository giving access to the events repository used to load the event.
  * @param eventId identifier of the event whose location the map shows.
@@ -45,10 +47,12 @@ class EventMapViewModel(private val dataRepository: DataRepository, private val 
   /**
    * Loads [eventId] and updates the state with its location, or with none if the event has no
    * location or could not be loaded. It cancels the previous load, and a cancelled load changes
-   * nothing.
+   * nothing. While it runs, the state is loading unless a location is already shown, so a reload
+   * never replaces the map with a spinner.
    */
   fun fetchLocation() {
     fetchJob?.cancel()
+    _uiState.update { if (it.location == null) it.copy(isLoading = true) else it }
     fetchJob = viewModelScope.launch {
       val location =
           try {
@@ -56,8 +60,8 @@ class EventMapViewModel(private val dataRepository: DataRepository, private val 
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            // The map has nothing to show without the event: the screen leaves, like for an
-            // event without a location.
+            // The map has nothing to show without the event: the screen explains it, like for
+            // an event without a location.
             Log.e(LOG_TAG, "Could not load the event $eventId", e)
             null
           }
