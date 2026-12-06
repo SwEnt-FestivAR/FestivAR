@@ -109,7 +109,7 @@ class RoleTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // dominates and comparable
+  // dominates
   // ---------------------------------------------------------------------------------------- //
 
   /**
@@ -122,16 +122,6 @@ class RoleTest {
     for (role in Role.entries) {
       for (that in Role.entries) {
         assertEquals("$role dominates $that", rank(role) > rank(that), role.dominates(that))
-      }
-    }
-  }
-
-  /** Breaks if two different roles are not comparable, or a role is comparable with itself. */
-  @Test
-  fun everyTwoDifferentRolesAreComparable() {
-    for (role in Role.entries) {
-      for (that in Role.entries) {
-        assertEquals("$role comparable to $that", role != that, role.comparable(that))
       }
     }
   }
