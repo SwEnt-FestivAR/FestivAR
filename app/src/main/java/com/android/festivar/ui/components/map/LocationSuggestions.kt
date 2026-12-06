@@ -53,7 +53,11 @@ private val LineVerticalPadding = 8.dp
 private val ItemHorizontalPadding =
     MenuDefaults.DropdownMenuItemContentPadding.calculateStartPadding(LayoutDirection.Ltr)
 
-/** The width of the icon of a suggestion, and the gap between it and the name. */
+/**
+ * The width of the icon of a suggestion, and the gap between it and the name. Material 3 keeps
+ * these two values private in `DropdownMenuItem` (a 24dp icon, then 12dp), so they are copied here.
+ * If a Material update changes them, the divider drifts from the name: check the previews.
+ */
 private val ItemIconSize = 24.dp
 private val ItemIconGap = 12.dp
 
