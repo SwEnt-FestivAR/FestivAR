@@ -191,6 +191,44 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertIsDisplayed()
   }
 
+  /** Breaks if opening a long chat leaves the first message visible instead of the newest one. */
+  @Test
+  fun opensAtNewestMessage() {
+    val longChat =
+        sampleChat.copy(
+            messages =
+                (1..30).map { index ->
+                  ChatMessage(
+                      messageId = "m$index",
+                      authorId = "u2",
+                      sentAt =
+                          ZonedDateTime.of(
+                              2026,
+                              10,
+                              17,
+                              13,
+                              58,
+                              index,
+                              0,
+                              ZoneOffset.UTC,
+                          ),
+                      content = MessageContent.Text(if (index == 30) "Newest message" else "Old $index"),
+                  )
+                },
+        )
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = longChat, isLoading = false),
+            currentUserId = "u2",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("Newest message").assertIsDisplayed()
+  }
+
   /** Breaks if an empty chat fails to display the empty chat placeholder message. */
   @Test
   fun displaysEmptyMessageWhenChatHasNoMessages() {
