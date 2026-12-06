@@ -130,7 +130,8 @@ fun CreateTaskScreen(
  *
  * @param labels The top bar title and the button text.
  * @param canSubmit Whether the button at the bottom can be pressed.
- * @param maxAssignError The error shown under the people needed, or null for none.
+ * @param maxAssignError The error shown under the people needed, or null for none. Edit task passes
+ *   its own, which also counts the people already assigned.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,7 +141,7 @@ fun CreateTaskContent(
     modifier: Modifier = Modifier,
     labels: TaskFormLabels = TaskFormLabels(R.string.create_task, R.string.create_task),
     canSubmit: Boolean = state.canCreate,
-    maxAssignError: FieldError? = null,
+    maxAssignError: FieldError? = state.maxAssignError,
 ) {
   Scaffold(
       modifier = modifier,

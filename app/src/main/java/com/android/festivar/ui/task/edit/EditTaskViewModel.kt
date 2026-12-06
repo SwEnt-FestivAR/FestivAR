@@ -62,10 +62,15 @@ data class EditTaskUiState(
   val needsDiscardConfirmation: Boolean
     get() = hasChanges && !isSaved
 
-  /** [FieldError.TOO_FEW_SLOTS] when fewer people are needed than are already assigned. */
+  /**
+   * The error of the form on the people needed, or [FieldError.TOO_FEW_SLOTS] when fewer people are
+   * needed than are already assigned.
+   */
   val maxAssignError: FieldError?
     get() =
-        if (task != null && form.maxAssign < task.assignees.size) FieldError.TOO_FEW_SLOTS else null
+        form.maxAssignError
+            ?: if (task != null && form.maxAssign < task.assignees.size) FieldError.TOO_FEW_SLOTS
+            else null
 
   /** Whether the "Save" button can be pressed. [hasChanges] implies that a task is loaded. */
   val canSave: Boolean

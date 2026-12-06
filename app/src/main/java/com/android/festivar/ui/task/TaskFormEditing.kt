@@ -6,7 +6,9 @@ import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.task.create.MAX_ESTIMATED_DIGITS
+import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
+import com.android.festivar.ui.task.create.NO_PEOPLE
 
 /** The setters a task form screen needs, shared by the create and edit ViewModels. */
 interface TaskFormEditor {
@@ -22,13 +24,17 @@ interface TaskFormEditor {
   /** Sets the priority. */
   fun updatePriority(priority: Priority)
 
-  /** Adds one to the number of people the task needs. */
+  /** Adds one to the number of people the task needs, up to [MAX_MAX_ASSIGN]. */
   fun incrementMaxAssign()
 
   /** Removes one from the number of people the task needs, down to [MIN_MAX_ASSIGN]. */
   fun decrementMaxAssign()
 
-  /** Sets the number of people the task needs from typed digits. */
+  /**
+   * Sets the number of people the task needs from typed digits. An empty text, or a number outside
+   * [MIN_MAX_ASSIGN] to [MAX_MAX_ASSIGN], sets [NO_PEOPLE], which the form reports as an error: the
+   * number of before does not stay behind a field that shows something else.
+   */
   fun updateMaxAssign(text: String)
 
   /**
@@ -62,17 +68,17 @@ internal class TaskFormEditing : TaskFormEditor {
 
   override fun updatePriority(priority: Priority) = applyEdit { it.copy(priority = priority) }
 
-  override fun incrementMaxAssign() = applyEdit { it.copy(maxAssign = it.maxAssign + 1) }
+  override fun incrementMaxAssign() = applyEdit {
+    it.copy(maxAssign = (it.maxAssign + 1).coerceAtMost(MAX_MAX_ASSIGN))
+  }
 
   override fun decrementMaxAssign() = applyEdit {
     it.copy(maxAssign = (it.maxAssign - 1).coerceAtLeast(MIN_MAX_ASSIGN))
   }
 
   override fun updateMaxAssign(text: String) {
-    text
-        .toIntOrNull()
-        ?.takeIf { it >= MIN_MAX_ASSIGN }
-        ?.let { value -> applyEdit { it.copy(maxAssign = value) } }
+    val people = text.toIntOrNull()?.takeIf { it in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN } ?: NO_PEOPLE
+    applyEdit { it.copy(maxAssign = people) }
   }
 
   override fun updateEstimatedMinutes(text: String) = applyEdit {

@@ -26,6 +26,7 @@ import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -520,6 +521,27 @@ class EditTaskViewModelTest {
   }
 
   /**
+   * Breaks if a stored task with more people than the form allows can be saved as it is, shows no
+   * error, or cannot be repaired by typing a number within the range.
+   */
+  @Test
+  fun aStoredNumberOfPeopleAboveTheMaximumIsAnErrorUntilItIsCorrected() {
+    runBlocking { local.editTask(seeded.taskId, seeded.copy(maxAssign = MAX_MAX_ASSIGN + 1)) }
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+
+    assertEquals(FieldError.PEOPLE_OUT_OF_RANGE, viewModel.uiState.value.maxAssignError)
+    assertFalse(viewModel.uiState.value.canSave)
+    viewModel.save()
+    assertEquals(0, repository.edits)
+
+    viewModel.updateMaxAssign("10")
+
+    assertNull(viewModel.uiState.value.maxAssignError)
+    assertTrue(viewModel.uiState.value.canSave)
+  }
+
+  /**
    * Breaks if a maximum below the number of assignees shows no TOO_FEW_SLOTS error or can be saved.
    */
   @Test
@@ -930,7 +952,7 @@ class EditTaskViewModelTest {
     assertEquals(takenAt, stored().takenAt)
   }
 
-  /** Breaks if saving an edit drops the pin of the task on the venue plan. */
+  /** Breaks if saving an edit drops the pin of the task on the site plan. */
   @Test
   fun savingKeepsTheSpot() {
     val pinned = seeded.copy(spot = TaskSpot.at(2.5, -7.0))
