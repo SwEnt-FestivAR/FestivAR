@@ -24,14 +24,23 @@ import com.android.festivar.model.ar.ArSupport
 import com.android.festivar.model.ar.HeadingSource
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.user.User
 import io.mockk.mockk
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -253,5 +262,138 @@ class ArRouteTest {
     setRoute(viewModel = given)
 
     assertSame(given, arViewModel)
+  }
+
+  private val stage =
+      PlacedObject(
+          "stage",
+          EVENT,
+          "Main stage",
+          PlacedObjectKind.STAGE,
+          LocalPosition(0.0, 5.0),
+          6.0,
+          4.0,
+          1.0,
+          0.0,
+      )
+
+  /** The AR view of the owner of an event that has a stage, as the app shows it. */
+  private fun setRouteOfAnOwnerWithAStage(): ArViewModel {
+    val start = ZonedDateTime.now()
+    val event =
+        Event(
+            eventId = EVENT,
+            ownerId = USER,
+            title = TITLE,
+            members = listOf(User(USER)),
+            roles = mapOf(USER to Role.OWNER),
+            startDate = start,
+            endDate = start.plusHours(2),
+        )
+    val objects = PlacedObjectsRepositoryLocal()
+    runBlocking { objects.addObject(stage) }
+    val viewModel =
+        ArViewModel(
+            EVENT,
+            USER,
+            DataRepositoryLocal(
+                authRepository = mockk<AuthRepository>(),
+                eventsRepository = EventsRepositoryLocal(listOf(event)),
+                placedObjectsRepository = objects,
+            ),
+            noCompass,
+        )
+    setRoute(viewModel = viewModel)
+    composeTestRule.waitUntil {
+      viewModel.uiState.value.canEditLayout && viewModel.uiState.value.objects.isNotEmpty()
+    }
+    return viewModel
+  }
+
+  private fun click(tag: String) {
+    node(tag).performClick()
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if the choice of what the user stands at, made on the screen, does not reach the view
+   * model: the anchor would be placed at the origin of the site whatever they chose.
+   */
+  @Test
+  fun theScreenPassesOnWhatTheUserStandsAt() {
+    val viewModel = setRouteOfAnOwnerWithAStage()
+
+    click(ArLayoutTestTags.anchorObject(stage.objectId))
+    assertEquals(stage.objectId, viewModel.uiState.value.anchorReferenceId)
+
+    click(ArLayoutTestTags.ANCHOR_ORIGIN)
+    assertNull(viewModel.uiState.value.anchorReferenceId)
+  }
+
+  /**
+   * Breaks if a control of the placed layout is not wired to its own action: the chip of a kind to
+   * the filter, a turn button to the turn, "Realign" and its "Cancel" to the realignment.
+   */
+  @Test
+  fun theScreenPassesOnTheFilterTheTurnAndTheRealignment() {
+    val viewModel = setRouteOfAnOwnerWithAStage()
+    theCameraSays {
+      onPlaneFound()
+      onAnchorPlaced(null)
+    }
+
+    click(ArLayoutTestTags.kindChip(PlacedObjectKind.STAGE))
+    assertEquals(setOf(PlacedObjectKind.STAGE), viewModel.uiState.value.kindFilter)
+
+    click(ArLayoutTestTags.TURN_LEFT)
+    assertEquals(LAYOUT_NUDGE_DEGREES, viewModel.uiState.value.headingOffsetDegrees, 0.0)
+
+    click(ArLayoutTestTags.REALIGN)
+    assertTrue(viewModel.uiState.value.realigning)
+
+    click(ArLayoutTestTags.CANCEL_REALIGN)
+    assertFalse(viewModel.uiState.value.realigning)
+  }
+
+  /**
+   * Breaks if "Cancel" of the hint shown while an object is added does not end the adding in the
+   * view model: the next tap on the ground would still store an object. That the dialog starts the
+   * adding is checked on a device, in `ArScreenTest`.
+   */
+  @Test
+  fun theScreenPassesOnTheCancelOfAnAdd() {
+    val viewModel = setRouteOfAnOwnerWithAStage()
+    theCameraSays {
+      onPlaneFound()
+      onAnchorPlaced(null)
+      onAddRequested(PlacedObjectKind.TENT, "Tent 2")
+    }
+    assertEquals(GroundTap.ADD_OBJECT, viewModel.uiState.value.groundTap)
+
+    click(ArLayoutTestTags.CANCEL_ADD)
+    assertNull(viewModel.uiState.value.addingKind)
+  }
+
+  /**
+   * Breaks if a confirmed delete on the screen does not delete the selected object, or if the line
+   * that says so is never marked as shown: it would stay over the camera for good.
+   */
+  @Test
+  fun theScreenPassesOnADeleteAndThatItWasSaid() {
+    val viewModel = setRouteOfAnOwnerWithAStage()
+    theCameraSays {
+      onPlaneFound()
+      onAnchorPlaced(null)
+      onObjectTapped("stage")
+    }
+
+    click(ArLayoutTestTags.DELETE)
+    click(ArLayoutTestTags.DELETE_CONFIRM)
+    composeTestRule.waitUntil { viewModel.uiState.value.objects.isEmpty() }
+    assertEquals(ArChange.DELETED, viewModel.uiState.value.lastChange)
+
+    composeTestRule.mainClock.advanceTimeBy(CHANGE_SHOWN_MILLIS)
+    composeTestRule.waitForIdle()
+    assertNull(viewModel.uiState.value.lastChange)
   }
 }
