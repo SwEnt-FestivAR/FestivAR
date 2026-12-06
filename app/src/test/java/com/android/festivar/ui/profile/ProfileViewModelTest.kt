@@ -729,6 +729,7 @@ class ProfileViewModelTest {
 
     val saved = viewModel.uiState.value
     assertNull(saved.errorMsg)
+    assertTrue(saved.isSaved)
     assertEquals(sara.copy(name = "Sarah"), saved.user)
     assertEquals(sara.copy(name = "Sarah"), repository.getUser(sara.uid))
   }
