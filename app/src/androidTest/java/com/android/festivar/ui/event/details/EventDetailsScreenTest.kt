@@ -380,6 +380,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("AR view")
   }

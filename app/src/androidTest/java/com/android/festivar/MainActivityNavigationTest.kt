@@ -737,7 +737,10 @@ class MainActivityNavigationTest {
     }
 
     waitUntilTagExists(EventDetailsScreenTestTags.AR_ROW)
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).performClick()
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
+        .performClick()
 
     // The camera is not granted to the tests, so the way in stops before the camera view.
     waitUntilTagExists(ArEntryTestTags.BACK)
