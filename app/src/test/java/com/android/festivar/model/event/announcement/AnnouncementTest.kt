@@ -209,22 +209,6 @@ class AnnouncementTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // togglePin
-  // ---------------------------------------------------------------------------------------- //
-
-  /** Breaks if togglePin does not pin then unpin, or changes another field such as updatedAt. */
-  @Test
-  fun togglePinPinsThenUnpinsAndKeepsUpdatedAt() {
-    val announcement = announcementWith()
-
-    val pinned = announcement.togglePin()
-
-    assertEquals(announcement.copy(pinned = true), pinned)
-    assertEquals(announcement, pinned.togglePin())
-    assertFalse(announcement.pinned)
-  }
-
-  // ---------------------------------------------------------------------------------------- //
   // toMap / fromMap, the format stored in Firestore
   // ---------------------------------------------------------------------------------------- //
 
@@ -234,7 +218,7 @@ class AnnouncementTest {
    */
   @Test
   fun toMapKeepsEveryFieldAndFromMapReadsItBack() {
-    val full = announcementWith().togglePin()
+    val full = announcementWith().copy(pinned = true)
 
     assertEquals(
         mapOf(
@@ -256,7 +240,7 @@ class AnnouncementTest {
   @Test
   fun fromMapGivesTheDefaultsToAnAbsentOrNullOptionalField() {
     val optional = listOf("content", "links", "pinned")
-    val stored = announcementWith().togglePin().toMap()
+    val stored = announcementWith().copy(pinned = true).toMap()
     val expected = announcementWith(links = emptyList()).copy(content = "")
 
     assertEquals(expected, Announcement.fromMap(stored - optional.toSet()))

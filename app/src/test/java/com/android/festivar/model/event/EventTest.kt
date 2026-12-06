@@ -499,7 +499,7 @@ class EventTest {
         eventWith(
             announcements = listOf(announcement("a1"), announcement("a2"), announcement("a3"))
         )
-    val edited = announcement("a2", title = "Stage B is closed").togglePin()
+    val edited = announcement("a2", title = "Stage B is closed").copy(pinned = true)
 
     val result = event.editAnnouncement(edited)
 
