@@ -21,8 +21,6 @@ class AnnouncementTest {
 
   // Messages of the functions of Announcement.
   private val editTimeMessage = "The modification cannot be before the previous one."
-  private val linkAlreadyExistsMessage = "The link already exists."
-  private val linkNotPresentMessage = "This link is not present in this Announcement."
 
   private val updatedAt = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich"))
 
@@ -34,7 +32,6 @@ class AnnouncementTest {
 
   private val link1 = "https://example.com/1"
   private val link2 = "https://example.com/2"
-  private val link3 = "https://example.com/3"
 
   /** Builds an announcement with valid default values, so that only the given fields matter. */
   private fun announcement(
@@ -130,15 +127,12 @@ class AnnouncementTest {
   // Time of the modification, the same rule for every edit function
   // ---------------------------------------------------------------------------------------- //
 
-  /** The six edit functions, called on [announcementWith] with valid values at a given time. */
+  /** The three edit functions, called on [announcementWith] with valid values at a given time. */
   private val edits: List<(ZonedDateTime) -> Announcement> =
       listOf(
           { at -> announcementWith().editTitle("New title", at) },
           { at -> announcementWith().editContent("New", at) },
           { at -> announcementWith().editPriority(AnnouncementPriority.INFO, at) },
-          { at -> announcementWith().addLink(link3, at) },
-          { at -> announcementWith().removeLink(link1, at) },
-          { at -> announcementWith().editLinks(listOf(link3), at) },
       )
 
   /** Breaks if an edit function accepts a time before updatedAt, even by one nanosecond. */
@@ -163,7 +157,7 @@ class AnnouncementTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // editTitle, editContent, editPriority and editLinks
+  // editTitle, editContent and editPriority
   // ---------------------------------------------------------------------------------------- //
 
   /** Breaks if editTitle changes another field than the title and updatedAt, or the original. */
@@ -212,93 +206,6 @@ class AnnouncementTest {
       )
     }
     assertEquals(AnnouncementPriority.URGENT, announcement.priority)
-  }
-
-  /**
-   * Breaks if editLinks changes another field than the links and updatedAt, or refuses an empty
-   * list.
-   */
-  @Test
-  fun editLinksReplacesOnlyTheLinksAndUpdatedAt() {
-    val announcement = announcementWith()
-
-    assertEquals(
-        announcement.copy(links = listOf(link3), updatedAt = later),
-        announcement.editLinks(listOf(link3), later),
-    )
-    assertTrue(announcement.editLinks(emptyList(), later).links.isEmpty())
-  }
-
-  /** Breaks if editLinks accepts a list with a blank or a duplicated link. */
-  @Test
-  fun editLinksRefusesABlankOrDuplicatedLink() {
-    val announcement = announcementWith()
-
-    assertInvalid(blankLinkMessage) { announcement.editLinks(listOf(link1, ""), later) }
-    assertInvalid(duplicateLinkMessage) { announcement.editLinks(listOf(link1, link1), later) }
-  }
-
-  // ---------------------------------------------------------------------------------------- //
-  // addLink and removeLink
-  // ---------------------------------------------------------------------------------------- //
-
-  /**
-   * Breaks if addLink does not add the link at the end and update updatedAt, or changes the
-   * original.
-   */
-  @Test
-  fun addLinkAddsTheLinkAtTheEnd() {
-    val announcement = announcementWith(links = listOf(link1, link2))
-
-    val result = announcement.addLink(link3, later)
-
-    assertEquals(announcement.copy(links = listOf(link1, link2, link3), updatedAt = later), result)
-    assertEquals(listOf(link1, link2), announcement.links)
-  }
-
-  /** Breaks if addLink fails on an announcement without any link. */
-  @Test
-  fun addLinkWorksOnAnAnnouncementWithoutAnyLink() {
-    assertEquals(listOf(link1), announcementWith(links = emptyList()).addLink(link1, later).links)
-  }
-
-  /** Breaks if addLink accepts a blank link. */
-  @Test
-  fun addLinkRefusesABlankLink() {
-    assertInvalid(blankLinkMessage) { announcementWith().addLink(" ", later) }
-  }
-
-  /** Breaks if addLink accepts a link already in the announcement. */
-  @Test
-  fun addLinkRefusesALinkAlreadyInTheAnnouncement() {
-    assertInvalid(linkAlreadyExistsMessage) {
-      announcementWith(links = listOf(link1)).addLink(link1, later)
-    }
-  }
-
-  /** Breaks if removeLink removes another link, changes the order of the others or the original. */
-  @Test
-  fun removeLinkRemovesOnlyTheGivenLink() {
-    val announcement = announcementWith(links = listOf(link1, link2, link3))
-
-    val result = announcement.removeLink(link2, later)
-
-    assertEquals(announcement.copy(links = listOf(link1, link3), updatedAt = later), result)
-    assertEquals(listOf(link1, link2, link3), announcement.links)
-  }
-
-  /** Breaks if removing the last link does not leave the announcement without any link. */
-  @Test
-  fun removingTheLastLinkGivesAnAnnouncementWithoutAnyLink() {
-    assertTrue(announcementWith(links = listOf(link1)).removeLink(link1, later).links.isEmpty())
-  }
-
-  /** Breaks if removeLink accepts a link that is not in the announcement. */
-  @Test
-  fun removeLinkRefusesALinkNotInTheAnnouncement() {
-    assertInvalid(linkNotPresentMessage) {
-      announcementWith(links = listOf(link1)).removeLink(link2, later)
-    }
   }
 
   // ---------------------------------------------------------------------------------------- //
