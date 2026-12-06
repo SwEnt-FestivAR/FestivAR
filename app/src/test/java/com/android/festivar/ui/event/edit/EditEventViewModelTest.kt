@@ -1614,6 +1614,51 @@ class EditEventViewModelTest {
     assertEquals(listOf("https://example.com/original.jpg"), imageStorageB.deletedUrls)
   }
 
+  /** Breaks if onCleared handles saved vs unsaved event state incorrectly. */
+  @Test
+  fun onClearedSavedEventIdCoversAllBranches() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorageA = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    var dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorageA,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    // Branch A: savedEventId == null -> onCleared triggers cleanup for replacement upload
+    viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
+    val onClearedMethod =
+        EditEventViewModel::class.java.getDeclaredMethod("onCleared").apply { isAccessible = true }
+    onClearedMethod.invoke(viewModel)
+    advanceUntilIdle()
+    assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorageA.deletedUrls)
+
+    // Branch B: savedEventId != null -> onCleared skips cleanup
+    val imageStorageB = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorageB,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+    viewModel.updateName("Saved Event")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    onClearedMethod.invoke(viewModel)
+    advanceUntilIdle()
+    assertTrue(imageStorageB.deletedUrls.isEmpty())
+  }
+
   /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
