@@ -487,7 +487,8 @@ private fun JoinCodeRow(code: String) {
   Row(
       modifier =
           Modifier.fillMaxWidth()
-              .padding(vertical = 12.dp)
+              // The 48dp share button sets the height: 2dp keeps the row as tall as before it
+              .padding(vertical = 2.dp)
               .semantics(mergeDescendants = true) {}
               .testTag(EventDetailsScreenTestTags.JOIN_CODE_ROW),
       verticalAlignment = Alignment.CenterVertically,

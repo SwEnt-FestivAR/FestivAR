@@ -580,7 +580,7 @@ class EventDetailsScreenTest {
     setContent(eventSameMonth)
 
     composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON)
         .assertContentDescriptionEquals(string(R.string.event_details_share_join_code))
   }
 
