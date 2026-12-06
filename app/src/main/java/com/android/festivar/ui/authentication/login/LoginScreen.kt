@@ -423,7 +423,7 @@ private fun LoginScreenPreview() {
 
 @Preview(showBackground = true, widthDp = 290, heightDp = 638)
 @Composable
-private fun LoginScreenUnexpectedSignOutPreview() {
+internal fun LoginScreenUnexpectedSignOutPreview() {
   AppTheme(darkTheme = false) {
     Scaffold(
         snackbarHost = {
