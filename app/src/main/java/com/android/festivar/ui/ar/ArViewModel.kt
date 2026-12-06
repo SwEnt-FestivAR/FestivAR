@@ -11,7 +11,9 @@ import com.android.festivar.model.ar.defaultSize
 import com.android.festivar.model.ar.toArPlacement
 import com.android.festivar.model.ar.toPlanPosition
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.geometry.normalizeDegrees
 import com.android.festivar.model.map.placedobject.PlacedObject
@@ -133,6 +135,8 @@ data class ArObjectPlacement(
  *   it.
  * @property trackingProblem why the session lost track of the phone, `null` while it tracks. The
  *   objects are then drawn in the wrong place or not at all, until it tracks again.
+ * @property compassUnreliable the compass said it cannot be trusted and has not said otherwise
+ *   since: an anchor placed now would face a wrong heading.
  * @property anchorReferenceId the object the user says they stand at for the next anchor, always
  *   one of [objects]. `null` is the origin of the site, where the event is pinned on the map: it is
  *   the only choice on a site without objects.
@@ -157,6 +161,7 @@ data class ArUiState(
     val lastChange: ArChange? = null,
     val realigning: Boolean = false,
     val trackingProblem: ArTrackingProblem? = null,
+    val compassUnreliable: Boolean = false,
     val anchorReferenceId: String? = null,
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
 ) {
@@ -279,13 +284,18 @@ data class ArUiState(
  * @param userId the signed-in user, whose role in the event decides [ArUiState.canEditLayout].
  * @param dataRepository the app's data: the event from its [DataRepository.eventsRepository], the
  *   objects from its [DataRepository.placedObjectsRepository].
- * @param headingSource the compass.
+ * @param headingSource the compass, which gives magnetic headings.
+ * @param declinationDegrees the magnetic declination at a place, positive east, which turns a
+ *   magnetic heading into one from true north, the north the plan of the site is drawn from. It is
+ *   asked for the place of the stored event; an event without a place, or one that could not be
+ *   read, gets none.
  */
 class ArViewModel(
     private val eventId: String,
     private val userId: String,
     private val dataRepository: DataRepository,
     private val headingSource: HeadingSource,
+    private val declinationDegrees: (GeoPosition) -> Double = { 0.0 },
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(ArUiState())
 
@@ -297,6 +307,9 @@ class ArViewModel(
 
   /** The add or delete under way, so that a second tap does not write twice. */
   private var write: Job? = null
+
+  /** The declination at the place of the event, added to the heading of each anchor placed. */
+  private var declination = 0.0
 
   init {
     viewModelScope.launch {
@@ -332,14 +345,16 @@ class ArViewModel(
    * The anchor stands where the reference chosen by the user is on the plan at this moment, at the
    * origin of the site when they chose none.
    *
-   * @param anchorHeadingDegrees the compass heading the anchor faces, `null` without a compass.
+   * @param anchorHeadingDegrees the magnetic compass heading the anchor faces, `null` without a
+   *   compass. It is kept turned by the declination at the place of the event, from true north.
    */
   fun onAnchorPlaced(anchorHeadingDegrees: Double?) = _uiState.update {
     if (it.failed) it
     else
         it.copy(
             phase = ArPhase.ANCHOR_PLACED,
-            anchorHeadingDegrees = anchorHeadingDegrees,
+            anchorHeadingDegrees =
+                anchorHeadingDegrees?.let { heading -> normalizeDegrees(heading + declination) },
             anchorPlanPosition = it.anchorReference?.position ?: PLAN_ORIGIN,
             headingOffsetDegrees =
                 if (it.anchorHeadingDegrees != null && anchorHeadingDegrees != null) {
@@ -504,20 +519,32 @@ class ArViewModel(
     }
   }
 
-  /** Reads the role of the user, then follows the objects and the compass, until cancelled. */
+  /**
+   * Reads the role of the user and the place of the event, then follows the objects and the
+   * compass, until cancelled.
+   */
   private suspend fun follow() = coroutineScope {
-    launch { loadPermission() }
+    launch { loadEvent() }
     launch { followObjects() }
+    launch {
+      headingSource.reliable.collect { reliable ->
+        _uiState.update { it.copy(compassUnreliable = !reliable) }
+      }
+    }
     headingSource.headings.collect { heading ->
       _uiState.update { it.copy(compassHeadingDegrees = heading) }
     }
   }
 
-  /** Reads whether the user may edit the layout. A failed read keeps what was known. */
-  private suspend fun loadPermission() {
+  /**
+   * Reads whether the user may edit the layout, and the declination at the place of the event. A
+   * failed read keeps what was known.
+   */
+  private suspend fun loadEvent() {
     try {
-      val allowed = mayEditLayout()
-      _uiState.update { it.copy(canEditLayout = allowed) }
+      val event = dataRepository.eventsRepository.getEvent(eventId)
+      _uiState.update { it.copy(canEditLayout = mayEditLayout(event)) }
+      declination = event.location?.let { declinationDegrees(it.position) } ?: 0.0
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
@@ -544,8 +571,10 @@ class ArViewModel(
    * no permission of its own for the layout, so editing it counts as editing the event. A user who
    * is no longer a member may not.
    */
-  private suspend fun mayEditLayout(): Boolean {
-    val event = dataRepository.eventsRepository.getEvent(eventId)
-    return userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
-  }
+  private suspend fun mayEditLayout() =
+      mayEditLayout(dataRepository.eventsRepository.getEvent(eventId))
+
+  /** Whether the user may edit the layout of [event], as [mayEditLayout] without an argument. */
+  private fun mayEditLayout(event: Event) =
+      userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
 }
