@@ -302,26 +302,6 @@ data class Event(
   }
 
   /**
-   * Kicks a member out of the [Event] by returning a version of `this` without them, as
-   * [removeMember] does.
-   *
-   * The member [actorId] who kicks must be allowed to, as decided by [canKick]: their [Role] must
-   * have [Permission.CAN_KICK_MEMBER] and strictly dominate the [Role] of [userId]. So nobody can
-   * kick themselves or the owner. A member who leaves the event on their own uses [removeMember]
-   * instead.
-   *
-   * @param actorId The [User.uid] of the member who kicks.
-   * @param userId The [User.uid] of the member who is kicked.
-   * @return The [Event] but without [userId] in [members] and in [roles].
-   * @throws IllegalArgumentException If [actorId] or [userId] is not a member of the event, or if
-   *   [actorId] is not allowed to kick [userId].
-   */
-  fun kickMember(actorId: String, userId: String): Event {
-    require(canKick(actorId, userId)) { "This member cannot kick this user." }
-    return removeMember(userId)
-  }
-
-  /**
    * Gives the ownership of the [Event] to another member by returning a version of `this` where
    * [newOwnerId] is the [ownerId] with the [Role.OWNER], and the previous owner [actorId] gets the
    * [Role.ADMIN].
