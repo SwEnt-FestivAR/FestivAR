@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot App
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -91,6 +92,16 @@ class TaskDetailsPreviewsTest {
   @Test
   fun saveErrorPreview_showsTaskAndDismissError() {
     composeTestRule.setContent { TaskDetailsSaveErrorPreview() }
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).assertIsDisplayed()
+  }
+
+  /** Breaks if the task-changed preview loses the latest task or its dismissible message. */
+  @Test
+  fun taskChangedPreview_showsTheLatestTaskAndDismissError() {
+    composeTestRule.setContent { TaskDetailsTaskChangedPreview() }
 
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()

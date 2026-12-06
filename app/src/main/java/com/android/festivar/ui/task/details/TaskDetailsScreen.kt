@@ -634,3 +634,14 @@ internal fun TaskDetailsSaveErrorPreview() {
   val state = previewState(TaskStatus.YOURS).copy(errorMsg = R.string.task_details_save_failed)
   AppTheme { TaskDetailsContent(state) }
 }
+
+/**
+ * The task changed meanwhile: its latest version is shown, here taken by someone else, and the
+ * error offers Dismiss.
+ */
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+internal fun TaskDetailsTaskChangedPreview() {
+  val state = previewState(TaskStatus.TAKEN).copy(errorMsg = R.string.task_details_task_changed)
+  AppTheme { TaskDetailsContent(state) }
+}
