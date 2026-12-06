@@ -113,7 +113,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
     val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
-    val navigator = EventDetailsNavigator(navController)
+    val navigator = EventMapNavigator(navController)
     RequireSignedIn(navController, dataRepository) {
       EventMapScreen(
           viewModel(key = eventId) { EventMapViewModel(dataRepository, eventId) },
