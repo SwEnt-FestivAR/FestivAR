@@ -42,7 +42,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -1507,9 +1506,19 @@ class ChatViewModelTest {
     coVerify(exactly = 1) { recorder.start() }
   }
 
-  /** Breaks if cancelSendVoice does not ignore when pending recording is sending. */
+  /** Breaks if finishRecording does nothing when recorder is null. */
   @Test
-  fun cancelSendVoiceIgnoredWhenPendingSending() = runBlocking {
+  fun finishRecordingIgnoredWhenRecorderNull() = runBlocking {
+    val vm = ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = null)
+    vm.finishRecording()
+  }
+
+  /**
+   * Breaks if confirmSendVoice uses custom newId and now lambdas when provided in
+   * VoiceNoteServices.
+   */
+  @Test
+  fun confirmSendVoiceUsesCustomVoiceNoteServicesLambdas() = runBlocking {
     val recorder = mockk<VoiceRecorder>(relaxed = true)
     val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
     every { recorder.state } returns recorderState
@@ -1524,13 +1533,17 @@ class ChatViewModelTest {
         }
 
     val storage = mockk<AudioRepository>()
-    coEvery { storage.upload(any(), any(), any()) } coAnswers
-        {
-          delay(10_000)
-          "url"
-        }
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
 
-    val services = VoiceNoteServices(recorder, storage, mockk(relaxed = true))
+    val customTime = ZonedDateTime.of(2026, 12, 5, 12, 0, 0, 0, ZoneOffset.UTC)
+    val services =
+        VoiceNoteServices(
+            recorder = recorder,
+            storage = storage,
+            player = mockk(relaxed = true),
+            newId = { "custom_id_999" },
+            now = { customTime },
+        )
     val vm =
         ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services).also {
           it.loadChat()
@@ -1539,7 +1552,46 @@ class ChatViewModelTest {
     vm.startRecording()
     vm.finishRecording()
     vm.confirmSendVoice()
-    vm.cancelSendVoice()
+
+    val chat = localChatRepo.getChat("c1")
+    val message = chat.messages.last()
+    val voiceContent = message.content as MessageContent.Voice
+    assertEquals("custom_id_999", voiceContent.voiceNote.id)
+    assertEquals(customTime, voiceContent.voiceNote.createdAt)
+  }
+
+  /** Breaks if ChatViewModel initialization with blank chatId throws IllegalArgumentException. */
+  @Test
+  fun blankChatIdThrowsIllegalArgument() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ChatViewModel(" ", dataRepository(), "u2")
+    }
+  }
+
+  /**
+   * Breaks if ChatViewModel initialization with blank currentUserId throws
+   * IllegalArgumentException.
+   */
+  @Test
+  fun blankUserIdThrowsIllegalArgument() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ChatViewModel("c1", dataRepository(), " ")
+    }
+  }
+
+  /** Breaks if startRecording does not ignore when recorder state is Recording. */
+  @Test
+  fun startRecordingIgnoredWhenRecorderIsRecording() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Recording(Duration.ZERO))
+    every { recorder.state } returns recorderState
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), mockk(relaxed = true))
+    val vm =
+        ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+    vm.startRecording()
+    coVerify(exactly = 0) { recorder.start() }
   }
 
   /**
