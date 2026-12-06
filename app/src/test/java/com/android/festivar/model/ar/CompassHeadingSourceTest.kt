@@ -130,6 +130,25 @@ class CompassHeadingSourceTest {
     job.cancel()
   }
 
+  /**
+   * Breaks if a sample that is not finite reaches the conversion, which throws on the thread of the
+   * listener and takes the app down, or if it stops the samples after it from being read.
+   */
+  @Test
+  fun aSampleThatIsNotFiniteIsDroppedAndTheNextOneIsRead() = runTest {
+    val headings = mutableListOf<Double>()
+    val job = collect(headings)
+
+    send(Double.NaN, 0.0, 0.0, halfRootTwo)
+    send(Double.POSITIVE_INFINITY, 0.0, 0.0, halfRootTwo)
+    sendUprightFacingEast()
+    runCurrent()
+
+    assertEquals(1, headings.size)
+    assertHeading(90.0, headings.single())
+    job.cancel()
+  }
+
   /** Breaks if the source emits raw samples instead of smoothing each one into the last. */
   @Test
   fun laterSamplesAreSmoothed() = runTest {
