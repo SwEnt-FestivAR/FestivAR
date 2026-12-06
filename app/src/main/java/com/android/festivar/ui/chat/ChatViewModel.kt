@@ -220,7 +220,9 @@ class ChatViewModel(
       withContext(NonCancellable) {
         try {
           storage.delete(uploadedUrl)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+          Log.w(LOG_TAG, "Failed to delete uploaded audio during cleanup: $uploadedUrl", e)
+        }
       }
     }
     _pendingRecording.value = null
