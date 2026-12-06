@@ -212,7 +212,8 @@ class ChatScreenRobolectricTest {
                               0,
                               ZoneOffset.UTC,
                           ),
-                      content = MessageContent.Text(if (index == 30) "Newest message" else "Old $index"),
+                      content =
+                          MessageContent.Text(if (index == 30) "Newest message" else "Old $index"),
                   )
                 },
         )
