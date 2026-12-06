@@ -67,7 +67,7 @@ private const val LOG_TAG = "AnnouncementDetailsScreen"
 private val PageSpacing = 8.dp
 
 /** The space around the page. */
-private val PagePadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
 
 object AnnouncementDetailsScreenTestTags {
   const val BACK_BUTTON = "announcementDetailsBackButton"
