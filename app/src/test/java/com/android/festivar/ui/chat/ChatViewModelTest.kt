@@ -12,6 +12,7 @@ import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.audio.RecorderState
 import com.android.festivar.model.audio.VoicePlayer
 import com.android.festivar.model.audio.VoiceRecorder
+import com.android.festivar.model.audio.VoiceRecorderException
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
@@ -1909,6 +1910,58 @@ class ChatViewModelTest {
     vm.finishRecording()
 
     assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if finishRecording handles VoiceRecorderException from recorder stop. */
+  @Test
+  fun finishRecordingWhenStopThrowsVoiceRecorderExceptionSetsFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } throws VoiceRecorderException("Too short")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if finishRecording error state cannot be dismissed. */
+  @Test
+  fun finishRecordingFailedCanBeDismissed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } throws VoiceRecorderException("Error finishing")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+
+    vm.dismissRecordingFailed()
+    assertFalse(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
   }
 
   /**

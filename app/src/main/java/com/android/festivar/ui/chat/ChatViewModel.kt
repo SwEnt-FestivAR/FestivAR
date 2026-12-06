@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.audio.Audio
+import com.android.festivar.model.audio.AudioRepository
 import com.android.festivar.model.audio.PendingRecording
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.audio.RecorderState
@@ -103,7 +104,6 @@ class ChatViewModel(
   private val imageStorage = dataRepository.imageStorage
   private val recorder = voiceNoteServices?.recorder
   private val player = voiceNoteServices?.player
-  private val audioStorage = voiceNoteServices?.storage
 
   private val _recorderState = recorder?.state ?: MutableStateFlow(RecorderState.Idle)
   private val _playerState = player?.state ?: MutableStateFlow(PlayerState.Idle)
@@ -140,8 +140,9 @@ class ChatViewModel(
 
   fun startRecording() {
     if (_pendingRecording.value != null || _recorderState.value is RecorderState.Recording) return
+    val rec = recorder ?: return
     try {
-      recorder?.start()
+      rec.start()
       _recordingFailed.value = false
       _sendFailed.value = false
       dropHeldAudio()
@@ -153,8 +154,9 @@ class ChatViewModel(
 
   fun finishRecording() {
     if (_recorderState.value !is RecorderState.Recording) return
+    val rec = recorder ?: return
     try {
-      val audio = recorder?.stop() ?: return
+      val audio = rec.stop()
       heldAudio = audio
       _pendingRecording.value = PendingRecording.Waiting(audio.duration)
     } catch (e: Exception) {
@@ -165,8 +167,8 @@ class ChatViewModel(
 
   fun confirmSendVoice() {
     val audio = heldAudio ?: return
-    val storage = audioStorage ?: return
     val services = voiceNoteServices ?: return
+    val storage = services.storage
     val newId = services.newId()
     val now = services.now()
 
@@ -203,29 +205,26 @@ class ChatViewModel(
         dropHeldAudio()
         _pendingRecording.value = null
       } catch (e: CancellationException) {
-        url?.let { uploadedUrl ->
-          withContext(NonCancellable) {
-            try {
-              storage.delete(uploadedUrl)
-            } catch (_: Exception) {}
-          }
-        }
-        _pendingRecording.value = null
-        dropHeldAudio()
+        cleanupUploadedVoice(url, storage)
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error sending voice message", e)
-        url?.let { uploadedUrl ->
-          withContext(NonCancellable) {
-            try {
-              storage.delete(uploadedUrl)
-            } catch (_: Exception) {}
-          }
-        }
-        _pendingRecording.value = null
+        cleanupUploadedVoice(url, storage)
         _sendFailed.value = true
       }
     }
+  }
+
+  private suspend fun cleanupUploadedVoice(url: String?, storage: AudioRepository) {
+    url?.let { uploadedUrl ->
+      withContext(NonCancellable) {
+        try {
+          storage.delete(uploadedUrl)
+        } catch (_: Exception) {}
+      }
+    }
+    _pendingRecording.value = null
+    dropHeldAudio()
   }
 
   fun cancelSendVoice() {
@@ -260,8 +259,13 @@ class ChatViewModel(
   }
 
   private fun dropHeldAudio() {
-    val file = heldAudio?.file
-    if (file != null && file.exists() && !file.delete()) {
+    val file =
+        heldAudio?.file
+            ?: run {
+              heldAudio = null
+              return
+            }
+    if (file.exists() && !file.delete()) {
       Log.w(LOG_TAG, "Could not delete temporary recording file")
     }
     heldAudio = null
