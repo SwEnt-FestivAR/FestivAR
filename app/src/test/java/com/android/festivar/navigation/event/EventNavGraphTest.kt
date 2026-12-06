@@ -42,6 +42,7 @@ import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
+import com.android.festivar.ui.event.map.EventMapTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
@@ -533,15 +534,23 @@ class EventNavGraphTest {
     composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertExists()
   }
 
-  /** Breaks if the map route of an event without a location stays on a map of nowhere. */
+  /**
+   * Breaks if the map route of an event without a location shows a map of nowhere, or leaves
+   * without a word instead of explaining, and keeps the user from going back to the details.
+   */
   @Test
-  fun eventMapRoute_withoutLocationReturnsToTheDetails() {
+  fun eventMapRoute_withoutLocationExplainsAndBackReturnsToTheDetails() {
     val event = locatedEvent("event-123", "owner-1", null)
     val navController = setEventGraph(event, "owner-1")
     composeTestRule.runOnIdle { navController.navigate(AppScreens.eventMap("event-123")) }
+    waitForRoute(navController, AppScreens.EventMap)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag(EventMapTestTags.ERROR).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
 
     waitForRoute(navController, AppScreens.EventDetails)
-
-    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
   }
 }
