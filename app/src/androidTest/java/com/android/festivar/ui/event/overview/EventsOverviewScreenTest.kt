@@ -727,6 +727,30 @@ class EventsOverviewScreenTest {
         .assertDoesNotExist()
   }
 
+  /** Breaks if an anonymous account without events gets no account-connection hint. */
+  @Test
+  fun anonymousAccountSeesConnectHintWithNoEvents() {
+    setContent(EventsOverviewUIState(canCreateEvent = false))
+
+    composeTestRule.onNodeWithText("Connect an account to create an event.").assertIsDisplayed()
+  }
+
+  /** Breaks if an anonymous account with events gets no account-connection hint. */
+  @Test
+  fun anonymousAccountSeesConnectHintWithEvents() {
+    setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent), canCreateEvent = false))
+
+    composeTestRule.onNodeWithText("Connect an account to create an event.").assertIsDisplayed()
+  }
+
+  /** Breaks if an account user sees an unnecessary account-connection hint. */
+  @Test
+  fun accountUserDoesNotSeeConnectHint() {
+    setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)))
+
+    composeTestRule.onNodeWithText("Connect an account to create an event.").assertDoesNotExist()
+  }
+
   /** Breaks if swiping down does not reload the events, or a failed reload drops them. */
   @Test
   fun aFailedSwipeReloadKeepsTheEvents() {

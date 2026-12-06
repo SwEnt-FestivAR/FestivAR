@@ -87,6 +87,7 @@ object EventsOverviewScreenTestTags {
   const val PAST_CHIP = "pastEventsChip"
   const val EVENT_LIST = "eventList"
   const val EVENT_ACTIONS_BUTTON = "eventActionsFab"
+  const val CONNECT_ACCOUNT_HINT = "connectAccountHint"
   const val JOIN_EVENT_BUTTON = "joinEventFab"
   const val CREATE_EVENT_BUTTON = "createEventFab"
 
@@ -195,6 +196,17 @@ fun EventsOverviewContent(
             selected = uiState.selectedFilter == EventsFilter.PAST,
             onClick = { onSelectFilter(EventsFilter.PAST) },
             modifier = Modifier.testTag(EventsOverviewScreenTestTags.PAST_CHIP),
+        )
+      }
+
+      if (!uiState.canCreateEvent) {
+        Text(
+            text = stringResource(R.string.events_overview_connect_account_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                Modifier.padding(horizontal = 20.dp)
+                    .testTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT),
         )
       }
 
@@ -558,4 +570,10 @@ internal fun EventsOverviewContentPreview() {
 @Composable
 internal fun EventsOverviewEmptyPreview() {
   AppTheme { EventsOverviewContent(uiState = EventsOverviewUIState()) }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+internal fun EventsOverviewAnonymousPreview() {
+  AppTheme { EventsOverviewContent(uiState = EventsOverviewUIState(canCreateEvent = false)) }
 }
