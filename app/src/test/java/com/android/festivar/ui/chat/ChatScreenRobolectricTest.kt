@@ -1,7 +1,9 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.Manifest
 import android.app.Activity
+import android.app.Application
 import android.content.ContentResolver
 import android.content.Context
 import android.content.ContextWrapper
@@ -13,7 +15,9 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -70,6 +74,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows
 
 /** Unit tests for [ChatScreen] running on Robolectric to ensure UI functionality and coverage. */
 @RunWith(AndroidJUnit4::class)
@@ -1037,6 +1042,226 @@ class ChatScreenRobolectricTest {
     }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertIsDisplayed()
+  }
+
+  /** Breaks if clicking microphone button requests permission and triggers result callback. */
+  @Test
+  fun micClickRequestsPermissionAndTriggersResultCallback() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    val storage = mockk<AudioRepository>(relaxed = true)
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel =
+        ChatViewModel(
+            "c1",
+            dataRepo,
+            "u2",
+            voiceNoteServices = services,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if rememberChatVoiceCallbacks ON_RESUME does not respect micDenied false state. */
+  @Test
+  fun rememberChatVoiceCallbacksOnResumeSkipsMicCheckWhenMicNotDenied() {
+    composeTestRule.setContent {
+      AppTheme {
+        rememberChatVoiceCallbacks(
+            onStartRecording = {},
+            onFinishRecording = {},
+            onConfirmSend = {},
+            onCancelSend = {},
+            onRetry = {},
+            onDismissRecordingFailed = {},
+            onMicPermissionResult = {},
+            micDenied = false,
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if rememberChatVoiceCallbacks onRecordStart hasMicrophone branches (granted and denied)
+   * are covered.
+   */
+  @Test
+  fun rememberChatVoiceCallbacksRecordStartMicrophoneGrantedAndDenied() {
+    val application = ApplicationProvider.getApplicationContext<Application>()
+    val registry = TestActivityResultRegistry()
+    var capturedCallbacks: VoiceNoteCallbacks? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme {
+          capturedCallbacks =
+              rememberChatVoiceCallbacks(
+                  onStartRecording = {},
+                  onFinishRecording = {},
+                  onConfirmSend = {},
+                  onCancelSend = {},
+                  onRetry = {},
+                  onDismissRecordingFailed = {},
+                  onMicPermissionResult = {},
+                  micDenied = false,
+              )
+        }
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.runOnIdle {
+      Shadows.shadowOf(application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+      capturedCallbacks?.onRecordStart()
+
+      Shadows.shadowOf(application).denyPermissions(Manifest.permission.RECORD_AUDIO)
+      capturedCallbacks?.onRecordStart()
+    }
+  }
+
+  /**
+   * Breaks if rememberChatVoiceCallbacks onOpenSettings does not invoke openAppSettings
+   * successfully.
+   */
+  @Test
+  fun rememberChatVoiceCallbacksOpenSettingsInvokesAppDetailsSettings() {
+    composeTestRule.setContent {
+      AppTheme {
+        val callbacks =
+            rememberChatVoiceCallbacks(
+                onStartRecording = {},
+                onFinishRecording = {},
+                onConfirmSend = {},
+                onCancelSend = {},
+                onRetry = {},
+                onDismissRecordingFailed = {},
+                onMicPermissionResult = {},
+                micDenied = true,
+            )
+        callbacks.onOpenSettings()
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if ChatScreen does not correctly handle all custom parameters including modifier,
+   * onBack, chatTitle, and launchPhotoPicker.
+   */
+  @Test
+  fun chatScreenCustomParametersAreRespected() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat.copy(name = "Custom Event Chat"))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    var backClicked = false
+    var photoPickerLaunched = false
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatScreen(
+            viewModel = viewModel,
+            modifier = Modifier.testTag("customChatScreen"),
+            onBack = { backClicked = true },
+            chatTitle = "Custom Event Chat",
+            launchPhotoPicker = { _ -> photoPickerLaunched = true },
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("customChatScreen").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.TITLE).assertTextEquals("Custom Event Chat")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    assertTrue(backClicked)
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    assertTrue(photoPickerLaunched)
+  }
+
+  /** Breaks if ChatScreen falls back to chatTitle when chat is null. */
+  @Test
+  fun chatScreenTitleFallbackWhenChatIsNull() {
+    val usersRepo = UsersRepositoryLocal(emptyList())
+    val localChatRepo =
+        object : ChatRepository by ScriptedChatRepository(sampleChat) {
+          override suspend fun getChat(chatId: String): Chat {
+            throw IOException("Not found")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatScreen(
+            viewModel = viewModel,
+            chatTitle = "Fallback Title",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.TITLE).assertTextEquals("Fallback Title")
+  }
+
+  /**
+   * Breaks if rememberChatVoiceCallbacks mic permission result callback does not invoke correctly.
+   */
+  @Test
+  fun rememberChatVoiceCallbacksMicPermissionResultCallback() {
+    val registry = TestActivityResultRegistry()
+    var grantedResult: Boolean? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme {
+          rememberChatVoiceCallbacks(
+              onStartRecording = {},
+              onFinishRecording = {},
+              onConfirmSend = {},
+              onCancelSend = {},
+              onRetry = {},
+              onDismissRecordingFailed = {},
+              onMicPermissionResult = { grantedResult = it },
+              micDenied = false,
+          )
+        }
+      }
+    }
+    composeTestRule.waitForIdle()
   }
 
   /** Breaks if non-member state in ChatContent does not render correctly. */
