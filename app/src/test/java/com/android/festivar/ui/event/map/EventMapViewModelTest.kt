@@ -72,7 +72,9 @@ class EventMapViewModelTest {
     assertEquals(EventMapUIState(isLoading = false, location = position), viewModel.uiState.value)
   }
 
-  /** Breaks if the screen can leave before the event is loaded, since there is no location yet. */
+  /**
+   * Breaks if the screen shows its error before the event is loaded: no location yet is not none.
+   */
   @Test
   fun theStateIsLoadingUntilTheEventArrives() = runTest {
     val gate = CompletableDeferred<Unit>()
@@ -160,6 +162,60 @@ class EventMapViewModelTest {
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.location)
+  }
+
+  /** Breaks if a retry after a failure keeps showing the error instead of loading again. */
+  @Test
+  fun aRetryWithNothingToShowIsLoadingAgain() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
+    var failing = true
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event {
+                if (failing) throw IllegalStateException("fetch failed")
+                gate.await()
+                return local.getEvent(eventId)
+              }
+            }
+        )
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+    assertEquals(EventMapUIState(isLoading = false, location = null), viewModel.uiState.value)
+
+    failing = false
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.isLoading)
+
+    gate.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(EventMapUIState(isLoading = false, location = position), viewModel.uiState.value)
+  }
+
+  /** Breaks if a reload replaces the map being shown with a spinner until it answers. */
+  @Test
+  fun aReloadNeverHidesTheLocationShown() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
+    var calls = 0
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event {
+                if (calls++ > 0) gate.await()
+                return local.getEvent(eventId)
+              }
+            }
+        )
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+
+    assertEquals(EventMapUIState(isLoading = false, location = position), viewModel.uiState.value)
   }
 
   /** Breaks if a slow older load, finishing last, overwrites the result of the newer one. */
