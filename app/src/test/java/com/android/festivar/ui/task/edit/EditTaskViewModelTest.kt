@@ -782,6 +782,81 @@ class EditTaskViewModelTest {
     assertEquals("Stage", viewModel.uiState.value.form.location)
   }
 
+  private val pier = Location("Pier", GeoPosition(46.51, 6.62))
+
+  /** Breaks if the place chosen replaces the old location without its position. */
+  @Test
+  fun savingAChosenPlaceReplacesTheLocationWithItsPosition() {
+    viewModel.load()
+    viewModel.selectLocation(pier)
+    assertTrue(viewModel.uiState.value.canSave)
+
+    viewModel.save()
+
+    assertEquals(pier, stored().location)
+  }
+
+  /** Breaks if typing in the location after choosing a place still saves the place chosen. */
+  @Test
+  fun savingAfterEditingAChosenPlaceClearsTheLocation() {
+    viewModel.load()
+    viewModel.selectLocation(pier)
+    viewModel.updateLocation("Pier 2")
+
+    viewModel.save()
+
+    assertNull(stored().location)
+  }
+
+  /**
+   * Breaks if the original place chosen again, with the same name and position, counts as a change.
+   */
+  @Test
+  fun choosingTheOriginalPlaceAgainIsNoChange() {
+    viewModel.load()
+    viewModel.selectLocation(Location("Stage", GeoPosition(1.0, 2.0)))
+    assertTrue(viewModel.uiState.value.hasChanges)
+
+    viewModel.selectLocation(seeded.location!!)
+
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if a place of the same name but another position is not saved as a change. */
+  @Test
+  fun aPlaceWithTheSameNameButAnotherPositionIsAChange() {
+    viewModel.load()
+    val moved = seeded.location!!.copy(position = GeoPosition(1.0, 2.0))
+
+    viewModel.selectLocation(moved)
+
+    assertTrue(viewModel.uiState.value.canSave)
+    assertEquals(moved, viewModel.uiState.value.toTask().location)
+  }
+
+  /** Breaks if spaces added to an untouched location drop the stored place or count as a change. */
+  @Test
+  fun spacesAfterTheStoredLocationKeepThePlaceAndAreNoChange() {
+    viewModel.load()
+
+    viewModel.updateLocation("Stage ")
+
+    assertEquals(seeded.location, viewModel.uiState.value.form.place)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if the location the task already has is blanked by a focus loss without any edit. */
+  @Test
+  fun focusLossKeepsTheUntouchedStoredLocation() {
+    viewModel.load()
+
+    viewModel.onLocationFocusLost()
+
+    assertEquals("Stage", viewModel.uiState.value.form.location)
+    assertEquals(seeded.location, viewModel.uiState.value.form.place)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
   /** Breaks if save does not set isSaving before the write, so a second tap writes twice. */
   @Test
   fun aSecondTapWhileSavingIsIgnored() {
