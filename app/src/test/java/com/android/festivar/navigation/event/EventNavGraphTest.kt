@@ -39,10 +39,10 @@ import com.android.festivar.ui.ar.ArEntryViewModel
 import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
-import com.android.festivar.ui.event.map.EventMapTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
@@ -546,10 +546,13 @@ class EventNavGraphTest {
     waitForRoute(navController, AppScreens.EventMap)
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag(EventMapTestTags.ERROR).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule
+          .onAllNodesWithTag(MapStateScreenTestTags.ERROR)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
     }
     composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).performClick()
 
     waitForRoute(navController, AppScreens.EventDetails)
   }

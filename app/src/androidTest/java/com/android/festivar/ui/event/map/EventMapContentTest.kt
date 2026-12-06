@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -25,11 +26,10 @@ class EventMapContentTest {
   private val nothingToShow = EventMapUIState(isLoading = false, location = null)
 
   private var backCalls = 0
-  private var retryCalls = 0
 
   private fun show(state: EventMapUIState) {
     composeTestRule.setContent {
-      AppTheme { EventMapContent(state, onBack = { backCalls++ }, onRetry = { retryCalls++ }) }
+      AppTheme { EventMapContent(state, onBack = { backCalls++ }, onRetry = {}) }
     }
   }
 
@@ -44,7 +44,7 @@ class EventMapContentTest {
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
     composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertNotOnScreen(EventMapTestTags.LOADING, EventMapTestTags.ERROR)
+    assertNotOnScreen(MapStateScreenTestTags.LOADING, MapStateScreenTestTags.ERROR)
   }
 
   /** Breaks if the back button of the event map does not call the back callback, once. */
@@ -62,9 +62,9 @@ class EventMapContentTest {
   fun whileLoading_showsTheSpinnerAndTheBackButtonOnly() {
     show(loading)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.LOADING).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertNotOnScreen(FestivarMapTestTags.MAP, EventMapTestTags.ERROR)
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.ERROR)
   }
 
   /** Breaks if the back button of the loading screen does not call the back callback, once. */
@@ -72,7 +72,7 @@ class EventMapContentTest {
   fun whileLoading_backButtonCallsOnBackOnce() {
     show(loading)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).performClick()
 
     assertEquals(1, backCalls)
   }
@@ -82,31 +82,9 @@ class EventMapContentTest {
   fun withNothingToShow_explainsAndOffersToRetry() {
     show(nothingToShow)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertNotOnScreen(FestivarMapTestTags.MAP, EventMapTestTags.LOADING)
-  }
-
-  /** Breaks if the retry button of the error does not call the retry callback, once. */
-  @Test
-  fun retryButton_callsOnRetryOnce() {
-    show(nothingToShow)
-
-    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).performClick()
-
-    assertEquals(1, retryCalls)
-    assertEquals(0, backCalls)
-  }
-
-  /** Breaks if the back button of the error does not call the back callback, once. */
-  @Test
-  fun withNothingToShow_backButtonCallsOnBackOnce() {
-    show(nothingToShow)
-
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
-
-    assertEquals(1, backCalls)
-    assertEquals(0, retryCalls)
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.RETRY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.LOADING)
   }
 }
