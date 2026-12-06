@@ -420,3 +420,31 @@ private fun LoginScreenPreview() {
     ) {}
   }
 }
+
+@Preview(showBackground = true, widthDp = 290, heightDp = 638)
+@Composable
+private fun LoginScreenUnexpectedSignOutPreview() {
+  AppTheme(darkTheme = false) {
+    Scaffold(
+        snackbarHost = {
+          NoticeSnackbar(
+              message = stringResource(R.string.login_unexpected_sign_out),
+              actionLabel = stringResource(R.string.signup_snackbar_ok),
+              onAction = {},
+          )
+        },
+    ) { padding ->
+      LoginScreenContent(
+          uiState = LoginUIState(),
+          onEmailChange = {},
+          onPasswordChange = {},
+          onTogglePasswordVisibility = {},
+          onLoginClick = {},
+          onGoogleSignInClick = {},
+          onForgotPasswordClick = {},
+          onSignUpClick = {},
+          modifier = Modifier.padding(padding),
+      ) {}
+    }
+  }
+}
