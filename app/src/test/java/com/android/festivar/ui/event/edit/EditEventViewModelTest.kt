@@ -1425,6 +1425,40 @@ class EditEventViewModelTest {
   }
 
   /**
+   * Breaks if confirmDiscard image filtering handles original vs uploaded image URLs incorrectly.
+   */
+  @Test
+  fun confirmDiscardImageFilteringCoversAllBranches() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
+
+    val uploadedSetField =
+        EditEventViewModel::class.java.getDeclaredField("uploadedImageUrls").apply {
+          isAccessible = true
+        }
+    @Suppress("UNCHECKED_CAST") val set = uploadedSetField.get(viewModel) as MutableSet<String>
+    set.add("https://example.com/original.jpg")
+
+    viewModel.requestDiscard()
+    viewModel.confirmDiscard()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
+  }
+
+  /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
    *
