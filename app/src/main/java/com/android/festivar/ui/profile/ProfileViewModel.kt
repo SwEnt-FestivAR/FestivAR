@@ -73,6 +73,7 @@ data class ProfileUIState(
     @StringRes val errorMsg: Int? = null,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isSaved: Boolean = false,
     val signedOut: Boolean = false,
     val isSigningOut: Boolean = false,
     val isUserAnonymous: Boolean = false,
@@ -164,7 +165,7 @@ class ProfileViewModel(
    */
   fun updateName(name: String) {
     if (_uiState.value.signedOut || _uiState.value.isSigningOut || uiState.value.isLoading) return
-    _uiState.update { it.copy(name = name) }
+    _uiState.update { it.copy(name = name, isSaved = false) }
   }
 
   /**
@@ -176,7 +177,7 @@ class ProfileViewModel(
    */
   fun updateSurname(surname: String) {
     if (_uiState.value.signedOut || _uiState.value.isSigningOut || uiState.value.isLoading) return
-    _uiState.update { it.copy(surname = surname) }
+    _uiState.update { it.copy(surname = surname, isSaved = false) }
   }
 
   /**
@@ -208,7 +209,7 @@ class ProfileViewModel(
       try {
 
         repository.editUser(uId, newUser)
-        _uiState.update { it.copy(user = newUser, isSaving = false) }
+        _uiState.update { it.copy(user = newUser, isSaving = false, isSaved = true) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
