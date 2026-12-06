@@ -6,6 +6,8 @@
     <string name="event_details_tasks_count">sur %1$d</string>
     <string name="event_details_tasks_still_open">tâches encore ouvertes</string>
     <string name="event_details_join_code">Code d’accès</string>
+    <string name="event_details_share_join_code">Partager le code d’accès</string>
+    <string name="event_details_share_join_code_text">Rejoins mon événement sur FestivAR avec le code %1$s</string>
     <string name="event_details_navigate_back">Retour</string>
     <string name="event_details_see_tasks">Voir les tâches</string>
     <string name="event_details_members">Membres</string>
