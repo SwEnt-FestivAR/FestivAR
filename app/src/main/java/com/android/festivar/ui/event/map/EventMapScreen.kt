@@ -88,10 +88,7 @@ internal fun EventMapContent(
 ) {
   val location = state.location
   when {
-    state.isLoading ->
-        EventMapScaffold(onBack, modifier) {
-          CircularProgressIndicator(Modifier.testTag(EventMapTestTags.LOADING))
-        }
+    state.isLoading -> EventMapLoading(onBack, modifier)
     location != null -> {
       val pin = eventMapPin(location)
       FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) { MapPin(pin.position, pin.kind) }
@@ -144,6 +141,13 @@ private fun EventMapScaffold(
       bottomBar = bottomBar,
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { body() }
+  }
+}
+
+@Composable
+private fun EventMapLoading(onBack: () -> Unit, modifier: Modifier) {
+  EventMapScaffold(onBack, modifier) {
+    CircularProgressIndicator(Modifier.testTag(EventMapTestTags.LOADING))
   }
 }
 
