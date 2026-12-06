@@ -32,7 +32,6 @@ import java.io.OutputStream
 import java.time.Clock
 import java.time.ZonedDateTime
 import java.util.Locale
-import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -155,13 +154,9 @@ class ChatViewModel(
   fun finishRecording() {
     if (_recorderState.value !is RecorderState.Recording) return
     try {
-      val audio = recorder?.stop()
-      if (audio != null) {
-        heldAudio = audio
-        _pendingRecording.value = PendingRecording.Waiting(audio.duration)
-      } else {
-        _recordingFailed.value = true
-      }
+      val audio = recorder?.stop() ?: return
+      heldAudio = audio
+      _pendingRecording.value = PendingRecording.Waiting(audio.duration)
     } catch (e: Exception) {
       Log.e(LOG_TAG, "Error finishing voice recording", e)
       _recordingFailed.value = true
@@ -171,8 +166,9 @@ class ChatViewModel(
   fun confirmSendVoice() {
     val audio = heldAudio ?: return
     val storage = audioStorage ?: return
-    val newId = voiceNoteServices?.newId?.invoke() ?: UUID.randomUUID().toString()
-    val now = voiceNoteServices?.now?.invoke() ?: ZonedDateTime.now(clock)
+    val services = voiceNoteServices ?: return
+    val newId = services.newId()
+    val now = services.now()
 
     _pendingRecording.value = PendingRecording.Sending(audio.duration)
     _sendFailed.value = false
