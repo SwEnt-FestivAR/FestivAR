@@ -141,9 +141,9 @@ class EventMapViewModelTest {
     assertEquals(EventMapUIState(), viewModel.uiState.value)
   }
 
-  /** Breaks if a reload that fails keeps the old location, so the map stays on a gone event. */
+  /** Breaks if a reload that fails clears the location shown, e.g. when the user is offline. */
   @Test
-  fun aFailedReloadClearsTheLocation() = runTest {
+  fun aFailedReloadKeepsTheLocation() = runTest {
     val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
     var failing = false
     val viewModel =
@@ -160,6 +160,29 @@ class EventMapViewModelTest {
     assertEquals(position, viewModel.uiState.value.location)
 
     failing = true
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+
+    assertEquals(position, viewModel.uiState.value.location)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  /** Breaks if a reload that finds the event without a location keeps the old one. */
+  @Test
+  fun aReloadWithoutLocationClearsTheLocation() = runTest {
+    val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
+    var gone = false
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event =
+                  if (gone) event(null) else local.getEvent(eventId)
+            }
+        )
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+
+    gone = true
     viewModel.fetchLocation()
     advanceUntilIdle()
 
