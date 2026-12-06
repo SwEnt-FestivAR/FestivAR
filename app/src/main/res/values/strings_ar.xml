@@ -63,4 +63,9 @@
     <string name="ar_anchor_origin">Event location</string>
     <string name="ar_anchor_hint_origin">Stand where the event is pinned on the map, then tap the ground at your feet.</string>
     <string name="ar_anchor_hint_object">Stand at %1$s, as close to its middle as you can, then tap the ground at your feet.</string>
+    <string name="ar_tracking_too_fast">You are moving too fast. Slow down.</string>
+    <string name="ar_tracking_too_dark">It is too dark here. Find more light.</string>
+    <string name="ar_tracking_too_few_details">Not enough detail in view. Point the camera at a surface with more texture.</string>
+    <string name="ar_tracking_camera_busy">Another app is using the camera.</string>
+    <string name="ar_tracking_lost">Tracking lost. Move the phone slowly.</string>
 </resources>

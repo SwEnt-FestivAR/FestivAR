@@ -63,4 +63,9 @@
     <string name="ar_anchor_origin">Lieu de l’événement</string>
     <string name="ar_anchor_hint_origin">Placez-vous là où l’événement est épinglé sur la carte, puis touchez le sol à vos pieds.</string>
     <string name="ar_anchor_hint_object">Placez-vous à %1$s, aussi près que possible de son centre, puis touchez le sol à vos pieds.</string>
+    <string name="ar_tracking_too_fast">Vous bougez trop vite. Ralentissez.</string>
+    <string name="ar_tracking_too_dark">Il fait trop sombre ici. Cherchez plus de lumière.</string>
+    <string name="ar_tracking_too_few_details">Pas assez de détails en vue. Visez une surface plus texturée.</string>
+    <string name="ar_tracking_camera_busy">Une autre application utilise la caméra.</string>
+    <string name="ar_tracking_lost">Suivi perdu. Bougez le téléphone lentement.</string>
 </resources>
