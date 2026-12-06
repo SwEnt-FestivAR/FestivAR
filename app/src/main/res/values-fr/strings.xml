@@ -87,6 +87,8 @@
     <string name="join_event_lookup_failed">Impossible de rechercher le code. Réessayez.</string>
     <string name="join_event_join_failed">Impossible de rejoindre l’événement. Réessayez.</string>
     <string name="join_event_open_failed">Impossible d’ouvrir l’événement. Réessayez.</string>
+    <string name="join_event_gone">Cet événement n’existe plus.</string>
+    <string name="join_event_looking_up">Recherche du code</string>
     <string name="join_event_several">Plusieurs événements partagent ce code. Choisissez le vôtre.</string>
     <string name="join_event_join">Rejoindre comme bénévole</string>
     <string name="join_event_open">Ouvrir l’événement</string>
