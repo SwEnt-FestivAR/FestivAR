@@ -233,7 +233,10 @@ class EventDetailsViewModelTest {
           visitor to Role.VISITOR,
       )
 
-  /** Breaks if what the screen offers does not follow the role of the current user. */
+  /**
+   * Breaks if the owner cannot delete the event, a staff manager can delete it or cannot edit it or
+   * manage roles, a staff member can edit or manage roles, or a visitor gets any right.
+   */
   @Test
   fun theScreenPermissionsFollowTheRoleOfTheCurrentUser() = runTest {
     val staffView =
@@ -467,8 +470,8 @@ class EventDetailsViewModelTest {
   }
 
   /**
-   * Breaks if the organizer's deletion does not delete that event and mark it deleted, or lets
-   * another action run once it is deleted.
+   * Breaks if the organizer's deletion does not delete event-1, does not mark it deleted, or turns
+   * isDeleting back off afterwards.
    */
   @Test
   fun ownerDeletesTheEventThenLeaves() = runTest {
