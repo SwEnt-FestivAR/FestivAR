@@ -35,6 +35,15 @@ class FormFieldsTest {
     )
   }
 
+  /** Breaks if PEOPLE_OUT_OF_RANGE is mapped to another message. */
+  @Test
+  fun peopleOutOfRangeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_people_out_of_range,
+        fieldErrorMessageRes(FieldError.PEOPLE_OUT_OF_RANGE),
+    )
+  }
+
   /** Breaks if EMPTY_TITLE is mapped to another message. */
   @Test
   fun emptyTitleMapsToItsString() {

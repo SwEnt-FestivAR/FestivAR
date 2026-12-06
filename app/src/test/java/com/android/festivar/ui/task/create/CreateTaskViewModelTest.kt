@@ -726,6 +726,53 @@ class CreateTaskViewModelTest {
     assertEquals(3, viewModel.uiState.value.maxAssign)
   }
 
+  /**
+   * Breaks if a huge number of people crashes the creation (#1124): the largest Int typed, then a
+   * tap on plus, used to wrap to a negative number that Task refuses outside any try.
+   */
+  @Test
+  fun createTask_survivesTheLargestNumberOfPeopleTypedThenPlus() {
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateMaxAssign(Int.MAX_VALUE.toString())
+    viewModel.incrementMaxAssign()
+
+    viewModel.createTask()
+
+    assertTrue(viewModel.uiState.value.isCreated)
+    assertEquals(MIN_MAX_ASSIGN + 1, savedTasks().single().maxAssign)
+  }
+
+  /** Breaks if plus at the maximum goes past it, or a task with the maximum cannot be created. */
+  @Test
+  fun createTask_savesTheMaximumNumberOfPeopleAfterPlusAtTheMaximum() {
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateMaxAssign(MAX_MAX_ASSIGN.toString())
+    viewModel.incrementMaxAssign()
+
+    viewModel.createTask()
+
+    assertEquals(MAX_MAX_ASSIGN, savedTasks().single().maxAssign)
+  }
+
+  /**
+   * Breaks if a form holding a number of people out of range is valid, shows no error, or lets
+   * toTask reach Task with it.
+   */
+  @Test
+  fun aNumberOfPeopleOutOfRangeIsAnErrorAndMakesTheFormInvalid() {
+    val valid = CreateTaskUiState(title = "Run power to stage", maxAssign = MAX_MAX_ASSIGN)
+    assertNull(valid.maxAssignError)
+    assertTrue(valid.isValid)
+
+    listOf(MAX_MAX_ASSIGN + 1, Int.MAX_VALUE, 0, Int.MIN_VALUE).forEach { people ->
+      val form = valid.copy(maxAssign = people)
+
+      assertEquals("with $people", FieldError.PEOPLE_OUT_OF_RANGE, form.maxAssignError)
+      assertFalse("with $people", form.isValid)
+      assertFalse("with $people", form.canCreate)
+    }
+  }
+
   /** Breaks if decrementMaxAssign does not remove exactly one. */
   @Test
   fun decrementMaxAssign_removesOneEachTime() {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -161,6 +162,19 @@ abstract class CreateTaskTest {
         .assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value.toString())
         )
+  }
+
+  /**
+   * Types [text] in the people needed stepper, in place of its number. The stepper holds its own
+   * text field, which has no tag: it is the only node under the stepper that takes text.
+   */
+  fun ComposeTestRule.enterCreateTaskMaxAssign(text: String) {
+    onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD).performScrollTo()
+    onNode(
+            hasSetTextAction() and
+                hasAnyAncestor(hasTestTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD))
+        )
+        .performTextReplacement(text)
   }
 
   fun ComposeTestRule.enterCreateTaskEstimatedTime(text: String) =
