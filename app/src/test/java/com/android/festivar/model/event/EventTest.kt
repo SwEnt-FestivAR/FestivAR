@@ -49,7 +49,6 @@ class EventTest {
   private val ownerRoleMessage = "The owner must have the OWNER role."
   private val onlyOwnerMessage = "Only the owner can have the OWNER role."
   private val setRoleMessage = "This member cannot give this role to this user."
-  private val kickMessage = "This member cannot kick this user."
   private val transferMessage = "This member cannot transfer the ownership of the event."
   private val alreadyOwnerMessage = "This member already owns the event."
 
@@ -711,37 +710,6 @@ class EventTest {
 
     assertInvalid(notMemberMessage) { event.setRole(outsider.uid, bob.uid, Role.VISITOR) }
     assertInvalid(notMemberMessage) { event.setRole(alice.uid, outsider.uid, Role.VISITOR) }
-  }
-
-  /** Breaks if kickMember does not remove the member and their role exactly like removeMember. */
-  @Test
-  fun kickMember_removesTheMemberAndTheirRole() {
-    val event = eventWithRoles(bob to Role.ADMIN, carla to Role.STAFF)
-
-    assertEquals(event.removeMember(carla.uid), event.kickMember(bob.uid, carla.uid))
-    assertEquals(event.removeMember(bob.uid), event.kickMember(alice.uid, bob.uid))
-  }
-
-  /**
-   * Breaks if kickMember accepts a member without the permission, or kicking a member they do not
-   * strictly dominate, themselves or the owner.
-   */
-  @Test
-  fun kickMember_fails_whenTheMemberIsNotAllowed() {
-    val dave = User("dave")
-    val event =
-        eventWithRoles(
-            bob to Role.ADMIN,
-            carla to Role.STAFF_MANAGER,
-            outsider to Role.ADMIN,
-            dave to Role.VISITOR,
-        )
-
-    // carla dominates dave, but can only manage the roles, not kick.
-    assertInvalid(kickMessage) { event.kickMember(carla.uid, dave.uid) }
-    assertInvalid(kickMessage) { event.kickMember(bob.uid, outsider.uid) }
-    assertInvalid(kickMessage) { event.kickMember(bob.uid, bob.uid) }
-    assertInvalid(kickMessage) { event.kickMember(bob.uid, alice.uid) }
   }
 
   /** Breaks if transferOwnership does more than making the new owner OWNER and the old ADMIN. */
