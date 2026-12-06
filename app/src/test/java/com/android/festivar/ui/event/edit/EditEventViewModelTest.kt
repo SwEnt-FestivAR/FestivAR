@@ -1571,6 +1571,49 @@ class EditEventViewModelTest {
     )
   }
 
+  /** Breaks if deleteImagesFromStorage handles empty vs non-empty URL lists incorrectly. */
+  @Test
+  fun deleteImagesFromStorageEmptyAndNonEmptyCoversAllBranches() = runTest {
+    // Branch A: urls.isEmpty() is true
+    val eventWithoutImage = initialEvent.copy(imageUrl = "")
+    val imageStorageA = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithoutImage))
+    var dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorageA,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithoutImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.updateName("Renamed")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    assertTrue(imageStorageA.deletedUrls.isEmpty())
+
+    // Branch B: urls.isEmpty() is false
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorageB = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorageB,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/new.jpg")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/original.jpg"), imageStorageB.deletedUrls)
+  }
+
   /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
