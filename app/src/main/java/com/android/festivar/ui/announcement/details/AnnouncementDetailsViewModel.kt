@@ -189,11 +189,11 @@ class AnnouncementDetailsViewModel(
                     "Announcement $announcementId not found in event $eventId"
                 )
         val permissions = event.permissionsOf(currentUserId(), current)
-        if (!permissions.canPin) {
-          // Shows the up-to-date permissions, so the pin button goes away after the first refusal.
+        if (!permissions.canPin || current != announcement) {
+          // Shows the up-to-date permissions or latest announcement if changed, so save fails.
           _uiState.update {
             it.copy(
-                announcement = it.announcement.takeIf { permissions.canSeeAnnouncement },
+                announcement = current.takeIf { permissions.canSeeAnnouncement },
                 isUpdating = false,
                 permissions = permissions,
                 errorMsg = R.string.announcement_details_save_failed,

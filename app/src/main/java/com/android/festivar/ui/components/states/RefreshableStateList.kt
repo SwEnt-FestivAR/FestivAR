@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.layout.Arrangement
@@ -31,10 +32,29 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.festivar.R
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
+
+/** The space between the error line and the list, and by default between the items. */
+private val DefaultSpacing = 16.dp
+/** The space on both sides of the items and of the error line above them. */
+private val SidePadding = 20.dp
+/** The room below the last item, so that it can scroll above a floating button. */
+private val FloatingButtonClearance = 88.dp
+/** The space between an error message and its retry. */
+private val RetrySpacing = 12.dp
+/** The space on both sides of the error state. */
+private val ErrorSidePadding = 24.dp
+
+/** The item spacing of a list whose rows touch each other. */
+val TouchingRowsSpacing = 0.dp
+
+private val DefaultContentPadding =
+    PaddingValues(start = SidePadding, end = SidePadding, bottom = FloatingButtonClearance)
 
 object RefreshableListTestTags {
   const val PULL_TO_REFRESH = "refreshableListPullToRefresh"
@@ -53,25 +73,29 @@ object RefreshableListTestTags {
  * items. Every state is in the list, so that the user can always pull it down to refresh.
  *
  * In order, it shows a spinner on the first load, an error state with a retry when nothing could be
- * loaded, the [emptyState] when there is no item at all, the [filterEmptyMessage] when the selected
- * filter shows nothing, and the [content] otherwise. With items shown, a failed refresh keeps them
- * and only adds an error line with a retry above the list.
+ * loaded, the [emptyState] when there is no item at all, the [filterEmptyState] if there is one,
+ * and the [content] otherwise. With items shown, a failed refresh keeps them and only adds an error
+ * line with a retry above the list.
+ *
+ * A screen showing one page instead of a list puts it in the list with [page].
  *
  * @param isLoading Whether the items are being loaded.
  * @param hasNoItems Whether there is no item at all, whatever the filter.
- * @param hasNoShownItems Whether the selected filter shows no item. Ignored when [hasNoItems] is
- *   true, since no item is shown then either.
  * @param errorMessage The error to show, worded by the screen; null if there is none.
  * @param onRefresh Called when the user pulls the list down or clicks on "Retry".
- * @param filterEmptyMessage The text shown when the selected filter shows no item.
- * @param emptyState The state shown when there is no item at all, filling the list.
  * @param modifier The modifier of the error line and the list together.
+ * @param filterEmptyState The state shown instead of the items when the selected filter shows none,
+ *   e.g. a [FilterEmptyMessage]; null when it shows some, or when there is no filter. Ignored when
+ *   [hasNoItems] is true.
+ * @param emptyState The state shown when there is no item at all, filling the list.
  * @param listKey A new scroll state is used for each key, e.g. so that a new filter starts at the
  *   top.
  * @param listTestTag The test tag of the list, applied only when it shows items.
  * @param contentPadding The padding around the items. By default, the bottom leaves room for the
  *   last item to scroll above a floating button. The states without items keep only its start and
  *   end, so that they stay centered in the list.
+ * @param itemSpacing The space between the items; [TouchingRowsSpacing] for rows that touch each
+ *   other.
  * @param content The items of the list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,18 +103,18 @@ object RefreshableListTestTags {
 fun RefreshableStateList(
     isLoading: Boolean,
     hasNoItems: Boolean,
-    hasNoShownItems: Boolean,
     errorMessage: String?,
     onRefresh: () -> Unit,
-    filterEmptyMessage: String,
-    emptyState: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    filterEmptyState: (@Composable LazyItemScope.() -> Unit)? = null,
+    emptyState: @Composable () -> Unit = {},
     listKey: Any? = null,
     listTestTag: String? = null,
-    contentPadding: PaddingValues = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp),
+    contentPadding: PaddingValues = DefaultContentPadding,
+    itemSpacing: Dp = DefaultSpacing,
     content: LazyListScope.() -> Unit,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = modifier) {
+  Column(verticalArrangement = Arrangement.spacedBy(DefaultSpacing), modifier = modifier) {
     // With items shown, a failed refresh keeps them and only adds a line above them
     if (errorMessage != null && !hasNoItems) {
       InlineError(message = errorMessage, onRetry = onRefresh)
@@ -103,13 +127,13 @@ fun RefreshableStateList(
         modifier = Modifier.fillMaxSize().testTag(RefreshableListTestTags.PULL_TO_REFRESH),
     ) {
       val listState = key(listKey) { rememberLazyListState() }
-      val showsItems = !hasNoItems && !hasNoShownItems
+      val showsItems = !hasNoItems && filterEmptyState == null
       val layoutDirection = LocalLayoutDirection.current
       // Only a list of items gets the tag: the loading, error and empty states are not a list for
       // the user
       LazyColumn(
           state = listState,
-          verticalArrangement = Arrangement.spacedBy(16.dp),
+          verticalArrangement = Arrangement.spacedBy(itemSpacing),
           contentPadding =
               if (showsItems) contentPadding
               else
@@ -128,7 +152,7 @@ fun RefreshableStateList(
           // Only on the first load: a later refresh keeps the current list instead of a spinner
           isLoading && hasNoItems ->
               item {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillParentMaxSize()) {
+                CenteredState {
                   CircularProgressIndicator(
                       color = MaterialTheme.colorScheme.onSurface,
                       modifier = Modifier.testTag(RefreshableListTestTags.LOADING),
@@ -137,26 +161,41 @@ fun RefreshableStateList(
               }
           errorMessage != null && hasNoItems ->
               item { ErrorState(message = errorMessage, onRetry = onRefresh) }
-          hasNoItems ->
-              item {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillParentMaxSize()) {
-                  emptyState()
-                }
-              }
-          hasNoShownItems ->
-              item {
-                Text(
-                    text = filterEmptyMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(RefreshableListTestTags.FILTER_EMPTY),
-                )
-              }
+          hasNoItems -> item { CenteredState(emptyState) }
+          filterEmptyState != null -> item { filterEmptyState() }
           else -> content()
         }
       }
     }
   }
+}
+
+/**
+ * Adds the whole page of a screen as the only item of a [RefreshableStateList]. Nothing is added
+ * while [value] is null, i.e. not loaded yet.
+ *
+ * The page is an item of the list, which scrolls it: it must not have its own vertical scroll,
+ * which would crash with an infinite height.
+ */
+fun <T : Any> LazyListScope.page(value: T?, content: @Composable (T) -> Unit) {
+  if (value != null) item { content(value) }
+}
+
+/** A state filling the list, with [content] in its middle. */
+@Composable
+private fun LazyItemScope.CenteredState(content: @Composable () -> Unit) {
+  Box(contentAlignment = Alignment.Center, modifier = Modifier.fillParentMaxSize()) { content() }
+}
+
+/** The usual filter empty state: one line saying that the selected filter shows nothing. */
+@Composable
+fun FilterEmptyMessage(message: String) {
+  Text(
+      text = message,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag(RefreshableListTestTags.FILTER_EMPTY),
+  )
 }
 
 /**
@@ -169,7 +208,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
       verticalAlignment = Alignment.CenterVertically,
       modifier =
           Modifier.fillMaxWidth()
-              .padding(horizontal = 20.dp)
+              .padding(horizontal = SidePadding)
               .testTag(RefreshableListTestTags.INLINE_ERROR),
   ) {
     Text(
@@ -178,7 +217,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.weight(1f),
     )
-    Spacer(modifier = Modifier.width(12.dp))
+    Spacer(modifier = Modifier.width(RetrySpacing))
     RetryButton(onClick = onRetry)
   }
 }
@@ -190,11 +229,11 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
 @Composable
 private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
   Column(
-      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      verticalArrangement = Arrangement.spacedBy(RetrySpacing, Alignment.CenterVertically),
       horizontalAlignment = Alignment.CenterHorizontally,
       modifier =
           Modifier.fillParentMaxSize()
-              .padding(horizontal = 24.dp)
+              .padding(horizontal = ErrorSidePadding)
               .testTag(RefreshableListTestTags.ERROR_STATE),
   ) {
     Text(
@@ -208,20 +247,69 @@ private fun LazyItemScope.ErrorState(message: String, onRetry: () -> Unit) {
   }
 }
 
-@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+private const val PREVIEW_ERROR = "Failed to load: no connection"
+
+/** The list in the state given by its arguments, with sample items and a sample empty state. */
 @Composable
-internal fun RefreshableStateListPreview() {
+private fun SampleList(
+    isLoading: Boolean = false,
+    hasNoItems: Boolean = false,
+    errorMessage: String? = null,
+    filterEmptyState: (@Composable LazyItemScope.() -> Unit)? = null,
+) {
   AppTheme {
     RefreshableStateList(
-        isLoading = false,
-        hasNoItems = false,
-        hasNoShownItems = false,
-        errorMessage = "Failed to load: no connection",
+        isLoading = isLoading,
+        hasNoItems = hasNoItems,
+        errorMessage = errorMessage,
         onRefresh = {},
-        filterEmptyMessage = "Nothing here.",
-        emptyState = {},
+        filterEmptyState = filterEmptyState,
+        emptyState = {
+          EmptyState(
+              icon = R.drawable.ic_forum,
+              title = "No items yet",
+              subtitle = "They will show here.",
+          )
+        },
     ) {
       items(listOf("First item", "Second item", "Third item")) { Text(text = it) }
     }
   }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+@Composable
+internal fun RefreshableStateListLoadingPreview() {
+  SampleList(isLoading = true, hasNoItems = true)
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+@Composable
+internal fun RefreshableStateListErrorPreview() {
+  SampleList(hasNoItems = true, errorMessage = PREVIEW_ERROR)
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+@Composable
+internal fun RefreshableStateListEmptyPreview() {
+  SampleList(hasNoItems = true)
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+@Composable
+internal fun RefreshableStateListFilterEmptyPreview() {
+  SampleList(filterEmptyState = { FilterEmptyMessage("Nothing matches this filter.") })
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+@Composable
+internal fun RefreshableStateListItemsPreview() {
+  SampleList()
+}
+
+/** A failed refresh: the items stay, under the error. */
+@Preview(showBackground = true, widthDp = 412, heightDp = 600)
+@Composable
+internal fun RefreshableStateListPreview() {
+  SampleList(errorMessage = PREVIEW_ERROR)
 }

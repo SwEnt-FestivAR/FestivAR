@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.feed
 
 import androidx.annotation.StringRes
@@ -56,6 +57,7 @@ import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.layout.floatingShadow
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.FilterChip
+import com.android.festivar.ui.components.states.FilterEmptyMessage
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -214,10 +216,12 @@ fun AnnouncementFeedContent(
       RefreshableStateList(
           isLoading = uiState.isLoading,
           hasNoItems = uiState.hasNoAnnouncements,
-          hasNoShownItems = shownPinned.isEmpty() && shownSections.isEmpty(),
           errorMessage = uiState.errorMsg?.let { stringResource(it) },
           onRefresh = onRefresh,
-          filterEmptyMessage = stringResource(R.string.announcement_feed_filter_empty),
+          filterEmptyState =
+              if (shownPinned.isEmpty() && shownSections.isEmpty()) {
+                { FilterEmptyMessage(stringResource(R.string.announcement_feed_filter_empty)) }
+              } else null,
           emptyState = {
             EmptyState(
                 icon = R.drawable.ic_notifications,

@@ -85,6 +85,7 @@ object TaskDetailsScreenTestTags {
   const val DELETE_DISMISS_BUTTON = "detailsDeleteDismissButton"
   const val STATUS_BADGE = "detailsStatusBadge"
   const val TITLE = "detailsTitle"
+  const val EVENT_TITLE = "detailsEventTitle"
   const val WHEN = "detailsWhen"
   const val PLACE = "detailsPlace"
   const val DESCRIPTION = "detailsDescription"
@@ -178,7 +179,15 @@ fun TaskDetailsContent(
   Scaffold(
       topBar = {
         TopAppBar(
-            title = {},
+            title = {
+              if (state.eventTitle.isNotBlank()) {
+                Text(
+                    text = state.eventTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.testTag(TaskDetailsScreenTestTags.EVENT_TITLE),
+                )
+              }
+            },
             navigationIcon = {
               IconButton(
                   onClick = onBack,
@@ -553,6 +562,7 @@ private fun previewState(status: TaskStatus) =
                   previewTask.addAssignee(previewOtherUser, previewTookItAt).complete()
             },
         isLoading = false,
+        eventTitle = "Summer Festival",
         permissions = previewPermissions,
     )
 

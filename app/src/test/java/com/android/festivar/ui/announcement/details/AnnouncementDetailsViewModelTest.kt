@@ -362,6 +362,26 @@ class AnnouncementDetailsViewModelTest {
     assertEquals(announcement, state.announcement)
   }
 
+  /** Breaks if pinning an announcement changed since the load saves or shows no error. */
+  @Test
+  fun togglePinOnAnAnnouncementChangedSinceTheLoadShowsAnErrorWithoutSaving() {
+    val vm = viewModel().also { it.load() }
+    assertTrue(vm.uiState.value.canTogglePin)
+
+    // Another device changes the announcement while the details are open
+    val changedAnnouncement = announcement.copy(content = "Changed elsewhere.")
+    runBlocking {
+      localEvents.editEvent("event-1", event.copy(announcements = listOf(changedAnnouncement)))
+    }
+    vm.togglePin()
+
+    val state = vm.uiState.value
+    assertEquals(R.string.announcement_details_save_failed, state.errorMsg)
+    assertFalse(state.isUpdating)
+    assertEquals(0, events.editCalls)
+    assertEquals(changedAnnouncement, state.announcement)
+  }
+
   /** Breaks if the ViewModel accepts a blank event or announcement id. */
   @Test
   fun blankIdsFailFast() {
