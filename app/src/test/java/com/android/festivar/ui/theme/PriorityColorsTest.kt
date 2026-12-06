@@ -48,12 +48,10 @@ class PriorityColorsTest {
       }
 
   /** Breaks if the text of a light priority pill gets under 4.5:1 contrast on its background. */
-  @Test
-  fun lightPills_haveReadableText() = assertReadable(lightPills)
+  @Test fun lightPills_haveReadableText() = assertReadable(lightPills)
 
   /** Breaks if the text of a dark priority pill gets under 4.5:1 contrast on its background. */
-  @Test
-  fun darkPills_haveReadableText() = assertReadable(darkPills)
+  @Test fun darkPills_haveReadableText() = assertReadable(darkPills)
 
   /** Breaks if two priorities share the same pill background, light or dark. */
   @Test
