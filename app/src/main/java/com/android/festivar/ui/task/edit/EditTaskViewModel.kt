@@ -276,33 +276,44 @@ private constructor(
           return@launch
         }
         null -> {
-          _uiState.update {
-            if (it.isGone) it
-            else it.copy(isSaving = false, errorMsg = R.string.edit_task_error_save_failed)
-          }
+          showSaveError()
           return@launch
         }
       }
-      val saved =
-          try {
-            withTimeout(saveTimeoutMs) { repository.editTask(newTask.taskId, newTask) }
-            true
-          } catch (e: TimeoutCancellationException) {
-            isStored(newTask, e)
-          } catch (e: CancellationException) {
-            _uiState.update { it.copy(isSaving = false) }
-            throw e
-          } catch (e: Exception) {
-            isStored(newTask, e)
-          }
-      _uiState.update {
-        when {
-          saved -> it.copy(task = newTask, isSaving = false, isSaved = true)
-          it.isGone -> it
-          else -> it.copy(isSaving = false, errorMsg = R.string.edit_task_error_save_failed)
-        }
+      if (store(newTask)) {
+        _uiState.update { it.copy(task = newTask, isSaving = false, isSaved = true) }
+      } else {
+        showSaveError()
       }
     }
+  }
+
+  /**
+   * Writes [newTask] to the repository. A write that fails or gives no answer within the save
+   * timeout may still have reached the server, so the task is read back ([isStored]). A
+   * cancellation resets [EditTaskUiState.isSaving] and is rethrown.
+   *
+   * @param newTask The edited task to store.
+   * @return `true` if the repository holds [newTask], `false` otherwise.
+   */
+  private suspend fun store(newTask: Task): Boolean {
+    return try {
+      withTimeout(saveTimeoutMs) { repository.editTask(newTask.taskId, newTask) }
+      true
+    } catch (e: TimeoutCancellationException) {
+      isStored(newTask, e)
+    } catch (e: CancellationException) {
+      _uiState.update { it.copy(isSaving = false) }
+      throw e
+    } catch (e: Exception) {
+      isStored(newTask, e)
+    }
+  }
+
+  // A task that exists no more keeps the state markGone gave it, without the save error.
+  private fun showSaveError() = _uiState.update {
+    if (it.isGone) it
+    else it.copy(isSaving = false, errorMsg = R.string.edit_task_error_save_failed)
   }
 
   /**
