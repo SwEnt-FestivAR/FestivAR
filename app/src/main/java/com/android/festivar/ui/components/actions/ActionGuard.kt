@@ -3,24 +3,29 @@ package com.android.festivar.ui.components.actions
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import java.util.concurrent.atomic.AtomicBoolean
+
+class ActionGuard {
+  private val guarded = AtomicBoolean(false)
+
+  fun run(action: () -> Unit) {
+    if (guarded.compareAndSet(false, true)) action()
+  }
+
+  fun reset() {
+    guarded.set(false)
+  }
+}
 
 /** Guards an async action against repeated taps while [isRunning]. */
 @Composable
 fun rememberActionGuard(isRunning: Boolean, action: () -> Unit): () -> Unit {
-  var guarded by remember { mutableStateOf(false) }
+  val guard = remember { ActionGuard() }
   LaunchedEffect(isRunning) {
-    if (!isRunning) guarded = false
+    if (!isRunning) guard.reset()
   }
   return remember(isRunning, action) {
-    {
-      if (!isRunning && !guarded) {
-        guarded = true
-        action()
-      }
-    }
+    { if (!isRunning) guard.run(action) }
   }
 }
