@@ -9,6 +9,11 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
+import com.android.festivar.model.audio.Audio
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.PendingRecording
+import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.audio.RecorderState
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
@@ -17,6 +22,10 @@ import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
+import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.ui.task.details.VoiceNotePlayback
+import com.android.festivar.ui.task.details.VoiceNoteServices
+import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -32,8 +41,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +94,7 @@ class ChatViewModel(
     val currentUserId: String,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val voiceNoteServices: VoiceNoteServices? = null,
 ) : ViewModel() {
 
   private val chatRepository: ChatRepository =
@@ -89,6 +102,174 @@ class ChatViewModel(
           ?: throw IllegalStateException("Chat repository is not configured.")
   private val usersRepository: UsersRepository = dataRepository.usersRepository
   private val imageStorage = dataRepository.imageStorage
+  private val recorder = voiceNoteServices?.recorder
+  private val player = voiceNoteServices?.player
+
+  private val _recorderState = recorder?.state ?: MutableStateFlow(RecorderState.Idle)
+  private val _playerState = player?.state ?: MutableStateFlow(PlayerState.Idle)
+  private val _pendingRecording = MutableStateFlow<PendingRecording?>(null)
+  private val _micDenied = MutableStateFlow(false)
+  private val _recordingFailed = MutableStateFlow(false)
+  private val _sendFailed = MutableStateFlow(false)
+
+  private var heldAudio: Audio? = null
+  private var activeAudioUrl: String? = null
+  private val voicePlayback = voiceNoteServices?.let {
+    VoiceNotePlayback(it.player) { activeAudioUrl }
+  }
+
+  val voiceNoteUiState: StateFlow<VoiceNoteUiState> =
+      combine(
+              combine(_recorderState, _pendingRecording, _playerState) { r, p, pl ->
+                Triple(r, p, pl)
+              },
+              combine(_micDenied, _recordingFailed, _sendFailed) { m, rf, sf -> Triple(m, rf, sf) },
+          ) { t1, t2 ->
+            VoiceNoteUiState(
+                note = null,
+                canManage = true,
+                recorder = if (t2.second) RecorderState.Failed else t1.first,
+                pending = t1.second,
+                player = t1.third,
+                sendFailed = t2.third,
+                micDenied = t2.first,
+                showDeleteConfirm = false,
+            )
+          }
+          .stateIn(viewModelScope, SharingStarted.Eagerly, VoiceNoteUiState())
+
+  fun startRecording() {
+    if (_pendingRecording.value != null || _recorderState.value is RecorderState.Recording) return
+    val rec = recorder ?: return
+    try {
+      rec.start()
+      _recordingFailed.value = false
+      _sendFailed.value = false
+      dropHeldAudio()
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Error starting voice recording", e)
+      _recordingFailed.value = true
+    }
+  }
+
+  fun finishRecording() {
+    if (_recorderState.value !is RecorderState.Recording) return
+    val rec = recorder ?: return
+    try {
+      val audio = rec.stop()
+      heldAudio = audio
+      _pendingRecording.value = PendingRecording.Waiting(audio.duration)
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Error finishing voice recording", e)
+      _recordingFailed.value = true
+    }
+  }
+
+  fun confirmSendVoice() {
+    val audio = heldAudio ?: return
+    val services = voiceNoteServices ?: return
+    val storage = services.storage
+    val newId = services.newId()
+    val now = services.now()
+
+    _pendingRecording.value = PendingRecording.Sending(audio.duration)
+    _sendFailed.value = false
+
+    viewModelScope.launch {
+      var url: String? = null
+      try {
+        url = storage.upload(audio, chatId, subFolder = "chat")
+        val voiceNote =
+            VoiceNote(
+                id = newId,
+                audioUrl = url,
+                duration = audio.duration,
+                createdAt = now,
+                waveform = audio.waveform,
+            )
+        val messageContent = MessageContent.Voice(voiceNote)
+        val messageId = chatRepository.getNewUid()
+        val message =
+            ChatMessage(
+                messageId = messageId,
+                authorId = currentUserId,
+                sentAt = now,
+                content = messageContent,
+            )
+        chatRepository.addMessage(chatId, message)
+        val currentChat = _uiState.value.chat
+        if (currentChat != null) {
+          val updatedChat = currentChat.addMessage(message)
+          _uiState.update { it.copy(chat = updatedChat) }
+        }
+        dropHeldAudio()
+        _pendingRecording.value = null
+      } catch (e: CancellationException) {
+        cleanupUploadedVoice(url, storage)
+        throw e
+      } catch (e: Exception) {
+        Log.e(LOG_TAG, "Error sending voice message", e)
+        cleanupUploadedVoice(url, storage)
+        _sendFailed.value = true
+      }
+    }
+  }
+
+  private suspend fun cleanupUploadedVoice(url: String?, storage: AudioRepository) {
+    url?.let { uploadedUrl ->
+      withContext(NonCancellable) {
+        try {
+          storage.delete(uploadedUrl)
+        } catch (_: Exception) {}
+      }
+    }
+    _pendingRecording.value = null
+    dropHeldAudio()
+  }
+
+  fun cancelSendVoice() {
+    if (_pendingRecording.value is PendingRecording.Waiting) {
+      dropHeldAudio()
+      _pendingRecording.value = null
+    }
+  }
+
+  fun retryVoice() {
+    if (_sendFailed.value) {
+      _sendFailed.value = false
+      confirmSendVoice()
+    } else if (_recordingFailed.value) {
+      _recordingFailed.value = false
+      startRecording()
+    }
+  }
+
+  fun dismissRecordingFailed() {
+    _recordingFailed.value = false
+    recorder?.cancel()
+  }
+
+  fun onMicPermissionResult(granted: Boolean) {
+    _micDenied.value = !granted
+  }
+
+  fun togglePlay(audioUrl: String) {
+    activeAudioUrl = audioUrl
+    voicePlayback?.toggle()
+  }
+
+  private fun dropHeldAudio() {
+    val file =
+        heldAudio?.file
+            ?: run {
+              heldAudio = null
+              return
+            }
+    if (file.exists() && !file.delete()) {
+      Log.w(LOG_TAG, "Could not delete temporary recording file")
+    }
+    heldAudio = null
+  }
 
   init {
     require(chatId.isNotBlank()) { "chatId must not be blank" }
