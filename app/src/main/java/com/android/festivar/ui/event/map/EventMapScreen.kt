@@ -26,14 +26,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
+import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.components.map.FullScreenMap
 import com.android.festivar.ui.components.map.MapPin
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.event.details.eventMapPin
+import com.android.festivar.ui.theme.AppTheme
 
 /** Test tags of the loading and error states of the event map. */
 object EventMapTestTags {
@@ -153,4 +156,28 @@ private fun EventMapError(onRetry: () -> Unit) {
       Text(stringResource(R.string.action_retry))
     }
   }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EventMapLoadingPreview() {
+  AppTheme { EventMapContent(EventMapUIState(), onBack = {}, onRetry = {}) }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EventMapPreview() {
+  AppTheme {
+    EventMapContent(
+        EventMapUIState(isLoading = false, location = EPFL_LOCATION),
+        onBack = {},
+        onRetry = {},
+    )
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun EventMapErrorPreview() {
+  AppTheme { EventMapContent(EventMapUIState(isLoading = false), onBack = {}, onRetry = {}) }
 }
