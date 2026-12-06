@@ -105,8 +105,8 @@ private fun canCreateAnnouncementIn(event: Event, userId: String): Boolean =
  *
  * @param eventId The event the announcement is published in. It cannot be blank.
  * @param userId The uid of the signed-in user, who becomes the author and whose role is checked.
- *   The signed-in gate closes the screen on sign-out, so it stays the same for the life of the
- *   view model.
+ *   The signed-in gate closes the screen on sign-out, so it stays the same for the life of the view
+ *   model.
  * @param dataRepository Gives the [EventsRepository] where the announcement is saved.
  * @param clock Gives the publication time. The device's clock by default.
  * @param saveTimeoutMs How long a save, with the check of the role before it, may last before it is

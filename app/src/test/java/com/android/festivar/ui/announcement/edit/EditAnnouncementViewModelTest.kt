@@ -347,8 +347,8 @@ class EditAnnouncementViewModelTest {
 
   /**
    * Breaks if the right to edit is not checked again on the latest stored event before writing, so
-   * a demoted or kicked out user can still save, or
-   * if the refusal stays saving or shows the save error instead of turning canEdit off.
+   * a demoted or kicked out user can still save, or if the refusal stays saving or shows the save
+   * error instead of turning canEdit off.
    */
   @Test
   fun aUserWhoCanNoLongerEditIsRefusedAtSaveWithoutWriting() {

@@ -113,10 +113,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       EditEventScreen(
           eventId = eventId,
-          viewModel =
-              viewModel {
-                EditEventViewModel(dataRepository, userId = firebaseUser.uid)
-              },
+          viewModel = viewModel { EditEventViewModel(dataRepository, userId = firebaseUser.uid) },
           onBack = navigator.onBack,
           onSaved = navigator.onSaved,
       )

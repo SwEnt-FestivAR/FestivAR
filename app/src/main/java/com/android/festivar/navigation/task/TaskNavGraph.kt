@@ -83,8 +83,7 @@ fun NavGraphBuilder.taskGraph(
       // No key needed: the view model is scoped to this back stack entry, which has its own
       // eventId.
       CreateTaskScreen(
-          viewModel =
-              viewModel { CreateTaskViewModel(eventId, firebaseUser.uid, dataRepository) },
+          viewModel = viewModel { CreateTaskViewModel(eventId, firebaseUser.uid, dataRepository) },
           onBack = leave,
           onTaskCreated = leave,
       )

@@ -31,7 +31,8 @@ import org.junit.runner.RunWith
 class ProfileNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  private val user = User(uid = "user-1", email = "user@example.com", name = "Lea", surname = "Roux")
+  private val user =
+      User(uid = "user-1", email = "user@example.com", name = "Lea", surname = "Roux")
   private val firebaseUser = mockk<FirebaseUser>(relaxed = true) { every { uid } returns user.uid }
 
   /**

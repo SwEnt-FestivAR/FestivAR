@@ -113,7 +113,9 @@ class AnnouncementDetailsViewModelTest {
     localEvents.editEvent("event-1", stored.copy(roles = stored.roles + (userId to role)))
   }
 
-  /** Removes [userId] from the members of the stored event, as another member kicking them would. */
+  /**
+   * Removes [userId] from the members of the stored event, as another member kicking them would.
+   */
   private fun removeFromTheStoredEvent(userId: String) = runBlocking {
     val stored = localEvents.getEvent("event-1")
     localEvents.editEvent(

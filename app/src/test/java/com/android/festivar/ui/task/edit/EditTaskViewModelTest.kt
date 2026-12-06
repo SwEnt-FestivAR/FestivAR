@@ -191,9 +191,7 @@ class EditTaskViewModelTest {
   private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
   private fun loadedViewModel(saveTimeoutMs: Long = 15_000L): EditTaskViewModel =
-      EditTaskViewModel("task-1", "owner-1", dataRepository, saveTimeoutMs, zone).apply {
-        load()
-      }
+      EditTaskViewModel("task-1", "owner-1", dataRepository, saveTimeoutMs, zone).apply { load() }
 
   /**
    * Breaks if the ViewModel loads at creation, reports loading before being asked, or accepts
@@ -242,8 +240,7 @@ class EditTaskViewModelTest {
     assertEquals("45", form.estimatedMinutes)
     assertEquals(zone, form.zone)
 
-    val elsewhere =
-        EditTaskViewModel("task-1", "lead-2", dataRepository, zone = ZoneId.of("UTC"))
+    val elsewhere = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = ZoneId.of("UTC"))
     elsewhere.load()
 
     val other = elsewhere.uiState.value
@@ -639,8 +636,8 @@ class EditTaskViewModelTest {
   }
 
   /**
-   * Breaks if save() does not check that the user is still a member before reading their role, so
-   * a user kicked out since the load gets the save error instead of leaving, or can still save.
+   * Breaks if save() does not check that the user is still a member before reading their role, so a
+   * user kicked out since the load gets the save error instead of leaving, or can still save.
    */
   @Test
   fun aUserKickedBeforeSavingWritesNothingAndMustLeave() {

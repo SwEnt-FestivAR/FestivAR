@@ -237,8 +237,8 @@ private constructor(
   /**
    * Saves the edited task. Does nothing unless [EditTaskUiState.canSave]. The latest stored event
    * is read first: if the current user can no longer edit the task (role changed or removed from
-   * the event), nothing is written and [EditTaskUiState.canEdit] is set to false; if the
-   * event cannot be read, nothing is written and the save error is shown.
+   * the event), nothing is written and [EditTaskUiState.canEdit] is set to false; if the event
+   * cannot be read, nothing is written and the save error is shown.
    */
   fun save() {
     val state = _uiState.value
