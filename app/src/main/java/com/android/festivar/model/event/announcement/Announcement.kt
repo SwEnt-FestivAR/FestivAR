@@ -101,16 +101,6 @@ data class Announcement(
   }
 
   /**
-   * Returns a new version of `this` but with the [pinned] updated to the opposite of its previous
-   * state. Pinning doesn't change [updatedAt].
-   *
-   * @return The [Announcement] but with [pinned] inversed.
-   */
-  fun togglePin(): Announcement {
-    return copy(pinned = !pinned)
-  }
-
-  /**
    * The announcement as the map stored in the database. [priority] is kept as its name and
    * [updatedAt] as ISO text, the same way an event stores its dates.
    */
