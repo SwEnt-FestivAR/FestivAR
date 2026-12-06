@@ -3,6 +3,7 @@ package com.android.festivar.ui.event.map
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.components.map.FullScreenMap
 import com.android.festivar.ui.components.map.MapPin
 import com.android.festivar.ui.components.states.EmptyState
@@ -94,16 +96,20 @@ internal fun EventMapContent(
       val pin = eventMapPin(location)
       FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) { MapPin(pin.position, pin.kind) }
     }
-    else -> EventMapScaffold(onBack, modifier) { EventMapError(onRetry) }
+    else -> EventMapError(onBack, onRetry, modifier)
   }
 }
 
-/** The screen of a map that is not there: the title and the back button around a [body]. */
+/**
+ * The screen of a map that is not there: the title and the back button around a [body], with an
+ * optional [bottomBar].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EventMapScaffold(
     onBack: () -> Unit,
     modifier: Modifier,
+    bottomBar: @Composable () -> Unit = {},
     body: @Composable () -> Unit,
 ) {
   Scaffold(
@@ -135,26 +141,35 @@ private fun EventMapScaffold(
                 ),
         )
       },
+      bottomBar = bottomBar,
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { body() }
   }
 }
 
 @Composable
-private fun EventMapError(onRetry: () -> Unit) {
-  EmptyState(
-      icon = R.drawable.ic_map,
-      title = stringResource(R.string.event_map_error),
-      subtitle = stringResource(R.string.event_map_error_hint),
-      modifier = Modifier.testTag(EventMapTestTags.ERROR),
+private fun EventMapError(onBack: () -> Unit, onRetry: () -> Unit, modifier: Modifier) {
+  EventMapScaffold(
+      onBack,
+      modifier,
+      bottomBar = {
+        FixedBottomBar {
+          Button(
+              onClick = onRetry,
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.fillMaxWidth().height(52.dp).testTag(EventMapTestTags.RETRY),
+          ) {
+            Text(stringResource(R.string.action_retry))
+          }
+        }
+      },
   ) {
-    Button(
-        onClick = onRetry,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.weight(1f).height(52.dp).testTag(EventMapTestTags.RETRY),
-    ) {
-      Text(stringResource(R.string.action_retry))
-    }
+    EmptyState(
+        icon = R.drawable.ic_map,
+        title = stringResource(R.string.event_map_error),
+        subtitle = stringResource(R.string.event_map_error_hint),
+        modifier = Modifier.testTag(EventMapTestTags.ERROR),
+    )
   }
 }
 
