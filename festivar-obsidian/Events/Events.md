@@ -20,6 +20,6 @@ An event (`Event`) is the central object of FestivAR: a festival, concert or any
 
 ## Related
 
-- [[Data repository]]: `createEvent`, `joinEvent`, `deleteEvent` and `kickMember` keep events and users consistent.
+- [[Data repository]]: `createEvent`, `joinEvent`, `deleteEvent`, `changeRole` and `kickMember` keep events, tasks and users consistent.
 - [[Announcements]], [[Tasks]], [[Chat]], [[Map and AR]]: reached from the event details screen.
 - [[Navigation and app shell]], [[Shared components]], [[Profile and users]], [[Authentication]]

@@ -12,7 +12,10 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.task.Task
+import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
+import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.event.MembersFixture
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -299,6 +302,101 @@ class EventDetailsViewModelTest {
     assertEquals(repository.getEvent(rolesEvent.eventId), state.event)
     assertFalse(visitor in state.event!!.members)
     assertFalse(visitor.uid in state.permissions.members)
+  }
+
+  /**
+   * Breaks if a staff member demoted to visitor stays assigned to the tasks of the event, or the
+   * screen does not show the event reloaded with the new role and the task without them.
+   */
+  @Test
+  fun changeRoleToVisitorUnassignsTheMemberAndShowsTheReloadedEvent() = runTest {
+    val task =
+        Task(
+            taskId = "task-1",
+            eventId = rolesEvent.eventId,
+            title = "Set up the stage",
+            assignees = listOf(staff),
+            ownerId = owner.uid,
+        )
+    val event = rolesEvent.copy(tasks = listOf(task))
+    val events = EventsRepositoryLocal(listOf(event))
+    val tasks = TasksRepositoryLocal().apply { addTask(task) }
+    val users =
+        UsersRepositoryLocal(
+            event.members.map {
+              val listed = if (it == owner || it == staff) listOf(task.taskId) else emptyList()
+              it.copy(joinedEvents = listOf(event.eventId), tasksAssigned = listed)
+            }
+        )
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository = FakeAuthRepository(),
+            tasksRepository = tasks,
+            eventsRepository = events,
+            usersRepository = users,
+        )
+    val viewModel = EventDetailsViewModel(dataRepository, event.eventId, owner.uid)
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    viewModel.changeRole(staff.uid, Role.VISITOR)
+    advanceUntilIdle()
+
+    val shown = viewModel.uiState.value.event!!
+    assertEquals(events.getEvent(event.eventId), shown)
+    assertEquals(Role.VISITOR, shown.roleOf(staff.uid))
+    assertTrue(shown.tasks.single().assignees.isEmpty())
+    assertTrue(tasks.getTask(task.taskId).assignees.isEmpty())
+    assertTrue(users.getUser(staff.uid).tasksAssigned.isEmpty())
+    assertFalse(viewModel.uiState.value.isUpdating)
+  }
+
+  /**
+   * Breaks if the ViewModel changes a role without DataRepository.changeRole, or not with the
+   * current user as the actor, so the tasks of a demoted member are not cleaned up.
+   */
+  @Test
+  fun changeRoleGoesThroughTheDataRepositoryWithTheCurrentUserAsActor() = runTest {
+    val base = MembersFixture.dataRepositoryWith(rolesEvent)
+    val calls = mutableListOf<List<Any>>()
+    val dataRepository =
+        object : DataRepository by base {
+          override suspend fun changeRole(
+              eventId: String,
+              actorId: String,
+              userId: String,
+              newRole: Role,
+          ) {
+            calls += listOf(eventId, actorId, userId, newRole)
+            base.changeRole(eventId, actorId, userId, newRole)
+          }
+        }
+    val viewModel = EventDetailsViewModel(dataRepository, rolesEvent.eventId, manager.uid)
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    viewModel.changeRole(visitor.uid, Role.STAFF)
+    advanceUntilIdle()
+
+    assertEquals(listOf(listOf(rolesEvent.eventId, manager.uid, visitor.uid, Role.STAFF)), calls)
+    assertEquals(base.eventsRepository.getEvent(rolesEvent.eventId), viewModel.uiState.value.event)
+  }
+
+  /**
+   * Breaks if a role the current user may not give is saved, or the refusal shows no error or
+   * changes the event shown.
+   */
+  @Test
+  fun aChangeOfRoleTheUserMayNotMakeWritesNothingAndShowsTheError() = runTest {
+    val repository = EventsRepositoryLocal(listOf(rolesEvent))
+    val viewModel = loadedViewModel(staff.uid, repository)
+
+    viewModel.changeRole(visitor.uid, Role.STAFF)
+    advanceUntilIdle()
+
+    assertEquals(rolesEvent, repository.getEvent(rolesEvent.eventId))
+    assertEquals(rolesEvent, viewModel.uiState.value.event)
+    assertEquals(R.string.event_details_change_role_failed, viewModel.uiState.value.errorMsg)
   }
 
   /**
