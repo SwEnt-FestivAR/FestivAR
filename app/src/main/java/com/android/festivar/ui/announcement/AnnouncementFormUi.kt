@@ -2,7 +2,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,8 +29,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -46,6 +43,7 @@ import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 
 /**
@@ -118,37 +116,24 @@ internal fun AnnouncementFormBackHandling(
     tags: AnnouncementFormTags,
     @StringRes dialogMessage: Int = R.string.discard_message,
     content: @Composable (requestBack: () -> Unit) -> Unit,
-) {
-  var askToDiscard by rememberSaveable { mutableStateOf(false) }
-  // Back does nothing during a save: leaving would not undo a write that has started, so the
-  // announcement could still be published after the user chose to discard it.
-  // Both are read when back is pressed, not at composition: a back that comes right after a state
-  // change, before the next recomposition, would otherwise act on the old values.
-  val requestBack: () -> Unit = {
-    if (!isSaving()) {
-      if (needsConfirmation()) askToDiscard = true else onBack()
-    }
-  }
-  // Stays enabled during a save, as a disabled handler would let system back close the screen.
-  BackHandler(onBack = requestBack)
-
-  content(requestBack)
-
-  if (askToDiscard) {
-    FestivarDiscardDialog(
-        title = stringResource(dialogTitle),
-        message = stringResource(dialogMessage),
-        onConfirm = {
-          askToDiscard = false
-          onBack()
+) =
+    FormBackHandling(
+        isSaving = isSaving,
+        needsConfirmation = needsConfirmation,
+        onBack = onBack,
+        discardDialog = { onConfirm, onDismiss ->
+          FestivarDiscardDialog(
+              title = stringResource(dialogTitle),
+              message = stringResource(dialogMessage),
+              onConfirm = onConfirm,
+              onDismiss = onDismiss,
+              modifier = Modifier.testTag(tags.discardDialog),
+              confirmModifier = Modifier.testTag(tags.discardButton),
+              dismissModifier = Modifier.testTag(tags.keepEditingButton),
+          )
         },
-        onDismiss = { askToDiscard = false },
-        modifier = Modifier.testTag(tags.discardDialog),
-        confirmModifier = Modifier.testTag(tags.discardButton),
-        dismissModifier = Modifier.testTag(tags.keepEditingButton),
+        content = content,
     )
-  }
-}
 
 /** The top bar of the announcement forms: the back button and the [title]. */
 @OptIn(ExperimentalMaterial3Api::class)
