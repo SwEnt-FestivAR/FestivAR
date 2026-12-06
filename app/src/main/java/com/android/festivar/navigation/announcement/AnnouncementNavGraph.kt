@@ -52,7 +52,7 @@ fun NavGraphBuilder.announcementGraph(
                 AnnouncementDetailsViewModel(
                     eventId,
                     announcementId,
-                    { firebaseUser.uid },
+                    firebaseUser.uid,
                     dataRepository,
                 )
               },
@@ -85,7 +85,7 @@ fun NavGraphBuilder.announcementGraph(
                 EditAnnouncementViewModel(
                     eventId,
                     announcementId,
-                    { firebaseUser.uid },
+                    firebaseUser.uid,
                     dataRepository,
                 )
               },
@@ -112,7 +112,7 @@ fun NavGraphBuilder.announcementGraph(
       CreateAnnouncementScreen(
           viewModel =
               viewModel {
-                CreateAnnouncementViewModel(eventId, { firebaseUser.uid }, dataRepository)
+                CreateAnnouncementViewModel(eventId, firebaseUser.uid, dataRepository)
               },
           onBack = leave,
           onPublished = leave,
@@ -131,7 +131,7 @@ fun NavGraphBuilder.announcementGraph(
       AnnouncementFeedScreen(
           viewModel =
               viewModel {
-                AnnouncementFeedViewModel(eventId, dataRepository, { firebaseUser.uid })
+                AnnouncementFeedViewModel(eventId, dataRepository, firebaseUser.uid)
               },
           onBack = navigator.onBack,
           onAddAnnouncement = { navigator.onAddAnnouncement(eventId) },
