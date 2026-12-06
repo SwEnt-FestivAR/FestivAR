@@ -16,7 +16,8 @@ import com.android.festivar.ui.profile.ProfileViewModel
 fun NavGraphBuilder.profileGraph(navController: NavHostController, dataRepository: DataRepository) {
   composable(route = AppScreens.Profile.name) {
     val navigator = ProfileNavigator(navController)
-    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+    // The Sign out button signs the user out on purpose: no unexpected sign-out message.
+    RequireSignedIn(navController, dataRepository, signOutIsExpected = true) { firebaseUser ->
       ProfileScreen(
           profileViewModel = viewModel { ProfileViewModel(dataRepository, uId = firebaseUser.uid) },
           onBack = navigator.onBack,

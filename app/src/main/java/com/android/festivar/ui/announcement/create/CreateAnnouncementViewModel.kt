@@ -104,10 +104,9 @@ private fun canCreateAnnouncementIn(event: Event, userId: String): Boolean =
  * before each save, since it may have changed in between.
  *
  * @param eventId The event the announcement is published in. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user, who becomes the author and whose role
- *   is checked. It is asked again when the user taps "Publish", so a sign-out or an account change
- *   since the screen opened is taken into account. A blank uid saves nothing and shows the save
- *   error.
+ * @param userId The uid of the signed-in user, who becomes the author and whose role is checked.
+ *   The signed-in gate closes the screen on sign-out, so it stays the same for the life of the view
+ *   model.
  * @param dataRepository Gives the [EventsRepository] where the announcement is saved.
  * @param clock Gives the publication time. The device's clock by default.
  * @param saveTimeoutMs How long a save, with the check of the role before it, may last before it is
@@ -117,7 +116,7 @@ private fun canCreateAnnouncementIn(event: Event, userId: String): Boolean =
  */
 class CreateAnnouncementViewModel(
     private val eventId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val saveTimeoutMs: Long = ANNOUNCEMENT_SAVE_TIMEOUT_MS,
@@ -156,7 +155,7 @@ class CreateAnnouncementViewModel(
           Log.w(TAG, "The event could not be loaded to check the user's role", e)
           return
         }
-    val canCreate = canCreateAnnouncementIn(event, currentUserId())
+    val canCreate = canCreateAnnouncementIn(event, userId)
     _uiState.update { it.copy(canCreateAnnouncement = canCreate) }
   }
 
@@ -175,21 +174,13 @@ class CreateAnnouncementViewModel(
     val state = _uiState.value
     if (!state.canPublish) return
     val form = state.form
-    val authorId = currentUserId()
-    if (authorId.isBlank()) {
-      // Nobody is signed in: an announcement without an author cannot be saved, so save nothing
-      // and show the save error.
-      Log.e(TAG, "publish called without a signed-in user")
-      _uiState.update { it.copy(errorMsg = SAVE_FAILED_MESSAGE) }
-      return
-    }
     // Built from the copy of the form taken above, outside the try: the form was just checked, so a
     // failure here is a bug and must not be shown to the user as a failed save.
     val id = pendingId ?: eventsRepository.getNewUid()
     val updatedAt = pendingUpdatedAt ?: ZonedDateTime.now(clock)
     pendingId = id
     pendingUpdatedAt = updatedAt
-    val announcement = form.toAnnouncement(id, authorId, updatedAt)
+    val announcement = form.toAnnouncement(id, userId, updatedAt)
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
       try {
@@ -197,7 +188,7 @@ class CreateAnnouncementViewModel(
           // The role is checked again before writing: it may have changed since the screen
           // opened, and canCreateAnnouncement is still true while the first load runs.
           val event = eventsRepository.getEvent(eventId)
-          if (canCreateAnnouncementIn(event, authorId)) {
+          if (canCreateAnnouncementIn(event, userId)) {
             eventsRepository.addAnnouncement(eventId, announcement)
             _uiState.update { it.copy(isSaving = false, isPublished = true) }
           } else {

@@ -86,7 +86,7 @@ class AnnouncementDetailsScreenTest {
         AnnouncementDetailsViewModel(
             eventId = "event-1",
             announcementId = announcement.announcementId,
-            currentUserId = { OWNER_ID },
+            userId = OWNER_ID,
             dataRepository =
                 DataRepositoryLocal(
                     authRepository = FakeAuthRepository(),
@@ -267,7 +267,7 @@ class AnnouncementDetailsScreenTest {
         AnnouncementDetailsViewModel(
             eventId = "event-1",
             announcementId = announcement.announcementId,
-            currentUserId = { OWNER_ID },
+            userId = OWNER_ID,
             dataRepository =
                 DataRepositoryLocal(
                     authRepository = FakeAuthRepository(),
@@ -319,7 +319,7 @@ class AnnouncementDetailsScreenTest {
         AnnouncementDetailsViewModel(
             eventId = "event-1",
             announcementId = announcement.announcementId,
-            currentUserId = { OWNER_ID },
+            userId = OWNER_ID,
             dataRepository =
                 DataRepositoryLocal(
                     authRepository = FakeAuthRepository(),
@@ -514,7 +514,7 @@ class AnnouncementDetailsScreenTest {
       AnnouncementDetailsViewModel(
           eventId = "event-1",
           announcementId = announcement.announcementId,
-          currentUserId = { userId },
+          userId = userId,
           dataRepository =
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(),

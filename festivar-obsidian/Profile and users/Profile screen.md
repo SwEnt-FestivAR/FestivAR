@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, profile-and-users]
 area: Profile and users
 ---
@@ -9,7 +10,7 @@ The signed-in user sees their avatar and email, edits their name and surname, ch
 
 ## Behaviour
 
-**Reaching the screen.** The route is `AppScreens.Profile`. It is the start route of the `NavigationTab.PROFILE` tab of the bottom bar. The route is wrapped in `RequireSignedIn`: if nobody is signed in, nothing is drawn and the app opens the login screen with the back stack cleared.
+**Reaching the screen.** The route is `AppScreens.Profile`. It is the start route of the `NavigationTab.PROFILE` tab of the bottom bar. The route is wrapped in `RequireSignedIn` with `signOutIsExpected = true`: if nobody is signed in, nothing is drawn and the app opens the login screen with the back stack cleared, without the unexpected sign-out message, since a sign-out here comes from the Sign out button.
 
 **Loading.** When the ViewModel is created it loads the stored `User` with `UsersRepository.getUser(uId)`. While `isLoading` is true, the body shows only a centred `CircularProgressIndicator`; the top bar stays visible.
 

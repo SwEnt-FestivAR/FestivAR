@@ -95,14 +95,15 @@ data class AnnouncementDetailsUiState(
  *
  * @param eventId identifier of the event containing the announcement.
  * @param announcementId identifier of the announcement to show.
- * @param currentUserId returns the uid of the signed-in user, to tell what they can do on the
- *   announcement. It is read at each load and again before saving the pin.
+ * @param userId the uid of the signed-in user, to tell what they can do on the announcement. The
+ *   signed-in gate closes the screen on sign-out, so it stays the same for the life of the view
+ *   model.
  * @param dataRepository provides the event and user repositories used by this ViewModel.
  */
 class AnnouncementDetailsViewModel(
     private val eventId: String,
     private val announcementId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
 ) : ViewModel() {
   private val eventsRepository: EventsRepository = dataRepository.eventsRepository
@@ -140,7 +141,7 @@ class AnnouncementDetailsViewModel(
             } catch (_: NoSuchElementException) {
               null
             }
-        val permissions = event.permissionsOf(currentUserId(), announcement)
+        val permissions = event.permissionsOf(userId, announcement)
         _uiState.update {
           it.copy(
               announcement = announcement.takeIf { permissions.canSeeAnnouncement },
@@ -188,7 +189,7 @@ class AnnouncementDetailsViewModel(
                 ?: throw NoSuchElementException(
                     "Announcement $announcementId not found in event $eventId"
                 )
-        val permissions = event.permissionsOf(currentUserId(), current)
+        val permissions = event.permissionsOf(userId, current)
         if (!permissions.canPin || current != announcement) {
           // Shows the up-to-date permissions or latest announcement if changed, so save fails.
           _uiState.update {

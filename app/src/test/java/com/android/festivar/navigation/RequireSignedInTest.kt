@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
 import androidx.compose.material3.Text
@@ -36,7 +37,7 @@ class RequireSignedInTest {
 
   private lateinit var authRepository: FakeAuthRepository
 
-  private fun open(user: FirebaseUser?) {
+  private fun open(user: FirebaseUser?, signOutIsExpected: Boolean = false) {
     authRepository = FakeAuthRepository(currentUser = user)
     val dataRepository = DataRepositoryLocal(authRepository = authRepository)
     composeTestRule.setContent {
@@ -45,7 +46,7 @@ class RequireSignedInTest {
       NavHost(navController, startDestination = startRoute) {
         composable(startRoute) {}
         composable(routeThatNeedsAUser) {
-          RequireSignedIn(navController, dataRepository) { signedIn ->
+          RequireSignedIn(navController, dataRepository, signOutIsExpected) { signedIn ->
             Text(signedIn.uid, Modifier.testTag(contentTag))
           }
         }
@@ -55,6 +56,10 @@ class RequireSignedInTest {
     composeTestRule.runOnIdle { navController.navigate(routeThatNeedsAUser) }
     composeTestRule.waitForIdle()
   }
+
+  /** The unexpected sign-out flag left on the current entry, or null when there is none. */
+  private fun unexpectedSignOutFlag(): Boolean? =
+      navController.currentBackStackEntry?.savedStateHandle?.get<Boolean>(UNEXPECTED_SIGN_OUT_KEY)
 
   /** Breaks if a signed-in user is not handed to the route, or the route is not drawn. */
   @Test
@@ -149,5 +154,66 @@ class RequireSignedInTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag(contentTag).assertTextEquals("user-1")
+  }
+
+  /** Breaks if a sign-out while the route is open does not tell the login it was unexpected. */
+  @Test
+  fun aSignOutWhileTheRouteIsOpenTellsTheLoginItWasUnexpected() {
+    open(mockk<FirebaseUser> { every { uid } returns "user-1" })
+
+    composeTestRule.runOnUiThread { authRepository.setCurrentUser(null) }
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertEquals(true, unexpectedSignOutFlag())
+  }
+
+  /**
+   * Breaks if a sign-out through the auth repository, on a route that does not expect one, is not
+   * told to the login as unexpected.
+   */
+  @Test
+  fun aSignOutThroughTheRepositoryOnARouteThatDoesNotExpectItTellsTheLogin() {
+    open(mockk<FirebaseUser> { every { uid } returns "user-1" })
+
+    runBlocking { authRepository.signOut() }
+    composeTestRule.waitForIdle()
+
+    assertEquals(true, unexpectedSignOutFlag())
+  }
+
+  /**
+   * Breaks if a sign-out on a route that expects one (the profile's Sign out button) is told to the
+   * login as unexpected, which would show the message after a sign-out the user asked for.
+   */
+  @Test
+  fun anExpectedSignOutDoesNotTellTheLoginItWasUnexpected() {
+    open(mockk<FirebaseUser> { every { uid } returns "user-1" }, signOutIsExpected = true)
+
+    runBlocking { authRepository.signOut() }
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertNull(unexpectedSignOutFlag())
+  }
+
+  /**
+   * Breaks if a route opened with nobody signed in tells the login the user was signed out, though
+   * nobody was.
+   */
+  @Test
+  fun aRouteOpenedWithNobodySignedInDoesNotTellTheLoginItWasUnexpected() {
+    open(null)
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertNull(unexpectedSignOutFlag())
+  }
+
+  /** Breaks if a signed-in user staying on the route leaves a flag on it. */
+  @Test
+  fun aSignedInUserLeavesNoFlag() {
+    open(mockk<FirebaseUser> { every { uid } returns "user-1" })
+
+    assertNull(unexpectedSignOutFlag())
   }
 }

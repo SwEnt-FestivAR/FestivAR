@@ -107,7 +107,7 @@ abstract class CreateTaskTest {
             eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = UsersRepositoryLocal(listOf(owner, staff)),
         )
-    viewModel = CreateTaskViewModel(EVENT_ID, { userId }, dataRepository)
+    viewModel = CreateTaskViewModel(EVENT_ID, userId, dataRepository)
     createdCount = 0
     backCount = 0
     addTaskFails = false

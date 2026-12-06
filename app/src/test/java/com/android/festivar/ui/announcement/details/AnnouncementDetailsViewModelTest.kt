@@ -103,7 +103,7 @@ class AnnouncementDetailsViewModelTest {
 
   /** Builds the ViewModel for the user [userId], the owner by default, who may pin. */
   private fun viewModel(
-      userId: () -> String = { OWNER_ID },
+      userId: String = OWNER_ID,
       dataRepository: DataRepository = dataRepository(),
   ) = AnnouncementDetailsViewModel("event-1", "announcement-1", userId, dataRepository)
 
@@ -114,15 +114,29 @@ class AnnouncementDetailsViewModelTest {
   }
 
   /**
+   * Removes [userId] from the members of the stored event, as another member kicking them would.
+   */
+  private fun removeFromTheStoredEvent(userId: String) = runBlocking {
+    val stored = localEvents.getEvent("event-1")
+    localEvents.editEvent(
+        "event-1",
+        stored.copy(
+            members = stored.members.filterNot { it.uid == userId },
+            roles = stored.roles - userId,
+        ),
+    )
+  }
+
+  /**
    * Breaks if the edit right is given before the event is loaded, or if it does not follow the role
    * once it is: the owner and the team lead who wrote the announcement may edit, another team lead
    * may not.
    */
   @Test
   fun theEditRightFollowsTheRoleOnceTheEventIsLoaded() {
-    val owner = viewModel(userId = { event.ownerId })
-    val author = viewModel(userId = { announcement.authorId })
-    val otherLead = viewModel(userId = { OTHER_LEAD_ID })
+    val owner = viewModel(userId = event.ownerId)
+    val author = viewModel(userId = announcement.authorId)
+    val otherLead = viewModel(userId = OTHER_LEAD_ID)
 
     assertFalse(owner.uiState.value.permissions.canEditAnnouncement)
 
@@ -386,10 +400,10 @@ class AnnouncementDetailsViewModelTest {
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      AnnouncementDetailsViewModel(" ", "announcement-1", { OWNER_ID }, dataRepository())
+      AnnouncementDetailsViewModel(" ", "announcement-1", OWNER_ID, dataRepository())
     }
     assertThrows(IllegalArgumentException::class.java) {
-      AnnouncementDetailsViewModel("event-1", " ", { OWNER_ID }, dataRepository())
+      AnnouncementDetailsViewModel("event-1", " ", OWNER_ID, dataRepository())
     }
   }
 
@@ -409,7 +423,7 @@ class AnnouncementDetailsViewModelTest {
 
     expected.forEach { (userId, rights) ->
       val (canEdit, canDelete) = rights
-      val vm = viewModel(userId = { userId }).also { it.load() }
+      val vm = viewModel(userId = userId).also { it.load() }
 
       val permissions = vm.uiState.value.permissions
       assertTrue(userId, permissions.canSeeAnnouncement)
@@ -424,7 +438,7 @@ class AnnouncementDetailsViewModelTest {
   /** Breaks if a user who is not a member of the event is shown the announcement or an error. */
   @Test
   fun loadHidesTheAnnouncementFromANonMember() {
-    val vm = viewModel(userId = { "stranger" })
+    val vm = viewModel(userId = "stranger")
 
     vm.load()
 
@@ -439,24 +453,10 @@ class AnnouncementDetailsViewModelTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if the uid is read once at creation instead of at each load. */
-  @Test
-  fun loadReadsTheCurrentUserAgain() {
-    var userId = VISITOR_ID
-    val vm = viewModel(userId = { userId })
-    vm.load()
-    assertFalse(vm.uiState.value.permissions.canPin)
-
-    userId = OWNER_ID
-    vm.load()
-
-    assertTrue(vm.uiState.value.permissions.canPin)
-  }
-
   /** Breaks if a member whose role may not pin can still save a pin. */
   @Test
   fun togglePinDoesNothingForAMemberWhoCannotPin() {
-    val vm = viewModel(userId = { STAFF_ID }).also { it.load() }
+    val vm = viewModel(userId = STAFF_ID).also { it.load() }
 
     vm.togglePin()
 
@@ -469,7 +469,7 @@ class AnnouncementDetailsViewModelTest {
   /** Breaks if the pin is saved on the role of the last load instead of the current one. */
   @Test
   fun togglePinChecksTheRoleAgainBeforeSaving() {
-    val vm = viewModel(userId = { "author-1" }).also { it.load() }
+    val vm = viewModel(userId = "author-1").also { it.load() }
     assertTrue(vm.uiState.value.canTogglePin)
 
     changeRoleInTheStoredEvent("author-1", Role.STAFF)
@@ -488,10 +488,9 @@ class AnnouncementDetailsViewModelTest {
   /** Breaks if a user who left the event keeps the announcement after a refused pin. */
   @Test
   fun refusedPinHidesTheAnnouncementFromAUserWhoIsNoLongerAMember() {
-    var userId = OWNER_ID
-    val vm = viewModel(userId = { userId }).also { it.load() }
+    val vm = viewModel(userId = "author-1").also { it.load() }
 
-    userId = "stranger"
+    removeFromTheStoredEvent("author-1")
     vm.togglePin()
 
     val state = vm.uiState.value
