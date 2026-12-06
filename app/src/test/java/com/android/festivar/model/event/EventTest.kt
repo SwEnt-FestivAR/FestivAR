@@ -286,20 +286,8 @@ class EventTest {
   }
 
   // **************************************************************************************//
-  // close, addMember, removeMember, addTask and removeTask
+  // addMember, removeMember, addTask and removeTask
   // **************************************************************************************//
-
-  /** Breaks if close does not return a closed copy, changes another field or the original. */
-  @Test
-  fun close_returnsClosedCopy_andKeepsOtherFields() {
-    val event = eventWith(members = listOf(alice), tasks = listOf(task("t1")))
-
-    val closedEvent = event.close()
-
-    assertTrue(closedEvent.closed)
-    assertEquals(event.copy(closed = true), closedEvent)
-    assertFalse(event.closed)
-  }
 
   /**
    * Breaks if addMember does not add the user at the end with DEFAULT_ROLE, changes another field
@@ -593,7 +581,7 @@ class EventTest {
   /** Breaks if a closed event is not past before it starts or ends. */
   @Test
   fun isPast_isTrue_whenClosed_evenBeforeTheEnd() {
-    val event = event(startDate = start, endDate = start.plusDays(2)).close()
+    val event = event(startDate = start, endDate = start.plusDays(2)).copy(closed = true)
 
     assertTrue(event.isPast(start.minusDays(1)))
     assertTrue(event.isPast(start.plusDays(1)))
