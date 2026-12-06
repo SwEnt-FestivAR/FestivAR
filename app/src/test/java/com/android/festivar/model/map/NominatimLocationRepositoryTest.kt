@@ -184,8 +184,8 @@ class NominatimLocationRepositoryTest {
   }
 
   /**
-   * Breaks if an IOException from the HTTP client, as without internet, is swallowed, turned into an
-   * empty result or wrapped, instead of reaching the caller with its own message.
+   * Breaks if an IOException from the HTTP client, as without internet, is swallowed, turned into
+   * an empty result or wrapped, instead of reaching the caller with its own message.
    */
   @Test
   fun aServiceThatCannotBeReachedIsAnIOException() {
