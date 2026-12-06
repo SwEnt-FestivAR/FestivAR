@@ -77,16 +77,6 @@ enum class Role(val permissions: Set<Permission>) {
   }
 
   /**
-   * Returns whether this and [that] are comparable in term of dominance.
-   *
-   * @param that The [Role] we try to check if it is comparable to this.
-   * @return true if the roles are comparable (one dominates the other), false otherwise.
-   */
-  fun comparable(that: Role): Boolean {
-    return this.dominates(that) || that.dominates(this)
-  }
-
-  /**
    * Returns whether this can manage the [Role] (upgrade it or downgrade it) of a different
    * [com.android.festivar.model.user.User].
    *
