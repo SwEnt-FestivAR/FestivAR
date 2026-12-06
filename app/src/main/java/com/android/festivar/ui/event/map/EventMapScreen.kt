@@ -83,19 +83,22 @@ internal fun EventMapContent(
 ) {
   val location = state.location
   when {
-    state.isLoading -> EventMapPlaceholder(onBack, modifier) { EventMapLoading() }
+    state.isLoading ->
+        EventMapScaffold(onBack, modifier) {
+          CircularProgressIndicator(Modifier.testTag(EventMapTestTags.LOADING))
+        }
     location != null -> {
       val pin = eventMapPin(location)
       FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) { MapPin(pin.position, pin.kind) }
     }
-    else -> EventMapPlaceholder(onBack, modifier) { EventMapError(onRetry) }
+    else -> EventMapScaffold(onBack, modifier) { EventMapError(onRetry) }
   }
 }
 
 /** The screen of a map that is not there: the title and the back button around a [body]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventMapPlaceholder(
+private fun EventMapScaffold(
     onBack: () -> Unit,
     modifier: Modifier,
     body: @Composable () -> Unit,
@@ -132,11 +135,6 @@ private fun EventMapPlaceholder(
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { body() }
   }
-}
-
-@Composable
-private fun EventMapLoading() {
-  CircularProgressIndicator(Modifier.testTag(EventMapTestTags.LOADING))
 }
 
 @Composable
