@@ -167,6 +167,26 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
         .assertIsEnabled()
   }
 
+  /** Breaks if the screen does not give the people needed stepper its maximum. */
+  @Test
+  fun typingAHugeNumberOfPeopleKeepsOnlyThreeDigits() {
+    composeTestRule.enterCreateTaskMaxAssign("2147483647")
+
+    // The state description is the number of the form, not the typed text.
+    composeTestRule.checkCreateTaskMaxAssignIs(214)
+  }
+
+  /** Breaks if plus stays enabled once the people needed reach the maximum. */
+  @Test
+  fun thePlusIsDisabledAtTheMaximumNumberOfPeople() {
+    composeTestRule.enterCreateTaskMaxAssign(MAX_MAX_ASSIGN.toString())
+
+    composeTestRule.checkCreateTaskMaxAssignIs(MAX_MAX_ASSIGN)
+    composeTestRule
+        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_INCREASE_BUTTON)
+        .assertIsNotEnabled()
+  }
+
   /**
    * Breaks if plus and minus do not change the people needed by one, down to one, or the stepper
    * shows an error.
