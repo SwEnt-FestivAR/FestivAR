@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -24,6 +26,16 @@ class VoiceNotePreviewsTest {
 
   private fun text(id: Int, vararg args: Any) =
       ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
+  /** Breaks if the waveform preview crashes or no longer draws the waveform. */
+  @Test
+  fun waveformPreview_drawsTheWaveform() {
+    composeTestRule.setContent { VoiceWaveformPreview() }
+
+    composeTestRule
+        .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        .assertIsDisplayed()
+  }
 
   /** Breaks if the owner preview no longer shows the note with its author line and the trash. */
   @Test

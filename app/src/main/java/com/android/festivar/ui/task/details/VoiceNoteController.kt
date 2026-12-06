@@ -6,6 +6,7 @@ import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.audio.RecorderState
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,6 +67,9 @@ internal constructor(
                 showDeleteConfirm = current.showDeleteConfirm,
                 pending = stage.pending,
             )
+          }
+          .combine(playback?.position ?: flowOf(Duration.ZERO)) { uiState, position ->
+            uiState.copy(position = position)
           }
           .stateIn(scope, SharingStarted.Eagerly, VoiceNoteUiState())
 

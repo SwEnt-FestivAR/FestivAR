@@ -117,6 +117,17 @@ class VoiceNotePlaybackDeletionTest {
     assertEquals(PlayerState.Idle, subject.state.value)
   }
 
+  /** Breaks if the playback does not give the position of the player. */
+  @Test
+  fun playback_positionFollowsThePlayer() {
+    val subject = VoiceNotePlayback(player) { note.audioUrl }
+    subject.toggle()
+
+    player.seekTo(Duration.ofSeconds(3))
+
+    assertEquals(Duration.ofSeconds(3), subject.position.value)
+  }
+
   /** Breaks if releasing playback does not release the player. */
   @Test
   fun playback_releaseReleasesThePlayer() {

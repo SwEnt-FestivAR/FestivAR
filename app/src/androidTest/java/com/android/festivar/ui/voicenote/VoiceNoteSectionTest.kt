@@ -1,13 +1,23 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,6 +37,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +109,18 @@ class VoiceNoteSectionTest {
   }
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  /** The waveform, the only node of the section that gives a progress. */
+  private fun waveform() =
+      composeTestRule.onNode(
+          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+      )
+
+  private fun hasProgress(progress: Float) =
+      SemanticsMatcher.expectValue(
+          SemanticsProperties.ProgressBarRangeInfo,
+          ProgressBarRangeInfo(progress, 0f..1f),
+      )
 
   /** The label is drawn in capitals by `SectionLabel`, so it is matched without the case. */
   private fun label() =
@@ -340,6 +363,74 @@ class VoiceNoteSectionTest {
   fun volunteerNeverSeesTheDeleteDialog() {
     show(VoiceNoteUiState(note = note, canManage = false, showDeleteConfirm = true))
     tag(VoiceNoteTestTags.CONFIRM_DELETE).assertDoesNotExist()
+  }
+
+  /** Breaks if the section does not give the position of a playing note to its player. */
+  @Test
+  fun playingNoteShowsTheTimeElapsed() {
+    show(
+        VoiceNoteUiState(
+            note = note,
+            player = PlayerState.Playing(note.audioUrl),
+            position = Duration.ofSeconds(7),
+        )
+    )
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if the part played is lost when the note is paused. */
+  @Test
+  fun pausedNoteKeepsThePartPlayed() {
+    show(
+        VoiceNoteUiState(
+            note = note,
+            player = PlayerState.Paused(note.audioUrl),
+            position = Duration.ofSeconds(7),
+        )
+    )
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if a stopped note still shows a part played, or not its whole length. */
+  @Test
+  fun stoppedNoteShowsNothingPlayed() {
+    show(VoiceNoteUiState(note = note, position = Duration.ofSeconds(7)))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(0f))
+  }
+
+  /** Breaks if the section does not give the bars of the note to its player, which is then flat. */
+  @Test
+  fun playerDrawsTheBarsOfTheNote() {
+    val loudNote = note.copy(waveform = List(40) { 1f })
+    composeTestRule.setContent {
+      // A density of 1, so that a dp is a pixel: the bar number 5 is in the columns 30 to 32.
+      CompositionLocalProvider(LocalDensity provides Density(1f)) {
+        AppTheme {
+          VoiceNoteSection(
+              VoiceNoteUiState(note = loudNote),
+              callbacks,
+              text(R.string.voice_note_organizer),
+              clock = thisYear,
+          )
+        }
+      }
+    }
+
+    val pixels =
+        composeTestRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .captureToImage()
+            .toPixelMap()
+    // The bar 5 is far from the thumb at the start. It is compared with the gap before it (column
+    // 28), which shows the card: the rows where they differ are the height of the bar.
+    val height = (0 until pixels.height).count { pixels[31, it] != pixels[28, it] }
+    assertTrue(height >= 21)
   }
 
   /**
