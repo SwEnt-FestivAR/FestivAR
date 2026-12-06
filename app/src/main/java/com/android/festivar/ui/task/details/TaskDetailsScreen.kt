@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.PillStyle
@@ -64,6 +65,8 @@ import com.android.festivar.ui.components.people.PeopleCard
 import com.android.festivar.ui.components.people.UserListBottomSheet
 import com.android.festivar.ui.components.people.UserTag
 import com.android.festivar.ui.components.people.peopleCount
+import com.android.festivar.ui.task.priorityLabelRes
+import com.android.festivar.ui.task.taskPriorityPillStyle
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -84,6 +87,7 @@ object TaskDetailsScreenTestTags {
   const val DELETE_CONFIRM_BUTTON = "detailsDeleteConfirmButton"
   const val DELETE_DISMISS_BUTTON = "detailsDeleteDismissButton"
   const val STATUS_BADGE = "detailsStatusBadge"
+  const val PRIORITY_BADGE = "detailsPriorityBadge"
   const val TITLE = "detailsTitle"
   const val EVENT_TITLE = "detailsEventTitle"
   const val WHEN = "detailsWhen"
@@ -323,11 +327,23 @@ private val VoiceNoteUiState.hasBottomContent: Boolean
 
 @Composable
 private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
-  StatusPill(
-      label = stringResource(status.label()),
-      style = status.pillStyle(),
-      modifier = Modifier.testTag(TaskDetailsScreenTestTags.STATUS_BADGE),
-  )
+  Row(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    StatusPill(
+        label = stringResource(status.label()),
+        style = status.pillStyle(),
+        modifier = Modifier.testTag(TaskDetailsScreenTestTags.STATUS_BADGE),
+    )
+    taskPriorityPillStyle(task.priority)?.let { style ->
+      StatusPill(
+          label = stringResource(priorityLabelRes(task.priority)),
+          style = style,
+          modifier = Modifier.testTag(TaskDetailsScreenTestTags.PRIORITY_BADGE),
+      )
+    }
+  }
   Text(
       task.title,
       style = MaterialTheme.typography.displaySmall,
@@ -535,6 +551,7 @@ private val previewTask =
             ),
         maxAssign = 1,
         ownerId = previewUser.uid,
+        priority = Priority.HIGH,
     )
 
 private val previewOtherUser = User("u2", "Yasser", "Ameur")
