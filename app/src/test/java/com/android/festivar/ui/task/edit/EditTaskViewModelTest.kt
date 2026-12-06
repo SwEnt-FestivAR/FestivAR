@@ -281,11 +281,13 @@ class EditTaskViewModelTest {
   /** Breaks if the load guard or the error reset blocks a retry after a failed load. */
   @Test
   fun aFailedLoadCanBeRetried() {
+    runBlocking { local.addTask(seeded.copy(taskId = "task-2")) }
     val vm = EditTaskViewModel("task-2", { "owner-1" }, dataRepository, zone = zone)
+    repository.readFailure = IllegalStateException("offline")
     vm.load()
     assertEquals(R.string.edit_task_error_load_failed, vm.uiState.value.errorMsg)
 
-    runBlocking { local.addTask(seeded.copy(taskId = "task-2")) }
+    repository.readFailure = null
     val gate = CompletableDeferred<Unit>()
     repository.readGate = gate
     vm.load()
@@ -429,18 +431,76 @@ class EditTaskViewModelTest {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
-  /** Breaks if loading a missing task leaves the screen loading or shows no error. */
+  /**
+   * Breaks if loading a task that is not stored leaves the screen loading, shows the load error
+   * with its retry, or reads it again when load is called once more.
+   */
   @Test
-  fun aMissingTaskReportsTheLoadError() {
+  fun aMissingTaskIsGoneAndIsNotReadAgain() {
     val vm = EditTaskViewModel("missing", { "owner-1" }, dataRepository, zone = zone)
 
     vm.load()
 
     val state = vm.uiState.value
+    assertTrue(state.isGone)
     assertFalse(state.isLoading)
     assertNull(state.task)
-    assertEquals(R.string.edit_task_error_load_failed, state.errorMsg)
+    assertNull(state.errorMsg)
     assertFalse(state.canSave)
+    val readsAfterLoad = repository.reads
+    vm.load()
+    assertEquals(readsAfterLoad, repository.reads)
+  }
+
+  /** Breaks if a task whose event is deleted shows the load error with a retry, or the form. */
+  @Test
+  fun aTaskWhoseEventIsDeletedIsGone() {
+    runBlocking { events.local.deleteEvent(event.eventId) }
+
+    viewModel.load()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isGone)
+    assertFalse(state.isLoading)
+    assertNull(state.task)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if saving a task deleted meanwhile shows the save error and lets the user try again for
+   * ever, stays saving, or still asks before leaving.
+   */
+  @Test
+  fun aTaskDeletedBeforeSavingIsGoneWithNoSaveError() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+    runBlocking { local.deleteTask("task-1") }
+
+    viewModel.save()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isGone)
+    assertNull(state.errorMsg)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertFalse(state.canSave)
+    assertFalse(state.needsDiscardConfirmation)
+  }
+
+  /** Breaks if saving a task whose event was deleted meanwhile shows the save error or writes. */
+  @Test
+  fun anEventDeletedBeforeSavingIsGoneAndWritesNothing() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+    runBlocking { events.local.deleteEvent(event.eventId) }
+
+    viewModel.save()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isGone)
+    assertNull(state.errorMsg)
+    assertFalse(state.isSaving)
+    assertEquals(0, repository.edits)
   }
 
   /** Breaks if a loaded form that was not touched counts as changed. */
@@ -899,13 +959,13 @@ class EditTaskViewModelTest {
   /** Breaks if clearError keeps the message the snackbar shows. */
   @Test
   fun clearErrorRemovesTheMessage() {
-    val vm = EditTaskViewModel("missing", { "owner-1" }, dataRepository, zone = zone)
-    vm.load()
-    assertEquals(R.string.edit_task_error_load_failed, vm.uiState.value.errorMsg)
+    repository.readFailure = IllegalStateException("offline")
+    viewModel.load()
+    assertEquals(R.string.edit_task_error_load_failed, viewModel.uiState.value.errorMsg)
 
-    vm.clearError()
+    viewModel.clearError()
 
-    assertNull(vm.uiState.value.errorMsg)
+    assertNull(viewModel.uiState.value.errorMsg)
   }
 
   /** Breaks if the ViewModel accepts a blank task id. */
