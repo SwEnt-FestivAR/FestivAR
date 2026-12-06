@@ -102,9 +102,13 @@ fun NavGraphBuilder.taskGraph(
               },
           ),
   ) { backStackEntry ->
-    val taskId = backStackEntry.arguments?.getString("taskId") ?: ""
     val navigator = TaskDetailsNavigator(navController)
-    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+    RequireSignedIn(
+        navController,
+        dataRepository,
+        onSignedOut = navigator.onSignedOut,
+    ) { firebaseUser ->
+      val taskId = requireTaskDetailsId(backStackEntry.arguments?.getString("taskId"))
       val currentUser =
           remember(firebaseUser) {
             User(
@@ -124,6 +128,7 @@ fun NavGraphBuilder.taskGraph(
       )
     }
   }
+
   // Reached through AppScreens.editTask(taskId), from the details of a task its owner opened.
   composable(
       route = "${AppScreens.EditTask.name}/{taskId}",
@@ -161,4 +166,10 @@ fun NavGraphBuilder.taskGraph(
       )
     }
   }
+}
+
+internal fun requireTaskDetailsId(taskId: String?): String {
+  val requiredTaskId = requireNotNull(taskId) { "taskId argument is required" }
+  require(requiredTaskId.isNotBlank()) { "taskId must not be blank" }
+  return requiredTaskId
 }

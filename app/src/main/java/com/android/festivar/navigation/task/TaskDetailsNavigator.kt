@@ -10,6 +10,11 @@ import com.android.festivar.navigation.AppScreens
 class TaskDetailsNavigator(private val navController: NavHostController) {
   val onBack: () -> Unit = { navController.popBackStack() }
   val onTaskDeleted: () -> Unit = { navController.popBackStack() }
+  val onSignedOut: () -> Unit = {
+    navController.navigate(AppScreens.Login.name) {
+      popUpTo(navController.graph.id) { inclusive = true }
+    }
+  }
 
   /** Opens the edit of the task, once even if the edit button is tapped twice. */
   val onEdit: (taskId: String) -> Unit = { taskId ->
