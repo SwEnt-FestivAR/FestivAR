@@ -34,7 +34,9 @@ class UsersRepositoryLocalTest {
   /** Breaks if a repository built without users does not start empty. */
   @Test
   fun startsEmptyByDefault() {
-    assertThrows(NoSuchElementException::class.java) { runBlocking { repository.getUser(sara.uid) } }
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.getUser(sara.uid) }
+    }
   }
 
   /** Breaks if the initial users are not all stored. */
@@ -134,7 +136,9 @@ class UsersRepositoryLocalTest {
   fun deleteUser_removesUser() = runTest {
     repository = UsersRepositoryLocal(listOf(sara, alex))
     repository.deleteUser(sara.uid)
-    assertThrows(NoSuchElementException::class.java) { runBlocking { repository.getUser(sara.uid) } }
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.getUser(sara.uid) }
+    }
     assertEquals(alex, repository.getUser(alex.uid))
   }
 

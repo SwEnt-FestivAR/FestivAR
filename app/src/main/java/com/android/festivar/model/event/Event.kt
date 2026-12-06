@@ -27,8 +27,8 @@ val DEFAULT_ROLE = Role.VISITOR
  *
  * An [Event] is immutable: its fields can never be changed. Every "modification" ([copy],
  * [addMember], [removeMember], [addAnnouncement],...) returns a new [Event] instead, so the result
- * must be kept as: `event = event.addMember(user)`. And for any other change of one of the
- * [Event] variables, it has to be done through a copy of this [Event]. This implementation is the
+ * must be kept as: `event = event.addMember(user)`. And for any other change of one of the [Event]
+ * variables, it has to be done through a copy of this [Event]. This implementation is the
  * consequence of working with Compose that needs, to refresh the View automatically, to have an
  * object that is reassigned. Only changing a field of an object would not automatically refresh the
  * View.

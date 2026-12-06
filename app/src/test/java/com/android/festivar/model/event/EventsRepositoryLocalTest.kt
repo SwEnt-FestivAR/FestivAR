@@ -258,7 +258,8 @@ class EventsRepositoryLocalTest {
     val other = announcement.copy(announcementId = "a2", title = "Bar opens")
     repository =
         EventsRepositoryLocal(listOf(event.copy(announcements = listOf(announcement, other))))
-    val edited = announcement.editTitle("Gates open later", at = start.plusMinutes(1)).copy(pinned = true)
+    val edited =
+        announcement.editTitle("Gates open later", at = start.plusMinutes(1)).copy(pinned = true)
     repository.editAnnouncement(event.eventId, edited)
     assertEquals(listOf(edited, other), repository.getEvent(event.eventId).announcements)
   }

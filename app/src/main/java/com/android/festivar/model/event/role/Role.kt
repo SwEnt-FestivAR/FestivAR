@@ -28,9 +28,9 @@ import com.android.festivar.model.event.role.Permission.CAN_TAKE_TASK
  * represents what a member having this [Role] is allowed to do in the
  * [com.android.festivar.model.event.Event].
  *
- * For the permissions such as having the right to kick, to manage the role, if the
- * [Role] has that [Permission], it can apply that right only to the roles that it dominates.
- * Domination here is defined as a strict domination over the other [Role].
+ * For the permissions such as having the right to kick, to manage the role, if the [Role] has that
+ * [Permission], it can apply that right only to the roles that it dominates. Domination here is
+ * defined as a strict domination over the other [Role].
  *
  * @param permissions The set of permissions, of accesses that the role has within an
  *   [com.android.festivar.model.event.Event].
