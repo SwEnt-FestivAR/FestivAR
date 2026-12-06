@@ -174,6 +174,20 @@ class CompassHeadingSourceTest {
   }
 
   /**
+   * Breaks if a device that gives no sensor service crashes the source instead of emitting nothing.
+   */
+  @Test
+  fun aDeviceWithoutTheSensorServiceEmitsNothing() = runTest {
+    val application = mockk<Context>()
+    every { application.applicationContext } returns application
+    every { application.getSystemService(SensorManager::class.java) } returns null
+
+    val headings = CompassHeadingSource(application).headings.toList()
+
+    assertTrue(headings.isEmpty())
+  }
+
+  /**
    * Breaks if the source keeps the context it was built with instead of the application context:
    * built from a screen, it would keep that screen alive after it is closed.
    */
