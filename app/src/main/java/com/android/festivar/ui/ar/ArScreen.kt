@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -50,7 +52,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.festivar.R
+import com.android.festivar.model.ar.CompassHeadingSource
+import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.ui.theme.AppTheme
 
 /** Test tags of the AR screen. */
@@ -70,21 +76,30 @@ object ArScreenTestTags {
  * then [ArScreen] takes over. When the AR view fails, "Try again" goes through the checks again, so
  * that AR services removed meanwhile, or a camera taken back, get their own screen.
  *
+ * @param eventId the event whose objects are drawn around the anchor.
+ * @param userId the signed-in user, whose role in the event decides whether they may edit them.
+ * @param dataRepository the app's data, where the event and its objects are read and written.
  * @param title what the AR view is of, shown at its top: the name of the event.
  * @param onBack called by the back arrow of every screen, and by "Not now" on the camera request.
  * @param onOpenMap called when AR is not available and the user takes the map instead, or `null`
  *   when there is no map to offer.
  * @param modifier applied to the screens of the checks and to the AR screen.
  * @param entry the checks before AR, by default the ones of this phone.
+ * @param viewModel the state of the AR view, by default the one of the route's owner, with the
+ *   compass of this phone.
  * @param camera the camera view of [ArScreen], by default [ArCamera].
  */
 @Composable
 fun ArRoute(
+    eventId: String,
+    userId: String,
+    dataRepository: DataRepository,
     title: String,
     onBack: () -> Unit,
     onOpenMap: (() -> Unit)?,
     modifier: Modifier = Modifier,
     entry: ArEntryViewModel = arEntryViewModel(),
+    viewModel: ArViewModel = arViewModel(eventId, userId, dataRepository),
     camera: @Composable (ArViewModel) -> Unit = { ArCamera(it) },
 ) {
   // Counts the tries, so that each one gets an AR view of its own. The check alone is not enough
@@ -104,6 +119,7 @@ fun ArRoute(
                 attempt++
                 entry.retry()
               },
+              viewModel = viewModel,
               modifier = modifier,
               camera = camera,
           )
@@ -112,6 +128,23 @@ fun ArRoute(
       modifier = modifier,
       viewModel = entry,
   )
+}
+
+/**
+ * The [ArViewModel] of the AR view of [eventId] for [userId], kept by the screen's owner, with the
+ * compass of this phone.
+ */
+@Composable
+internal fun arViewModel(
+    eventId: String,
+    userId: String,
+    dataRepository: DataRepository,
+): ArViewModel {
+  val context = LocalContext.current.applicationContext
+  val factory = viewModelFactory {
+    initializer { ArViewModel(eventId, userId, dataRepository, CompassHeadingSource(context)) }
+  }
+  return viewModel(factory = factory)
 }
 
 /**
@@ -125,9 +158,9 @@ fun ArRoute(
  * @param onBack called by the back arrow.
  * @param onCheckAgain called by "Try again" after a failure. It is expected to check the phone
  *   again and to show this screen anew if AR can start, which is what [ArRoute] does.
+ * @param viewModel holds the step and the failure of the AR session, and the objects around the
+ *   anchor.
  * @param modifier applied to the whole screen.
- * @param viewModel holds the step and the failure of the AR session, by default the one of the
- *   screen's owner.
  * @param camera the camera view, which tells [viewModel] what the AR session saw. It is [ArCamera]
  *   by default, and a parameter so that a test can put a stand-in there.
  */
@@ -136,8 +169,8 @@ fun ArScreen(
     title: String,
     onBack: () -> Unit,
     onCheckAgain: () -> Unit,
+    viewModel: ArViewModel,
     modifier: Modifier = Modifier,
-    viewModel: ArViewModel = viewModel(),
     camera: @Composable (ArViewModel) -> Unit = { ArCamera(it) },
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()

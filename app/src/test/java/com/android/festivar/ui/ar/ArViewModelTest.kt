@@ -1,17 +1,96 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
+import com.android.festivar.model.ar.HeadingSource
+import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.user.User
+import io.mockk.mockk
+import java.time.ZonedDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
-class ArViewModelTest {
+private const val EVENT = "event-1"
+private const val OWNER = "owner"
+private const val ADMIN = "admin"
+private const val STAFF = "staff"
+private const val VISITOR = "visitor"
 
-  private val viewModel = ArViewModel()
+/** The heading of an anchor that faces east. */
+private const val EAST = 90.0
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ArViewModelTest {
+  private val dispatcher = UnconfinedTestDispatcher()
+
+  private val headings = MutableSharedFlow<Double>(extraBufferCapacity = 1)
+  private val compass =
+      object : HeadingSource {
+        override val headings: Flow<Double> = this@ArViewModelTest.headings
+      }
+
+  private val roles =
+      mapOf(OWNER to Role.OWNER, ADMIN to Role.ADMIN, STAFF to Role.STAFF, VISITOR to Role.VISITOR)
+  private val events = EventsRepositoryLocal(listOf(eventWith(roles)))
+  private val objects = PlacedObjectsRepositoryLocal()
+
+  private lateinit var viewModel: ArViewModel
 
   private val state
     get() = viewModel.uiState.value
+
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(dispatcher)
+    viewModel = ArViewModel(EVENT, OWNER, data(), compass)
+  }
+
+  @After
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  private fun eventWith(roles: Map<String, Role>): Event {
+    val start = ZonedDateTime.now()
+    return Event(
+        eventId = EVENT,
+        ownerId = OWNER,
+        title = "Summer festival",
+        members = roles.keys.map { User(it) },
+        roles = roles,
+        startDate = start,
+        endDate = start.plusHours(2),
+    )
+  }
+
+  private fun data(placedObjects: PlacedObjectsRepository? = objects) =
+      DataRepositoryLocal(
+          authRepository = mockk<AuthRepository>(),
+          eventsRepository = events,
+          placedObjectsRepository = placedObjects,
+      )
+
+  private fun placeAnchor(heading: Double? = null) {
+    viewModel.onPlaneFound()
+    viewModel.onAnchorPlaced(heading)
+  }
 
   /** Breaks if the screen opens anywhere else than looking for the ground, with its hint. */
   @Test
@@ -31,8 +110,7 @@ class ArViewModelTest {
   /** Breaks if a tap on the ground does not count as an anchor placed. */
   @Test
   fun tappingTheGroundPlacesTheAnchor() {
-    viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
+    placeAnchor()
 
     assertEquals(ArPhase.ANCHOR_PLACED, state.phase)
   }
@@ -43,7 +121,7 @@ class ArViewModelTest {
    */
   @Test
   fun anAnchorPlacedBeforeThePlaneIsReportedCounts() {
-    viewModel.onAnchorPlaced()
+    viewModel.onAnchorPlaced(null)
 
     assertEquals(ArPhase.ANCHOR_PLACED, state.phase)
   }
@@ -54,8 +132,7 @@ class ArViewModelTest {
    */
   @Test
   fun seeingTheGroundAgainKeepsThePlacedAnchor() {
-    viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
+    placeAnchor()
     viewModel.onPlaneFound()
 
     assertEquals(ArPhase.ANCHOR_PLACED, state.phase)
@@ -64,9 +141,8 @@ class ArViewModelTest {
   /** Breaks if moving the anchor with a second tap leaves the placed state. */
   @Test
   fun tappingAgainKeepsTheAnchorPlaced() {
-    viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
-    viewModel.onAnchorPlaced()
+    placeAnchor()
+    viewModel.onAnchorPlaced(null)
 
     assertEquals(ArPhase.ANCHOR_PLACED, state.phase)
   }
@@ -77,8 +153,7 @@ class ArViewModelTest {
    */
   @Test
   fun aFailedSessionIsFlaggedLosesItsAnchorAndHidesTheHint() {
-    viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
+    placeAnchor()
     viewModel.onSessionFailed()
 
     assertTrue(state.failed)
@@ -92,8 +167,7 @@ class ArViewModelTest {
    */
   @Test
   fun aNewSessionStartsScanning() {
-    viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
+    placeAnchor()
     viewModel.onSessionStarted()
 
     assertEquals(ArPhase.SCANNING, state.phase)
@@ -130,8 +204,7 @@ class ArViewModelTest {
    */
   @Test
   fun aSessionThatResumesWithoutAFailureKeepsItsAnchor() {
-    viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
+    placeAnchor()
     viewModel.onSessionResumed()
 
     assertEquals(ArPhase.ANCHOR_PLACED, state.phase)
@@ -145,7 +218,7 @@ class ArViewModelTest {
   fun whatAFailedSessionStillReportsIsIgnored() {
     viewModel.onSessionFailed()
     viewModel.onPlaneFound()
-    viewModel.onAnchorPlaced()
+    viewModel.onAnchorPlaced(EAST)
 
     assertEquals(ArUiState(failed = true), state)
   }

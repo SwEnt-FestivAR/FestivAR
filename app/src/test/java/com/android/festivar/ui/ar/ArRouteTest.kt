@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
 import android.Manifest
@@ -20,13 +21,25 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.ar.ArAvailability
 import com.android.festivar.model.ar.ArSupport
+import com.android.festivar.model.ar.HeadingSource
+import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import io.mockk.mockk
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
 private const val TITLE = "Summer festival"
+private const val EVENT = "event-1"
+private const val USER = "user-1"
 
 @RunWith(AndroidJUnit4::class)
 class ArRouteTest {
@@ -37,6 +50,11 @@ class ArRouteTest {
   private var backs = 0
   private var camerasBuilt = 0
   private lateinit var arViewModel: ArViewModel
+  private val data = DataRepositoryLocal(authRepository = mockk<AuthRepository>())
+  private val noCompass =
+      object : HeadingSource {
+        override val headings = emptyFlow<Double>()
+      }
 
   /** A stand-in for the camera: it counts how often it is built anew and keeps what it is given. */
   private val camera: @Composable (ArViewModel) -> Unit = { viewModel ->
@@ -45,7 +63,7 @@ class ArRouteTest {
     Box(Modifier.fillMaxSize())
   }
 
-  private fun setRoute(cameraGranted: Boolean = true) {
+  private fun setRoute(cameraGranted: Boolean = true, viewModel: ArViewModel? = null) {
     if (cameraGranted) shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
     val entry =
         ArEntryViewModel(
@@ -55,13 +73,31 @@ class ArRouteTest {
             }
         )
     composeTestRule.setContent {
-      ArRoute(
-          title = TITLE,
-          onBack = { backs++ },
-          onOpenMap = null,
-          entry = entry,
-          camera = camera,
-      )
+      if (viewModel == null) {
+        // The view model the route builds by itself, as the app does.
+        ArRoute(
+            eventId = EVENT,
+            userId = USER,
+            dataRepository = data,
+            title = TITLE,
+            onBack = { backs++ },
+            onOpenMap = null,
+            entry = entry,
+            camera = camera,
+        )
+      } else {
+        ArRoute(
+            eventId = EVENT,
+            userId = USER,
+            dataRepository = data,
+            title = TITLE,
+            onBack = { backs++ },
+            onOpenMap = null,
+            entry = entry,
+            viewModel = viewModel,
+            camera = camera,
+        )
+      }
     }
     composeTestRule.waitForIdle()
   }
@@ -132,7 +168,7 @@ class ArRouteTest {
     node(ArScreenTestTags.STATE_PILL)
         .assertTextEquals(application.getString(R.string.ar_state_found))
 
-    theCameraSays { onAnchorPlaced() }
+    theCameraSays { onAnchorPlaced(null) }
     node(ArScreenTestTags.STATE_PILL)
         .assertTextEquals(application.getString(R.string.ar_state_placed))
   }
@@ -162,7 +198,7 @@ class ArRouteTest {
    */
   @Test
   fun tryAgainOfTheScreenAsksItsCallerToCheckAgain() {
-    val viewModel = ArViewModel()
+    val viewModel = ArViewModel(EVENT, USER, data, noCompass)
     var checkAgains = 0
     composeTestRule.setContent {
       ArScreen(
@@ -181,5 +217,40 @@ class ArRouteTest {
 
     assertEquals(1, checkAgains)
     assertEquals(ArUiState(), viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if the view model the route builds is not the one of the event and the user it was
+   * given: the objects of the event would not be drawn.
+   */
+  @Test
+  fun theRouteFollowsTheObjectsOfItsEvent() {
+    val stage =
+        PlacedObject(
+            "stage",
+            EVENT,
+            "Main stage",
+            PlacedObjectKind.STAGE,
+            LocalPosition(0.0, 5.0),
+            6.0,
+            4.0,
+            1.0,
+            0.0,
+        )
+    runBlocking { data.placedObjectsRepository!!.addObject(stage) }
+
+    setRoute()
+
+    assertEquals(listOf(stage), arViewModel.uiState.value.objects)
+  }
+
+  /** Breaks if the route builds a view model of its own when it is given one. */
+  @Test
+  fun theRouteUsesTheViewModelItIsGiven() {
+    val given = ArViewModel(EVENT, USER, data, noCompass)
+
+    setRoute(viewModel = given)
+
+    assertSame(given, arViewModel)
   }
 }
