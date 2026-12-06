@@ -94,7 +94,7 @@ class CreateEventViewModelTest {
     assertEquals(endDate, state.range.endDate)
     assertEquals(startTime, state.range.startTime)
     assertEquals(endTime, state.range.endTime)
-    assertEquals("Main square", state.venue)
+    assertEquals("Main square", state.location)
     assertEquals("Bring the stage equipment", state.notes)
   }
 
@@ -149,7 +149,7 @@ class CreateEventViewModelTest {
             { it.updateRange(DateTimeRange(endDate = endDate)) },
             { it.updateRange(DateTimeRange(startTime = startTime)) },
             { it.updateRange(DateTimeRange(endTime = endTime)) },
-            { it.updateVenue("Main square") },
+            { it.updateLocation("Main square") },
             { it.updateNotes("Bring equipment") },
         )
     edits.forEach { edit ->
@@ -222,7 +222,7 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if the event built from the form loses a field, or turns the typed venue into a
+   * Breaks if the event built from the form loses a field, or turns the typed location text into a
    * location.
    */
   @Test
@@ -238,8 +238,8 @@ class CreateEventViewModelTest {
     assertEquals(listOf(creator), event.members)
     assertEquals(viewModel.uiState.value.startDateTime, event.startDate)
     assertEquals(viewModel.uiState.value.endDateTime, event.endDate)
-    // The typed venue has no coordinates, so it is not a location (the search will set one).
-    assertEquals("Main square", viewModel.uiState.value.venue)
+    // The typed text has no coordinates, so it is not a place (the search will set one).
+    assertEquals("Main square", viewModel.uiState.value.location)
     assertNull(event.location)
   }
 
@@ -542,7 +542,7 @@ class CreateEventViewModelTest {
     assertEquals(endDate, failingViewModel.uiState.value.range.endDate)
     assertEquals(startTime, failingViewModel.uiState.value.range.startTime)
     assertEquals(endTime, failingViewModel.uiState.value.range.endTime)
-    assertEquals("Main square", failingViewModel.uiState.value.venue)
+    assertEquals("Main square", failingViewModel.uiState.value.location)
     assertEquals("Bring the stage equipment", failingViewModel.uiState.value.notes)
   }
 
@@ -1468,7 +1468,7 @@ class CreateEventViewModelTest {
             endTime = endTime,
         )
     )
-    viewModel.updateVenue("Main square")
+    viewModel.updateLocation("Main square")
     viewModel.updateNotes("Bring the stage equipment")
   }
 

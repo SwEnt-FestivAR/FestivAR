@@ -44,7 +44,7 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   protected abstract fun updateRangeState(state: S, range: DateTimeRange): S
 
-  protected abstract fun updateVenueState(state: S, newVenue: String): S
+  protected abstract fun updateLocationState(state: S, newLocation: String): S
 
   protected abstract fun updateNotesState(state: S, newNotes: String): S
 
@@ -60,7 +60,7 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   fun updateRange(range: DateTimeRange) = edit { updateRangeState(it, range) }
 
-  fun updateVenue(newVenue: String) = edit { updateVenueState(it, newVenue) }
+  fun updateLocation(newLocation: String) = edit { updateLocationState(it, newLocation) }
 
   fun updateNotes(newNotes: String) = edit { updateNotesState(it, newNotes) }
 

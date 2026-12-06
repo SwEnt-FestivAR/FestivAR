@@ -493,7 +493,7 @@ class EditEventScreenRobolectricTest {
     actions.onRetry()
     actions.onNameChange("name")
     actions.onRangeChange(DateTimeRange())
-    actions.onVenueChange("venue")
+    actions.onLocationChange("venue")
     actions.onNotesChange("notes")
     actions.onSave()
     actions.onCancelDiscard()

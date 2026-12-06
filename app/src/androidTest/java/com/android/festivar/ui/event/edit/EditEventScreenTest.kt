@@ -480,7 +480,7 @@ class EditEventScreenTest {
         event = event,
         name = event.title,
         range = DateTimeRange(startDate, LocalTime.of(16, 0), endDate, LocalTime.of(10, 0)),
-        venue = event.location?.name.orEmpty(),
+        location = event.location?.name.orEmpty(),
         notes = "Updated notes",
         zone = zone,
         endZone = zone,

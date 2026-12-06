@@ -2,12 +2,12 @@
 package com.android.festivar.model.task
 
 /**
- * Where a [Task] sits on the venue plan: on a structure, or at a free point. Rules: exactly one of
+ * Where a [Task] sits on the site plan: on a structure, or at a free point. Rules: exactly one of
  * [structureId] and the pair ([x], [y]) is set; a structureId, when set, is not blank.
  *
  * @property structureId The structure the task is pinned to, or null for a free point.
- * @property x Metres east of the venue centre of a free point, null when pinned to a structure.
- * @property y Metres south of the venue centre of a free point, null when pinned to a structure.
+ * @property x Metres east of the site centre of a free point, null when pinned to a structure.
+ * @property y Metres south of the site centre of a free point, null when pinned to a structure.
  */
 data class TaskSpot(val structureId: String? = null, val x: Double? = null, val y: Double? = null) {
   init {
@@ -22,7 +22,7 @@ data class TaskSpot(val structureId: String? = null, val x: Double? = null, val 
     /** A spot on the structure [structureId]. */
     fun onStructure(structureId: String) = TaskSpot(structureId = structureId)
 
-    /** A free point [x] metres east and [y] metres south of the venue centre. */
+    /** A free point [x] metres east and [y] metres south of the site centre. */
     fun at(x: Double, y: Double) = TaskSpot(x = x, y = y)
   }
 }

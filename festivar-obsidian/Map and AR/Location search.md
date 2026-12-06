@@ -3,6 +3,8 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, map-and-ar]
 area: Map and AR
 ---
+
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Location search
 
 A location field for forms: the user types the name of a place, the app searches it on Nominatim (the OpenStreetMap geocoder) and lists the matches in a menu under the field; tapping one stores the place with its coordinates. The component, its search logic and its repository exist and are complete, but they are only partly wired today: the event forms draw the field (`LocationSearchField`) without a search behind it, and no ViewModel creates a `LocationSearch` or a `FormLocationSearch`. The task forms use a plain text field.
@@ -34,8 +36,8 @@ What the component does when it is fully wired (a ViewModel owns a `LocationSear
 - `locationFor(text)` gives the place to save: the selected one, else the seeded one while `text.trim() == seeded.name.trim()`, else `null`.
 
 What happens in the app today:
-- `EventFields` (create and edit event forms) draws `LocationSearchField` with the label of `R.string.create_event_field_venue`, but `CreateEventScreen` and `EditEventScreen` pass only `venue` and `onVenueChange`. `venueSuggestions` stays at its default `LocationSearchState.Idle`, `onVenueSelect` and `onVenueFocusLost` stay empty, so the field behaves as a plain text field and the menu never opens.
-- `CreateEventViewModel` and `CreateTaskViewModel` save `location = null` (the comment in `CreateTaskViewModel` says: "A venue typed by hand has no coordinates: the search of the place (#708) sets them."). `EditEventViewModel` keeps `original.location` only if the venue text is unchanged, else `null`; `EditTaskViewModel` keeps it only while the trimmed text equals the trimmed stored name.
+- `EventFields` (create and edit event forms) draws `LocationSearchField` with the label of `R.string.create_event_field_location`, but `CreateEventScreen` and `EditEventScreen` pass only `location` and `onLocationChange`. `locationSuggestions` stays at its default `LocationSearchState.Idle`, `onLocationSelect` and `onLocationFocusLost` stay empty, so the field behaves as a plain text field and the menu never opens.
+- `CreateEventViewModel` and `CreateTaskViewModel` save `location = null` (the comment in `CreateTaskViewModel` says: "A location typed by hand has no coordinates: the search of the place (#708) sets them."). `EditEventViewModel` keeps `original.location` only if the location text is unchanged, else `null`; `EditTaskViewModel` keeps it only while the trimmed text equals the trimmed stored name.
 - `CreateTaskScreen` uses a `FestivarTextField` labelled "Location" (`create_task_field_location`), not `LocationSearchField`. The field is in `CreateTaskContent`, which `EditTaskScreen` draws too, so both task forms have it.
 
 ## Screen
