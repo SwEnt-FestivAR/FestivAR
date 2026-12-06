@@ -5,6 +5,7 @@ package com.android.festivar.model.datarepository
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
@@ -680,6 +681,41 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e2"), listOf("t2"))
     assertEquals(listOf("bob"), memberIds("e2"))
     assertAssignees("t2", listOf("bob"))
+  }
+
+  /** Breaks if leaving an event leaves the user in its private chat. */
+  @Test
+  fun quitEvent_removesUserFromEventChats() = runTest {
+    val chat = Chat("c1", "e1", members = listOf("alice", "bob"))
+    val chats = ChatRepositoryLocal(listOf(chat))
+    dataRepository = repositoryWith(chatRepository = chats)
+
+    dataRepository.quitEvent("e1", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("c1").members)
+  }
+
+  /** Breaks if kicked users remain in event chats or a failed quit fails to restore chat access. */
+  @Test
+  fun kickAndFailedQuitUpdateChatMembershipSafely() = runTest {
+    val chat = Chat("c1", "e1", members = listOf("alice", "bob"))
+    val chats = ChatRepositoryLocal(listOf(chat))
+    dataRepository = repositoryWith(chatRepository = chats)
+
+    dataRepository.kickMember("e1", "alice", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("c1").members)
+
+    dataRepository.joinEvent("e1", "bob")
+    chats.addMember("c1", "bob")
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", false),
+            chatRepository = chats,
+        )
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.quitEvent("e1", "bob") } }
+
+    assertEquals(listOf("alice", "bob"), chats.getChat("c1").members)
   }
 
   /** Breaks if a member assigned to no task changes the event's tasks when quitting it. */

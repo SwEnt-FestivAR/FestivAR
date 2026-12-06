@@ -1,4 +1,5 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import android.content.ContentResolver
@@ -6,11 +7,15 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatDocumentFullException
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.ImageStorageLocal
 import com.android.festivar.model.images.StoredImage
@@ -70,6 +75,17 @@ class ChatViewModelTest {
               User(uid = "u2", name = "Manon", surname = "Servoz"),
           )
       )
+  private val event =
+      Event(
+          eventId = "e1",
+          ownerId = "u1",
+          title = "Event",
+          members = listOf(User(uid = "u1"), User(uid = "u2")),
+          roles = mapOf("u1" to Role.OWNER, "u2" to Role.STAFF),
+          startDate = sentAt,
+          endDate = sentAt.plusHours(1),
+          chatIds = listOf("c1"),
+      )
 
   @Before
   fun setUp() {
@@ -90,14 +106,14 @@ class ChatViewModelTest {
       DataRepositoryLocal(
           authRepository = mockk(),
           tasksRepository = mockk(),
-          eventsRepository = mockk(),
+          eventsRepository = EventsRepositoryLocal(listOf(event)),
           usersRepository = users,
           chatRepository = chatRepo,
           imageStorage = imageStorage ?: ImageStorageLocal(),
       )
 
   private fun viewModel(dataRepo: DataRepository = dataRepository()) =
-      ChatViewModel("c1", dataRepo, "u2", ioDispatcher = UnconfinedTestDispatcher())
+      ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = UnconfinedTestDispatcher())
 
   private class TrackingInputStream(bytes: ByteArray) : ByteArrayInputStream(bytes) {
     var wasClosed = false
@@ -163,6 +179,142 @@ class ChatViewModelTest {
     assertEquals("u2", updatedChat.messages.last().authorId)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
+  }
+
+  /**
+   * Breaks if sends keep whitespace or exceed the message limit, or clear drafts before success.
+   */
+  @Test
+  fun sendMessageTrimsLimitsAndClearsDraftAfterSuccess() {
+    val vm = viewModel().also { it.loadChat() }
+    val longText = "x".repeat(1_200)
+    vm.updateMessageDraft(longText)
+    assertEquals(1_000, vm.uiState.value.messageDraft.length)
+
+    vm.sendMessage(MessageContent.Text(" $longText "))
+
+    val savedMessage = runBlocking { localChatRepo.getChat("c1") }.messages.last()
+    assertEquals(1_000, (savedMessage.content as MessageContent.Text).text.length)
+    assertEquals("", vm.uiState.value.messageDraft)
+  }
+
+  /** Breaks if an ambiguous failed write cannot be recognized by its stable message ID. */
+  @Test
+  fun sendMessageDoesNotDuplicateAfterAmbiguousWriteFailure() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.addMessageAfterStoreFailure = IOException("response lost")
+
+    vm.sendMessage(MessageContent.Text("Stored once"))
+
+    val messages = runBlocking { localChatRepo.getChat("c1") }.messages
+    assertEquals(2, messages.size)
+    assertEquals(1, messages.count { (it.content as? MessageContent.Text)?.text == "Stored once" })
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if rapid repeated sends persist more than one message. */
+  @Test
+  fun rapidRepeatedSendPersistsOnce() {
+    val gate = CompletableDeferred<Unit>()
+    localChatRepo.beforeAdd = { gate.await() }
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.sendMessage(MessageContent.Text("Double tap"))
+    vm.sendMessage(MessageContent.Text("Double tap"))
+    assertTrue(vm.uiState.value.isSending)
+    gate.complete(Unit)
+
+    val messages = runBlocking { localChatRepo.getChat("c1") }.messages
+    assertEquals(2, messages.size)
+    assertEquals(1, messages.count { (it.content as? MessageContent.Text)?.text == "Double tap" })
+  }
+
+  /** Breaks if a full chat loses its unsent draft or offers a futile retry. */
+  @Test
+  fun fullChatPreservesDraftWithoutRetry() {
+    val vm = viewModel().also { it.loadChat() }
+    vm.updateMessageDraft("Keep this")
+    localChatRepo.addMessageFailure = ChatDocumentFullException(IOException("1 MiB"))
+
+    vm.sendMessage(MessageContent.Text("Keep this"))
+
+    assertEquals(R.string.chat_document_full, vm.uiState.value.errorMsg)
+    assertEquals("Keep this", vm.uiState.value.messageDraft)
+    assertFalse(vm.uiState.value.canRetry)
+  }
+
+  /** Breaks if a user can delete another member's message or cannot delete their own. */
+  @Test
+  fun deleteMessageOnlyAllowsItsAuthor() {
+    val ownMessage = ChatMessage("m2", "u2", sentAt, MessageContent.Text("Mine"))
+    localChatRepo.chatState = chat.copy(messages = chat.messages + ownMessage)
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.deleteMessage("m1")
+    assertEquals(0, localChatRepo.deleteMessageCallCount)
+
+    vm.deleteMessage("m2")
+    assertEquals(listOf("m1"), localChatRepo.chatState.messages.map { it.messageId })
+    assertEquals(1, localChatRepo.deleteMessageCallCount)
+  }
+
+  /** Breaks if an ambiguous message deletion leaves the already-deleted message visible. */
+  @Test
+  fun deleteMessageRecognizesDeletionAfterLostResponse() {
+    val ownMessage = ChatMessage("m2", "u2", sentAt, MessageContent.Text("Mine"))
+    localChatRepo.chatState = chat.copy(messages = chat.messages + ownMessage)
+    localChatRepo.deleteMessageAfterStoreFailure = IOException("response lost")
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.deleteMessage("m2")
+
+    assertEquals(listOf("m1"), vm.uiState.value.chat?.messages?.map { it.messageId })
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if sending remains possible after the event removes the user's access. */
+  @Test
+  fun sendMessageClosesWhenEventAccessIsRemoved() {
+    val eventRepo = EventsRepositoryLocal(listOf(event))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = eventRepo,
+            usersRepository = users,
+            chatRepository = localChatRepo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    runBlocking { eventRepo.deleteEvent("e1") }
+
+    vm.sendMessage(MessageContent.Text("No longer allowed"))
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if an unauthorized event role can fetch the chat before access is denied. */
+  @Test
+  fun loadChatDeniesRoleBeforeReadingChat() {
+    val visitorEvent = event.copy(roles = mapOf("u1" to Role.OWNER, "u2" to Role.VISITOR))
+    val chatRepo = ScriptedChatRepository(chat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(visitorEvent)),
+            usersRepository = users,
+            chatRepository = chatRepo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2")
+
+    vm.loadChat()
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(0, chatRepo.getCallCount)
   }
 
   /** Breaks if sendImageMessage does not upload the image and add an image message to the chat. */
@@ -236,10 +388,13 @@ class ChatViewModelTest {
   @Test
   fun blankArgumentsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      ChatViewModel(" ", dataRepository(), "u2")
+      ChatViewModel("e1", " ", dataRepository(), "u2")
     }
     assertThrows(IllegalArgumentException::class.java) {
-      ChatViewModel("c1", dataRepository(), " ")
+      ChatViewModel("e1", "c1", dataRepository(), " ")
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      ChatViewModel(" ", "c1", dataRepository(), "u2")
     }
   }
 
@@ -261,7 +416,7 @@ class ChatViewModelTest {
   @Test
   fun unconfiguredChatRepositoryThrowsIllegalStateException() {
     val badDataRepo = dataRepository(chatRepo = null)
-    assertThrows(IllegalStateException::class.java) { ChatViewModel("c1", badDataRepo, "u2") }
+    assertThrows(IllegalStateException::class.java) { ChatViewModel("e1", "c1", badDataRepo, "u2") }
   }
 
   /** Breaks if loadChat executes concurrently while already active. */
@@ -310,7 +465,7 @@ class ChatViewModelTest {
 
     vm.sendMessage(MessageContent.Text("Hello again"))
 
-    assertNull(vm.uiState.value.errorMsg)
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
     localChatRepo.refreshFailure = null
     localChatRepo.getCallCount = 0
@@ -324,7 +479,7 @@ class ChatViewModelTest {
     assertTrue(memberVm.uiState.value.isMember)
     assertTrue(memberVm.uiState.value.canSend)
 
-    val nonMemberVm = ChatViewModel("c1", dataRepository(), "u99")
+    val nonMemberVm = ChatViewModel("e1", "c1", dataRepository(), "u99")
     nonMemberVm.loadChat()
     assertFalse(nonMemberVm.uiState.value.isMember)
     assertFalse(nonMemberVm.uiState.value.canSend)
@@ -351,11 +506,11 @@ class ChatViewModelTest {
         DataRepositoryLocal(
             authRepository = mockk(),
             tasksRepository = mockk(),
-            eventsRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = dynamicUsersRepo,
             chatRepository = repo,
         )
-    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
     assertNull(vm.uiState.value.errorMsg)
 
     throwInGetListUsers = true
@@ -381,8 +536,16 @@ class ChatViewModelTest {
    */
   @Test
   fun canSendIsTrueWhenChatMembersListIsEmpty() {
-    val emptyMembersChat = chat.copy(members = emptyList())
-    val vm = viewModel(dataRepository(ScriptedChatRepository(emptyMembersChat)))
+    val emptyMembersChat = chat.copy(chatId = "e1", members = emptyList())
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event.copy(chatIds = listOf("e1")))),
+            usersRepository = users,
+            chatRepository = ScriptedChatRepository(emptyMembersChat),
+        )
+    val vm = ChatViewModel("e1", "e1", dataRepo, "u2")
     vm.loadChat()
     assertFalse(vm.uiState.value.isMember)
     assertTrue(vm.uiState.value.canSend)
@@ -426,11 +589,11 @@ class ChatViewModelTest {
         DataRepositoryLocal(
             authRepository = mockk(),
             tasksRepository = mockk(),
-            eventsRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = dynamicUsersRepo,
             chatRepository = repo,
         )
-    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
     assertNull(vm.uiState.value.errorMsg)
 
     throwCancellation = true
@@ -462,11 +625,11 @@ class ChatViewModelTest {
         DataRepositoryLocal(
             authRepository = mockk(),
             tasksRepository = mockk(),
-            eventsRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = users,
             chatRepository = refreshingRepo,
         )
-    val vm = ChatViewModel("c1", dataRepo, "u2").also { it.loadChat() }
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
 
     vm.sendMessage(MessageContent.Text("Cancel refresh"))
 
@@ -581,7 +744,7 @@ class ChatViewModelTest {
         DataRepositoryLocal(
             authRepository = mockk(),
             tasksRepository = mockk(),
-            eventsRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = users,
             chatRepository = localChatRepo,
             imageStorage = imageStorage,
@@ -852,11 +1015,11 @@ class ChatViewModelTest {
         DataRepositoryLocal(
             authRepository = mockk(),
             tasksRepository = mockk(),
-            eventsRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = users,
             chatRepository = cancelingRepo,
         )
-    val vm = ChatViewModel("c1", dataRepo, "u2")
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2")
     vm.loadChat()
     vm.startPolling()
     advanceTimeBy(3_001)
@@ -869,10 +1032,14 @@ class ChatViewModelTest {
     var getFailure: Exception? = null
     var refreshFailure: Exception? = null
     var addMessageFailure: Exception? = null
+    var addMessageAfterStoreFailure: Exception? = null
+    var deleteMessageCallCount = 0
+    var deleteMessageAfterStoreFailure: Exception? = null
     var getCallCount = 0
     var beforeGet: suspend () -> Unit = {}
     var beforeAdd: suspend () -> Unit = {}
     var uidCounter = 10
+    var hasWrittenMessage = false
 
     override fun getNewUid(): String = "m${uidCounter++}"
 
@@ -881,7 +1048,7 @@ class ChatViewModelTest {
     override suspend fun getChat(chatId: String): Chat {
       beforeGet()
       getCallCount++
-      if (getCallCount > 1 && refreshFailure != null) {
+      if (hasWrittenMessage && refreshFailure != null) {
         throw refreshFailure!!
       }
       getFailure?.let { throw it }
@@ -910,10 +1077,20 @@ class ChatViewModelTest {
       beforeAdd()
       addMessageFailure?.let { throw it }
       chatState = chatState.addMessage(message)
+      hasWrittenMessage = true
+      addMessageAfterStoreFailure?.let {
+        addMessageAfterStoreFailure = null
+        throw it
+      }
     }
 
     override suspend fun deleteMessage(chatId: String, messageId: String) {
+      deleteMessageCallCount++
       chatState = chatState.deleteMessage(messageId)
+      deleteMessageAfterStoreFailure?.let {
+        deleteMessageAfterStoreFailure = null
+        throw it
+      }
     }
 
     override suspend fun addMember(chatId: String, userId: String) {

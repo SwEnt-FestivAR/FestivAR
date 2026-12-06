@@ -1,6 +1,9 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.model.chat
 
+/** Firestore rejected a message because the chat document reached its size limit. */
+class ChatDocumentFullException(cause: Throwable) : Exception(cause)
+
 /** Represents a repository that manages conversations and their messages. */
 interface ChatRepository {
 

@@ -1,7 +1,9 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
+import com.android.festivar.model.chat.CHAT_MESSAGE_MAX_LENGTH
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
@@ -73,6 +78,7 @@ import com.bumptech.glide.integration.compose.GlideImage
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
@@ -110,6 +116,12 @@ fun ChatScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadChat() }
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
+  LaunchedEffect(uiState.isChatUnavailable) {
+    if (uiState.isChatUnavailable) {
+      delay(1_500)
+      onBack()
+    }
+  }
 
   val context = LocalContext.current
   val computedTitle = uiState.chat?.name?.ifBlank { chatTitle } ?: chatTitle
@@ -126,6 +138,9 @@ fun ChatScreen(
       },
       onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
+      messageDraft = uiState.messageDraft,
+      onMessageDraftChange = viewModel::updateMessageDraft,
+      onDeleteMessage = viewModel::deleteMessage,
   )
 }
 
@@ -156,16 +171,59 @@ fun ChatContent(
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
+    messageDraft: String? = null,
+    onMessageDraftChange: ((String) -> Unit)? = null,
+    onDeleteMessage: (String) -> Unit = {},
 ) {
-  var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-  var textInput by remember { mutableStateOf("") }
+  var selectedImageUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+  var localMessageDraft by remember { mutableStateOf("") }
+  val textInput = messageDraft ?: localMessageDraft
+  var showLeaveConfirmation by remember { mutableStateOf(false) }
+  fun updateMessageDraft(value: String) {
+    val limitedValue = value.take(CHAT_MESSAGE_MAX_LENGTH)
+    if (onMessageDraftChange != null) {
+      onMessageDraftChange(limitedValue)
+    } else {
+      localMessageDraft = limitedValue
+    }
+  }
+  fun requestBack() {
+    if (textInput.isNotBlank() || selectedImageUri != null) {
+      showLeaveConfirmation = true
+    } else {
+      onBack()
+    }
+  }
+  BackHandler(enabled = !state.isChatUnavailable) { requestBack() }
+  if (showLeaveConfirmation) {
+    AlertDialog(
+        onDismissRequest = { showLeaveConfirmation = false },
+        title = { Text(stringResource(R.string.chat_unsent_exit_title)) },
+        text = { Text(stringResource(R.string.chat_unsent_exit_message)) },
+        confirmButton = {
+          TextButton(
+              onClick = {
+                showLeaveConfirmation = false
+                onBack()
+              },
+          ) {
+            Text(stringResource(R.string.chat_unsent_discard))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { showLeaveConfirmation = false }) {
+            Text(stringResource(R.string.chat_unsent_stay))
+          }
+        },
+    )
+  }
   var pendingImageSend by remember { mutableStateOf(false) }
   LaunchedEffect(state.isSending, state.errorMsg) {
     if (pendingImageSend && !state.isSending) {
       pendingImageSend = false
       if (state.errorMsg == null) {
         selectedImageUri = null
-        textInput = ""
+        updateMessageDraft("")
       }
     }
   }
@@ -192,7 +250,7 @@ fun ChatContent(
             },
             navigationIcon = {
               IconButton(
-                  onClick = onBack,
+                  onClick = ::requestBack,
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
               ) {
                 Icon(
@@ -212,15 +270,14 @@ fun ChatContent(
             canSend = state.canSend,
             selectedImageUri = selectedImageUri,
             textInput = textInput,
-            onTextInputChange = { textInput = it },
+            onTextInputChange = ::updateMessageDraft,
             onSendMessage = { text ->
               val imageUri = selectedImageUri
               if (imageUri != null) {
                 pendingImageSend = true
-                onSendImageMessage(imageUri, text)
+                onSendImageMessage(imageUri, text.trim())
               } else {
-                onSendMessage(text)
-                textInput = ""
+                onSendMessage(text.trim())
               }
             },
             onAttachImageClick = { launchPicker("image/*") },
@@ -238,12 +295,14 @@ fun ChatContent(
           onSendImageMessage = onSendImageMessage,
           onRetry = onRetry,
           setPendingImageSend = { pendingImageSend = it },
+          canRetry = state.canRetry,
+          retryImageSend = state.retryImageSend,
       )
-
       ChatBodyContent(
           state = state,
           currentUserId = currentUserId,
           clockToday = clockToday,
+          onDeleteMessage = onDeleteMessage,
       )
     }
   }
@@ -257,6 +316,8 @@ private fun ChatErrorMessage(
     onSendImageMessage: (Uri, String) -> Unit,
     onRetry: () -> Unit,
     setPendingImageSend: (Boolean) -> Unit,
+    canRetry: Boolean,
+    retryImageSend: Boolean,
 ) {
   errorMsg?.let { errorRes ->
     Row(
@@ -270,19 +331,21 @@ private fun ChatErrorMessage(
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
-      TextButton(
-          onClick = {
-            val imageUri = selectedImageUri
-            if (imageUri != null) {
-              setPendingImageSend(true)
-              onSendImageMessage(imageUri, textInput)
-            } else {
-              onRetry()
-            }
-          },
-          modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
-      ) {
-        Text(stringResource(R.string.chat_retry))
+      if (canRetry) {
+        TextButton(
+            onClick = {
+              val imageUri = selectedImageUri
+              if (retryImageSend && imageUri != null) {
+                setPendingImageSend(true)
+                onSendImageMessage(imageUri, textInput.trim())
+              } else {
+                onRetry()
+              }
+            },
+            modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
+        ) {
+          Text(stringResource(R.string.chat_retry))
+        }
       }
     }
   }
@@ -293,6 +356,7 @@ private fun ChatBodyContent(
     state: ChatUiState,
     currentUserId: String,
     clockToday: LocalDate,
+    onDeleteMessage: (String) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
     Box(
@@ -324,6 +388,7 @@ private fun ChatBodyContent(
             currentUserId = currentUserId,
             authors = state.authors,
             clockToday = clockToday,
+            onDeleteMessage = onDeleteMessage,
         )
       }
     }
@@ -336,6 +401,7 @@ private fun ChatMessagesList(
     currentUserId: String,
     authors: Map<String, User>,
     clockToday: LocalDate,
+    onDeleteMessage: (String) -> Unit,
 ) {
   val listState = rememberLazyListState()
   val groupedMessages =
@@ -391,6 +457,7 @@ private fun ChatMessagesList(
             authorUser = authorUser,
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
+            onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
         )
       }
     }
@@ -478,11 +545,21 @@ private fun ChatInputBar(
       Spacer(Modifier.width(8.dp))
       OutlinedTextField(
           value = textInput,
-          onValueChange = onTextInputChange,
+          onValueChange = { onTextInputChange(it.take(CHAT_MESSAGE_MAX_LENGTH)) },
+          enabled = canSend,
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
           shape = RoundedCornerShape(24.dp),
+          supportingText = {
+            Text(
+                stringResource(
+                    R.string.chat_input_character_count,
+                    textInput.length,
+                    CHAT_MESSAGE_MAX_LENGTH,
+                )
+            )
+          },
           colors =
               OutlinedTextFieldDefaults.colors(
                   unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
