@@ -196,7 +196,7 @@ class CreateEventViewModelTest {
 
     assertFalse(viewModel.uiState.value.isSaving)
     assertNull(viewModel.uiState.value.errorMsg)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   /** Breaks if a form with its required fields filled is considered invalid. */
@@ -361,7 +361,7 @@ class CreateEventViewModelTest {
     viewModel.createEvent()
     delay(10.milliseconds)
 
-    assertEquals(1, eventsRepository.getAllEvents().size)
+    assertEquals(1, eventsRepository.getEventsForUser(creator.uid).size)
   }
 
   /** Breaks if a second save starts while the first one is still running. */
@@ -397,7 +397,7 @@ class CreateEventViewModelTest {
       while (gatedViewModel.uiState.value.createdEventId == null) delay(10.milliseconds)
     }
 
-    assertEquals(1, localRepository.getAllEvents().size)
+    assertEquals(1, localRepository.getEventsForUser(creator.uid).size)
   }
 
   /** Breaks if a save that timed out but was stored lets a retry create a duplicate. */
@@ -429,7 +429,7 @@ class CreateEventViewModelTest {
     viewModel.createEvent()
     delay(10.milliseconds)
 
-    assertEquals(1, localRepository.getAllEvents().size)
+    assertEquals(1, localRepository.getEventsForUser(creator.uid).size)
   }
 
   /** Breaks if a lookup that times out after a failed save leaves it saving or without an error. */
@@ -562,7 +562,7 @@ class CreateEventViewModelTest {
         viewModel.uiState.value.errorMsg,
     )
     assertFalse(viewModel.uiState.value.isSaving)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   /** Breaks if an anonymous account can write an event by calling createEvent. */
@@ -581,7 +581,7 @@ class CreateEventViewModelTest {
         viewModel.uiState.value.errorMsg,
     )
     assertFalse(viewModel.uiState.value.isSaving)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
     assertTrue(usersRepository.getUser(creator.uid).joinedEvents.isEmpty())
   }
 
@@ -604,7 +604,7 @@ class CreateEventViewModelTest {
         viewModel.uiState.value.errorMsg,
     )
     assertNull(viewModel.uiState.value.createdEventId)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   /** Breaks if editing the form keeps the error of the failed save. */
@@ -718,12 +718,12 @@ class CreateEventViewModelTest {
     fillFormAndCreateEvent(eventsRepository, failingEditUser)
     withTimeout(5_000.milliseconds) {
       // The event should have been created
-      while (eventsRepository.getAllEvents().isEmpty()) delay(10.milliseconds)
+      while (eventsRepository.getEventsForUser(creator.uid).isEmpty()) delay(10.milliseconds)
     }
     started.complete(Unit)
     withTimeout(5_000.milliseconds) {
       // The event should have been deleted
-      while (eventsRepository.getAllEvents().isNotEmpty()) delay(10.milliseconds)
+      while (eventsRepository.getEventsForUser(creator.uid).isNotEmpty()) delay(10.milliseconds)
     }
   }
 
@@ -1438,7 +1438,7 @@ class CreateEventViewModelTest {
     fillFormAndCreateEvent(eventsRepository, usersRepository)
     delay(10.milliseconds)
     assertNull(viewModel.uiState.value.errorMsg)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   private suspend fun testNonCancellationException(
@@ -1476,7 +1476,7 @@ class CreateEventViewModelTest {
     var events = emptyList<Event>()
     withTimeout(5_000.milliseconds) {
       while (events.isEmpty()) {
-        events = repository.getAllEvents()
+        events = repository.getEventsForUser(creator.uid)
         if (events.isEmpty()) delay(10.milliseconds)
       }
     }

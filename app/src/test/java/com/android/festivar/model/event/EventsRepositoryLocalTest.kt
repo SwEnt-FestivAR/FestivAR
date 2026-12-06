@@ -60,13 +60,19 @@ class EventsRepositoryLocalTest {
   }
 
   /** Breaks if a repository built without events does not start empty. */
-  @Test fun startsEmptyByDefault() = runTest { assertTrue(repository.getAllEvents().isEmpty()) }
+  @Test
+  fun startsEmptyByDefault() {
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.getEvent(event.eventId) }
+    }
+  }
 
-  /** Breaks if the initial events are not all stored, in their order. */
+  /** Breaks if the initial events are not all stored. */
   @Test
   fun startsWithInitialEvents() = runTest {
     repository = EventsRepositoryLocal(listOf(event, otherEvent))
-    assertEquals(listOf(event, otherEvent), repository.getAllEvents())
+    assertEquals(event, repository.getEvent(event.eventId))
+    assertEquals(otherEvent, repository.getEvent(otherEvent.eventId))
   }
 
   /** Breaks if initial events with a duplicated id are accepted. */
@@ -77,12 +83,11 @@ class EventsRepositoryLocalTest {
     }
   }
 
-  /** Breaks if an added event is not returned by getEvent and getAllEvents. */
+  /** Breaks if an added event is not returned by getEvent. */
   @Test
-  fun addEvent_thenGetEventAndGetAllEventsReturnIt() = runTest {
+  fun addEvent_thenGetEventReturnsIt() = runTest {
     repository.addEvent(event)
     assertEquals(event, repository.getEvent(event.eventId))
-    assertEquals(listOf(event), repository.getAllEvents())
   }
 
   /** Breaks if an event whose id is already stored can be added again. */
@@ -92,15 +97,6 @@ class EventsRepositoryLocalTest {
     assertThrows(IllegalArgumentException::class.java) {
       runBlocking { repository.addEvent(event.copy(title = "Other")) }
     }
-  }
-
-  /** Breaks if the list returned by getAllEvents changes when an event is added later. */
-  @Test
-  fun getAllEvents_returnsACopy() = runTest {
-    repository.addEvent(event)
-    val events = repository.getAllEvents()
-    repository.addEvent(otherEvent)
-    assertEquals(listOf(event), events)
   }
 
   /** Breaks if getEvent returns another event than the one with the given id. */
@@ -161,7 +157,7 @@ class EventsRepositoryLocalTest {
     val edited = event.copy(title = "Fête de l'Asso 2026")
     repository.editEvent(event.eventId, edited)
     assertEquals(edited, repository.getEvent(event.eventId))
-    assertEquals(1, repository.getAllEvents().size)
+    assertEquals(listOf(edited), repository.getEventsForUser(event.ownerId))
   }
 
   /** Breaks if editEvent accepts a new value whose id differs from the edited one. */
@@ -186,7 +182,10 @@ class EventsRepositoryLocalTest {
   fun deleteEvent_removesTheEvent() = runTest {
     repository = EventsRepositoryLocal(listOf(event, otherEvent))
     repository.deleteEvent(event.eventId)
-    assertEquals(listOf(otherEvent), repository.getAllEvents())
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.getEvent(event.eventId) }
+    }
+    assertEquals(otherEvent, repository.getEvent(otherEvent.eventId))
   }
 
   /** Breaks if deleteEvent does not throw NoSuchElementException for an unknown id. */

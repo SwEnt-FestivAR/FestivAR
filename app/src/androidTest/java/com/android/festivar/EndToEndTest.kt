@@ -385,7 +385,7 @@ class EndToEndTest {
       // The organizer is the first member of the event they created
       asTheUser(ORGANIZER_EMAIL) { uid ->
         val created =
-            EventRepositoryFirebase(Firebase.firestore).getAllEvents().single {
+            EventRepositoryFirebase(Firebase.firestore).getEventsForUser(uid).single {
               it.title == CREATED_EVENT_TITLE
             }
         assertTrue("The creator is not a member", created.members.any { it.uid == uid })
@@ -883,10 +883,13 @@ class EndToEndTest {
         }
         logged("delete the seeded event") { events.deleteEvent(event.eventId) }
         logged("delete the created event") {
-          events
-              .getAllEvents()
-              .filter { it.title == CREATED_EVENT_TITLE }
-              .forEach { events.deleteEvent(it.eventId) }
+          Firebase.firestore
+              .collection("events")
+              .whereEqualTo("title", CREATED_EVENT_TITLE)
+              .get()
+              .await()
+              .documents
+              .forEach { events.deleteEvent(it.id) }
         }
       }
       // An Auth account can only be deleted by itself, so each member signs in once more
