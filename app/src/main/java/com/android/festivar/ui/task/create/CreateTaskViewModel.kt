@@ -136,7 +136,7 @@ data class CreateTaskUiState(
         eventId = eventId,
         title = title.trim(),
         description = description.trim(),
-        // A venue typed by hand has no coordinates: the search of the place (#708) sets them.
+        // A location typed by hand has no coordinates: the search of the place (#708) sets them.
         location = null,
         startTime = startDateTime,
         endTime = endDateTime,

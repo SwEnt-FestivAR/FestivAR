@@ -3,6 +3,8 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
+
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Event form and image handling
 
 The create and edit event screens share one set of form fields, one abstract ViewModel, a few validation helpers and one image handler. This note describes that shared code. It is not a screen on its own: users meet it through [[Create event]] and [[Edit event]].
@@ -16,7 +18,7 @@ Form fields, in order, as drawn by `EventFields`:
    - "Ends before it starts" (`FieldError.END_BEFORE_START`) when the end is not strictly after the start;
    - "Ends in the past" (`FieldError.OUTDATED`) when the end is before now, only if the past is not allowed (create form).
    A missing start time counts as `START_OF_DAY` (00:00) and a missing end time as `END_OF_DAY` (23:59). No error is computed while the end date is missing.
-3. Venue: a `LocationSearchField` labelled "Venue". `EventFields` accepts suggestions (`venueSuggestions`), a selection callback (`onVenueSelect`) and a focus-lost callback, but neither the create nor the edit screen passes them, so the field currently behaves as plain text with the default `LocationSearchState.Idle`.
+3. Location: a `LocationSearchField` labelled "Location". `EventFields` accepts suggestions (`locationSuggestions`), a selection callback (`onLocationSelect`) and a focus-lost callback, but neither the create nor the edit screen passes them, so the field currently behaves as plain text with the default `LocationSearchState.Idle`.
 4. Notes: a multi-line text field labelled "Notes for the team, optional", limited to `LONG_TEXT_MAX_LENGTH` (500) characters, with a character counter.
 
 A form is valid (`isEventFormValid`) when the event is loaded (always true for create), the name is not blank, both the start and end date-times can be computed (so both dates are set), and neither the name error nor the times error is present.
@@ -38,8 +40,8 @@ Image handling (`EventImageHandler`):
 
 File `ui/event/EventFields.kt`.
 
-- `EventFields(name, nameError, range, timesError, venue, notes, allowPast, enabled = true, testTags, onNameChange, onRangeChange, onVenueChange, onNotesChange, venueSuggestions = LocationSearchState.Idle, onVenueSelect = {}, venueSuggestionTags = LocationSearchTags(), onVenueFocusLost = {})`: stateless column of the four fields. `allowPast` is forwarded to the dates picker so the edit screen can pick days that are over. `enabled` disables every field.
-- `EventFieldsTestTags(name, dates, startTime, endTime, venue, notes, nameError, timesError)`: each screen supplies its own tags.
+- `EventFields(name, nameError, range, timesError, location, notes, allowPast, enabled = true, testTags, onNameChange, onRangeChange, onLocationChange, onNotesChange, locationSuggestions = LocationSearchState.Idle, onLocationSelect = {}, locationSuggestionTags = LocationSearchTags(), onLocationFocusLost = {})`: stateless column of the four fields. `allowPast` is forwarded to the dates picker so the edit screen can pick days that are over. `enabled` disables every field.
+- `EventFieldsTestTags(name, dates, startTime, endTime, location, notes, nameError, timesError)`: each screen supplies its own tags.
 - Shared components used: `FestivarFieldWithError`, `FestivarTextField`, `FieldError`, `LONG_TEXT_MAX_LENGTH` (`ui/components/forms`); `FestivarDatesAndTimes`, `DatesAndTimesFieldTags`, `DateTimeRange` (`ui/components/datetime`); `LocationSearchField`, `LocationSearchState`, `LocationSearchTags` (`ui/components/map`).
 
 The image composables `ImagePlaceholderPicker` and `ImageViewer` live in `ui/event/create/CreateEventScreen.kt` and are described in [[Create event]].
@@ -48,11 +50,11 @@ The image composables `ImagePlaceholderPicker` and `ImageViewer` live in `ui/eve
 
 File `ui/event/EventFormHelpers.kt`.
 
-`abstract class EventFormViewModel<S>(initialState: S) : ViewModel()` holds the form state in a private `MutableStateFlow<S>`, exposed to subclasses as `formState: StateFlow<S>` and `currentState`, and changed by subclasses through the protected `updateState(change)`. Subclasses provide `imageHandler: EventImageHandler`, `imageSaveErrorResId` and the state reducers `clearError`, `updateNameState`, `updateRangeState`, `updateVenueState`, `updateNotesState`.
+`abstract class EventFormViewModel<S>(initialState: S) : ViewModel()` holds the form state in a private `MutableStateFlow<S>`, exposed to subclasses as `formState: StateFlow<S>` and `currentState`, and changed by subclasses through the protected `updateState(change)`. Subclasses provide `imageHandler: EventImageHandler`, `imageSaveErrorResId` and the state reducers `clearError`, `updateNameState`, `updateRangeState`, `updateLocationState`, `updateNotesState`.
 
 Public functions:
 
-- `updateName(newName)`, `updateRange(range)`, `updateVenue(newVenue)`, `updateNotes(newNotes)`: apply the matching reducer, then `clearError`.
+- `updateName(newName)`, `updateRange(range)`, `updateLocation(newLocation)`, `updateNotes(newNotes)`: apply the matching reducer, then `clearError`.
 - `requestDeleteImage()`, `cancelDeleteImage()`, `confirmDeleteImage()`: forward to the image handler with the current state and `viewModelScope`.
 - `updateImage(uri, contentResolver, cacheDir)`: forwards to `imageHandler.updateImage` with `imageSaveErrorResId`.
 - `deleteTemporaryImageForTesting(file)` and `setImageUrlForTesting(url)` are `internal` hooks for tests.

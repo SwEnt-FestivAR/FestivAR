@@ -747,7 +747,7 @@ class TaskTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // spot: where the task sits on the venue plan
+  // spot: where the task sits on the site plan
   // ---------------------------------------------------------------------------------------- //
 
   /** Breaks if a task gets a spot by default, so every task would show on the map. */

@@ -33,8 +33,8 @@ import kotlinx.coroutines.withTimeout
 
 private const val SAVE_TIMEOUT_MS = 15_000L
 
-/** The venue text of the form for this event: the name of its location, empty without one. */
-private val Event.venue: String
+/** The location text of the form for this event: the name of its location, empty without one. */
+private val Event.locationName: String
   get() = location?.name.orEmpty()
 
 data class EditEventUIState(
@@ -49,8 +49,8 @@ data class EditEventUIState(
     val nameEdited: Boolean = false,
     /** The days and times of the event, picked in one dates and times component. */
     val range: DateTimeRange = DateTimeRange(),
-    /** Venue text entered by the user for the event location. */
-    val venue: String = "",
+    /** Location text entered by the user for the event. */
+    val location: String = "",
     /** Notes or description entered by the user for the event. */
     val notes: String = "",
     /** True while the existing event is being fetched from the repository. */
@@ -122,7 +122,7 @@ data class EditEventUIState(
         event != null &&
             (name != event.title ||
                 range != event.range() ||
-                venue != event.venue ||
+                location != event.locationName ||
                 notes != event.description ||
                 (imageUrl ?: "") != event.imageUrl)
 
@@ -139,9 +139,10 @@ data class EditEventUIState(
         description = notes,
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        // A venue typed by hand has no coordinates: only an untouched venue keeps the location.
+        // A location typed by hand has no coordinates: only an untouched text keeps the stored
+        // place.
         // The search of the place (#705) replaces this.
-        location = if (venue == original.venue) original.location else null,
+        location = if (location == original.locationName) original.location else null,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -153,7 +154,7 @@ data class EditEventUIState(
           name = event.title,
           nameEdited = false,
           range = event.range(),
-          venue = event.venue,
+          location = event.locationName,
           notes = event.description,
           isLoading = false,
           isSaving = false,
@@ -203,8 +204,8 @@ class EditEventViewModel(
   override fun updateRangeState(state: EditEventUIState, range: DateTimeRange) =
       state.copy(range = range)
 
-  override fun updateVenueState(state: EditEventUIState, newVenue: String) =
-      state.copy(venue = newVenue)
+  override fun updateLocationState(state: EditEventUIState, newLocation: String) =
+      state.copy(location = newLocation)
 
   override fun updateNotesState(state: EditEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
