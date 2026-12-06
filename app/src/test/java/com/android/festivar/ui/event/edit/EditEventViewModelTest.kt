@@ -1541,6 +1541,37 @@ class EditEventViewModelTest {
   }
 
   /**
+   * Breaks if cleanUpSupersededImagesOnSave filter handles saved vs intermediate uploaded URLs
+   * incorrectly.
+   */
+  @Test
+  fun cleanUpSupersededImagesFilterCoversAllBranches() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    viewModel.setImageUrlForTesting("https://example.com/intermediate.jpg")
+    viewModel.setImageUrlForTesting("https://example.com/final.jpg")
+
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    assertEquals(
+        listOf("https://example.com/original.jpg", "https://example.com/intermediate.jpg"),
+        imageStorage.deletedUrls,
+    )
+  }
+
+  /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
    *
