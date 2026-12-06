@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -54,11 +55,11 @@ The composable holds no state of its own.
 
 ## ViewModel
 
-`AnnouncementFeedViewModel(eventId, dataRepository, currentUserId, clock)` in `ui/announcement/feed/AnnouncementFeedViewModel.kt`.
+`AnnouncementFeedViewModel(eventId, dataRepository, userId, clock)` in `ui/announcement/feed/AnnouncementFeedViewModel.kt`.
 
 - `eventId: String`: the event whose announcements are shown.
 - `dataRepository: DataRepository`: only `dataRepository.eventsRepository` (`EventsRepository`) is used.
-- `currentUserId: () -> String`: the uid of the signed-in user, asked at each fetch.
+- `userId: String`: the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each fetch.
 - `clock: Clock`: gives the time zone of the times and of the day sections. `Clock.systemDefaultZone()` by default.
 
 `AnnouncementFeedUIState`:
