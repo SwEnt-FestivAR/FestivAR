@@ -510,6 +510,52 @@ class ArViewModelTest {
     assertNull(state.selectedObjectId)
   }
 
+  /**
+   * Breaks if a kind whose last object was deleted stays in the filter: its chip is gone, so the
+   * other objects would stay hidden with no way to bring them back.
+   */
+  @Test
+  fun aFilteredKindWhoseLastObjectLeavesNoLongerHidesTheOthers() {
+    store(stage, tent)
+    show()
+    placeAnchor(0.0)
+    viewModel.onKindToggled(PlacedObjectKind.STAGE)
+
+    runBlocking { objects.deleteObject(EVENT, "stage") }
+
+    assertEquals(emptySet<PlacedObjectKind>(), state.kindFilter)
+    assertEquals(listOf("tent"), state.placements.map { it.objectId })
+  }
+
+  /** Breaks if the filter loses a kind that still has an object when another object leaves. */
+  @Test
+  fun aFilteredKindThatStillHasAnObjectStaysInTheFilter() {
+    store(stage, tent)
+    show()
+    viewModel.onKindToggled(PlacedObjectKind.STAGE)
+
+    runBlocking { objects.deleteObject(EVENT, "tent") }
+
+    assertEquals(setOf(PlacedObjectKind.STAGE), state.kindFilter)
+  }
+
+  /**
+   * Breaks if the screen cannot tell objects not read yet from an event without objects, or a
+   * failed read from a read still running.
+   */
+  @Test
+  fun theObjectsAreMarkedAsLoadedOnceReadOrFailed() {
+    assertFalse(state.objectsLoaded)
+
+    show()
+    assertTrue(state.objectsLoaded)
+    assertEquals(emptyList<PlacedObject>(), state.objects)
+
+    show(placedObjects = null)
+    assertTrue(state.objectsLoaded)
+    assertTrue(state.objectsUnavailable)
+  }
+
   // The heading.
 
   /** Breaks if the latest heading of the compass is not kept for the camera. */
@@ -556,6 +602,54 @@ class ArViewModelTest {
     viewModel.onHeadingNudged(5.0)
 
     assertEquals(95.0, state.effectiveHeadingDegrees, DELTA)
+  }
+
+  /**
+   * Breaks if moving an anchor that had a compass heading loses the turn added by hand: it corrects
+   * the compass, which is as wrong at the new place.
+   */
+  @Test
+  fun aNudgeIsKeptFromOneAnchorWithACompassHeadingToTheNext() {
+    placeAnchor(EAST)
+    viewModel.onHeadingNudged(5.0)
+
+    viewModel.onRealignRequested()
+    viewModel.onAnchorPlaced(0.0)
+
+    assertEquals(5.0, state.effectiveHeadingDegrees, DELTA)
+  }
+
+  /**
+   * Breaks if the turn given by hand to an anchor without a compass heading is added to the compass
+   * heading of the next anchor, which would turn the whole layout by it.
+   */
+  @Test
+  fun aNudgeGivenWithoutACompassDoesNotTurnAnAnchorThatHasOne() {
+    placeAnchor(null)
+    viewModel.onHeadingNudged(120.0)
+
+    viewModel.onRealignRequested()
+    viewModel.onAnchorPlaced(EAST)
+
+    assertEquals(EAST, state.effectiveHeadingDegrees, DELTA)
+  }
+
+  /**
+   * Breaks if a turn added by hand in one AR session is applied in the next one, whose anchor faces
+   * another direction, or to an anchor placed without a compass heading.
+   */
+  @Test
+  fun aNudgeDoesNotOutliveItsSessionOrReachAnAnchorWithoutACompass() {
+    placeAnchor(EAST)
+    viewModel.onHeadingNudged(5.0)
+    viewModel.onSessionStarted()
+    placeAnchor(EAST)
+    assertEquals(EAST, state.effectiveHeadingDegrees, DELTA)
+
+    viewModel.onHeadingNudged(5.0)
+    viewModel.onRealignRequested()
+    viewModel.onAnchorPlaced(null)
+    assertEquals(0.0, state.effectiveHeadingDegrees, DELTA)
   }
 
   /** Breaks if a nudge below north is not brought back within 0 and 360. */
