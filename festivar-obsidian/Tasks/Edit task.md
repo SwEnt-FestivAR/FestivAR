@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
 ---
@@ -39,7 +40,7 @@ Two differences with the Create screen: the fields are not disabled during a sav
 
 ## ViewModel
 
-`EditTaskViewModel(taskId: String, currentUserId: () -> String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/edit/EditTaskViewModel.kt`. It uses `dataRepository.tasksRepository` and `dataRepository.eventsRepository`, and implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `taskId` throws `IllegalArgumentException` in `init`.
+`EditTaskViewModel(taskId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/edit/EditTaskViewModel.kt`. It uses `dataRepository.tasksRepository` and `dataRepository.eventsRepository`, and implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `taskId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each save.
 
 `EditTaskUiState`:
 
@@ -70,7 +71,7 @@ Calls `TasksRepository.getTask`, `TasksRepository.editTask` and `EventsRepositor
 
 - Route: `"EditTask/{taskId}"`, built with `AppScreens.editTask(taskId)`. `taskId` is a required, non-blank string.
 - Reached from `TaskDetailsNavigator.onEdit` (with `launchSingleTop = true`).
-- The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `{ firebaseUser.uid }`.
+- The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `firebaseUser.uid`.
 - Both `onBack` and `onSaved` pop the back stack, returning to [[Task details]].
 - The bottom bar is hidden on this screen.
 

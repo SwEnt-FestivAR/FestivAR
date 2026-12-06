@@ -114,7 +114,7 @@ class EditTaskScreenTest {
       composeTestRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
   private fun showScreen(userId: String = "owner-1") {
-    val viewModel = EditTaskViewModel(task.taskId, { userId }, dataRepository)
+    val viewModel = EditTaskViewModel(task.taskId, userId, dataRepository)
     composeTestRule.setContent {
       AppTheme {
         EditTaskScreen(
@@ -202,7 +202,7 @@ class EditTaskScreenTest {
   /** Breaks if a state that has not been loaded yet shows the load error instead of the spinner. */
   @Test
   fun beforeTheLoadRunsTheScreenShowsTheSpinnerNotTheLoadError() {
-    val notLoaded = EditTaskViewModel(task.taskId, { "owner-1" }, dataRepository).uiState.value
+    val notLoaded = EditTaskViewModel(task.taskId, "owner-1", dataRepository).uiState.value
     composeTestRule.setContent {
       AppTheme {
         EditTaskContent(

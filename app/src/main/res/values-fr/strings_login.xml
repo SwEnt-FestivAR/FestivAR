@@ -1,4 +1,5 @@
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="login_catchphrase">Chaque table à sa place.</string>
     <string name="login_description">Créez des événements et des tâches, et gardez tout au même endroit.</string>
@@ -9,4 +10,5 @@
     <string name="login_no_account">Utiliser sans compte</string>
     <string name="login_warning">Attention</string>
     <string name="login_warning_msg">Ce compte temporaire disparaîtra si vous vous déconnectez ou désinstallez l\'application.</string>
+    <string name="login_unexpected_sign_out">Une erreur inattendue s\'est produite et vous avez été déconnecté. Veuillez vous reconnecter.</string>
 </resources>

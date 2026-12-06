@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -56,10 +57,10 @@ The composable holds no state of its own.
 
 ## ViewModel
 
-`AnnouncementDetailsViewModel(eventId, announcementId, currentUserId, dataRepository)` in `ui/announcement/details/AnnouncementDetailsViewModel.kt`.
+`AnnouncementDetailsViewModel(eventId, announcementId, userId, dataRepository)` in `ui/announcement/details/AnnouncementDetailsViewModel.kt`.
 
 - `eventId`, `announcementId`: must not be blank (`init` throws `IllegalArgumentException`).
-- `currentUserId: () -> String`: read at each load and again before saving the pin.
+- `userId: String`: the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each load and before saving the pin.
 - `dataRepository: DataRepository`: uses `eventsRepository` (`EventsRepository`) and `usersRepository` (`UsersRepository`).
 
 `AnnouncementDetailsUiState`:

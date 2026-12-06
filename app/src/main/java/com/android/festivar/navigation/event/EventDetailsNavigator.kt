@@ -27,6 +27,9 @@ class EventDetailsNavigator(private val navController: NavHostController) {
   val onChatsClicked: (String) -> Unit = { eventId ->
     navController.navigate(AppScreens.chatsOverview(eventId))
   }
+  val onMapClicked: (String) -> Unit = { eventId ->
+    navController.navigate(AppScreens.eventMap(eventId))
+  }
   val onEdit: (String) -> Unit = { eventId ->
     navController.navigate(AppScreens.editEvent(eventId))
   }
