@@ -6,6 +6,8 @@
     <string name="event_details_tasks_count">of %1$d</string>
     <string name="event_details_tasks_still_open">tasks still open</string>
     <string name="event_details_join_code">Join code</string>
+    <string name="event_details_share_join_code">Share the join code</string>
+    <string name="event_details_share_join_code_text">Join my event on FestivAR with the code %1$s</string>
     <string name="event_details_navigate_back">Navigate back</string>
     <string name="event_details_see_tasks">See tasks</string>
     <string name="event_details_members">Members</string>
