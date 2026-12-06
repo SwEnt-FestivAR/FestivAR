@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import android.util.Log
@@ -71,7 +72,9 @@ private fun Event.permissionsOf(
  * @property isLoading true while the announcement is being loaded.
  * @property isUpdating true while the pin state is being saved.
  * @property permissions what the signed-in user can do on the announcement, updated at each load.
- * @property errorMsg the string resource of the latest load or save failure, or null.
+ * @property errorMsg the string resource of the latest save failure, or null.
+ * @property hasLoadError true when the latest load failed. It stays until a load succeeds, and the
+ *   [announcement] already loaded is kept.
  */
 data class AnnouncementDetailsUiState(
     val announcement: Announcement? = null,
@@ -82,6 +85,7 @@ data class AnnouncementDetailsUiState(
     val isUpdating: Boolean = false,
     val permissions: AnnouncementDetailsPermissions = AnnouncementDetailsPermissions(),
     @param:StringRes val errorMsg: Int? = null,
+    val hasLoadError: Boolean = false,
 ) {
   /** Whether the pin button can be used: the user may pin and nothing is loading or saving. */
   val canTogglePin: Boolean
@@ -91,7 +95,7 @@ data class AnnouncementDetailsUiState(
 /**
  * Loads an announcement and its author, and saves changes to its pin state.
  *
- * Loading starts when the screen calls [load], such as on each resume.
+ * Loading starts when the screen calls [load], such as on each resume or when the user reloads.
  *
  * @param eventId identifier of the event containing the announcement.
  * @param announcementId identifier of the announcement to show.
@@ -120,7 +124,8 @@ class AnnouncementDetailsViewModel(
 
   /**
    * Loads the event, announcement, author, and what the user can do on the announcement. An
-   * announcement the user may not see is not kept. A failed reload keeps the last loaded details.
+   * announcement the user may not see is not kept. A failed reload keeps the last loaded details
+   * and sets [AnnouncementDetailsUiState.hasLoadError].
    */
   fun load() {
     if (_uiState.value.isUpdating || loadJob?.isActive == true) return
@@ -150,19 +155,14 @@ class AnnouncementDetailsViewModel(
               eventEndTime = event.endDate,
               isLoading = false,
               permissions = permissions,
-              errorMsg =
-                  it.errorMsg.takeUnless { error ->
-                    error == R.string.announcement_details_load_failed
-                  },
+              hasLoadError = false,
           )
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading announcement $announcementId from event $eventId", e)
-        _uiState.update {
-          it.copy(isLoading = false, errorMsg = R.string.announcement_details_load_failed)
-        }
+        _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
       }
     }
   }
