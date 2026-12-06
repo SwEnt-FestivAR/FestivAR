@@ -98,6 +98,15 @@ class FormFieldsTest {
     )
   }
 
+  /** Breaks if TOO_LONG_ESTIMATED_TIME is mapped to another message. */
+  @Test
+  fun tooLongEstimatedTimeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_too_long_estimated_time,
+        fieldErrorMessageRes(FieldError.TOO_LONG_ESTIMATED_TIME),
+    )
+  }
+
   /** Breaks if OUTDATED is mapped to another message. */
   @Test
   fun outdatedMapsToItsString() {

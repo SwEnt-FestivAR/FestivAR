@@ -143,16 +143,16 @@ data class AnnouncementFeedUIState(
  *
  * @property eventId The unique identifier of the event whose announcements are shown.
  * @property dataRepository Gives the [EventsRepository] used to fetch the announcements.
- * @property currentUserId Gives the uid of the signed-in user, whose role in the event decides the
- *   [AnnouncementFeedPermissions]. It is asked at each fetch, so a change of account is seen on the
- *   next refresh.
+ * @property userId The uid of the signed-in user, whose role in the event decides the
+ *   [AnnouncementFeedPermissions]. The signed-in gate closes the screen on sign-out, so it stays
+ *   the same for the life of the view model.
  * @property clock Gives the time zone of the announcements' `updatedAt` and the sections' dates.
  *   The device's clock by default.
  */
 class AnnouncementFeedViewModel(
     private val eventId: String,
     private val dataRepository: DataRepository,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -212,7 +212,6 @@ class AnnouncementFeedViewModel(
                       announcements = items.sortedByDescending { it.updatedAt.toInstant() },
                   )
                 }
-        val userId = currentUserId()
         // roleOf throws for a non-member (e.g. kicked out meanwhile): they get no permission
         // instead of a load error
         val isMember = userId in event.roles

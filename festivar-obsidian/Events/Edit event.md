@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
@@ -21,11 +22,10 @@ The edit event screen changes the title, dates and times, location and notes of 
 - The screen draws no image area: `EditEventContent` contains only `EventFields`. The ViewModel has the image state and functions (`imageUrl`, `showDeleteImageConfirmation`, `updateImage`, `requestDeleteImage`, ...), but the edit screen does not call them and shows no image dialog.
 - The "Save changes" button is enabled when the form is valid, differs from the loaded event (`hasChanges`), and nothing is loading, saving or already saved (`canSave`). While saving it shows a spinner. The fields are not disabled during the save (`enabled` is not passed to `EventFields`).
 - Tapping "Save changes":
-  1. If no user is signed in (`currentUserId()` blank), the error "Unable to save the event changes." is shown and nothing is written.
-  2. The latest stored event is read again (15 second timeout). If the user can no longer edit it, nothing is written, `canEditEvent` becomes false and the screen leaves.
-  3. The form values (`title`, `description`, `startDate`, `endDate`, `location`, `imageUrl`) are copied onto that latest event, so members, roles, tasks, announcements and chats changed meanwhile are kept, and it is saved with `eventsRepository.editEvent` (15 second timeout).
-  4. On success the form is reloaded from the saved event (`load(eventToSave)`), `savedEventId` is set and the screen calls `onSaved`.
-  5. On a failure or timeout the event is read back. If the stored event has the same six form values as the edited one, the save counts as a success. Otherwise "Unable to save the event changes." is shown above the button.
+  1. The latest stored event is read again (15 second timeout). If the user can no longer edit it, nothing is written, `canEditEvent` becomes false and the screen leaves.
+  2. The form values (`title`, `description`, `startDate`, `endDate`, `location`, `imageUrl`) are copied onto that latest event, so members, roles, tasks, announcements and chats changed meanwhile are kept, and it is saved with `eventsRepository.editEvent` (15 second timeout).
+  3. On success the form is reloaded from the saved event (`load(eventToSave)`), `savedEventId` is set and the screen calls `onSaved`.
+  4. On a failure or timeout the event is read back. If the stored event has the same six form values as the edited one, the save counts as a success. Otherwise "Unable to save the event changes." is shown above the button.
 - Location: the form only edits the location text. If the text is unchanged, the event keeps its `location` (name and coordinates). If the text was changed in any way, the saved event gets `location = null`. A code comment says the place search (#705) is meant to replace this.
 - Leaving (top-bar arrow or system back): `requestDiscard()`. Without changes the screen leaves at once. With changes, the dialog "Discard event edits?" / "What you typed will be lost." with "Discard" and "Keep editing". "Discard" restores the form to the loaded event and leaves.
 
@@ -43,7 +43,7 @@ File `ui/event/edit/EditEventScreen.kt`.
 
 `EditEventViewModel` in `ui/event/edit/EditEventViewModel.kt`, a subclass of `EventFormViewModel<EditEventUIState>`.
 
-Constructor: `dataRepository: DataRepository`, `currentUserId: () -> String`, `saveTimeoutMs: Long = 15_000` (must be positive), `ioDispatcher: CoroutineDispatcher = IO`. It uses `dataRepository.eventsRepository` and `dataRepository.imageStorage`.
+Constructor: `dataRepository: DataRepository`, `userId: String`, `saveTimeoutMs: Long = 15_000` (must be positive), `ioDispatcher: CoroutineDispatcher = IO`. It uses `dataRepository.eventsRepository` and `dataRepository.imageStorage`. `userId` is the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each save.
 
 `EditEventUIState`:
 
@@ -70,7 +70,7 @@ Functions (besides those inherited):
 - `fetchEvent(eventId)`: does nothing if an event is already loaded, a save is running or a load job is active. A blank id sets the fetch error, unless an event is already loaded (the nav graph already rejects blank ids with `requireEventId`). Otherwise loads with `eventsRepository.getEvent`, then `load(event)` or `canEditEvent = false`. Any exception other than cancellation sets `errorFetchMsg = R.string.edit_event_error_fetch_failed`.
 - `requestDiscard()`, `cancelDiscard()`, `confirmDiscard()`.
 - `saveChanges()`: the save described above. On cancellation `isSaving` is reset and the exception rethrown.
-- Private `canEdit(event)`: `uid in event.roles && event.canAct(uid, Permission.CAN_EDIT_EVENT)`.
+- Private `canEdit(event)`: `userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)`.
 
 ## Model
 
@@ -83,7 +83,7 @@ Functions (besides those inherited):
 
 - Route: `"EditEvent/{eventId}"` (`AppScreens.editEvent(eventId)`), one string argument `eventId`, which must not be blank (`requireEventId`).
 - `EditEventNavigator(navController, eventId)`: both `onBack` and `onSaved` call `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. The details screen reloads on resume, so the saved values are shown.
-- The ViewModel is created with `currentUserId = { firebaseUser.uid }`.
+- The ViewModel is created with `userId = firebaseUser.uid`.
 
 ## Files
 

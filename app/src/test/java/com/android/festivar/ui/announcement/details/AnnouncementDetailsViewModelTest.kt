@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import com.android.festivar.R
@@ -103,7 +104,7 @@ class AnnouncementDetailsViewModelTest {
 
   /** Builds the ViewModel for the user [userId], the owner by default, who may pin. */
   private fun viewModel(
-      userId: () -> String = { OWNER_ID },
+      userId: String = OWNER_ID,
       dataRepository: DataRepository = dataRepository(),
   ) = AnnouncementDetailsViewModel("event-1", "announcement-1", userId, dataRepository)
 
@@ -114,15 +115,29 @@ class AnnouncementDetailsViewModelTest {
   }
 
   /**
+   * Removes [userId] from the members of the stored event, as another member kicking them would.
+   */
+  private fun removeFromTheStoredEvent(userId: String) = runBlocking {
+    val stored = localEvents.getEvent("event-1")
+    localEvents.editEvent(
+        "event-1",
+        stored.copy(
+            members = stored.members.filterNot { it.uid == userId },
+            roles = stored.roles - userId,
+        ),
+    )
+  }
+
+  /**
    * Breaks if the edit right is given before the event is loaded, or if it does not follow the role
    * once it is: the owner and the team lead who wrote the announcement may edit, another team lead
    * may not.
    */
   @Test
   fun theEditRightFollowsTheRoleOnceTheEventIsLoaded() {
-    val owner = viewModel(userId = { event.ownerId })
-    val author = viewModel(userId = { announcement.authorId })
-    val otherLead = viewModel(userId = { OTHER_LEAD_ID })
+    val owner = viewModel(userId = event.ownerId)
+    val author = viewModel(userId = announcement.authorId)
+    val otherLead = viewModel(userId = OTHER_LEAD_ID)
 
     assertFalse(owner.uiState.value.permissions.canEditAnnouncement)
 
@@ -161,7 +176,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if a failed load shows no error or cannot be retried. */
+  /** Breaks if a failed load is not reported, or a successful retry keeps the error. */
   @Test
   fun loadFailureCanBeRetried() {
     events.getFailure = IOException("offline")
@@ -170,13 +185,27 @@ class AnnouncementDetailsViewModelTest {
     vm.load()
 
     assertNull(vm.uiState.value.announcement)
-    assertEquals(R.string.announcement_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
 
     events.getFailure = null
     vm.load()
 
     assertEquals(announcement, vm.uiState.value.announcement)
+    assertFalse(vm.uiState.value.hasLoadError)
+  }
+
+  /** Breaks if a failed reload drops the announcement shown, or reports no load error. */
+  @Test
+  fun failedReloadKeepsTheAnnouncementAndReportsTheError() {
+    val vm = viewModel().also { it.load() }
+    events.getFailure = IOException("offline")
+
+    vm.load()
+
+    assertEquals(announcement, vm.uiState.value.announcement)
+    assertTrue(vm.uiState.value.hasLoadError)
+    assertFalse(vm.uiState.value.isLoading)
     assertNull(vm.uiState.value.errorMsg)
   }
 
@@ -203,7 +232,7 @@ class AnnouncementDetailsViewModelTest {
     assertEquals(announcement, vm.uiState.value.announcement)
   }
 
-  /** Breaks if an announcement missing from its event shows no error or keeps loading. */
+  /** Breaks if an announcement missing from the event is not reported as a load error. */
   @Test
   fun loadReportsMissingAnnouncement() {
     val repository =
@@ -215,11 +244,11 @@ class AnnouncementDetailsViewModelTest {
     vm.load()
 
     assertNull(vm.uiState.value.announcement)
-    assertEquals(R.string.announcement_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
   }
 
-  /** Breaks if a cancelled load shows an error or blocks the next load. */
+  /** Breaks if a cancelled load is reported as a load error, or blocks the next load. */
   @Test
   fun loadDoesNotConvertCancellationIntoAnErrorAndCanRetry() {
     events.getFailure = CancellationException("fetch cancelled")
@@ -227,13 +256,13 @@ class AnnouncementDetailsViewModelTest {
 
     vm.load()
 
-    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.hasLoadError)
 
     events.getFailure = null
     vm.load()
 
     assertEquals(announcement, vm.uiState.value.announcement)
-    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.hasLoadError)
   }
 
   /** Breaks if a blank part of the author's name leaves a space in it. */
@@ -386,10 +415,10 @@ class AnnouncementDetailsViewModelTest {
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      AnnouncementDetailsViewModel(" ", "announcement-1", { OWNER_ID }, dataRepository())
+      AnnouncementDetailsViewModel(" ", "announcement-1", OWNER_ID, dataRepository())
     }
     assertThrows(IllegalArgumentException::class.java) {
-      AnnouncementDetailsViewModel("event-1", " ", { OWNER_ID }, dataRepository())
+      AnnouncementDetailsViewModel("event-1", " ", OWNER_ID, dataRepository())
     }
   }
 
@@ -409,7 +438,7 @@ class AnnouncementDetailsViewModelTest {
 
     expected.forEach { (userId, rights) ->
       val (canEdit, canDelete) = rights
-      val vm = viewModel(userId = { userId }).also { it.load() }
+      val vm = viewModel(userId = userId).also { it.load() }
 
       val permissions = vm.uiState.value.permissions
       assertTrue(userId, permissions.canSeeAnnouncement)
@@ -424,7 +453,7 @@ class AnnouncementDetailsViewModelTest {
   /** Breaks if a user who is not a member of the event is shown the announcement or an error. */
   @Test
   fun loadHidesTheAnnouncementFromANonMember() {
-    val vm = viewModel(userId = { "stranger" })
+    val vm = viewModel(userId = "stranger")
 
     vm.load()
 
@@ -439,24 +468,10 @@ class AnnouncementDetailsViewModelTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if the uid is read once at creation instead of at each load. */
-  @Test
-  fun loadReadsTheCurrentUserAgain() {
-    var userId = VISITOR_ID
-    val vm = viewModel(userId = { userId })
-    vm.load()
-    assertFalse(vm.uiState.value.permissions.canPin)
-
-    userId = OWNER_ID
-    vm.load()
-
-    assertTrue(vm.uiState.value.permissions.canPin)
-  }
-
   /** Breaks if a member whose role may not pin can still save a pin. */
   @Test
   fun togglePinDoesNothingForAMemberWhoCannotPin() {
-    val vm = viewModel(userId = { STAFF_ID }).also { it.load() }
+    val vm = viewModel(userId = STAFF_ID).also { it.load() }
 
     vm.togglePin()
 
@@ -469,7 +484,7 @@ class AnnouncementDetailsViewModelTest {
   /** Breaks if the pin is saved on the role of the last load instead of the current one. */
   @Test
   fun togglePinChecksTheRoleAgainBeforeSaving() {
-    val vm = viewModel(userId = { "author-1" }).also { it.load() }
+    val vm = viewModel(userId = "author-1").also { it.load() }
     assertTrue(vm.uiState.value.canTogglePin)
 
     changeRoleInTheStoredEvent("author-1", Role.STAFF)
@@ -488,10 +503,9 @@ class AnnouncementDetailsViewModelTest {
   /** Breaks if a user who left the event keeps the announcement after a refused pin. */
   @Test
   fun refusedPinHidesTheAnnouncementFromAUserWhoIsNoLongerAMember() {
-    var userId = OWNER_ID
-    val vm = viewModel(userId = { userId }).also { it.load() }
+    val vm = viewModel(userId = "author-1").also { it.load() }
 
-    userId = "stranger"
+    removeFromTheStoredEvent("author-1")
     vm.togglePin()
 
     val state = vm.uiState.value

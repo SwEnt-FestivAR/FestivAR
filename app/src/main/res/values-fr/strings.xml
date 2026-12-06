@@ -41,6 +41,7 @@
     <string name="field_error_empty_title">Donnez un titre à la tâche</string>
     <string name="field_error_end_before_start">La fin précède le début</string>
     <string name="field_error_invalid_estimated_time">Saisissez au moins 1 minute</string>
+    <string name="field_error_too_long_estimated_time">Au plus 99 999 minutes</string>
     <string name="field_error_empty_event_name">Donnez un nom à l’événement</string>
     <string name="field_error_empty_announcement_title">Donnez un titre à l’annonce</string>
     <string name="field_error_empty_announcement_content">Rédigez l’annonce</string>

@@ -75,6 +75,8 @@ fun toPlanPosition(
     anchorPosition: LocalPosition,
     anchorHeadingDegrees: Double,
 ): LocalPosition {
-  val turned = rotateClockwise(LocalPosition(x, -z), normalizeDegrees(anchorHeadingDegrees))
+  // ARCore counts z towards the back of the anchor, so what is in front of it is at minus z.
+  val forward = -z
+  val turned = rotateClockwise(LocalPosition(x, forward), normalizeDegrees(anchorHeadingDegrees))
   return LocalPosition(anchorPosition.x + turned.x, anchorPosition.y + turned.y)
 }

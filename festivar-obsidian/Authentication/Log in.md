@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, authentication]
 area: Authentication
 ---
@@ -12,11 +13,15 @@ The login screen is the entry point for anybody who is not signed in. From it a 
 **How the screen is reached**
 
 - At app start, `FestivAR` in `MainActivity.kt` picks the start destination: `AppScreens.EventsOverview` when `dataRepository.authRepository.currentUser` is not null, `AppScreens.Login` otherwise (a `startDestinationOverride` parameter can force another one).
-- From any protected route, when nobody is signed in: see [[Signed-in gate]].
+- From any protected route, when nobody is signed in: see [[Signed-in gate]]. If the user was signed out while that route was open, the login shows the unexpected sign-out message (below).
 - After a sign-out on the profile screen (`ProfileNavigator.onSignedOut`), with the whole back stack cleared.
 - Back from [[Sign up]] and [[Forgot password]].
 
 The bottom navigation bar is not shown on this screen.
+
+**Unexpected sign-out message**
+
+When the [[Signed-in gate]] sent the user here because they were signed out while a screen was open, a snackbar shows "An unexpected error happened and you have been signed out. Please sign in again." (`login_unexpected_sign_out`), with the "OK" action. It is not shown at app start, after the profile's Sign out button, or when coming back from [[Sign up]] or [[Forgot password]]. It is shown once: the flag is cleared as soon as the snackbar appears, so it does not come back after a rotation or a later return to the login.
 
 **Email and password**
 
@@ -64,7 +69,7 @@ The screen has no offline handling of its own. A sign-in that fails because of t
 
 File `app/src/main/java/com/android/festivar/ui/authentication/login/LoginScreen.kt`.
 
-- `LoginScreen(modifier, viewModel, onSignUpClick, onForgotPasswordClick = {}, onSignedIn = {}, credentialManager = CredentialManager.create(LocalContext.current))`: the stateful entry point. It collects `viewModel.uiState`, owns the `SnackbarHostState` and the `confirmAnonPopup` flag (`rememberSaveable`, so the dialog survives rotation), and holds two `LaunchedEffect`s: one keyed on `uiState.isSignedIn` that calls `onSignedIn()`, one keyed on `uiState.errorMsg` that shows the snackbar and then calls `viewModel.clearError()`. It draws a `Scaffold` with the snackbar host, the content and the anonymous confirmation dialog.
+- `LoginScreen(modifier, viewModel, onSignUpClick, onForgotPasswordClick = {}, onSignedIn = {}, unexpectedSignOut = false, onUnexpectedSignOutShown = {}, credentialManager = CredentialManager.create(LocalContext.current))`: the stateful entry point. It collects `viewModel.uiState`, owns the `SnackbarHostState` and the `confirmAnonPopup` flag (`rememberSaveable`, so the dialog survives rotation), and holds three `LaunchedEffect`s: one keyed on `uiState.isSignedIn` that calls `onSignedIn()`, one keyed on `uiState.errorMsg` that shows the snackbar and then calls `viewModel.clearError()`, and one keyed on `Unit` that, when `unexpectedSignOut` is true, calls `onUnexpectedSignOutShown()` and then shows the unexpected sign-out message. That last one is keyed on `Unit` so that clearing the flag does not cancel the snackbar being shown; `unexpectedSignOut` is therefore read once, when the screen is first drawn. It draws a `Scaffold` with the snackbar host, the content and the anonymous confirmation dialog.
 - `LoginScreenContent(...)` (private): the stateless layout, a vertically scrollable `Column` with 16 dp horizontal and 12 dp vertical padding and 12 dp between items. From top to bottom:
   1. a row with the app logo (`R.drawable.app_logo`, 40 dp) and the app name "FestivAR";
   2. the catchphrase "Every table in the right place." and the description "Create events and tasks, and keep everything in one place.";
@@ -125,6 +130,7 @@ The details are in [[Authentication model]].
 ## Navigation
 
 - Route: `AppScreens.Login.name`, no arguments, registered in `authGraph` (`AuthNavGraph.kt`) with `viewModel { LoginViewModel(dataRepository) }` and the `CredentialManager` passed down from `FestivAR`.
+- The destination reads `UNEXPECTED_SIGN_OUT_KEY` from its back stack entry's `savedStateHandle` (set by the [[Signed-in gate]]) and passes `unexpectedSignOut = savedState.get<Boolean>(UNEXPECTED_SIGN_OUT_KEY) == true`. `onUnexpectedSignOutShown` sets the key back to `false`. The saved state survives a rotation, and the cleared flag keeps the message from coming back.
 - Callbacks come from `LoginNavigator(navController)`:
   - `onSignUpClick`: `navigate(AppScreens.SignUp.name)`;
   - `onForgotPasswordClick`: `navigate(AppScreens.ForgotPassword.name)`;
@@ -136,7 +142,7 @@ The details are in [[Authentication model]].
 - `app/src/main/java/com/android/festivar/ui/authentication/login/LoginViewModel.kt`
 - `app/src/main/java/com/android/festivar/navigation/authentication/LoginNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/authentication/AuthNavGraph.kt`
-- `app/src/main/res/values/strings_login.xml` (and `strings_signup.xml` for the field labels, the show/hide password descriptions, "Create an account", "Sign in" and "OK"; `strings.xml` for the app name, "Cancel" and "Continue anyway")
+- `app/src/main/res/values/strings_login.xml` and `values-fr/strings_login.xml`, including `login_unexpected_sign_out` (and `strings_signup.xml` for the field labels, the show/hide password descriptions, "Create an account", "Sign in" and "OK"; `strings.xml` for the app name, "Cancel" and "Continue anyway")
 
 ## Related
 
