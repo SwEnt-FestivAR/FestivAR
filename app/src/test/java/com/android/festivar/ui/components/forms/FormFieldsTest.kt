@@ -35,6 +35,15 @@ class FormFieldsTest {
     )
   }
 
+  /** Breaks if PEOPLE_OUT_OF_RANGE is mapped to another message. */
+  @Test
+  fun peopleOutOfRangeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_people_out_of_range,
+        fieldErrorMessageRes(FieldError.PEOPLE_OUT_OF_RANGE),
+    )
+  }
+
   /** Breaks if EMPTY_TITLE is mapped to another message. */
   @Test
   fun emptyTitleMapsToItsString() {
@@ -86,6 +95,15 @@ class FormFieldsTest {
     assertEquals(
         R.string.field_error_invalid_estimated_time,
         fieldErrorMessageRes(FieldError.INVALID_ESTIMATED_TIME),
+    )
+  }
+
+  /** Breaks if TOO_LONG_ESTIMATED_TIME is mapped to another message. */
+  @Test
+  fun tooLongEstimatedTimeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_too_long_estimated_time,
+        fieldErrorMessageRes(FieldError.TOO_LONG_ESTIMATED_TIME),
     )
   }
 

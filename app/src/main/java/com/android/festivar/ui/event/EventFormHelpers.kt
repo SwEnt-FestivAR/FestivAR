@@ -48,7 +48,7 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   protected abstract fun updateNotesState(state: S, newNotes: String): S
 
-  protected fun updateState(change: (S) -> S) {
+  protected open fun updateState(change: (S) -> S) {
     _uiState.update(change)
   }
 
