@@ -106,7 +106,7 @@ class CreateEventViewModelLocationTest {
         LocationSearchState.Results(listOf(vidy, epfl)),
         viewModel.locationSuggestions.value,
     )
-    assertEquals("vidy", viewModel.uiState.value.location)
+    assertEquals("vidy", viewModel.uiState.value.query)
   }
 
   /** Breaks if choosing a place does not put its name in the location and close the list. */
@@ -117,7 +117,7 @@ class CreateEventViewModelLocationTest {
 
     viewModel.selectLocation(vidy)
 
-    assertEquals(vidy.name, viewModel.uiState.value.location)
+    assertEquals(vidy.name, viewModel.uiState.value.query)
     assertEquals(LocationSearchState.Idle, viewModel.locationSuggestions.value)
   }
 
@@ -206,7 +206,7 @@ class CreateEventViewModelLocationTest {
 
     viewModel.onLocationFocusLost()
 
-    assertEquals("", viewModel.uiState.value.location)
+    assertEquals("", viewModel.uiState.value.query)
     assertEquals(LocationSearchState.Idle, viewModel.locationSuggestions.value)
     assertNull(createAndWait().location)
   }
@@ -220,7 +220,7 @@ class CreateEventViewModelLocationTest {
 
     viewModel.onLocationFocusLost()
 
-    assertEquals(vidy.name, viewModel.uiState.value.location)
+    assertEquals(vidy.name, viewModel.uiState.value.query)
     assertEquals(vidy, createAndWait().location)
   }
 }

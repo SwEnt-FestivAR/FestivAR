@@ -52,9 +52,9 @@ data class CreateEventUIState(
     val name: String = "",
     val nameEdited: Boolean = false,
     val range: DateTimeRange = DateTimeRange(),
-    val location: String = "",
-    /** The place to save for [location], `null` for a text without a position. */
-    val place: Location? = null,
+    val query: String = "",
+    /** The place to save for [query], `null` for a text without a position. */
+    val selectedPlace: Location? = null,
     val notes: String = "",
     val isSaving: Boolean = false,
     val createdEventId: String? = null,
@@ -110,7 +110,7 @@ data class CreateEventUIState(
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = place,
+        location = selectedPlace,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -166,9 +166,9 @@ class CreateEventViewModel(
 
   override fun updateLocationState(
       state: CreateEventUIState,
-      newLocation: String,
-      place: Location?,
-  ) = state.copy(location = newLocation, place = place)
+      query: String,
+      selectedPlace: Location?,
+  ) = state.copy(query = query, selectedPlace = selectedPlace)
 
   override fun updateNotesState(state: CreateEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
@@ -227,7 +227,7 @@ class CreateEventViewModel(
   private fun hasChanges(state: CreateEventUIState): Boolean =
       state.name.isNotEmpty() ||
           state.range != DateTimeRange() ||
-          state.location.isNotEmpty() ||
+          state.query.isNotEmpty() ||
           state.notes.isNotEmpty() ||
           state.hasImage
 

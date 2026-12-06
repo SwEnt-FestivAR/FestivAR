@@ -104,7 +104,7 @@ class CreateEventViewModelTest {
     assertEquals(endDate, state.range.endDate)
     assertEquals(startTime, state.range.startTime)
     assertEquals(endTime, state.range.endTime)
-    assertEquals("Main square", state.location)
+    assertEquals("Main square", state.query)
     assertEquals("Bring the stage equipment", state.notes)
   }
 
@@ -249,7 +249,7 @@ class CreateEventViewModelTest {
     assertEquals(viewModel.uiState.value.startDateTime, event.startDate)
     assertEquals(viewModel.uiState.value.endDateTime, event.endDate)
     // A location typed but not chosen from the list has no position, so the event gets no location.
-    assertEquals("Main square", viewModel.uiState.value.location)
+    assertEquals("Main square", viewModel.uiState.value.query)
     assertNull(event.location)
   }
 
@@ -552,7 +552,7 @@ class CreateEventViewModelTest {
     assertEquals(endDate, failingViewModel.uiState.value.range.endDate)
     assertEquals(startTime, failingViewModel.uiState.value.range.startTime)
     assertEquals(endTime, failingViewModel.uiState.value.range.endTime)
-    assertEquals("Main square", failingViewModel.uiState.value.location)
+    assertEquals("Main square", failingViewModel.uiState.value.query)
     assertEquals("Bring the stage equipment", failingViewModel.uiState.value.notes)
   }
 

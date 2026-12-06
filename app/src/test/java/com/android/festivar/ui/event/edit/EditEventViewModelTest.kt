@@ -93,7 +93,7 @@ class EditEventViewModelTest {
     assertEquals(initialEvent.endDate.toLocalDate(), state.range.endDate)
     assertEquals(initialEvent.startDate.toLocalTime(), state.range.startTime)
     assertEquals(initialEvent.endDate.toLocalTime(), state.range.endTime)
-    assertEquals("Main square", state.location)
+    assertEquals("Main square", state.query)
     assertEquals(initialEvent.description, state.notes)
     assertFalse(state.hasChanges)
     assertFalse(state.canSave)
@@ -379,7 +379,7 @@ class EditEventViewModelTest {
     advanceUntilIdle()
 
     val state = viewModel.uiState.value
-    assertEquals("", state.location)
+    assertEquals("", state.query)
     assertFalse(state.hasChanges)
   }
 
@@ -396,7 +396,7 @@ class EditEventViewModelTest {
 
     viewModel.selectLocation(vidy)
 
-    assertEquals(vidy.name, viewModel.uiState.value.location)
+    assertEquals(vidy.name, viewModel.uiState.value.query)
     assertEquals(LocationSearchState.Idle, viewModel.locationSuggestions.value)
   }
 
@@ -468,7 +468,7 @@ class EditEventViewModelTest {
     viewModel.updateLocation(initialEvent.location!!.name + " ")
     advanceUntilIdle()
 
-    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
     assertEquals(LocationSearchState.Idle, viewModel.locationSuggestions.value)
   }
@@ -479,11 +479,11 @@ class EditEventViewModelTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.selectLocation(vidy)
-    assertEquals(vidy, viewModel.uiState.value.place)
+    assertEquals(vidy, viewModel.uiState.value.selectedPlace)
 
     viewModel.confirmDiscard()
 
-    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
@@ -493,11 +493,11 @@ class EditEventViewModelTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateLocation("Somewhere else")
-    assertNull(viewModel.uiState.value.place)
+    assertNull(viewModel.uiState.value.selectedPlace)
 
     viewModel.updateLocation(initialEvent.location!!.name)
 
-    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
@@ -509,8 +509,8 @@ class EditEventViewModelTest {
 
     viewModel.onLocationFocusLost()
 
-    assertEquals(initialEvent.location!!.name, viewModel.uiState.value.location)
-    assertEquals(initialEvent.location, viewModel.uiState.value.place)
+    assertEquals(initialEvent.location!!.name, viewModel.uiState.value.query)
+    assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 

@@ -56,7 +56,7 @@ abstract class EventFormViewModel<S>(
 
   protected abstract fun updateRangeState(state: S, range: DateTimeRange): S
 
-  protected abstract fun updateLocationState(state: S, newLocation: String, place: Location?): S
+  protected abstract fun updateLocationState(state: S, query: String, selectedPlace: Location?): S
 
   protected abstract fun updateNotesState(state: S, newNotes: String): S
 
@@ -74,8 +74,8 @@ abstract class EventFormViewModel<S>(
 
   fun updateNotes(newNotes: String) = edit { updateNotesState(it, newNotes) }
 
-  override fun setLocation(text: String, place: Location?) = edit {
-    updateLocationState(it, text, place)
+  override fun setLocation(query: String, selectedPlace: Location?) = edit {
+    updateLocationState(it, query, selectedPlace)
   }
 
   internal fun deleteTemporaryImageForTesting(file: File) = imageHandler.deleteTemporaryImage(file)

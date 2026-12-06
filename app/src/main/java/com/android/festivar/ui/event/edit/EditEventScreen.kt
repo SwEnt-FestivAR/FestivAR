@@ -230,7 +230,7 @@ fun EditEventContent(
                 nameError = state.nameError,
                 range = state.range,
                 timesError = state.endDateError,
-                location = state.location,
+                location = state.query,
                 notes = state.notes,
                 allowPast = true,
                 enabled = !state.isSaving,

@@ -23,10 +23,10 @@ abstract class LocationFormViewModel(locationRepository: LocationRepository) : V
     get() = locationSearch.state
 
   /**
-   * Stores the new [text] of the location field and the [place] to save for it, `null` for a text
-   * without a position.
+   * Stores the new [query] of the location field and the [selectedPlace] to save for it, `null` for
+   * a text without a position.
    */
-  protected abstract fun setLocation(text: String, place: Location?)
+  protected abstract fun setLocation(query: String, selectedPlace: Location?)
 
   /** Sets the location to the typed [text] and searches the places that match it. */
   fun updateLocation(text: String) = locationSearch.onQueryChange(text)

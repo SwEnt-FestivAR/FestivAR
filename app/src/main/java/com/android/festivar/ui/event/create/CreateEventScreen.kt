@@ -248,7 +248,7 @@ fun CreateEventContent(
           nameError = state.nameError,
           range = state.range,
           timesError = state.endDateError,
-          location = state.location,
+          location = state.query,
           notes = state.notes,
           allowPast = false,
           enabled = !state.isSaving,

@@ -59,9 +59,9 @@ data class EditEventUIState(
     /** The days and times of the event, picked in one dates and times component. */
     val range: DateTimeRange = DateTimeRange(),
     /** Location text entered by the user for the event. */
-    val location: String = "",
-    /** The place to save for [location], `null` for a text without a position. */
-    val place: Location? = null,
+    val query: String = "",
+    /** The place to save for [query], `null` for a text without a position. */
+    val selectedPlace: Location? = null,
     /** Notes or description entered by the user for the event. */
     val notes: String = "",
     /** True while the existing event is being fetched from the repository. */
@@ -133,8 +133,8 @@ data class EditEventUIState(
         event != null &&
             (name != event.title ||
                 range != event.range() ||
-                location.trim() != event.locationName.trim() ||
-                place != event.location ||
+                query.trim() != event.locationName.trim() ||
+                selectedPlace != event.location ||
                 notes != event.description ||
                 (imageUrl ?: "") != event.imageUrl)
 
@@ -151,7 +151,7 @@ data class EditEventUIState(
         description = notes,
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = place,
+        location = selectedPlace,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -163,8 +163,8 @@ data class EditEventUIState(
           name = event.title,
           nameEdited = false,
           range = event.range(),
-          location = event.locationName,
-          place = event.location,
+          query = event.locationName,
+          selectedPlace = event.location,
           notes = event.description,
           isLoading = false,
           isSaving = false,
@@ -236,8 +236,11 @@ class EditEventViewModel(
   override fun updateRangeState(state: EditEventUIState, range: DateTimeRange) =
       state.copy(range = range)
 
-  override fun updateLocationState(state: EditEventUIState, newLocation: String, place: Location?) =
-      state.copy(location = newLocation, place = place)
+  override fun updateLocationState(
+      state: EditEventUIState,
+      query: String,
+      selectedPlace: Location?,
+  ) = state.copy(query = query, selectedPlace = selectedPlace)
 
   override fun updateNotesState(state: EditEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
