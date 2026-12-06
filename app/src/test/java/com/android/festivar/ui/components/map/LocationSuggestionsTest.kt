@@ -3,11 +3,13 @@ package com.android.festivar.ui.components.map
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -70,6 +72,13 @@ class LocationSuggestionsTest {
     showPlaces(3)
 
     dividers().assertCountEquals(2)
+    val results = composeTestRule.onAllNodesWithTag(LocationSearchTags().result)
+    // Each line sits between a result and the next one: none above the first or below the last.
+    for (index in 0..1) {
+      val divider = dividers()[index].getBoundsInRoot()
+      assertEquals(results[index].getBoundsInRoot().bottom, divider.top)
+      assertEquals(results[index + 1].getBoundsInRoot().top, divider.bottom)
+    }
   }
 
   /** Breaks if a place found alone gets a line, with nothing to separate it from. */
