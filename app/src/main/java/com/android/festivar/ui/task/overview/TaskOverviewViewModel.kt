@@ -3,8 +3,11 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.task.Task
@@ -90,6 +93,8 @@ data class OverviewSectionUi(
  * @property sections the visible rows, day by day and then by part of the day, in start order.
  * @property isLoading true until the first load lands, and again while every
  *   [TaskOverviewViewModel.refresh] runs.
+ * @property errorMsg the sentence to show after a failed load or a failed delete, or null for none.
+ *   It is one of ours: the text of the exception is only logged.
  * @property noResultsFor the trimmed query when it is not blank and no task matches it, so the
  *   screen names the search instead of the empty line; null otherwise.
  * @property permissions what the signed-in user may do on the overview, updated by each successful
@@ -102,7 +107,7 @@ data class TaskOverviewUiState(
     val counts: Map<OverviewFilter, Int> = emptyMap(),
     val sections: List<OverviewSectionUi> = emptyList(),
     val isLoading: Boolean = true,
-    val errorMsg: String? = null,
+    @StringRes val errorMsg: Int? = null,
     val noResultsFor: String? = null,
     val permissions: TaskOverviewPermissions = TaskOverviewPermissions(),
 )
@@ -190,7 +195,8 @@ class TaskOverviewViewModel(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        _uiState.update { it.copy(isLoading = false, errorMsg = e.message ?: e.toString()) }
+        Log.e(TAG, "Could not load the tasks of the event $eventId", e)
+        _uiState.update { it.copy(isLoading = false, errorMsg = R.string.overview_load_failed) }
       }
     }
   }
@@ -222,7 +228,8 @@ class TaskOverviewViewModel(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        _uiState.update { it.copy(errorMsg = e.message ?: e.toString()) }
+        Log.e(TAG, "Could not delete the task $taskId", e)
+        _uiState.update { it.copy(errorMsg = R.string.overview_delete_failed) }
       } finally {
         deletingTaskIds.remove(taskId)
       }
@@ -358,3 +365,5 @@ class TaskOverviewViewModel(
 }
 
 private typealias Section = Pair<LocalDate?, OverviewGroup>
+
+private const val TAG = "TaskOverviewViewModel"
