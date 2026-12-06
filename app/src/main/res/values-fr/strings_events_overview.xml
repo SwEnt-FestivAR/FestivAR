@@ -7,6 +7,7 @@
     <string name="events_overview_empty_title">Aucun événement</string>
     <string name="events_overview_empty_subtitle">Rejoignez ou créez un événement.</string>
     <string name="events_overview_empty_subtitle_join">Rejoignez un événement.</string>
+    <string name="events_overview_connect_account_hint">Connectez un compte pour créer un événement.</string>
     <string name="events_overview_no_ongoing">Vous n’avez aucun événement en cours.</string>
     <string name="events_overview_no_upcoming">Vous n’avez aucun événement à venir.</string>
     <string name="events_overview_no_past">Vous n’avez aucun événement passé.</string>
