@@ -26,8 +26,8 @@ val DEFAULT_ROLE = Role.VISITOR
  * etc.
  *
  * An [Event] is immutable: its fields can never be changed. Every "modification" ([copy],
- * [addMember], [removeMember], [addAnnouncement], [close],...) returns a new [Event] instead, so
- * the result must be kept as: `event = event.close()`. And for any other change of one of the
+ * [addMember], [removeMember], [addAnnouncement],...) returns a new [Event] instead, so the result
+ * must be kept as: `event = event.addMember(user)`. And for any other change of one of the
  * [Event] variables, it has to be done through a copy of this [Event]. This implementation is the
  * consequence of working with Compose that needs, to refresh the View automatically, to have an
  * object that is reassigned. Only changing a field of an object would not automatically refresh the
@@ -104,16 +104,6 @@ data class Event(
       "An event cannot have more than $MAX_ANNOUNCEMENTS_PER_EVENT announcements."
     }
     require(endDate.isAfter(startDate)) { "endDate must be strictly after startDate." }
-  }
-
-  /**
-   * Meant to inform that the [Event] is finished/closed by returning a closed version copy of
-   * `this`.
-   *
-   * @return The [Event] but finished/closed.
-   */
-  fun close(): Event {
-    return copy(closed = true)
   }
 
   /**
