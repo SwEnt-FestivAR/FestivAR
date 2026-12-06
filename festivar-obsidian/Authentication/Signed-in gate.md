@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, authentication]
 area: Authentication
 ---
@@ -14,6 +15,11 @@ area: Authentication
 3. If the user is not null, the content is drawn and receives the `FirebaseUser`. The route therefore never handles a null user itself.
 4. If the user is null, nothing is drawn and a `LaunchedEffect` navigates to `AppScreens.Login.name` with `popUpTo(navController.graph.id) { inclusive = true }`. The whole back stack is cleared, so the back button cannot return to a screen that needs a user.
 5. Because the gate follows the flow, a sign-out that happens while the route is open is noticed: the content leaves the composition (the route and its state are disposed) and the login opens.
+6. Right after opening the login, the gate sets `UNEXPECTED_SIGN_OUT_KEY` (`"unexpectedSignOut"`) to `true` in the `savedStateHandle` of the login's back stack entry, so the login explains why the user is there (see [[Log in]]). It does so only when both hold:
+   - the route opened with a user (`openedSignedIn`), so the null user is a sign-out and not a route opened with nobody signed in;
+   - `signOutIsExpected` is false. The profile route passes `true`, because there a sign-out comes from its Sign out button.
+
+Since the content is disposed on sign-out, a ViewModel behind the gate never sees another user than the one it was built with. The ViewModels therefore take the uid as a plain `String` and do not check for a blank uid.
 
 Collecting starts when the route is drawn and is cancelled when it leaves the composition, since `currentUserFlow` is a cold flow.
 
@@ -26,15 +32,19 @@ File `app/src/main/java/com/android/festivar/navigation/RequireSignedIn.kt`.
 fun RequireSignedIn(
     navController: NavHostController,
     dataRepository: DataRepository,
+    signOutIsExpected: Boolean = false,
     content: @Composable (firebaseUser: FirebaseUser) -> Unit,
 )
 ```
 
 - `navController`: used only to open the login.
 - `dataRepository`: gives `authRepository`.
+- `signOutIsExpected`: `true` on a route where a sign-out is the user's own action, so the login gets no flag. Only the profile route sets it.
 - `content`: the route.
 
-State held in the composable: the collected user (`remember(authRepository) { authRepository.currentUserFlow }.collectAsState(initial = authRepository.currentUser)`). The value is read once per composition into a local `firebaseUser`, which is what allows the null check to smart-cast.
+State held in the composable: the collected user (`remember(authRepository) { authRepository.currentUserFlow }.collectAsState(initial = authRepository.currentUser)`). The value is read once per composition into a local `firebaseUser`, which is what allows the null check to smart-cast. `openedSignedIn` (`remember(authRepository) { authRepository.currentUser != null }`) records once whether a user was signed in when the route opened; it does not follow later changes.
+
+The file also declares `const val UNEXPECTED_SIGN_OUT_KEY = "unexpectedSignOut"`, the key the login reads.
 
 There is no ViewModel.
 
@@ -51,7 +61,7 @@ The gate is used in these navigation graphs:
 - `navigation/task/TaskNavGraph.kt` (5 routes), see [[Tasks]];
 - `navigation/announcement/AnnouncementNavGraph.kt` (4 routes), see [[Announcements]];
 - `navigation/chat/ChatNavGraph.kt` (3 routes), see [[Chat]];
-- `navigation/profile/ProfileNavGraph.kt` (1 route), see [[Profile and users]].
+- `navigation/profile/ProfileNavGraph.kt` (1 route, with `signOutIsExpected = true`), see [[Profile and users]].
 
 The three routes of `authGraph` (login, sign-up, forgot password) are not wrapped.
 

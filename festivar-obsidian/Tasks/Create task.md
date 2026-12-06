@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
 ---
@@ -16,8 +17,7 @@ A form that adds a task to an event. Only a member of the event whose role has `
 3. The user fills the form described in [[Task form]]. The title in the top bar and the button both read "Create task". Days in the past cannot be picked and an end in the past is refused ("Ends in the past").
 4. The button is enabled when the title is not blank, there is no date or estimated time error, the role allows it, and no save is running.
 5. Tapping "Create task":
-   - If nobody is signed in (blank uid), nothing is saved and "Unable to create the task." is shown.
-   - Otherwise the form is frozen into a `Task` (a new id is taken from `TasksRepository.getNewUid()` on the first tap and reused on retries), the fields are disabled, and the event is read again to re-check the role. If the role no longer allows it, nothing is saved and the screen leaves. Otherwise `DataRepository.addTask(task)` stores the task, adds it to its event and to the owner's `tasksAssigned`.
+   - The form is frozen into a `Task` (a new id is taken from `TasksRepository.getNewUid()` on the first tap and reused on retries), the fields are disabled, and the event is read again to re-check the role. If the role no longer allows it, nothing is saved and the screen leaves. Otherwise `DataRepository.addTask(task)` stores the task, adds it to its event and to the owner's `tasksAssigned`.
    - On success the screen calls `onTaskCreated`, which pops back to the overview. The overview reloads on resume and shows the new task.
 6. If the save fails or exceeds 15 seconds, the ViewModel checks whether the task was stored anyway: it reads the task by id; if the stored task differs from the form's task it is overwritten with `editTask`; then the event and the owner are repaired if the task is missing from them. If all of that succeeds the task counts as created. Otherwise "Unable to create the task." is shown and the user can tap again; the retry reuses the same task id, so a second task is not created.
 7. Going back with unsaved input asks "Discard this task?". Going back is ignored while a save runs.
@@ -36,7 +36,7 @@ The code has no offline handling beyond the 15-second timeout.
 
 ## ViewModel
 
-`CreateTaskViewModel(eventId: String, currentUserId: () -> String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/create/CreateTaskViewModel.kt`. It implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `eventId` throws `IllegalArgumentException` in `init`.
+`CreateTaskViewModel(eventId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/create/CreateTaskViewModel.kt`. It implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `eventId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user, who becomes the owner. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each tap.
 
 - `uiState: StateFlow<CreateTaskUiState>` (fields in [[Task form]]).
 - The form setters (`updateTitle`, …) apply their change unless `isCreated` is already true.
@@ -57,7 +57,7 @@ See [[Tasks model]] and [[Data repository]].
 
 - Route: `"CreateTask/{eventId}"`, built with `AppScreens.createTask(eventId)`.
 - Reached from `TaskOverviewNavigator.onAddTask`.
-- The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `{ firebaseUser.uid }`.
+- The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `firebaseUser.uid`.
 - Both `onBack` and `onTaskCreated` are the same `leave` lambda: it pops the back stack only if this entry is still the current one.
 - The bottom bar is hidden on this screen.
 
