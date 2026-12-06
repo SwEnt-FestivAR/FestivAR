@@ -65,6 +65,9 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -272,6 +275,7 @@ private fun CreateEventSaveBar(
     errorMsg: Int?,
     onCreate: () -> Unit,
 ) {
+  val guardedCreate = rememberActionGuard(isSaving, onCreate)
   Column {
     errorMsg?.let {
       FestivarFieldError(
@@ -279,39 +283,15 @@ private fun CreateEventSaveBar(
           modifier = Modifier.testTag(CreateEventScreenTestTags.SAVE_ERROR),
       )
     }
-    Button(
-        onClick = onCreate,
+    FestivarPrimaryButton(
+        text = stringResource(R.string.create_event_button),
+        onClick = guardedCreate,
         enabled = canCreate,
+        isLoading = isSaving,
         modifier =
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .height(48.dp)
+            Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
                 .testTag(CreateEventScreenTestTags.CREATE_BUTTON),
-        shape = RoundedCornerShape(8.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-    ) {
-      if (isSaving) {
-        CircularProgressIndicator(
-            modifier =
-                Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                    .size(16.dp)
-                    .testTag(CreateEventScreenTestTags.SAVING_INDICATOR),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(
-            text = stringResource(R.string.create_event_button),
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+    )
   }
 }
 
@@ -493,15 +473,11 @@ private fun CreateEventTopBar(onBack: () -> Unit) {
         )
       },
       navigationIcon = {
-        IconButton(
-            onClick = onBack,
+        FestivarBackButton(
+            onBack = onBack,
+            contentDescription = stringResource(R.string.create_event_back),
             modifier = Modifier.testTag(CreateEventScreenTestTags.NAVIGATION_BUTTON),
-        ) {
-          Icon(
-              imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = stringResource(R.string.create_event_back),
-          )
-        }
+        )
       },
       colors =
           TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),

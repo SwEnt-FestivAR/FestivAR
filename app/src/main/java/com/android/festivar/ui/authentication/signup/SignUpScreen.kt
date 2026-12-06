@@ -51,6 +51,9 @@ import com.android.festivar.R
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
+import com.android.festivar.ui.components.layout.FestivarBackButton
 
 object SignUpScreenTestTags {
   const val ERROR_MESSAGE: String = "errorMessage"
@@ -143,13 +146,10 @@ private fun SignUpTopBar(onBackClick: () -> Unit) {
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    IconButton(onClick = onBackClick) {
-      Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = stringResource(R.string.signup_back),
-          tint = MaterialTheme.colorScheme.onSurface,
-      )
-    }
+    FestivarBackButton(
+        onBack = onBackClick,
+        contentDescription = stringResource(R.string.signup_back),
+    )
   }
 }
 
@@ -295,26 +295,16 @@ private fun SignUpButton(
     isLoading: Boolean,
     onClick: () -> Unit,
 ) {
-  Button(
-      onClick = onClick,
-      modifier = Modifier.fillMaxWidth().height(52.dp).testTag(SignUpScreenTestTags.SIGNUP_BUTTON),
+  val guardedSubmit = rememberActionGuard(isLoading, onClick)
+  FestivarPrimaryButton(
+      text =
+          if (isLoading) stringResource(R.string.signup_signing_up)
+          else stringResource(R.string.signup_create_account),
+      onClick = guardedSubmit,
       enabled = enabled,
-      shape = RoundedCornerShape(16.dp),
-      colors =
-          ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-              disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
-              disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          ),
-  ) {
-    Text(
-        text =
-            if (isLoading) stringResource(R.string.signup_signing_up)
-            else stringResource(R.string.signup_create_account),
-        style = MaterialTheme.typography.labelLarge,
-    )
-  }
+      isLoading = isLoading,
+      modifier = Modifier.testTag(SignUpScreenTestTags.SIGNUP_BUTTON),
+  )
 }
 
 @Composable

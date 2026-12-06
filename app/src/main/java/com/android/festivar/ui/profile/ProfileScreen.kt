@@ -53,6 +53,8 @@ import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 
 /** Tags that the UI tests use to find the elements of the profile screen. */
 object ProfileScreenTestTags {
@@ -390,21 +392,14 @@ internal fun ProfileScreenContent(
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    Button(
-        onClick = onSaveClick,
+    val guardedSave = rememberActionGuard(uiState.isSaving, onSaveClick)
+    FestivarPrimaryButton(
+        text = stringResource(R.string.profile_save),
+        onClick = guardedSave,
         enabled = uiState.canSave,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
-    ) {
-      if (uiState.isSaving) {
-        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-      } else {
-        Text(
-            text = stringResource(R.string.profile_save),
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+        isLoading = uiState.isSaving,
+        modifier = Modifier.height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
+    )
     Spacer(modifier = Modifier.height(12.dp))
 
     SignOutButton(

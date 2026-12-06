@@ -61,6 +61,8 @@ import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.layout.OrSeparator
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme
 
@@ -274,6 +276,7 @@ fun EmailLoginForm(
     modifier: Modifier = Modifier,
     buttonText: String = stringResource(R.string.signup_sign_in),
 ) {
+  val guardedLogin = rememberActionGuard(isLoading, onLoginClick)
   Column(
       modifier = modifier,
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -303,7 +306,7 @@ fun EmailLoginForm(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
             ),
-        keyboardActions = KeyboardActions(onDone = { onLoginClick() }),
+        keyboardActions = KeyboardActions(onDone = { guardedLogin() }),
         singleLine = true,
         visualTransformation =
             if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -322,28 +325,13 @@ fun EmailLoginForm(
         },
     )
 
-    Button(
-        onClick = onLoginClick,
+    FestivarPrimaryButton(
+        text = buttonText,
+        onClick = guardedLogin,
         enabled = !isLoading,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
-    ) {
-      if (isLoading) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(16.dp),
-            color = MaterialTheme.colorScheme.onPrimary,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(
-            text = buttonText,
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+        isLoading = isLoading,
+        modifier = Modifier.height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
+    )
   }
 }
 
