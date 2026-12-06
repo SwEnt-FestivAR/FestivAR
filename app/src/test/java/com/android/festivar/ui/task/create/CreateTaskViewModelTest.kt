@@ -106,7 +106,7 @@ class CreateTaskViewModelTest {
       )
 
   private val viewModel =
-      CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(repository), zone = zone)
+      CreateTaskViewModel("event-1", "owner-1", dataRepository(repository), zone = zone)
 
   private fun savedTasks(): List<Task> = runBlocking { repository.getAllTasks("event-1") }
 
@@ -262,7 +262,7 @@ class CreateTaskViewModelTest {
   /** Breaks if a task is saved in an event that does not exist, or no save error is shown. */
   @Test
   fun createTask_inAnEventThatDoesNotExist_savesNothingAndShowsTheSaveError() {
-    val vm = CreateTaskViewModel("unknown-event", { "owner-1" }, dataRepository(repository))
+    val vm = CreateTaskViewModel("unknown-event", "owner-1", dataRepository(repository))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -270,56 +270,6 @@ class CreateTaskViewModelTest {
     assertTrue(runBlocking { repository.getAllTasks("unknown-event") }.isEmpty())
     assertFalse(vm.uiState.value.isCreated)
     assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
-  }
-
-  /**
-   * Breaks if the owner is the user when the screen opened instead of when Create task was tapped.
-   */
-  @Test
-  fun createTask_makesTheUserAtTheTimeOfTheTapTheOwner() {
-    var user = "owner-1"
-    val vm = CreateTaskViewModel("event-1", { user }, dataRepository(repository))
-    vm.updateTitle("Run power to stage")
-    user = "owner-2"
-
-    vm.createTask()
-
-    assertEquals("owner-2", savedTasks().single().ownerId)
-  }
-
-  /**
-   * Breaks if a user who signs out after the screen opened can still save a task, which would have
-   * no owner.
-   */
-  @Test
-  fun createTask_withBlankOwner_savesNothingAndShowsTheSaveError() {
-    // The user signs out once the screen is open: a blank user at the opening is refused already.
-    var user = "owner-1"
-    val vm = CreateTaskViewModel("event-1", { user }, dataRepository(repository))
-    vm.updateTitle("Run power to stage")
-    user = "  "
-
-    vm.createTask()
-
-    assertTrue(savedTasks().isEmpty())
-    assertFalse(vm.uiState.value.isCreated)
-    assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
-  }
-
-  /** Breaks if a tap without a signed-in user blocks the next tap once the user is back. */
-  @Test
-  fun createTask_afterABlankOwner_worksOnceTheOwnerIsGiven() {
-    var user = "owner-1"
-    val vm = CreateTaskViewModel("event-1", { user }, dataRepository(repository))
-    vm.updateTitle("Run power to stage")
-    user = ""
-    vm.createTask()
-
-    user = "owner-1"
-    vm.createTask()
-
-    assertEquals("owner-1", savedTasks().single().ownerId)
-    assertNull(vm.uiState.value.errorMsg)
   }
 
   /** Breaks if toTask does not set the given owner. */
@@ -342,7 +292,7 @@ class CreateTaskViewModelTest {
   @Test
   fun createTask_retryAfterAFailedSave_keepsTheOwner() {
     val repo = StoredThenFailed()
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(repo))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(repo))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -409,7 +359,7 @@ class CreateTaskViewModelTest {
         object : TasksRepository by TasksRepositoryLocal() {
           override suspend fun addTask(task: Task) = throw IllegalStateException("offline")
         }
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(failing))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(failing))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -437,7 +387,7 @@ class CreateTaskViewModelTest {
             local.addTask(task)
           }
         }
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(slow))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(slow))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -465,7 +415,7 @@ class CreateTaskViewModelTest {
             local.addTask(task)
           }
         }
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(slow))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(slow))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -490,7 +440,7 @@ class CreateTaskViewModelTest {
             local.addTask(task)
           }
         }
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(flaky))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(flaky))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -514,7 +464,7 @@ class CreateTaskViewModelTest {
         object : TasksRepository by TasksRepositoryLocal() {
           override suspend fun addTask(task: Task) = throw CancellationException("cancelled")
         }
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(cancelled))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(cancelled))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -563,7 +513,7 @@ class CreateTaskViewModelTest {
   @Test
   fun createTask_retryAfterAStoredButFailedSave_reusesTheTaskId() {
     val repo = StoredThenFailed()
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(repo))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(repo))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -579,7 +529,7 @@ class CreateTaskViewModelTest {
   @Test
   fun createTask_retryAfterEditingTheForm_updatesTheStoredTask() {
     val repo = StoredThenFailed()
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(repo))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(repo))
     vm.updateTitle("Run power to stage")
     vm.createTask()
 
@@ -595,7 +545,7 @@ class CreateTaskViewModelTest {
   @Test
   fun createTask_retryAfterAStoredButFailedSave_linksTheTaskToTheEventAndTheOwner() {
     val repo = StoredThenFailed()
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(repo))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(repo))
     vm.updateTitle("Run power to stage")
     vm.createTask()
     val taskId = runBlocking { repo.local.getAllTasks("event-1") }.single().taskId
@@ -618,7 +568,7 @@ class CreateTaskViewModelTest {
   @Test
   fun createTask_storedButFailedSave_linksTheTaskWithoutARetry() {
     val repo = AnswerLost()
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepository(repo))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(repo))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -653,7 +603,7 @@ class CreateTaskViewModelTest {
             eventsRepository = eventsRepository,
             usersRepository = flakyUsers,
         )
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, data)
+    val vm = CreateTaskViewModel("event-1", "owner-1", data)
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -680,7 +630,7 @@ class CreateTaskViewModelTest {
   @Test
   fun blankEventId_isRefused() {
     assertThrows(IllegalArgumentException::class.java) {
-      CreateTaskViewModel(" ", { "owner-1" }, dataRepository(repository))
+      CreateTaskViewModel(" ", "owner-1", dataRepository(repository))
     }
   }
 
@@ -808,7 +758,7 @@ class CreateTaskViewModelTest {
     val vm =
         CreateTaskViewModel(
             "event-1",
-            { "owner-1" },
+            "owner-1",
             dataRepository(hanging),
             saveTimeoutMs = 1_000,
         )
@@ -876,7 +826,7 @@ class CreateTaskViewModelTest {
       val vm =
           CreateTaskViewModel(
               "event-1",
-              { member.uid },
+              member.uid,
               dataRepositoryWhereTheMemberIs(role, tasks),
           )
       vm.updateTitle("Run power to stage")
@@ -900,7 +850,7 @@ class CreateTaskViewModelTest {
    */
   @Test
   fun aUserWhoIsNotAMember_cannotCreateATaskAndGetsNoError() {
-    val vm = CreateTaskViewModel("event-1", { "stranger" }, dataRepository(repository))
+    val vm = CreateTaskViewModel("event-1", "stranger", dataRepository(repository))
     vm.updateTitle("Run power to stage")
 
     vm.createTask()
@@ -923,7 +873,7 @@ class CreateTaskViewModelTest {
           override suspend fun getEvent(eventId: String) = throw IllegalStateException("offline")
         }
 
-    val vm = CreateTaskViewModel("event-1", { "owner-1" }, dataRepositoryWithEvents(offline))
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepositoryWithEvents(offline))
 
     assertTrue(vm.uiState.value.canActTask)
     assertEquals(R.string.create_task_error_permission_check_failed, vm.uiState.value.errorMsg)
@@ -942,7 +892,7 @@ class CreateTaskViewModelTest {
     val vm =
         CreateTaskViewModel(
             "event-1",
-            { "owner-1" },
+            "owner-1",
             dataRepositoryWithEvents(hanging),
             saveTimeoutMs = 1_000,
         )
@@ -959,7 +909,7 @@ class CreateTaskViewModelTest {
    */
   @Test
   fun createTask_afterTheRoleIsLowered_savesNothingAndSendsTheUserBack() {
-    val vm = CreateTaskViewModel("event-1", { "owner-2" }, dataRepository(repository))
+    val vm = CreateTaskViewModel("event-1", "owner-2", dataRepository(repository))
     vm.updateTitle("Run power to stage")
     assertTrue(vm.uiState.value.canActTask)
 
@@ -979,7 +929,7 @@ class CreateTaskViewModelTest {
   /** Breaks if a member kicked out after the screen opened can still create a task at the tap. */
   @Test
   fun createTask_afterTheUserIsKicked_savesNothingAndSendsTheUserBack() {
-    val vm = CreateTaskViewModel("event-1", { "owner-2" }, dataRepository(repository))
+    val vm = CreateTaskViewModel("event-1", "owner-2", dataRepository(repository))
     vm.updateTitle("Run power to stage")
 
     runBlocking {

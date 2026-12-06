@@ -83,13 +83,13 @@ class EditAnnouncementViewModelTest {
   private val never = CompletableDeferred<Unit>()
 
   private fun viewModel(
-      userId: () -> String = { "owner-1" },
+      userId: String = "owner-1",
       clock: Clock = this.clock,
       saveTimeoutMs: Long = 1_000L,
   ) = EditAnnouncementViewModel("event-1", "ann-1", userId, dataRepository, clock, saveTimeoutMs)
 
   private fun editedViewModel(
-      userId: () -> String = { "owner-1" },
+      userId: String = "owner-1",
       clock: Clock = this.clock,
   ) =
       viewModel(userId, clock).apply {
@@ -139,10 +139,10 @@ class EditAnnouncementViewModelTest {
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      EditAnnouncementViewModel(" ", "ann-1", { "owner-1" }, dataRepository)
+      EditAnnouncementViewModel(" ", "ann-1", "owner-1", dataRepository)
     }
     assertThrows(IllegalArgumentException::class.java) {
-      EditAnnouncementViewModel("event-1", " ", { "owner-1" }, dataRepository)
+      EditAnnouncementViewModel("event-1", " ", "owner-1", dataRepository)
     }
   }
 
@@ -334,7 +334,7 @@ class EditAnnouncementViewModelTest {
         )
 
     allowed.forEach { (user, canEdit) ->
-      val vm = editedViewModel(userId = { user })
+      val vm = editedViewModel(userId = user)
 
       val state = vm.uiState.value
       assertEquals(user, seeded, state.announcement)
@@ -346,8 +346,8 @@ class EditAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if the right to edit is not checked again on the latest stored event with the user read
-   * again before writing, so a demoted, kicked out, signed out or switched user can still save, or
+   * Breaks if the right to edit is not checked again on the latest stored event before writing, so
+   * a demoted or kicked out user can still save, or
    * if the refusal stays saving or shows the save error instead of turning canEdit off.
    */
   @Test
@@ -358,18 +358,13 @@ class EditAnnouncementViewModelTest {
             members = event.members.filterNot { it.uid == "manager-1" },
             roles = event.roles - "manager-1",
         )
-    // The event stored at save time, and the user read at save time.
-    val cases =
-        listOf(demoted to "manager-1", kicked to "manager-1", event to "", event to "staff-1")
-
-    cases.forEach { (latest, userAtSave) ->
+    // The event stored at save time.
+    listOf(demoted, kicked).forEach { latest ->
       runBlocking { repo.local.editEvent("event-1", event) }
       repo.edits = 0
-      var user = "manager-1"
-      val vm = editedViewModel(userId = { user })
+      val vm = editedViewModel(userId = "manager-1")
       assertTrue(vm.uiState.value.canSave)
       runBlocking { repo.local.editEvent("event-1", latest) }
-      user = userAtSave
 
       vm.save()
 
