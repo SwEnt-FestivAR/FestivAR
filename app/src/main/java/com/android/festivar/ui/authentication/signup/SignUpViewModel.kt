@@ -4,12 +4,12 @@ package com.android.festivar.ui.authentication.signup
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.ui.authentication.checkPassword
 import com.android.festivar.ui.authentication.isEmailValid
 import com.android.festivar.ui.authentication.isPasswordValid
-import com.android.festivar.R
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException

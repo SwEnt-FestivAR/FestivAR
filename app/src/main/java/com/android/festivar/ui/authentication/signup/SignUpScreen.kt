@@ -125,9 +125,7 @@ fun SignUpScreen(
           onConfirmPasswordChange = { viewModel.updateConfirmPassword(it) },
           isPasswordVisible = isPasswordVisible,
           onPasswordVisibilityChange = { isPasswordVisible = !isPasswordVisible },
-          onSubmit = {
-            if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password)
-          },
+          onSubmit = { if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password) },
       )
       Spacer(modifier = Modifier.height(20.dp))
       SignUpButton(

@@ -3,9 +3,9 @@
 package com.android.festivar.ui.authentication.signup
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
-import com.android.festivar.R
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlin.time.Duration.Companion.milliseconds
