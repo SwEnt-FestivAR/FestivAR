@@ -173,6 +173,17 @@ class EditTaskViewModelTest {
     events.local.editEvent(event.eventId, event.copy(roles = event.roles + (userId to role)))
   }
 
+  /** Stores the event without [userId], as kicking them out by an organizer would. */
+  private fun kick(userId: String) = runBlocking {
+    events.local.editEvent(
+        event.eventId,
+        event.copy(
+            members = event.members.filterNot { it.uid == userId },
+            roles = event.roles - userId,
+        ),
+    )
+  }
+
   private val viewModel = EditTaskViewModel("task-1", "owner-1", dataRepository, zone = zone)
 
   private fun stored(): Task = runBlocking { local.getTask("task-1") }
@@ -615,6 +626,28 @@ class EditTaskViewModelTest {
     vm.load()
     vm.updateTitle("Run power to the main stage")
     setRole("lead-2", Role.STAFF)
+
+    vm.save()
+
+    val state = vm.uiState.value
+    assertEquals(0, repository.edits)
+    assertEquals(seeded, stored())
+    assertFalse(state.canEdit)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if save() does not check that the user is still a member before reading their role, so
+   * a user kicked out since the load gets the save error instead of leaving, or can still save.
+   */
+  @Test
+  fun aUserKickedBeforeSavingWritesNothingAndMustLeave() {
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
+    vm.load()
+    vm.updateTitle("Run power to the main stage")
+    kick("lead-2")
 
     vm.save()
 
