@@ -41,9 +41,10 @@ class CompassHeadingSource(context: Context) : HeadingSource {
   private val application = context.applicationContext
 
   override val headings: Flow<Double> = callbackFlow {
-    val manager = application.getSystemService(SensorManager::class.java)
-    val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-    if (sensor == null) {
+    // getSystemService gives null for a service the device does not support.
+    val manager: SensorManager? = application.getSystemService(SensorManager::class.java)
+    val sensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    if (manager == null || sensor == null) {
       close()
       return@callbackFlow
     }
