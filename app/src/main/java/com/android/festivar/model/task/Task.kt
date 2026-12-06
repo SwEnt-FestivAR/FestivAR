@@ -138,10 +138,11 @@ data class Task(
    * @param user The [User] that is going to be assigned to `this`, to be added to [assignees] list.
    * @param at When the user took it; now by default.
    * @return The [Task] but with [user] added to it.
-   * @throws IllegalStateException If the [Task] is already full.
+   * @throws IllegalStateException If the [Task] is completed or already full.
    * @throws IllegalArgumentException If [user] is already assigned, identified by its [User.uid].
    */
   fun addAssignee(user: User, at: ZonedDateTime = ZonedDateTime.now()): Task {
+    check(!completed) { "The task is completed." }
     check(assignees.size < maxAssign) { "The task is full." }
 
     require(assignees.none { it.uid == user.uid }) { "This user is already assigned to the task." }
