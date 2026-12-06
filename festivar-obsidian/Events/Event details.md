@@ -5,7 +5,7 @@ area: Events
 ---
 # Event details
 
-The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count and "See tasks" button (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
+The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code with its share button, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count and "See tasks" button (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
 
 ## Behaviour
 
@@ -21,7 +21,7 @@ The event details screen is the page of one event. Every member sees its title, 
   3. Subtitle: the event days, then " · " and the location name when there is a location.
   4. Description, when not blank.
   5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
-  6. Join code row: the label "JOIN CODE" and the code from `joinCodeOf(event)`. The code is selectable so it can be copied. There is no share action.
+  6. Join code row: the label "JOIN CODE", the code from `joinCodeOf(event)`, and a share button ("Share the join code"). The code is selectable so it can be copied. The share button opens the Android share sheet with the text "Join my event on FestivAR with the code <code>", so the member picks the app to send it with (WhatsApp, mail, SMS...). Every member sees the button.
   7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
   8. Map card centred on the event location with the event pin, only when the event has a location. The card is not clickable.
   9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.
@@ -44,6 +44,7 @@ Files in `ui/event/details/`.
 - `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`.
 - `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: `EventInfo` when an event is loaded, else the fetch error text. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
 - `EventInfo`, `OpenTasksStat`, `JoinCodeRow`, `EventLinks`, `EventLinkRow` (private) draw the sections above.
+- `shareJoinCodeIntent(text)` (internal): a chooser around a plain text `Intent.ACTION_SEND` holding `text`. `JoinCodeRow` starts it with `LocalContext.current`; the ViewModel takes no part in sharing.
 - `MembersEntry(event, state, actions, startOpen = false)` in `EventDetailsMembers.kt`: the `PeopleRow`, the `UserListBottomSheet`, and the private `MemberActions`, which switches between `MemberDialog`, `OptionPickerDialog` and two `FestivarConfirmDialog`s. State held with `rememberSaveable`: `showMembers`, `selectedId`, and per member `pickingRole`, `pendingRole`, `confirmingKick`.
 - `EventMembers.kt`: `Event.membersByRole()` sorts members by descending `Role.ordinal`; `Event.tasksOf(userId)` counts the tasks whose `assignees` contain the user.
 - `RoleDisplay.kt`: `Role.labelRes()`, `Role.categoryRes()`, `Role.pillStyle()` (owner `INK`; admin and staff manager `LIME`; team lead `MUTED`; staff and visitor `OUTLINED`), `RoleBadge(role)` and `roleTag(role)` for the list rows.
