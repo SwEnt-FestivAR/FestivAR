@@ -23,20 +23,22 @@ const val UNEXPECTED_SIGN_OUT_KEY = "unexpectedSignOut"
  * When somebody is signed in, [content] is drawn with that user. When nobody is, nothing is drawn
  * and the login opens with the back stack cleared, so back cannot return to a screen that needs a
  * user. The gate follows the auth state, so a sign-out while the route is open is noticed too. A
- * sign-out while the route is open, unless [signOutIsExpected], also marks the login with
- * [UNEXPECTED_SIGN_OUT_KEY].
+ * sign-out while the route is open, unless [signOutIsExpected] returns true, also marks the login
+ * with [UNEXPECTED_SIGN_OUT_KEY].
  *
  * @param navController the controller that opens the login.
  * @param dataRepository gives the signed-in user and its changes.
- * @param signOutIsExpected true on a route where a sign-out is the user's own action (the profile's
- *   Sign out button), so the login does not show the unexpected sign-out message.
+ * @param signOutIsExpected read when the user is signed out: true when the sign-out is the user's
+ *   own action (the profile's Sign out button was tapped), so the login does not show the
+ *   unexpected sign-out message. A function, so it gives the value at that moment and not the one
+ *   of the last composition.
  * @param content the route, which receives the signed-in user.
  */
 @Composable
 fun RequireSignedIn(
     navController: NavHostController,
     dataRepository: DataRepository,
-    signOutIsExpected: Boolean = false,
+    signOutIsExpected: () -> Boolean = { false },
     content: @Composable (firebaseUser: FirebaseUser) -> Unit,
 ) {
   val authRepository = dataRepository.authRepository
@@ -56,7 +58,7 @@ fun RequireSignedIn(
       navController.navigate(AppScreens.Login.name) {
         popUpTo(navController.graph.id) { inclusive = true }
       }
-      if (openedSignedIn && !signOutIsExpected) {
+      if (openedSignedIn && !signOutIsExpected()) {
         navController.currentBackStackEntry?.savedStateHandle?.set(UNEXPECTED_SIGN_OUT_KEY, true)
       }
     }
