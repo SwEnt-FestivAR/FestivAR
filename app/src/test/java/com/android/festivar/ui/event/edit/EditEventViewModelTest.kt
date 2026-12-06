@@ -1386,6 +1386,45 @@ class EditEventViewModelTest {
   }
 
   /**
+   * Breaks if updateState image tracking handles null, blank, original, or new image URLs
+   * incorrectly.
+   */
+  @Test
+  fun updateStateImageTrackingCoversAllBranches() = runTest {
+    val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
+    val imageStorage = RecordingImageStorage()
+    eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
+    val dataRepo =
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            eventsRepository = eventsRepository,
+            imageStorage = imageStorage,
+        )
+    viewModel = EditEventViewModel(dataRepo, { signedInUserId }, ioDispatcher = dispatcher)
+    viewModel.fetchEvent(eventWithImage.eventId)
+    advanceUntilIdle()
+
+    // Branch 3: non-blank URL equal to originalImageUrl -> should not be tracked as new upload
+    viewModel.setImageUrlForTesting("https://example.com/original.jpg")
+
+    // Branch 1: null URL -> should not be tracked as new upload
+    viewModel.setImageUrlForTesting(null)
+
+    // Branch 2: blank URL -> should not be tracked as new upload
+    viewModel.setImageUrlForTesting("   ")
+
+    // Branch 4: non-blank URL different from originalImageUrl -> must be tracked
+    viewModel.setImageUrlForTesting("https://example.com/new.jpg")
+
+    // Verify by discarding: only Branch 4 ("https://example.com/new.jpg") should be deleted
+    viewModel.requestDiscard()
+    viewModel.confirmDiscard()
+    advanceUntilIdle()
+
+    assertEquals(listOf("https://example.com/new.jpg"), imageStorage.deletedUrls)
+  }
+
+  /**
    * Stores [initialEvent] with the signed-in user as a member of [role], given by the owner, and
    * recreates [viewModel] on it.
    *
