@@ -15,22 +15,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,8 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,11 +56,15 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
-import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
+import com.android.festivar.ui.event.EventFormColumn
+import com.android.festivar.ui.event.EventFormLabels
+import com.android.festivar.ui.event.EventFormSaveBar
+import com.android.festivar.ui.event.EventFormTags
+import com.android.festivar.ui.event.EventFormTopBar
 import com.android.festivar.ui.theme.AppTheme
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
@@ -121,6 +116,22 @@ private val createEventFieldTags =
                 noResult = CreateEventScreenTestTags.LOCATION_NO_RESULT,
                 error = CreateEventScreenTestTags.LOCATION_ERROR,
             ),
+    )
+
+private val createEventFormTags =
+    EventFormTags(
+        title = CreateEventScreenTestTags.TITLE,
+        back = CreateEventScreenTestTags.NAVIGATION_BUTTON,
+        submit = CreateEventScreenTestTags.CREATE_BUTTON,
+        saving = CreateEventScreenTestTags.SAVING_INDICATOR,
+        saveError = CreateEventScreenTestTags.SAVE_ERROR,
+    )
+
+private val createEventLabels =
+    EventFormLabels(
+        title = R.string.create_event_title,
+        back = R.string.create_event_back,
+        submit = R.string.create_event_button,
     )
 
 /** What the user can do on the Create event screen. Lets [CreateEventContent] stay stateless. */
@@ -231,23 +242,19 @@ fun CreateEventContent(
   Scaffold(
       modifier = modifier,
       containerColor = MaterialTheme.colorScheme.background,
-      topBar = { CreateEventTopBar(onBack = actions.onBack) },
+      topBar = { EventFormTopBar(createEventLabels, createEventFormTags, actions.onBack) },
       bottomBar = {
-        CreateEventSaveBar(
-            canCreate = state.canCreate,
+        EventFormSaveBar(
+            labels = createEventLabels,
+            tags = createEventFormTags,
+            canSubmit = state.canCreate,
             isSaving = state.isSaving,
             errorMsg = state.errorMsg,
-            onCreate = actions.onCreate,
+            onSubmit = actions.onCreate,
         )
       },
   ) { padding ->
-    Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp),
-    ) {
+    EventFormColumn(padding) {
       if (state.hasImage && !state.imageUrl.isNullOrEmpty()) {
         ImageViewer(
             url = state.imageUrl,
@@ -285,59 +292,6 @@ fun CreateEventContent(
           onLocationSelect = actions.onLocationSelect,
           onLocationFocusLost = actions.onLocationFocusLost,
       )
-    }
-  }
-}
-
-/**
- * The save bar: the error line of a failed save above the Create button, a spinner while saving.
- */
-@Composable
-private fun CreateEventSaveBar(
-    canCreate: Boolean,
-    isSaving: Boolean,
-    errorMsg: Int?,
-    onCreate: () -> Unit,
-) {
-  Column {
-    errorMsg?.let {
-      FestivarFieldError(
-          message = stringResource(it),
-          modifier = Modifier.testTag(CreateEventScreenTestTags.SAVE_ERROR),
-      )
-    }
-    Button(
-        onClick = onCreate,
-        enabled = canCreate,
-        modifier =
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .height(48.dp)
-                .testTag(CreateEventScreenTestTags.CREATE_BUTTON),
-        shape = RoundedCornerShape(8.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-    ) {
-      if (isSaving) {
-        CircularProgressIndicator(
-            modifier =
-                Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                    .size(16.dp)
-                    .testTag(CreateEventScreenTestTags.SAVING_INDICATOR),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(
-            text = stringResource(R.string.create_event_button),
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
     }
   }
 }
@@ -507,33 +461,6 @@ fun ImageViewer(
         imagePreviewTestTag = CreateEventScreenTestTags.IMAGE_PREVIEW,
         deleteImageButtonTestTag = CreateEventScreenTestTags.DELETE_IMAGE_BUTTON,
     )
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CreateEventTopBar(onBack: () -> Unit) {
-  TopAppBar(
-      title = {
-        Text(
-            text = stringResource(R.string.create_event_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.testTag(CreateEventScreenTestTags.TITLE),
-        )
-      },
-      navigationIcon = {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(CreateEventScreenTestTags.NAVIGATION_BUTTON),
-        ) {
-          Icon(
-              imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = stringResource(R.string.create_event_back),
-          )
-        }
-      },
-      colors =
-          TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-  )
-}
 
 @Preview
 @Composable
