@@ -12,11 +12,13 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -139,9 +141,9 @@ class EventMapViewModelTest {
     assertEquals(EventMapUIState(), viewModel.uiState.value)
   }
 
-  /** Breaks if a reload that fails keeps the old location, so the map stays on a gone event. */
+  /** Breaks if a reload that fails clears the location shown, e.g. when the user is offline. */
   @Test
-  fun aFailedReloadClearsTheLocation() = runTest {
+  fun aFailedReloadKeepsTheLocation() = runTest {
     val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
     var failing = false
     val viewModel =
@@ -158,6 +160,29 @@ class EventMapViewModelTest {
     assertEquals(position, viewModel.uiState.value.location)
 
     failing = true
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+
+    assertEquals(position, viewModel.uiState.value.location)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  /** Breaks if a reload that finds the event without a location keeps the old one. */
+  @Test
+  fun aReloadWithoutLocationClearsTheLocation() = runTest {
+    val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
+    var gone = false
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event =
+                  if (gone) event(null) else local.getEvent(eventId)
+            }
+        )
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+
+    gone = true
     viewModel.fetchLocation()
     advanceUntilIdle()
 
@@ -230,6 +255,37 @@ class EventMapViewModelTest {
               override suspend fun getEvent(eventId: String): Event {
                 if (calls++ == 0) {
                   first.await()
+                  return event(Location("Old", GeoPosition(1.0, 2.0)))
+                }
+                return local.getEvent(eventId)
+              }
+            }
+        )
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+    viewModel.fetchLocation()
+    advanceUntilIdle()
+    first.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(position, viewModel.uiState.value.location)
+  }
+
+  /**
+   * Breaks if a load that goes on in spite of its cancellation, and answers last, overwrites the
+   * result of the newer one: the check after the load is the only thing that stops it.
+   */
+  @Test
+  fun aLoadThatIgnoresItsCancellationNeverOverwritesANewerOne() = runTest {
+    val first = CompletableDeferred<Unit>()
+    val local = EventsRepositoryLocal(listOf(event(Location("EPFL", position))))
+    var calls = 0
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event {
+                if (calls++ == 0) {
+                  withContext(NonCancellable) { first.await() }
                   return event(Location("Old", GeoPosition(1.0, 2.0)))
                 }
                 return local.getEvent(eventId)

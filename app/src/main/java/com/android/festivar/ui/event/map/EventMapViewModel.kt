@@ -46,9 +46,10 @@ class EventMapViewModel(private val dataRepository: DataRepository, private val 
 
   /**
    * Loads [eventId] and updates the state with its location, or with none if the event has no
-   * location or could not be loaded. It cancels the previous load, and a cancelled load changes
-   * nothing. While it runs, the state is loading unless a location is already shown, so a reload
-   * never replaces the map with a spinner.
+   * location. If the load fails, the location already shown is kept (the user may be offline), and
+   * there is none to show if nothing was shown yet. It cancels the previous load, and a cancelled
+   * load changes nothing. While it runs, the state is loading unless a location is already shown,
+   * so a reload never replaces the map with a spinner.
    */
   fun fetchLocation() {
     fetchJob?.cancel()
@@ -60,10 +61,9 @@ class EventMapViewModel(private val dataRepository: DataRepository, private val 
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            // The map has nothing to show without the event: the screen explains it, like for
-            // an event without a location.
+            // A failure says nothing about the event, so the map already shown stays.
             Log.e(LOG_TAG, "Could not load the event $eventId", e)
-            null
+            _uiState.value.location
           }
       ensureActive()
       _uiState.update { EventMapUIState(isLoading = false, location = location) }
