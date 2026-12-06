@@ -147,7 +147,10 @@ private fun EventMapScaffold(
 @Composable
 private fun EventMapLoading(onBack: () -> Unit, modifier: Modifier) {
   EventMapScaffold(onBack, modifier) {
-    CircularProgressIndicator(Modifier.testTag(EventMapTestTags.LOADING))
+    CircularProgressIndicator(
+        Modifier.testTag(EventMapTestTags.LOADING),
+        color = MaterialTheme.colorScheme.onSurface,
+    )
   }
 }
 
