@@ -9,13 +9,15 @@ class TaskDetailsRouteTest {
   /** Breaks if the task details route accepts a missing task id. */
   @Test
   fun missingTaskIdIsRejected() {
-    assertThrows(IllegalArgumentException::class.java) { requireTaskDetailsId(null) }
+    val error = assertThrows(IllegalArgumentException::class.java) { requireTaskDetailsId(null) }
+    assertEquals("taskId argument is required", error.message)
   }
 
   /** Breaks if the task details route accepts a blank task id. */
   @Test
   fun blankTaskIdIsRejected() {
-    assertThrows(IllegalArgumentException::class.java) { requireTaskDetailsId("  ") }
+    val error = assertThrows(IllegalArgumentException::class.java) { requireTaskDetailsId("  ") }
+    assertEquals("taskId must not be blank", error.message)
   }
 
   /** Breaks if the task details route changes a valid task id. */

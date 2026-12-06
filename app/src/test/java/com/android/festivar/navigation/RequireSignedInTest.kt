@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.navigation
 
 import androidx.compose.material3.Text
@@ -36,7 +37,7 @@ class RequireSignedInTest {
 
   private lateinit var authRepository: FakeAuthRepository
 
-  private fun open(user: FirebaseUser?) {
+  private fun open(user: FirebaseUser?, onSignedOut: (() -> Unit)? = null) {
     authRepository = FakeAuthRepository(currentUser = user)
     val dataRepository = DataRepositoryLocal(authRepository = authRepository)
     composeTestRule.setContent {
@@ -45,8 +46,14 @@ class RequireSignedInTest {
       NavHost(navController, startDestination = startRoute) {
         composable(startRoute) {}
         composable(routeThatNeedsAUser) {
-          RequireSignedIn(navController, dataRepository) { signedIn ->
-            Text(signedIn.uid, Modifier.testTag(contentTag))
+          if (onSignedOut == null) {
+            RequireSignedIn(navController, dataRepository) { signedIn ->
+              Text(signedIn.uid, Modifier.testTag(contentTag))
+            }
+          } else {
+            RequireSignedIn(navController, dataRepository, onSignedOut = onSignedOut) { signedIn ->
+              Text(signedIn.uid, Modifier.testTag(contentTag))
+            }
           }
         }
         composable(AppScreens.Login.name) { Text("login", Modifier.testTag(loginTag)) }
@@ -72,6 +79,28 @@ class RequireSignedInTest {
 
     composeTestRule.onNodeWithTag(loginTag).assertExists()
     assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+  }
+
+  /** Breaks if a custom signed-out callback is skipped when nobody is signed in. */
+  @Test
+  fun aCustomSignedOutCallbackRunsForNobodySignedIn() {
+    var callbackCalls = 0
+
+    open(null) { callbackCalls++ }
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, callbackCalls)
+  }
+
+  /** Breaks if a custom signed-out callback runs while a user is signed in. */
+  @Test
+  fun aCustomSignedOutCallbackDoesNotRunForASignedInUser() {
+    var callbackCalls = 0
+
+    open(mockk<FirebaseUser> { every { uid } returns "user-1" }) { callbackCalls++ }
+    composeTestRule.waitForIdle()
+
+    assertEquals(0, callbackCalls)
   }
 
   /** Breaks if the route that needs a user is drawn, even for one frame, with nobody signed in. */
