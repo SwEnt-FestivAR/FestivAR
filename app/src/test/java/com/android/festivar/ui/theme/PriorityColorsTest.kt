@@ -1,6 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
@@ -57,5 +60,26 @@ class PriorityColorsTest {
   fun pills_haveDistinctBackgrounds() {
     assertEquals(4, lightPills.map { it.second }.distinct().size)
     assertEquals(4, darkPills.map { it.second }.distinct().size)
+  }
+
+  /** Each pill of [scheme] as its name, background and text, read from the scheme. */
+  private fun pillsOf(scheme: ColorScheme) =
+      listOf(
+          Triple("low", scheme.priorityLowContainer, scheme.onPriorityLowContainer),
+          Triple("medium", scheme.priorityMediumContainer, scheme.onPriorityMediumContainer),
+          Triple("high", scheme.priorityHighContainer, scheme.onPriorityHighContainer),
+          Triple("urgent", scheme.priorityUrgentContainer, scheme.onPriorityUrgentContainer),
+      )
+
+  /** Breaks if a light scheme gets the dark priority colors. */
+  @Test
+  fun lightScheme_givesTheLightColors() {
+    assertEquals(lightPills, pillsOf(lightColorScheme(background = backgroundLight)))
+  }
+
+  /** Breaks if a dark scheme gets the light priority colors. */
+  @Test
+  fun darkScheme_givesTheDarkColors() {
+    assertEquals(darkPills, pillsOf(darkColorScheme(background = backgroundDark)))
   }
 }
