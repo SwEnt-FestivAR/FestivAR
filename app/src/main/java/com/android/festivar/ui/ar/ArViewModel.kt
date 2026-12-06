@@ -73,8 +73,11 @@ data class ArObjectPlacement(
  * @property failed the AR session could not start or stopped. A message covers the camera until the
  *   user tries again.
  * @property objects the objects of the event, kept up to date while the screen is shown.
+ * @property objectsLoaded the objects were read at least once, or the read failed: until then an
+ *   empty [objects] means "not known yet", not "none".
  * @property objectsUnavailable the objects could not be read: [objects] is then empty.
- * @property kindFilter the kinds shown, every kind when it is empty.
+ * @property kindFilter the kinds shown, every kind when it is empty. It only holds kinds that
+ *   [objects] has, so that a kind whose last object left cannot hide everything else.
  * @property selectedObjectId the object the user selected, always one of [visibleObjects].
  * @property compassHeadingDegrees the latest heading of the camera given by the compass, `null`
  *   while the compass has given none.
@@ -89,6 +92,7 @@ data class ArUiState(
     val phase: ArPhase = ArPhase.SCANNING,
     val failed: Boolean = false,
     val objects: List<PlacedObject> = emptyList(),
+    val objectsLoaded: Boolean = false,
     val objectsUnavailable: Boolean = false,
     val kindFilter: Set<PlacedObjectKind> = emptySet(),
     val selectedObjectId: String? = null,
@@ -163,6 +167,22 @@ data class ArUiState(
           realigning = false,
       )
 
+  /**
+   * This state with [newObjects], read or failed to be read. The filter loses the kinds that no
+   * object has any more: their chips are gone, so nothing could take them out of the filter, and
+   * the last of them would leave the screen empty.
+   */
+  internal fun withObjects(newObjects: List<PlacedObject>, unavailable: Boolean): ArUiState {
+    val kinds = newObjects.map { it.kind }.toSet()
+    return copy(
+            objects = newObjects,
+            objectsLoaded = true,
+            objectsUnavailable = unavailable,
+            kindFilter = kindFilter intersect kinds,
+        )
+        .withValidSelection()
+  }
+
   /** This state with the selection cleared when its object is gone or filtered out. */
   internal fun withValidSelection() =
       copy(
@@ -223,6 +243,10 @@ class ArViewModel(
    * The user tapped the ground and the anchor is there now, for the first time or moved, which ends
    * a realignment. Ignored after a failure, as [onPlaneFound] is: a failed session has no anchor.
    *
+   * The turn added by hand is kept only from one anchor with a compass heading to the next: it then
+   * corrects the compass, which is as wrong as before. In every other case it was a turn from an
+   * anchor that faced an unknown direction, and it would turn the new one at random.
+   *
    * @param anchorHeadingDegrees the compass heading the anchor faces, `null` without a compass.
    */
   fun onAnchorPlaced(anchorHeadingDegrees: Double?) = _uiState.update {
@@ -231,6 +255,12 @@ class ArViewModel(
         it.copy(
             phase = ArPhase.ANCHOR_PLACED,
             anchorHeadingDegrees = anchorHeadingDegrees,
+            headingOffsetDegrees =
+                if (it.anchorHeadingDegrees != null && anchorHeadingDegrees != null) {
+                  it.headingOffsetDegrees
+                } else {
+                  0.0
+                },
             realigning = false,
         )
   }
@@ -305,16 +335,12 @@ class ArViewModel(
     try {
       checkNotNull(dataRepository.placedObjectsRepository).observeObjects(eventId).collect { objects
         ->
-        _uiState.update {
-          it.copy(objects = objects, objectsUnavailable = false).withValidSelection()
-        }
+        _uiState.update { it.withObjects(objects, unavailable = false) }
       }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      _uiState.update {
-        it.copy(objects = emptyList(), objectsUnavailable = true).withValidSelection()
-      }
+      _uiState.update { it.withObjects(emptyList(), unavailable = true) }
     }
   }
 

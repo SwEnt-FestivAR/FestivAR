@@ -216,7 +216,8 @@ class ArRouteTest {
     composeTestRule.waitForIdle()
 
     assertEquals(1, checkAgains)
-    assertEquals(ArUiState(), viewModel.uiState.value)
+    // The screen is shown, so the objects of the event were read meanwhile: there are none.
+    assertEquals(ArUiState(objectsLoaded = true), viewModel.uiState.value)
   }
 
   /**
