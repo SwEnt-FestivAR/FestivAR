@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
@@ -65,10 +64,10 @@ import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.actions.rememberActionGuard
-import com.android.festivar.ui.components.layout.FestivarBackButton
+import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.theme.AppTheme
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
@@ -420,9 +419,7 @@ private fun ChatInputBar(
     onRemoveSelectedImage: () -> Unit,
 ) {
   val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
-  val guardedSend = rememberActionGuard(isSending) {
-    if (sendEnabled) onSendMessage(textInput)
-  }
+  val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
       modifier = Modifier.fillMaxWidth(),

@@ -48,13 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.components.states.NoticeSnackbar
-import com.android.festivar.ui.components.FestivarPrimaryButton
-import com.android.festivar.ui.components.actions.rememberActionGuard
 
 /** Tags that the UI tests use to find the elements of the profile screen. */
 object ProfileScreenTestTags {

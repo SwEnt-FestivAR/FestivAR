@@ -22,10 +22,6 @@ class ActionGuard {
 @Composable
 fun rememberActionGuard(isRunning: Boolean, action: () -> Unit): () -> Unit {
   val guard = remember { ActionGuard() }
-  LaunchedEffect(isRunning) {
-    if (!isRunning) guard.reset()
-  }
-  return remember(isRunning, action) {
-    { if (!isRunning) guard.run(action) }
-  }
+  LaunchedEffect(isRunning) { if (!isRunning) guard.reset() }
+  return remember(isRunning, action) { { if (!isRunning) guard.run(action) } }
 }
