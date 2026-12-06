@@ -7,14 +7,18 @@ import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.ar.ArPlacement
 import com.android.festivar.model.ar.HeadingSource
 import com.android.festivar.model.ar.ObjectSize
+import com.android.festivar.model.ar.defaultSize
 import com.android.festivar.model.ar.toArPlacement
+import com.android.festivar.model.ar.toPlanPosition
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.geometry.normalizeDegrees
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,8 +52,20 @@ enum class GroundTap {
   /** It places the anchor, or moves it: there is none yet, or the user asked to realign. */
   PLACE_ANCHOR,
 
+  /** It stores a new object where the tap meets the ground. */
+  ADD_OBJECT,
+
   /** Nothing: a stray tap must not move the whole layout. */
   NONE,
+}
+
+/** What the last add or delete did, for the screen to say once. */
+enum class ArChange {
+  /** An object was stored. */
+  ADDED,
+
+  /** An object was deleted. */
+  DELETED,
 }
 
 /**
@@ -87,7 +103,14 @@ data class ArObjectPlacement(
  * @property anchorHeadingDegrees the compass heading the anchor faces, `null` when it is unknown:
  *   no anchor, or no compass when it was placed.
  * @property headingOffsetDegrees the turn the user added by hand to the layout, clockwise.
- * @property canEditLayout whether the user may edit the layout, which counts as editing the event.
+ * @property canEditLayout whether the user may add and delete objects. Editing the layout counts as
+ *   editing the event.
+ * @property addingKind the kind of the object the next tap on the ground adds, `null` when the user
+ *   is not adding one.
+ * @property writeFailed the last add or delete was refused or failed, and stored nothing. It clears
+ *   when the user starts another add or delete.
+ * @property lastChange what the last add or delete did, until the screen said it
+ *   ([ArViewModel.onChangeShown]) or another one starts. `null` when there is nothing to say.
  * @property realigning the user asked to place the anchor again: the next tap on the ground moves
  *   it.
  * @property anchorReferenceId the object the user says they stand at for the next anchor, always
@@ -109,6 +132,9 @@ data class ArUiState(
     val anchorHeadingDegrees: Double? = null,
     val headingOffsetDegrees: Double = 0.0,
     val canEditLayout: Boolean = false,
+    val addingKind: PlacedObjectKind? = null,
+    val writeFailed: Boolean = false,
+    val lastChange: ArChange? = null,
     val realigning: Boolean = false,
     val anchorReferenceId: String? = null,
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
@@ -177,6 +203,7 @@ data class ArUiState(
     get() =
         when {
           realigning || !anchorPlaced -> GroundTap.PLACE_ANCHOR
+          addingKind != null -> GroundTap.ADD_OBJECT
           else -> GroundTap.NONE
         }
 
@@ -186,6 +213,7 @@ data class ArUiState(
           phase = ArPhase.SCANNING,
           failed = failed,
           anchorHeadingDegrees = null,
+          addingKind = null,
           realigning = false,
       )
 
@@ -241,6 +269,12 @@ class ArViewModel(
 
   /** The one state of the screen. */
   val uiState: StateFlow<ArUiState> = _uiState.asStateFlow()
+
+  /** The name the object being added gets. */
+  private var addingName = ""
+
+  /** The add or delete under way, so that a second tap does not write twice. */
+  private var write: Job? = null
 
   init {
     viewModelScope.launch {
@@ -339,7 +373,7 @@ class ArViewModel(
   }
 
   /** The user asked to place the anchor again: the next tap on the ground moves it. */
-  fun onRealignRequested() = _uiState.update { it.copy(realigning = true) }
+  fun onRealignRequested() = _uiState.update { it.copy(realigning = true, addingKind = null) }
 
   /**
    * The user no longer wants to place the anchor again: the anchor stays where it is. Without an
@@ -347,6 +381,97 @@ class ArViewModel(
    */
   fun onRealignCancelled() = _uiState.update {
     if (it.anchorPlaced) it.copy(realigning = false) else it
+  }
+
+  /**
+   * The user asked to add an object of [kind] named [name]: the next tap on the ground stores it
+   * there. Only a user who may edit the layout can, once the anchor is placed.
+   */
+  fun onAddRequested(kind: PlacedObjectKind, name: String) {
+    if (!_uiState.value.canEditLayout || !_uiState.value.anchorPlaced) return
+    addingName = name
+    _uiState.update {
+      it.copy(addingKind = kind, realigning = false, writeFailed = false, lastChange = null)
+    }
+  }
+
+  /** The user no longer adds an object. */
+  fun onAddCancelled() = _uiState.update { it.copy(addingKind = null) }
+
+  /**
+   * The user tapped the ground [x] metres right of the anchor and [z] metres behind it. While an
+   * object is being added, it is stored there, turned the way the anchor faces, with the default
+   * size of its kind, and the adding ends. Otherwise the tap does nothing here.
+   *
+   * The place on the plan is counted from where the anchor stands on it
+   * ([ArUiState.anchorPlanPosition]), so an object added from an anchor placed at the stage is
+   * stored next to the stage, for the map and for every other phone.
+   */
+  fun onGroundTapped(x: Double, z: Double) {
+    val state = _uiState.value
+    val kind = state.addingKind ?: return
+    val heading = state.effectiveHeadingDegrees
+    val anchorPosition = state.anchorPlanPosition
+    val name = addingName
+    write(ArChange.ADDED) { repository ->
+      val size = kind.defaultSize()
+      repository.addObject(
+          PlacedObject(
+              objectId = repository.getNewId(),
+              eventId = eventId,
+              name = name,
+              kind = kind,
+              position = toPlanPosition(x, z, anchorPosition, heading),
+              widthMeters = size.widthMeters,
+              depthMeters = size.depthMeters,
+              heightMeters = size.heightMeters,
+              rotationDegrees = heading,
+          )
+      )
+      _uiState.update { it.copy(addingKind = null) }
+    }
+  }
+
+  /** Deletes the selected object, for a user who may edit the layout. */
+  fun onDeleteSelected() {
+    val state = _uiState.value
+    val objectId = state.selectedObjectId ?: return
+    if (!state.canEditLayout) return
+    write(ArChange.DELETED) { repository ->
+      repository.deleteObject(eventId, objectId)
+      _uiState.update { it.copy(selectedObjectId = null) }
+    }
+  }
+
+  /** The screen said what the last add or delete did: it is not said twice. */
+  fun onChangeShown() = _uiState.update { it.copy(lastChange = null) }
+
+  /**
+   * Runs [change] on the objects once the role of the user, read again from the stored event, still
+   * lets them edit the layout: they may have been demoted since the screen opened. A change that
+   * went through sets [ArUiState.lastChange] to [done]. A refused or failed one sets
+   * [ArUiState.writeFailed]; a refusal also ends the adding.
+   */
+  private fun write(done: ArChange, change: suspend (PlacedObjectsRepository) -> Unit) {
+    if (write?.isActive == true) return
+    _uiState.update { it.copy(writeFailed = false, lastChange = null) }
+    write = viewModelScope.launch {
+      try {
+        val repository = checkNotNull(dataRepository.placedObjectsRepository)
+        val allowed = mayEditLayout()
+        _uiState.update { it.copy(canEditLayout = allowed) }
+        if (allowed) {
+          change(repository)
+          _uiState.update { it.copy(lastChange = done) }
+        } else {
+          _uiState.update { it.copy(writeFailed = true, addingKind = null) }
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        _uiState.update { it.copy(writeFailed = true) }
+      }
+    }
   }
 
   /** Reads the role of the user, then follows the objects and the compass, until cancelled. */
