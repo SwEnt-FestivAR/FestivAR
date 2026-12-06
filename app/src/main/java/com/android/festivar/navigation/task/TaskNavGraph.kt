@@ -33,6 +33,16 @@ import com.android.festivar.ui.task.overview.TaskOverviewScreen
 import com.android.festivar.ui.task.overview.TaskOverviewViewModel
 
 /**
+ * The id of a task read from a route, which must be there and not blank. A route that matches its
+ * pattern always carries it, so this only fails on a mistake in the graph.
+ */
+internal fun requireTaskId(taskId: String?): String {
+  requireNotNull(taskId) { "taskId argument is required" }
+  require(taskId.isNotBlank()) { "taskId must not be blank" }
+  return taskId
+}
+
+/**
  * The destinations of the task feature.
  *
  * @param voiceNoteServices creates what records, keeps and plays the voice note of a task, once for
@@ -135,11 +145,7 @@ fun NavGraphBuilder.taskGraph(
     val navigator = TaskMapNavigator(navController)
     RequireSignedIn(navController, dataRepository) {
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
-      val taskId =
-          requireNotNull(backStackEntry.arguments?.getString("taskId")) {
-            "taskId argument is required"
-          }
-      require(taskId.isNotBlank()) { "taskId must not be blank" }
+      val taskId = requireTaskId(backStackEntry.arguments?.getString("taskId"))
       TaskMapScreen(
           viewModel(key = taskId) { TaskMapViewModel(dataRepository, taskId) },
           onBack = navigator.onBack,
