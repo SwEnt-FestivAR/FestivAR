@@ -181,6 +181,36 @@ class CompassHeadingSourceTest {
     job.cancel()
   }
 
+  /**
+   * Breaks if an unreliable or low accuracy compass is called reliable, or a medium or high one is
+   * not: the user would be asked to calibrate a good compass, or trust a bad one.
+   */
+  @Test
+  fun theAccuracyOfTheSensorTellsWhetherTheCompassIsReliable() = runTest {
+    val reliable = mutableListOf<Boolean>()
+    val job =
+        launch(UnconfinedTestDispatcher(testScheduler)) {
+          CompassHeadingSource(context).reliable.toList(reliable)
+        }
+    val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    val listener = shadowOf(manager).listeners.single()
+
+    listOf(
+            SensorManager.SENSOR_STATUS_UNRELIABLE,
+            SensorManager.SENSOR_STATUS_ACCURACY_LOW,
+            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM,
+            SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
+        )
+        .forEach { listener.onAccuracyChanged(sensor, it) }
+    sendUprightFacingNorth()
+    runCurrent()
+
+    assertEquals(listOf(false, false, true, true), reliable)
+    job.cancel()
+    runCurrent()
+    assertTrue(shadowOf(manager).listeners.isEmpty())
+  }
+
   /** Breaks if a phone without the sensor crashes or emits a heading instead of nothing. */
   @Test
   fun aPhoneWithoutTheSensorEmitsNothing() = runTest {

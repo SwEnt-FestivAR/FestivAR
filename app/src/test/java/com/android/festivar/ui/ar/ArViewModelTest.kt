@@ -10,6 +10,8 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
@@ -51,6 +53,9 @@ private const val DELTA = 1e-9
 /** The heading of an anchor that faces east. */
 private const val EAST = 90.0
 
+/** The declination the tests give Lausanne, about what it is there. */
+private const val LAUSANNE_DECLINATION = 3.0
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArViewModelTest {
   private val dispatcher = UnconfinedTestDispatcher()
@@ -59,10 +64,14 @@ class ArViewModelTest {
   private val screen = CoroutineScope(dispatcher)
 
   private val headings = MutableSharedFlow<Double>(extraBufferCapacity = 1)
+  private val reliability = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
   private val compass =
       object : HeadingSource {
         override val headings: Flow<Double> = this@ArViewModelTest.headings
+        override val reliable: Flow<Boolean> = reliability
       }
+
+  private val lausanne = GeoPosition(46.52, 6.63)
 
   private val roles =
       mapOf(OWNER to Role.OWNER, ADMIN to Role.ADMIN, STAFF to Role.STAFF, VISITOR to Role.VISITOR)
@@ -832,6 +841,78 @@ class ArViewModelTest {
     show()
 
     assertTrue(state.headingUnknown)
+  }
+
+  /**
+   * Breaks if the compass saying it cannot be trusted does not reach the state, or if it saying it
+   * can again does not clear it: the user would not be asked to calibrate, or asked for good.
+   */
+  @Test
+  fun theReliabilityOfTheCompassReachesTheState() {
+    show()
+
+    reliability.tryEmit(false)
+    assertTrue(state.compassUnreliable)
+
+    reliability.tryEmit(true)
+    assertFalse(state.compassUnreliable)
+  }
+
+  // The declination.
+
+  /**
+   * Opens the screen of the owner of the event, stored at [location], or not stored at all when
+   * [stored] is false. The declination is 3 at Lausanne and 10 anywhere else.
+   */
+  private fun showAt(location: Location?, stored: Boolean = true) {
+    runBlocking {
+      if (stored) events.editEvent(EVENT, eventWith(roles).copy(location = location))
+      else events.deleteEvent(EVENT)
+    }
+    viewModel =
+        ArViewModel(EVENT, OWNER, data(), compass) { position ->
+          if (position == lausanne) LAUSANNE_DECLINATION else 10.0
+        }
+    screen.launch { viewModel.uiState.collect {} }
+  }
+
+  /**
+   * Breaks if the magnetic heading of an anchor is not turned to true north by the declination at
+   * the place of the event, or not brought back within 0 and 360: the layout would be turned by the
+   * declination, about 3 degrees in Lausanne, or more than a turn.
+   */
+  @Test
+  fun anAnchorHeadingIsTurnedByTheDeclinationAtThePlaceOfTheEvent() {
+    showAt(Location("Lausanne", lausanne))
+
+    placeAnchor(358.0)
+
+    assertEquals(1.0, state.anchorHeadingDegrees!!, DELTA)
+  }
+
+  /** Breaks if an anchor placed without a compass gets a heading from the declination alone. */
+  @Test
+  fun anAnchorWithoutACompassHeadingStaysWithoutOne() {
+    showAt(Location("Lausanne", lausanne))
+
+    placeAnchor(null)
+
+    assertNull(state.anchorHeadingDegrees)
+  }
+
+  /**
+   * Breaks if an event without a place, or one that could not be read, turns the anchor by a
+   * declination it has no place for.
+   */
+  @Test
+  fun withoutThePlaceOfTheEventTheHeadingIsKept() {
+    showAt(location = null)
+    placeAnchor(EAST)
+    assertEquals(EAST, state.anchorHeadingDegrees!!, DELTA)
+
+    showAt(location = null, stored = false)
+    placeAnchor(EAST)
+    assertEquals(EAST, state.anchorHeadingDegrees!!, DELTA)
   }
 
   // The permissions.
