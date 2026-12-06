@@ -264,7 +264,7 @@ class TaskDetailsViewModel(
    * latest role of the user no longer lets them take it.
    */
   fun take() =
-      saveIf({ it.canTake }, stillAllowed = { it.takePermission }) {
+      saveIf({ it.canTake }, stillAllowed = { it.takePermission }, checkStale = true) {
         dataRepository.joinTask(taskId, currentUser.uid)
         repository.getTask(taskId)
       }
@@ -298,11 +298,11 @@ class TaskDetailsViewModel(
    * Completes the task. Does nothing unless the task is yours, and nothing is saved if the latest
    * role of the user no longer lets them mark it done or if the task changed since it was loaded.
    */
-  fun markDone() {
+  fun markDone(stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = { it.markDonePermission }) {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
     saveIf(
         allowed = { it.canMarkDone },
-        stillAllowed = { it.markDonePermission },
+        stillAllowed = stillAllowed,
         checkStale = true,
     ) {
       val completedTask = it.complete()

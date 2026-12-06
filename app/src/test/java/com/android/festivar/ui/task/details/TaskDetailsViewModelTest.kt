@@ -90,8 +90,11 @@ private class ControlledEvents(val local: EventsRepositoryLocal) : EventsReposit
    */
   var readsBeforeFailure = 0
 
+  var onGetEvent: (() -> Unit)? = null
+
   override suspend fun getEvent(eventId: String): Event {
     getFailure?.let { if (readsBeforeFailure-- <= 0) throw it }
+    onGetEvent?.invoke()
     return local.getEvent(eventId)
   }
 }
@@ -1144,6 +1147,77 @@ class TaskDetailsViewModelTest {
     vm.markDone()
 
     assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if markDone() called with a null stillAllowed check fails to check stale task changes.
+   */
+  @Test
+  fun markDone_withNullStillAllowed_checksStaleTask() {
+    val initialTask = task(assignees = listOf(me))
+    val vm = viewModel(initialTask)
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    val changedTask = initialTask.copy(title = "Changed title")
+    runBlocking { repository.local.editTask("t1", changedTask) }
+
+    vm.markDone(stillAllowed = null)
+
+    assertFalse(stored().completed)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals("Changed title", vm.uiState.value.task?.title)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if take() when the task changed in Firestore since load saves or hides the error. */
+  @Test
+  fun take_onATaskChangedSinceLoad_savesNothingShowsTheNewTaskAndAnError() {
+    val initialTask = task()
+    val vm = viewModel(initialTask, repo = mockDataRepository)
+    assertTrue(vm.uiState.value.canTake)
+
+    val changedTask = initialTask.copy(title = "Changed title")
+    runBlocking { repository.local.editTask("t1", changedTask) }
+
+    vm.take()
+
+    assertTrue(stored().assignees.isEmpty())
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals("Changed title", vm.uiState.value.task?.title)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if a failed markDone() when the user loses seeTaskPermission fails to clear the task and
+   * leave the screen.
+   */
+  @Test
+  fun failedMarkDone_whenUserLostSeeTaskPermission_clearsTaskAndLeavesScreen() {
+    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
+    repository.editFailure = IOException("no network")
+
+    var reads = 0
+    controlledEvents.onGetEvent = {
+      if (reads++ > 0) {
+        runBlocking {
+          val event = events.getEvent("e1")
+          events.editEvent(
+              "e1",
+              event.copy(
+                  members = listOf(eventOwner),
+                  roles = mapOf(eventOwner.uid to Role.OWNER),
+              ),
+          )
+        }
+      }
+    }
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertNull(vm.uiState.value.task)
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
     assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
   }
