@@ -166,7 +166,12 @@ internal const val MAX_ESTIMATED_DIGITS = 9
 /** The fewest people a task can need, and the number of people a new task starts with. */
 const val MIN_MAX_ASSIGN = 1
 
-/** The most people a task can need. Without a limit the number could leave the range of `Int`. */
+/**
+ * The most people a task can need. Without a limit the number could leave the range of `Int`.
+ *
+ * The number is also written in the text `field_error_people_out_of_range`, in English and in
+ * French: change the three together.
+ */
 const val MAX_MAX_ASSIGN = 999
 
 private const val TAG = "CreateTaskViewModel"

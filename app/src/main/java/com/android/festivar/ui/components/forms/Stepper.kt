@@ -122,6 +122,8 @@ fun FestivarStepper(
           BasicTextField(
               value = typedValue,
               onValueChange = {
+                // Cutting by length is exact only while the maximum is all nines (9, 99, 999): with
+                // another maximum the number itself must be compared as well.
                 val digits = it.filter(Char::isDigit).take(maxValue.toString().length)
                 typedValue = digits
                 onValueChange(digits)

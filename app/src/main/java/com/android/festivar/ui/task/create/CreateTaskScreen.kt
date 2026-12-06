@@ -140,7 +140,7 @@ fun CreateTaskContent(
     modifier: Modifier = Modifier,
     labels: TaskFormLabels = TaskFormLabels(R.string.create_task, R.string.create_task),
     canSubmit: Boolean = state.canCreate,
-    maxAssignError: FieldError? = state.maxAssignError,
+    maxAssignError: FieldError? = null,
 ) {
   Scaffold(
       modifier = modifier,
