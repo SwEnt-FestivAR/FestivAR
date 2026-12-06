@@ -530,9 +530,7 @@ class EventDetailsScreenTest {
     assertTrue(label.right <= code.left)
   }
 
-  /**
-   * Breaks if the join code row, or anything in it other than the share button, can be clicked.
-   */
+  /** Breaks if the join code row, or anything in it other than the share button, can be clicked. */
   @Test
   fun joinCodeRowOnlyClickIsTheShareButton() {
     setContent(eventSameMonth)
