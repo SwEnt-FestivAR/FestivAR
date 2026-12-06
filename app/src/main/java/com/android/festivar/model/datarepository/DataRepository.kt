@@ -1,7 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
+import com.android.festivar.model.audio.AudioRepository
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
@@ -39,6 +41,8 @@ import kotlinx.coroutines.withContext
  * @property chatRepository The repository storing the chats, when configured.
  * @property placedObjectsRepository The repository storing the objects placed on the site of each
  *   event, when configured.
+ * @property audioRepository The storage of the audio files, used to remove the voice notes of the
+ *   [Task]s that are deleted.
  */
 interface DataRepository {
 
@@ -47,6 +51,7 @@ interface DataRepository {
   val eventsRepository: EventsRepository
   val usersRepository: UsersRepository
   val chatRepository: ChatRepository?
+  val audioRepository: AudioRepository
   val imageStorage: ImageStorage
   val placedObjectsRepository: PlacedObjectsRepository?
 
@@ -111,10 +116,16 @@ interface DataRepository {
    * and of each of its assignees. If the owner no longer lists the task (for example after
    * [quitTask] or [quitEvent]), their [User.tasksAssigned] is left unchanged.
    *
+   * If the task has a voice note, it is removed first: the task is stored without it and its audio
+   * file is deleted. If either fails, the other is undone and nothing else is deleted, so the task
+   * keeps its voice note.
+   *
    * @param taskId The identifier of the [Task] to delete.
    * @throws NoSuchElementException If the task, its event, its owner or an assignee does not exist.
    * @throws IllegalArgumentException If the event does not contain the task, or if an assignee who
    *   is not the owner does not list it in [User.tasksAssigned].
+   * @throws java.io.IOException If the audio file of its voice note could not be deleted or the
+   *   task could not be stored without it.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun deleteTask(taskId: String) {
@@ -137,11 +148,12 @@ interface DataRepository {
         }
 
     // Store the changes.
+    val unlinkedTask = removeVoiceNotes(listOf(task)).single()
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
 
       tasksRepository.deleteTask(taskId)
-      undoProcess.addFirst { tasksRepository.addTask(task) }
+      undoProcess.addFirst { tasksRepository.addTask(unlinkedTask) }
 
       eventsRepository.editEvent(event.eventId, newEvent)
       undoProcess.addFirst { eventsRepository.editEvent(event.eventId, event) }
@@ -154,6 +166,37 @@ interface DataRepository {
       rollback(undoProcess, e)
       throw e
     }
+  }
+
+  /**
+   * Removes the voice note of each of [tasks] that has one, one task after the other: the task is
+   * stored without the voice note, then its audio file is deleted. Both must succeed: if the file
+   * cannot be deleted, the task gets its voice note back and the failure is thrown.
+   *
+   * The task is unlinked first because the deletion of a file cannot be undone while a write can.
+   * This runs before the tasks are deleted, because the storage rules read the task and its event
+   * to check who may delete the file (see issue #302).
+   *
+   * Once a task is handled it stays handled: if a later step fails, its file is gone and it stays
+   * without its voice note, so no task lists a voice note whose file is gone. Deleting a file that
+   * is already gone is not an error, so deleting again is safe.
+   *
+   * @return The tasks as stored now, in the same order.
+   * @throws java.io.IOException If a task cannot be stored, or if the storage cannot be reached or
+   *   refuses a deletion.
+   * @throws DataInconsistencyException If the voice note of a task could not be given back.
+   */
+  private suspend fun removeVoiceNotes(tasks: List<Task>): List<Task> = tasks.map { task ->
+    val voiceNote = task.voiceNote ?: return@map task
+    val unlinked = task.removeVoiceNote()
+    tasksRepository.editTask(task.taskId, unlinked)
+    try {
+      audioRepository.delete(voiceNote.audioUrl)
+    } catch (e: Exception) {
+      rollback(listOf { tasksRepository.editTask(task.taskId, task) }, e)
+      throw e
+    }
+    unlinked
   }
 
   /**
@@ -203,9 +246,13 @@ interface DataRepository {
    * Only the members are updated: a user assigned to one of the tasks without being a member of the
    * event keeps the deleted task in [User.tasksAssigned].
    *
+   * The voice notes of the tasks are removed first, as in [deleteTask].
+   *
    * @param eventId The identifier of the [Event] to delete.
    * @throws NoSuchElementException If the event, one of its tasks or a member does not exist.
    * @throws IllegalArgumentException If a member does not list the event in [User.joinedEvents].
+   * @throws java.io.IOException If the audio file of a voice note could not be deleted or its task
+   *   could not be stored without it. The tasks handled before it stay without their voice note.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun deleteEvent(eventId: String) {
@@ -229,13 +276,14 @@ interface DataRepository {
     }
 
     // Store the changes.
+    val unlinkedTasks = removeVoiceNotes(tasks)
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
 
       eventsRepository.deleteEvent(eventId)
       undoProcess.addFirst { eventsRepository.addEvent(event) }
 
-      for (task in tasks) {
+      for (task in unlinkedTasks) {
         tasksRepository.deleteTask(task.taskId)
         undoProcess.addFirst { tasksRepository.addTask(task) }
       }

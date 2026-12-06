@@ -1,6 +1,9 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.AudioRepositoryProvider
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
 import com.android.festivar.model.chat.ChatRepository
@@ -29,6 +32,7 @@ import com.google.firebase.storage.storage
  * @param usersRepository The repository storing the users.
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
+ * @param audioRepository The storage of the audio files of the voice notes.
  */
 class DataRepositoryFirebase(
     override val authRepository: AuthRepository = AuthRepositoryFirebase(),
@@ -39,6 +43,7 @@ class DataRepositoryFirebase(
     imageStorage: ImageStorage? = null,
     override val placedObjectsRepository: PlacedObjectsRepository? =
         PlacedObjectsRepositoryProvider.repository,
+    override val audioRepository: AudioRepository = AudioRepositoryProvider.repository,
 ) : DataRepository {
   private val configuredImageStorage = imageStorage
 
