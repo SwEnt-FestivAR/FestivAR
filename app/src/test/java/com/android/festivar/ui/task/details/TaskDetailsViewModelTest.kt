@@ -595,19 +595,6 @@ class TaskDetailsViewModelTest {
     assertEquals(listOf(me), stored().assignees)
   }
 
-  /** Breaks if taking a task filled meanwhile does not show the save error. */
-  @Test
-  fun takingATaskFilledMeanwhile_showsTheSaveError() {
-    val vm = viewModel(task())
-    runBlocking { repository.local.editTask("t1", task(assignees = listOf(other))) }
-
-    vm.take()
-
-    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
-    assertFalse(vm.uiState.value.isUpdating)
-    assertEquals(listOf(other), stored().assignees)
-  }
-
   /** Breaks if a failed give back changes the task or shows no error. */
   @Test
   fun failedGiveBack_keepsTheTaskAndShowsTheError() {
@@ -946,6 +933,125 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
     assertNull(vm.uiState.value.errorMsg)
     assertEquals(listOf(me.uid), stored().assignees.map { it.uid })
+  }
+
+  // The task changed while the screen is open
+
+  /**
+   * Breaks if taking a task filled meanwhile writes, or does not show the stored task and say it
+   * changed.
+   */
+  @Test
+  fun take_onATaskFilledMeanwhile_savesNothingAndShowsTheLatestTask() {
+    val vm = viewModel(task())
+    runBlocking { repository.local.editTask("t1", task(assignees = listOf(other))) }
+
+    vm.take()
+
+    assertEquals(listOf(other), stored().assignees)
+    assertEquals(stored(), vm.uiState.value.task)
+    assertEquals(TaskStatus.TAKEN, vm.uiState.value.status)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+  }
+
+  /**
+   * Breaks if a task completed meanwhile can still be taken, or its stored version is not shown
+   * with the message that it changed.
+   */
+  @Test
+  fun take_onATaskDoneMeanwhile_savesNothingAndShowsTheLatestTask() {
+    val vm = viewModel(task(maxAssign = 2))
+    runBlocking { repository.local.editTask("t1", task(maxAssign = 2, completed = true)) }
+
+    vm.take()
+
+    assertTrue(stored().assignees.isEmpty())
+    assertTrue(storedUser().tasksAssigned.isEmpty())
+    assertEquals(TaskStatus.DONE, vm.uiState.value.status)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+  }
+
+  /**
+   * Breaks if giving back a task the user was removed from meanwhile writes, or keeps showing it as
+   * theirs with the right to mark it done.
+   */
+  @Test
+  fun giveBack_onATaskRemovedFromMeanwhile_savesNothingAndShowsTheLatestTask() {
+    val vm = viewModel(task(assignees = listOf(me), maxAssign = 2))
+    runBlocking { repository.local.editTask("t1", task(assignees = listOf(other), maxAssign = 2)) }
+
+    vm.giveBack()
+
+    assertEquals(listOf(other), stored().assignees)
+    assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
+    assertFalse(vm.uiState.value.permissions.markDonePermission)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+  }
+
+  /**
+   * Breaks if a task that changed meanwhile is not shown when its event cannot be read: the
+   * permissions already shown are kept instead.
+   */
+  @Test
+  fun take_onATaskFilledMeanwhile_showsItEvenIfTheEventCannotBeRead() {
+    val vm = viewModel(task(), repo = mockDataRepository)
+    val before = vm.uiState.value.permissions
+    runBlocking { repository.local.editTask("t1", task(assignees = listOf(other))) }
+    controlledEvents.getFailure = IOException("offline")
+
+    vm.take()
+
+    assertEquals(TaskStatus.TAKEN, vm.uiState.value.status)
+    assertEquals(before, vm.uiState.value.permissions)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if taking a task deleted meanwhile keeps the screen open or shows an error. */
+  @Test
+  fun take_onATaskDeletedMeanwhile_leavesTheScreen() {
+    val vm = viewModel(task())
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.take()
+
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(0, repository.editCalls)
+  }
+
+  /** Breaks if giving back a task deleted meanwhile keeps the screen open or shows an error. */
+  @Test
+  fun giveBack_onATaskDeletedMeanwhile_leavesTheScreen() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.giveBack()
+
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(0, repository.editCalls)
+  }
+
+  /** Breaks if marking done a task deleted meanwhile keeps the screen open or shows an error. */
+  @Test
+  fun markDone_onATaskDeletedMeanwhile_leavesTheScreen() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.markDone()
+
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(0, repository.editCalls)
   }
 
   // A role changed while the screen is open
