@@ -28,6 +28,7 @@ enum class AppScreens {
   AnnouncementFeed,
   TaskDetails,
   EditTask,
+  TaskMap,
   MyTasks,
   ChatsOverview,
   Chat,
@@ -49,6 +50,8 @@ enum class AppScreens {
     fun createTask(eventId: String) = "${CreateTask.name}/$eventId"
 
     fun editTask(taskId: String) = "${EditTask.name}/$taskId"
+
+    fun taskMap(taskId: String) = "${TaskMap.name}/$taskId"
 
     fun createAnnouncement(eventId: String) = "${CreateAnnouncement.name}/$eventId"
 
