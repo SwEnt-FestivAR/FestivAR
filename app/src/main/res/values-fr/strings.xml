@@ -106,5 +106,4 @@
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
     <string name="nav_task_details">Détails de la tâche</string>
-    <string name="action_continue">Continuer</string>
 </resources>
