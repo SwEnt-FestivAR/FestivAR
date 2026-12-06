@@ -3,18 +3,30 @@ package com.android.festivar.model.ar
 
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DefaultSizesTest {
 
-  /** Breaks if a kind gets the size of another, or none. */
+  /**
+   * Breaks if a kind gets a width, a depth or a height that is zero, negative or not finite: its
+   * object would be invisible or turned inside out in AR.
+   */
   @Test
-  fun eachKindHasItsOwnSize() {
-    assertEquals(ObjectSize(6.0, 4.0, 1.0), PlacedObjectKind.STAGE.defaultSize())
-    assertEquals(ObjectSize(3.0, 3.0, 2.5), PlacedObjectKind.TENT.defaultSize())
-    assertEquals(ObjectSize(1.8, 0.8, 0.75), PlacedObjectKind.TABLE.defaultSize())
-    assertEquals(ObjectSize(2.0, 0.6, 1.1), PlacedObjectKind.BAR.defaultSize())
-    assertEquals(ObjectSize(2.5, 0.1, 1.1), PlacedObjectKind.BARRIER.defaultSize())
-    assertEquals(ObjectSize(1.0, 1.0, 1.0), PlacedObjectKind.OTHER.defaultSize())
+  fun everyKindHasASizeThatCanBeDrawn() {
+    PlacedObjectKind.entries.forEach { kind ->
+      val size = kind.defaultSize()
+      listOf(size.widthMeters, size.depthMeters, size.heightMeters).forEach {
+        assertTrue("$kind has $size", it.isFinite() && it > 0.0)
+      }
+    }
+  }
+
+  /** Breaks if two kinds get the same size, so that they cannot be told apart once placed. */
+  @Test
+  fun noTwoKindsHaveTheSameSize() {
+    val sizes = PlacedObjectKind.entries.map { it.defaultSize() }
+
+    assertEquals(sizes.size, sizes.distinct().size)
   }
 }
