@@ -316,7 +316,10 @@ class TaskNavGraphTest {
     return navController
   }
 
-  /** Breaks if the edit route does not save as the signed-in owner or does not leave once saved. */
+  /**
+   * Breaks if saving the edit route does not store the new title of task t1, or does not go back to
+   * the previous screen.
+   */
   @Test
   fun editTaskRoute_afterTheEditIsSaved_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()

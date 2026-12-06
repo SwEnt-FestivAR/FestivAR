@@ -1039,7 +1039,10 @@ class CreateTaskUiStateTest {
     )
   }
 
-  /** Breaks if an end before the start is not reported under the times. */
+  /**
+   * Breaks if an end one minute before the start on the same day gets no END_BEFORE_START error, or
+   * the task can still be created.
+   */
   @Test
   fun endBeforeStart_isAnError() {
     val state =

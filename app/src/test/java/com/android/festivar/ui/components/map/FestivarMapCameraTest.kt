@@ -43,13 +43,16 @@ class FestivarMapCameraTest {
     assertEquals(EPFL_LOCATION.longitude, target.longitude, 0.0)
   }
 
-  /** Breaks if the map looks anywhere but at its only location, for example EPFL. */
+  /**
+   * Breaks if the map looks anywhere but at its only location, for example at the EPFL fallback.
+   */
   @Test
   fun cameraPosition_withOneLocation_looksAtIt() {
-    val target = cameraPositionFor(listOf(EPFL_LOCATION)).target
+    val vidy = GeoPosition(46.5137, 6.6012)
+    val target = cameraPositionFor(listOf(vidy)).target
 
-    assertEquals(EPFL_LOCATION.latitude, target.latitude, 0.0)
-    assertEquals(EPFL_LOCATION.longitude, target.longitude, 0.0)
+    assertEquals(vidy.latitude, target.latitude, 0.0)
+    assertEquals(vidy.longitude, target.longitude, 0.0)
   }
 
   /**

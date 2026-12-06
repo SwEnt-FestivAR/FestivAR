@@ -80,8 +80,8 @@ class ArEntryRouteTest {
   }
 
   /**
-   * Breaks if the install button does not start the install, or leaves the screen as it is when the
-   * Play Store does not open: AR is checked again right away.
+   * Breaks if the install button does not call the install action, or AR is not checked again right
+   * after it.
    */
   @Test
   fun theInstallButtonStartsTheInstallAndChecksAgain() {

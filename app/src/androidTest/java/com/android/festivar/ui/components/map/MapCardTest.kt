@@ -140,8 +140,8 @@ class MapCardTest {
   }
 
   /**
-   * Breaks if the card no longer covers the map with its touch layer, so that a tap on a marker
-   * moves the camera again.
+   * Breaks if the card no longer draws its touch-blocking layer; that it stops the taps is checked
+   * by touchBlocker_keepsTheTapsFromWhatIsUnderIt.
    */
   @Test
   fun card_coversTheMapWithATouchLayer() {

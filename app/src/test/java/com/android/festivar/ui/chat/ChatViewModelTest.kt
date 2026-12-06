@@ -299,8 +299,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if sendMessage reports a send failure when refreshing the chat or users fails after the
-   * message has already been successfully added.
+   * Breaks if sendMessage reports a send failure when the chat refresh fails after the message was
+   * already added.
    */
   @Test
   fun sendMessageSucceedsEvenIfPostAddRefreshFails() {

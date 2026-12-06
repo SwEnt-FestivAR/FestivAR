@@ -220,7 +220,10 @@ class VoiceNotePlaybackDeletionTest {
     assertTrue(storage.deletions.isEmpty())
   }
 
-  /** Breaks if callbacks expose recording or deletion controls without services. */
+  /**
+   * Breaks if a controller without services lets its user manage the note, opens the delete
+   * confirmation, or no longer forwards the microphone request when recording starts.
+   */
   @Test
   fun controller_exposesReadOnlyStateWithoutServices() {
     val controller = VoiceNoteController(scope, host, null)
