@@ -1027,7 +1027,7 @@ class CreateTaskViewModelTest {
 
     runBlocking {
       val current = eventsRepository.getEvent("event-1")
-      eventsRepository.editEvent("event-1", current.kickMember("owner-1", "owner-2"))
+      eventsRepository.editEvent("event-1", current.removeMember("owner-2"))
     }
     vm.createTask()
 
@@ -1082,7 +1082,10 @@ class CreateTaskUiStateTest {
     )
   }
 
-  /** Breaks if an end before the start is not reported under the times. */
+  /**
+   * Breaks if an end one minute before the start on the same day gets no END_BEFORE_START error, or
+   * the task can still be created.
+   */
   @Test
   fun endBeforeStart_isAnError() {
     val state =

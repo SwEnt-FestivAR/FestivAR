@@ -12,7 +12,6 @@
     <string name="action_open_settings">Open settings</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_close">Close</string>
-    <string name="action_continue">Continue</string>
     <string name="action_continue_anyway">Continue anyway</string>
     <!-- User list -->
     <string name="user_list_uncategorized">Unknown</string>
@@ -76,6 +75,8 @@
     <string name="create_task_error_permission_check_failed">Unable to check your role in this event.</string>
     <string name="create_chat_error_load_failed">Unable to load event members.</string>
     <string name="create_chat_error_save_failed">Unable to create the chat.</string>
+    <string name="edit_chat_error_load_failed">Unable to load the chat.</string>
+    <string name="edit_chat_error_save_failed">Unable to save the chat.</string>
     <!-- Join event screen -->
     <string name="join_event_back">Navigate back</string>
     <string name="join_event_title">Join by code</string>

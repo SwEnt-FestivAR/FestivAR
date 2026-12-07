@@ -556,6 +556,145 @@ class ArViewModelTest {
     assertTrue(state.objectsUnavailable)
   }
 
+  // What the anchor stands at.
+
+  /**
+   * Breaks if a site without objects cannot be anchored, or is not anchored at its origin: an
+   * object stored afterwards 5 m north of the origin would not be 5 m in front of an anchor that
+   * faces north.
+   */
+  @Test
+  fun aSiteWithoutObjectsIsAnchoredAtItsOrigin() {
+    show()
+    assertNull(state.anchorReference)
+
+    placeAnchor(0.0)
+    store(stage)
+
+    assertEquals(LocalPosition(0.0, 0.0), state.anchorPlanPosition)
+    assertEquals(0.0, placementOf("stage").placement.x, DELTA)
+    assertEquals(-5.0, placementOf("stage").placement.z, DELTA)
+  }
+
+  /** Breaks if an object the event does not have can be chosen, on an empty site for instance. */
+  @Test
+  fun anObjectTheEventDoesNotHaveCannotBeChosenAsReference() {
+    show()
+
+    viewModel.onAnchorReferenceChosen("stage")
+
+    assertNull(state.anchorReferenceId)
+  }
+
+  /**
+   * Breaks if an anchor placed at an object is not taken to stand where that object is on the plan:
+   * the object would not be drawn at the anchor, and the others not around it.
+   */
+  @Test
+  fun anAnchorPlacedAtAnObjectDrawsThatObjectAtTheAnchorAndTheOthersAroundIt() {
+    store(stage, tent)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    assertEquals(stage, state.anchorReference)
+
+    placeAnchor(0.0)
+
+    assertEquals(stage.position, state.anchorPlanPosition)
+    assertEquals(0.0, placementOf("stage").placement.x, DELTA)
+    assertEquals(0.0, placementOf("stage").placement.z, DELTA)
+    // The tent is 3 m east and 5 m south of the stage: to the right of an anchor that faces north,
+    // and behind it.
+    assertEquals(3.0, placementOf("tent").placement.x, DELTA)
+    assertEquals(5.0, placementOf("tent").placement.z, DELTA)
+  }
+
+  /** Breaks if choosing the origin again after an object still anchors at the object. */
+  @Test
+  fun choosingTheOriginAgainAnchorsAtTheOrigin() {
+    store(stage)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+
+    viewModel.onAnchorReferenceChosen(null)
+    placeAnchor(0.0)
+
+    assertEquals(LocalPosition(0.0, 0.0), state.anchorPlanPosition)
+  }
+
+  /**
+   * Breaks if a reference deleted before the tap is still used, or the screen keeps naming it: the
+   * anchor would be placed at an object that has no position any more.
+   */
+  @Test
+  fun aReferenceDeletedBeforeTheTapGivesWayToTheOrigin() {
+    store(stage, tent)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+
+    runBlocking { objects.deleteObject(EVENT, "stage") }
+    placeAnchor(0.0)
+
+    assertNull(state.anchorReferenceId)
+    assertEquals(LocalPosition(0.0, 0.0), state.anchorPlanPosition)
+  }
+
+  /**
+   * Breaks if the anchor follows its reference once placed: moving or deleting that object from
+   * another phone would shift every other object under the user.
+   */
+  @Test
+  fun aReferenceMovedOrDeletedAfterTheTapLeavesTheOthersWhereTheyAre() {
+    store(stage, tent)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    placeAnchor(0.0)
+    val before = placementOf("tent").placement
+
+    runBlocking { objects.editObject(stage.copy(position = LocalPosition(40.0, 40.0))) }
+    assertEquals(before, placementOf("tent").placement)
+    assertEquals(40.0, placementOf("stage").placement.x, DELTA)
+
+    runBlocking { objects.deleteObject(EVENT, "stage") }
+    assertEquals(before, placementOf("tent").placement)
+  }
+
+  /**
+   * Breaks if the reference can be changed under a placed anchor, which would say the user stands
+   * somewhere else without anything moving, or if it cannot be changed while the anchor is placed
+   * again.
+   */
+  @Test
+  fun theReferenceIsChosenBeforeTheAnchorAndWhileItIsPlacedAgain() {
+    store(stage, tent)
+    show()
+    placeAnchor(0.0)
+    assertFalse(state.canChooseAnchorReference)
+
+    viewModel.onAnchorReferenceChosen("tent")
+    assertNull(state.anchorReferenceId)
+
+    viewModel.onRealignRequested()
+    assertTrue(state.canChooseAnchorReference)
+    viewModel.onAnchorReferenceChosen("tent")
+    viewModel.onAnchorPlaced(0.0)
+
+    assertEquals(tent.position, state.anchorPlanPosition)
+  }
+
+  /** Breaks if a new AR session forgets what the user said they stand at. */
+  @Test
+  fun aNewSessionKeepsTheChosenReference() {
+    store(stage)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    placeAnchor(0.0)
+
+    viewModel.onSessionStarted()
+
+    assertEquals("stage", state.anchorReferenceId)
+    assertTrue(state.canChooseAnchorReference)
+  }
+
   // The heading.
 
   /** Breaks if the latest heading of the compass is not kept for the camera. */
@@ -773,6 +912,371 @@ class ArViewModelTest {
     screen.launch { viewModel.uiState.collect {} }
 
     assertTrue(state.canEditLayout)
+  }
+
+  // Adding.
+
+  /** Breaks if asking to add an object does not wait for a tap on the ground. */
+  @Test
+  fun askingToAddWaitsForATapOnTheGround() {
+    show()
+    placeAnchor(0.0)
+
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    assertEquals(PlacedObjectKind.TENT, state.addingKind)
+    assertEquals(GroundTap.ADD_OBJECT, state.groundTap)
+  }
+
+  /** Breaks if a user who may not edit the layout can start adding. */
+  @Test
+  fun aStaffMemberCannotStartAdding() {
+    show(STAFF)
+    placeAnchor(0.0)
+
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    assertNull(state.addingKind)
+  }
+
+  /** Breaks if an object can be added before the anchor gives it a place. */
+  @Test
+  fun addingNeedsTheAnchor() {
+    show()
+
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    assertNull(state.addingKind)
+  }
+
+  /** Breaks if cancelling does not leave the adding. */
+  @Test
+  fun cancellingLeavesTheAdding() {
+    show()
+    placeAnchor(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onAddCancelled()
+
+    assertNull(state.addingKind)
+    assertEquals(GroundTap.NONE, state.groundTap)
+  }
+
+  /**
+   * Breaks if a tap while adding does not store the object where it was tapped, turned the way the
+   * anchor faces, with the size of its kind and the given name: 2 m in front of an anchor that
+   * faces east is 2 m east on the plan.
+   */
+  @Test
+  fun aTapWhileAddingStoresTheObjectThere() {
+    show()
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    val added = runBlocking { objects.getObjects(EVENT) }.single()
+    assertEquals("Tent 1", added.name)
+    assertEquals(PlacedObjectKind.TENT, added.kind)
+    assertEquals(2.0, added.position.x, DELTA)
+    assertEquals(0.0, added.position.y, DELTA)
+    assertEquals(EAST, added.rotationDegrees, DELTA)
+    assertEquals(
+        ObjectSize(3.0, 3.0, 2.5),
+        ObjectSize(added.widthMeters, added.depthMeters, added.heightMeters),
+    )
+  }
+
+  /** Breaks if the adding goes on after the object is stored. */
+  @Test
+  fun theAddingEndsOnceTheObjectIsStored() {
+    show()
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertNull(state.addingKind)
+    assertFalse(state.writeFailed)
+  }
+
+  /** Breaks if a tap outside the adding stores an object. */
+  @Test
+  fun aTapOutsideTheAddingStoresNothing() {
+    show()
+    placeAnchor(EAST)
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertTrue(runBlocking { objects.getObjects(EVENT) }.isEmpty())
+  }
+
+  /**
+   * Breaks if the role is not read again before a write: a user demoted after the screen opened
+   * could still add.
+   */
+  @Test
+  fun aUserDemotedMeanwhileCannotAdd() {
+    show(ADMIN)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    runBlocking { events.editEvent(EVENT, eventWith(roles + (ADMIN to Role.STAFF))) }
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertTrue(runBlocking { objects.getObjects(EVENT) }.isEmpty())
+    assertTrue(state.writeFailed)
+    assertFalse(state.canEditLayout)
+    assertNull(state.addingKind)
+  }
+
+  /** Breaks if a write that fails is not reported, or the user must ask to add again. */
+  @Test
+  fun aFailedAddIsReportedAndStoresNothing() {
+    show()
+    placeAnchor(EAST)
+    // Longer than a name may be, so the object cannot be stored.
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "T".repeat(50))
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertTrue(state.writeFailed)
+    assertEquals(PlacedObjectKind.TENT, state.addingKind)
+    assertTrue(runBlocking { objects.getObjects(EVENT) }.isEmpty())
+  }
+
+  /** Breaks if a write without a repository crashes instead of being reported. */
+  @Test
+  fun anAddWithoutARepositoryIsReported() {
+    show(placedObjects = null)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertTrue(state.writeFailed)
+  }
+
+  /** Breaks if a second tap while the first add is still being written adds a second object. */
+  @Test
+  fun aSecondTapWhileWritingIsIgnored() {
+    val gate = CompletableDeferred<Unit>()
+    val slow =
+        object : PlacedObjectsRepository by objects {
+          override suspend fun addObject(obj: PlacedObject) {
+            gate.await()
+            objects.addObject(obj)
+          }
+        }
+    show(placedObjects = slow)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onGroundTapped(0.0, -2.0)
+    viewModel.onGroundTapped(0.0, -4.0)
+    gate.complete(Unit)
+
+    assertEquals(1, runBlocking { objects.getObjects(EVENT) }.size)
+  }
+
+  /** Starts an add that fails: its name is longer than a name may be. */
+  private fun failAnAdd() {
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "T".repeat(50))
+    viewModel.onGroundTapped(0.0, -2.0)
+  }
+
+  /** Breaks if the error of a failed write is lost before the user does anything about it. */
+  @Test
+  fun aWriteErrorStaysUntilTheUserActs() {
+    show()
+    placeAnchor(EAST)
+    failAnAdd()
+
+    viewModel.onHeadingNudged(5.0)
+
+    assertTrue(state.writeFailed)
+  }
+
+  /** Breaks if the error of a failed write stays once the user asks to add again. */
+  @Test
+  fun aWriteErrorClearsWhenTheUserAddsAgain() {
+    show()
+    placeAnchor(EAST)
+    failAnAdd()
+
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    assertFalse(state.writeFailed)
+  }
+
+  /** Breaks if the error of a failed write stays once the user starts a delete. */
+  @Test
+  fun aWriteErrorClearsWhenADeleteStarts() {
+    store(stage)
+    show()
+    placeAnchor(EAST)
+    failAnAdd()
+    viewModel.onAddCancelled()
+    viewModel.onObjectTapped("stage")
+
+    viewModel.onDeleteSelected()
+
+    assertFalse(state.writeFailed)
+  }
+
+  // Deleting.
+
+  /** Breaks if the selected object is not deleted, or stays selected. */
+  @Test
+  fun deletingRemovesTheSelectedObject() {
+    store(stage, tent)
+    show()
+    viewModel.onObjectTapped("stage")
+
+    viewModel.onDeleteSelected()
+
+    assertEquals(listOf(tent), runBlocking { objects.getObjects(EVENT) })
+    assertNull(state.selectedObjectId)
+  }
+
+  /** Breaks if a user who may not edit the layout can delete. */
+  @Test
+  fun aStaffMemberCannotDelete() {
+    store(stage)
+    show(STAFF)
+    viewModel.onObjectTapped("stage")
+
+    viewModel.onDeleteSelected()
+
+    assertEquals(listOf(stage), runBlocking { objects.getObjects(EVENT) })
+  }
+
+  /** Breaks if deleting with nothing selected deletes something. */
+  @Test
+  fun deletingWithoutASelectionDoesNothing() {
+    store(stage)
+    show()
+
+    viewModel.onDeleteSelected()
+
+    assertEquals(listOf(stage), runBlocking { objects.getObjects(EVENT) })
+  }
+
+  /** Breaks if the role is not read again before a delete. */
+  @Test
+  fun aUserDemotedMeanwhileCannotDelete() {
+    store(stage)
+    show(ADMIN)
+    viewModel.onObjectTapped("stage")
+    runBlocking { events.editEvent(EVENT, eventWith(roles + (ADMIN to Role.VISITOR))) }
+
+    viewModel.onDeleteSelected()
+
+    assertEquals(listOf(stage), runBlocking { objects.getObjects(EVENT) })
+    assertTrue(state.writeFailed)
+  }
+
+  /**
+   * Breaks if an object added from an anchor placed at an object is stored as if the anchor stood
+   * at the origin: 2 m in front of an anchor at the stage that faces north is 2 m north of the
+   * stage on the plan, for the map and for every other phone.
+   */
+  @Test
+  fun anObjectAddedFromAnAnchorAtAnObjectIsStoredFromThatObject() {
+    store(stage)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    placeAnchor(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    val added = runBlocking { objects.getObjects(EVENT) }.single { it.name == "Tent 1" }
+    assertEquals(stage.position.x, added.position.x, DELTA)
+    assertEquals(stage.position.y + 2.0, added.position.y, DELTA)
+  }
+
+  /**
+   * Breaks if an object added on a site without objects is not stored from the origin, or cannot be
+   * added at all: 2 m in front of an anchor that faces north is 2 m north of the origin.
+   */
+  @Test
+  fun theFirstObjectOfASiteIsStoredFromTheOrigin() {
+    show()
+    placeAnchor(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    val added = runBlocking { objects.getObjects(EVENT) }.single()
+    assertEquals(LocalPosition(0.0, 2.0), added.position)
+    assertEquals(listOf(added.objectId), state.placements.map { it.objectId })
+  }
+
+  /**
+   * Breaks if an add that was aimed around an anchor goes on once the anchor moves, placed again or
+   * lost with its session: the next tap would store the object somewhere else.
+   */
+  @Test
+  fun movingOrLosingTheAnchorEndsTheAdding() {
+    show()
+    placeAnchor(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    viewModel.onRealignRequested()
+    assertNull(state.addingKind)
+
+    viewModel.onAnchorPlaced(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    viewModel.onSessionStarted()
+    assertNull(state.addingKind)
+  }
+
+  /**
+   * Breaks if the screen is not told what an add or a delete did, is told twice, or is told an add
+   * went through when it failed.
+   */
+  @Test
+  fun whatAnAddOrADeleteDidIsSaidOnce() {
+    show()
+    placeAnchor(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    viewModel.onGroundTapped(0.0, -2.0)
+    assertEquals(ArChange.ADDED, state.lastChange)
+
+    viewModel.onChangeShown()
+    assertNull(state.lastChange)
+
+    viewModel.onObjectTapped(state.objects.single().objectId)
+    viewModel.onDeleteSelected()
+    assertEquals(ArChange.DELETED, state.lastChange)
+
+    failAnAdd()
+    assertNull(state.lastChange)
+    assertTrue(state.writeFailed)
+  }
+
+  /**
+   * Breaks if a delete that fails leaves the screen saying that the add before it went through, as
+   * if it were the answer to the delete.
+   */
+  @Test
+  fun aFailedDeleteDoesNotLeaveTheNewsOfTheAddBeforeIt() {
+    val noDelete =
+        object : PlacedObjectsRepository by objects {
+          override suspend fun deleteObject(eventId: String, objectId: String) =
+              throw IllegalStateException("offline")
+        }
+    show(placedObjects = noDelete)
+    placeAnchor(0.0)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    viewModel.onGroundTapped(0.0, -2.0)
+    assertEquals(ArChange.ADDED, state.lastChange)
+
+    viewModel.onObjectTapped(state.objects.single().objectId)
+    viewModel.onDeleteSelected()
+
+    assertNull(state.lastChange)
+    assertTrue(state.writeFailed)
   }
 
   // Taps on the ground.

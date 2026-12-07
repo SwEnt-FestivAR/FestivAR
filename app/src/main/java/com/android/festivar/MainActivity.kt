@@ -149,7 +149,7 @@ private fun FestivARContent(
       eventGraph(navController, dataRepository)
       taskGraph(navController, dataRepository, voiceNoteServices)
       announcementGraph(navController, dataRepository)
-      chatGraph(navController, dataRepository)
+      chatGraph(navController, dataRepository, voiceNoteServices)
       profileGraph(navController, dataRepository)
     }
   }

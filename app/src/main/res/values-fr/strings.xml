@@ -77,6 +77,8 @@
     <string name="create_task_error_permission_check_failed">Impossible de vérifier votre rôle dans cet événement.</string>
     <string name="create_chat_error_load_failed">Impossible de charger les membres de l’événement.</string>
     <string name="create_chat_error_save_failed">Impossible de créer le chat.</string>
+    <string name="edit_chat_error_load_failed">Impossible de charger le chat.</string>
+    <string name="edit_chat_error_save_failed">Impossible d’enregistrer le chat.</string>
     <!-- Join event screen -->
     <string name="join_event_back">Retour</string>
     <string name="join_event_title">Rejoindre par code</string>
@@ -106,7 +108,6 @@
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
     <string name="nav_task_details">Détails de la tâche</string>
-    <string name="action_continue">Continuer</string>
     <string name="offline_banner">Vous êtes hors ligne</string>
     <string name="offline_delete_disabled">La suppression demande une connexion, pour que tout le monde le sache tout de suite.</string>
     <string name="offline_needs_server">Demande une connexion.</string>
