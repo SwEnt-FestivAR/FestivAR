@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -140,6 +141,14 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.testTag(ProfileScreenTestTags.TITLE),
                 )
+              },
+              navigationIcon = {
+                IconButton(onClick = onBack, Modifier.testTag(ProfileScreenTestTags.BACK)) {
+                  Icon(
+                      Icons.AutoMirrored.Filled.ArrowBack,
+                      contentDescription = stringResource(R.string.profile_back),
+                  )
+                }
               },
               actions = {
                 IconButton(
