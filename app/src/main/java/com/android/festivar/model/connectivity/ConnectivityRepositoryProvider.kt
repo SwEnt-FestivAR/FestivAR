@@ -11,11 +11,16 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Provides a single instance of the [ConnectivityRepository] in the app, so that every screen and
  * view model shares the same state. `repository` is mutable for testing purposes.
+ *
+ * Unlike the other providers, it cannot build its repository by itself: the Android one needs a
+ * [Context], so MainActivity builds it with [init]. Until then, the app is always online.
  */
 object ConnectivityRepositoryProvider {
 
-  // @Volatile: the repository can be set on one thread (for example a test) and read on another.
-  @Volatile private var android: ConnectivityRepository? = null
+  // @Volatile: the repository can be set on one thread (for example a test) and read on another
+  // (the main thread). It makes a write visible to every thread right away, so no thread keeps
+  // using a stale repository.
+  @Volatile private var androidRepository: ConnectivityRepository? = null
   @Volatile private var override: ConnectivityRepository? = null
 
   /**
@@ -24,8 +29,8 @@ object ConnectivityRepositoryProvider {
    */
   @Synchronized
   fun init(context: Context) {
-    if (android == null) {
-      android =
+    if (androidRepository == null) {
+      androidRepository =
           ConnectivityRepositoryAndroid(
               context,
               CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -38,12 +43,15 @@ object ConnectivityRepositoryProvider {
    * always online (for example in a test that does not care about the network).
    */
   var repository: ConnectivityRepository
-    get() = override ?: android ?: AlwaysOnline
+    get() = override ?: androidRepository ?: AlwaysOnline
     set(value) {
       override = value
     }
 
-  /** Forgets the repository that was set. Tests call it to undo an assignment. */
+  /**
+   * Goes back to the repository built by [init] (or the always-online one). Tests call it to undo an
+   * assignment.
+   */
   fun reset() {
     override = null
   }
