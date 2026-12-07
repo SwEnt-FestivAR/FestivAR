@@ -58,6 +58,7 @@ data class MemberPermissions(
  * @property canManageRoles whether the role of the current user lets them change roles at all. What
  *   they can do on each member is in [members].
  * @property canSeeChats whether the screen shows the "Chats" row opening the chats of the event.
+ * @property canLeaveEvent whether the screen offers to leave the event: every member but its owner.
  * @property members what the current user can do on each member, by [User.uid]. A member who is
  *   missing gets no action: [MemberPermissions] by default.
  */
@@ -68,6 +69,7 @@ data class EventDetailsPermissions(
     val canSeeTasks: Boolean = false,
     val canManageRoles: Boolean = false,
     val canSeeChats: Boolean = false,
+    val canLeaveEvent: Boolean = false,
     val members: Map<String, MemberPermissions> = emptyMap(),
 ) {
   /** What the current user can do on the member [userId]: no action if they are unknown. */
@@ -79,12 +81,15 @@ data class EventDetailsPermissions(
  *
  * @property event the loaded event, or null until loading succeeds.
  * @property permissions what the current user can do in the loaded event; nothing until it loads.
- * @property isUpdating true while a change of role or a kick is being saved, so a second tap does
- *   nothing.
+ * @property isUpdating true while a change of role, a kick or a leave is being saved, so a second
+ *   tap does nothing. It stays true after the user has left, since the screen is left for good.
  * @property isDeleting true while the event is being deleted, so a second tap does nothing.
  * @property isDeleted true once the event is deleted; the screen then leaves.
  * @property isKicked true once a load finds that the current user is no longer a member of the
  *   event (e.g. they were kicked); the screen then leaves.
+ * @property isGone true once a load finds that the event cannot be found (e.g. it was deleted); the
+ *   screen then leaves.
+ * @property hasLeft true once the current user has left the event; the screen then leaves.
  * @property errorMsg the string resource of the latest failure, or null. Without an [event], the
  *   loading failed; with one, a change or the deletion failed and the event shown is unchanged.
  */
@@ -96,6 +101,8 @@ data class EventDetailsUIState(
     val isDeleting: Boolean = false,
     val isDeleted: Boolean = false,
     val isKicked: Boolean = false,
+    val isGone: Boolean = false,
+    val hasLeft: Boolean = false,
 ) {
   /**
    * Whether the event can be deleted now: only with the permission, and never while a deletion or
@@ -103,6 +110,13 @@ data class EventDetailsUIState(
    */
   val canDelete: Boolean
     get() = permissions.canDeleteEvent && !isUpdating && !isDeleting
+
+  /**
+   * Whether the event can be left now: only with the permission, and never while a leave, a
+   * deletion or another change is running.
+   */
+  val canLeave: Boolean
+    get() = permissions.canLeaveEvent && !isUpdating && !isDeleting
 }
 
 /**
@@ -111,10 +125,11 @@ data class EventDetailsUIState(
  * Loading starts when the screen calls [fetchEvent], each time it comes back to the foreground. A
  * reload keeps the event shown until its result. A failed reload clears the currently displayed
  * event and exposes [EventDetailsUIState.errorMsg] so the screen can show an error. A reload that
- * finds the current user is no longer a member sets [EventDetailsUIState.isKicked] so the screen
- * leaves. A load still running when a newer load, a change of role, a kick or the deletion starts
- * is cancelled and never reaches the state. Its organizer can also delete the event with
- * [deleteEvent].
+ * finds the current user is no longer a member sets [EventDetailsUIState.isKicked], and one that
+ * cannot find the event sets [EventDetailsUIState.isGone], so the screen leaves. A load still
+ * running when a newer load, a change of role, a kick, a leave or the deletion starts is cancelled
+ * and never reaches the state. Its organizer can also delete the event with [deleteEvent], and
+ * every other member can leave it with [leaveEvent].
  *
  * @param dataRepository repository giving access to the events repository used to retrieve the
  *   event, and deleting the event with its tasks and the links of its members.
@@ -141,10 +156,11 @@ class EventDetailsViewModel(
    * current user in it, or a loading error. The event already shown stays until the result; only
    * the previous error is cleared at the start. If the current user is no longer a member of the
    * event (e.g. they were kicked), the state only has [EventDetailsUIState.isKicked] set, with no
-   * event, permissions or error. A failure clears the event and its permissions and sets the
-   * loading error. It cancels the previous load so an older result never overwrites a newer one,
-   * and a cancelled load changes nothing, not even with an error. Does nothing while a change is
-   * being saved or the event is being deleted.
+   * event, permissions or error. An event that cannot be found ([NoSuchElementException]) does the
+   * same with [EventDetailsUIState.isGone]. Any other failure clears the event and its permissions
+   * and sets the loading error. It cancels the previous load so an older result never overwrites a
+   * newer one, and a cancelled load changes nothing, not even with an error. Does nothing while a
+   * change is being saved or the event is being deleted.
    */
   fun fetchEvent() {
     if (_uiState.value.isUpdating || _uiState.value.isDeleting) return
@@ -163,6 +179,9 @@ class EventDetailsViewModel(
         }
       } catch (e: CancellationException) {
         throw e
+      } catch (_: NoSuchElementException) {
+        ensureActive()
+        _uiState.update { EventDetailsUIState(isGone = true) }
       } catch (_: Exception) {
         // A cancelled load must not blank the event with its error either.
         ensureActive()
@@ -231,18 +250,35 @@ class EventDetailsViewModel(
         eventsRepository.getEvent(eventId)
       }
 
+  /**
+   * Leaves the event with [DataRepository.quitEvent], then sets [EventDetailsUIState.hasLeft] so
+   * the screen leaves. [EventDetailsUIState.isUpdating] stays true after a success, since the
+   * screen is left for good. A failure keeps the event shown and sets
+   * [EventDetailsUIState.errorMsg]. Does nothing unless [EventDetailsPermissions.canLeaveEvent], so
+   * never for the owner, and under the guard of [save].
+   */
+  fun leaveEvent() {
+    if (!_uiState.value.permissions.canLeaveEvent) return
+    save(R.string.event_details_leave_failed) {
+      dataRepository.quitEvent(eventId, currentUserId)
+      null
+    }
+  }
+
   /** Clears [EventDetailsUIState.errorMsg] once the screen has shown it. */
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
   /**
    * Runs [applyAndResult] unless the event is not loaded, another change is being saved or the
    * event is being deleted, then shows the event it returns with the permissions recomputed, or
-   * [failedMsg] if it fails. [EventDetailsUIState.isUpdating] is set before the save starts, so a
-   * second tap does nothing until it ends. It cancels the load in progress, whose older event would
-   * overwrite the saved one or replace it with the loading error; the load is not restarted, so
-   * after a failed save the event from before that load stays until the next [fetchEvent].
+   * sets [EventDetailsUIState.hasLeft] if it returns null (the user is out of the event, and
+   * [EventDetailsUIState.isUpdating] stays true), or shows [failedMsg] if it fails.
+   * [EventDetailsUIState.isUpdating] is set before the save starts, so a second tap does nothing
+   * until it ends. It cancels the load in progress, whose older event would overwrite the saved one
+   * or replace it with the loading error; the load is not restarted, so after a failed save the
+   * event from before that load stays until the next [fetchEvent].
    */
-  private fun save(@StringRes failedMsg: Int, applyAndResult: suspend () -> Event) {
+  private fun save(@StringRes failedMsg: Int, applyAndResult: suspend () -> Event?) {
     val state = _uiState.value
     val canSave = state.event != null && !state.isUpdating && !state.isDeleting
     if (!canSave) return
@@ -253,7 +289,8 @@ class EventDetailsViewModel(
       try {
         val saved = applyAndResult()
         _uiState.update {
-          it.copy(event = saved, permissions = permissionsIn(saved), isUpdating = false)
+          if (saved == null) it.copy(hasLeft = true)
+          else it.copy(event = saved, permissions = permissionsIn(saved), isUpdating = false)
         }
       } catch (e: CancellationException) {
         _uiState.update { it.copy(isUpdating = false) }
@@ -278,6 +315,7 @@ class EventDetailsViewModel(
           canSeeTasks = event.canAct(currentUserId, Permission.CAN_SEE_TASK),
           canManageRoles = event.canAct(currentUserId, Permission.CAN_MANAGE_ROLES),
           canSeeChats = event.canAct(currentUserId, Permission.CAN_SEE_CHAT),
+          canLeaveEvent = event.ownerId != currentUserId,
           members = event.members.associate { it.uid to memberPermissionsIn(event, it.uid) },
       )
 

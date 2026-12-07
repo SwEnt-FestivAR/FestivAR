@@ -4,6 +4,7 @@ package com.android.festivar.ui.event.overview
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,6 +73,7 @@ import com.android.festivar.ui.components.layout.floatingShadow
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.components.states.FilterEmptyMessage
+import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.theme.AppTheme
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
@@ -89,8 +91,16 @@ object EventsOverviewScreenTestTags {
   const val EVENT_ACTIONS_BUTTON = "eventActionsFab"
   const val JOIN_EVENT_BUTTON = "joinEventFab"
   const val CREATE_EVENT_BUTTON = "createEventFab"
+  const val NOTICE = "eventsOverviewNotice"
+  const val NOTICE_DISMISS = "eventsOverviewNoticeDismiss"
 
   fun getTestTagForEventItem(event: Event): String = "eventItem${event.eventId}"
+}
+
+/** Why the user was sent back to the overview from an event they can no longer open. */
+enum class EventsOverviewNotice(@StringRes val message: Int) {
+  REMOVED_FROM_EVENT(R.string.events_overview_notice_removed),
+  EVENT_GONE(R.string.events_overview_notice_gone),
 }
 
 /**
@@ -102,6 +112,8 @@ object EventsOverviewScreenTestTags {
  * @param onSelectEvent Called when the user clicks on an [Event] card.
  * @param onJoinEvent Called when the user clicks on the "Join" button.
  * @param onAddEvent Called when the user clicks on the "Create" button.
+ * @param notice Why the user was sent back here, shown until dismissed; `null` shows nothing.
+ * @param onNoticeDismissed Called when the user dismisses the [notice].
  */
 @Composable
 fun EventsOverviewScreen(
@@ -109,6 +121,8 @@ fun EventsOverviewScreen(
     onSelectEvent: (Event) -> Unit = {},
     onJoinEvent: () -> Unit = {},
     onAddEvent: () -> Unit = {},
+    notice: EventsOverviewNotice? = null,
+    onNoticeDismissed: () -> Unit = {},
 ) {
   val uiState by eventsOverviewViewModel.uiState.collectAsState()
 
@@ -121,6 +135,8 @@ fun EventsOverviewScreen(
       onSelectEvent = onSelectEvent,
       onJoinEvent = onJoinEvent,
       onAddEvent = onAddEvent,
+      notice = notice,
+      onNoticeDismissed = onNoticeDismissed,
   )
 }
 
@@ -133,6 +149,8 @@ fun EventsOverviewScreen(
  * @param onSelectEvent Called when the user clicks on an [Event] card.
  * @param onJoinEvent Called when the user clicks on the "Join" button.
  * @param onAddEvent Called when the user clicks on the "Create" button.
+ * @param notice Why the user was sent back here, shown until dismissed; `null` shows nothing.
+ * @param onNoticeDismissed Called when the user clicks on "Dismiss" in the [notice].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,6 +161,8 @@ fun EventsOverviewContent(
     onSelectEvent: (Event) -> Unit = {},
     onJoinEvent: () -> Unit = {},
     onAddEvent: () -> Unit = {},
+    notice: EventsOverviewNotice? = null,
+    onNoticeDismissed: () -> Unit = {},
 ) {
   Scaffold(
       topBar = {
@@ -163,6 +183,18 @@ fun EventsOverviewContent(
               canCreateEvent = uiState.canCreateEvent,
               onJoinEvent = onJoinEvent,
               onAddEvent = onAddEvent,
+          )
+        }
+      },
+      snackbarHost = {
+        if (notice != null) {
+          NoticeSnackbar(
+              message = stringResource(notice.message),
+              actionLabel = stringResource(R.string.action_dismiss),
+              onAction = onNoticeDismissed,
+              modifier =
+                  Modifier.padding(horizontal = 20.dp).testTag(EventsOverviewScreenTestTags.NOTICE),
+              actionModifier = Modifier.testTag(EventsOverviewScreenTestTags.NOTICE_DISMISS),
           )
         }
       },

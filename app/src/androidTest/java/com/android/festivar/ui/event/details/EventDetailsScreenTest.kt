@@ -44,6 +44,8 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
 import io.mockk.mockk
 import io.mockk.verify
@@ -356,30 +358,6 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("of 0").assertIsDisplayed()
   }
 
-  /**
-   * Breaks if a failed fetch does not show the error, or leaves the event or its actions visible.
-   */
-  @Test
-  fun displaysErrorWhenEventCannotBeFetched() {
-    setContentFailingToFetch()
-
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertTrue(
-        composeTestRule
-            .onAllNodesWithTag(EventDetailsScreenTestTags.EVENT_NAME)
-            .fetchSemanticsNodes()
-            .isEmpty()
-    )
-    assertTrue(
-        composeTestRule
-            .onAllNodesWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON)
-            .fetchSemanticsNodes()
-            .isEmpty()
-    )
-  }
-
   /** Breaks if See tasks does not call its callback exactly once. */
   @Test
   fun clickingSeeTasksButtonCallsOnTasksButtonClicked() {
@@ -534,10 +512,14 @@ class EventDetailsScreenTest {
     verify(exactly = 1) { onBack() }
   }
 
-  private fun dataRepositoryWith(eventsRepository: EventsRepository) =
+  private fun dataRepositoryWith(
+      eventsRepository: EventsRepository,
+      users: List<User> = emptyList(),
+  ) =
       DataRepositoryLocal(
           authRepository = FakeAuthRepository(),
           eventsRepository = eventsRepository,
+          usersRepository = UsersRepositoryLocal(users),
       )
 
   /**
@@ -696,7 +678,10 @@ class EventDetailsScreenTest {
     assertEquals(0, leaves)
   }
 
-  /** Breaks if a member who can edit the event without owning it is offered Delete event. */
+  /**
+   * Breaks if a member who can edit the event without owning it is offered Delete event, or is not
+   * offered Leave event in its place.
+   */
   @Test
   fun staffManagerSeesMenuWithoutDelete() {
     val manager = User(uid = "manager", name = "Mona M.")
@@ -707,28 +692,103 @@ class EventDetailsScreenTest {
 
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EDIT_MENU_ITEM).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DELETE_MENU_ITEM).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_MENU_ITEM).assertIsDisplayed()
   }
 
-  /** Breaks if a volunteer (a visitor) gets the menu button or the chats row. */
+  /** Breaks if a volunteer (a visitor) gets the chats row. */
   @Test
-  fun volunteerSeesNoMenuNorChats() {
+  fun volunteerSeesNoChats() {
     val volunteer = User(uid = "volunteer", name = "Vera V.")
     setContent(eventSameMonth.addMember(volunteer), volunteer.uid)
 
-    composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
-        .assertDoesNotExist()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).assertDoesNotExist()
   }
 
-  /** Breaks if the menu button shows while the event failed to load. */
+  /**
+   * Breaks if an event that cannot be found does not make the screen leave, or makes it leave
+   * twice.
+   */
   @Test
-  fun noMenuWhenEventCannotBeFetched() {
-    setContentFailingToFetch()
+  fun anEventThatCannotBeFoundLeavesThroughOnEventGone() {
+    var gone = 0
+    setContent(
+        eventSameMonth,
+        dataRepository = dataRepositoryWith(EventsRepositoryLocal()),
+        onEventGone = { gone++ },
+    )
 
+    composeTestRule.waitUntil { gone > 0 }
+    composeTestRule.waitForIdle()
+    assertEquals(1, gone)
+  }
+
+  /**
+   * Breaks if a failed load shows parts of the event or the menu, offers no retry, the retry loads
+   * nothing, or the screen is blank while it loads.
+   */
+  @Test
+  fun aFailedLoadOffersARetryThatLoadsTheEventBehindASpinner() {
+    val gate = CompletableDeferred<Unit>()
+    val base = EventsRepositoryLocal(listOf(eventSameMonth))
+    var fetches = 0
+    val failingOnce =
+        object : EventsRepository by base {
+          override suspend fun getEvent(eventId: String): Event {
+            if (fetches++ == 0) throw IllegalStateException("fetch failed")
+            gate.await()
+            return base.getEvent(eventId)
+          }
+        }
+    setContent(eventSameMonth, dataRepository = dataRepositoryWith(failingOnce))
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
         .assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertDoesNotExist()
+    gate.complete(Unit)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(EventDetailsScreenTestTags.EVENT_NAME)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+  }
+
+  /**
+   * Breaks if a member without the edit right has no way to leave, leaving skips the confirmation,
+   * or Stay leaves anyway.
+   */
+  @Test
+  fun aMemberWhoCannotDeleteIsAskedBeforeLeavingFromTheMenu() {
+    val visitor = User(uid = "visitor", name = "Vera V.", joinedEvents = listOf(EVENT_ID))
+    val event = eventSameMonth.addMember(visitor)
+    var left = 0
+    setContent(
+        event,
+        visitor.uid,
+        dataRepository = dataRepositoryWith(EventsRepositoryLocal(listOf(event)), listOf(visitor)),
+        onEventLeft = { left++ },
+    )
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EDIT_MENU_ITEM).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DELETE_MENU_ITEM).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_MENU_ITEM).performClick()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Leave Fête de l'Asso 2026?").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_DISMISS_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_DIALOG).assertDoesNotExist()
+    assertEquals(0, left)
   }
 
   /** Breaks if Edit event does not call the edit callback and close the menu. */
@@ -765,32 +825,6 @@ class EventDetailsScreenTest {
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
   @SuppressLint("ViewModelConstructorInComposable")
-  private fun setContentFailingToFetch() {
-    composeTestRule.setContent {
-      EventDetailsScreen(
-          viewModel =
-              EventDetailsViewModel(
-                  dataRepositoryWith(
-                      object : EventsRepository by EventsRepositoryLocal() {
-                        override suspend fun getEvent(eventId: String): Event {
-                          throw IllegalStateException("fetch failed")
-                        }
-                      }
-                  ),
-                  eventId = "missing",
-                  currentUserId = "user",
-              ),
-          onTasksButtonClicked = {},
-          onAnnouncementsClicked = {},
-          onChatsClicked = {},
-          onEditClicked = {},
-          onBack = {},
-      )
-    }
-    composeTestRule.waitForIdle()
-  }
-
-  @SuppressLint("ViewModelConstructorInComposable")
   private fun setContent(
       event: Event,
       currentUserId: String = event.ownerId,
@@ -803,6 +837,8 @@ class EventDetailsScreenTest {
       onChatsClicked: () -> Unit = {},
       onMapClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
+      onEventGone: () -> Unit = {},
+      onEventLeft: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
       onArClicked: (String) -> Unit = {},
   ) {
@@ -820,6 +856,8 @@ class EventDetailsScreenTest {
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,
+            onEventGone = onEventGone,
+            onEventLeft = onEventLeft,
             onArClicked = onArClicked,
         )
       }
