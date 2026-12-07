@@ -22,6 +22,7 @@ import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.model.voicenote.VoiceNote
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -30,6 +31,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.coroutines.Continuation
@@ -1035,6 +1037,7 @@ class ChatViewModelTest {
     var addMessageAfterStoreFailure: Exception? = null
     var deleteMessageCallCount = 0
     var deleteMessageAfterStoreFailure: Exception? = null
+    var deleteMessageFailure: Exception? = null
     var getCallCount = 0
     var beforeGet: suspend () -> Unit = {}
     var beforeAdd: suspend () -> Unit = {}
@@ -1086,6 +1089,7 @@ class ChatViewModelTest {
 
     override suspend fun deleteMessage(chatId: String, messageId: String) {
       deleteMessageCallCount++
+      deleteMessageFailure?.let { throw it }
       chatState = chatState.deleteMessage(messageId)
       deleteMessageAfterStoreFailure?.let {
         deleteMessageAfterStoreFailure = null
@@ -1100,5 +1104,550 @@ class ChatViewModelTest {
     override suspend fun removeMember(chatId: String, userId: String) {
       chatState = chatState.removeMember(userId)
     }
+  }
+
+  @Test
+  fun canSendIsFalseWhenCanAccessChatIsFalse() {
+    val state = ChatUiState(chat = chat, isLoading = false, canAccessChat = false)
+    assertFalse(state.canSend)
+  }
+
+  @Test
+  fun canRetryBranchCoverage() {
+    assertFalse(ChatUiState(errorMsg = null, isChatUnavailable = false).canRetry)
+    assertFalse(
+        ChatUiState(errorMsg = R.string.chat_send_failed, isChatUnavailable = true).canRetry
+    )
+    assertFalse(
+        ChatUiState(errorMsg = R.string.chat_document_full, isChatUnavailable = false).canRetry
+    )
+    assertFalse(
+        ChatUiState(errorMsg = R.string.chat_empty_message, isChatUnavailable = false).canRetry
+    )
+    assertFalse(
+        ChatUiState(errorMsg = R.string.chat_image_too_large, isChatUnavailable = false).canRetry
+    )
+    assertTrue(
+        ChatUiState(errorMsg = R.string.chat_send_failed, isChatUnavailable = false).canRetry
+    )
+  }
+
+  @Test
+  fun loadChatHandlesNoSuchElementException() {
+    localChatRepo.getFailure = NoSuchElementException("not found")
+    val vm = viewModel()
+
+    vm.loadChat()
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun loadChatRefreshFailureShowsRefreshFailed() {
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(chat, vm.uiState.value.chat)
+    assertNull(vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = IOException("offline")
+    vm.loadChat()
+
+    assertEquals(chat, vm.uiState.value.chat)
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun getAuthorizedChatRejectsMismatchedChatEventId() {
+    val mismatchedChat = chat.copy(eventId = "other-event")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = ScriptedChatRepository(mismatchedChat),
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2")
+    vm.loadChat()
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun getAuthorizedChatRejectsChatNotInEventChatIds() {
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event.copy(chatIds = emptyList()))),
+            usersRepository = users,
+            chatRepository = ScriptedChatRepository(chat),
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2")
+    vm.loadChat()
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun getAuthorizedChatRejectsNonMemberWhenChatIdDiffersFromEventId() {
+    val subChat = chat.copy(chatId = "sub-c1", eventId = "e1", members = listOf("u1"))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository =
+                EventsRepositoryLocal(listOf(event.copy(chatIds = listOf("sub-c1")))),
+            usersRepository = users,
+            chatRepository = ScriptedChatRepository(subChat),
+        )
+    val vm = ChatViewModel("e1", "sub-c1", dataRepo, "u2")
+    vm.loadChat()
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun pollingStopsWhenChatBecomesUnavailable() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    localChatRepo.chatState = chat
+    vm.startPolling()
+
+    val method = vm.javaClass.getDeclaredMethod("closeUnavailableChat")
+    method.isAccessible = true
+    method.invoke(vm)
+
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+    assertTrue(vm.uiState.value.isChatUnavailable)
+  }
+
+  @Test
+  fun pollingHandlesRefreshFailedErrorAndUnavailableChat() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+
+    localChatRepo.getFailure = IOException("network error")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = null
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertNull(vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = NoSuchElementException("gone")
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertTrue(vm.uiState.value.isChatUnavailable)
+
+    vm.stopPolling()
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun pollChatUpdateCatchesNoSuchElementDuringPoll() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    assertEquals(chat, vm.uiState.value.chat)
+
+    localChatRepo.getFailure = NoSuchElementException("deleted")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun pollChatUpdateExceptionPreservesExistingError() {
+    val vm = viewModel()
+    vm.loadChat()
+
+    localChatRepo.addMessageFailure = IOException("send fail")
+    vm.sendMessage(MessageContent.Text("Fail"))
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = IOException("poll fail")
+    val pollMethod = vm.javaClass.getDeclaredMethod("pollChatUpdate", Continuation::class.java)
+    pollMethod.isAccessible = true
+    runBlocking { pollMethod.invoke(vm, null) }
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun sendMessageSucceedsWithVoiceContent() {
+    val vm = viewModel().also { it.loadChat() }
+    val voiceNote =
+        VoiceNote(
+            id = "vn1",
+            audioUrl = "https://example.com/audio.m4a",
+            duration = Duration.ofSeconds(5),
+            createdAt = sentAt,
+            waveform = listOf(0.5f),
+        )
+    val voiceContent = MessageContent.Voice(voiceNote)
+    vm.sendMessage(voiceContent)
+
+    val savedMessage = runBlocking { localChatRepo.getChat("c1") }.messages.last()
+    assertTrue(savedMessage.content is MessageContent.Voice)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun sendMessageHandlesChatUnavailableException() {
+    val eventRepo = EventsRepositoryLocal(listOf(event))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = eventRepo,
+            usersRepository = users,
+            chatRepository = localChatRepo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    assertTrue(vm.uiState.value.canSend)
+
+    runBlocking {
+      eventRepo.editEvent("e1", event.copy(roles = mapOf("u1" to Role.OWNER, "u2" to Role.VISITOR)))
+    }
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun sendMessageFailureVerificationThrowsNoSuchElementException() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.addMessageFailure = IOException("write failed")
+    localChatRepo.getFailure = NoSuchElementException("chat deleted")
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertNull(vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    localChatRepo.addMessageFailure = null
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun sendMessageFailureVerificationThrowsCancellationException() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.addMessageFailure = IOException("write failed")
+    localChatRepo.getFailure = CancellationException("cancelled")
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertFalse(vm.uiState.value.isSending)
+    localChatRepo.addMessageFailure = null
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun sendMessageFailureVerificationThrowsGenericExceptionAndMessageNotStored() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.addMessageFailure = IOException("write failed")
+    localChatRepo.getFailure = IOException("network down during refresh")
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    localChatRepo.addMessageFailure = null
+    localChatRepo.getFailure = null
+  }
+
+  @Test
+  fun completeMessageSendHandlesNullChat() {
+    val vm = viewModel()
+    val method =
+        vm.javaClass.getDeclaredMethod(
+            "completeMessageSend",
+            ChatMessage::class.java,
+            Chat::class.java,
+            Continuation::class.java,
+        )
+    method.isAccessible = true
+    val msg = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hi"))
+    runBlocking { method.invoke(vm, msg, null, null) }
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun completeMessageSendDraftClearingBranches() {
+    val vm = viewModel().also { it.loadChat() }
+    vm.updateMessageDraft("Hello")
+    assertEquals("Hello", vm.uiState.value.messageDraft)
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+    assertEquals("", vm.uiState.value.messageDraft)
+
+    vm.updateMessageDraft("Draft")
+    vm.sendMessage(MessageContent.Text("Different sent text"))
+    assertEquals("Draft", vm.uiState.value.messageDraft)
+  }
+
+  @Test
+  fun completeMessageSendRefreshThrowsNoSuchElement() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.refreshFailure = NoSuchElementException("gone")
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    localChatRepo.refreshFailure = null
+  }
+
+  @Test
+  fun completeMessageSendRefreshThrowsCancellation() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.refreshFailure = CancellationException("cancelled")
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertFalse(vm.uiState.value.isSending)
+    localChatRepo.refreshFailure = null
+    localChatRepo.chatState = chat
+  }
+
+  @Test
+  fun completeMessageSendRefreshThrowsGenericException() {
+    val vm = viewModel().also { it.loadChat() }
+    localChatRepo.refreshFailure = IOException("refresh failed")
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    localChatRepo.refreshFailure = null
+  }
+
+  @Test
+  fun completeMessageSendNonMemberBranch() {
+    val nonMemberChat = chat.copy(members = listOf("u1"))
+    val chatRepo = ScriptedChatRepository(nonMemberChat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = chatRepo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    assertFalse(vm.uiState.value.isMember)
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+    assertFalse(vm.uiState.value.isMember)
+  }
+
+  @Test
+  fun deleteMessageIgnoredWhenChatNull() {
+    val vm = viewModel()
+    vm.deleteMessage("m2")
+    assertNull(vm.uiState.value.chat)
+  }
+
+  @Test
+  fun deleteMessageIgnoredWhenMessageNotFound() {
+    val vm = viewModel().also { it.loadChat() }
+    vm.deleteMessage("nonexistent-id")
+    assertEquals(1, vm.uiState.value.chat?.messages?.size)
+  }
+
+  @Test
+  fun deleteMessageHandlesAlreadyDeletedMessageOnServer() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    runBlocking { repo.deleteMessage("c1", "m2") }
+
+    vm.deleteMessage("m2")
+    assertEquals(0, vm.uiState.value.chat?.messages?.size)
+  }
+
+  @Test
+  fun deleteMessageHandlesChatUnavailableException() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    repo.getFailure = NoSuchElementException("gone")
+
+    vm.deleteMessage("m2")
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun deleteMessageHandlesCancellationException() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    repo.getFailure = CancellationException("cancelled")
+
+    vm.deleteMessage("m2")
+
+    assertFalse(vm.uiState.value.isSending)
+    repo.getFailure = null
+  }
+
+  @Test
+  fun deleteMessageFailureVerificationThrowsNoSuchElement() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    repo.deleteMessageFailure = IOException("delete failed")
+    repo.getFailure = NoSuchElementException("chat deleted")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+
+    vm.deleteMessage("m2")
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  @Test
+  fun deleteMessageFailureVerificationThrowsCancellation() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    repo.deleteMessageFailure = IOException("delete failed")
+    repo.getFailure = CancellationException("cancelled")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+
+    vm.deleteMessage("m2")
+
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  @Test
+  fun deleteMessageFailureVerificationThrowsGenericExceptionAndNotDeleted() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+
+    repo.deleteMessageFailure = IOException("delete failed")
+    repo.getFailure = IOException("refresh failed")
+
+    vm.deleteMessage("m2")
+
+    assertEquals(R.string.chat_delete_message_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    repo.deleteMessageFailure = null
+    repo.getFailure = null
+  }
+
+  @Test
+  fun deleteMessageRecognizesDeletionWhenVerificationSucceedsDespiteWriteFailure() {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val baseRepo = ScriptedChatRepository(u2Chat)
+    var firstCall = true
+    val repo =
+        object : ChatRepository by baseRepo {
+          override suspend fun deleteMessage(chatId: String, messageId: String) {
+            if (firstCall) {
+              firstCall = false
+              baseRepo.chatState = baseRepo.chatState.deleteMessage(messageId)
+              throw IOException("simulated write failure but succeeded on server")
+            }
+            baseRepo.deleteMessage(chatId, messageId)
+          }
+        }
+    val vm =
+        ChatViewModel(
+                "e1",
+                "c1",
+                DataRepositoryLocal(
+                    authRepository = mockk(),
+                    tasksRepository = mockk(),
+                    eventsRepository = EventsRepositoryLocal(listOf(event)),
+                    usersRepository = users,
+                    chatRepository = repo,
+                ),
+                "u2",
+            )
+            .also { it.loadChat() }
+
+    vm.deleteMessage("m2")
+
+    assertEquals(0, vm.uiState.value.chat?.messages?.size)
+    assertNull(vm.uiState.value.errorMsg)
   }
 }

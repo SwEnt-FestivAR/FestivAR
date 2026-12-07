@@ -6,6 +6,7 @@ import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
 import io.mockk.*
 import java.lang.reflect.InvocationTargetException
@@ -138,5 +139,33 @@ class ChatRepositoryFirebaseTest {
     assertThrows(IllegalArgumentException::class.java) {
       runBlocking { repository.editChat("c1", chat.copy(chatId = "c2")) }
     }
+  }
+
+  @Test
+  fun addMessage_throwsChatDocumentFullExceptionOnInvalidArgument() {
+    every { db.collection(any()) } returns collectionRef
+    every { collectionRef.document(any()) } returns documentRef
+    every { db.runTransaction<Any>(any()) } throws
+        FirebaseFirestoreException("Full", FirebaseFirestoreException.Code.INVALID_ARGUMENT)
+
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hello"))
+    assertThrows(ChatDocumentFullException::class.java) {
+      runBlocking { repository.addMessage("c1", message) }
+    }
+  }
+
+  @Test
+  fun addMessage_rethrowsFirebaseFirestoreExceptionWhenOtherCode() {
+    every { db.collection(any()) } returns collectionRef
+    every { collectionRef.document(any()) } returns documentRef
+    every { db.runTransaction<Any>(any()) } throws
+        FirebaseFirestoreException("Aborted", FirebaseFirestoreException.Code.ABORTED)
+
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hello"))
+    val ex =
+        assertThrows(FirebaseFirestoreException::class.java) {
+          runBlocking { repository.addMessage("c1", message) }
+        }
+    assertEquals(FirebaseFirestoreException.Code.ABORTED, ex.code)
   }
 }
