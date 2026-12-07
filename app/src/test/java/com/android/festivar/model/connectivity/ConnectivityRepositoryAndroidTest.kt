@@ -84,6 +84,16 @@ class ConnectivityRepositoryAndroidTest {
     assertFalse(repository.isOnline.value)
   }
 
+  /** Breaks if the app starts online on a network whose capabilities Android does not know. */
+  @Test
+  fun startsOfflineWhenTheCapabilitiesAreUnknown() = runTest {
+    shadowOf(connectivityManager).setNetworkCapabilities(network, null)
+
+    val repository = ConnectivityRepositoryAndroid(context, backgroundScope)
+
+    assertFalse(repository.isOnline.value)
+  }
+
   /**
    * Breaks if a network that Android did not validate (e.g. behind a login page) counts as online.
    */
