@@ -7,6 +7,7 @@ package com.android.festivar.ui.event.edit
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,6 +48,7 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
@@ -77,7 +78,6 @@ object EditEventScreenTestTags {
   const val SAVE_BUTTON = "editEventSaveButton"
   const val SAVING_INDICATOR = "editEventSaving"
   const val FETCH_ERROR = "editEventFetchError"
-  const val FETCH_RETRY = "editEventFetchRetry"
   const val SAVE_ERROR = "editEventSaveError"
   const val DISCARD_CONFIRM = "editEventDiscardConfirm"
   const val DISCARD_KEEP_EDITING = "editEventDiscardKeepEditing"
@@ -255,7 +255,10 @@ fun EditEventContent(
               modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
               contentAlignment = Alignment.Center,
           ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
               Text(
                   text = stringResource(state.errorFetchMsg),
                   color = MaterialTheme.colorScheme.error,
@@ -263,12 +266,7 @@ fun EditEventContent(
                   textAlign = TextAlign.Center,
                   modifier = Modifier.testTag(EditEventScreenTestTags.FETCH_ERROR),
               )
-              TextButton(
-                  onClick = actions.onRetry,
-                  modifier = Modifier.testTag(EditEventScreenTestTags.FETCH_RETRY),
-              ) {
-                Text(stringResource(R.string.action_retry))
-              }
+              RetryButton(onClick = actions.onRetry)
             }
           }
     }

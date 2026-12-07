@@ -7,7 +7,6 @@
     <string name="profile_save">Enregistrer les modifications</string>
     <string name="profile_saved">Enregistré</string>
     <string name="profile_sign_out">Se déconnecter</string>
-    <string name="profile_retry">Réessayer</string>
     <string name="profile_load_failed">Impossible de charger votre profil.</string>
     <string name="profile_save_failed">Impossible de mettre à jour votre profil.</string>
     <string name="profile_picture_save_failed">Impossible de mettre à jour votre photo de profil</string>

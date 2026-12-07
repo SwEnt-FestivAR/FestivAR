@@ -429,7 +429,7 @@ class AnnouncementFeedViewModelTest {
     expectedCanCreate.forEach { (role, canCreate) ->
       val userId = if (role == Role.OWNER) OWNER_ID else MEMBER_ID
       val event = if (role == Role.OWNER) event(infoToday) else eventWithMember(role, infoToday)
-      val viewModel = feedViewModel(EventsRepositoryLocal(listOf(event)), userId = { userId })
+      val viewModel = feedViewModel(EventsRepositoryLocal(listOf(event)), userId = userId)
 
       viewModel.refreshUIState()
 
@@ -448,7 +448,7 @@ class AnnouncementFeedViewModelTest {
   /** Breaks if a non-member keeps a permission or the announcements, or gets a load error. */
   @Test
   fun aUserWhoIsNotAMemberHasNoPermissionNoAnnouncementAndNoError() = runTest {
-    val viewModel = feedViewModel(userId = { "stranger" })
+    val viewModel = feedViewModel(userId = "stranger")
 
     viewModel.refreshUIState()
 
@@ -468,7 +468,7 @@ class AnnouncementFeedViewModelTest {
   fun aFailedFetchKeepsThePreviousPermissions() = runTest {
     val repository = ControllableEventsRepository(eventWithMember(Role.TEAM_LEAD))
     repository.failure = IllegalStateException("fetch failed")
-    val viewModel = feedViewModel(repository, userId = { MEMBER_ID })
+    val viewModel = feedViewModel(repository, userId = MEMBER_ID)
 
     viewModel.refreshUIState()
 
@@ -493,7 +493,7 @@ class AnnouncementFeedViewModelTest {
   @Test
   fun eachFetchRecomputesThePermissionsFromTheLatestRoles() = runTest {
     val repository = ControllableEventsRepository(eventWithMember(Role.STAFF, infoToday))
-    val viewModel = feedViewModel(repository, userId = { MEMBER_ID })
+    val viewModel = feedViewModel(repository, userId = MEMBER_ID)
     viewModel.refreshUIState()
     assertFalse(viewModel.uiState.value.permissions.canCreateAnnouncement)
 
@@ -515,20 +515,6 @@ class AnnouncementFeedViewModelTest {
     assertTrue(kicked.hasNoAnnouncements)
   }
 
-  /** Breaks if the uid is read once when the ViewModel is built instead of at each fetch. */
-  @Test
-  fun theCurrentUserIsReadAtEachFetch() = runTest {
-    var currentUser = OWNER_ID
-    val viewModel = feedViewModel(userId = { currentUser })
-    viewModel.refreshUIState()
-    assertTrue(viewModel.uiState.value.permissions.canCreateAnnouncement)
-
-    currentUser = "stranger"
-    viewModel.refreshUIState()
-
-    assertFalse(viewModel.uiState.value.permissions.canSeeAnnouncements)
-  }
-
   /**
    * Breaks if an older fetch that ends after it was cancelled sets its stale permissions, which
    * would send a member out of the feed.
@@ -536,7 +522,7 @@ class AnnouncementFeedViewModelTest {
   @Test
   fun aCancelledFetchDoesNotChangeThePermissions() = runTest {
     val repository = GatedEventsRepository(ignoresCancellation = true)
-    val viewModel = feedViewModel(repository, userId = { MEMBER_ID })
+    val viewModel = feedViewModel(repository, userId = MEMBER_ID)
     viewModel.refreshUIState()
     viewModel.refreshUIState()
     val (olderFetch, newerFetch) = repository.fetches
@@ -555,12 +541,12 @@ class AnnouncementFeedViewModelTest {
 
   private fun feedViewModel(
       repository: EventsRepository = EventsRepositoryLocal(listOf(figmaEvent)),
-      userId: () -> String = { OWNER_ID },
+      userId: String = OWNER_ID,
   ) =
       AnnouncementFeedViewModel(
           EVENT_ID,
           DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
-          currentUserId = userId,
+          userId = userId,
           clock = clock,
       )
 
