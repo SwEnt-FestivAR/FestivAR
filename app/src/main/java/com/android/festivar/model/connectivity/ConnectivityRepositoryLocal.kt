@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * A [ConnectivityRepository] that does not listen to the device: its state only changes when
- * [isOnline] is set by hand. It is used until [ConnectivityRepositoryProvider.init], and by tests and
- * previews.
+ * [isOnline] is set by hand. It is used until [ConnectivityRepositoryProvider.init], and by tests
+ * and previews.
  *
  * @param online Whether the app starts online.
  */
