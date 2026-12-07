@@ -208,6 +208,26 @@ class EventRepositoryFirebaseTest {
     }
   }
 
+  /**
+   * Breaks if one malformed event of a user makes the whole fetch of their events fail, instead of
+   * being left out of the result.
+   */
+  @Test
+  fun getEventsForUser_skipsAMalformedDocumentAndReturnsTheGoodEventAlone() = runBlocking {
+    repository.addEvent(event)
+    val broken = Firebase.firestore.collection("events").document("${event.eventId}-broken")
+    // No title, so the mapper cannot build an event from it.
+    broken
+        .set(mapOf("eventId" to broken.id, "ownerId" to "user-1", "members" to listOf("user-1")))
+        .await()
+
+    try {
+      assertEquals(listOf(event), repository.getEventsForUser("user-1"))
+    } finally {
+      broken.delete().await()
+    }
+  }
+
   /** Breaks if editEvent does not replace the stored event. */
   @Test
   fun editEvent_updatesExistingEvent() = runBlocking {
