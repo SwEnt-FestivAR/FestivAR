@@ -78,8 +78,8 @@ class EventPermissionHandlerTest {
 
   /**
    * Breaks if editing or deleting a task stops following the permissions on every task: a team lead
-   * can, a staff member cannot, even on a task they own. No current role has the `_OWN_` task
-   * permissions without the ones on every task, so owning a task never adds a right on its own.
+   * can on another member's task, a staff member cannot even on a task they own, and a visitor
+   * cannot edit.
    */
   @Test
   fun canEditAndDeleteTask_followThePermissionsOnEveryTask() {
