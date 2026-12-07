@@ -556,6 +556,145 @@ class ArViewModelTest {
     assertTrue(state.objectsUnavailable)
   }
 
+  // What the anchor stands at.
+
+  /**
+   * Breaks if a site without objects cannot be anchored, or is not anchored at its origin: an
+   * object stored afterwards 5 m north of the origin would not be 5 m in front of an anchor that
+   * faces north.
+   */
+  @Test
+  fun aSiteWithoutObjectsIsAnchoredAtItsOrigin() {
+    show()
+    assertNull(state.anchorReference)
+
+    placeAnchor(0.0)
+    store(stage)
+
+    assertEquals(LocalPosition(0.0, 0.0), state.anchorPlanPosition)
+    assertEquals(0.0, placementOf("stage").placement.x, DELTA)
+    assertEquals(-5.0, placementOf("stage").placement.z, DELTA)
+  }
+
+  /** Breaks if an object the event does not have can be chosen, on an empty site for instance. */
+  @Test
+  fun anObjectTheEventDoesNotHaveCannotBeChosenAsReference() {
+    show()
+
+    viewModel.onAnchorReferenceChosen("stage")
+
+    assertNull(state.anchorReferenceId)
+  }
+
+  /**
+   * Breaks if an anchor placed at an object is not taken to stand where that object is on the plan:
+   * the object would not be drawn at the anchor, and the others not around it.
+   */
+  @Test
+  fun anAnchorPlacedAtAnObjectDrawsThatObjectAtTheAnchorAndTheOthersAroundIt() {
+    store(stage, tent)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    assertEquals(stage, state.anchorReference)
+
+    placeAnchor(0.0)
+
+    assertEquals(stage.position, state.anchorPlanPosition)
+    assertEquals(0.0, placementOf("stage").placement.x, DELTA)
+    assertEquals(0.0, placementOf("stage").placement.z, DELTA)
+    // The tent is 3 m east and 5 m south of the stage: to the right of an anchor that faces north,
+    // and behind it.
+    assertEquals(3.0, placementOf("tent").placement.x, DELTA)
+    assertEquals(5.0, placementOf("tent").placement.z, DELTA)
+  }
+
+  /** Breaks if choosing the origin again after an object still anchors at the object. */
+  @Test
+  fun choosingTheOriginAgainAnchorsAtTheOrigin() {
+    store(stage)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+
+    viewModel.onAnchorReferenceChosen(null)
+    placeAnchor(0.0)
+
+    assertEquals(LocalPosition(0.0, 0.0), state.anchorPlanPosition)
+  }
+
+  /**
+   * Breaks if a reference deleted before the tap is still used, or the screen keeps naming it: the
+   * anchor would be placed at an object that has no position any more.
+   */
+  @Test
+  fun aReferenceDeletedBeforeTheTapGivesWayToTheOrigin() {
+    store(stage, tent)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+
+    runBlocking { objects.deleteObject(EVENT, "stage") }
+    placeAnchor(0.0)
+
+    assertNull(state.anchorReferenceId)
+    assertEquals(LocalPosition(0.0, 0.0), state.anchorPlanPosition)
+  }
+
+  /**
+   * Breaks if the anchor follows its reference once placed: moving or deleting that object from
+   * another phone would shift every other object under the user.
+   */
+  @Test
+  fun aReferenceMovedOrDeletedAfterTheTapLeavesTheOthersWhereTheyAre() {
+    store(stage, tent)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    placeAnchor(0.0)
+    val before = placementOf("tent").placement
+
+    runBlocking { objects.editObject(stage.copy(position = LocalPosition(40.0, 40.0))) }
+    assertEquals(before, placementOf("tent").placement)
+    assertEquals(40.0, placementOf("stage").placement.x, DELTA)
+
+    runBlocking { objects.deleteObject(EVENT, "stage") }
+    assertEquals(before, placementOf("tent").placement)
+  }
+
+  /**
+   * Breaks if the reference can be changed under a placed anchor, which would say the user stands
+   * somewhere else without anything moving, or if it cannot be changed while the anchor is placed
+   * again.
+   */
+  @Test
+  fun theReferenceIsChosenBeforeTheAnchorAndWhileItIsPlacedAgain() {
+    store(stage, tent)
+    show()
+    placeAnchor(0.0)
+    assertFalse(state.canChooseAnchorReference)
+
+    viewModel.onAnchorReferenceChosen("tent")
+    assertNull(state.anchorReferenceId)
+
+    viewModel.onRealignRequested()
+    assertTrue(state.canChooseAnchorReference)
+    viewModel.onAnchorReferenceChosen("tent")
+    viewModel.onAnchorPlaced(0.0)
+
+    assertEquals(tent.position, state.anchorPlanPosition)
+  }
+
+  /** Breaks if a new AR session forgets what the user said they stand at. */
+  @Test
+  fun aNewSessionKeepsTheChosenReference() {
+    store(stage)
+    show()
+    viewModel.onAnchorReferenceChosen("stage")
+    placeAnchor(0.0)
+
+    viewModel.onSessionStarted()
+
+    assertEquals("stage", state.anchorReferenceId)
+    assertTrue(state.canChooseAnchorReference)
+  }
+
   // The heading.
 
   /** Breaks if the latest heading of the compass is not kept for the camera. */

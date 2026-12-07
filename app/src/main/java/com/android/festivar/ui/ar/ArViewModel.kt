@@ -25,7 +25,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Where the anchor stands on the plan of the site: at its origin. */
+/**
+ * The origin of the plan of the site, which is where the event is pinned on the map. An anchor
+ * stands there unless the user chose an object to stand at.
+ */
 private val PLAN_ORIGIN = LocalPosition(0.0, 0.0)
 
 /** How far the user is in placing the anchor. */
@@ -87,6 +90,12 @@ data class ArObjectPlacement(
  * @property canEditLayout whether the user may edit the layout, which counts as editing the event.
  * @property realigning the user asked to place the anchor again: the next tap on the ground moves
  *   it.
+ * @property anchorReferenceId the object the user says they stand at for the next anchor, always
+ *   one of [objects]. `null` is the origin of the site, where the event is pinned on the map: it is
+ *   the only choice on a site without objects.
+ * @property anchorPlanPosition where the placed anchor stands on the plan. It is taken from the
+ *   reference when the anchor is placed and kept, so that a reference moved or deleted afterwards
+ *   does not shift the whole layout under the user.
  */
 data class ArUiState(
     val phase: ArPhase = ArPhase.SCANNING,
@@ -101,6 +110,8 @@ data class ArUiState(
     val headingOffsetDegrees: Double = 0.0,
     val canEditLayout: Boolean = false,
     val realigning: Boolean = false,
+    val anchorReferenceId: String? = null,
+    val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
 ) {
   /** Whether the hint of the [phase] is shown: not over the message of a failure. */
   val showsHint: Boolean
@@ -113,6 +124,17 @@ data class ArUiState(
   /** The [objects] of the kinds in [kindFilter]. */
   val visibleObjects: List<PlacedObject>
     get() = if (kindFilter.isEmpty()) objects else objects.filter { it.kind in kindFilter }
+
+  /** The object the next anchor is placed at, `null` when it is the origin of the site. */
+  val anchorReference: PlacedObject?
+    get() = objects.firstOrNull { it.objectId == anchorReferenceId }
+
+  /**
+   * Whether the user can choose what they stand at: before the anchor is placed, and while it is
+   * placed again. Once it is placed the choice is made, and changing it would move nothing.
+   */
+  val canChooseAnchorReference: Boolean
+    get() = realigning || !anchorPlaced
 
   /** The object the user selected, `null` when there is none. */
   val selectedObject: PlacedObject?
@@ -142,7 +164,7 @@ data class ArUiState(
                       toArPlacement(
                           it.position,
                           it.rotationDegrees,
-                          PLAN_ORIGIN,
+                          anchorPlanPosition,
                           effectiveHeadingDegrees,
                       ),
                   size = ObjectSize(it.widthMeters, it.depthMeters, it.heightMeters),
@@ -170,7 +192,9 @@ data class ArUiState(
   /**
    * This state with [newObjects], read or failed to be read. The filter loses the kinds that no
    * object has any more: their chips are gone, so nothing could take them out of the filter, and
-   * the last of them would leave the screen empty.
+   * the last of them would leave the screen empty. A reference that is gone gives way to the origin
+   * of the site, which the hint of the screen then names: the next anchor is never placed at an
+   * object that no longer has a position.
    */
   internal fun withObjects(newObjects: List<PlacedObject>, unavailable: Boolean): ArUiState {
     val kinds = newObjects.map { it.kind }.toSet()
@@ -179,6 +203,8 @@ data class ArUiState(
             objectsLoaded = true,
             objectsUnavailable = unavailable,
             kindFilter = kindFilter intersect kinds,
+            anchorReferenceId =
+                anchorReferenceId?.takeIf { id -> newObjects.any { it.objectId == id } },
         )
         .withValidSelection()
   }
@@ -247,6 +273,9 @@ class ArViewModel(
    * corrects the compass, which is as wrong as before. In every other case it was a turn from an
    * anchor that faced an unknown direction, and it would turn the new one at random.
    *
+   * The anchor stands where the reference chosen by the user is on the plan at this moment, at the
+   * origin of the site when they chose none.
+   *
    * @param anchorHeadingDegrees the compass heading the anchor faces, `null` without a compass.
    */
   fun onAnchorPlaced(anchorHeadingDegrees: Double?) = _uiState.update {
@@ -255,6 +284,7 @@ class ArViewModel(
         it.copy(
             phase = ArPhase.ANCHOR_PLACED,
             anchorHeadingDegrees = anchorHeadingDegrees,
+            anchorPlanPosition = it.anchorReference?.position ?: PLAN_ORIGIN,
             headingOffsetDegrees =
                 if (it.anchorHeadingDegrees != null && anchorHeadingDegrees != null) {
                   it.headingOffsetDegrees
@@ -296,6 +326,16 @@ class ArViewModel(
   /** The user turned the layout by hand by [deltaDegrees], clockwise. */
   fun onHeadingNudged(deltaDegrees: Double) = _uiState.update {
     it.copy(headingOffsetDegrees = normalizeDegrees(it.headingOffsetDegrees + deltaDegrees))
+  }
+
+  /**
+   * The user says what they stand at for the next anchor: the object [objectId], or the origin of
+   * the site with `null`. Ignored for an object the event does not have, and once the anchor is
+   * placed, unless it is being placed again.
+   */
+  fun onAnchorReferenceChosen(objectId: String?) = _uiState.update { state ->
+    val known = objectId == null || state.objects.any { it.objectId == objectId }
+    if (state.canChooseAnchorReference && known) state.copy(anchorReferenceId = objectId) else state
   }
 
   /** The user asked to place the anchor again: the next tap on the ground moves it. */
