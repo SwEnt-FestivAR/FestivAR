@@ -223,12 +223,14 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if the event built from the form loses a field, or turns the typed location text into a
-   * location.
+   * Breaks if the event built from the form loses a field, keeps the spaces typed around the name
+   * or the notes, or turns the typed location text into a location.
    */
   @Test
   fun toEventCreatesEventFromFields() {
     fillAllFields()
+    viewModel.updateName("  Summer festival ")
+    viewModel.updateNotes(" Bring the stage equipment\n")
 
     val event = viewModel.uiState.value.toEvent("event-123", creator)
 
@@ -370,7 +372,10 @@ class CreateEventViewModelTest {
     assertEquals(1, eventsRepository.getAllEvents().size)
   }
 
-  /** Breaks if a second save starts while the first one is still running. */
+  /**
+   * Breaks if a second save starts, or Back or a confirmed discard leaves the form, while the first
+   * save is still running.
+   */
   @Test
   fun createEventDoesNotStartAnotherSaveWhileSaving() = runBlocking {
     val gate = CompletableDeferred<Unit>()
@@ -397,6 +402,10 @@ class CreateEventViewModelTest {
       while (!gatedViewModel.uiState.value.isSaving) delay(10.milliseconds)
     }
     gatedViewModel.createEvent()
+    gatedViewModel.requestDiscard()
+    assertFalse(gatedViewModel.uiState.value.showDiscardConfirmation)
+    gatedViewModel.confirmDiscard()
+    assertFalse(gatedViewModel.uiState.value.isDiscarded)
     gate.complete(Unit)
 
     withTimeout(5_000.milliseconds) {
@@ -1160,7 +1169,7 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if an image that cannot be read, or cannot be uploaded, does not show the save error.
+   * Breaks if an image that cannot be read, or cannot be uploaded, does not show the image error.
    */
   @Test
   fun updateImageHandlesReadAndUploadExceptions() {
@@ -1178,7 +1187,7 @@ class CreateEventViewModelTest {
         withTimeout(5_000.milliseconds) {
           while (viewModel.uiState.value.errorMsg == null) delay(10.milliseconds)
         }
-        assertEquals(R.string.create_event_error_save_failed, viewModel.uiState.value.errorMsg)
+        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
 
         val imageStorage = RecordingImageStorage(uploadError = RuntimeException("upload error"))
         dataRepository =
@@ -1199,14 +1208,14 @@ class CreateEventViewModelTest {
         withTimeout(5_000.milliseconds) {
           while (viewModel.uiState.value.errorMsg == null) delay(10.milliseconds)
         }
-        assertEquals(R.string.create_event_error_save_failed, viewModel.uiState.value.errorMsg)
+        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
       }
     }
   }
 
   /**
    * Breaks if a failed delete of the replaced image, or a failure once the new image is uploaded,
-   * does not show the save error, or leaves the new upload in the storage.
+   * does not show the image error, or leaves the new upload in the storage.
    */
   @Test
   fun updateImageHandlesPostUploadErrors() {
@@ -1237,7 +1246,7 @@ class CreateEventViewModelTest {
         withTimeout(5_000.milliseconds) {
           while (viewModel.uiState.value.errorMsg == null) delay(10.milliseconds)
         }
-        assertEquals(R.string.create_event_error_save_failed, viewModel.uiState.value.errorMsg)
+        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
 
         val cleanupStorage = RecordingImageStorage()
         dataRepository =
@@ -1278,7 +1287,7 @@ class CreateEventViewModelTest {
           while (cleanupStorage.deletedUrls.isEmpty()) delay(10.milliseconds)
         }
         assertTrue(cleanupStorage.deletedUrls.isNotEmpty())
-        assertEquals(R.string.create_event_error_save_failed, viewModel.uiState.value.errorMsg)
+        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
 
         val failingStorage2 =
             RecordingImageStorage().apply { deleteError = RuntimeException("cleanup fail") }
@@ -1315,14 +1324,14 @@ class CreateEventViewModelTest {
         withTimeout(5_000.milliseconds) {
           while (viewModel.uiState.value.errorMsg == null) delay(10.milliseconds)
         }
-        assertEquals(R.string.create_event_error_save_failed, viewModel.uiState.value.errorMsg)
+        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
       }
     }
   }
 
   /**
    * Breaks if a cancellation while reading or uploading the image, or deleting the old one, is
-   * shown as a save error.
+   * shown as an image error.
    */
   @Test
   fun updateImagePropagatesCancellationExceptions() {
@@ -1384,34 +1393,52 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if choosing a second image while the first one uploads replaces the URL of the first.
+   * Breaks if the create form sets no time limit on the image upload, so an upload that never ends
+   * keeps the form locked, or reports it as a failed creation of the event.
    */
   @Test
-  fun updateImageRejectsConcurrentUpdatesWhenSaving() {
+  fun imageUploadGivesUpAfterItsTimeLimit() {
+    runBlocking {
+      withMimeTypeMap {
+        val (resolver, uri) = createMockResolver()
+        val repo = repositoryWithPendingUpload(CompletableDeferred())
+        viewModel =
+            CreateEventViewModel(
+                repo,
+                creator.uid,
+                imageUploadTimeoutMs = 10,
+                ioDispatcher = Dispatchers.Unconfined,
+            )
+        viewModel.updateImage(uri, resolver, createTempTestDir())
+        withTimeout(5_000.milliseconds) {
+          while (viewModel.uiState.value.isSaving) delay(10.milliseconds)
+        }
+        assertNull(viewModel.uiState.value.imageUrl)
+        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
+      }
+    }
+  }
+
+  /**
+   * Breaks if choosing a second image while the first one uploads replaces the URL of the first, or
+   * Back is ignored, leaves without asking or cannot be confirmed while an image uploads.
+   */
+  @Test
+  fun whileAnImageUploads_aSecondPickIsIgnoredAndBackAsksToDiscard() {
     runBlocking {
       withMimeTypeMap {
         val (resolver, uri) = createMockResolver()
         val deferredUpload = CompletableDeferred<String>()
-        val customStorage =
-            object : ImageStorage {
-              override fun getNewUid(): String = "id"
-
-              override suspend fun upload(storedImage: StoredImage, subFolder: String): String {
-                return deferredUpload.await()
-              }
-
-              override suspend fun delete(imageUrl: String) {}
-            }
-        val repo =
-            DataRepositoryLocal(
-                authRepository = mockk(),
-                eventsRepository = eventsRepository,
-                usersRepository = usersRepository,
-                imageStorage = customStorage,
-            )
+        val repo = repositoryWithPendingUpload(deferredUpload)
         viewModel = CreateEventViewModel(repo, creator.uid, ioDispatcher = Dispatchers.Unconfined)
         viewModel.updateImage(uri, resolver, createTempTestDir())
         assertTrue(viewModel.uiState.value.isSaving)
+
+        viewModel.requestDiscard()
+        assertTrue(viewModel.uiState.value.showDiscardConfirmation)
+        assertFalse(viewModel.uiState.value.isDiscarded)
+        viewModel.confirmDiscard()
+        assertTrue(viewModel.uiState.value.isDiscarded)
 
         viewModel.updateImage(uri, resolver, createTempTestDir())
         deferredUpload.complete("https://example.com/image.jpg")
@@ -1422,6 +1449,23 @@ class CreateEventViewModelTest {
       }
     }
   }
+
+  /** A repository whose image upload waits for [pendingUpload], to hold it or never let it end. */
+  private fun repositoryWithPendingUpload(pendingUpload: CompletableDeferred<String>) =
+      DataRepositoryLocal(
+          authRepository = mockk(),
+          eventsRepository = eventsRepository,
+          usersRepository = usersRepository,
+          imageStorage =
+              object : ImageStorage {
+                override fun getNewUid(): String = "id"
+
+                override suspend fun upload(storedImage: StoredImage, subFolder: String): String =
+                    pendingUpload.await()
+
+                override suspend fun delete(imageUrl: String) {}
+              },
+      )
 
   private fun fillFormAndCreateEvent(
       eventsRepository: EventsRepository,
