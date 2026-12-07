@@ -1,6 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, authentication]
 area: Authentication
 ---
@@ -71,7 +72,7 @@ File `app/src/main/java/com/android/festivar/ui/authentication/login/LoginScreen
 
 - `LoginScreen(modifier, viewModel, onSignUpClick, onForgotPasswordClick = {}, onSignedIn = {}, unexpectedSignOut = false, onUnexpectedSignOutShown = {}, credentialManager = CredentialManager.create(LocalContext.current))`: the stateful entry point. It collects `viewModel.uiState`, owns the `SnackbarHostState` and the `confirmAnonPopup` flag (`rememberSaveable`, so the dialog survives rotation), and holds three `LaunchedEffect`s: one keyed on `uiState.isSignedIn` that calls `onSignedIn()`, one keyed on `uiState.errorMsg` that shows the snackbar and then calls `viewModel.clearError()`, and one keyed on `Unit` that, when `unexpectedSignOut` is true, calls `onUnexpectedSignOutShown()` and then shows the unexpected sign-out message. That last one is keyed on `Unit` so that clearing the flag does not cancel the snackbar being shown; `unexpectedSignOut` is therefore read once, when the screen is first drawn. It draws a `Scaffold` with the snackbar host, the content and the anonymous confirmation dialog.
 - `LoginScreenContent(...)` (private): the stateless layout, a vertically scrollable `Column` with 16 dp horizontal and 12 dp vertical padding and 12 dp between items. From top to bottom:
-  1. a row with the app logo (`R.drawable.app_logo`, 40 dp) and the app name "FestivAR";
+  1. a row with the burst (`R.drawable.app_logo`, 40 dp, tinted `primary`: ink in the light theme, lime in the dark one) and, 12 dp after it, the `Wordmark` ("Festiv" and "AR" on a rounded box, read as "FestivAR"), see [[Wordmark]];
   2. the catchphrase "Every table in the right place." and the description "Create events and tasks, and keep everything in one place.";
   3. `EmailLoginForm`;
   4. the "Forgot password?" text button, aligned to the end;
@@ -79,14 +80,14 @@ File `app/src/main/java/com/android/festivar/ui/authentication/login/LoginScreen
   6. `SignInButton` "Continue with Google" with the Google logo;
   7. `SignInButton` "Use without account";
   8. a centred row with "New here? " and the "Create an account" text button.
-- `EmailLoginForm(email, password, isLoading, isPasswordVisible, onEmailChange, onPasswordChange, onLoginClick, onTogglePasswordVisibility, modifier, buttonText = "Sign in")` (public): the email field (email keyboard, IME action Next), the password field (password keyboard, IME action Done that calls `onLoginClick`, single line, visibility toggle as trailing icon) and the primary button, 44 dp high, which shows a `CircularProgressIndicator` while `isLoading`.
+- `EmailLoginForm(email, password, isLoading, isPasswordVisible, onEmailChange, onPasswordChange, onLoginClick, onTogglePasswordVisibility, modifier, buttonText = "Sign in")` (public): the email field (email keyboard, IME action Next), the password field (password keyboard, IME action Done that calls `onLoginClick`, single line, visibility toggle as trailing icon) and the primary button, 44 dp high, which shows a `CircularProgressIndicator` while `isLoading`. The spinner takes the content colour of the button (`LocalContentColor`), so it stays readable on the disabled button.
 - `SignInButton(onClick, enabled, showGoogle, text, modifier)` (public): a 44 dp outlined button on the surface colour; `showGoogle` adds `R.drawable.ic_google_logo` before the text, with the hard-coded content description "Google Logo".
 - `EmailLoginForm` and `SignInButton` are also used by `UpgradeBottomSheetContent` in `ui/profile/ProfileAccountUpgrader.kt` (with `buttonText` set to the upgrade label and the tag `LoginScreenTestTags.GOOGLE_BUTTON` on its Google button), see [[Profile and users]].
 - `LoginScreenPreview` (private preview).
 
-Shared components from `ui/components`: `FestivarTextField` and `CREDENTIAL_MAX_LENGTH` (`forms`), `OrSeparator` (`layout`), `NoticeSnackbar` (`states`), `FestivarConfirmDialog` (`dialogs`). See [[Shared components]].
+Shared components from `ui/components`: `Wordmark`, `FestivarTextField` and `CREDENTIAL_MAX_LENGTH` (`forms`), `OrSeparator` (`layout`), `NoticeSnackbar` (`states`), `FestivarConfirmDialog` (`dialogs`). See [[Shared components]].
 
-Test tags, in the internal object `LoginScreenTestTags`: `TITLE` ("loginTitle"), `LOGO` ("loginLogo"), `CATCHPHRASE` ("loginCatchphrase"), `EMAIL_INPUT` ("loginEmailInput"), `PASSWORD_INPUT` ("loginPasswordInput"), `LOGIN_BUTTON` ("loginButton"), `GOOGLE_BUTTON` ("googleSignInButton"), `ANONYMOUS_BUTTON` ("anonymousSignInButton"), `ERROR_MESSAGE` ("loginError", on the snackbar), `CREATE_ACC_BUTTON` ("createAccountButton").
+Test tags, in the internal object `LoginScreenTestTags`: `TITLE` ("loginTitle", on the `Wordmark`), `LOGO` ("loginLogo", on the burst), `CATCHPHRASE` ("loginCatchphrase"), `EMAIL_INPUT` ("loginEmailInput"), `PASSWORD_INPUT` ("loginPasswordInput"), `LOGIN_BUTTON` ("loginButton"), `GOOGLE_BUTTON` ("googleSignInButton"), `ANONYMOUS_BUTTON` ("anonymousSignInButton"), `ERROR_MESSAGE` ("loginError", on the snackbar), `CREATE_ACC_BUTTON` ("createAccountButton").
 
 ## ViewModel
 

@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
 area: Navigation and app shell
 ---
@@ -7,11 +8,15 @@ area: Navigation and app shell
 
 `MainActivity` is the launcher activity. It shows the system splash screen, applies the saved theme and language, forces portrait orientation and hands over to the composable `FestivAR`, which creates the navigation controller, the `DataRepository`, the voice note services factory, the bottom bar and the `NavHost`. There is no custom `Application` class and no Firebase initialisation code in `app/src/main`: Firebase objects are created lazily by the repositories that use them.
 
+## Logo and launcher icon
+
+One burst is drawn everywhere: `res/values/logo_path.xml` holds its path as the string `logo_burst_path`, and `app_logo` (inside the app), `splash_icon` (the system start screen) and `ic_launcher_foreground` (the launcher icon) all use it with `android:pathData="@string/logo_burst_path"`. `app_logo` fills it with `logo_burst` (ink in light, lime in dark). The launcher icon is the ink burst, fixed (a literal colour, so it stays ink in dark mode), on `@color/background_light`; `ic_launcher_foreground` is also the monochrome layer of both adaptive icons. There are no raster fallbacks: `minSdk` is 28, so `mipmap-anydpi-v26` always applies.
+
 ## `MainActivity.onCreate`
 
 `MainActivity` extends `AppCompatActivity`. In order, `onCreate` does this:
 
-1. `installSplashScreen()`. The manifest gives the activity the theme `Theme.App.Starting` (parent `Theme.SplashScreen`), which shows `@drawable/splash_icon` on the background colour and then switches to `Theme.AppTheme` (`postSplashScreenTheme`). A code comment states that this system start screen is the app's only splash; there is no splash route.
+1. `installSplashScreen()`. The manifest gives the activity the theme `Theme.App.Starting` (parent `Theme.SplashScreen`), which shows `@drawable/splash_icon` (the burst with the wordmark, "AR" on a rounded box, drawn as outlines; colours `logo_burst`, `logo_on_burst` and `splash_ink`, which `values-night` overrides) on the background colour and then switches to `Theme.AppTheme` (`postSplashScreenTheme`). A code comment states that this system start screen is the app's only splash; there is no splash route.
 2. `super.onCreate(savedInstanceState)`.
 3. `applySavedSettings(this)` (defined in `ui/settings/SettingsFragment.kt`). It reads the `"theme"` preference from the default `SharedPreferences` and sets the night mode with `AppCompatDelegate.setDefaultNightMode` (and `UiModeManager.setApplicationNightMode` on API 31+). It also synchronises the `"language"` preference with `AppCompatDelegate.getApplicationLocales()`; only `"en"` and `"fr"` are handled. When the application locale is `en` or `fr`, it is written to the preference and applied. When it is another language, the stored `"language"` preference is applied if there is one, and nothing changes otherwise. When the application locales are empty, a stored `"en"` or `"fr"` is replaced by `"system"` and the system language is applied (`localeFromString` returns the empty locale list for every value other than `"fr"` and `"en"`).
 4. `setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)`. The activity never rotates.
@@ -104,6 +109,7 @@ The settings are not a navigation route. `ProfileNavigator.onSettingsClick` star
 - `app/src/debug/AndroidManifest.xml`
 - `app/src/debug/res/xml/firebase_emulator_network_security_config.xml`
 - `app/src/main/res/values/themes.xml`, `app/src/main/res/values-night/themes.xml`
+- `app/src/main/res/values/logo_path.xml`, `app/src/main/res/drawable/app_logo.xml`, `app/src/main/res/drawable/splash_icon.xml`, `app/src/main/res/drawable/ic_launcher_foreground.xml`, `app/src/main/res/mipmap-anydpi-v26/`
 - `app/src/main/res/xml/locale_config.xml`, `app/src/main/res/xml/preferences.xml`
 
 ## Related

@@ -1,32 +1,33 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
 # Task components
 
-The `ui/components/tasks` package holds the two pieces used to list tasks: the pennant icon (`PennantIcon`, coloured by a `PinKind`) and the `TaskRow` that shows one task in a list. Both are stateless and take only already-formatted text: the screens decide every word and which `PinKind` a task has.
+The `ui/components/tasks` package holds the two pieces used to list tasks: the pennant icon (`PennantIcon`, drawn by a `PinKind`) and the `TaskRow` that shows one task in a list. Both are stateless and take only already-formatted text: the screens decide every word and which `PinKind` a task has.
 
 ## PinKind
 
-Enum that says which pin a task has. It decides the colour of the `PennantIcon` and, through `description` (a string resource id), what a screen reader says in a `TaskRow`.
+Enum that says which pin a task has. It decides the colours of the `PennantIcon` and, through `description` (a string resource id), what a screen reader says in a `TaskRow`.
 
-| Value | `description` | Text (`strings_tasks.xml`) | Tint in `PennantIcon` |
+| Value | `description` | Text (`strings_tasks.xml`) | Drawing in `PennantIcon` |
 |---|---|---|---|
-| `STRUCTURE` | `R.string.pin_open` | "Open task" | `onSurface` |
-| `MINE` | `R.string.pin_mine` | "Your task" | `primary` |
-| `TAKEN` | `R.string.pin_taken` | "Taken task" | `tertiary` |
-| `DONE` | `R.string.pin_done` | "Done task" | `onPrimaryContainer` |
+| `STRUCTURE` | `R.string.pin_open` | "Open task" | bare pennant in `onSurface` |
+| `MINE` | `R.string.pin_mine` | "Your task" | pennant in `onPrimary` on a rounded `primary` chip (lime on ink in the light theme, ink on lime in the dark one) |
+| `TAKEN` | `R.string.pin_taken` | "Taken task" | bare pennant in `tertiary` |
+| `DONE` | `R.string.pin_done` | "Done task" | bare pennant in `onPrimaryContainer` |
 
 Used in: `ui/task/mytasks/MyTasksScreen.kt` and `ui/task/overview/TaskOverviewScreen.kt` ([[Tasks]]).
 
 ## PennantIcon
 
-- Draws the pennant vector defined in the same file (a pole, a triangular flag and a ground ring, on a 24x24 viewport) as a Material `Icon`, tinted according to `kind` (see the table above).
+- Draws the pennant vector defined in the same file (a pole, a triangular flag and a ground ring, on a 24x24 viewport) as a Material `Icon`, tinted according to `kind` (see the table above). `STRUCTURE`, `TAKEN` and `DONE` are a bare `Icon` of `size`. `MINE` is a `Box` of `size` x `size` with a `primary` background in a rounded shape (corner `size * 7 / 24`) and the pennant `Icon` centred in it at two thirds of `size`, tinted `onPrimary`: in the light theme `primary` is ink, the same as the open pin, so the chip is what tells "mine" apart. The content description stays on the `Icon`.
 - Parameters:
   - `modifier: Modifier = Modifier`: applied before the size.
-  - `kind: PinKind = PinKind.STRUCTURE`: decides the tint.
-  - `size: Dp = 24.dp`: the size of the icon.
+  - `kind: PinKind = PinKind.STRUCTURE`: decides the tint and whether there is a chip.
+  - `size: Dp = 24.dp`: the size of the icon (the whole chip for `MINE`).
   - `contentDescription: String? = null`: what a screen reader says; `null` makes the icon decorative.
 - Test tags: none.
 - Used in: only `TaskRow`. The bottom bar and `NoticeSnackbar` use the drawable `R.drawable.ic_pennant` instead, not this composable.
