@@ -175,4 +175,18 @@ class RoleTest {
       }
     }
   }
+
+  /**
+   * Breaks if canHoldTasks is true for a role that cannot both see and take tasks, or false
+   * otherwise.
+   */
+  @Test
+  fun canHoldTasksNeedsToSeeAndTakeTasks() {
+    for (role in Role.entries) {
+      val expected = role.hasPermission(CAN_SEE_TASK) && role.hasPermission(CAN_TAKE_TASK)
+
+      assertEquals("$role holds tasks", expected, role.canHoldTasks)
+    }
+    assertEquals(listOf(VISITOR), Role.entries.filterNot { it.canHoldTasks })
+  }
 }
