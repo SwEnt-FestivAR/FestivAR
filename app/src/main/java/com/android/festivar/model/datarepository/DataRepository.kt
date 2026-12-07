@@ -197,8 +197,9 @@ interface DataRepository {
   }
 
   /**
-   * Deletes an [Event] and all its [Task]s, then removes the event from the [User.joinedEvents] of
-   * each member and its tasks from their [User.tasksAssigned].
+   * Deletes an [Event], all its [Task]s, its chats and the objects placed on its site, then removes
+   * the event from the [User.joinedEvents] of each member and its tasks from their
+   * [User.tasksAssigned].
    *
    * Only the members are updated: a user assigned to one of the tasks without being a member of the
    * event keeps the deleted task in [User.tasksAssigned].
@@ -215,6 +216,7 @@ interface DataRepository {
     val tasks = tasksRepository.getAllTasks(eventId)
     val userIds = event.members.map { it.uid }
     val users = usersRepository.getListUsers(userIds)
+    val placedObjects = placedObjectsRepository?.getObjects(eventId).orEmpty()
 
     // Compute the new versions that have to be stored.
     val newUsers = users.map {
@@ -249,6 +251,13 @@ interface DataRepository {
           } catch (_: NoSuchElementException) {
             // Events stored before chatIds existed may have no linked chat.
           }
+        }
+      }
+
+      placedObjectsRepository?.let {
+        for (placedObject in placedObjects) {
+          it.deleteObject(eventId, placedObject.objectId)
+          undoProcess.addFirst { it.addObject(placedObject) }
         }
       }
 

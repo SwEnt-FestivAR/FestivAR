@@ -31,6 +31,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.DiscardTaskDialog
 import com.android.festivar.ui.task.TaskFormBackHandling
@@ -47,15 +48,14 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /**
- * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error
- * with its retry; everything else keeps its tag from
+ * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error;
+ * its retry is the shared [RetryButton], with its own tag. Everything else keeps its tag from
  * [com.android.festivar.ui.task.create.CreateTaskScreenTestTags], as the Figma legend says.
  */
 object EditTaskScreenTestTags {
   const val SCREEN = "editTaskScreen"
   const val LOADING = "editTaskLoading"
   const val LOAD_ERROR = "editTaskLoadError"
-  const val LOAD_RETRY = "editTaskLoadRetry"
   const val GONE = "editTaskGone"
   const val GONE_CLOSE = "editTaskGoneClose"
 }
@@ -164,16 +164,7 @@ private fun LoadError(@StringRes message: Int, onRetry: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(EditTaskScreenTestTags.LOAD_ERROR),
     )
-    TextButton(
-        onClick = onRetry,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
-        modifier = Modifier.testTag(EditTaskScreenTestTags.LOAD_RETRY),
-    ) {
-      Text(stringResource(R.string.action_retry))
-    }
+    RetryButton(onClick = onRetry)
   }
 }
 

@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.components.RetryButtonTestTags
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -179,7 +180,7 @@ class TaskOverviewContentTest {
         .assertIsDisplayed()
         .assertTextContains("Network down")
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     assertTrue(retried)
   }
 

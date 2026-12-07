@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored by Copilot
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.profile
 
 import android.app.Activity
@@ -48,6 +49,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.coEvery
 import io.mockk.every
@@ -528,7 +530,7 @@ class ProfileScreenTest {
 
     waitForTag(ProfileScreenTestTags.ERROR_MESSAGE)
     composeTestRule.onNodeWithText(string(R.string.profile_load_failed)).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.RETRY_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
     saveButton().assertDoesNotExist()
   }
 
@@ -536,13 +538,13 @@ class ProfileScreenTest {
   @Test
   fun retryAfterAFailedLoadShowsTheProfile() {
     setProfile(usersRepository = usersFailingTheFirstLoad(), waitForLoad = false)
-    waitForTag(ProfileScreenTestTags.RETRY_BUTTON)
+    waitForTag(RetryButtonTestTags.BUTTON)
 
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.RETRY_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
 
     waitForTag(ProfileScreenTestTags.AVATAR)
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).assertTextContains(yasser.name)
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.RETRY_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
   }
 
   /** Breaks if an anonymous user signs out without the warning first. */
