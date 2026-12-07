@@ -117,7 +117,6 @@ class ProfileScreenTest {
   private fun setProfile(
       usersRepository: UsersRepository = users,
       authRepository: AuthRepository = FakeAuthRepository(),
-      onBack: () -> Unit = {},
       onSignedOut: () -> Unit = {},
       onSignOutStarted: () -> Unit = {},
       onSettingsClick: () -> Unit = {},
@@ -143,7 +142,6 @@ class ProfileScreenTest {
       ) {
         ProfileScreen(
             profileViewModel = viewModel,
-            onBack = onBack,
             onSignedOut = onSignedOut,
             onSignOutStarted = onSignOutStarted,
             credentialManager = credentialManager,
