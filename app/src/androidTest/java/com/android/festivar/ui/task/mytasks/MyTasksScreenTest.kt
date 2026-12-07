@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
@@ -25,6 +27,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -91,7 +94,7 @@ class MyTasksScreenTest {
             onClearChips = { calls += "clearChips" },
             onClearEvents = { calls += "clearEvents" },
             onClearFilters = { calls += "clearFilters" },
-            onRetry = { calls += "retry" },
+            onRefresh = { calls += "refresh" },
             onOpenTask = { calls += "open:$it" },
         )
       }
@@ -194,7 +197,7 @@ class MyTasksScreenTest {
   @Test
   fun eachStateShowsItsBody() {
     show(MyTasksUiState())
-    tag(MyTasksScreenTestTags.LOADING).assertIsDisplayed()
+    tag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     tag(MyTasksScreenTestTags.LIST).assertDoesNotExist()
 
     state.value = MyTasksUiState(isLoading = false, hasLoaded = true)
@@ -206,13 +209,29 @@ class MyTasksScreenTest {
     tag(MyTasksScreenTestTags.CLEAR_FILTERS).performClick()
 
     state.value = MyTasksUiState(isLoading = false, errorMsg = R.string.mytasks_load_failed)
-    // The snackbar is not clickable, so its text stays on its own node instead of merging into it
-    tag(MyTasksScreenTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithText(str(R.string.mytasks_load_failed)).assertIsDisplayed()
+    tag(RefreshableListTestTags.ERROR_MESSAGE).assertTextEquals(str(R.string.mytasks_load_failed))
     tag(MyTasksScreenTestTags.EMPTY).assertDoesNotExist()
-    tag(MyTasksScreenTestTags.RETRY).performClick()
+    tag(RefreshableListTestTags.RETRY).performClick()
 
-    assertEquals(listOf("clearFilters", "retry"), calls)
+    assertEquals(listOf("clearFilters", "refresh"), calls)
+  }
+
+  /**
+   * Breaks if swiping down stops reloading the tasks, or a failed reload hides the rows, its error
+   * or its Retry.
+   */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheRowsWithARetry() {
+    show(listed.copy(errorMsg = R.string.mytasks_refresh_failed))
+
+    tag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText(str(R.string.mytasks_refresh_failed)).assertIsDisplayed()
+    tag(MyTasksScreenTestTags.row("power")).assertIsDisplayed()
+    tag(RefreshableListTestTags.PULL_TO_REFRESH).performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle()
+    tag(RefreshableListTestTags.RETRY).performClick()
+
+    assertEquals(listOf("refresh", "refresh"), calls)
   }
 
   /** This state with exactly the events [ids] checked, as the ViewModel would build it. */

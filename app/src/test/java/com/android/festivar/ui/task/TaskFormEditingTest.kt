@@ -8,6 +8,7 @@ import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.task.create.MAX_ESTIMATED_DIGITS
 import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
+import com.android.festivar.ui.task.create.NO_PEOPLE
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,19 +55,30 @@ class TaskFormEditingTest {
   }
 
   /**
-   * Breaks if a typed number below the minimum, above the maximum or too large for an Int replaces
-   * the number of people.
+   * Breaks if an empty field, or a typed number below the minimum, above the maximum or too large
+   * for an Int, keeps the number of before or is taken as it is: the form must hold NO_PEOPLE,
+   * which it reports as an error.
    */
   @Test
-  fun aTypedNumberOutOfRangeIsIgnored() {
-    editing.updateMaxAssign("12")
-
+  fun aTypedNumberOutOfRangeLeavesNoPeople() {
     listOf("0", (MAX_MAX_ASSIGN + 1).toString(), Int.MAX_VALUE.toString(), "99999999999", "")
         .forEach { typed ->
+          editing.updateMaxAssign("12")
+
           editing.updateMaxAssign(typed)
 
-          assertEquals("after typing '$typed'", 12, state.value.maxAssign)
+          assertEquals("after typing '$typed'", NO_PEOPLE, state.value.maxAssign)
         }
+  }
+
+  /** Breaks if plus on an emptied field does not give the fewest people a task can need. */
+  @Test
+  fun incrementFromNoPeopleGivesTheMinimum() {
+    editing.updateMaxAssign("")
+
+    editing.incrementMaxAssign()
+
+    assertEquals(MIN_MAX_ASSIGN, state.value.maxAssign)
   }
 
   private val day = LocalDate.of(2026, 10, 17)

@@ -108,7 +108,7 @@ abstract class CreateTaskTest {
             eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = UsersRepositoryLocal(listOf(owner, staff)),
         )
-    viewModel = CreateTaskViewModel(EVENT_ID, { userId }, dataRepository)
+    viewModel = CreateTaskViewModel(EVENT_ID, userId, dataRepository)
     createdCount = 0
     backCount = 0
     addTaskFails = false
@@ -175,6 +175,15 @@ abstract class CreateTaskTest {
                 hasAnyAncestor(hasTestTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD))
         )
         .performTextReplacement(text)
+  }
+
+  /** Checks the text the people needed stepper shows in its field, which can be empty. */
+  fun ComposeTestRule.checkCreateTaskMaxAssignFieldShows(text: String) {
+    onNode(
+            hasSetTextAction() and
+                hasAnyAncestor(hasTestTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD))
+        )
+        .assertTextEquals(text)
   }
 
   fun ComposeTestRule.enterCreateTaskEstimatedTime(text: String) =
@@ -245,16 +254,21 @@ abstract class CreateTaskTest {
   fun ComposeTestRule.checkEndDateErrorIsDisplayed(error: FieldError) =
       checkErrorIsDisplayed(CreateTaskScreenTestTags.END_DATE_ERROR, error)
 
-  fun ComposeTestRule.checkEstimatedTimeErrorIsDisplayed() =
+  fun ComposeTestRule.checkEstimatedTimeErrorIsDisplayed(
+      error: FieldError = FieldError.INVALID_ESTIMATED_TIME
+  ) = checkErrorIsDisplayed(CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR, error)
+
+  fun ComposeTestRule.checkMaxAssignErrorIsDisplayed() =
       checkErrorIsDisplayed(
-          CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR,
-          FieldError.INVALID_ESTIMATED_TIME,
+          CreateTaskScreenTestTags.MAX_ASSIGN_ERROR,
+          FieldError.PEOPLE_OUT_OF_RANGE,
       )
 
   fun ComposeTestRule.checkNoFieldErrorIsDisplayed() {
     onNodeWithTag(CreateTaskScreenTestTags.TITLE_ERROR).assertDoesNotExist()
     onNodeWithTag(CreateTaskScreenTestTags.END_DATE_ERROR).assertDoesNotExist()
     onNodeWithTag(CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR).assertDoesNotExist()
+    onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_ERROR).assertDoesNotExist()
   }
 
   companion object {

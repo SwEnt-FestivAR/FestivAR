@@ -258,7 +258,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     var backCount = 0
     composeTestRule.setContent {
@@ -302,7 +302,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     var savedCount = 0
     var backCount = 0
@@ -345,7 +345,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { "stranger" },
+            "stranger",
         )
     var backCount = 0
     composeTestRule.setContent {
@@ -377,7 +377,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     composeTestRule.setContent {
       AppTheme {
@@ -409,7 +409,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     composeTestRule.setContent {
       AppTheme {
