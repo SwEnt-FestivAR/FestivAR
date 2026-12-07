@@ -43,6 +43,7 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -385,7 +386,7 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     assertTrue(retryClicked)
   }
 
@@ -415,7 +416,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
 
     localChatRepo.addMessageFailure = null
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     val updated = runBlocking { localChatRepo.getChat("c1") }
@@ -589,7 +590,7 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Typing text")
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
   }
@@ -685,7 +686,7 @@ class ChatScreenRobolectricTest {
               retryImageSend = true,
           )
     }
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.waitForIdle()
     assertEquals(listOf(imageUri to "Keep caption", imageUri to "Keep caption"), imageDrafts)
 

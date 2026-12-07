@@ -39,7 +39,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -70,6 +69,7 @@ import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.theme.AppTheme
@@ -86,7 +86,6 @@ object ChatScreenTestTags {
   const val TITLE = "chatScreenTitle"
   const val LOADING = "chatScreenLoading"
   const val ERROR = "chatScreenError"
-  const val RETRY = "chatScreenRetry"
   const val MESSAGE_LIST = "chatScreenMessageList"
   const val INPUT_FIELD = "chatScreenInputField"
   const val SEND_BUTTON = "chatScreenSendButton"
@@ -322,7 +321,7 @@ private fun ChatErrorMessage(
   errorMsg?.let { errorRes ->
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -331,22 +330,17 @@ private fun ChatErrorMessage(
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
-      if (canRetry) {
-        TextButton(
-            onClick = {
-              val imageUri = selectedImageUri
-              if (retryImageSend && imageUri != null) {
-                setPendingImageSend(true)
-                onSendImageMessage(imageUri, textInput.trim())
-              } else {
-                onRetry()
-              }
-            },
-            modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
-        ) {
-          Text(stringResource(R.string.chat_retry))
-        }
-      }
+      RetryButton(
+          onClick = {
+            if (selectedImageUri != null) {
+              setPendingImageSend(true)
+              onSendImageMessage(selectedImageUri, textInput)
+            } else {
+              onRetry()
+            }
+          },
+          compact = true,
+      )
     }
   }
 }

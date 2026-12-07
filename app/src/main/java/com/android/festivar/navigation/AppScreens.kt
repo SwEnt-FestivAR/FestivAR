@@ -19,6 +19,7 @@ enum class AppScreens {
   JoinEvent,
   EventDetails,
   EditEvent,
+  EventMap,
   CreateEvent,
   CreateTask,
   CreateAnnouncement,
@@ -37,6 +38,8 @@ enum class AppScreens {
     fun eventDetails(eventId: String) = "${EventDetails.name}/$eventId"
 
     fun editEvent(eventId: String) = "${EditEvent.name}/$eventId"
+
+    fun eventMap(eventId: String) = "${EventMap.name}/$eventId"
 
     fun taskDetails(taskId: String, from: TaskOrigin = TaskOrigin.EVENT) =
         "${TaskDetails.name}/$taskId?from=${from.name}"

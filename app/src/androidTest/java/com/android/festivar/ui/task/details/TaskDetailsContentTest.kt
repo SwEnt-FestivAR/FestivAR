@@ -28,6 +28,7 @@ import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatDate
@@ -150,6 +151,28 @@ class TaskDetailsContentTest {
         .onNodeWithTag(TaskDetailsScreenTestTags.PLACE)
         .assertTextContains("Location: Stage, north corner")
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
+  }
+
+  /** Breaks if a task with a priority does not show it next to its status, in the forms' words. */
+  @Test
+  fun taskWithAPriorityShowsItsPriorityBadge() {
+    show(state(task.copy(priority = Priority.URGENT)))
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.PRIORITY_BADGE)
+        .onChild()
+        .assertTextContains("Urgent")
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE)
+        .onChild()
+        .assertTextContains("Yours")
+  }
+
+  /** Breaks if a task without a priority shows a priority badge. */
+  @Test
+  fun taskWithoutAPriorityShowsNoPriorityBadge() {
+    show(state(task.copy(priority = Priority.NONE)))
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.PRIORITY_BADGE).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE).assertIsDisplayed()
   }
 
   /** Breaks if a completed task does not show the Done badge. */

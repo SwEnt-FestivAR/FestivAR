@@ -10,7 +10,6 @@
     <string name="chat_input_character_count">%1$d/%2$d</string>
     <string name="chat_send">Envoyer</string>
     <string name="chat_author_you">Vous</string>
-    <string name="chat_retry">Réessayer</string>
     <string name="chat_empty">Aucun message pour l\'instant. Commencez la discussion !</string>
     <string name="chat_attach_image">Joindre une image</string>
     <string name="chat_selected_image_description">Aperçu de l’image sélectionnée</string>

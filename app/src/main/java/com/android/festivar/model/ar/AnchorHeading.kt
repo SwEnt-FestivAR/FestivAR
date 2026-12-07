@@ -43,9 +43,10 @@ fun anchorHeadingDegrees(
     anchorForwardZ: Double,
 ): Double? {
   require(
-      listOf(cameraForwardX, cameraForwardZ, anchorForwardX, anchorForwardZ).all { it.isFinite() }
+      listOf(cameraHeadingDegrees, cameraForwardX, cameraForwardZ, anchorForwardX, anchorForwardZ)
+          .all { it.isFinite() }
   ) {
-    "A direction must be finite."
+    "A heading and a direction must be finite."
   }
   if (
       hypot(cameraForwardX, cameraForwardZ) < MIN_HORIZONTAL_FORWARD_LENGTH ||

@@ -1,11 +1,35 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.android.festivar.model.ar.ArPlacement
+import com.android.festivar.model.ar.HeadingSource
+import com.android.festivar.model.ar.ObjectSize
+import com.android.festivar.model.ar.toArPlacement
+import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.geometry.normalizeDegrees
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * The origin of the plan of the site, which is where the event is pinned on the map. An anchor
+ * stands there unless the user chose an object to stand at.
+ */
+private val PLAN_ORIGIN = LocalPosition(0.0, 0.0)
 
 /** How far the user is in placing the anchor. */
 enum class ArPhase {
@@ -15,38 +39,223 @@ enum class ArPhase {
   /** The ground is found and can be tapped. */
   PLANE_FOUND,
 
-  /** The anchor is on the ground. A tap moves it. */
+  /** The anchor is on the ground, and the objects of the event are drawn around it. */
   ANCHOR_PLACED,
 }
 
+/** What a tap on the ground does now. */
+enum class GroundTap {
+  /** It places the anchor, or moves it: there is none yet, or the user asked to realign. */
+  PLACE_ANCHOR,
+
+  /** Nothing: a stray tap must not move the whole layout. */
+  NONE,
+}
+
 /**
- * What the AR screen shows over the camera.
+ * What the camera needs to draw one object around the anchor, and nothing more.
+ *
+ * @property objectId The identifier of the object, which keys its node in the scene.
+ * @property name The name shown for the object.
+ * @property placement Where the object sits around the anchor, and how it is turned.
+ * @property size The size of the object.
+ * @property selected Whether the object is the one the user selected.
+ */
+data class ArObjectPlacement(
+    val objectId: String,
+    val name: String,
+    val placement: ArPlacement,
+    val size: ObjectSize,
+    val selected: Boolean,
+)
+
+/**
+ * What the AR screen shows over the camera, and what the camera draws.
  *
  * @property phase how far the user is in placing the anchor.
  * @property failed the AR session could not start or stopped. A message covers the camera until the
  *   user tries again.
+ * @property objects the objects of the event, kept up to date while the screen is shown.
+ * @property objectsLoaded the objects were read at least once, or the read failed: until then an
+ *   empty [objects] means "not known yet", not "none".
+ * @property objectsUnavailable the objects could not be read: [objects] is then empty.
+ * @property kindFilter the kinds shown, every kind when it is empty. It only holds kinds that
+ *   [objects] has, so that a kind whose last object left cannot hide everything else.
+ * @property selectedObjectId the object the user selected, always one of [visibleObjects].
+ * @property compassHeadingDegrees the latest heading of the camera given by the compass, `null`
+ *   while the compass has given none.
+ * @property anchorHeadingDegrees the compass heading the anchor faces, `null` when it is unknown:
+ *   no anchor, or no compass when it was placed.
+ * @property headingOffsetDegrees the turn the user added by hand to the layout, clockwise.
+ * @property canEditLayout whether the user may edit the layout, which counts as editing the event.
+ * @property realigning the user asked to place the anchor again: the next tap on the ground moves
+ *   it.
+ * @property anchorReferenceId the object the user says they stand at for the next anchor, always
+ *   one of [objects]. `null` is the origin of the site, where the event is pinned on the map: it is
+ *   the only choice on a site without objects.
+ * @property anchorPlanPosition where the placed anchor stands on the plan. It is taken from the
+ *   reference when the anchor is placed and kept, so that a reference moved or deleted afterwards
+ *   does not shift the whole layout under the user.
  */
-data class ArUiState(val phase: ArPhase = ArPhase.SCANNING, val failed: Boolean = false) {
+data class ArUiState(
+    val phase: ArPhase = ArPhase.SCANNING,
+    val failed: Boolean = false,
+    val objects: List<PlacedObject> = emptyList(),
+    val objectsLoaded: Boolean = false,
+    val objectsUnavailable: Boolean = false,
+    val kindFilter: Set<PlacedObjectKind> = emptySet(),
+    val selectedObjectId: String? = null,
+    val compassHeadingDegrees: Double? = null,
+    val anchorHeadingDegrees: Double? = null,
+    val headingOffsetDegrees: Double = 0.0,
+    val canEditLayout: Boolean = false,
+    val realigning: Boolean = false,
+    val anchorReferenceId: String? = null,
+    val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
+) {
   /** Whether the hint of the [phase] is shown: not over the message of a failure. */
   val showsHint: Boolean
     get() = !failed
+
+  /** Whether the anchor is on the ground. */
+  val anchorPlaced: Boolean
+    get() = phase == ArPhase.ANCHOR_PLACED
+
+  /** The [objects] of the kinds in [kindFilter]. */
+  val visibleObjects: List<PlacedObject>
+    get() = if (kindFilter.isEmpty()) objects else objects.filter { it.kind in kindFilter }
+
+  /** The object the next anchor is placed at, `null` when it is the origin of the site. */
+  val anchorReference: PlacedObject?
+    get() = objects.firstOrNull { it.objectId == anchorReferenceId }
+
+  /**
+   * Whether the user can choose what they stand at: before the anchor is placed, and while it is
+   * placed again. Once it is placed the choice is made, and changing it would move nothing.
+   */
+  val canChooseAnchorReference: Boolean
+    get() = realigning || !anchorPlaced
+
+  /** The object the user selected, `null` when there is none. */
+  val selectedObject: PlacedObject?
+    get() = objects.firstOrNull { it.objectId == selectedObjectId }
+
+  /**
+   * Whether the heading of the layout is unknown, so that the user turns it by hand: the anchor was
+   * placed without a compass, or no anchor is placed and the compass gave nothing yet.
+   */
+  val headingUnknown: Boolean
+    get() = if (anchorPlaced) anchorHeadingDegrees == null else compassHeadingDegrees == null
+
+  /** The heading the layout is drawn with: that of the anchor, 0 when unknown, plus the offset. */
+  val effectiveHeadingDegrees: Double
+    get() = normalizeDegrees((anchorHeadingDegrees ?: 0.0) + headingOffsetDegrees)
+
+  /** The [visibleObjects] around the anchor, none before the anchor is placed. */
+  val placements: List<ArObjectPlacement>
+    get() =
+        if (!anchorPlaced) emptyList()
+        else
+            visibleObjects.map {
+              ArObjectPlacement(
+                  objectId = it.objectId,
+                  name = it.name,
+                  placement =
+                      toArPlacement(
+                          it.position,
+                          it.rotationDegrees,
+                          anchorPlanPosition,
+                          effectiveHeadingDegrees,
+                      ),
+                  size = ObjectSize(it.widthMeters, it.depthMeters, it.heightMeters),
+                  selected = it.objectId == selectedObjectId,
+              )
+            }
+
+  /** What a tap on the ground does now. */
+  val groundTap: GroundTap
+    get() =
+        when {
+          realigning || !anchorPlaced -> GroundTap.PLACE_ANCHOR
+          else -> GroundTap.NONE
+        }
+
+  /** This state without what lives and dies with an AR session. */
+  internal fun withoutSession(failed: Boolean = false) =
+      copy(
+          phase = ArPhase.SCANNING,
+          failed = failed,
+          anchorHeadingDegrees = null,
+          realigning = false,
+      )
+
+  /**
+   * This state with [newObjects], read or failed to be read. The filter loses the kinds that no
+   * object has any more: their chips are gone, so nothing could take them out of the filter, and
+   * the last of them would leave the screen empty. A reference that is gone gives way to the origin
+   * of the site, which the hint of the screen then names: the next anchor is never placed at an
+   * object that no longer has a position.
+   */
+  internal fun withObjects(newObjects: List<PlacedObject>, unavailable: Boolean): ArUiState {
+    val kinds = newObjects.map { it.kind }.toSet()
+    return copy(
+            objects = newObjects,
+            objectsLoaded = true,
+            objectsUnavailable = unavailable,
+            kindFilter = kindFilter intersect kinds,
+            anchorReferenceId =
+                anchorReferenceId?.takeIf { id -> newObjects.any { it.objectId == id } },
+        )
+        .withValidSelection()
+  }
+
+  /** This state with the selection cleared when its object is gone or filtered out. */
+  internal fun withValidSelection() =
+      copy(
+          selectedObjectId =
+              selectedObjectId?.takeIf { id -> visibleObjects.any { it.objectId == id } }
+      )
 }
 
 /**
- * Holds the state of the AR screen: scanning, plane found, anchor placed. The screen tells it what
- * the AR session saw; it does not import ARCore, so it runs in a plain unit test.
+ * Holds the state of the AR screen: the steps of the anchor, the objects of the event drawn around
+ * it, and what the user may change in them. The screen tells it what the AR session saw; it does
+ * not import ARCore, so it runs in a plain unit test.
+ *
+ * While something collects [uiState], which is while the screen is shown, it reads the role of the
+ * user in the event, follows the objects of the event and the compass.
+ *
+ * @param eventId the event whose objects are shown.
+ * @param userId the signed-in user, whose role in the event decides [ArUiState.canEditLayout].
+ * @param dataRepository the app's data: the event from its [DataRepository.eventsRepository], the
+ *   objects from its [DataRepository.placedObjectsRepository].
+ * @param headingSource the compass.
  */
-class ArViewModel : ViewModel() {
+class ArViewModel(
+    private val eventId: String,
+    private val userId: String,
+    private val dataRepository: DataRepository,
+    private val headingSource: HeadingSource,
+) : ViewModel() {
   private val _uiState = MutableStateFlow(ArUiState())
 
   /** The one state of the screen. */
   val uiState: StateFlow<ArUiState> = _uiState.asStateFlow()
 
+  init {
+    viewModelScope.launch {
+      _uiState.subscriptionCount
+          .map { it > 0 }
+          .distinctUntilChanged()
+          .collectLatest { watched -> if (watched) follow() }
+    }
+  }
+
   /**
    * A new AR session started: nothing is found or placed in it yet, and whatever failed before is
    * over. This ViewModel can outlive a session, across a rotation for instance.
    */
-  fun onSessionStarted() = _uiState.update { ArUiState() }
+  fun onSessionStarted() = _uiState.update { it.withoutSession() }
 
   /**
    * The session saw the ground. It does not take an anchor already placed away, and it is ignored
@@ -57,26 +266,131 @@ class ArViewModel : ViewModel() {
   }
 
   /**
-   * The user tapped the ground and the anchor is there now, for the first time or moved. Ignored
-   * after a failure, as [onPlaneFound] is: a failed session has no anchor.
+   * The user tapped the ground and the anchor is there now, for the first time or moved, which ends
+   * a realignment. Ignored after a failure, as [onPlaneFound] is: a failed session has no anchor.
+   *
+   * The turn added by hand is kept only from one anchor with a compass heading to the next: it then
+   * corrects the compass, which is as wrong as before. In every other case it was a turn from an
+   * anchor that faced an unknown direction, and it would turn the new one at random.
+   *
+   * The anchor stands where the reference chosen by the user is on the plan at this moment, at the
+   * origin of the site when they chose none.
+   *
+   * @param anchorHeadingDegrees the compass heading the anchor faces, `null` without a compass.
    */
-  fun onAnchorPlaced() = _uiState.update {
-    if (it.failed) it else it.copy(phase = ArPhase.ANCHOR_PLACED)
+  fun onAnchorPlaced(anchorHeadingDegrees: Double?) = _uiState.update {
+    if (it.failed) it
+    else
+        it.copy(
+            phase = ArPhase.ANCHOR_PLACED,
+            anchorHeadingDegrees = anchorHeadingDegrees,
+            anchorPlanPosition = it.anchorReference?.position ?: PLAN_ORIGIN,
+            headingOffsetDegrees =
+                if (it.anchorHeadingDegrees != null && anchorHeadingDegrees != null) {
+                  it.headingOffsetDegrees
+                } else {
+                  0.0
+                },
+            realigning = false,
+        )
   }
 
   /**
    * The session could not start or stopped. Its anchor and the ground it knew are gone with it, so
    * the scanning starts over once a session runs again.
    */
-  fun onSessionFailed() = _uiState.update { ArUiState(failed = true) }
+  fun onSessionFailed() = _uiState.update { it.withoutSession(failed = true) }
 
   /**
    * The session runs again. SceneView tries by itself when the app comes back, for instance once
    * the app that had the camera let it go, and it does so on the same session: no new one starts,
    * so this is where the failure ends.
    */
-  fun onSessionResumed() = _uiState.update { if (it.failed) ArUiState() else it }
+  fun onSessionResumed() = _uiState.update { if (it.failed) it.withoutSession() else it }
 
   /** The user asked to try again after a failure: the message leaves while AR starts over. */
-  fun onRetry() = _uiState.update { ArUiState() }
+  fun onRetry() = _uiState.update { it.withoutSession() }
+
+  /** Shows or hides the objects of [kind]. With no kind chosen, every kind is shown. */
+  fun onKindToggled(kind: PlacedObjectKind) = _uiState.update {
+    val filter = if (kind in it.kindFilter) it.kindFilter - kind else it.kindFilter + kind
+    it.copy(kindFilter = filter).withValidSelection()
+  }
+
+  /** The user tapped the object [objectId]: it is selected, or no longer if it already was. */
+  fun onObjectTapped(objectId: String) = _uiState.update {
+    it.copy(selectedObjectId = if (it.selectedObjectId == objectId) null else objectId)
+        .withValidSelection()
+  }
+
+  /** The user turned the layout by hand by [deltaDegrees], clockwise. */
+  fun onHeadingNudged(deltaDegrees: Double) = _uiState.update {
+    it.copy(headingOffsetDegrees = normalizeDegrees(it.headingOffsetDegrees + deltaDegrees))
+  }
+
+  /**
+   * The user says what they stand at for the next anchor: the object [objectId], or the origin of
+   * the site with `null`. Ignored for an object the event does not have, and once the anchor is
+   * placed, unless it is being placed again.
+   */
+  fun onAnchorReferenceChosen(objectId: String?) = _uiState.update { state ->
+    val known = objectId == null || state.objects.any { it.objectId == objectId }
+    if (state.canChooseAnchorReference && known) state.copy(anchorReferenceId = objectId) else state
+  }
+
+  /** The user asked to place the anchor again: the next tap on the ground moves it. */
+  fun onRealignRequested() = _uiState.update { it.copy(realigning = true) }
+
+  /**
+   * The user no longer wants to place the anchor again: the anchor stays where it is. Without an
+   * anchor nothing changes, since the first tap on the ground must still place one.
+   */
+  fun onRealignCancelled() = _uiState.update {
+    if (it.anchorPlaced) it.copy(realigning = false) else it
+  }
+
+  /** Reads the role of the user, then follows the objects and the compass, until cancelled. */
+  private suspend fun follow() = coroutineScope {
+    launch { loadPermission() }
+    launch { followObjects() }
+    headingSource.headings.collect { heading ->
+      _uiState.update { it.copy(compassHeadingDegrees = heading) }
+    }
+  }
+
+  /** Reads whether the user may edit the layout. A failed read keeps what was known. */
+  private suspend fun loadPermission() {
+    try {
+      val allowed = mayEditLayout()
+      _uiState.update { it.copy(canEditLayout = allowed) }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      return
+    }
+  }
+
+  /** Follows the objects of the event. A missing or failing repository gives none, flagged. */
+  private suspend fun followObjects() {
+    try {
+      checkNotNull(dataRepository.placedObjectsRepository).observeObjects(eventId).collect { objects
+        ->
+        _uiState.update { it.withObjects(objects, unavailable = false) }
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      _uiState.update { it.withObjects(emptyList(), unavailable = true) }
+    }
+  }
+
+  /**
+   * Whether the user, as a member of the stored event, holds [Permission.CAN_EDIT_EVENT]: there is
+   * no permission of its own for the layout, so editing it counts as editing the event. A user who
+   * is no longer a member may not.
+   */
+  private suspend fun mayEditLayout(): Boolean {
+    val event = dataRepository.eventsRepository.getEvent(eventId)
+    return userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
+  }
 }

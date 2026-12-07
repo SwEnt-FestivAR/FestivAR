@@ -93,7 +93,7 @@ class CreateAnnouncementScreenTest {
     val viewModel =
         CreateAnnouncementViewModel(
             EVENT_ID,
-            { userId },
+            userId,
             DataRepositoryLocal(FakeAuthRepository(), eventsRepository = scripted),
         )
     composeTestRule.setContent {

@@ -216,11 +216,9 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
  * again at each tap on "Create task", since the role may change or the member be kicked meanwhile.
  *
  * @param eventId The event the created task belongs to. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user, who becomes the owner of the task and
- *   whose role in the event decides whether they can create it. It is asked when the screen opens
- *   and again when the user taps "Create task", so a sign-out or an account change in between is
- *   taken into account. A task always has an owner when it is created: a blank uid saves nothing
- *   and shows the save error.
+ * @param userId The uid of the signed-in user, who becomes the owner of the task and whose role in
+ *   the event decides whether they can create it. The signed-in gate closes the screen on sign-out,
+ *   so it stays the same for the life of the view model.
  * @param dataRepository Saves the task and keeps its event and its owner in sync with it. The tests
  *   give an in-memory one.
  * @param saveTimeoutMs How long a save may last before it is reported as failed, so that the form
@@ -232,7 +230,7 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
 class CreateTaskViewModel
 private constructor(
     private val eventId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
     private val saveTimeoutMs: Long,
     zone: ZoneId,
@@ -241,11 +239,11 @@ private constructor(
 
   constructor(
       eventId: String,
-      currentUserId: () -> String,
+      userId: String,
       dataRepository: DataRepository,
       saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
       zone: ZoneId = ZoneId.systemDefault(),
-  ) : this(eventId, currentUserId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
+  ) : this(eventId, userId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
 
   // Gives the new task id, and reads or edits the task after a failed save (see onSaveFailed).
   private val tasksRepository: TasksRepository = dataRepository.tasksRepository
@@ -279,7 +277,7 @@ private constructor(
     viewModelScope.launch {
       try {
         val event = withTimeout(saveTimeoutMs) { dataRepository.eventsRepository.getEvent(eventId) }
-        val allowed = canCreateTaskIn(event, currentUserId())
+        val allowed = canCreateTaskIn(event, userId)
         // A refused user gets no message: the screen goes back to the previous one.
         _uiState.update { it.copy(canActTask = allowed) }
       } catch (e: TimeoutCancellationException) {
@@ -314,20 +312,12 @@ private constructor(
   fun createTask() {
     val form = _uiState.value
     if (!form.canCreate) return
-    val ownerId = currentUserId()
-    if (ownerId.isBlank()) {
-      // Nobody is signed in: a task without an owner could not be managed, so save nothing and
-      // show the save error.
-      Log.e(TAG, "createTask called without a signed-in user")
-      _uiState.update { it.copy(errorMsg = SAVE_FAILED_MESSAGE) }
-      return
-    }
     // The task is built from the copy of the form taken above, so typing during the save does not
     // change what is saved. It is built outside the try: the form was just checked, so a failure
     // here is a bug and must not be shown to the user as a failed save.
     val taskId = pendingTaskId ?: tasksRepository.getNewUid()
     pendingTaskId = taskId
-    val task = form.toTask(taskId, eventId, ownerId)
+    val task = form.toTask(taskId, eventId, userId)
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
       try {
@@ -336,7 +326,7 @@ private constructor(
         val allowed =
             withTimeout(saveTimeoutMs) {
               val event = dataRepository.eventsRepository.getEvent(eventId)
-              canCreateTaskIn(event, ownerId).also { if (it) dataRepository.addTask(task) }
+              canCreateTaskIn(event, userId).also { if (it) dataRepository.addTask(task) }
             }
         _uiState.update {
           if (allowed) it.copy(isSaving = false, isCreated = true)
