@@ -116,7 +116,7 @@ fun OfflineBanner(modifier: Modifier = Modifier, isOnline: Boolean = LocalIsOnli
 
 @Preview(showBackground = true)
 @Composable
-private fun OfflinePreview() {
+internal fun OfflinePreview() {
   AppTheme {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
       OfflineBanner(isOnline = false)
