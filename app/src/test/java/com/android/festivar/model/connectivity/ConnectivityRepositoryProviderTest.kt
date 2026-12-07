@@ -5,23 +5,26 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+// Robolectric gives the Context that init needs.
 @RunWith(AndroidJUnit4::class)
 class ConnectivityRepositoryProviderTest {
+  // The provider is process-wide: undo the assignment so other tests do not inherit it.
+  @After fun tearDown() = ConnectivityRepositoryProvider.reset()
 
-  @After
-  fun tearDown() {
-    ConnectivityRepositoryProvider.reset()
+  /** Breaks if the provider builds a new repository per read, so screens would stop agreeing. */
+  @Test
+  fun repository_isTheSameInstanceForAllUsers() {
+    assertSame(ConnectivityRepositoryProvider.repository, ConnectivityRepositoryProvider.repository)
   }
 
-  /** Breaks if a repository set by a test is not the one the app uses. */
+  /** Breaks if a repository assigned by a test is not the one returned. */
   @Test
-  fun aRepositorySetByATestIsUsed() {
+  fun repository_canBeReplacedByAFake() {
     val fake = FakeConnectivityRepository(online = false)
 
     ConnectivityRepositoryProvider.repository = fake
@@ -29,20 +32,20 @@ class ConnectivityRepositoryProviderTest {
     assertSame(fake, ConnectivityRepositoryProvider.repository)
   }
 
-  /** Breaks if reset keeps the repository set by a test. */
+  /** Breaks if reset does not bring back the repository used before the assignment. */
   @Test
-  fun resetForgetsTheRepositorySetByATest() {
-    val fake = FakeConnectivityRepository()
-    ConnectivityRepositoryProvider.repository = fake
+  fun reset_goesBackToTheSharedRepository() {
+    val shared = ConnectivityRepositoryProvider.repository
+    ConnectivityRepositoryProvider.repository = FakeConnectivityRepository()
 
     ConnectivityRepositoryProvider.reset()
 
-    assertNotSame(fake, ConnectivityRepositoryProvider.repository)
+    assertSame(shared, ConnectivityRepositoryProvider.repository)
   }
 
   /** Breaks if init does not build the repository that follows the network of the device. */
   @Test
-  fun initBuildsTheAndroidRepository() {
+  fun init_buildsTheAndroidRepository() {
     ConnectivityRepositoryProvider.init(ApplicationProvider.getApplicationContext<Context>())
 
     assertTrue(ConnectivityRepositoryProvider.repository is ConnectivityRepositoryAndroid)
@@ -50,7 +53,7 @@ class ConnectivityRepositoryProviderTest {
 
   /** Breaks if a second init replaces the shared repository, so screens would stop agreeing. */
   @Test
-  fun aSecondInitKeepsTheSameRepository() {
+  fun init_calledTwiceKeepsTheSameRepository() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     ConnectivityRepositoryProvider.init(context)
     val first = ConnectivityRepositoryProvider.repository
