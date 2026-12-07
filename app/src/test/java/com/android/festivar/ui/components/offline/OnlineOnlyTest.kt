@@ -26,10 +26,10 @@ class OnlineOnlyTest {
   private val online = mutableStateOf(true)
   private var clicks = 0
 
-  private fun setAction(reason: OfflineReason = OfflineReason.NEEDS_SERVER) {
+  private fun setAction(reason: OfflineReason? = OfflineReason.NEEDS_SERVER) {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalIsOnline provides online.value) {
-        OnlineOnly(reason) { enabled ->
+        OnlineOnly(reason = reason) { enabled ->
           Button(onClick = { clicks++ }, enabled = enabled, modifier = Modifier.testTag(ACTION)) {
             Text("Sign in")
           }

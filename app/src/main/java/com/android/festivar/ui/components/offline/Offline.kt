@@ -35,29 +35,33 @@ enum class OfflineReason(@StringRes val message: Int) {
    */
   DELETE(R.string.offline_delete_disabled),
 
-  /** The action needs an answer from the server: sign in, sign up, password reset, join by code. */
+  /**
+   * The action needs the server: sign in, sign up, password reset, joining an event (the event is
+   * looked up on the server), and the AR screens (they are not usable without a connection).
+   */
   NEEDS_SERVER(R.string.offline_needs_server),
 }
 
 /**
- * Greys out an action while the app is offline, and says why under it.
+ * Greys out an action while the app is offline. A greyed out action cannot be tapped.
  *
- * [content] gets whether the action is enabled and must pass it to its button: a disabled button
- * does nothing when clicked.
+ * [content] gets whether the action is enabled and must pass it to its button or row: a disabled
+ * button does nothing when tapped.
  *
- * @param reason why the action needs a connection.
+ * @param reason why the action needs a connection, shown under it while offline; null shows no
+ *   message, for an action with no room for one (for example a row or a floating menu item).
  * @param isOnline whether the app is online; [LocalIsOnline] by default.
  */
 @Composable
 fun OnlineOnly(
-    reason: OfflineReason,
     modifier: Modifier = Modifier,
+    reason: OfflineReason? = null,
     isOnline: Boolean = LocalIsOnline.current,
     content: @Composable (enabled: Boolean) -> Unit,
 ) {
   Column(modifier) {
     content(isOnline)
-    if (!isOnline) {
+    if (!isOnline && reason != null) {
       Text(
           stringResource(reason.message),
           Modifier.padding(top = 4.dp).testTag(OfflineTestTags.reason(reason)),
