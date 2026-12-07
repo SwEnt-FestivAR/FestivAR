@@ -1,7 +1,9 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.edit
 
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,9 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -96,8 +102,8 @@ private val editAnnouncementLabels =
  * who is signed in.
  *
  * @param viewModel Holds the state of the screen, loads the announcement and saves the edit.
- * @param onBack Called when the user leaves without saving, or when they cannot edit the
- *   announcement.
+ * @param onBack Called when the user leaves without saving, when they cannot edit the announcement,
+ *   or, once, when the announcement no longer exists (a Toast says so first).
  * @param onSaved Called once the edit has been saved.
  * @param modifier Applied to the whole screen.
  */
@@ -110,6 +116,17 @@ fun EditAnnouncementScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   LaunchedEffect(Unit) { viewModel.load() }
+
+  // Saved, so a rotation while the screen leaves neither shows the Toast nor calls onBack again.
+  val context = LocalContext.current
+  var deletedReported by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(state.isDeleted) {
+    if (state.isDeleted && !deletedReported) {
+      deletedReported = true
+      Toast.makeText(context, R.string.edit_announcement_deleted, Toast.LENGTH_LONG).show()
+      onBack()
+    }
+  }
 
   // The latest callback is called, even if the caller passed a new one during the save.
   val currentOnSaved by rememberUpdatedState(onSaved)
