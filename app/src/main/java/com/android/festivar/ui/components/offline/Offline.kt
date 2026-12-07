@@ -2,12 +2,22 @@
 package com.android.festivar.ui.components.offline
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -23,6 +33,9 @@ val LocalIsOnline = compositionLocalOf { true }
 
 /** Test tags of the offline components. */
 object OfflineTestTags {
+  /** Tag of the offline indicator. */
+  const val BANNER = "OfflineBanner"
+
   /** Tag of the message that says why an action is greyed out for [reason]. */
   fun reason(reason: OfflineReason): String = "OfflineReason_${reason.name}"
 }
@@ -68,6 +81,32 @@ fun OnlineOnly(
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+    }
+  }
+}
+
+/**
+ * The shared offline indicator: a band that slides in while the app is offline and slides out when
+ * the connection comes back. Each screen places it under its top bar.
+ *
+ * @param isOnline whether the app is online; [LocalIsOnline] by default.
+ */
+@Composable
+fun OfflineBanner(modifier: Modifier = Modifier, isOnline: Boolean = LocalIsOnline.current) {
+  AnimatedVisibility(visible = !isOnline, modifier = modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth().testTag(OfflineTestTags.BANNER),
+    ) {
+      Row(
+          Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, Modifier.size(18.dp))
+        Text(stringResource(R.string.offline_banner), style = MaterialTheme.typography.labelLarge)
+      }
     }
   }
 }
