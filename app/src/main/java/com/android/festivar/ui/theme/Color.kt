@@ -289,3 +289,11 @@ val priorityHighContainerDark = Color(0xFF3A2210)
 val onPriorityHighContainerDark = Color(0xFFFF9F57)
 val priorityUrgentContainerDark = Color(0xFF3A1A17)
 val onPriorityUrgentContainerDark = Color(0xFFFF7A6E)
+
+// Task pin chips: the bright background of a taken and of a done pin, light then dark, and the ink
+// of the mark on them, the same in both themes. pinTakenContainerDark is the amber of tertiaryDark.
+val pinTakenContainerLight = Color(0xFFFFAA1F)
+val pinDoneContainerLight = Color(0xFF2FC46B)
+val pinTakenContainerDark = Color(0xFFFFB955)
+val pinDoneContainerDark = Color(0xFF4ADE80)
+val onPinContainer = Color(0xFF17180F)

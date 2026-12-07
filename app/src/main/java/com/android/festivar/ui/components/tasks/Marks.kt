@@ -20,11 +20,14 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.theme.onPinContainer
+import com.android.festivar.ui.theme.pinDoneContainer
+import com.android.festivar.ui.theme.pinTakenContainer
 
 /**
- * Which pin this is, which decides its colour and what a screen reader says for it. "Mine" is the
- * only pin on a chip (`onPrimary` on `primary`); "done" is the only one in the green of the
- * container.
+ * Which pin this is, which decides its drawing and what a screen reader says for it. "Open" is the
+ * bare pennant in `onSurface`. "Mine" (`onPrimary` on `primary`), "taken" (ink on amber) and "done"
+ * (an ink check mark on green) sit on a chip.
  */
 enum class PinKind(val description: Int) {
   STRUCTURE(R.string.pin_open),
@@ -33,7 +36,10 @@ enum class PinKind(val description: Int) {
   DONE(R.string.pin_done),
 }
 
-/** The pennant pin: the one motif. Map marker, task bullet, empty state. */
+/**
+ * The pin of a task: the pennant, or a check mark for a done task. Map marker, task bullet, empty
+ * state.
+ */
 @Composable
 fun PennantIcon(
     modifier: Modifier = Modifier,
@@ -42,38 +48,54 @@ fun PennantIcon(
     contentDescription: String? = null,
 ) {
   val scheme = MaterialTheme.colorScheme
-  if (kind == PinKind.MINE) {
-    // The pennant is ink in the light theme for an open task as well: "mine" is told apart by its
-    // chip, onPrimary on primary.
-    Box(
-        modifier =
-            modifier.size(size).background(scheme.primary, RoundedCornerShape(size * 7 / 24)),
-        contentAlignment = Alignment.Center,
-    ) {
-      Icon(
-          imageVector = Pennant,
-          contentDescription = contentDescription,
-          tint = scheme.onPrimary,
-          modifier = Modifier.size(size * 2 / 3),
-      )
-    }
+  // The chip colour (none for the bare open pin) and the tint of the mark. The pennant is ink in
+  // the light theme for an open task as well: the other pins are told apart by their chip.
+  val (chip, tint) =
+      when (kind) {
+        PinKind.STRUCTURE -> null to scheme.onSurface
+        PinKind.MINE -> scheme.primary to scheme.onPrimary
+        PinKind.TAKEN -> scheme.pinTakenContainer to onPinContainer
+        PinKind.DONE -> scheme.pinDoneContainer to onPinContainer
+      }
+  val mark = if (kind == PinKind.DONE) CheckMark else Pennant
+  if (chip == null) {
+    Icon(
+        imageVector = mark,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier.size(size),
+    )
     return
   }
-  val tint =
-      when (kind) {
-        // MINE returned above and never reaches this.
-        PinKind.STRUCTURE,
-        PinKind.MINE -> scheme.onSurface
-        PinKind.TAKEN -> scheme.tertiary
-        PinKind.DONE -> scheme.onPrimaryContainer
-      }
-  Icon(
-      imageVector = Pennant,
-      contentDescription = contentDescription,
-      tint = tint,
-      modifier = modifier.size(size),
-  )
+  Box(
+      modifier = modifier.size(size).background(chip, RoundedCornerShape(size * 7 / 24)),
+      contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+        imageVector = mark,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = Modifier.size(size * 2 / 3),
+    )
+  }
 }
+
+// A check mark for a done task. The black is a placeholder: Icon tints the whole vector.
+private val CheckMark: ImageVector =
+    ImageVector.Builder("CheckMark", 24.dp, 24.dp, 24f, 24f)
+        .apply {
+          path(
+              stroke = SolidColor(Color.Black),
+              strokeLineWidth = 2.6f,
+              strokeLineCap = StrokeCap.Round,
+              strokeLineJoin = StrokeJoin.Round,
+          ) {
+            moveTo(5f, 12.6f)
+            lineTo(9.6f, 17.2f)
+            lineTo(19f, 7.4f)
+          }
+        }
+        .build()
 
 // Pole, flag and ground ring. The black is a placeholder: Icon tints the whole vector.
 private val Pennant: ImageVector =
