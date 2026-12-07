@@ -8,6 +8,7 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlin.time.Duration.Companion.milliseconds
@@ -110,6 +111,21 @@ class SignUpViewModelTest {
     viewModel.signUp("user@example.com", "short")
     Assert.assertEquals(R.string.auth_weak_password, viewModel.uiState.value.errorMsg)
     Assert.assertEquals(0, authRepository.signUpCallCount)
+  }
+
+  /**
+   * Breaks if FirebaseAuthWeakPasswordException does not map to auth_weak_password when thrown by
+   * the repository.
+   */
+  @Test
+  fun signUp_setsWeakPasswordErrorWhenThrownByRepository() {
+    authRepository.signUpBehavior = { _, _ ->
+      Result.failure(FirebaseAuthWeakPasswordException("errorCode", "message", null))
+    }
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "validpassword")
+    val state = awaitState(viewModel) { it.errorMsg != null }
+    Assert.assertEquals(R.string.auth_weak_password, state.errorMsg)
   }
 
   /** Breaks if FirebaseAuthUserCollisionException does not map to auth_email_already_used. */
