@@ -23,6 +23,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.formatDate
@@ -114,7 +115,7 @@ class EditTaskScreenTest {
       composeTestRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
   private fun showScreen(userId: String = "owner-1") {
-    val viewModel = EditTaskViewModel(task.taskId, { userId }, dataRepository)
+    val viewModel = EditTaskViewModel(task.taskId, userId, dataRepository)
     composeTestRule.setContent {
       AppTheme {
         EditTaskScreen(
@@ -202,7 +203,7 @@ class EditTaskScreenTest {
   /** Breaks if a state that has not been loaded yet shows the load error instead of the spinner. */
   @Test
   fun beforeTheLoadRunsTheScreenShowsTheSpinnerNotTheLoadError() {
-    val notLoaded = EditTaskViewModel(task.taskId, { "owner-1" }, dataRepository).uiState.value
+    val notLoaded = EditTaskViewModel(task.taskId, "owner-1", dataRepository).uiState.value
     composeTestRule.setContent {
       AppTheme {
         EditTaskContent(
@@ -223,10 +224,10 @@ class EditTaskScreenTest {
     showScreen()
     composeTestRule.waitUntil(5_000) { exists(EditTaskScreenTestTags.LOAD_ERROR) }
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOAD_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOAD_RETRY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
 
     seed()
-    composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOAD_RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
 
     composeTestRule.waitUntil(5_000) { exists(CreateTaskScreenTestTags.TITLE_FIELD) }
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assert(hasText(task.title))

@@ -26,6 +26,7 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
@@ -166,7 +167,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {
@@ -191,7 +192,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
     var launchedMimeType: String? = null
 
     composeTestRule.setContent {
@@ -219,7 +220,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "non-member" })
+    val viewModel = EditEventViewModel(dataRepo, "non-member")
     var backCalled = false
 
     composeTestRule.setContent {
@@ -244,7 +245,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {
@@ -269,7 +270,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       CompositionLocalProvider(
@@ -301,7 +302,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       CompositionLocalProvider(
@@ -333,7 +334,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {
@@ -364,7 +365,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
     composeTestRule.setContent {
       AppTheme {
         EditEventScreen(
@@ -416,7 +417,7 @@ class EditEventScreenRobolectricTest {
     }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     Assert.assertTrue(retryCalled)
   }
 
@@ -549,7 +550,7 @@ class EditEventScreenRobolectricTest {
           }
         }
     val dataRepo = DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository)
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {
@@ -574,7 +575,7 @@ class EditEventScreenRobolectricTest {
           }
         }
     val dataRepo = DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository)
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {
@@ -628,7 +629,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {
@@ -665,7 +666,7 @@ class EditEventScreenRobolectricTest {
             FakeAuthRepository(),
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         )
-    val viewModel = EditEventViewModel(dataRepo, { "owner" })
+    val viewModel = EditEventViewModel(dataRepo, "owner")
 
     composeTestRule.setContent {
       AppTheme {

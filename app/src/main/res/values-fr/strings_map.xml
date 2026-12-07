@@ -3,4 +3,7 @@
 <resources>
     <string name="full_screen_map_back">Retour</string>
     <string name="map_card_open">Ouvrir la carte en plein écran</string>
+    <string name="event_map_title">Carte de l\'événement</string>
+    <string name="event_map_error">La carte n\'a pas pu être chargée.</string>
+    <string name="event_map_error_hint">Vérifiez votre connexion, puis réessayez.</string>
 </resources>
