@@ -84,7 +84,9 @@ class ConnectivityRepositoryAndroidTest {
     assertFalse(repository.isOnline.value)
   }
 
-  /** Breaks if a network that Android did not validate (e.g. behind a login page) counts as online. */
+  /**
+   * Breaks if a network that Android did not validate (e.g. behind a login page) counts as online.
+   */
   @Test
   fun aNetworkThatIsNotValidatedIsOffline() = runTest {
     setDefaultNetwork(capabilities(NetworkCapabilities.NET_CAPABILITY_INTERNET))
@@ -127,7 +129,10 @@ class ConnectivityRepositoryAndroidTest {
     assertTrue(shadowOf(connectivityManager).networkCallbacks.isEmpty())
   }
 
-  /** Breaks if a collector that comes back reads the state left by the previous one, not the current one. */
+  /**
+   * Breaks if a collector that comes back reads the state left by the previous one, not the current
+   * one.
+   */
   @Test
   fun readsTheCurrentStateWhenListeningAgain() = runTest {
     setDefaultNetwork(validated())

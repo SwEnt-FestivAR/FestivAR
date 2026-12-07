@@ -30,8 +30,8 @@ object OfflineTestTags {
 /** Why an action is greyed out while the app is offline. */
 enum class OfflineReason(@StringRes val message: Int) {
   /**
-   * A delete: if someone deletes something while offline, the others do not know yet, and may
-   * keep working on it.
+   * A delete: if someone deletes something while offline, the others do not know yet, and may keep
+   * working on it.
    */
   DELETE(R.string.offline_delete_disabled),
 

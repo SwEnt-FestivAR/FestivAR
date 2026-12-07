@@ -34,7 +34,9 @@ class MainActivityManifestTest {
     val info =
         context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
 
-    assertTrue(info.requestedPermissions.orEmpty().contains(Manifest.permission.ACCESS_NETWORK_STATE))
+    assertTrue(
+        info.requestedPermissions.orEmpty().contains(Manifest.permission.ACCESS_NETWORK_STATE)
+    )
   }
 
   // The flag is deprecated from API 30 for edge-to-edge apps; this app targets SDK 34 and draws

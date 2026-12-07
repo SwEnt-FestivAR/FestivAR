@@ -49,7 +49,10 @@ object ConnectivityRepositoryProvider {
   }
 }
 
-/** A [ConnectivityRepository] that is always online, used until [ConnectivityRepositoryProvider.init]. */
+/**
+ * A [ConnectivityRepository] that is always online, used until
+ * [ConnectivityRepositoryProvider.init].
+ */
 private object AlwaysOnline : ConnectivityRepository {
   override val isOnline: StateFlow<Boolean> = MutableStateFlow(true)
 }
