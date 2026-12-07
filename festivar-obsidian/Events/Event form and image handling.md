@@ -29,10 +29,10 @@ Image handling (`EventImageHandler`):
 
 - Picking an image (`updateImage`): ignored while the form is saving. The form is put in `isSaving = true`, the picked `Uri` is copied on the IO dispatcher into a temporary file `temp-event-image-*.<ext>` in the cache directory (the extension comes from the MIME type, `jpg` when unknown).
   - If the file is larger than 10 MB (`isProfilePictureTooLarge`, shared with the profile feature), the temporary file is deleted and the form shows `R.string.profile_picture_too_large`: "Profile pictures must be 10 MB or smaller.".
-  - Otherwise the file is uploaded with `imageStorage.upload(storedImage, "events")`, and the returned URL becomes `imageUrl` in the form state with `isSaving = false`.
-  - On the create form, the previously set image (if any, and different from the new URL) is then deleted from storage. If that deletion fails, the new image stays and the form shows its save error message.
+  - Otherwise the file is uploaded with `imageStorage.upload(storedImage, "events")`, within `uploadTimeoutMs` when the handler has one (a longer upload is handled like a failed one), and the returned URL becomes `imageUrl` in the form state with `isSaving = false`.
+  - On the create form, the previously set image (if any, and different from the new URL) is then deleted from storage. If that deletion fails, the new image stays and the form shows its image error (`imageSaveErrorResId`: "Unable to add the image." on the create form, the save error of the form on the edit form).
   - On the edit form (`shouldDeferDeletion` is true for `EditEventUIState`), the previous image is not deleted from storage.
-  - If the upload fails, the form state gets `imageUrl = null`, `isSaving = false` and the save error message of the form. If reading the picked file fails, only `isSaving = false` and the error are set.
+  - If the upload fails, the form state gets `imageUrl = null`, `isSaving = false` and the image error of the form (`imageSaveErrorResId`, as above). If reading the picked file fails, only `isSaving = false` and the error are set.
   - The temporary file is always deleted at the end, in a `NonCancellable` block.
 - Deleting the image: `requestDeleteImage` opens the confirmation (`showDeleteImageConfirmation = true`) only if the form has an image. `cancelDeleteImage` closes it. `confirmDeleteImage` sets `imageUrl = null`, closes the dialog and, on the create form only, deletes the file from storage in a `NonCancellable` IO coroutine (a failure is only logged).
 
@@ -68,7 +68,7 @@ Top-level helpers in the same file:
 
 File `ui/event/EventImageHandler.kt`.
 
-`class EventImageHandler(imageStorage: ImageStorage, ioDispatcher: CoroutineDispatcher)` is not generic itself: each of its functions takes the state type `S` as a type parameter, but it only understands `CreateEventUIState` and `EditEventUIState`: its private accessors (`hasImage`, `getImageUrl`, `isSaving`, `setSavingState`, `setImageUrlState`, `setImageUrlNull`, `setShowDeleteImageConfirmation`) and the public `setImageUrl(state, url)` use `when (state)` on these two classes and leave any other state unchanged. Public functions: `requestDeleteImage`, `cancelDeleteImage`, `confirmDeleteImage`, `deleteTemporaryImage(file)`, `updateImage(...)`, `setImageUrl(...)`.
+`class EventImageHandler(imageStorage: ImageStorage, ioDispatcher: CoroutineDispatcher, uploadTimeoutMs: Long? = null)` (the create form passes 60 s, the edit form none) is not generic itself: each of its functions takes the state type `S` as a type parameter, but it only understands `CreateEventUIState` and `EditEventUIState`: its private accessors (`hasImage`, `getImageUrl`, `isSaving`, `setSavingState`, `setImageUrlState`, `setImageUrlNull`, `setShowDeleteImageConfirmation`) and the public `setImageUrl(state, url)` use `when (state)` on these two classes and leave any other state unchanged. Public functions: `requestDeleteImage`, `cancelDeleteImage`, `confirmDeleteImage`, `deleteTemporaryImage(file)`, `updateImage(...)`, `setImageUrl(...)`.
 
 ## Model
 

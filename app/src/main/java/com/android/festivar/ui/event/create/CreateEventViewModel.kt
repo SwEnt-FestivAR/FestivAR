@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -40,10 +41,11 @@ private const val LOG_TAG = "CreateEventViewModel"
 /**
  * UI state of the create event form.
  *
- * @property isSaving true while the event is being written, so the button is disabled and a second
- *   tap is ignored.
+ * @property isSaving true while the event is being written or its image is being uploaded, so the
+ *   button is disabled and a second tap is ignored.
  * @property createdEventId the id of the event once it is saved; the screen then leaves.
- * @property errorMsg the resource of the message shown under the button when the save failed.
+ * @property errorMsg the resource of the message shown above the button when the save or the image
+ *   failed.
  */
 data class CreateEventUIState(
     val name: String = "",
@@ -100,8 +102,8 @@ data class CreateEventUIState(
     return Event(
         eventId = eventId,
         ownerId = owner.uid,
-        title = name,
-        description = notes,
+        title = name.trim(),
+        description = notes.trim(),
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
@@ -113,6 +115,7 @@ data class CreateEventUIState(
 
 private const val TAG = "CreateEventViewModel"
 private const val SAVE_TIMEOUT_MS = 15_000L
+private const val IMAGE_UPLOAD_TIMEOUT_MS = 60_000L
 
 /**
  * Holds the create event form, validates it and saves the event with the signed-in user as its
@@ -122,6 +125,8 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  *   between the different repositories. It coordinates the creation of the event and the update of
  *   its members.
  * @property userId the uid of the signed-in user, blank when nobody is.
+ * @param imageUploadTimeoutMs The time a picked image may take to upload, in milliseconds, before
+ *   the form shows the image error and can be used again.
  * @property isAnonymous Tells whether the signed-in user has an anonymous account, which cannot
  *   create an [Event]. Read when the ViewModel is created and again before saving.
  */
@@ -129,15 +134,17 @@ class CreateEventViewModel(
     private val dataRepository: DataRepository,
     private val userId: String = "",
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    imageUploadTimeoutMs: Long = IMAGE_UPLOAD_TIMEOUT_MS,
     private val ioDispatcher: CoroutineDispatcher = IO,
     private val isAnonymous: () -> Boolean = { false },
 ) : EventFormViewModel<CreateEventUIState>(CreateEventUIState(canCreateEvent = !isAnonymous())) {
   val uiState: StateFlow<CreateEventUIState> = formState
   private var pendingEventId: String? = null
+  private var saveJob: Job? = null
 
   private val imageStorage = dataRepository.imageStorage
-  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
-  override val imageSaveErrorResId = R.string.create_event_error_save_failed
+  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher, imageUploadTimeoutMs)
+  override val imageSaveErrorResId = R.string.create_event_error_image_failed
 
   /** Whether leaving the form would discard any entered event details. */
   val needsDiscardConfirmation: Boolean
@@ -160,10 +167,12 @@ class CreateEventViewModel(
 
   /** Handles system or top-bar back requests, asking before losing entered details. */
   fun requestDiscard() {
+    val savingEvent = saveJob?.isActive == true
     updateState { state ->
       when {
-        state.isSaving || state.createdEventId != null || state.isDiscarded -> state
-        hasChanges(state) -> state.copy(showDiscardConfirmation = true)
+        savingEvent || state.createdEventId != null || state.isDiscarded -> state
+        // isSaving without a save of the event: an image is on its way, which leaving would lose.
+        hasChanges(state) || state.isSaving -> state.copy(showDiscardConfirmation = true)
         else -> state.copy(isDiscarded = true)
       }
     }
@@ -176,6 +185,7 @@ class CreateEventViewModel(
 
   /** Confirms that the user wants to leave and discard the entered details. */
   fun confirmDiscard() {
+    val savingEvent = saveJob?.isActive == true
     val urlToDelete = uiState.value.imageUrl
     if (currentState.createdEventId == null && !urlToDelete.isNullOrBlank()) {
       viewModelScope.launch(ioDispatcher) {
@@ -188,7 +198,7 @@ class CreateEventViewModel(
     }
 
     updateState {
-      if (it.isSaving || it.createdEventId != null) it.copy(showDiscardConfirmation = false)
+      if (savingEvent || it.createdEventId != null) it.copy(showDiscardConfirmation = false)
       else it.copy(showDiscardConfirmation = false, isDiscarded = true)
     }
   }
@@ -227,7 +237,7 @@ class CreateEventViewModel(
     val eventId = pendingEventId ?: dataRepository.eventsRepository.getNewUid()
     pendingEventId = eventId
     updateState { it.copy(isSaving = true, errorMsg = null) }
-    viewModelScope.launch {
+    saveJob = viewModelScope.launch {
       try {
         withTimeout(saveTimeoutMs) { save(form, eventId) }
         updateState { it.copy(isSaving = false, createdEventId = eventId) }
