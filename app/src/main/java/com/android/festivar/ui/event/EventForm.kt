@@ -32,6 +32,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.ui.components.forms.FestivarFieldError
 
+/** The space between the edges of the screen and the fields or the button of an event form. */
+private val EventFormEdgePadding = 12.dp
+
+/** The space above and below the button of an event form. */
+private val EventFormButtonVerticalPadding = 12.dp
+
+/** The height of the button of an event form. */
+private val EventFormButtonHeight = 48.dp
+
+/** The corner radius of the button of an event form. */
+private val EventFormButtonCornerRadius = 8.dp
+
+/** The size of the spinner shown in the button while the form is saved. */
+private val EventFormSavingSpinnerSize = 16.dp
+
+/** The width of the line of that spinner. */
+private val EventFormSavingSpinnerStroke = 2.dp
+
 /**
  * The test tags of the parts of an event form around its fields, which each screen sets for itself.
  *
@@ -116,10 +134,13 @@ internal fun EventFormSaveBar(
         enabled = canSubmit,
         modifier =
             Modifier.fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .height(48.dp)
+                .padding(
+                    horizontal = EventFormEdgePadding,
+                    vertical = EventFormButtonVerticalPadding,
+                )
+                .height(EventFormButtonHeight)
                 .testTag(tags.submit),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(EventFormButtonCornerRadius),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -130,9 +151,9 @@ internal fun EventFormSaveBar(
     ) {
       if (isSaving) {
         CircularProgressIndicator(
-            modifier = Modifier.size(16.dp).testTag(tags.saving),
+            modifier = Modifier.size(EventFormSavingSpinnerSize).testTag(tags.saving),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            strokeWidth = 2.dp,
+            strokeWidth = EventFormSavingSpinnerStroke,
         )
       } else {
         Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
@@ -149,7 +170,7 @@ internal fun EventFormColumn(padding: PaddingValues, content: @Composable Column
           Modifier.fillMaxSize()
               .padding(padding)
               .verticalScroll(rememberScrollState())
-              .padding(horizontal = 12.dp),
+              .padding(horizontal = EventFormEdgePadding),
       content = content,
   )
 }
