@@ -9,6 +9,10 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
@@ -92,6 +96,9 @@ class DataRepositoryLocalTest {
   /** `e1` once its ownership went to bob, so that alice can quit it. */
   private val e1WithBobAsOwner = e1.transferOwnership(alice.uid, bob.uid)
 
+  /** `e1` once alice made bob a staff member, who can see and take tasks. */
+  private val e1WithBobAsStaff = e1.setRole(alice.uid, bob.uid, Role.STAFF)
+
   /** A task of `e1` that is not stored yet, owned by bob and assigned to alice. */
   private val t3 =
       Task(
@@ -145,6 +152,7 @@ class DataRepositoryLocalTest {
       users: UsersRepository = usersRepository,
       tasks: TasksRepository = tasksRepository,
       chatRepository: ChatRepository? = null,
+      placedObjects: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
   ) =
       DataRepositoryLocal(
           mockk<AuthRepository>(),
@@ -152,7 +160,30 @@ class DataRepositoryLocalTest {
           eventsRepository,
           users,
           chatRepository,
+          placedObjectsRepository = placedObjects,
       )
+
+  /** An object placed on the site of [eventId]. */
+  private fun placedObject(objectId: String, eventId: String) =
+      PlacedObject(
+          objectId = objectId,
+          eventId = eventId,
+          name = "Main stage",
+          kind = PlacedObjectKind.STAGE,
+          position = LocalPosition(12.0, -4.0),
+          widthMeters = 8.0,
+          depthMeters = 6.0,
+          heightMeters = 3.0,
+          rotationDegrees = 90.0,
+      )
+
+  /** A placed objects repository that holds two objects of `e1` and one of `e2`. */
+  private suspend fun placedObjectsOfBothEvents() =
+      PlacedObjectsRepositoryLocal().apply {
+        addObject(placedObject("o1", "e1"))
+        addObject(placedObject("o2", "e1"))
+        addObject(placedObject("o3", "e2"))
+      }
 
   /** A [TasksRepository] that behaves like [delegate], except that every edit fails. */
   private class BrokenTasksRepository(private val delegate: TasksRepository) :
@@ -633,6 +664,56 @@ class DataRepositoryLocalTest {
     coVerify(exactly = 1) { chatRepository.deleteChat("chat-2") }
   }
 
+  /**
+   * Breaks if deleting an event leaves an object placed on its site, or deletes an object of
+   * another event.
+   */
+  @Test
+  fun deleteEvent_deletesTheObjectsPlacedOnItsSiteOnly() = runTest {
+    val placedObjects = placedObjectsOfBothEvents()
+    dataRepository = repositoryWith(placedObjects = placedObjects)
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(placedObjects.getObjects("e1").isEmpty())
+    assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /**
+   * Breaks if a write that fails after the placed objects were deleted does not put them back with
+   * the event and its tasks.
+   */
+  @Test
+  fun deleteEvent_failingWrite_putsThePlacedObjectsBack() = runTest {
+    val placedObjects = placedObjectsOfBothEvents()
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", false),
+            placedObjects = placedObjects,
+        )
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+
+    assertEquals(
+        setOf(placedObject("o1", "e1"), placedObject("o2", "e1")),
+        placedObjects.getObjects("e1").toSet(),
+    )
+    assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /** Breaks if deleting an event needs a placed objects repository to be configured. */
+  @Test
+  fun deleteEvent_withoutAPlacedObjectsRepository_stillDeletesTheEvent() = runTest {
+    dataRepository = repositoryWith(placedObjects = null)
+
+    dataRepository.deleteEvent("e1")
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { eventsRepository.getEvent("e1") }
+    }
+    assertTrue(tasksRepository.getAllTasks("e1").isEmpty())
+  }
+
   // ********************************* joinEvent ********************************* //
 
   /** Breaks if joining an event does not add the user to its members and the event to the user. */
@@ -788,6 +869,136 @@ class DataRepositoryLocalTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
       dataRepository.kickMember("e1", "bob", "carla")
     }
+  }
+
+  // ********************************* changeRole ********************************* //
+
+  /**
+   * Breaks if a member demoted to visitor keeps the new role from being saved, stays assigned to a
+   * task of the event or keeps it in their tasks, or also loses a task of another event.
+   */
+  @Test
+  fun changeRole_toVisitor_unassignsTheMemberFromTheTasksOfThatEventOnly() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    dataRepository.changeRole("e1", "alice", "bob", Role.VISITOR)
+
+    assertEquals(Role.VISITOR, eventsRepository.getEvent("e1").roleOf("bob"))
+    assertEquals(listOf("alice", "bob"), memberIds("e1"))
+    assertAssignees("t1", emptyList())
+    assertUser("bob", listOf("e1", "e2"), listOf("t2"))
+    assertAssignees("t2", listOf("bob"))
+  }
+
+  /**
+   * Breaks if a demoted member loses the ownership of their tasks, or if a task they own without
+   * being assigned to it leaves their tasks.
+   */
+  @Test
+  fun changeRole_toVisitor_keepsTheOwnedTasksButRemovesTheAssignedOnes() = runTest {
+    // bob owns e1 and alice is its admin; alice owns t1 and is assigned to t3, owned by bob.
+    eventsRepository.editEvent("e1", e1WithBobAsOwner)
+    dataRepository.addTask(t3)
+
+    dataRepository.changeRole("e1", "bob", "alice", Role.VISITOR)
+
+    assertAssignees("t3", emptyList())
+    assertAssignees("t1", listOf("bob"))
+    assertEquals("bob", tasksRepository.getTask("t3").ownerId)
+    assertEquals("alice", tasksRepository.getTask("t1").ownerId)
+    assertUser("alice", listOf("e1"), listOf("t1"))
+  }
+
+  /**
+   * Breaks if a role that keeps the task permissions, a promotion or a demotion between staff
+   * roles, writes anything else than the role, e.g. unassigns the member from their tasks.
+   */
+  @Test
+  fun changeRole_keepingTheTaskPermissions_onlyWritesTheRole() = runTest {
+    // Every task or user write fails, so the role must be the only write.
+    dataRepository =
+        repositoryWith(
+            BrokenUsersRepository(usersRepository, "bob", false),
+            BrokenTasksRepository(tasksRepository),
+        )
+
+    // bob, a visitor assigned to t1, is promoted to team lead, then demoted to staff.
+    listOf(Role.TEAM_LEAD, Role.STAFF).forEach { role ->
+      val before = snapshot()
+      val event = eventsRepository.getEvent("e1")
+
+      dataRepository.changeRole("e1", "alice", "bob", role)
+
+      assertEquals(event.setRole("alice", "bob", role), eventsRepository.getEvent("e1"))
+      assertEquals(before.tasks, snapshot().tasks)
+      assertEquals(before.users, snapshot().users)
+    }
+  }
+
+  /**
+   * Breaks if a member can give a role their own role does not allow, e.g. a staff member demoting
+   * the owner, someone changing their own role or giving the ownership, or if such an attempt
+   * writes anything.
+   */
+  @Test
+  fun changeRole_notAllowed_throwsAndChangesNothing() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    listOf(
+            Triple("bob", "alice", Role.VISITOR),
+            Triple("alice", "alice", Role.VISITOR),
+            Triple("alice", "bob", Role.OWNER),
+            Triple("alice", "carla", Role.VISITOR),
+        )
+        .forEach { (actorId, userId, role) ->
+          assertFailsWithoutChanges(IllegalArgumentException::class.java) {
+            dataRepository.changeRole("e1", actorId, userId, role)
+          }
+        }
+  }
+
+  /** Breaks if changing a role in an unknown event does not throw or changes any data. */
+  @Test
+  fun changeRole_unknownEvent_throwsAndChangesNothing() = runTest {
+    assertFailsWithoutChanges(NoSuchElementException::class.java) {
+      dataRepository.changeRole("unknown", "alice", "bob", Role.STAFF)
+    }
+  }
+
+  /**
+   * Breaks if a failed task or user write while demoting a member leaves the earlier writes, the
+   * new role included, in place.
+   */
+  @Test
+  fun changeRole_toVisitor_failingWrite_isUndone() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    assertRollsBack("bob") { changeRole("e1", "alice", "bob", Role.VISITOR) }
+    assertRollsBackWhenTaskEditFails { changeRole("e1", "alice", "bob", Role.VISITOR) }
+  }
+
+  /**
+   * Breaks if a demotion whose task write fails and whose event undo fails too is not reported as a
+   * DataInconsistencyException.
+   */
+  @Test
+  fun changeRole_toVisitor_failingUndo_throwsDataInconsistencyException() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+    val stored = eventsRepository
+    var edits = 0
+    // The first edit, the demotion, succeeds; its undo fails.
+    eventsRepository =
+        object : EventsRepository by stored {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            if (edits++ > 0) throw IOException("Connection lost while undoing $eventId")
+            stored.editEvent(eventId, newValue)
+          }
+        }
+    dataRepository = repositoryWith(tasks = BrokenTasksRepository(tasksRepository))
+
+    val thrown = runCatching { dataRepository.changeRole("e1", "alice", "bob", Role.VISITOR) }
+
+    assertTrue(thrown.exceptionOrNull() is DataInconsistencyException)
   }
 
   // ********************************* joinTask ********************************* //

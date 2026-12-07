@@ -487,8 +487,8 @@ class EditAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if a cancellation during the save or its read-back falls into a generic catch, so the
-   * form stays saving or shows an error the user did not cause.
+   * Breaks if a cancellation during the read-back that follows a failed write falls into a generic
+   * catch, so the form stays saving or shows an error the user did not cause.
    */
   @Test
   fun aSaveCancelledDuringTheReadBackClearsSavingAndShowsNoError() {

@@ -7,6 +7,7 @@ package com.android.festivar.ui.event.edit
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,10 +48,13 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.event.create.IconsType
@@ -71,13 +74,16 @@ object EditEventScreenTestTags {
   const val START_TIME_FIELD = "editEventStartTimeField"
   const val END_TIME_FIELD = "editEventEndTimeField"
   const val LOCATION_FIELD = "editEventLocationField"
+  const val LOCATION_RESULT = "editEventLocationResult"
+  const val LOCATION_ATTRIBUTION = "editEventLocationAttribution"
+  const val LOCATION_NO_RESULT = "editEventLocationNoResult"
+  const val LOCATION_ERROR = "editEventLocationError"
   const val DESCRIPTION_FIELD = "editEventDescriptionField"
   const val NAME_ERROR = "editEventNameError"
   const val END_DATE_ERROR = "editEventEndDateError"
   const val SAVE_BUTTON = "editEventSaveButton"
   const val SAVING_INDICATOR = "editEventSaving"
   const val FETCH_ERROR = "editEventFetchError"
-  const val FETCH_RETRY = "editEventFetchRetry"
   const val SAVE_ERROR = "editEventSaveError"
   const val DISCARD_CONFIRM = "editEventDiscardConfirm"
   const val DISCARD_KEEP_EDITING = "editEventDiscardKeepEditing"
@@ -99,6 +105,13 @@ private val editEventFieldTags =
         notes = EditEventScreenTestTags.DESCRIPTION_FIELD,
         nameError = EditEventScreenTestTags.NAME_ERROR,
         timesError = EditEventScreenTestTags.END_DATE_ERROR,
+        locationSuggestions =
+            LocationSearchTags(
+                result = EditEventScreenTestTags.LOCATION_RESULT,
+                attribution = EditEventScreenTestTags.LOCATION_ATTRIBUTION,
+                noResult = EditEventScreenTestTags.LOCATION_NO_RESULT,
+                error = EditEventScreenTestTags.LOCATION_ERROR,
+            ),
     )
 
 /** Callbacks handled by the Edit event screen. */
@@ -108,6 +121,8 @@ class EditEventActions(
     val onNameChange: (String) -> Unit = {},
     val onRangeChange: (DateTimeRange) -> Unit = {},
     val onLocationChange: (String) -> Unit = {},
+    val onLocationSelect: (Location) -> Unit = {},
+    val onLocationFocusLost: () -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onCancelDiscard: () -> Unit = {},
@@ -131,6 +146,7 @@ fun EditEventScreen(
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val locationSuggestions by viewModel.locationSuggestions.collectAsState()
 
   LaunchedEffect(eventId) { viewModel.fetchEvent(eventId) }
   LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
@@ -148,6 +164,7 @@ fun EditEventScreen(
 
   EditEventContent(
       state = uiState,
+      locationSuggestions = locationSuggestions,
       actions =
           EditEventActions(
               onBack = viewModel::requestDiscard,
@@ -155,6 +172,8 @@ fun EditEventScreen(
               onNameChange = viewModel::updateName,
               onRangeChange = viewModel::updateRange,
               onLocationChange = viewModel::updateLocation,
+              onLocationSelect = viewModel::selectLocation,
+              onLocationFocusLost = viewModel::onLocationFocusLost,
               onNotesChange = viewModel::updateNotes,
               onSave = viewModel::saveChanges,
               onCancelDiscard = viewModel::cancelDiscard,
@@ -168,13 +187,17 @@ fun EditEventScreen(
   )
 }
 
-/** Stateless edit form. All visible state and user actions come from [state] and [actions]. */
+/**
+ * Stateless edit form. All visible state and user actions come from [state], [locationSuggestions]
+ * (the places listed under the location) and [actions].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditEventContent(
     state: EditEventUIState,
     actions: EditEventActions,
     modifier: Modifier = Modifier,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
     launchPicker: ((String) -> Unit) = {},
 ) {
   Scaffold(
@@ -230,7 +253,7 @@ fun EditEventContent(
                 nameError = state.nameError,
                 range = state.range,
                 timesError = state.endDateError,
-                location = state.location,
+                location = state.query,
                 notes = state.notes,
                 allowPast = true,
                 enabled = !state.isSaving,
@@ -238,6 +261,9 @@ fun EditEventContent(
                 onNameChange = actions.onNameChange,
                 onRangeChange = actions.onRangeChange,
                 onLocationChange = actions.onLocationChange,
+                locationSuggestions = locationSuggestions,
+                onLocationSelect = actions.onLocationSelect,
+                onLocationFocusLost = actions.onLocationFocusLost,
                 onNotesChange = actions.onNotesChange,
             )
           }
@@ -255,7 +281,10 @@ fun EditEventContent(
               modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
               contentAlignment = Alignment.Center,
           ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
               Text(
                   text = stringResource(state.errorFetchMsg),
                   color = MaterialTheme.colorScheme.error,
@@ -263,12 +292,7 @@ fun EditEventContent(
                   textAlign = TextAlign.Center,
                   modifier = Modifier.testTag(EditEventScreenTestTags.FETCH_ERROR),
               )
-              TextButton(
-                  onClick = actions.onRetry,
-                  modifier = Modifier.testTag(EditEventScreenTestTags.FETCH_RETRY),
-              ) {
-                Text(stringResource(R.string.action_retry))
-              }
+              RetryButton(onClick = actions.onRetry)
             }
           }
     }

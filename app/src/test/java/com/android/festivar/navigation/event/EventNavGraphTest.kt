@@ -30,12 +30,17 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.chat.chatGraph
 import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.ar.ArEntryViewModel
+import com.android.festivar.ui.ar.ArViewModel
 import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
@@ -48,9 +53,13 @@ import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
 import io.mockk.mockk
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,6 +130,80 @@ class EventNavGraphTest {
       navController.currentBackStackEntry?.destination?.route ==
           "${AppScreens.EventDetails.name}/{eventId}"
     }
+  }
+
+  /**
+   * Breaks if the AR destination does not build its view model for the event it was opened on and
+   * for the signed-in user: the objects of the event would not be drawn, or the owner could not
+   * edit them.
+   */
+  @Test
+  fun arRoute_buildsTheViewModelOfItsEventForTheSignedInUser() {
+    val eventId = "event-123"
+    val event =
+        Event(
+            eventId = eventId,
+            ownerId = "owner-1",
+            title = "Summer festival",
+            startDate = ZonedDateTime.now().plusDays(1),
+            endDate = ZonedDateTime.now().plusDays(2),
+        )
+    val stage =
+        PlacedObject(
+            "stage",
+            eventId,
+            "Main stage",
+            PlacedObjectKind.STAGE,
+            LocalPosition(0.0, 5.0),
+            6.0,
+            4.0,
+            1.0,
+            0.0,
+        )
+    val objects = PlacedObjectsRepositoryLocal()
+    runBlocking { objects.addObject(stage) }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository =
+                FakeAuthRepository(
+                    currentUser = mockk<FirebaseUser> { every { uid } returns "owner-1" }
+                ),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            placedObjectsRepository = objects,
+        )
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.eventDetails(eventId)) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle {
+      navController.navigate(AppScreens.ar(eventId, event.title))
+      // The checks of the way in answer here: the real ones ask ARCore, which is not here.
+      val arEntry = viewModelFactory {
+        initializer { ArEntryViewModel(ArSupport { ArAvailability.UNSUPPORTED }) }
+      }
+      ViewModelProvider(checkNotNull(navController.currentBackStackEntry), arEntry)[
+          ArEntryViewModel::class.java]
+    }
+    composeTestRule.waitForIdle()
+
+    // The view model the destination built, read back from its entry: a factory that fails
+    // proves none is built here.
+    val arViewModel =
+        ViewModelProvider(
+            checkNotNull(navController.currentBackStackEntry),
+            viewModelFactory { initializer<ArViewModel> { error("not built by the route") } },
+        )[ArViewModel::class.java]
+    val screen = CoroutineScope(Dispatchers.Main).launch { arViewModel.uiState.collect {} }
+    composeTestRule.waitForIdle()
+    val state = arViewModel.uiState.value
+    assertEquals(listOf(stage), state.objects)
+    assertTrue(state.canEditLayout)
+    screen.cancel()
   }
 
   /**
