@@ -487,6 +487,41 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
+  /**
+   * Breaks if discarding does not seed the original place again: a later focus loss brings back the
+   * place chosen in the discarded draft.
+   */
+  @Test
+  fun focusLossAfterDiscardKeepsTheOriginalPlace() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.updateLocation("vidy")
+    viewModel.selectLocation(vidy)
+
+    viewModel.confirmDiscard()
+    viewModel.onLocationFocusLost()
+
+    assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
+  }
+
+  /**
+   * Breaks if saving does not seed the saved place: typing its name back after an edit must give
+   * the saved place, not nothing.
+   */
+  @Test
+  fun theSavedPlaceComesBackWhenItsNameIsTypedAgain() = runTest {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.selectLocation(vidy)
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    viewModel.updateLocation("x")
+    viewModel.updateLocation(vidy.name)
+
+    assertEquals(vidy, viewModel.uiState.value.selectedPlace)
+  }
+
   /** Breaks if the original location is lost when the location is typed away and back again. */
   @Test
   fun locationTypedAwayAndBackKeepsTheOriginalLocation() = runTest {
