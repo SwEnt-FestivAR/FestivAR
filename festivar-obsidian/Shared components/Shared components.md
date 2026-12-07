@@ -102,9 +102,9 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 
 | Component | Purpose | Note |
 |---|---|---|
-| `TaskRow` | One task in a list: pennant, title, subtitle, time and progress | [[Task components]] |
-| `PennantIcon` | The pennant icon, tinted by `PinKind`; "mine" sits on a chip | [[Task components]] |
-| `PinKind` | Enum `STRUCTURE`, `MINE`, `TAKEN`, `DONE` holding a spoken description; `PennantIcon` picks the colours from it | [[Task components]] |
+| `TaskRow` | One task in a list: pin, title, subtitle, time and progress | [[Task components]] |
+| `PennantIcon` | The pin of a task, by `PinKind`: a bare pennant, or a pennant or check mark on a chip (mine, taken, done) | [[Task components]] |
+| `PinKind` | Enum `STRUCTURE`, `MINE`, `TAKEN`, `DONE` holding a spoken description; `PennantIcon` picks the drawing and colours from it | [[Task components]] |
 
 ### `map`
 

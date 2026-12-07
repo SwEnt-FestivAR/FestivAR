@@ -56,6 +56,11 @@ Both schemes also set `surfaceTint`, `surfaceDim` and `surfaceBright`.
 
 Lime always sits on ink: in the light scheme `primary` is ink and `onPrimary` is lime, so a primary button is an ink button with lime content and the lime never lies on the off-white surface. The dark scheme keeps lime as `primary`. `Color.kt` also has `brandLime` (`0xFFD9FF3D`), a constant outside the schemes for a mark drawn over the camera, where no theme surface is behind it (the AR marker).
 
+Some colours live outside the schemes and follow the theme through `ColorScheme` extension properties (`if (isDark()) …Dark else …Light`), with their constants in `Color.kt`:
+
+- The task priority pills: `ui/theme/PriorityColors.kt` (`priorityLowContainer`, `onPriorityLowContainer`, and the same for medium, high and urgent).
+- The task pin chips: `ui/theme/PinColors.kt`. `pinTakenContainer` is `0xFFFFAA1F` in light and `0xFFFFB955` in dark, `pinDoneContainer` is `0xFF2FC46B` in light and `0xFF4ADE80` in dark. The mark on both chips is the fixed `onPinContainer` (`0xFF17180F`, ink), a plain constant because it does not depend on the theme. See [[Task components]].
+
 ### Defined but not used
 
 The following exist in the theme files and nothing in `app/src/main` reads them:
@@ -115,6 +120,8 @@ Three numeral styles have no Material slot and are top-level values: `NumeralLar
 
 - `app/src/main/java/com/android/festivar/ui/theme/Theme.kt`
 - `app/src/main/java/com/android/festivar/ui/theme/Color.kt`
+- `app/src/main/java/com/android/festivar/ui/theme/PriorityColors.kt`
+- `app/src/main/java/com/android/festivar/ui/theme/PinColors.kt`
 - `app/src/main/java/com/android/festivar/ui/theme/Type.kt`
 - `app/src/main/java/com/android/festivar/ui/settings/SettingsFragment.kt`
 - `app/src/main/res/values/themes.xml`, `app/src/main/res/values-night/themes.xml`

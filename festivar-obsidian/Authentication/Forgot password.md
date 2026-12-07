@@ -15,7 +15,7 @@ The forgot-password screen lets a person ask for a password reset email. It is o
 3. The button is enabled when the email is not blank, no request is running and the last request did not succeed. The email format is not checked.
 4. Tapping the button calls `ForgotPasswordViewModel.sendPasswordResetEmail()`. While the request runs, the button is disabled and shows a spinner instead of its text. The label and the spinner follow the content colour of the button, so they are readable while it is disabled (for example with an empty email).
 5. The email is trimmed and sent to `AuthRepository.forgotPassword`.
-6. On success the text "If an account exists for this email, you’ll receive a password reset email." appears under the button, and the button stays disabled. The same message is shown when no account exists for the address, because the repository reports that case as a success.
+6. On success the text "If an account exists for this email, you’ll receive a password reset email." appears under the button, drawn in `primary` (ink in the light theme, lime in the dark one), and the button stays disabled. The same message is shown when no account exists for the address, because the repository reports that case as a success.
 7. On failure (for example no network) the text "Unable to send password reset email. Please try again." appears in the error colour, and the button is enabled again.
 8. Editing the email removes the success or error text and enables the button again, so another request can be sent.
 9. "Return to login" goes back to [[Log in]]. The screen does not go back on its own after a success.
