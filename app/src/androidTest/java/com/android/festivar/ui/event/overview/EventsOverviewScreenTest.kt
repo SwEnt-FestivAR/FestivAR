@@ -727,28 +727,28 @@ class EventsOverviewScreenTest {
         .assertDoesNotExist()
   }
 
-  /** Breaks if an anonymous account without events gets no account-connection hint. */
+  /** Breaks if an anonymous account without events gets no account-upgrade hint. */
   @Test
-  fun anonymousAccountSeesConnectHintWithNoEvents() {
+  fun anonymousAccountSeesUpgradeHintWithNoEvents() {
     setContent(EventsOverviewUIState(canCreateEvent = false))
 
-    composeTestRule.onNodeWithText("Connect an account to create an event.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Upgrade your account to create an event.").assertIsDisplayed()
   }
 
-  /** Breaks if an anonymous account with events gets no account-connection hint. */
+  /** Breaks if an anonymous account with events gets no account-upgrade hint. */
   @Test
-  fun anonymousAccountSeesConnectHintWithEvents() {
+  fun anonymousAccountSeesUpgradeHintWithEvents() {
     setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent), canCreateEvent = false))
 
-    composeTestRule.onNodeWithText("Connect an account to create an event.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Upgrade your account to create an event.").assertIsDisplayed()
   }
 
-  /** Breaks if an account user sees an unnecessary account-connection hint. */
+  /** Breaks if an account user sees an unnecessary account-upgrade hint. */
   @Test
-  fun accountUserDoesNotSeeConnectHint() {
+  fun accountUserDoesNotSeeUpgradeHint() {
     setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)))
 
-    composeTestRule.onNodeWithText("Connect an account to create an event.").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Upgrade your account to create an event.").assertDoesNotExist()
   }
 
   /** Breaks if swiping down does not reload the events, or a failed reload drops them. */
