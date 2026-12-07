@@ -1,0 +1,330 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.ar
+
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ArLayoutOverlayTest {
+  @get:Rule val composeTestRule = createComposeRule()
+
+  private fun placedObject(id: String, name: String, kind: PlacedObjectKind, width: Double = 6.0) =
+      PlacedObject(id, "e", name, kind, LocalPosition(0.0, 5.0), width, 4.0, 1.0, 0.0)
+
+  private val stage = placedObject("stage", "Main stage", PlacedObjectKind.STAGE)
+  private val tent = placedObject("tent", "Tent 1", PlacedObjectKind.TENT)
+
+  /** An anchor placed with a known heading, among a stage and a tent. */
+  private val placed =
+      ArUiState(
+          phase = ArPhase.ANCHOR_PLACED,
+          objects = listOf(stage, tent),
+          objectsLoaded = true,
+          anchorHeadingDegrees = 0.0,
+      )
+
+  /** The ground found, before the anchor, among a stage and a tent. */
+  private val anchoring = placed.copy(phase = ArPhase.PLANE_FOUND, anchorHeadingDegrees = null)
+
+  private val toggled = mutableListOf<PlacedObjectKind>()
+  private val references = mutableListOf<String?>()
+  private val nudges = mutableListOf<Double>()
+  private var realigns = 0
+  private var realignCancels = 0
+
+  private val actions =
+      ArLayoutActions(
+          onKindToggled = { toggled += it },
+          onAnchorReferenceChosen = { references += it },
+          onHeadingNudged = { nudges += it },
+          onRealignRequested = { realigns++ },
+          onRealignCancelled = { realignCancels++ },
+      )
+
+  private fun setContent(state: ArUiState) {
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state, actions) } }
+  }
+
+  private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+
+  // The filter chips.
+
+  /** Breaks if a chip is shown for a kind that no object has, or none for a kind that one has. */
+  @Test
+  fun eachKindOfTheObjectsHasItsChip() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.STAGE))
+        .assertIsDisplayed()
+        .assert(hasText(text(R.string.ar_kind_stage)))
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.TENT))
+        .assert(hasText(text(R.string.ar_kind_tent)))
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.TABLE)).assertDoesNotExist()
+  }
+
+  /** Breaks if a chip toggles another kind than its own, or toggles it more than once. */
+  @Test
+  fun aChipTogglesItsOwnKind() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.TENT)).performClick()
+
+    assertEquals(listOf(PlacedObjectKind.TENT), toggled)
+  }
+
+  /** Breaks if the chip of a chosen kind does not look selected, or another one does. */
+  @Test
+  fun theChipOfAChosenKindIsSelected() {
+    setContent(placed.copy(kindFilter = setOf(PlacedObjectKind.TENT)))
+
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.TENT)).assertIsSelected()
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.STAGE)).assertIsNotSelected()
+  }
+
+  /** Breaks if the controls stay under the message of a failure. */
+  @Test
+  fun aFailureDrawsNothing() {
+    setContent(placed.copy(failed = true))
+
+    node(ArLayoutTestTags.kindChip(PlacedObjectKind.STAGE)).assertDoesNotExist()
+    node(ArLayoutTestTags.REALIGN).assertDoesNotExist()
+  }
+
+  // The selected object.
+
+  /** Breaks if the card of the selected object does not give its name and its size. */
+  @Test
+  fun theSelectedObjectShowsItsNameAndSize() {
+    val locale = context.resources.configuration.locales[0]
+    setContent(
+        placed.copy(objects = listOf(stage.copy(widthMeters = 1.8)), selectedObjectId = "stage")
+    )
+
+    node(ArLayoutTestTags.SELECTED_NAME).assertTextEquals("Main stage")
+    node(ArLayoutTestTags.SELECTED_SIZE)
+        .assertTextEquals(
+            text(R.string.ar_layout_size, formatMeters(1.8, locale), formatMeters(4.0, locale))
+        )
+  }
+
+  /** Breaks if a card is shown while nothing is selected. */
+  @Test
+  fun noCardWithoutASelection() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.SELECTED_CARD).assertDoesNotExist()
+  }
+
+  // What the anchor stands at.
+
+  /** Breaks if the origin or an object cannot be chosen, or the current choice is not marked. */
+  @Test
+  fun theOriginAndEachObjectCanBeChosen() {
+    setContent(anchoring.copy(anchorReferenceId = "tent"))
+
+    node(ArLayoutTestTags.ANCHOR_ORIGIN)
+        .assert(hasText(text(R.string.ar_anchor_origin)))
+        .assertIsNotSelected()
+    node(ArLayoutTestTags.anchorObject("tent")).assertIsSelected()
+    node(ArLayoutTestTags.anchorObject("stage")).performClick()
+    node(ArLayoutTestTags.ANCHOR_ORIGIN).performClick()
+
+    assertEquals(listOf("stage", null), references)
+  }
+
+  /** Breaks if the hint does not name the object chosen. */
+  @Test
+  fun theHintNamesTheChosenObject() {
+    setContent(anchoring.copy(anchorReferenceId = "tent"))
+
+    node(ArLayoutTestTags.ANCHOR_HINT)
+        .assertTextEquals(text(R.string.ar_anchor_hint_object, "Tent 1"))
+  }
+
+  /** Breaks if a picker is shown with only the origin to choose, or the hint is lost with it. */
+  @Test
+  fun withoutObjectsOnlyTheHintIsShown() {
+    setContent(anchoring.copy(objects = emptyList()))
+
+    node(ArLayoutTestTags.ANCHOR_PICKER).assertDoesNotExist()
+    node(ArLayoutTestTags.ANCHOR_HINT).assertTextEquals(text(R.string.ar_anchor_hint_origin))
+  }
+
+  /** Breaks if the last of many objects cannot be reached, so the user cannot stand at it. */
+  @Test
+  fun theLastOfManyObjectsCanBeReached() {
+    val many = (1..30).map { placedObject("o$it", "Object $it", PlacedObjectKind.TABLE) }
+    setContent(anchoring.copy(objects = many))
+
+    node(ArLayoutTestTags.anchorObject("o30")).performScrollTo().performClick()
+
+    assertEquals(listOf("o30"), references)
+  }
+
+  /** Breaks if the choice stays once the anchor is placed, when it would move nothing. */
+  @Test
+  fun noChoiceOnceTheAnchorIsPlaced() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.ANCHOR_HINT).assertDoesNotExist()
+  }
+
+  // Realigning and turning.
+
+  /** Breaks if "Realign" does not ask once to place the anchor again. */
+  @Test
+  fun realignAsksToPlaceTheAnchorAgain() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.REALIGN).assertTextEquals(text(R.string.ar_layout_realign)).performClick()
+
+    assertEquals(1, realigns)
+  }
+
+  /** Breaks if "Realign" or a turn button is offered before there is an anchor. */
+  @Test
+  fun noRealignNorTurnBeforeTheAnchor() {
+    setContent(anchoring)
+
+    node(ArLayoutTestTags.REALIGN).assertDoesNotExist()
+    node(ArLayoutTestTags.TURN_LEFT).assertDoesNotExist()
+    node(ArLayoutTestTags.TURN_RIGHT).assertDoesNotExist()
+  }
+
+  /** Breaks if realigning does not offer the choice again with a cancel that ends it once. */
+  @Test
+  fun realigningOffersTheChoiceAndACancel() {
+    setContent(placed.copy(realigning = true))
+
+    node(ArLayoutTestTags.REALIGN).assertDoesNotExist()
+    node(ArLayoutTestTags.ANCHOR_PICKER).assertIsDisplayed()
+    node(ArLayoutTestTags.CANCEL_REALIGN).performClick()
+
+    assertEquals(1, realignCancels)
+  }
+
+  /** Breaks if a turn button is not named, or turns by another step or way than its own. */
+  @Test
+  fun theTurnButtonsNudgeByTheStep() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.TURN_LEFT)
+        .assertContentDescriptionEquals(text(R.string.ar_layout_turn_left))
+        .performClick()
+    node(ArLayoutTestTags.TURN_RIGHT)
+        .assertContentDescriptionEquals(text(R.string.ar_layout_turn_right))
+        .performClick()
+
+    assertEquals(listOf(LAYOUT_NUDGE_DEGREES, -LAYOUT_NUDGE_DEGREES), nudges)
+  }
+
+  /** Breaks if an anchor placed with no heading does not ask to turn the layout by hand. */
+  @Test
+  fun anUnknownHeadingIsSaid() {
+    setContent(placed.copy(anchorHeadingDegrees = null))
+
+    node(ArLayoutTestTags.HEADING_UNKNOWN)
+        .assertTextEquals(text(R.string.ar_layout_heading_unknown))
+  }
+
+  /** Breaks if the heading line shows while the heading is known. */
+  @Test
+  fun noHeadingLineWhenKnown() {
+    setContent(placed)
+    node(ArLayoutTestTags.HEADING_UNKNOWN).assertDoesNotExist()
+  }
+
+  /** Breaks if the heading line shows before an anchor gives the layout a direction to turn. */
+  @Test
+  fun noHeadingLineBeforeTheAnchor() {
+    setContent(anchoring)
+    node(ArLayoutTestTags.HEADING_UNKNOWN).assertDoesNotExist()
+  }
+
+  // Loading, empty and errors.
+
+  /** Breaks if the loading mark is missing, not read out, or stays once the objects are read. */
+  @Test
+  fun loadingShowsAMarkUntilTheObjectsAreRead() {
+    setContent(ArUiState())
+
+    composeTestRule
+        .onNodeWithContentDescription(text(R.string.ar_layout_loading))
+        .assertIsDisplayed()
+    node(ArLayoutTestTags.EMPTY).assertDoesNotExist()
+  }
+
+  /** Breaks if an empty site is not said, or the loading mark stays once it is read. */
+  @Test
+  fun anEmptySiteIsSaid() {
+    setContent(anchoring.copy(objects = emptyList()))
+
+    node(ArLayoutTestTags.LOADING).assertDoesNotExist()
+    node(ArLayoutTestTags.EMPTY).assertTextEquals(text(R.string.ar_layout_empty))
+  }
+
+  /** Breaks if objects that could not be read are not reported, or reported as an empty site. */
+  @Test
+  fun objectsThatCouldNotBeReadAreReported() {
+    setContent(placed.copy(objects = emptyList(), objectsUnavailable = true))
+
+    node(ArLayoutTestTags.OBJECTS_UNAVAILABLE)
+        .assertTextEquals(text(R.string.ar_layout_objects_unavailable))
+    node(ArLayoutTestTags.EMPTY).assertDoesNotExist()
+  }
+
+  // The previews.
+
+  /** Breaks if the preview before the anchor no longer builds. */
+  @Test
+  fun theAnchoringPreviewRenders() {
+    composeTestRule.setContent { ArLayoutAnchoringPreview() }
+    node(ArLayoutTestTags.ANCHOR_PICKER).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of the layout in place no longer builds. */
+  @Test
+  fun theInPlacePreviewRenders() {
+    composeTestRule.setContent { ArLayoutInPlacePreview() }
+    node(ArLayoutTestTags.SELECTED_CARD).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of an unknown heading no longer builds. */
+  @Test
+  fun theHeadingUnknownPreviewRenders() {
+    composeTestRule.setContent { ArLayoutHeadingUnknownPreview() }
+    node(ArLayoutTestTags.HEADING_UNKNOWN).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of the loading no longer builds. */
+  @Test
+  fun theLoadingPreviewRenders() {
+    composeTestRule.setContent { ArLayoutLoadingPreview() }
+    node(ArLayoutTestTags.LOADING).assertIsDisplayed()
+  }
+}

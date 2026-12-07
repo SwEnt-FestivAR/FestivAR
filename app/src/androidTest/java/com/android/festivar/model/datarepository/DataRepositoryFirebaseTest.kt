@@ -6,6 +6,7 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
@@ -292,6 +293,23 @@ class DataRepositoryFirebaseTest {
     assertEquals(listOf(alice), memberIds(e1))
     assertAssignees(t1, emptyList())
     assertUser(bob, emptyList(), emptyList())
+  }
+
+  /**
+   * Breaks if demoting a member to visitor in Firestore does not store the new role, or leaves them
+   * in the assignees of the event's tasks or the tasks in their tasks.
+   */
+  @Test
+  fun changeRole_toVisitor_storesTheRoleAndUnassignsTheMemberFromTheTasks() = runBlocking {
+    val event = eventsRepository.getEvent(e1)
+    eventsRepository.editEvent(e1, event.setRole(alice, bob, Role.STAFF))
+
+    dataRepository.changeRole(e1, alice, bob, Role.VISITOR)
+
+    assertEquals(Role.VISITOR, eventsRepository.getEvent(e1).roleOf(bob))
+    assertEquals(listOf(alice, bob), memberIds(e1))
+    assertAssignees(t1, emptyList())
+    assertUser(bob, listOf(e1), emptyList())
   }
 
   /**

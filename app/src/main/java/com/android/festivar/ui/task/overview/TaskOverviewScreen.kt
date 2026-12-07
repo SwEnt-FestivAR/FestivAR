@@ -191,7 +191,7 @@ fun TaskOverviewContent(
           )
         }
       }
-      state.errorMsg?.let { ErrorLine(it, onRetry) }
+      state.errorMsg?.let { ErrorLine(stringResource(it), onRetry) }
       if (state.isLoading && state.sections.isEmpty()) {
         CircularProgressIndicator(
             modifier =

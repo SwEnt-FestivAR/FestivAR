@@ -170,7 +170,7 @@ class TaskOverviewContentTest {
     var retried = false
     composeTestRule.setContent {
       TaskOverviewContent(
-          TaskOverviewUiState(isLoading = false, errorMsg = "Network down"),
+          TaskOverviewUiState(isLoading = false, errorMsg = R.string.overview_load_failed),
           onRetry = { retried = true },
       )
     }
@@ -178,7 +178,7 @@ class TaskOverviewContentTest {
     composeTestRule
         .onNodeWithTag(TaskOverviewScreenTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
-        .assertTextContains("Network down")
+        .assertTextContains("Could not load the tasks. Try again.")
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     assertTrue(retried)

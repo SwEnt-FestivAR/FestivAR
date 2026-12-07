@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
@@ -30,7 +31,8 @@ import com.android.festivar.ui.components.map.LocationSearchTags
 /**
  * Identifies the event fields and validation messages rendered by [EventFields].
  *
- * Each screen supplies tags unique to its own form.
+ * Each screen supplies tags unique to its own form. [locationSuggestions] are the tags of the
+ * places listed under the location, left at their defaults by a form that suggests none.
  */
 data class EventFieldsTestTags(
     val name: String,
@@ -41,6 +43,7 @@ data class EventFieldsTestTags(
     val notes: String,
     val nameError: String,
     val timesError: String,
+    val locationSuggestions: LocationSearchTags = LocationSearchTags(),
 )
 
 /**
@@ -51,9 +54,9 @@ data class EventFieldsTestTags(
  * over, for the screen that edits an existing event.
  *
  * The location is a [LocationSearchField]: [location] is its text, [locationSuggestions] the list
- * under it, [onLocationSelect] the place the user taps, [locationSuggestionTags] the test tags of
- * the list and [onLocationFocusLost] called when the location loses the focus, for the form to
- * blank a text that names no chosen place.
+ * under it, [onLocationSelect] the place the user taps and [onLocationFocusLost] called when the
+ * location loses the focus, for the form to blank a text that names no chosen place. The test tags
+ * of the list are [EventFieldsTestTags.locationSuggestions].
  */
 @Composable
 fun EventFields(
@@ -72,7 +75,6 @@ fun EventFields(
     onNotesChange: (String) -> Unit,
     locationSuggestions: LocationSearchState = LocationSearchState.Idle,
     onLocationSelect: (Location) -> Unit = {},
-    locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
     onLocationFocusLost: () -> Unit = {},
 ) {
   Column {
@@ -112,7 +114,7 @@ fun EventFields(
         label = stringResource(R.string.create_event_field_location),
         modifier = Modifier.testTag(testTags.location),
         enabled = enabled,
-        tags = locationSuggestionTags,
+        tags = testTags.locationSuggestions,
         onFocusLost = onLocationFocusLost,
     )
     Spacer(modifier = Modifier.height(8.dp))
