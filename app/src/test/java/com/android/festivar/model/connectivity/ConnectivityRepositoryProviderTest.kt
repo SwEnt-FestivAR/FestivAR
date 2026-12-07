@@ -43,6 +43,24 @@ class ConnectivityRepositoryProviderTest {
     assertSame(shared, ConnectivityRepositoryProvider.repository)
   }
 
+  /** Breaks if, before init, the app does not count as online, as when nothing listens yet. */
+  @Test
+  fun beforeInitTheAppIsOnline() {
+    // Another test may have called init already: hide its repository for this test only.
+    val built =
+        ConnectivityRepositoryProvider::class.java.getDeclaredField("androidRepository").apply {
+          isAccessible = true
+        }
+    val previous = built.get(ConnectivityRepositoryProvider)
+    built.set(ConnectivityRepositoryProvider, null)
+    try {
+      val repository = ConnectivityRepositoryProvider.repository
+      assertTrue(repository is ConnectivityRepositoryLocal && repository.isOnline.value)
+    } finally {
+      built.set(ConnectivityRepositoryProvider, previous)
+    }
+  }
+
   /** Breaks if init does not build the repository that follows the network of the device. */
   @Test
   fun init_buildsTheAndroidRepository() {
