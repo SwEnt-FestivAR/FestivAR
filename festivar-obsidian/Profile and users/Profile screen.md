@@ -14,7 +14,7 @@ The signed-in user sees their avatar and email, edits their name and surname, ch
 
 **Loading.** When the ViewModel is created it loads the stored `User` with `UsersRepository.getUser(uId)`. While `isLoading` is true, the body shows only a centred `CircularProgressIndicator`; the top bar stays visible.
 
-**Load failure.** If the load throws, the snackbar shows "Unable to load your profile." (`profile_load_failed`) and, because `user` is still `null`, the body shows only a "Retry" button (`profile_retry`) and the "Sign out" button. "Retry" calls `getUserInformation()` again.
+**Load failure.** If the load throws, the snackbar shows "Unable to load your profile." (`profile_load_failed`) and, because `user` is still `null`, the body shows only the shared `RetryButton` ("Retry", `action_retry`, tag `RetryButtonTestTags.BUTTON`) and the "Sign out" button. "Retry" calls `getUserInformation()` again.
 
 **Loaded.** From top to bottom: the avatar with a small pencil button on its bottom-right corner, the email (read-only), the "Surname" field, the "Name" field, then at the bottom the "Upgrade to a full account" button (guests only), "Save changes" and "Sign out".
 
@@ -64,7 +64,7 @@ File `app/src/main/java/com/android/festivar/ui/profile/ProfileScreen.kt`.
 - `ProfileScreenContent(uiState, onSurnameChange, onNameChange, onSaveClick, onEditProfilePictureClick, onSignOutClick, onRetryClick, onUpgradeClick, modifier)`: stateless body. Three branches: loading spinner; retry + sign-out when `user == null`; otherwise a scrollable column (avatar 96 dp with the 28 dp pencil `IconButton`, email, Surname field, Name field, each with its `FestivarFieldError`), followed by the fixed bottom buttons (upgrade for guests, save, sign out; each 48 dp high and full width).
 - `ProfileErrorSnackbar(snackbarHostState, modifier)`: a `SnackbarHost` that renders `NoticeSnackbar`.
 - `SignOutButton` (private): red outlined button with a spinner while signing out.
-- `ProfileScreenTestTags`: test tags of the screen (`TITLE`, `BACK`, `SETTINGS`, `LOADING`, `AVATAR`, `EDIT_PROFILE_PICTURE_BUTTON`, `SURNAME_FIELD`, `NAME_FIELD`, `EMAIL`, `SAVE_BUTTON`, `UPGRADE_BUTTON`, `UPGRADE_SHEET`, `SIGN_OUT_BUTTON`, `RETRY_BUTTON`, `ERROR_MESSAGE`, `SURNAME_ERROR`, `NAME_ERROR`).
+- `ProfileScreenTestTags`: test tags of the screen (`TITLE`, `BACK`, `SETTINGS`, `LOADING`, `AVATAR`, `EDIT_PROFILE_PICTURE_BUTTON`, `SURNAME_FIELD`, `NAME_FIELD`, `EMAIL`, `SAVE_BUTTON`, `UPGRADE_BUTTON`, `UPGRADE_SHEET`, `SIGN_OUT_BUTTON`, `ERROR_MESSAGE`, `SURNAME_ERROR`, `NAME_ERROR`).
 
 File `app/src/main/java/com/android/festivar/ui/profile/ProfileAccountUpgrader.kt`.
 
