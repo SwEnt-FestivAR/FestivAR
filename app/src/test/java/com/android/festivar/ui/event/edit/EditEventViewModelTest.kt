@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -510,16 +511,7 @@ class EditEventViewModelTest {
    */
   @Test
   fun theSavedPlaceComesBackWhenItsNameIsTypedAgain() = runTest {
-    viewModel.fetchEvent(initialEvent.eventId)
-    advanceUntilIdle()
-    viewModel.selectLocation(vidy)
-    viewModel.saveChanges()
-    advanceUntilIdle()
-
-    viewModel.updateLocation("x")
-    viewModel.updateLocation(vidy.name)
-
-    assertEquals(vidy, viewModel.uiState.value.selectedPlace)
+    assertTheSavedPlaceComesBackWhenItsNameIsTypedAgain()
   }
 
   /**
@@ -537,16 +529,7 @@ class EditEventViewModelTest {
               }
             }
         )
-    viewModel.fetchEvent(initialEvent.eventId)
-    advanceUntilIdle()
-    viewModel.selectLocation(vidy)
-    viewModel.saveChanges()
-    advanceUntilIdle()
-
-    viewModel.updateLocation("x")
-    viewModel.updateLocation(vidy.name)
-
-    assertEquals(vidy, viewModel.uiState.value.selectedPlace)
+    assertTheSavedPlaceComesBackWhenItsNameIsTypedAgain()
   }
 
   /** Breaks if the original location is lost when the location is typed away and back again. */
@@ -1877,6 +1860,23 @@ class EditEventViewModelTest {
                 )
             ),
     )
+  }
+
+  /**
+   * Saves [vidy] as the location, edits the text and types the name back: the saved place must be
+   * the one to save again.
+   */
+  private fun TestScope.assertTheSavedPlaceComesBackWhenItsNameIsTypedAgain() {
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.selectLocation(vidy)
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    viewModel.updateLocation("x")
+    viewModel.updateLocation(vidy.name)
+
+    assertEquals(vidy, viewModel.uiState.value.selectedPlace)
   }
 
   private fun createViewModel(repository: EventsRepository) =
