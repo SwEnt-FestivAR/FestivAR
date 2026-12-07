@@ -99,7 +99,10 @@ class CreateEventLocationScreenTest {
       composeTestRule
           .onAllNodesWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
           .fetchSemanticsNodes()
-          .all { node -> node.config.getOrNull(SemanticsProperties.EditableText)?.text == "" }
+          .singleOrNull()
+          ?.config
+          ?.getOrNull(SemanticsProperties.EditableText)
+          ?.text == ""
     }
     composeTestRule
         .onAllNodesWithTag(CreateEventScreenTestTags.LOCATION_RESULT)
