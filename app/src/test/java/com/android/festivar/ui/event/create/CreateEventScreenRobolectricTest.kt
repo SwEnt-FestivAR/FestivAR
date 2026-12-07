@@ -22,6 +22,9 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.event.IconsType
+import com.android.festivar.ui.event.ImagePlaceholderPicker
+import com.android.festivar.ui.event.ImageViewer
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
 import io.mockk.verify
@@ -307,8 +310,9 @@ class CreateEventScreenRobolectricTest {
       AppTheme {
         ImageViewer(
             url = "https://example.com/image.png",
-            uiState =
-                CreateEventUIState(isSaving = true, imageUrl = "https://example.com/image.png"),
+            isSaving = true,
+            imagePreviewTestTag = CreateEventScreenTestTags.IMAGE_PREVIEW,
+            deleteImageButtonTestTag = CreateEventScreenTestTags.DELETE_IMAGE_BUTTON,
         )
       }
     }

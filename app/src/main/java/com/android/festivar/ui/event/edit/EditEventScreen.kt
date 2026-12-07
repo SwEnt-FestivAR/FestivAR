@@ -48,9 +48,9 @@ import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
 import com.android.festivar.ui.event.EventFormTags
 import com.android.festivar.ui.event.EventFormTopBar
-import com.android.festivar.ui.event.create.IconsType
-import com.android.festivar.ui.event.create.ImagePlaceholderPicker
-import com.android.festivar.ui.event.create.ImageViewer
+import com.android.festivar.ui.event.IconsType
+import com.android.festivar.ui.event.ImagePlaceholderPicker
+import com.android.festivar.ui.event.ImageViewer
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -246,7 +246,6 @@ fun EditEventContent(
                   text = stringResource(R.string.create_event_image_add),
                   enabled = !state.isSaving,
                   onEditImageClick = { launchPicker("image/*") },
-                  savingIndicatorTestTag = EditEventScreenTestTags.SAVING_INDICATOR,
               )
             }
 
