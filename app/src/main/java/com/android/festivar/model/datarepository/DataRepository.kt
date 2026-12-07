@@ -8,8 +8,6 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
-import com.android.festivar.model.event.role.Permission.CAN_SEE_TASK
-import com.android.festivar.model.event.role.Permission.CAN_TAKE_TASK
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.task.Task
@@ -434,7 +432,7 @@ interface DataRepository {
   /**
    * Gives [newRole] to the member [userId] of an [Event].
    *
-   * If [newRole] lacks [CAN_SEE_TASK] or [CAN_TAKE_TASK], the member is also removed from the
+   * If [newRole] cannot hold tasks ([Role.canHoldTasks]), the member is also removed from the
    * assignees of every [Task] of the event, in [tasksRepository] and in [Event.tasks], and the
    * tasks they were assigned to are removed from their [User.tasksAssigned]. The tasks they own
    * without being assigned stay listed, and [Task.ownerId] is never changed. Otherwise only
@@ -457,8 +455,7 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     val eventWithRole = event.setRole(actorId, userId, newRole)
 
-    val losesTasks = !newRole.hasPermission(CAN_SEE_TASK) || !newRole.hasPermission(CAN_TAKE_TASK)
-    if (!losesTasks) {
+    if (newRole.canHoldTasks) {
       eventsRepository.editEvent(eventId, eventWithRole)
       return
     }
