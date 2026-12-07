@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
@@ -88,8 +90,10 @@ class SignUpScreenTest {
   /** Breaks if a sign-up error is not shown in the snackbar, or OK does not clear it. */
   @Test
   fun signUpAuthError_isDisplayedInSnackbar() {
-    val errorMessage = "The email address is already in use."
-    authRepository.signUpErrorMessage = errorMessage
+    val errorMessage =
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.auth_signup_failed)
     composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
 
     composeTestRule

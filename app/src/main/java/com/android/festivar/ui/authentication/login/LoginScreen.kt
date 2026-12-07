@@ -91,11 +91,12 @@ fun LoginScreen(
   val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsState()
   val snackbarHostState = remember { SnackbarHostState() }
+  val errorMessage = uiState.errorMsg?.let { stringResource(it) }
   var confirmAnonPopup by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(uiState.isSignedIn) { if (uiState.isSignedIn) onSignedIn() }
-  LaunchedEffect(uiState.errorMsg) {
-    uiState.errorMsg?.let { errorRes ->
-      snackbarHostState.showSnackbar(context.getString(errorRes))
+  LaunchedEffect(errorMessage) {
+    errorMessage?.let { message ->
+      snackbarHostState.showSnackbar(message)
       viewModel.clearError()
     }
   }

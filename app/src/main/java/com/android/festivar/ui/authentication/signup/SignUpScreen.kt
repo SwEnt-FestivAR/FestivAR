@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -77,11 +76,11 @@ fun SignUpScreen(
   val snackBarHostState = remember { SnackbarHostState() }
 
   val uiState by viewModel.uiState.collectAsState()
-  val context = LocalContext.current
+  val errorMessage = uiState.errorMsg?.let { stringResource(it) }
 
-  LaunchedEffect(uiState.errorMsg) {
-    uiState.errorMsg?.let { errorRes ->
-      snackBarHostState.showSnackbar(context.getString(errorRes))
+  LaunchedEffect(errorMessage) {
+    errorMessage?.let { message ->
+      snackBarHostState.showSnackbar(message)
       viewModel.clearError()
     }
   }
