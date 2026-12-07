@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -225,7 +226,6 @@ private fun LoginScreenContent(
       TextButton(onClick = onForgotPasswordClick) {
         Text(
             text = stringResource(R.string.login_forgot_password),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelSmall,
         )
       }
@@ -269,8 +269,8 @@ private fun LoginScreenContent(
       ) {
         Text(
             text = stringResource(R.string.signup_title),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelMedium,
+            textDecoration = TextDecoration.Underline,
         )
       }
     }

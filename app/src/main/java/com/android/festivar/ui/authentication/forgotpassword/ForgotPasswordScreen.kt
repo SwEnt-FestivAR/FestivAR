@@ -140,7 +140,7 @@ private fun ForgotPasswordScreenContent(
       if (uiState.isRequestSuccessful) {
         Text(
             text = stringResource(R.string.forgot_password_success),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag(ForgotPasswordScreenTestTags.SUCCESS_MESSAGE),
         )
@@ -167,7 +167,6 @@ private fun ForgotPasswordScreenContent(
       ) {
         Text(
             text = stringResource(R.string.forgot_password_return_to_login),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelLarge,
         )
       }

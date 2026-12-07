@@ -482,10 +482,6 @@ private fun ErrorLine(message: String, onDismiss: () -> Unit) {
     )
     TextButton(
         onClick = onDismiss,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.ERROR_ACTION),
     ) {
       Text(stringResource(R.string.details_dismiss))
