@@ -16,14 +16,25 @@ import org.junit.Test
 class MyChatsPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** Breaks if the preview crashes or stops showing the list of the Figma. */
+  /**
+   * Breaks if the preview crashes or stops showing the five rows of the Figma, e.g. loses the voice
+   * message or the event without message, or is no longer relative to Mon 19 Oct 2026.
+   */
   @Test
   fun preview_showsTheEventsOfTheFigma() {
     composeTestRule.setContent { MyChatsContentPreview() }
 
     composeTestRule.onNodeWithTag(MyChatsScreenTestTags.TITLE).assertTextEquals("My chats")
-    composeTestRule.onNodeWithText("Muriel: Gates open at 10:00, see you there").assertIsDisplayed()
-    composeTestRule.onNodeWithText("You: Thanks everyone!").assertIsDisplayed()
+    listOf(
+            "Muriel: Gates open at 10:00, see you there",
+            "Sam: Sound check moved to 16:00",
+            "Lea: Voice message",
+            "Fri",
+            "Mon 12 Oct",
+            "You: Thanks everyone!",
+            "No messages yet",
+        )
+        .forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
   }
 
   /** Breaks if the empty preview crashes or shows the spinner instead of the empty state. */

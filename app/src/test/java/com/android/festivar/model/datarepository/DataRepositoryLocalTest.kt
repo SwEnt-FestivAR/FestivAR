@@ -9,6 +9,11 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -140,6 +145,7 @@ class DataRepositoryLocalTest {
       users: UsersRepository = usersRepository,
       tasks: TasksRepository = tasksRepository,
       chatRepository: ChatRepository? = null,
+      placedObjects: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
   ) =
       DataRepositoryLocal(
           mockk<AuthRepository>(),
@@ -147,7 +153,30 @@ class DataRepositoryLocalTest {
           eventsRepository,
           users,
           chatRepository,
+          placedObjectsRepository = placedObjects,
       )
+
+  /** An object placed on the site of [eventId]. */
+  private fun placedObject(objectId: String, eventId: String) =
+      PlacedObject(
+          objectId = objectId,
+          eventId = eventId,
+          name = "Main stage",
+          kind = PlacedObjectKind.STAGE,
+          position = LocalPosition(12.0, -4.0),
+          widthMeters = 8.0,
+          depthMeters = 6.0,
+          heightMeters = 3.0,
+          rotationDegrees = 90.0,
+      )
+
+  /** A placed objects repository that holds two objects of `e1` and one of `e2`. */
+  private suspend fun placedObjectsOfBothEvents() =
+      PlacedObjectsRepositoryLocal().apply {
+        addObject(placedObject("o1", "e1"))
+        addObject(placedObject("o2", "e1"))
+        addObject(placedObject("o3", "e2"))
+      }
 
   /** A [TasksRepository] that behaves like [delegate], except that every edit fails. */
   private class BrokenTasksRepository(private val delegate: TasksRepository) :
@@ -254,6 +283,14 @@ class DataRepositoryLocalTest {
     assertTrue(repository.eventsRepository.getAllEvents().isEmpty())
     assertTrue(repository.tasksRepository.getAllTasks("e1").isEmpty())
     assertTrue(repository.usersRepository.getAllUsers().isEmpty())
+  }
+
+  /** Breaks if DataRepositoryLocal stops defaulting to an in-memory placed objects repository. */
+  @Test
+  fun defaultPlacedObjectsRepository_isLocal() {
+    val repository = DataRepositoryLocal(mockk<AuthRepository>())
+
+    assertTrue(repository.placedObjectsRepository is PlacedObjectsRepositoryLocal)
   }
 
   // ********************************* addTask ********************************* //
@@ -618,6 +655,56 @@ class DataRepositoryLocalTest {
 
     coVerify(exactly = 1) { chatRepository.deleteChat("chat-1") }
     coVerify(exactly = 1) { chatRepository.deleteChat("chat-2") }
+  }
+
+  /**
+   * Breaks if deleting an event leaves an object placed on its site, or deletes an object of
+   * another event.
+   */
+  @Test
+  fun deleteEvent_deletesTheObjectsPlacedOnItsSiteOnly() = runTest {
+    val placedObjects = placedObjectsOfBothEvents()
+    dataRepository = repositoryWith(placedObjects = placedObjects)
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(placedObjects.getObjects("e1").isEmpty())
+    assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /**
+   * Breaks if a write that fails after the placed objects were deleted does not put them back with
+   * the event and its tasks.
+   */
+  @Test
+  fun deleteEvent_failingWrite_putsThePlacedObjectsBack() = runTest {
+    val placedObjects = placedObjectsOfBothEvents()
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", false),
+            placedObjects = placedObjects,
+        )
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+
+    assertEquals(
+        setOf(placedObject("o1", "e1"), placedObject("o2", "e1")),
+        placedObjects.getObjects("e1").toSet(),
+    )
+    assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /** Breaks if deleting an event needs a placed objects repository to be configured. */
+  @Test
+  fun deleteEvent_withoutAPlacedObjectsRepository_stillDeletesTheEvent() = runTest {
+    dataRepository = repositoryWith(placedObjects = null)
+
+    dataRepository.deleteEvent("e1")
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { eventsRepository.getEvent("e1") }
+    }
+    assertTrue(tasksRepository.getAllTasks("e1").isEmpty())
   }
 
   // ********************************* joinEvent ********************************* //

@@ -1,0 +1,5 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="chat_details_load_failed">Impossible de charger la discussion.</string>
+    <string name="chat_details_delete_failed">Impossible de supprimer la discussion. Réessayez.</string>
+</resources>

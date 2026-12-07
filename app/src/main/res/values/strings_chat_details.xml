@@ -1,0 +1,5 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="chat_details_load_failed">Failed to load chat.</string>
+    <string name="chat_details_delete_failed">Unable to delete the chat. Please try again.</string>
+</resources>

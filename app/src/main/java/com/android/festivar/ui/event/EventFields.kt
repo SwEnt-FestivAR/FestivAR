@@ -37,23 +37,23 @@ data class EventFieldsTestTags(
     val dates: String,
     val startTime: String,
     val endTime: String,
-    val venue: String,
+    val location: String,
     val notes: String,
     val nameError: String,
     val timesError: String,
 )
 
 /**
- * Renders the shared title, dates and times, venue, and notes fields.
+ * Renders the shared title, dates and times, location, and notes fields.
  *
  * The caller owns the form state, supplies screen-specific [testTags], and handles the callbacks.
  * [timesError] is shown under the times; [allowPast] lets the dates picker choose days that are
  * over, for the screen that edits an existing event.
  *
- * The venue is a [LocationSearchField]: [venue] is its text, [venueSuggestions] the list under it,
- * [onVenueSelect] the place the user taps, [venueSuggestionTags] the test tags of the list and
- * [onVenueFocusLost] called when the venue loses the focus, for the form to blank a text that names
- * no chosen place.
+ * The location is a [LocationSearchField]: [location] is its text, [locationSuggestions] the list
+ * under it, [onLocationSelect] the place the user taps, [locationSuggestionTags] the test tags of
+ * the list and [onLocationFocusLost] called when the location loses the focus, for the form to
+ * blank a text that names no chosen place.
  */
 @Composable
 fun EventFields(
@@ -61,19 +61,19 @@ fun EventFields(
     nameError: FieldError?,
     range: DateTimeRange,
     timesError: FieldError?,
-    venue: String,
+    location: String,
     notes: String,
     allowPast: Boolean,
     enabled: Boolean = true,
     testTags: EventFieldsTestTags,
     onNameChange: (String) -> Unit,
     onRangeChange: (DateTimeRange) -> Unit,
-    onVenueChange: (String) -> Unit,
+    onLocationChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
-    venueSuggestions: LocationSearchState = LocationSearchState.Idle,
-    onVenueSelect: (Location) -> Unit = {},
-    venueSuggestionTags: LocationSearchTags = LocationSearchTags(),
-    onVenueFocusLost: () -> Unit = {},
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
+    onLocationSelect: (Location) -> Unit = {},
+    locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
+    onLocationFocusLost: () -> Unit = {},
 ) {
   Column {
     FestivarFieldWithError(nameError, testTags.nameError) {
@@ -105,15 +105,15 @@ fun EventFields(
     Spacer(modifier = Modifier.height(14.dp))
 
     LocationSearchField(
-        query = venue,
-        state = venueSuggestions,
-        onQueryChange = onVenueChange,
-        onSelect = onVenueSelect,
-        label = stringResource(R.string.create_event_field_venue),
-        modifier = Modifier.testTag(testTags.venue),
+        query = location,
+        state = locationSuggestions,
+        onQueryChange = onLocationChange,
+        onSelect = onLocationSelect,
+        label = stringResource(R.string.create_event_field_location),
+        modifier = Modifier.testTag(testTags.location),
         enabled = enabled,
-        tags = venueSuggestionTags,
-        onFocusLost = onVenueFocusLost,
+        tags = locationSuggestionTags,
+        onFocusLost = onLocationFocusLost,
     )
     Spacer(modifier = Modifier.height(8.dp))
 

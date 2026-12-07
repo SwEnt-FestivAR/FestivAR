@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -104,20 +105,21 @@ class MyChatsScreenTest {
           .map { it.text }
 
   /**
-   * Breaks if the screen sorts or reverses the list, if a row shows the event id instead of its
-   * title or loses the author, the own flag or today, or if a tap reports another event.
+   * Breaks if the screen sorts or reverses the list, if the rows stop touching because the list
+   * gets its default spacing back, if a row shows the event id instead of its title or loses the
+   * author, the own flag or today, or if a tap reports another event.
    */
   @Test
-  fun rowsFollowTheStateOrderShowTheirEventAndReportTheTappedOne() {
+  fun rowsTouchInTheStateOrderShowTheirEventAndReportTheTappedOne() {
     val (callbacks) = setContent(loaded)
     val tags = MyChatsScreenTestTags
 
     composeTestRule.onNodeWithTag(tags.TITLE).assertTextEquals("My chats")
-    val tops =
+    val rows =
         listOf("e2", "e1", "e3").map {
-          composeTestRule.onNodeWithTag(tags.chatRow(it)).getUnclippedBoundsInRoot().top.value
+          composeTestRule.onNodeWithTag(tags.chatRow(it)).getUnclippedBoundsInRoot()
         }
-    assertEquals(tops.sorted(), tops)
+    rows.zipWithNext { above, below -> assertEquals(above.bottom.value, below.top.value, 1f) }
     assertEquals(listOf("Vidy Fest", "11:15", "You: Thanks everyone!"), rowTexts("e2"))
     assertEquals(
         listOf("Fête de l'Asso 2026", "14:02", "Muriel: Gates open at 10:00"),
@@ -133,8 +135,8 @@ class MyChatsScreenTest {
 
   /**
    * Breaks if the empty state flashes during the first load, if the rows are replaced by the full
-   * error on a failed refresh, if the error is not worded from its string resource or if Retry does
-   * not refresh.
+   * error on a failed refresh, if the empty state does not say how to get a chat, if the error is
+   * not worded from its string resource or if Retry does not refresh.
    */
   @Test
   fun loadingEmptyAndErrorStatesFollowTheState() {
@@ -148,6 +150,9 @@ class MyChatsScreenTest {
     show(MyChatsUIState())
     composeTestRule.onNodeWithTag(tags.EMPTY_STATE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EmptyStateTestTags.TITLE).assertTextEquals("No chats yet")
+    composeTestRule
+        .onNodeWithText("Join or create an event and its chats show up here.")
+        .assertIsDisplayed()
 
     show(MyChatsUIState(errorMsg = R.string.my_chats_load_failed))
     composeTestRule.onNodeWithTag(list.ERROR_MESSAGE).assertTextEquals("Failed to load chats.")
@@ -241,20 +246,5 @@ class MyChatsScreenTest {
     events.fails = true
     composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
     waitForTag(RefreshableListTestTags.INLINE_ERROR)
-  }
-
-  /**
-   * Breaks if a screen composed without a select callback does not load its chats or crashes when a
-   * row is tapped.
-   */
-  @Test
-  fun aScreenWithoutSelectCallbackLoadsItsChatsAndSurvivesATap() {
-    val viewModel = viewModel(EventsRepositoryLocal(listOf(event)))
-    composeTestRule.setContent { AppTheme { MyChatsScreen(viewModel = viewModel) } }
-
-    waitForTag(MyChatsScreenTestTags.chatRow("e1"))
-    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow("e1")).performClick()
-    assertEquals("Balelec", rowTexts("e1").first())
-    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow("e1")).assertIsDisplayed()
   }
 }

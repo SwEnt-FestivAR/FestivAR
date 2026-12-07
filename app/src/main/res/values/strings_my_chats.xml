@@ -3,5 +3,5 @@
     <string name="my_chats_load_failed">Failed to load chats.</string>
     <string name="my_chats_title">My chats</string>
     <string name="my_chats_empty_title">No chats yet</string>
-    <string name="my_chats_empty_subtitle">The chats of your events show up here, most recent first.</string>
+    <string name="my_chats_empty_subtitle">Join or create an event and its chats show up here.</string>
 </resources>

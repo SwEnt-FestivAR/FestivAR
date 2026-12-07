@@ -3,5 +3,5 @@
     <string name="my_chats_load_failed">Impossible de charger les discussions.</string>
     <string name="my_chats_title">Mes discussions</string>
     <string name="my_chats_empty_title">Aucune discussion</string>
-    <string name="my_chats_empty_subtitle">Les discussions de vos événements apparaissent ici, les plus récentes en premier.</string>
+    <string name="my_chats_empty_subtitle">Rejoignez ou créez un événement et ses discussions apparaîtront ici.</string>
 </resources>

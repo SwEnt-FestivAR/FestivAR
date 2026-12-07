@@ -34,6 +34,14 @@ class BottomBarStateTest {
     )
   }
 
+  /**
+   * Breaks if the full-screen event map shows the bottom bar, which the Figma frame does not have.
+   */
+  @Test
+  fun theEventMapShowsNoBottomBar() {
+    assertNull(bottomBarStateFor("${AppScreens.EventMap.name}/{eventId}", null))
+  }
+
   /** Breaks if the task board of an event stops nesting the Events tab under the tasks disc. */
   @Test
   fun theTaskOverviewNestsEventsUnderTheTaskBoard() {
