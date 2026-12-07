@@ -1,12 +1,17 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.dialogs
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.textColor
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.errorLight
+import com.android.festivar.ui.theme.onSurfaceVariantLight
+import com.android.festivar.ui.theme.primaryLight
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +38,27 @@ class ConfirmDialogTest {
         )
       }
     }
+  }
+
+  /** Shows the dialog in the light theme and checks the two labels, found as Text nodes. */
+  private fun assertLabelColours(destructive: Boolean, confirm: Color) {
+    composeTestRule.setContent {
+      AppTheme(darkTheme = false) {
+        FestivarConfirmDialog(
+            title = "Send this voice note?",
+            message = "It goes to the whole team.",
+            confirmText = "Send",
+            dismissText = "Cancel",
+            onConfirm = {},
+            onDismiss = {},
+            destructive = destructive,
+        )
+      }
+    }
+
+    val label = { text: String -> composeTestRule.onNodeWithText(text, useUnmergedTree = true) }
+    assertEquals(confirm, label("Send").textColor())
+    assertEquals(onSurfaceVariantLight, label("Cancel").textColor())
   }
 
   private fun setDiscardDialog() {
@@ -123,5 +149,23 @@ class ConfirmDialogTest {
 
     assertEquals(0, confirmed)
     assertEquals(1, dismissed)
+  }
+
+  /**
+   * Breaks if the confirm label of a dialog that destroys nothing is not primary, as when it goes
+   * back to the dark green, or if the dismiss label does not step back to onSurfaceVariant.
+   */
+  @Test
+  fun plainConfirm_isPrimary_andDismissStepsBack() {
+    assertLabelColours(destructive = false, confirm = primaryLight)
+  }
+
+  /**
+   * Breaks if a destructive confirm loses the error colour, as when every confirm label becomes
+   * primary.
+   */
+  @Test
+  fun destructiveConfirm_keepsTheErrorColour() {
+    assertLabelColours(destructive = true, confirm = errorLight)
   }
 }

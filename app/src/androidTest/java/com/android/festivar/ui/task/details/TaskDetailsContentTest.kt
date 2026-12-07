@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -36,6 +37,9 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.textColor
+import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.primaryLight
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -118,21 +122,23 @@ class TaskDetailsContentTest {
       voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
       voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
   ) = composeTestRule.setContent {
-    TaskDetailsContent(
-        state,
-        onBack = onBack,
-        onTake = onTake,
-        onGiveBack = onGiveBack,
-        onMarkDone = onMarkDone,
-        onConfirmMarkDone = onConfirmMarkDone,
-        onDismissMarkDone = onDismissMarkDone,
-        onRefresh = onRefresh,
-        onDismissError = onDismissError,
-        onEdit = onEdit,
-        onDeleteTask = onDeleteTask,
-        voiceNote = voiceNote,
-        voiceNoteCallbacks = voiceNoteCallbacks,
-    )
+    AppTheme(darkTheme = false) {
+      TaskDetailsContent(
+          state,
+          onBack = onBack,
+          onTake = onTake,
+          onGiveBack = onGiveBack,
+          onMarkDone = onMarkDone,
+          onConfirmMarkDone = onConfirmMarkDone,
+          onDismissMarkDone = onDismissMarkDone,
+          onRefresh = onRefresh,
+          onDismissError = onDismissError,
+          onEdit = onEdit,
+          onDeleteTask = onDeleteTask,
+          voiceNote = voiceNote,
+          voiceNoteCallbacks = voiceNoteCallbacks,
+      )
+    }
   }
 
   /** Breaks if the screen loses the task's title, badge, time, place or description. */
@@ -377,11 +383,17 @@ class TaskDetailsContentTest {
     assertEquals(1, retries)
   }
 
-  /** Breaks if a save error's action does not call onDismissError. */
+  /**
+   * Breaks if a save error's action does not call onDismissError, or is drawn in the dark green of
+   * the container instead of primary.
+   */
   @Test
   fun saveErrorOffersDismiss() {
     var dismissed = 0
     show(state(errorMsg = R.string.task_details_save_failed), onDismissError = { dismissed++ })
+    val dismiss =
+        hasText("Dismiss") and hasAnyAncestor(hasTestTag(TaskDetailsScreenTestTags.ERROR_ACTION))
+    assertEquals(primaryLight, composeTestRule.onNode(dismiss, useUnmergedTree = true).textColor())
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
     assertEquals(1, dismissed)
   }

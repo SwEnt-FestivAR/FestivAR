@@ -5,6 +5,7 @@ package com.android.festivar.ui.task.mytasks
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +13,10 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,11 +33,15 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.hasPixelNear
+import com.android.festivar.ui.textColor
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.primaryLight
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,7 +92,7 @@ class MyTasksScreenTest {
   private fun show(initial: MyTasksUiState = listed) {
     state.value = initial
     composeTestRule.setContent {
-      AppTheme {
+      AppTheme(darkTheme = false) {
         MyTasksContent(
             state = state.value,
             onToggleSearch = { calls += "search" },
@@ -163,7 +172,8 @@ class MyTasksScreenTest {
 
   /**
    * Breaks if the events selector stops summing up the checked events, showing, checking or calling
-   * back on a line, or scrolling to the last event.
+   * back on a line, or scrolling to the last event, or if its outline or its Clear button goes back
+   * to the dark green of the container instead of primary.
    */
   @Test
   fun theEventsSelectorShowsTheEventsAndChecksThem() {
@@ -174,6 +184,7 @@ class MyTasksScreenTest {
     header.assertTextContains(plural(R.plurals.mytasks_events_selected, 2))
     state.value = listed.withSelected(FETE)
     header.assertTextContains("Fête de l'Asso")
+    assertTrue(header.captureToImage().toPixelMap().hasPixelNear(primaryLight, rows = 0..2))
 
     header.performClick()
     composeTestRule.onNodeWithText("Fête de l'Asso · 2").assertIsDisplayed()
@@ -182,6 +193,10 @@ class MyTasksScreenTest {
         .assertIsDisplayed()
     tag(MyTasksScreenTestTags.eventOption(FETE)).assertIsOn()
     tag(MyTasksScreenTestTags.eventOption(GONE)).assertIsOff().performClick()
+    val clear =
+        hasText(str(R.string.mytasks_clear)) and
+            hasAnyAncestor(hasTestTag(MyTasksScreenTestTags.EVENTS_CLEAR))
+    assertEquals(primaryLight, composeTestRule.onNode(clear, useUnmergedTree = true).textColor())
     tag(MyTasksScreenTestTags.EVENTS_CLEAR).assertIsEnabled().performClick()
     assertEquals(listOf("event:$GONE", "clearEvents"), calls)
 

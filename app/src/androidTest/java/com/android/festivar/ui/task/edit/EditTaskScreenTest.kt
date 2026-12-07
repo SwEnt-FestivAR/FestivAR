@@ -34,7 +34,9 @@ import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.textColor
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.primaryLight
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -123,7 +125,7 @@ class EditTaskScreenTest {
   private fun showScreen(userId: String = "owner-1") {
     val viewModel = EditTaskViewModel(task.taskId, userId, dataRepository)
     composeTestRule.setContent {
-      AppTheme {
+      AppTheme(darkTheme = false) {
         EditTaskScreen(
             viewModel = viewModel,
             onBack = { backCount++ },
@@ -243,7 +245,8 @@ class EditTaskScreenTest {
 
   /**
    * Breaks if a task that is not stored shows the load error or a retry that can never succeed,
-   * says nothing, or "Close" does not leave the screen exactly once.
+   * says nothing, or if "Close" is drawn in the dark green of the container instead of primary or
+   * does not leave the screen exactly once.
    */
   @Test
   fun aMissingTaskSaysSoWithNoRetryAndCloseLeaves() {
@@ -260,6 +263,8 @@ class EditTaskScreenTest {
         )
     assertFalse(exists(EditTaskScreenTestTags.LOAD_ERROR))
     assertFalse(exists(RetryButtonTestTags.BUTTON))
+    val close = hasText("Close") and hasAnyAncestor(hasTestTag(EditTaskScreenTestTags.GONE_CLOSE))
+    assertEquals(primaryLight, composeTestRule.onNode(close, useUnmergedTree = true).textColor())
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.GONE_CLOSE).performClick()
 
     composeTestRule.waitForIdle()
