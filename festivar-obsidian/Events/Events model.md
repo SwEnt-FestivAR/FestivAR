@@ -70,7 +70,7 @@ An `Event` is immutable. Every change returns a new `Event` that goes through `i
 | `getNewUid(): String` | A new unique event id. |
 | `suspend getAllEvents(): List<Event>` | Every event. |
 | `suspend getEvent(eventId): Event` | The event; `NoSuchElementException` if not found. |
-| `suspend getEventsForUser(userId): List<Event>` | The events whose members contain the user. |
+| `suspend getEventsForUser(userId): List<Event>` | The events whose members contain the user. A stored event that cannot be read is left out, not thrown. |
 | `suspend getEventsByJoinCode(code): List<Event>` | The events whose join code is `code` (uppercase letters and digits). Possibly empty or several. A stored event that cannot be read is left out, not thrown. |
 | `suspend addEvent(event)` | Adds the event; `IllegalArgumentException` if the id already exists. |
 | `suspend editEvent(eventId, newValue)` | Replaces the event; `IllegalArgumentException` if `newValue.eventId != eventId`; `NoSuchElementException` if not found. |
@@ -128,7 +128,7 @@ Methods:
 - `getNewUid()`: `UUID.randomUUID().toString()`.
 - `getAllEvents()`: reads the whole collection.
 - `getEvent(eventId)`: reads the document; `NoSuchElementException` if it does not exist.
-- `getEventsForUser(userId)`: `whereArrayContains("members", userId)`.
+- `getEventsForUser(userId)`: `whereArrayContains("members", userId)`; a document that fails to convert is logged and skipped; `CancellationException` and `FirebaseFirestoreException` (the storage cannot be reached) are rethrown.
 - `getEventsByJoinCode(code)`: `whereEqualTo("joinCode", code)`; a document that fails to convert is logged and skipped; `CancellationException` is rethrown.
 - `addEvent`, `editEvent`, `deleteEvent`: each in a Firestore transaction that first checks whether the document exists. `addEvent` uses `set`, `editEvent` uses `update` with the full field map, `deleteEvent` uses `delete`. `editEvent` checks `eventId == newValue.eventId` with `require` before the transaction.
 - `addAnnouncement`, `editAnnouncement`, `deleteAnnouncement`: through `updateAnnouncements`, one transaction that reads the `announcements` field, applies the list helper and updates only that field, so two concurrent changes cannot overwrite each other. `setAnnouncementPinned` does the same and returns the updated announcement.

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.event
 
 import com.android.festivar.model.event.announcement.Announcement
@@ -33,7 +34,10 @@ interface EventsRepository {
    * Retrieves the [Event] items the given [User] is a member of.
    *
    * @param userId The unique identifier of the [User].
-   * @return The list of [Event] items whose members contain this [User].
+   * @return The list of [Event] items whose members contain this [User]. A stored event that cannot
+   *   be read is left out instead of failing the fetch.
+   * @throws Exception Implementations backed by a remote storage may throw exceptions when the
+   *   storage cannot be reached.
    */
   suspend fun getEventsForUser(userId: String): List<Event>
 

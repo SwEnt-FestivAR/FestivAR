@@ -12,6 +12,7 @@ import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -48,8 +49,17 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
   }
 
   override suspend fun getEventsForUser(userId: String): List<Event> {
-    return eventCollection.whereArrayContains("members", userId).get().await().documents.map {
-      documentToEvent(it)
+    // A malformed document yields no event instead of emptying the list. A cancellation and a
+    // failure of the storage itself are rethrown: they are not about this one document.
+    val documents = eventCollection.whereArrayContains("members", userId).get().await().documents
+    return documents.mapNotNull {
+      try {
+        documentToEvent(it)
+      } catch (e: Exception) {
+        if (e is CancellationException || e is FirebaseFirestoreException) throw e
+        Log.w(TAG, "Skipping event ${it.id} that could not be read", e)
+        null
+      }
     }
   }
 
