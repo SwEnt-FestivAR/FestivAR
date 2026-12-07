@@ -8,9 +8,17 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert
 import org.junit.Test
@@ -31,6 +39,23 @@ class SignUpViewModelTest {
         )
 
     Assert.assertTrue(state.canSubmit)
+  }
+
+  /** Breaks if credentials over the field limit remain submittable. */
+  @Test
+  fun canSubmit_rejectsCredentialsOverLimit() {
+    val state =
+        SignUpUIState(
+            email = "user@example.com",
+            password = "password",
+            confirmPassword = "password",
+        )
+    val tooLong = "a".repeat(321)
+
+    Assert.assertFalse(state.copy(password = tooLong).canSubmit)
+    Assert.assertFalse(state.copy(confirmPassword = tooLong).canSubmit)
+    Assert.assertFalse(state.copy(email = tooLong).canSubmit)
+    Assert.assertFalse(state.copy(isLoading = true).canSubmit)
   }
 
   /** Breaks if sign-up sends keyboard-added email whitespace to the repository. */
@@ -60,6 +85,26 @@ class SignUpViewModelTest {
         "Unable to sign up. Check your connection or sign in if you already have an account.",
         state.errorMsg,
     )
+  }
+
+  /** Breaks if repository cancellation becomes a generic sign-up error. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun signUp_rethrowsRepositoryCancellation() = runTest {
+    Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+    try {
+      authRepository.signUpBehavior = { _, _ -> throw CancellationException("cancelled") }
+      val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+
+      viewModel.signUp("user@example.com", "password")
+      runCurrent()
+      val state = viewModel.uiState.value
+
+      Assert.assertTrue(state.isLoading)
+      Assert.assertNull(state.errorMsg)
+    } finally {
+      Dispatchers.resetMain()
+    }
   }
 
   /** Breaks if invalid email reaches the authentication repository or exposes its details. */
@@ -98,6 +143,33 @@ class SignUpViewModelTest {
         "Email must be no more than 320 characters.",
         state.errorMsg,
     )
+    Assert.assertEquals(0, authRepository.signUpCallCount)
+  }
+
+  /** Breaks if a password longer than the credential limit reaches authentication. */
+  @Test
+  fun signUp_rejectsPasswordLongerThanCredentialLimit() {
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+
+    viewModel.signUp("user@example.com", "a".repeat(321))
+    val state = viewModel.uiState.value
+
+    Assert.assertEquals(
+        "Password must be no more than 320 characters.",
+        state.errorMsg,
+    )
+    Assert.assertEquals(0, authRepository.signUpCallCount)
+  }
+
+  /** Breaks if a short password reaches authentication instead of showing its validation error. */
+  @Test
+  fun signUp_rejectsPasswordBelowMinimumLength() {
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+
+    viewModel.signUp("user@example.com", "short")
+    val state = viewModel.uiState.value
+
+    Assert.assertEquals("Password must be at least 8 characters.", state.errorMsg)
     Assert.assertEquals(0, authRepository.signUpCallCount)
   }
 
