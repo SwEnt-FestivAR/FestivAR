@@ -39,6 +39,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -181,6 +183,54 @@ class ChatViewModelTest {
     assertEquals("u2", updatedChat.messages.last().authorId)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isSending)
+  }
+
+  /**
+   * Breaks if sendMessage with empty text and no image does not set the chat_empty_message error.
+   */
+  @Test
+  fun sendMessageWithEmptyTextAndNoImageSetsEmptyMessageError() {
+    val vm = viewModel().also { it.loadChat() }
+    val initialMessageCount = vm.uiState.value.chat?.messages?.size ?: 0
+
+    val mockContent = mockk<MessageContent.Text>()
+    every { mockContent.imageUrl } returns null
+    every { mockContent.text } returns "   "
+
+    vm.sendMessage(mockContent)
+
+    assertEquals(R.string.chat_empty_message, vm.uiState.value.errorMsg)
+    assertEquals(initialMessageCount, vm.uiState.value.chat?.messages?.size)
+  }
+
+  /** Breaks if sendMessage with empty text but a valid image URL fails to send. */
+  @Test
+  fun sendMessageWithEmptyTextAndValidImageSucceeds() {
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.sendMessage(MessageContent.Text(text = "  ", imageUrl = "https://example.com/image.png"))
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(2, updatedChat.messages.size)
+    val sentContent = updatedChat.messages.last().content as MessageContent.Text
+    assertEquals("", sentContent.text)
+    assertEquals("https://example.com/image.png", sentContent.imageUrl)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if sendMessage with valid text and no image fails to send. */
+  @Test
+  fun sendMessageWithValidTextAndNoImageSucceeds() {
+    val vm = viewModel().also { it.loadChat() }
+
+    vm.sendMessage(MessageContent.Text(text = "Valid text", imageUrl = null))
+
+    val updatedChat = runBlocking { localChatRepo.getChat("c1") }
+    assertEquals(2, updatedChat.messages.size)
+    val sentContent = updatedChat.messages.last().content as MessageContent.Text
+    assertEquals("Valid text", sentContent.text)
+    assertNull(sentContent.imageUrl)
+    assertNull(vm.uiState.value.errorMsg)
   }
 
   /**
@@ -1112,23 +1162,55 @@ class ChatViewModelTest {
     assertFalse(state.canSend)
   }
 
+  /** Breaks if canRetry returns true when errorMsg is null. */
   @Test
-  fun canRetryBranchCoverage() {
+  fun canRetryReturnsFalseWhenErrorMsgIsNull() {
     assertFalse(ChatUiState(errorMsg = null, isChatUnavailable = false).canRetry)
+  }
+
+  /** Breaks if canRetry returns true when isChatUnavailable is true. */
+  @Test
+  fun canRetryReturnsFalseWhenChatIsUnavailable() {
     assertFalse(
         ChatUiState(errorMsg = R.string.chat_send_failed, isChatUnavailable = true).canRetry
     )
+  }
+
+  /** Breaks if canRetry returns true when errorMsg is chat_document_full. */
+  @Test
+  fun canRetryReturnsFalseWhenErrorIsDocumentFull() {
     assertFalse(
         ChatUiState(errorMsg = R.string.chat_document_full, isChatUnavailable = false).canRetry
     )
+  }
+
+  /** Breaks if canRetry returns true when errorMsg is chat_empty_message. */
+  @Test
+  fun canRetryReturnsFalseWhenErrorIsEmptyMessage() {
     assertFalse(
         ChatUiState(errorMsg = R.string.chat_empty_message, isChatUnavailable = false).canRetry
     )
+  }
+
+  /** Breaks if canRetry returns true when errorMsg is chat_image_too_large. */
+  @Test
+  fun canRetryReturnsFalseWhenErrorIsImageTooLarge() {
     assertFalse(
         ChatUiState(errorMsg = R.string.chat_image_too_large, isChatUnavailable = false).canRetry
     )
+  }
+
+  /** Breaks if canRetry returns false for retryable errors when the chat is available. */
+  @Test
+  fun canRetryReturnsTrueForRetryableErrorsWhenChatIsAvailable() {
     assertTrue(
         ChatUiState(errorMsg = R.string.chat_send_failed, isChatUnavailable = false).canRetry
+    )
+    assertTrue(
+        ChatUiState(errorMsg = R.string.chat_load_failed, isChatUnavailable = false).canRetry
+    )
+    assertTrue(
+        ChatUiState(errorMsg = R.string.chat_refresh_failed, isChatUnavailable = false).canRetry
     )
   }
 
@@ -1216,6 +1298,7 @@ class ChatViewModelTest {
     assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
   }
 
+  /** Breaks if polling continues after the chat becomes unavailable. */
   @Test
   fun pollingStopsWhenChatBecomesUnavailable() = runTest {
     val vm = viewModel()
@@ -1233,6 +1316,10 @@ class ChatViewModelTest {
     assertTrue(vm.uiState.value.isChatUnavailable)
   }
 
+  /**
+   * Breaks if polling fails to set refresh failed error, clear it on recovery, or mark chat
+   * unavailable.
+   */
   @Test
   fun pollingHandlesRefreshFailedErrorAndUnavailableChat() = runTest {
     val vm = viewModel()
@@ -1258,6 +1345,26 @@ class ChatViewModelTest {
     localChatRepo.getFailure = null
   }
 
+  /** Breaks if ChatUnavailableException during polling fails to close the chat. */
+  @Test
+  fun pollChatUpdateCatchesChatUnavailableException() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+    assertFalse(vm.uiState.value.isChatUnavailable)
+
+    localChatRepo.chatState = chat.copy(members = listOf("u1"))
+
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if NoSuchElementException during polling fails to mark chat as unavailable. */
   @Test
   fun pollChatUpdateCatchesNoSuchElementDuringPoll() = runTest {
     val vm = viewModel()
@@ -1274,22 +1381,213 @@ class ChatViewModelTest {
     localChatRepo.getFailure = null
   }
 
+  /** Breaks if a polling exception overrides an existing error in UI state. */
   @Test
-  fun pollChatUpdateExceptionPreservesExistingError() {
+  fun pollChatUpdateExceptionPreservesExistingError() = runTest {
     val vm = viewModel()
     vm.loadChat()
+    runCurrent()
 
     localChatRepo.addMessageFailure = IOException("send fail")
     vm.sendMessage(MessageContent.Text("Fail"))
+    runCurrent()
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
 
     localChatRepo.getFailure = IOException("poll fail")
-    val pollMethod = vm.javaClass.getDeclaredMethod("pollChatUpdate", Continuation::class.java)
-    pollMethod.isAccessible = true
-    runBlocking { pollMethod.invoke(vm, null) }
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
 
     assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
     localChatRepo.getFailure = null
+  }
+
+  /** Breaks if a polling exception overwrites the state when isSending is true. */
+  @Test
+  fun pollChatUpdateExceptionIgnoredWhenIsSending() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    val field = vm.javaClass.getDeclaredField("_uiState")
+    field.isAccessible = true
+    @Suppress("UNCHECKED_CAST") val stateFlow = field[vm] as MutableStateFlow<ChatUiState>
+    stateFlow.update { it.copy(isSending = true) }
+
+    localChatRepo.getFailure = IOException("poll network error")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertTrue(vm.uiState.value.isSending)
+    assertNull(vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
+  /** Breaks if a polling exception overwrites the state when the chat is unavailable. */
+  @Test
+  fun pollChatUpdateExceptionIgnoredWhenIsChatUnavailable() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    val field = vm.javaClass.getDeclaredField("_uiState")
+    field.isAccessible = true
+    @Suppress("UNCHECKED_CAST") val stateFlow = field[vm] as MutableStateFlow<ChatUiState>
+    stateFlow.update { it.copy(isChatUnavailable = true, errorMsg = R.string.chat_access_lost) }
+
+    localChatRepo.getFailure = IOException("poll error")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
+  /** Breaks if consecutive polling errors fail to keep chat_refresh_failed error message. */
+  @Test
+  fun pollChatUpdateRepeatedExceptionsMaintainRefreshFailedError() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    localChatRepo.getFailure = IOException("poll error 1")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = IOException("poll error 2")
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
+  /** Breaks if pollChatUpdate overwrites the UI state when sending starts during polling. */
+  @Test
+  fun pollChatUpdateIgnoredWhenIsSendingSetDuringPoll() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    val field = vm.javaClass.getDeclaredField("_uiState")
+    field.isAccessible = true
+    @Suppress("UNCHECKED_CAST") val stateFlow = field[vm] as MutableStateFlow<ChatUiState>
+    stateFlow.update { it.copy(isSending = true) }
+
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertEquals(chat, vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if pollChatUpdate does not clear a chat_refresh_failed error when the chat updates. */
+  @Test
+  fun pollChatUpdateClearsRefreshFailedErrorWhenChatChanges() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    localChatRepo.getFailure = IOException("fail")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = null
+    val newChat =
+        chat.copy(
+            messages =
+                chat.messages + ChatMessage("m20", "u1", sentAt, MessageContent.Text("Updated"))
+        )
+    localChatRepo.chatState = newChat
+
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertEquals(newChat, vm.uiState.value.chat)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if pollChatUpdate does not clear chat_refresh_failed error when polling succeeds with
+   * unchanged chat.
+   */
+  @Test
+  fun pollChatUpdateClearsRefreshFailedErrorWhenChatUnchanged() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    localChatRepo.getFailure = IOException("fail")
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    assertEquals(R.string.chat_refresh_failed, vm.uiState.value.errorMsg)
+
+    localChatRepo.getFailure = null
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertEquals(chat, vm.uiState.value.chat)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if pollChatUpdate clears a non-refresh error when a new chat arrives. */
+  @Test
+  fun pollChatUpdatePreservesNonRefreshErrorWhenChatChanges() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    localChatRepo.addMessageFailure = IOException("send fail")
+    vm.sendMessage(MessageContent.Text("Fail"))
+    runCurrent()
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+
+    val newChat =
+        chat.copy(
+            messages =
+                chat.messages + ChatMessage("m30", "u1", sentAt, MessageContent.Text("From other"))
+        )
+    localChatRepo.chatState = newChat
+
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertEquals(newChat, vm.uiState.value.chat)
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if pollChatUpdate modifies state when chat is unchanged and no refresh error exists. */
+  @Test
+  fun pollChatUpdateUnchangedChatNoRefreshErrorReturnsSameState() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+    val initialState = vm.uiState.value
+
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertEquals(initialState, vm.uiState.value)
   }
 
   @Test
@@ -1335,6 +1633,39 @@ class ChatViewModelTest {
     assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if ChatUnavailableException during send failure verification fails to close the
+   * unavailable chat.
+   */
+  @Test
+  fun sendMessageFailureVerificationThrowsChatUnavailableException() = runTest {
+    val eventRepo = EventsRepositoryLocal(listOf(event))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = eventRepo,
+            usersRepository = users,
+            chatRepository = localChatRepo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    runCurrent()
+
+    localChatRepo.addMessageFailure = IOException("write failed")
+    eventRepo.editEvent("e1", event.copy(roles = mapOf("u1" to Role.OWNER, "u2" to Role.VISITOR)))
+
+    vm.sendMessage(MessageContent.Text("Hello"))
+    runCurrent()
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    localChatRepo.addMessageFailure = null
+  }
+
+  /**
+   * Breaks if NoSuchElementException during send failure verification fails to close the
+   * unavailable chat.
+   */
   @Test
   fun sendMessageFailureVerificationThrowsNoSuchElementException() {
     val vm = viewModel().also { it.loadChat() }
@@ -1350,6 +1681,10 @@ class ChatViewModelTest {
     localChatRepo.getFailure = null
   }
 
+  /**
+   * Breaks if CancellationException during send failure verification fails to clear the isSending
+   * state.
+   */
   @Test
   fun sendMessageFailureVerificationThrowsCancellationException() {
     val vm = viewModel().also { it.loadChat() }
@@ -1363,6 +1698,10 @@ class ChatViewModelTest {
     localChatRepo.getFailure = null
   }
 
+  /**
+   * Breaks if a generic exception during send failure verification fails to set the send_failed
+   * error.
+   */
   @Test
   fun sendMessageFailureVerificationThrowsGenericExceptionAndMessageNotStored() {
     val vm = viewModel().also { it.loadChat() }
@@ -1542,6 +1881,41 @@ class ChatViewModelTest {
     repo.getFailure = null
   }
 
+  /**
+   * Breaks if ChatUnavailableException during delete message failure verification fails to close
+   * the chat.
+   */
+  @Test
+  fun deleteMessageFailureVerificationThrowsChatUnavailableException() = runTest {
+    val u2Chat =
+        chat.copy(messages = listOf(ChatMessage("m2", "u2", sentAt, MessageContent.Text("Hello"))))
+    val repo = ScriptedChatRepository(u2Chat)
+    val eventRepo = EventsRepositoryLocal(listOf(event))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = eventRepo,
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    runCurrent()
+
+    repo.deleteMessageFailure = IOException("delete failed")
+    eventRepo.editEvent("e1", event.copy(roles = mapOf("u1" to Role.OWNER, "u2" to Role.VISITOR)))
+
+    vm.deleteMessage("m2")
+    runCurrent()
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if NoSuchElementException during delete message failure verification fails to close the
+   * chat.
+   */
   @Test
   fun deleteMessageFailureVerificationThrowsNoSuchElement() {
     val u2Chat =
@@ -1565,6 +1939,10 @@ class ChatViewModelTest {
     assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if CancellationException during delete message failure verification fails to clear the
+   * isSending state.
+   */
   @Test
   fun deleteMessageFailureVerificationThrowsCancellation() {
     val u2Chat =
@@ -1587,6 +1965,10 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
   }
 
+  /**
+   * Breaks if a generic exception during delete message failure verification fails to set the
+   * delete_failed error.
+   */
   @Test
   fun deleteMessageFailureVerificationThrowsGenericExceptionAndNotDeleted() {
     val u2Chat =

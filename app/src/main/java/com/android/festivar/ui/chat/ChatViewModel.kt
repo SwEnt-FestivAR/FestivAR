@@ -84,12 +84,13 @@ data class ChatUiState(
 
   /** Whether the current error has a safe retry action. */
   val canRetry: Boolean
-    get() =
-        errorMsg != null &&
-            !isChatUnavailable &&
-            errorMsg != R.string.chat_document_full &&
-            errorMsg != R.string.chat_empty_message &&
-            errorMsg != R.string.chat_image_too_large
+    get() {
+      val err = errorMsg ?: return false
+      return !isChatUnavailable &&
+          err != R.string.chat_document_full &&
+          err != R.string.chat_empty_message &&
+          err != R.string.chat_image_too_large
+    }
 }
 
 /**
