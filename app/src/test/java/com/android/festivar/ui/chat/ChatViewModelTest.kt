@@ -1315,6 +1315,9 @@ class ChatViewModelTest {
 
     vm.retryVoice()
     assertFalse(vm.voiceNoteUiState.value.sendFailed)
+    coVerify(exactly = 2) { storage.upload(any(), any(), any()) }
+    val chat = localChatRepo.getChat("c1")
+    assertTrue(chat.messages.last().content is MessageContent.Voice)
   }
 
   /** Breaks if confirmSendVoice executes default newId and now lambdas on VoiceNoteServices. */
