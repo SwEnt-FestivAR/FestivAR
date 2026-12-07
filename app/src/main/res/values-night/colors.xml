@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
-    <color name="settings_primary_dark">#FFD9FF3D</color>
-    <color name="settings_on_background_dark">#FFF2F4EC</color>
-    <color name="settings_on_surface_dark">#FFF2F4EC</color>
-
-    <!-- Splash icon colours in dark mode. Copies of onBackgroundDark and onPrimaryContainerDark in
+    <!-- Logo colours in dark mode. Copies of primaryDark, onPrimaryDark and onBackgroundDark in
          ui/theme/Color.kt. -->
+    <color name="logo_burst">#FFD9FF3D</color>
+    <color name="logo_on_burst">#FF17180F</color>
     <color name="splash_ink">#FFF2F4EC</color>
-    <color name="splash_accent">#FFD9FF3D</color>
 </resources>
