@@ -4,6 +4,7 @@ package com.android.festivar.ui.task.edit
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -411,5 +412,24 @@ class EditTaskScreenTest {
     composeTestRule.waitForIdle()
     assertFalse(exists(TaskFormTags.DISCARD_DIALOG))
     assertEquals(0, backCount)
+  }
+
+  /** Breaks if the fields or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theFieldsAndBackWorkAgain() {
+    editFails = true
+    startASave()
+
+    saveGate?.complete(Unit)
+    composeTestRule.waitUntil(5_000) { exists(TaskFormTags.SAVE_ERROR) }
+
+    listOf(
+            TaskFormTags.TITLE_FIELD,
+            TaskFormTags.DESCRIPTION_FIELD,
+            TaskFormTags.LOCATION_FIELD,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertIsDisplayed()
   }
 }
