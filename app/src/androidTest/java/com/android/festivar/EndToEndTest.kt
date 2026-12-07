@@ -28,7 +28,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
-import com.android.festivar.model.connectivity.ConnectivityRepository
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
@@ -64,8 +64,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.AfterClass
@@ -104,10 +102,7 @@ class EndToEndTest {
   val online =
       object : ExternalResource() {
         override fun before() {
-          ConnectivityRepositoryProvider.repository =
-              object : ConnectivityRepository {
-                override val isOnline: StateFlow<Boolean> = MutableStateFlow(true)
-              }
+          ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
         }
 
         override fun after() = ConnectivityRepositoryProvider.reset()

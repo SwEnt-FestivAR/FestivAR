@@ -24,19 +24,19 @@ class ConnectivityRepositoryProviderTest {
 
   /** Breaks if a repository assigned by a test is not the one returned. */
   @Test
-  fun repository_canBeReplacedByAFake() {
-    val fake = FakeConnectivityRepository(online = false)
+  fun repository_canBeReplaced() {
+    val local = ConnectivityRepositoryLocal(online = false)
 
-    ConnectivityRepositoryProvider.repository = fake
+    ConnectivityRepositoryProvider.repository = local
 
-    assertSame(fake, ConnectivityRepositoryProvider.repository)
+    assertSame(local, ConnectivityRepositoryProvider.repository)
   }
 
   /** Breaks if reset does not bring back the repository used before the assignment. */
   @Test
   fun reset_goesBackToTheSharedRepository() {
     val shared = ConnectivityRepositoryProvider.repository
-    ConnectivityRepositoryProvider.repository = FakeConnectivityRepository()
+    ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal()
 
     ConnectivityRepositoryProvider.reset()
 
