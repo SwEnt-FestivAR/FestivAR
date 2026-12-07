@@ -7,7 +7,11 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -157,5 +161,33 @@ class ConnectivityRepositoryAndroidTest {
     listen(repository)
 
     assertFalse(repository.isOnline.value)
+  }
+
+  /**
+   * Breaks if the callback stays registered when the listening ends while it is being registered.
+   */
+  @Test
+  fun stopsListeningWhenItEndsWhileRegistering() = runTest {
+    val manager = mockk<ConnectivityManager>(relaxed = true)
+    every { manager.activeNetwork } returns null
+    every { manager.registerDefaultNetworkCallback(any()) } answers
+        {
+          // The flow of the callback, the only thing the callback keeps.
+          val flow =
+              firstArg<Any>().javaClass.declaredFields.single {
+                ProducerScope::class.java.isAssignableFrom(it.type)
+              }
+          flow.isAccessible = true
+          (flow.get(firstArg()) as ProducerScope<*>).close()
+        }
+    val appContext =
+        mockk<Context> {
+          every { getSystemService(ConnectivityManager::class.java) } returns manager
+        }
+    val context = mockk<Context> { every { applicationContext } returns appContext }
+
+    listen(ConnectivityRepositoryAndroid(context, backgroundScope))
+
+    verify { manager.unregisterNetworkCallback(any<ConnectivityManager.NetworkCallback>()) }
   }
 }
