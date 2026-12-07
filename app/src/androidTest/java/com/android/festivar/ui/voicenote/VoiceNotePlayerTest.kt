@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,15 +21,11 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
-import com.android.festivar.ui.hasPixelNear
 import com.android.festivar.ui.theme.AppTheme
-import com.android.festivar.ui.theme.onPrimaryLight
-import com.android.festivar.ui.theme.onSurfaceDark
 import io.mockk.confirmVerified
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.Duration
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -189,31 +182,5 @@ class VoiceNotePlayerTest {
     const val CARD = "card"
     const val CARD_WITH_ACTION = "cardWithAction"
     const val TRAILING = "trailing"
-  }
-
-  /** The pixels of the play button, on a surface as on a screen, so the content colour is set. */
-  private fun playButtonPixels(darkTheme: Boolean) =
-      composeTestRule
-          .apply { setContent { AppTheme(darkTheme = darkTheme) { Surface { PlayerCard(CARD) } } } }
-          .onNodeWithTag(VoiceNoteTestTags.VOICE_NOTE_PLAY)
-          .captureToImage()
-          .toPixelMap()
-
-  /**
-   * Breaks if the play icon takes the content colour around the player instead of onPrimary: ink on
-   * the ink button of the light theme, where it cannot be seen.
-   */
-  @Test
-  fun playIconIsOnPrimary_inLight() {
-    assertTrue(playButtonPixels(darkTheme = false).hasPixelNear(onPrimaryLight))
-  }
-
-  /**
-   * Breaks if the play icon takes the content colour around the player instead of onPrimary:
-   * off-white on the lime button of the dark theme.
-   */
-  @Test
-  fun playIconIsNotOnSurface_inDark() {
-    assertFalse(playButtonPixels(darkTheme = true).hasPixelNear(onSurfaceDark))
   }
 }

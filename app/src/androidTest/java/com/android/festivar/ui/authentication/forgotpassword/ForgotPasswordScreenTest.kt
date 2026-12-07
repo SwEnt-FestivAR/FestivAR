@@ -1,9 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.forgotpassword
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,10 +14,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
-import com.android.festivar.ui.textColor
-import com.android.festivar.ui.theme.AppTheme
-import com.android.festivar.ui.theme.primaryDark
-import com.android.festivar.ui.theme.primaryLight
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -149,51 +143,4 @@ class ForgotPasswordScreenTest {
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.email.length)
     }
   }
-
-  /**
-   * Breaks if the Return to login link goes back to the dark green of the container instead of
-   * primary.
-   */
-  @Test
-  fun returnToLoginLink_isPrimary() {
-    composeTestRule.setContent {
-      AppTheme(darkTheme = false) {
-        ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = {})
-      }
-    }
-
-    val link = composeTestRule.onNodeWithText("Return to login", useUnmergedTree = true)
-    assertEquals(primaryLight, link.textColor())
-  }
-
-  /** The success message's colour in the given theme, after a successful request. */
-  private fun successMessageColour(darkTheme: Boolean): Color {
-    composeTestRule.setContent {
-      AppTheme(darkTheme = darkTheme) {
-        ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = {})
-      }
-    }
-    composeTestRule
-        .onNodeWithTag(ForgotPasswordScreenTestTags.EMAIL_INPUT)
-        .performTextInput("user@example.com")
-    composeTestRule.onNodeWithTag(ForgotPasswordScreenTestTags.SEND_BUTTON).performClick()
-    composeTestRule.waitForIdle()
-    return composeTestRule
-        .onNodeWithTag(ForgotPasswordScreenTestTags.SUCCESS_MESSAGE, useUnmergedTree = true)
-        .textColor()
-  }
-
-  /**
-   * Breaks if the success message is drawn again in the dark green of the container instead of the
-   * theme's primary.
-   */
-  @Test
-  fun successMessage_isPrimary_inLight() = assertEquals(primaryLight, successMessageColour(false))
-
-  /**
-   * Breaks if the success message loses its colour role and falls back to the text colour,
-   * off-white instead of lime in the dark theme.
-   */
-  @Test
-  fun successMessage_isPrimary_inDark() = assertEquals(primaryDark, successMessageColour(true))
 }

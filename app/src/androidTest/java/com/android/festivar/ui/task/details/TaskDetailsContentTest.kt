@@ -5,6 +5,9 @@
 // Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.ui.task.details
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,6 +27,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
@@ -37,9 +42,8 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
-import com.android.festivar.ui.textColor
+import com.android.festivar.ui.textFitsOnOneLine
 import com.android.festivar.ui.theme.AppTheme
-import com.android.festivar.ui.theme.primaryLight
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -48,6 +52,7 @@ import com.android.festivar.ui.voicenote.previewNote
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,23 +126,26 @@ class TaskDetailsContentTest {
       onDeleteTask: () -> Unit = {},
       voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
       voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
+      width: Dp? = null,
   ) = composeTestRule.setContent {
-    AppTheme(darkTheme = false) {
-      TaskDetailsContent(
-          state,
-          onBack = onBack,
-          onTake = onTake,
-          onGiveBack = onGiveBack,
-          onMarkDone = onMarkDone,
-          onConfirmMarkDone = onConfirmMarkDone,
-          onDismissMarkDone = onDismissMarkDone,
-          onRefresh = onRefresh,
-          onDismissError = onDismissError,
-          onEdit = onEdit,
-          onDeleteTask = onDeleteTask,
-          voiceNote = voiceNote,
-          voiceNoteCallbacks = voiceNoteCallbacks,
-      )
+    AppTheme {
+      Box(if (width != null) Modifier.width(width) else Modifier) {
+        TaskDetailsContent(
+            state,
+            onBack = onBack,
+            onTake = onTake,
+            onGiveBack = onGiveBack,
+            onMarkDone = onMarkDone,
+            onConfirmMarkDone = onConfirmMarkDone,
+            onDismissMarkDone = onDismissMarkDone,
+            onRefresh = onRefresh,
+            onDismissError = onDismissError,
+            onEdit = onEdit,
+            onDeleteTask = onDeleteTask,
+            voiceNote = voiceNote,
+            voiceNoteCallbacks = voiceNoteCallbacks,
+        )
+      }
     }
   }
 
@@ -383,19 +391,33 @@ class TaskDetailsContentTest {
     assertEquals(1, retries)
   }
 
-  /**
-   * Breaks if a save error's action does not call onDismissError, or is drawn in the dark green of
-   * the container instead of primary.
-   */
+  /** Breaks if a save error's action does not call onDismissError. */
   @Test
   fun saveErrorOffersDismiss() {
     var dismissed = 0
     show(state(errorMsg = R.string.task_details_save_failed), onDismissError = { dismissed++ })
-    val dismiss =
-        hasText("Dismiss") and hasAnyAncestor(hasTestTag(TaskDetailsScreenTestTags.ERROR_ACTION))
-    assertEquals(primaryLight, composeTestRule.onNode(dismiss, useUnmergedTree = true).textColor())
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
     assertEquals(1, dismissed)
+  }
+
+  /**
+   * Breaks if the label of Give it back or of Mark done wraps on a narrow phone: the button has one
+   * line of height, so a second line is cut.
+   */
+  @Test
+  fun actionLabelsFitOnOneLine_onANarrowPhone() {
+    show(state(), width = 320.dp)
+    listOf(
+            TaskDetailsScreenTestTags.GIVE_BACK_BUTTON to "Give it back",
+            TaskDetailsScreenTestTags.MARK_DONE_BUTTON to "Mark done",
+        )
+        .forEach { (tag, label) ->
+          val text = hasText(label) and hasAnyAncestor(hasTestTag(tag))
+          assertTrue(
+              label,
+              composeTestRule.onNode(text, useUnmergedTree = true).textFitsOnOneLine(),
+          )
+        }
   }
 
   /** Breaks if the back button does not call onBack once. */

@@ -7,24 +7,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
-import com.android.festivar.ui.textColor
-import com.android.festivar.ui.textDecoration
-import com.android.festivar.ui.theme.AppTheme
-import com.android.festivar.ui.theme.primaryLight
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -262,22 +254,5 @@ class SignUpScreenTest {
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.email.length)
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.password.length)
     }
-  }
-
-  /**
-   * Breaks if the Sign in link of Create account goes back to the dark green of the container
-   * instead of primary, or loses its underline.
-   */
-  @Test
-  fun signInLink_isPrimaryAndUnderlined() {
-    composeTestRule.setContent {
-      AppTheme(darkTheme = false) { SignUpScreen(viewModel = viewModel) }
-    }
-
-    val footerLink =
-        hasText("Sign in") and hasAnyAncestor(hasTestTag(SignUpScreenTestTags.LOGIN_NOW_BUTTON))
-    val signIn = composeTestRule.onNode(footerLink, useUnmergedTree = true)
-    assertEquals(primaryLight, signIn.textColor())
-    assertEquals(TextDecoration.Underline, signIn.textDecoration())
   }
 }

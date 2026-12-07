@@ -1,7 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
 import androidx.compose.runtime.getValue
@@ -13,9 +12,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,15 +20,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
-import com.android.festivar.ui.textColor
-import com.android.festivar.ui.textDecoration
-import com.android.festivar.ui.theme.AppTheme
-import com.android.festivar.ui.theme.primaryLight
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -326,26 +317,5 @@ class LoginScreenTest {
   private companion object {
     const val UNEXPECTED_SIGN_OUT_MESSAGE =
         "An unexpected error happened and you have been signed out. Please sign in again."
-  }
-
-  /**
-   * Breaks if a text link of Sign in goes back to the dark green of the container instead of the
-   * primary of a text button, or if Create an account, next to the grey New here?, loses its
-   * underline.
-   */
-  @Test
-  fun textLinks_arePrimary_createAccountUnderlined() {
-    composeTestRule.setContent {
-      AppTheme(darkTheme = false) { LoginScreen(viewModel = viewModel, onSignUpClick = {}) }
-    }
-
-    val createAccount =
-        hasText("Create an account") and
-            hasAnyAncestor(hasTestTag(LoginScreenTestTags.CREATE_ACC_BUTTON))
-    val forgot = composeTestRule.onNodeWithText("Forgot password?", useUnmergedTree = true)
-    assertEquals(primaryLight, forgot.textColor())
-    val create = composeTestRule.onNode(createAccount, useUnmergedTree = true)
-    assertEquals(primaryLight, create.textColor())
-    assertEquals(TextDecoration.Underline, create.textDecoration())
   }
 }

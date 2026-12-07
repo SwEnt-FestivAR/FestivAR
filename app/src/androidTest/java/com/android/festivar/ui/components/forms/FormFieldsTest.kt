@@ -9,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,7 +16,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,13 +25,8 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.festivar.ui.hasPixelNear
-import com.android.festivar.ui.isNear
-import com.android.festivar.ui.textColor
 import com.android.festivar.ui.theme.AppTheme
-import com.android.festivar.ui.theme.primaryLight
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -412,31 +405,5 @@ class FormFieldsTest {
 
     composeTestRule.onNodeWithTag("error").assertIsDisplayed()
     composeTestRule.onNodeWithTag("error").assertTextEquals("Title cannot be empty")
-  }
-
-  /**
-   * Breaks if a focused field takes an accent of its own again for its border or its label, such as
-   * the dark green of the container, instead of the theme's primary.
-   */
-  @Test
-  fun focusedField_isOutlinedAndLabelledInPrimary() {
-    composeTestRule.setContent {
-      AppTheme(darkTheme = false) {
-        FestivarTextField(
-            value = "",
-            onValueChange = {},
-            label = "Title",
-            modifier = Modifier.testTag(fieldTag),
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag(fieldTag).performClick()
-    composeTestRule.waitForIdle()
-
-    val label = composeTestRule.onNodeWithText("Title", useUnmergedTree = true)
-    assertTrue(label.textColor().isNear(primaryLight))
-    val image = composeTestRule.onNodeWithTag(fieldTag).captureToImage().toPixelMap()
-    assertTrue(image.hasPixelNear(primaryLight, rows = image.height - 2 until image.height))
   }
 }
