@@ -8,6 +8,7 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.task.Task
@@ -412,12 +413,7 @@ interface DataRepository {
       eventsRepository.editEvent(eventId, newEvent)
       undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
 
-      for ((old, new) in tasks.zip(newTasks)) {
-        if (old != new) {
-          tasksRepository.editTask(new.taskId, new)
-          undoProcess.addFirst { tasksRepository.editTask(old.taskId, old) }
-        }
-      }
+      editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
 
       chatRepository?.let { repository ->
         for (chat in chats) {
@@ -425,9 +421,6 @@ interface DataRepository {
           undoProcess.addFirst { repository.addMember(chat.chatId, userId) }
         }
       }
-
-      usersRepository.editUser(userId, newUser)
-      undoProcess.addFirst { usersRepository.editUser(userId, user) }
     } catch (e: Exception) {
       rollback(undoProcess, e)
       throw e
@@ -455,6 +448,67 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     require(event.canKick(actorId, userId)) { "This member cannot kick this user." }
     quitEvent(eventId, userId)
+  }
+
+  /**
+   * Gives [newRole] to the member [userId] of an [Event].
+   *
+   * If [newRole] cannot hold tasks ([Role.canHoldTasks]), the member is also removed from the
+   * assignees of every [Task] of the event, in [tasksRepository] and in [Event.tasks], and the
+   * tasks they were assigned to are removed from their [User.tasksAssigned]. The tasks they own
+   * without being assigned stay listed, and [Task.ownerId] is never changed. Otherwise only
+   * [Event.roles] is written.
+   *
+   * The [Event.tasks] of the stored event are replaced by the tasks stored in [tasksRepository].
+   *
+   * @param eventId The identifier of the [Event].
+   * @param actorId The [User.uid] of the member who changes the role.
+   * @param userId The [User.uid] of the member whose role is changed.
+   * @param newRole The [Role] that [userId] gets.
+   * @throws NoSuchElementException If the event or the user does not exist.
+   * @throws IllegalArgumentException If [actorId] or [userId] is not a member of the event, or if
+   *   [actorId] is not allowed to give [newRole] to [userId]. Nothing is written then.
+   * @throws DataInconsistencyException If a write failed and could not be fully undone.
+   */
+  suspend fun changeRole(eventId: String, actorId: String, userId: String, newRole: Role) {
+
+    // Get the event and check the permission before any write.
+    val event = eventsRepository.getEvent(eventId)
+    val eventWithRole = event.setRole(actorId, userId, newRole)
+
+    if (newRole.canHoldTasks) {
+      eventsRepository.editEvent(eventId, eventWithRole)
+      return
+    }
+
+    // Get the necessary objects.
+    val user = usersRepository.getUser(userId)
+    val tasks = tasksRepository.getAllTasks(eventId)
+
+    // Compute the new versions that have to be stored.
+    val newTasks = tasks.map { task ->
+      if (task.assignees.any { it.uid == userId }) task.removeAssignee(userId) else task
+    }
+    val newEvent = eventWithRole.copy(tasks = newTasks)
+    var newUser = user
+    for ((old, new) in tasks.zip(newTasks)) {
+      if (old != new && newUser.tasksAssigned.contains(old.taskId)) {
+        newUser = newUser.removeAssignedTask(old.taskId)
+      }
+    }
+
+    // Store the changes.
+    val undoProcess = ArrayDeque<suspend () -> Unit>()
+    try {
+
+      eventsRepository.editEvent(eventId, newEvent)
+      undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
+
+      editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
+    } catch (e: Exception) {
+      rollback(undoProcess, e)
+      throw e
+    }
   }
 
   /**
@@ -556,6 +610,35 @@ interface DataRepository {
       rollback(undoProcess, e)
       throw e
     }
+  }
+
+  /**
+   * Stores the new version of each [Task] that changed, then the new version of a [User], and
+   * remembers how to undo each write, in the same way as the other writes of an operation.
+   *
+   * @param tasks The current versions of the tasks, read before any write.
+   * @param newTasks The new versions of the tasks, in the same order as [tasks]. A task equal to
+   *   its current version is not written.
+   * @param user The current version of the user, read before any write.
+   * @param newUser The new version of the user.
+   * @param undoProcess The undos of the operation, to which the undo of each write is added.
+   */
+  private suspend fun editTasksAndUser(
+      tasks: List<Task>,
+      newTasks: List<Task>,
+      user: User,
+      newUser: User,
+      undoProcess: ArrayDeque<suspend () -> Unit>,
+  ) {
+    for ((old, new) in tasks.zip(newTasks)) {
+      if (old != new) {
+        tasksRepository.editTask(new.taskId, new)
+        undoProcess.addFirst { tasksRepository.editTask(old.taskId, old) }
+      }
+    }
+
+    usersRepository.editUser(user.uid, newUser)
+    undoProcess.addFirst { usersRepository.editUser(user.uid, user) }
   }
 
   /**
