@@ -55,7 +55,10 @@ class EditDeleteMenuTest {
   fun offlineTheDeleteItemSaysWhy() {
     openMenu(online = false)
 
-    composeTestRule.onNodeWithTag(OfflineTestTags.reason(OfflineReason.DELETE)).assertIsDisplayed()
+    composeTestRule
+        // The item merges its content: the message is only in the unmerged tree.
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.DELETE), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   /** Breaks if the delete item no longer deletes while the app is online. */
@@ -66,7 +69,10 @@ class EditDeleteMenuTest {
     composeTestRule.onNodeWithTag(DELETE).assertIsEnabled().performClick()
 
     assertEquals(1, deletes)
-    composeTestRule.onNodeWithTag(OfflineTestTags.reason(OfflineReason.DELETE)).assertDoesNotExist()
+    composeTestRule
+        // The item merges its content: the message is only in the unmerged tree.
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.DELETE), useUnmergedTree = true)
+        .assertDoesNotExist()
   }
 
   private companion object {
