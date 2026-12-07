@@ -14,7 +14,7 @@ Fields:
 - **Description** (label "Description"): multi-line, at most 500 characters (`ANNOUNCEMENT_CONTENT_MAX_LENGTH` of the model), with a "length/500" counter. Required.
 - **Priority** (label "Priority"): one chip per `AnnouncementPriority`, labelled "Info", "Warning", "Urgent". `INFO` is the default.
 
-Text typed or pasted past a limit is cut off by the text field. A text the field already holds that is longer than the limit (for example a stored description, which the model does not limit when it reads it) is kept, cannot grow, and the field is drawn as invalid; the form is not valid until it is shortened.
+Text typed or pasted past a limit is cut off by the text field. A text the field already holds that is longer than the limit would be kept, could not grow, and the field would be drawn as invalid; but a stored announcement can no longer be over a limit (`Announcement.init`), so the fields are never filled with one.
 
 Validation:
 - An error appears under a field only after that field was edited and is now blank: "Give the announcement a title" under the title, "Write the announcement" under the description.

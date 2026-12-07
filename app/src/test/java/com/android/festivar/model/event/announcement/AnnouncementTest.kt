@@ -188,41 +188,6 @@ class AnnouncementTest {
   }
 
   /**
-   * Breaks if the limits move into the constructor, so one stored over-long announcement makes its
-   * event unreadable, or if the check accepts a text over its limit or refuses one exactly at it.
-   */
-  @Test
-  fun anAnnouncementOverALimitIsStillBuiltAndReadButFailsTheLimitCheck() {
-    val longTitle = announcement(title = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH + 1))
-    val longContent = announcement().copy(content = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH + 1))
-
-    listOf(longTitle, longContent).forEach { assertEquals(it, Announcement.fromMap(it.toMap())) }
-    assertInvalid(titleLimitMessage) { longTitle.requireTextLimits() }
-    assertInvalid(contentLimitMessage) { longContent.requireTextLimits() }
-    announcement(title = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH))
-        .copy(content = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH))
-        .requireTextLimits()
-  }
-
-  /**
-   * Breaks if an edit can store a title or a content over its limit, or if editing one text of an
-   * over-long stored announcement is refused because of the other.
-   */
-  @Test
-  fun editTitleAndEditContentRefuseOnlyTheirOwnTextOverItsLimit() {
-    val announcement = announcementWith()
-    val overContent = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH + 1)
-
-    assertInvalid(titleLimitMessage) {
-      announcement.editTitle("t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH + 1), later)
-    }
-    assertInvalid(contentLimitMessage) { announcement.editContent(overContent, later) }
-
-    val storedOverLong = announcement.copy(content = overContent)
-    assertEquals("Gates open", storedOverLong.editTitle("Gates open", later).title)
-  }
-
-  /**
    * Breaks if editContent changes another field than the content and updatedAt, or refuses an empty
    * one.
    */

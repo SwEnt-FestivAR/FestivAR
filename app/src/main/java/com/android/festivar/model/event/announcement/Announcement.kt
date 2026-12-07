@@ -4,10 +4,10 @@ package com.android.festivar.model.event.announcement
 
 import java.time.ZonedDateTime
 
-/** Maximum number of characters of the title of an [Announcement] that is published or edited. */
+/** Maximum number of characters of the title of an [Announcement]. */
 const val ANNOUNCEMENT_TITLE_MAX_LENGTH = 80
 
-/** Maximum number of characters of the content of an [Announcement] that is published or edited. */
+/** Maximum number of characters of the content of an [Announcement]. */
 const val ANNOUNCEMENT_CONTENT_MAX_LENGTH = 500
 
 /**
@@ -22,12 +22,10 @@ const val ANNOUNCEMENT_CONTENT_MAX_LENGTH = 500
  * Every new version goes through the `init` block, so the rules below always hold:
  * - [announcementId] is not blank;
  * - [title] is not blank;
+ * - [title] has at most [ANNOUNCEMENT_TITLE_MAX_LENGTH] characters;
  * - [authorId] is not blank;
+ * - [content] has at most [ANNOUNCEMENT_CONTENT_MAX_LENGTH] characters;
  * - none of the [links] are blank or duplicates.
- *
- * The limits [ANNOUNCEMENT_TITLE_MAX_LENGTH] and [ANNOUNCEMENT_CONTENT_MAX_LENGTH] are not rules of
- * the `init` block, so that an announcement stored before them stays readable. They are checked
- * where an announcement is published ([requireTextLimits]) or edited ([editTitle], [editContent]).
  *
  * @property announcementId Unique identifier of the [Announcement].
  * @property title Name/subject visible of the [Announcement].
@@ -52,32 +50,16 @@ data class Announcement(
   init {
     require(announcementId.isNotBlank()) { "The announcementId cannot be empty." }
     require(title.isNotBlank()) { "The title cannot be empty." }
+    require(title.length <= ANNOUNCEMENT_TITLE_MAX_LENGTH) {
+      "The title cannot exceed $ANNOUNCEMENT_TITLE_MAX_LENGTH characters."
+    }
     require(authorId.isNotBlank()) { "The authorId cannot be empty." }
+    require(content.length <= ANNOUNCEMENT_CONTENT_MAX_LENGTH) {
+      "The content cannot exceed $ANNOUNCEMENT_CONTENT_MAX_LENGTH characters."
+    }
     require(links.none { it.isBlank() }) { "A link cannot be empty." }
     require(links.distinct().size == links.size) { "A link is duplicated." }
   }
-
-  /**
-   * Checks the limits of the texts of an announcement about to be published. Not a rule of `init`:
-   * an announcement stored before the limits must stay readable.
-   *
-   * @throws IllegalArgumentException if [title] has more than [ANNOUNCEMENT_TITLE_MAX_LENGTH]
-   *   characters or [content] more than [ANNOUNCEMENT_CONTENT_MAX_LENGTH].
-   */
-  fun requireTextLimits() {
-    requireTitleWithinLimit(title)
-    requireContentWithinLimit(content)
-  }
-
-  private fun requireTitleWithinLimit(text: String) =
-      require(text.length <= ANNOUNCEMENT_TITLE_MAX_LENGTH) {
-        "The title cannot exceed $ANNOUNCEMENT_TITLE_MAX_LENGTH characters."
-      }
-
-  private fun requireContentWithinLimit(text: String) =
-      require(text.length <= ANNOUNCEMENT_CONTENT_MAX_LENGTH) {
-        "The content cannot exceed $ANNOUNCEMENT_CONTENT_MAX_LENGTH characters."
-      }
 
   /**
    * Utility function that checks that a modification at [at] is not before the last one.
@@ -100,7 +82,6 @@ data class Announcement(
    */
   fun editTitle(newTitle: String, at: ZonedDateTime): Announcement {
     require(newTitle.isNotBlank()) { "The title cannot be empty." }
-    requireTitleWithinLimit(newTitle)
     requireValidEditTime(at)
     return copy(title = newTitle, updatedAt = at)
   }
@@ -112,11 +93,10 @@ data class Announcement(
    * @param newContent The new [content] for the edited [Announcement].
    * @param at The time at which the last modification was done.
    * @return The [Announcement] but with [content] replaced by [newContent] and updated [updatedAt].
-   * @throws IllegalArgumentException if [newContent] has more than
-   *   [ANNOUNCEMENT_CONTENT_MAX_LENGTH] characters or if [at] strictly before [updatedAt].
+   * @throws IllegalArgumentException if [at] strictly before [updatedAt], or if [newContent] has
+   *   more than [ANNOUNCEMENT_CONTENT_MAX_LENGTH] characters.
    */
   fun editContent(newContent: String, at: ZonedDateTime): Announcement {
-    requireContentWithinLimit(newContent)
     requireValidEditTime(at)
     return copy(content = newContent, updatedAt = at)
   }
@@ -217,7 +197,8 @@ data class Announcement(
      * Rebuilds an announcement from a [map] written by [toMap]. Only an absent or null `content`,
      * `links` or `pinned` takes its default value.
      *
-     * @throws IllegalArgumentException if a field is missing, has the wrong type or breaks a rule.
+     * @throws IllegalArgumentException if a field is missing, has the wrong type or breaks a rule
+     *   of the `init` block, a title or a content over its limit included.
      */
     fun fromMap(map: Map<*, *>): Announcement {
       fun <T> field(name: String, value: T?): T =

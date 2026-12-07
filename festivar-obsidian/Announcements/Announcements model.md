@@ -24,21 +24,21 @@ An immutable data class. Every "change" returns a new `Announcement`.
 | `links` | `List<String>` | `emptyList()` | Links attached to the announcement. |
 | `pinned` | `Boolean` | `false` | Whether it is pinned to the top of the feed. |
 
-Limits, top-level constants of `Announcement.kt`: `ANNOUNCEMENT_TITLE_MAX_LENGTH = 80` and `ANNOUNCEMENT_CONTENT_MAX_LENGTH = 500`. They are not rules of `init` and `fromMap` does not check them, so an announcement stored before the limits (or by another client) stays readable, and can still be pinned. They are checked where an announcement is published or edited:
-- `requireTextLimits()` throws `IllegalArgumentException` "The title cannot exceed 80 characters." or "The content cannot exceed 500 characters." (a text of exactly the limit passes). `Event.addAnnouncement` and `withAnnouncement` call it first, so `addAnnouncement` of both repositories refuses a text over a limit.
-- `editTitle` and `editContent` refuse a new text over its limit with the same messages. Each looks only at its own text.
+Limits, top-level constants of `Announcement.kt`: `ANNOUNCEMENT_TITLE_MAX_LENGTH = 80` and `ANNOUNCEMENT_CONTENT_MAX_LENGTH = 500`. They are rules of `init` (below), so an announcement over a limit can never be built: not by the constructor, `copy`, `fromMap`, `editTitle` or `editContent`.
 
 Rules checked in `init` (each throws `IllegalArgumentException`):
 - `announcementId` is not blank ("The announcementId cannot be empty.").
 - `title` is not blank ("The title cannot be empty.").
+- `title` has at most 80 characters ("The title cannot exceed 80 characters."; a title of exactly 80 passes).
 - `authorId` is not blank ("The authorId cannot be empty.").
+- `content` has at most 500 characters ("The content cannot exceed 500 characters."; a content of exactly 500 passes).
 - no link is blank ("A link cannot be empty.") and no link appears twice ("A link is duplicated.").
 
 The model allows a blank `content`. Only the form requires one (see [[Announcement form]]).
 
 Functions that return an edited copy. All except `togglePin` take the time of the edit `at`, set `updatedAt = at`, and throw `IllegalArgumentException` ("The modification cannot be before the previous one.") when `at` is strictly before the current `updatedAt`:
-- `editTitle(newTitle, at)`: also throws if `newTitle` is blank or over 80 characters.
-- `editContent(newContent, at)`: also throws if `newContent` is over 500 characters.
+- `editTitle(newTitle, at)`: also throws if `newTitle` is blank, or over 80 characters (refused by `init`, since `copy` runs it).
+- `editContent(newContent, at)`: also throws if `newContent` is over 500 characters (refused by `init`, since `copy` runs it).
 - `editPriority(newPriority, at)`.
 - `addLink(link, at)`: throws if `link` is blank or already present.
 - `removeLink(link, at)`: throws if `link` is not present.
@@ -49,7 +49,7 @@ In production code, `editTitle`, `editContent` and `editPriority` are called by 
 
 Serialisation:
 - `toMap(): Map<String, Any>` gives the map stored in the database, with keys `announcementId`, `title`, `authorId`, `content`, `priority` (the enum name), `updatedAt` (`ZonedDateTime.toString()`, ISO text), `links`, `pinned`.
-- `Announcement.fromMap(map)` rebuilds it. `content`, `links` and `pinned` take their default when absent or null. `announcementId`, `title`, `authorId`, `priority` and `updatedAt` are required. A missing field, a wrong type, an unknown priority name or an unparsable date throws `IllegalArgumentException` ("Invalid announcement data: ...").
+- `Announcement.fromMap(map)` rebuilds it. `content`, `links` and `pinned` take their default when absent or null. `announcementId`, `title`, `authorId`, `priority` and `updatedAt` are required. A missing field, a wrong type, an unknown priority name or an unparsable date throws `IllegalArgumentException` ("Invalid announcement data: ..."). A value that breaks a rule of `init`, a title or a content over its limit included, throws the message of that rule.
 
 ### `AnnouncementPriority`
 
@@ -61,7 +61,7 @@ Enum with `INFO`, `WARNING`, `URGENT`.
 - `MAX_ANNOUNCEMENTS_PER_EVENT = 100`.
 - `Event.init` requires that no two announcements share an `announcementId` ("An announcement is duplicated.") and that there are at most 100 ("An event cannot have more than 100 announcements.").
 - `addAnnouncement(announcement)`, `editAnnouncement(announcement)`, `removeAnnouncement(announcementId)` return a new `Event`. `announcementOrNull(announcementId)` finds one or returns `null`.
-- The same four operations exist on the list alone as `internal` extensions (`withAnnouncement`, `withEditedAnnouncement`, `withoutAnnouncement`, `announcementOrNull`), used by `EventRepositoryFirebase`. `withAnnouncement` first calls `announcement.requireTextLimits()`, then throws if the id is already used ("This announcement is already in the event.") or the list already has 100 items. `withEditedAnnouncement` and `withoutAnnouncement` throw "This announcement is not in the event." when the id is unknown. `withEditedAnnouncement` keeps the position in the list.
+- The same four operations exist on the list alone as `internal` extensions (`withAnnouncement`, `withEditedAnnouncement`, `withoutAnnouncement`, `announcementOrNull`), used by `EventRepositoryFirebase`. `withAnnouncement` throws if the id is already used ("This announcement is already in the event.") or the list already has 100 items. `withEditedAnnouncement` and `withoutAnnouncement` throw "This announcement is not in the event." when the id is unknown. `withEditedAnnouncement` keeps the position in the list.
 
 ### Permissions (`model/event/role/Permission.kt`, `Role.kt`, `model/event/EventPermissionHandler.kt`)
 
@@ -84,7 +84,7 @@ Enum with `INFO`, `WARNING`, `URGENT`.
 
 - `getNewUid(): String`: not `suspend`, takes no event and throws nothing. A new id, used as `announcementId` by [[Create announcement]].
 - `getEvent(eventId): Event`: the event with its `announcements`. Every screen of the area reads announcements this way.
-- `addAnnouncement(eventId, announcement)`: adds it. Throws `IllegalArgumentException` if the title or the content is over its limit, the id is already used in the event or the event already has `MAX_ANNOUNCEMENTS_PER_EVENT` announcements.
+- `addAnnouncement(eventId, announcement)`: adds it. Throws `IllegalArgumentException` if the id is already used in the event or the event already has `MAX_ANNOUNCEMENTS_PER_EVENT` announcements.
 - `editAnnouncement(eventId, announcement)`: replaces the announcement with the same id. Throws `IllegalArgumentException` if the event has none with that id.
 - `setAnnouncementPinned(eventId, announcementId, pinned): Announcement`: sets only the pinned state and returns the updated announcement. Throws `IllegalArgumentException` if the announcement is not in the event.
 - `deleteAnnouncement(eventId, announcementId)`: removes it. Throws `IllegalArgumentException` if the event has none with that id. No ViewModel calls it yet.
@@ -96,7 +96,7 @@ Enum with `INFO`, `WARNING`, `URGENT`.
 ### `EventRepositoryFirebase` (Firestore)
 
 - Announcements are stored in the event document: collection `events`, document id = `eventId`, field `announcements`, an array of maps written by `Announcement.toMap()` (`announcementId`, `title`, `authorId`, `content`, `priority`, `updatedAt`, `links`, `pinned`).
-- `getEvent` reads the document and builds the announcements with `readAnnouncements`. A missing `announcements` field gives an empty list. A value that is not a list, an element that is not a map, or a map refused by `Announcement.fromMap` throws `IllegalArgumentException` ("Invalid announcement data for event <id>..."), so one bad announcement makes the whole event unreadable.
+- `getEvent` reads the document and builds the announcements with `readAnnouncements`. A missing `announcements` field gives an empty list. A value that is not a list, an element that is not a map, or a map refused by `Announcement.fromMap` throws `IllegalArgumentException` ("Invalid announcement data for event <id>..."), so one bad announcement makes the whole event unreadable. An announcement stored with a title over 80 or a content over 500 characters (written before the limits, or by another client) is now such a bad announcement: `getEvent`, `getAllEvents` and `getEventsForUser` throw, `getEventsByJoinCode` skips the event, and `addAnnouncement`, `editAnnouncement`, `deleteAnnouncement` and `setAnnouncementPinned` fail in their transaction before writing. There is no lenient read.
 - `addAnnouncement`, `editAnnouncement` and `deleteAnnouncement` go through `updateAnnouncements`: one Firestore transaction that reads the document, throws `NoSuchElementException` if it does not exist, applies the list change (`withAnnouncement`, `withEditedAnnouncement`, `withoutAnnouncement`) and updates only the `announcements` field. The transaction keeps two concurrent changes from overwriting each other.
 - `setAnnouncementPinned` runs its own transaction: reads the list, copies the announcement with the new `pinned` value, updates the `announcements` field and returns the copy.
 - The other reads (`getAllEvents`, `getEventsForUser`, `getEventsByJoinCode`) build each event with the same `documentToEvent`, so they read the announcements with `readAnnouncements` too. `addEvent` and `editEvent` write the whole document with `toFirestoreData`, which includes the `announcements` field (`event.announcements.map { it.toMap() }`).
