@@ -84,12 +84,26 @@ data class CreateTaskUiState(
 
   /**
    * The error shown under the estimated time field, or `null`. It is optional, so empty is fine,
-   * but a duration of zero minutes is not.
+   * but a duration of zero minutes is not, and neither is one above [MAX_ESTIMATED_MINUTES].
    */
   val estimatedTimeError: FieldError?
+    get() {
+      if (estimatedMinutes.isEmpty()) return null
+      val minutes = estimatedMinutes.toIntOrNull() ?: 0
+      return when {
+        minutes < 1 -> FieldError.INVALID_ESTIMATED_TIME
+        minutes > MAX_ESTIMATED_MINUTES -> FieldError.TOO_LONG_ESTIMATED_TIME
+        else -> null
+      }
+    }
+
+  /**
+   * The error shown under the people needed, or `null`. The form itself keeps the number within
+   * [MIN_MAX_ASSIGN] and [MAX_MAX_ASSIGN]; a task loaded for editing may hold another one.
+   */
+  val maxAssignError: FieldError?
     get() =
-        if (estimatedMinutes.isEmpty() || (estimatedMinutes.toIntOrNull() ?: 0) >= 1) null
-        else FieldError.INVALID_ESTIMATED_TIME
+        if (maxAssign in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN) null else FieldError.PEOPLE_OUT_OF_RANGE
 
   /**
    * Whether the user changed anything in the form, so that leaving it would lose something. Keep it
@@ -119,15 +133,19 @@ data class CreateTaskUiState(
 
   /** Whether it has a title and no field error; [canCreate] adds the saving and created flags. */
   internal val isValid: Boolean
-    get() = title.isNotBlank() && endDateError == null && estimatedTimeError == null
+    get() =
+        title.isNotBlank() &&
+            endDateError == null &&
+            estimatedTimeError == null &&
+            maxAssignError == null
 
   /**
    * Builds the [Task] described by this form.
    *
    * @param ownerId The uid of the user creating the task, who becomes its owner.
    * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
-   *   before the start, or already in the past) or a wrong estimated time, or if [ownerId] is
-   *   blank.
+   *   before the start, or already in the past), a wrong estimated time or a number of people out
+   *   of range, or if [ownerId] is blank.
    */
   fun toTask(taskId: String, eventId: String, ownerId: String): Task {
     require(isValid) { "The form is not valid." }
@@ -136,7 +154,7 @@ data class CreateTaskUiState(
         eventId = eventId,
         title = title.trim(),
         description = description.trim(),
-        // A venue typed by hand has no coordinates: the search of the place (#708) sets them.
+        // A location typed by hand has no coordinates: the search of the place (#708) sets them.
         location = null,
         startTime = startDateTime,
         endTime = endDateTime,
@@ -151,8 +169,31 @@ data class CreateTaskUiState(
 /** The most digits of the estimated time: 9 digits is always below `Int.MAX_VALUE`. */
 internal const val MAX_ESTIMATED_DIGITS = 9
 
+/**
+ * The longest estimated time, in minutes: about 69 days. Without a limit the time could leave the
+ * range of the nanoseconds it is stored in, and the save failed with no reason given.
+ *
+ * The number is also written in the text `field_error_too_long_estimated_time`, in English and in
+ * French: change the three together.
+ */
+const val MAX_ESTIMATED_MINUTES = 99_999
+
 /** The fewest people a task can need, and the number of people a new task starts with. */
 const val MIN_MAX_ASSIGN = 1
+
+/**
+ * The number of people of a form whose field is empty or holds a number out of range. It is below
+ * [MIN_MAX_ASSIGN], so the form reports it as an error and cannot be saved.
+ */
+const val NO_PEOPLE = MIN_MAX_ASSIGN - 1
+
+/**
+ * The most people a task can need. Without a limit the number could leave the range of `Int`.
+ *
+ * The number is also written in the text `field_error_people_out_of_range`, in English and in
+ * French: change the three together.
+ */
+const val MAX_MAX_ASSIGN = 999
 
 private const val TAG = "CreateTaskViewModel"
 

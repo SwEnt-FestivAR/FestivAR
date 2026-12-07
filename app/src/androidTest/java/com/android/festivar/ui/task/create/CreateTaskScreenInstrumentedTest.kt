@@ -167,6 +167,66 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
         .assertIsEnabled()
   }
 
+  /** Breaks if the screen does not give the people needed stepper its maximum. */
+  @Test
+  fun typingAHugeNumberOfPeopleKeepsOnlyThreeDigits() {
+    composeTestRule.enterCreateTaskMaxAssign("2147483647")
+
+    // The state description is the number of the form, not the typed text.
+    composeTestRule.checkCreateTaskMaxAssignIs(214)
+  }
+
+  /** Breaks if plus stays enabled once the people needed reach the maximum. */
+  @Test
+  fun thePlusIsDisabledAtTheMaximumNumberOfPeople() {
+    composeTestRule.enterCreateTaskMaxAssign(MAX_MAX_ASSIGN.toString())
+
+    composeTestRule.checkCreateTaskMaxAssignIs(MAX_MAX_ASSIGN)
+    composeTestRule
+        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_INCREASE_BUTTON)
+        .assertIsNotEnabled()
+  }
+
+  /**
+   * Breaks if emptying the people needed, or typing 0, shows no error or allows Create, if the
+   * field is filled again with the number of before, or if the error stays once a number is typed.
+   */
+  @Test
+  fun emptyingThePeopleNeededShowsAnErrorUntilANumberIsTyped() {
+    composeTestRule.enterCreateTaskTitle("Run power to stage")
+    composeTestRule.enterCreateTaskMaxAssign("5")
+
+    listOf("", "0").forEach { typed ->
+      composeTestRule.enterCreateTaskMaxAssign(typed)
+
+      composeTestRule.checkCreateTaskMaxAssignFieldShows(typed)
+      composeTestRule.checkMaxAssignErrorIsDisplayed()
+      composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+    }
+
+    composeTestRule.enterCreateTaskMaxAssign("4")
+
+    composeTestRule.checkCreateTaskMaxAssignIs(4)
+    composeTestRule.checkNoFieldErrorIsDisplayed()
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsEnabled()
+  }
+
+  /** Breaks if plus on an emptied people needed does not give one person and clear the error. */
+  @Test
+  fun thePlusOnAnEmptiedPeopleNeededGivesOnePerson() {
+    composeTestRule.enterCreateTaskTitle("Run power to stage")
+    composeTestRule.enterCreateTaskMaxAssign("")
+
+    composeTestRule
+        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_INCREASE_BUTTON)
+        .performScrollTo()
+        .performClick()
+
+    composeTestRule.checkCreateTaskMaxAssignIs(1)
+    composeTestRule.checkCreateTaskMaxAssignFieldShows("1")
+    composeTestRule.checkNoFieldErrorIsDisplayed()
+  }
+
   /**
    * Breaks if plus and minus do not change the people needed by one, down to one, or the stepper
    * shows an error.
@@ -205,6 +265,20 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
 
     composeTestRule.enterCreateTaskEstimatedTime("") // Optional: empty is fine.
+
+    composeTestRule.checkNoFieldErrorIsDisplayed()
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsEnabled()
+  }
+
+  /** Breaks if an estimated time above the maximum shows no error of its own or allows Create. */
+  @Test
+  fun anEstimatedTimeAboveTheMaximumShowsAnErrorUntilItIsShortened() {
+    composeTestRule.enterCreateTaskTitle("Run power to stage")
+    composeTestRule.enterCreateTaskEstimatedTime((MAX_ESTIMATED_MINUTES + 1).toString())
+    composeTestRule.checkEstimatedTimeErrorIsDisplayed(FieldError.TOO_LONG_ESTIMATED_TIME)
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+
+    composeTestRule.enterCreateTaskEstimatedTime(MAX_ESTIMATED_MINUTES.toString())
 
     composeTestRule.checkNoFieldErrorIsDisplayed()
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsEnabled()

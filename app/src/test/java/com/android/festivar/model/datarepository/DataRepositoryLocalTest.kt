@@ -9,6 +9,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -254,6 +255,14 @@ class DataRepositoryLocalTest {
     assertTrue(repository.eventsRepository.getAllEvents().isEmpty())
     assertTrue(repository.tasksRepository.getAllTasks("e1").isEmpty())
     assertTrue(repository.usersRepository.getAllUsers().isEmpty())
+  }
+
+  /** Breaks if DataRepositoryLocal stops defaulting to an in-memory placed objects repository. */
+  @Test
+  fun defaultPlacedObjectsRepository_isLocal() {
+    val repository = DataRepositoryLocal(mockk<AuthRepository>())
+
+    assertTrue(repository.placedObjectsRepository is PlacedObjectsRepositoryLocal)
   }
 
   // ********************************* addTask ********************************* //

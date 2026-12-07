@@ -726,6 +726,73 @@ class CreateTaskViewModelTest {
     assertEquals(3, viewModel.uiState.value.maxAssign)
   }
 
+  /**
+   * Breaks if a huge number of people crashes the creation (#1124): the largest Int typed, then a
+   * tap on plus, used to wrap to a negative number that Task refuses outside any try.
+   */
+  @Test
+  fun createTask_survivesTheLargestNumberOfPeopleTypedThenPlus() {
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateMaxAssign(Int.MAX_VALUE.toString())
+    viewModel.incrementMaxAssign()
+
+    viewModel.createTask()
+
+    assertTrue(viewModel.uiState.value.isCreated)
+    assertEquals(MIN_MAX_ASSIGN, savedTasks().single().maxAssign)
+  }
+
+  /**
+   * Breaks if emptying the people needed, or typing 0, keeps the number of before in the form: the
+   * task was then created with a number the field no longer showed.
+   */
+  @Test
+  fun createTask_isRefusedOnceThePeopleNeededAreEmptiedOrZero() {
+    listOf("", "0").forEach { typed ->
+      viewModel.updateTitle("Run power to stage")
+      viewModel.updateMaxAssign("5")
+
+      viewModel.updateMaxAssign(typed)
+
+      val state = viewModel.uiState.value
+      assertEquals("after typing '$typed'", FieldError.PEOPLE_OUT_OF_RANGE, state.maxAssignError)
+      assertFalse("after typing '$typed'", state.canCreate)
+      viewModel.createTask()
+      assertTrue("after typing '$typed'", savedTasks().isEmpty())
+    }
+  }
+
+  /** Breaks if plus at the maximum goes past it, or a task with the maximum cannot be created. */
+  @Test
+  fun createTask_savesTheMaximumNumberOfPeopleAfterPlusAtTheMaximum() {
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateMaxAssign(MAX_MAX_ASSIGN.toString())
+    viewModel.incrementMaxAssign()
+
+    viewModel.createTask()
+
+    assertEquals(MAX_MAX_ASSIGN, savedTasks().single().maxAssign)
+  }
+
+  /**
+   * Breaks if a form holding a number of people out of range is valid, shows no error, or lets
+   * toTask reach Task with it.
+   */
+  @Test
+  fun aNumberOfPeopleOutOfRangeIsAnErrorAndMakesTheFormInvalid() {
+    val valid = CreateTaskUiState(title = "Run power to stage", maxAssign = MAX_MAX_ASSIGN)
+    assertNull(valid.maxAssignError)
+    assertTrue(valid.isValid)
+
+    listOf(MAX_MAX_ASSIGN + 1, Int.MAX_VALUE, 0, Int.MIN_VALUE).forEach { people ->
+      val form = valid.copy(maxAssign = people)
+
+      assertEquals("with $people", FieldError.PEOPLE_OUT_OF_RANGE, form.maxAssignError)
+      assertFalse("with $people", form.isValid)
+      assertFalse("with $people", form.canCreate)
+    }
+  }
+
   /** Breaks if decrementMaxAssign does not remove exactly one. */
   @Test
   fun decrementMaxAssign_removesOneEachTime() {
@@ -786,15 +853,41 @@ class CreateTaskViewModelTest {
     assertTrue(viewModel.uiState.value.canCreate)
   }
 
-  /** Breaks if the estimated minutes keep more digits than fit in an Int. */
+  /**
+   * Breaks if the estimated minutes keep more digits than fit in an Int, or if a time that long is
+   * accepted: stored in nanoseconds it leaves the range of a Long.
+   */
   @Test
-  fun estimatedMinutes_keepsOnlyTheFirstDigitsSoItAlwaysFitsInAnInt() {
+  fun estimatedMinutes_keepsOnlyTheFirstDigitsAndRefusesATimeThatLong() {
     viewModel.updateTitle("Run power to stage")
     viewModel.updateEstimatedMinutes("99999999999")
 
     assertEquals("999999999", viewModel.uiState.value.estimatedMinutes)
+    assertEquals(FieldError.TOO_LONG_ESTIMATED_TIME, viewModel.uiState.value.estimatedTimeError)
+    assertFalse(viewModel.uiState.value.canCreate)
+    viewModel.createTask()
+    assertTrue(savedTasks().isEmpty())
+  }
+
+  /**
+   * Breaks if the longest estimated time is refused or cannot be stored in nanoseconds, or if one
+   * minute more is accepted.
+   */
+  @Test
+  fun estimatedTime_isAcceptedUpToTheMaximumAndRefusedAbove() {
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateEstimatedMinutes((MAX_ESTIMATED_MINUTES + 1).toString())
+
+    assertEquals(FieldError.TOO_LONG_ESTIMATED_TIME, viewModel.uiState.value.estimatedTimeError)
+    assertFalse(viewModel.uiState.value.canCreate)
+
+    viewModel.updateEstimatedMinutes(MAX_ESTIMATED_MINUTES.toString())
+
     assertNull(viewModel.uiState.value.estimatedTimeError)
-    assertTrue(viewModel.uiState.value.canCreate)
+    viewModel.createTask()
+    val saved = savedTasks().single().estimatedTime
+    assertEquals(Duration.ofMinutes(MAX_ESTIMATED_MINUTES.toLong()), saved)
+    assertEquals(MAX_ESTIMATED_MINUTES * 60_000_000_000L, saved?.toNanos())
   }
 
   /** Breaks if a save that never ends does not time out with an error and allow a retry. */

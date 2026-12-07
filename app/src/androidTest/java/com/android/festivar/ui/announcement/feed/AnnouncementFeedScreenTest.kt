@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.feed
 
 import android.content.res.Configuration
@@ -47,6 +48,7 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Clock
 import java.time.LocalDate
@@ -441,7 +443,7 @@ class AnnouncementFeedScreenTest {
 
   /**
    * An [EventsRepositoryLocal] that counts the fetches of the event, and waits for [gate] to be
-   * completed before answering while it is set.
+   * completed before answering while it is set, and throws while [fails] is set.
    */
   private class CountingRepository(
       event: Event,
@@ -449,10 +451,12 @@ class AnnouncementFeedScreenTest {
       private val local: EventsRepository = EventsRepositoryLocal(listOf(event)),
   ) : EventsRepository by local {
     val fetches = AtomicInteger()
+    @Volatile var fails = false
 
     override suspend fun getEvent(eventId: String): Event {
       fetches.incrementAndGet()
       gate?.await()
+      check(!fails) { "fetch failed" }
       return local.getEvent(eventId)
     }
   }
@@ -616,5 +620,18 @@ class AnnouncementFeedScreenTest {
     composeTestRule.onNodeWithTag(tags.PINNED_HEADER).assertDoesNotExist()
     // Yesterday only has info announcements
     composeTestRule.onNodeWithTag(tags.dateHeader(yesterday)).assertDoesNotExist()
+  }
+
+  /** Breaks if swiping down does not reload the feed, or a failed reload drops it. */
+  @Test
+  fun aFailedSwipeReloadKeepsTheAnnouncements() {
+    val repository = CountingRepository(figmaEvent())
+    setScreen(repository)
+
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = AnnouncementFeedScreenTestTags.announcementRow(pinned),
+        loads = { repository.fetches.get() },
+        setFails = { repository.fails = it },
+    )
   }
 }

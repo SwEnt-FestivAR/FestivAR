@@ -39,7 +39,7 @@ class EventDetailsPreviewsTest {
     composeTestRule.onNodeWithText("Fête de l'Asso 2026").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).assertIsDisplayed()
     composeTestRule

@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import com.android.festivar.R
@@ -161,7 +162,7 @@ class AnnouncementDetailsViewModelTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if a failed load shows no error or cannot be retried. */
+  /** Breaks if a failed load is not reported, or a successful retry keeps the error. */
   @Test
   fun loadFailureCanBeRetried() {
     events.getFailure = IOException("offline")
@@ -170,13 +171,27 @@ class AnnouncementDetailsViewModelTest {
     vm.load()
 
     assertNull(vm.uiState.value.announcement)
-    assertEquals(R.string.announcement_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
 
     events.getFailure = null
     vm.load()
 
     assertEquals(announcement, vm.uiState.value.announcement)
+    assertFalse(vm.uiState.value.hasLoadError)
+  }
+
+  /** Breaks if a failed reload drops the announcement shown, or reports no load error. */
+  @Test
+  fun failedReloadKeepsTheAnnouncementAndReportsTheError() {
+    val vm = viewModel().also { it.load() }
+    events.getFailure = IOException("offline")
+
+    vm.load()
+
+    assertEquals(announcement, vm.uiState.value.announcement)
+    assertTrue(vm.uiState.value.hasLoadError)
+    assertFalse(vm.uiState.value.isLoading)
     assertNull(vm.uiState.value.errorMsg)
   }
 
@@ -203,7 +218,7 @@ class AnnouncementDetailsViewModelTest {
     assertEquals(announcement, vm.uiState.value.announcement)
   }
 
-  /** Breaks if an announcement missing from its event shows no error or keeps loading. */
+  /** Breaks if an announcement missing from the event is not reported as a load error. */
   @Test
   fun loadReportsMissingAnnouncement() {
     val repository =
@@ -215,11 +230,11 @@ class AnnouncementDetailsViewModelTest {
     vm.load()
 
     assertNull(vm.uiState.value.announcement)
-    assertEquals(R.string.announcement_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
   }
 
-  /** Breaks if a cancelled load shows an error or blocks the next load. */
+  /** Breaks if a cancelled load is reported as a load error, or blocks the next load. */
   @Test
   fun loadDoesNotConvertCancellationIntoAnErrorAndCanRetry() {
     events.getFailure = CancellationException("fetch cancelled")
@@ -227,13 +242,13 @@ class AnnouncementDetailsViewModelTest {
 
     vm.load()
 
-    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.hasLoadError)
 
     events.getFailure = null
     vm.load()
 
     assertEquals(announcement, vm.uiState.value.announcement)
-    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.hasLoadError)
   }
 
   /** Breaks if a blank part of the author's name leaves a space in it. */
@@ -360,6 +375,26 @@ class AnnouncementDetailsViewModelTest {
     assertFalse(state.isUpdating)
     assertEquals(0, events.editCalls)
     assertEquals(announcement, state.announcement)
+  }
+
+  /** Breaks if pinning an announcement changed since the load saves or shows no error. */
+  @Test
+  fun togglePinOnAnAnnouncementChangedSinceTheLoadShowsAnErrorWithoutSaving() {
+    val vm = viewModel().also { it.load() }
+    assertTrue(vm.uiState.value.canTogglePin)
+
+    // Another device changes the announcement while the details are open
+    val changedAnnouncement = announcement.copy(content = "Changed elsewhere.")
+    runBlocking {
+      localEvents.editEvent("event-1", event.copy(announcements = listOf(changedAnnouncement)))
+    }
+    vm.togglePin()
+
+    val state = vm.uiState.value
+    assertEquals(R.string.announcement_details_save_failed, state.errorMsg)
+    assertFalse(state.isUpdating)
+    assertEquals(0, events.editCalls)
+    assertEquals(changedAnnouncement, state.announcement)
   }
 
   /** Breaks if the ViewModel accepts a blank event or announcement id. */

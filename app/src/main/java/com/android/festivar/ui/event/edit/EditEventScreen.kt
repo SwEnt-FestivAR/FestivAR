@@ -2,9 +2,14 @@ package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -43,10 +49,14 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
+import com.android.festivar.ui.event.create.IconsType
+import com.android.festivar.ui.event.create.ImagePlaceholderPicker
+import com.android.festivar.ui.event.create.ImageViewer
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -71,6 +81,12 @@ object EditEventScreenTestTags {
   const val SAVE_ERROR = "editEventSaveError"
   const val DISCARD_CONFIRM = "editEventDiscardConfirm"
   const val DISCARD_KEEP_EDITING = "editEventDiscardKeepEditing"
+  const val DELETE_IMAGE_BUTTON = "editEventDeleteImageButton"
+  const val IMAGE_PREVIEW = "editEventImagePreview"
+  const val DELETE_IMAGE_CONFIRM_DIALOG = "editEventDeleteImageConfirmDialog"
+  const val DELETE_IMAGE_CONFIRM_BUTTON = "editEventDeleteImageConfirmButton"
+  const val DELETE_IMAGE_DISMISS_BUTTON = "editEventDeleteImageDismissButton"
+  const val IMAGE_SELECT_BUTTON = "editEventImageSelectButton"
 }
 
 private val editEventFieldTags =
@@ -79,7 +95,7 @@ private val editEventFieldTags =
         dates = EditEventScreenTestTags.DATES_FIELD,
         startTime = EditEventScreenTestTags.START_TIME_FIELD,
         endTime = EditEventScreenTestTags.END_TIME_FIELD,
-        venue = EditEventScreenTestTags.LOCATION_FIELD,
+        location = EditEventScreenTestTags.LOCATION_FIELD,
         notes = EditEventScreenTestTags.DESCRIPTION_FIELD,
         nameError = EditEventScreenTestTags.NAME_ERROR,
         timesError = EditEventScreenTestTags.END_DATE_ERROR,
@@ -91,11 +107,14 @@ class EditEventActions(
     val onRetry: () -> Unit = {},
     val onNameChange: (String) -> Unit = {},
     val onRangeChange: (DateTimeRange) -> Unit = {},
-    val onVenueChange: (String) -> Unit = {},
+    val onLocationChange: (String) -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onCancelDiscard: () -> Unit = {},
     val onConfirmDiscard: () -> Unit = {},
+    val onDeleteImageClick: () -> Unit = {},
+    val onCancelDeleteImage: () -> Unit = {},
+    val onConfirmDeleteImage: () -> Unit = {},
 )
 
 /**
@@ -109,6 +128,7 @@ fun EditEventScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
 
@@ -119,6 +139,13 @@ fun EditEventScreen(
   val canEditEvent = uiState.canEditEvent
   LaunchedEffect(canEditEvent) { if (!canEditEvent) onBack() }
 
+  val context = LocalContext.current
+  val photoPicker =
+      rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { viewModel.updateImage(it, context.contentResolver, context.cacheDir) }
+      }
+  val launchPicker = launchPhotoPicker ?: { mimeType -> photoPicker.launch(mimeType) }
+
   EditEventContent(
       state = uiState,
       actions =
@@ -127,13 +154,17 @@ fun EditEventScreen(
               onRetry = { viewModel.fetchEvent(eventId) },
               onNameChange = viewModel::updateName,
               onRangeChange = viewModel::updateRange,
-              onVenueChange = viewModel::updateVenue,
+              onLocationChange = viewModel::updateLocation,
               onNotesChange = viewModel::updateNotes,
               onSave = viewModel::saveChanges,
               onCancelDiscard = viewModel::cancelDiscard,
               onConfirmDiscard = viewModel::confirmDiscard,
+              onDeleteImageClick = viewModel::requestDeleteImage,
+              onCancelDeleteImage = viewModel::cancelDeleteImage,
+              onConfirmDeleteImage = viewModel::confirmDeleteImage,
           ),
       modifier = modifier,
+      launchPicker = launchPicker,
   )
 }
 
@@ -144,6 +175,7 @@ fun EditEventContent(
     state: EditEventUIState,
     actions: EditEventActions,
     modifier: Modifier = Modifier,
+    launchPicker: ((String) -> Unit) = {},
 ) {
   Scaffold(
       modifier = modifier.testTag(EditEventScreenTestTags.SCREEN),
@@ -169,23 +201,48 @@ fun EditEventContent(
                       .verticalScroll(rememberScrollState())
                       .padding(horizontal = 12.dp),
           ) {
+            if (state.hasImage && !state.imageUrl.isNullOrEmpty()) {
+              ImageViewer(
+                  url = state.imageUrl,
+                  onEditImageClick = { launchPicker("image/*") },
+                  onDeleteImageClick = actions.onDeleteImageClick,
+                  isSaving = state.isSaving,
+                  hasImage = state.hasImage,
+                  imagePreviewTestTag = EditEventScreenTestTags.IMAGE_PREVIEW,
+                  deleteImageButtonTestTag = EditEventScreenTestTags.DELETE_IMAGE_BUTTON,
+              )
+            } else {
+              ImagePlaceholderPicker(
+                  modifier =
+                      Modifier.padding(top = 5.dp)
+                          .testTag(EditEventScreenTestTags.IMAGE_SELECT_BUTTON),
+                  icon = IconsType.CAM,
+                  text = stringResource(R.string.create_event_image_add),
+                  enabled = !state.isSaving,
+                  onEditImageClick = { launchPicker("image/*") },
+                  savingIndicatorTestTag = EditEventScreenTestTags.SAVING_INDICATOR,
+              )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
             EventFields(
                 name = state.name,
                 nameError = state.nameError,
                 range = state.range,
                 timesError = state.endDateError,
-                venue = state.venue,
+                location = state.location,
                 notes = state.notes,
                 allowPast = true,
+                enabled = !state.isSaving,
                 testTags = editEventFieldTags,
                 onNameChange = actions.onNameChange,
                 onRangeChange = actions.onRangeChange,
-                onVenueChange = actions.onVenueChange,
+                onLocationChange = actions.onLocationChange,
                 onNotesChange = actions.onNotesChange,
             )
           }
       state.isLoading ->
-          androidx.compose.foundation.layout.Box(
+          Box(
               modifier = Modifier.fillMaxSize().padding(padding),
               contentAlignment = Alignment.Center,
           ) {
@@ -194,7 +251,7 @@ fun EditEventContent(
             )
           }
       state.errorFetchMsg != null ->
-          androidx.compose.foundation.layout.Box(
+          Box(
               modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
               contentAlignment = Alignment.Center,
           ) {
@@ -224,6 +281,20 @@ fun EditEventContent(
         onDismiss = actions.onCancelDiscard,
         confirmModifier = Modifier.testTag(EditEventScreenTestTags.DISCARD_CONFIRM),
         dismissModifier = Modifier.testTag(EditEventScreenTestTags.DISCARD_KEEP_EDITING),
+    )
+  }
+
+  if (state.showDeleteImageConfirmation) {
+    FestivarConfirmDialog(
+        title = stringResource(R.string.create_event_delete_image_title),
+        message = stringResource(R.string.create_event_delete_image_message),
+        confirmText = stringResource(R.string.create_event_image_del),
+        dismissText = stringResource(R.string.create_event_delete_image_cancel),
+        onConfirm = actions.onConfirmDeleteImage,
+        onDismiss = actions.onCancelDeleteImage,
+        modifier = Modifier.testTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
+        confirmModifier = Modifier.testTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
+        dismissModifier = Modifier.testTag(EditEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON),
     )
   }
 }
