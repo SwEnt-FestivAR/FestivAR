@@ -32,13 +32,14 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.task.DiscardTaskDialog
-import com.android.festivar.ui.task.TaskFormBackHandling
+import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.forms.FormDiscardDialog
 import com.android.festivar.ui.task.TaskFormLabels
 import com.android.festivar.ui.task.TaskFormTopBar
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskContent
 import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.taskDiscard
 import com.android.festivar.ui.task.taskFormActions
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -83,10 +84,11 @@ fun EditTaskScreen(
   val canEdit = state.canEdit
   LaunchedEffect(canEdit) { if (!canEdit) onBack() }
 
-  TaskFormBackHandling(
-      needsConfirmation = state.needsDiscardConfirmation,
+  FormBackHandling(
+      // Back is not blocked during a save yet: #1167 does it.
+      isSaving = { false },
       onBack = onBack,
-      dialogTitle = R.string.edit_task_discard_title,
+      discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation },
   ) { requestBack ->
     EditTaskContent(
         state = state,
@@ -271,6 +273,6 @@ internal fun EditTaskDiscardDialogPreview() {
         actions = CreateTaskActions(),
         onRetry = {},
     )
-    DiscardTaskDialog(onConfirm = {}, onDismiss = {}, title = R.string.edit_task_discard_title)
+    FormDiscardDialog(taskDiscard(R.string.edit_task_discard_title), onConfirm = {}, onDismiss = {})
   }
 }

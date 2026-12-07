@@ -38,12 +38,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.DiscardDialogTags
 import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
-import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.forms.FormDiscard
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 
 /**
@@ -96,43 +96,28 @@ data class AnnouncementFormTags(
 )
 
 /**
- * Back handling of the announcement forms: going back, by the system or by the top bar button
- * passed to [content] as `requestBack`, asks first in the discard dialog when [needsConfirmation].
+ * The discard dialog of an announcement form, with the tags of [tags].
  *
- * @param isSaving Gives whether a save is running, asked when back is pressed. Back does nothing
- *   meanwhile.
- * @param needsConfirmation Gives whether leaving would lose something, asked when back is pressed.
- * @param onBack Called when the user leaves, at once or after confirming the discard.
- * @param dialogTitle The question the discard dialog asks.
- * @param tags Gives the tags of the discard dialog and of its two buttons.
- * @param dialogMessage What the discard dialog says is lost.
+ * @param title The question asked.
+ * @param needsConfirmation Gives whether leaving would lose something.
+ * @param message What the dialog says is lost.
  */
-@Composable
-internal fun AnnouncementFormBackHandling(
-    isSaving: () -> Boolean,
-    needsConfirmation: () -> Boolean,
-    onBack: () -> Unit,
-    @StringRes dialogTitle: Int,
+internal fun announcementDiscard(
+    @StringRes title: Int,
     tags: AnnouncementFormTags,
-    @StringRes dialogMessage: Int = R.string.discard_message,
-    content: @Composable (requestBack: () -> Unit) -> Unit,
+    @StringRes message: Int = R.string.discard_message,
+    needsConfirmation: () -> Boolean = { true },
 ) =
-    FormBackHandling(
-        isSaving = isSaving,
+    FormDiscard(
         needsConfirmation = needsConfirmation,
-        onBack = onBack,
-        discardDialog = { onConfirm, onDismiss ->
-          FestivarDiscardDialog(
-              title = stringResource(dialogTitle),
-              message = stringResource(dialogMessage),
-              onConfirm = onConfirm,
-              onDismiss = onDismiss,
-              modifier = Modifier.testTag(tags.discardDialog),
-              confirmModifier = Modifier.testTag(tags.discardButton),
-              dismissModifier = Modifier.testTag(tags.keepEditingButton),
-          )
-        },
-        content = content,
+        title = title,
+        tags =
+            DiscardDialogTags(
+                dialog = tags.discardDialog,
+                discardButton = tags.discardButton,
+                keepEditingButton = tags.keepEditingButton,
+            ),
+        message = message,
     )
 
 /** The top bar of the announcement forms: the back button and the [title]. */

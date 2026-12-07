@@ -18,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.android.festivar.R
-import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
-import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.forms.DiscardDialogTags
+import com.android.festivar.ui.components.forms.FormDiscard
 import com.android.festivar.ui.task.create.CreateTaskActions
 import com.android.festivar.ui.task.create.CreateTaskContent
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
@@ -45,50 +45,22 @@ fun taskFormActions(
     )
 
 /**
- * Back handling of the task forms: going back, by the system or by the top bar button passed to
- * [content] as `requestBack`, asks first in the discard dialog when [needsConfirmation].
- *
- * @param onBack Called when the user leaves, at once or after confirming the discard.
- * @param dialogTitle The question the discard dialog asks.
- */
-@Composable
-internal fun TaskFormBackHandling(
-    needsConfirmation: Boolean,
-    isSaving: Boolean = false,
-    onBack: () -> Unit,
-    @StringRes dialogTitle: Int,
-    content: @Composable (requestBack: () -> Unit) -> Unit,
-) =
-    FormBackHandling(
-        isSaving = { isSaving },
-        needsConfirmation = { needsConfirmation },
-        onBack = onBack,
-        discardDialog = { onConfirm, onDismiss ->
-          DiscardTaskDialog(onConfirm = onConfirm, onDismiss = onDismiss, title = dialogTitle)
-        },
-        content = content,
-    )
-
-/**
  * The discard dialog of the task forms, shown when going back from an edited form.
  *
- * @param title The question asked, "Discard this task?" by default.
+ * @param title The question asked.
+ * @param needsConfirmation Gives whether leaving would lose something.
  */
-@Composable
-internal fun DiscardTaskDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    @StringRes title: Int = R.string.create_task_discard_title,
-) {
-  FestivarDiscardDialog(
-      title = stringResource(title),
-      onConfirm = onConfirm,
-      onDismiss = onDismiss,
-      modifier = Modifier.testTag(CreateTaskScreenTestTags.DISCARD_DIALOG),
-      confirmModifier = Modifier.testTag(CreateTaskScreenTestTags.DISCARD_BUTTON),
-      dismissModifier = Modifier.testTag(CreateTaskScreenTestTags.KEEP_EDITING_BUTTON),
-  )
-}
+internal fun taskDiscard(@StringRes title: Int, needsConfirmation: () -> Boolean = { true }) =
+    FormDiscard(
+        needsConfirmation = needsConfirmation,
+        title = title,
+        tags =
+            DiscardDialogTags(
+                dialog = CreateTaskScreenTestTags.DISCARD_DIALOG,
+                discardButton = CreateTaskScreenTestTags.DISCARD_BUTTON,
+                keepEditingButton = CreateTaskScreenTestTags.KEEP_EDITING_BUTTON,
+            ),
+    )
 
 /** The top bar of the task forms: the back button and the [title]. */
 @OptIn(ExperimentalMaterial3Api::class)

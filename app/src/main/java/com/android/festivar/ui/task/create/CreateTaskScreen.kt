@@ -32,11 +32,12 @@ import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.task.DiscardTaskDialog
+import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.forms.FormDiscardDialog
 import com.android.festivar.ui.task.TaskFields
-import com.android.festivar.ui.task.TaskFormBackHandling
 import com.android.festivar.ui.task.TaskFormLabels
 import com.android.festivar.ui.task.TaskFormTopBar
+import com.android.festivar.ui.task.taskDiscard
 import com.android.festivar.ui.task.taskFormActions
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -109,11 +110,10 @@ fun CreateTaskScreen(
   val canActTask = state.canActTask
   LaunchedEffect(canActTask) { if (!canActTask) onBack() }
 
-  TaskFormBackHandling(
-      needsConfirmation = state.needsDiscardConfirmation,
-      isSaving = state.isSaving,
+  FormBackHandling(
+      isSaving = { state.isSaving },
       onBack = onBack,
-      dialogTitle = R.string.create_task_discard_title,
+      discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation },
   ) { requestBack ->
     CreateTaskContent(
         state = state,
@@ -235,6 +235,10 @@ internal fun CreateTaskErrorsPreview() {
 internal fun CreateTaskDiscardDialogPreview() {
   AppTheme {
     CreateTaskContent(state = previewForm, actions = CreateTaskActions())
-    DiscardTaskDialog(onConfirm = {}, onDismiss = {})
+    FormDiscardDialog(
+        taskDiscard(R.string.create_task_discard_title),
+        onConfirm = {},
+        onDismiss = {},
+    )
   }
 }
