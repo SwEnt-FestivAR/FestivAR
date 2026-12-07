@@ -30,4 +30,23 @@
     <string name="ar_sheet_found_body">Tap the ground where the anchor should go.</string>
     <string name="ar_sheet_placed_title">Anchor placed</string>
     <string name="ar_sheet_placed_body">Tap the ground again to move it.</string>
+    <string name="ar_kind_stage">Stage</string>
+    <string name="ar_kind_tent">Tent</string>
+    <string name="ar_kind_table">Table</string>
+    <string name="ar_kind_bar">Bar</string>
+    <string name="ar_kind_barrier">Barrier</string>
+    <string name="ar_kind_other">Other</string>
+    <string name="ar_layout_loading">Loading the objects</string>
+    <string name="ar_layout_empty">No objects yet.</string>
+    <string name="ar_layout_objects_unavailable">The objects could not be loaded.</string>
+    <string name="ar_layout_heading_unknown">The direction could not be read. Turn the layout by hand.</string>
+    <string name="ar_layout_turn_left">Turn the layout left</string>
+    <string name="ar_layout_turn_right">Turn the layout right</string>
+    <string name="ar_layout_realign">Realign</string>
+    <string name="ar_layout_cancel">Cancel</string>
+    <string name="ar_layout_size">%1$s × %2$s m</string>
+    <string name="ar_anchor_title">You are standing at</string>
+    <string name="ar_anchor_origin">Event location</string>
+    <string name="ar_anchor_hint_origin">Stand where the event is pinned on the map, then tap the ground at your feet.</string>
+    <string name="ar_anchor_hint_object">Stand at %1$s, as close to its middle as you can, then tap the ground at your feet.</string>
 </resources>

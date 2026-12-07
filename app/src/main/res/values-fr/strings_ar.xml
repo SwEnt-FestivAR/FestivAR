@@ -30,4 +30,23 @@
     <string name="ar_sheet_found_body">Touchez le sol à l\'endroit où placer le repère.</string>
     <string name="ar_sheet_placed_title">Repère placé</string>
     <string name="ar_sheet_placed_body">Touchez à nouveau le sol pour le déplacer.</string>
+    <string name="ar_kind_stage">Scène</string>
+    <string name="ar_kind_tent">Tente</string>
+    <string name="ar_kind_table">Table</string>
+    <string name="ar_kind_bar">Bar</string>
+    <string name="ar_kind_barrier">Barrière</string>
+    <string name="ar_kind_other">Autre</string>
+    <string name="ar_layout_loading">Chargement des objets</string>
+    <string name="ar_layout_empty">Aucun objet pour l’instant.</string>
+    <string name="ar_layout_objects_unavailable">Les objets n’ont pas pu être chargés.</string>
+    <string name="ar_layout_heading_unknown">La direction n’a pas pu être lue. Tournez le plan à la main.</string>
+    <string name="ar_layout_turn_left">Tourner le plan vers la gauche</string>
+    <string name="ar_layout_turn_right">Tourner le plan vers la droite</string>
+    <string name="ar_layout_realign">Réaligner</string>
+    <string name="ar_layout_cancel">Annuler</string>
+    <string name="ar_layout_size">%1$s × %2$s m</string>
+    <string name="ar_anchor_title">Vous vous tenez à</string>
+    <string name="ar_anchor_origin">Lieu de l’événement</string>
+    <string name="ar_anchor_hint_origin">Placez-vous là où l’événement est épinglé sur la carte, puis touchez le sol à vos pieds.</string>
+    <string name="ar_anchor_hint_object">Placez-vous à %1$s, aussi près que possible de son centre, puis touchez le sol à vos pieds.</string>
 </resources>
