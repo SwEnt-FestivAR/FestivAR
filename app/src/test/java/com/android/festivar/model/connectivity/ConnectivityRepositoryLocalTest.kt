@@ -24,7 +24,7 @@ class ConnectivityRepositoryLocalTest {
   fun followsTheStateSetByHand() {
     val repository = ConnectivityRepositoryLocal()
 
-    repository.isOnline.value = false
+    repository.setOnline(false)
 
     assertFalse(repository.isOnline.value)
   }

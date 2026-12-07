@@ -71,7 +71,7 @@ class FestivARTest {
         .performClick()
 
     // One at a time: the connection redraws FestivAR alone, the root redraws its caller.
-    connectivity.isOnline.value = false
+    connectivity.setOnline(false)
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(SignUpScreenTestTags.CREATE_ACC_TITLE).assertIsDisplayed()
 
