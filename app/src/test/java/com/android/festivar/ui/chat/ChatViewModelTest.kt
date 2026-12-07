@@ -1140,6 +1140,47 @@ class ChatViewModelTest {
     coVerify { storage.delete(uploadedUrl) }
   }
 
+  /**
+   * Breaks if the uploaded audio that cannot be deleted, after its message could not be written,
+   * crashes or hides the send error.
+   */
+  @Test
+  fun confirmSendVoiceHandlesDeleteUploadedAudioError() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } throws IOException("Delete failed")
+    localChatRepo.addMessageFailure = IOException("Write failed")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+    coVerify { storage.delete(uploadedUrl) }
+  }
+
   /** Breaks if confirmSendVoice does nothing when heldAudio or audioStorage is null. */
   @Test
   fun confirmSendVoiceIgnoredWhenAudioOrStorageNull() = runBlocking {
