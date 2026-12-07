@@ -34,8 +34,8 @@ The edit event screen changes the title, dates and times, location and notes of 
 File `ui/event/edit/EditEventScreen.kt`.
 
 - `EditEventScreen(eventId, viewModel, onBack, onSaved, modifier)`: collects `uiState`; `LaunchedEffect(eventId)` fetches the event; other effects call `onBack` on `isDiscarded`, `onSaved` on `savedEventId != null`, and `onBack` when `canEditEvent` is false; a `BackHandler` calls `requestDiscard`.
-- `EditEventContent(state, actions: EditEventActions, modifier)`: stateless `Scaffold` tagged `editEventScreen` with `EditEventTopBar` (title "Edit event", back arrow), `EditEventSaveBar` as bottom bar (only when an event is loaded), and a body that is the form, the spinner or the fetch error. It also draws the `FestivarDiscardDialog`.
-- `EditEventActions`: `onBack`, `onRetry`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onNotesChange`, `onSave`, `onCancelDiscard`, `onConfirmDiscard`.
+- `EditEventContent(state, actions: EditEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` tagged `editEventScreen` with `EditEventTopBar` (title "Edit event", back arrow), `EditEventSaveBar` as bottom bar (only when an event is loaded), and a body that is the form, the spinner or the fetch error. It also draws the `FestivarDiscardDialog`.
+- `EditEventActions`: `onBack`, `onRetry`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onSave`, `onCancelDiscard`, `onConfirmDiscard`. `EditEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
 - Shared components: `EventFields`, `FestivarDiscardDialog`, `FestivarFieldError`.
 - Test tags: `EditEventScreenTestTags`.
 
