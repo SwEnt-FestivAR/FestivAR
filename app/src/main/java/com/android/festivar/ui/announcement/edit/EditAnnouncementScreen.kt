@@ -117,7 +117,8 @@ fun EditAnnouncementScreen(
   val state by viewModel.uiState.collectAsState()
   LaunchedEffect(Unit) { viewModel.load() }
 
-  // Saved, so a rotation while the screen leaves neither shows the Toast nor calls onBack again.
+  // Saved, so an Activity recreated while the screen leaves (dark mode, language change) neither
+  // shows the Toast nor calls onBack again.
   val context = LocalContext.current
   var deletedReported by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(state.isDeleted) {
