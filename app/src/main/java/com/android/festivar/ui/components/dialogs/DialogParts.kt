@@ -44,8 +44,8 @@ internal fun DialogCloseButton(onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 /**
- * Text button of the dialogs. Material draws these in `primary`, which is the lime of the app and
- * cannot be read on the dialog background, so the dark green of the theme is used instead.
+ * Text button of the dialogs. Material draws these in `primary`, which is the accent of the app and
+ * does not fit the dialog background, so the dark green of the theme is used instead.
  *
  * @param text Label of the button.
  * @param onClick Called when the button is tapped.

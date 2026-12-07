@@ -56,8 +56,8 @@ fun FestivarTimePickerDialog(
 
 /**
  * Time picker colors: the clock hand and the circle around the selected number are drawn in
- * `primary` by default, a thin lime line that cannot be read on the dial. They use the dark green
- * of the theme, with white text inside the circle.
+ * `primary` by default, a thin line that is hard to read on the dial in the light theme. They use
+ * the dark green of the theme, with white text inside the circle.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

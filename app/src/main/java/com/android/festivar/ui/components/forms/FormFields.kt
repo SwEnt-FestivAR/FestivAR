@@ -83,9 +83,9 @@ internal fun limitEdit(old: String, new: String, maxLength: Int): String {
 }
 
 /**
- * Colors of the fields. Material draws the focused border, label and cursor in `primary`, the lime
- * of the app, which is too flashy and hard to read on the light background. They use the dark green
- * of the theme instead; the other states keep the Material defaults.
+ * Colors of the fields. Material draws the focused border, label and cursor in `primary`, the
+ * accent of the app, which is too flashy on the light background. They use the dark green of the
+ * theme instead; the other states keep the Material defaults.
  */
 @Composable
 private fun festivarFieldColors(): TextFieldColors {
