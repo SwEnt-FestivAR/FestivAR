@@ -205,23 +205,30 @@ class ChatViewModel(
         dropHeldAudio()
         _pendingRecording.value = null
       } catch (e: CancellationException) {
-        cleanupUploadedVoice(url, storage)
+        cancelCleanupUploadedVoice(url, storage)
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error sending voice message", e)
-        cleanupUploadedVoice(url, storage)
+        url?.let { uploadedUrl ->
+          withContext(NonCancellable) {
+            try {
+              storage.delete(uploadedUrl)
+            } catch (_: Exception) {}
+          }
+        }
+        _pendingRecording.value = null
         _sendFailed.value = true
       }
     }
   }
 
-  private suspend fun cleanupUploadedVoice(url: String?, storage: AudioRepository) {
+  private suspend fun cancelCleanupUploadedVoice(url: String?, storage: AudioRepository) {
     url?.let { uploadedUrl ->
       withContext(NonCancellable) {
         try {
           storage.delete(uploadedUrl)
         } catch (e: Exception) {
-          Log.w(LOG_TAG, "Failed to delete uploaded audio during cleanup: $uploadedUrl", e)
+          Log.w(LOG_TAG, "Failed to delete uploaded audio during cancellation: $uploadedUrl", e)
         }
       }
     }
@@ -363,6 +370,9 @@ class ChatViewModel(
 
   override fun onCleared() {
     stopPolling()
+    recorder?.cancel()
+    dropHeldAudio()
+    voicePlayback?.release()
   }
 
   /** Retries the last failed message send, or reloads the chat if loading failed. */
