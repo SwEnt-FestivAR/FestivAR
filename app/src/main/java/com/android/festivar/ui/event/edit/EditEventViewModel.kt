@@ -192,7 +192,7 @@ private fun Event.range() =
  * State and actions of the Edit event screen.
  *
  * @param dataRepository Where the event is read and saved.
- * @param currentUserId The uid of the signed-in user, blank when nobody is.
+ * @param userId The uid of the signed-in user, blank when nobody is.
  * @param saveTimeoutMs How long a save may last before it is checked and reported as failed.
  * @param locationRepository Where the places suggested for the location are searched.
  */
