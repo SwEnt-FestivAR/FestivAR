@@ -180,14 +180,13 @@ class ProfileScreenTest {
     }
   }
 
-  /** Breaks if the title, the back arrow, the avatar, a field or a button disappears. */
+  /** Breaks if the title, avatar, a field or a button disappears. */
   @Test
   fun everyPartOfTheProfileShows() {
     setProfile()
 
     listOf(
             ProfileScreenTestTags.TITLE,
-            ProfileScreenTestTags.BACK,
             ProfileScreenTestTags.AVATAR,
             ProfileScreenTestTags.EDIT_PROFILE_PICTURE_BUTTON,
             ProfileScreenTestTags.EMAIL,
@@ -625,15 +624,12 @@ class ProfileScreenTest {
     assertFalse(signedOut)
   }
 
-  /** Breaks if the back arrow stops calling onBack. */
+  /** Breaks if the profile top bar shows a back button. */
   @Test
-  fun backCallsOnBack() {
-    var back = false
-    setProfile(onBack = { back = true })
+  fun backButtonIsNotShown() {
+    setProfile()
 
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).performClick()
-
-    assertTrue(back)
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).assertDoesNotExist()
   }
 
   private companion object {
