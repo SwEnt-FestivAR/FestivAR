@@ -568,7 +568,7 @@ class AndroidVoicePlayerTest {
     assertTrue(player.position.value >= Duration.ofMillis(10_900))
   }
 
-  /** Breaks if seekTo on a paused note moves the position back or resumes the note. */
+  /** Breaks if seekTo on a paused note does not move the position, or resumes the note. */
   @Test
   fun seekTo_movesThePositionWhilePausedAndStaysPaused() {
     player.play(first)

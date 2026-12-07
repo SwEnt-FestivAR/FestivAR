@@ -115,7 +115,7 @@ class EditTaskScreenTest {
       composeTestRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
   private fun showScreen(userId: String = "owner-1") {
-    val viewModel = EditTaskViewModel(task.taskId, { userId }, dataRepository)
+    val viewModel = EditTaskViewModel(task.taskId, userId, dataRepository)
     composeTestRule.setContent {
       AppTheme {
         EditTaskScreen(
@@ -139,7 +139,7 @@ class EditTaskScreenTest {
           .performScrollTo()
           .performTextReplacement(title)
 
-  // Breaks if the spinner is not shown while loading, or the form is not filled from the task.
+  /** Breaks if the spinner is not shown while loading, or the form is not filled from the task. */
   @Test
   fun theScreenShowsTheSpinnerThenTheFilledForm() {
     seed()
@@ -200,10 +200,10 @@ class EditTaskScreenTest {
     assertEquals(pastDay, ranges.single().startDate)
   }
 
-  // Breaks if a state that has not been loaded yet shows the load error instead of the spinner.
+  /** Breaks if a state that has not been loaded yet shows the load error instead of the spinner. */
   @Test
   fun beforeTheLoadRunsTheScreenShowsTheSpinnerNotTheLoadError() {
-    val notLoaded = EditTaskViewModel(task.taskId, { "owner-1" }, dataRepository).uiState.value
+    val notLoaded = EditTaskViewModel(task.taskId, "owner-1", dataRepository).uiState.value
     composeTestRule.setContent {
       AppTheme {
         EditTaskContent(
@@ -218,7 +218,7 @@ class EditTaskScreenTest {
     assertFalse(exists(EditTaskScreenTestTags.LOAD_ERROR))
   }
 
-  // Breaks if a failed load shows no error, or the retry does not load the task again.
+  /** Breaks if a failed load shows no error, or the retry does not load the task again. */
   @Test
   fun aMissingTaskShowsTheLoadErrorAndRetryReloads() {
     showScreen()
@@ -233,7 +233,7 @@ class EditTaskScreenTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assert(hasText(task.title))
   }
 
-  // Breaks if the screen does not pass maxAssignError or canSave to the form.
+  /** Breaks if the screen does not pass maxAssignError or canSave to the form. */
   @Test
   fun peopleNeededBelowTheAssigneesShowsTheErrorAndDisablesSave() {
     showLoadedScreen()
@@ -251,7 +251,7 @@ class EditTaskScreenTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
   }
 
-  // Breaks if the button does not call save, or onSaved is not called exactly once.
+  /** Breaks if the button does not call save, or onSaved is not called exactly once. */
   @Test
   fun savingCallsOnSavedOnce() {
     showLoadedScreen()
@@ -265,7 +265,7 @@ class EditTaskScreenTest {
     assertEquals("Run power to the stage", stored().title)
   }
 
-  // Breaks if back leaves an edited form without asking, or "Keep editing" leaves anyway.
+  /** Breaks if back leaves an edited form without asking, or "Keep editing" leaves anyway. */
   @Test
   fun backWithChangesAsksBeforeLeaving() {
     showLoadedScreen()
@@ -297,7 +297,7 @@ class EditTaskScreenTest {
     assertFalse(exists(CreateTaskScreenTestTags.DISCARD_DIALOG))
   }
 
-  // Breaks if the screen drops the save error from the form, or a failed save clears the edit.
+  /** Breaks if the screen drops the save error from the form, or a failed save clears the edit. */
   @Test
   fun aFailedSaveShowsTheSaveErrorAndKeepsTheForm() {
     editFails = true
@@ -314,7 +314,7 @@ class EditTaskScreenTest {
     assertEquals(0, savedCount)
   }
 
-  // Breaks if "Discard" in the dialog does not leave the screen, or leaves it twice.
+  /** Breaks if "Discard" in the dialog does not leave the screen, or leaves it twice. */
   @Test
   fun discardingLeavesTheScreen() {
     showLoadedScreen()

@@ -26,6 +26,10 @@ import org.junit.runner.RunWith
 class EventDetailsPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  /**
+   * Breaks if the preview loses the event's name, subtitle, description, See tasks button or
+   * Announcements row.
+   */
   @Test
   fun eventDetailsScreenPreview_showsEventInformation() {
     composeTestRule.setContent { EventDetailsScreenPreview() }
@@ -35,7 +39,7 @@ class EventDetailsPreviewsTest {
     composeTestRule.onNodeWithText("Fête de l'Asso 2026").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).assertIsDisplayed()
     composeTestRule
@@ -88,6 +92,7 @@ class EventDetailsPreviewsTest {
         .assertTextEquals("Closed")
   }
 
+  /** Breaks if the fetch error preview does not show the error, or still shows the event. */
   @Test
   fun fetchErrorPreview_showsFetchError() {
     composeTestRule.setContent { FetchErrorPreview() }

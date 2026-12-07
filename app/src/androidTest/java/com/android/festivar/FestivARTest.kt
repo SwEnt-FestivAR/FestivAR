@@ -17,6 +17,10 @@ import org.junit.Test
 class FestivARTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  /**
+   * Breaks if the app does not start on the login screen for a signed-out user, or Create account
+   * does not open the sign-up screen.
+   */
   @Test
   fun createsFestivARWithInitialDestination() {
     val authRepository = FakeAuthRepository(currentUser = null)

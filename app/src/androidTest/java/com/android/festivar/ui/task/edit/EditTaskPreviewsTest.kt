@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 class EditTaskPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  // Breaks if the loading state draws the form instead of the spinner.
+  /** Breaks if the loading preview draws the form instead of the spinner. */
   @Test
   fun loadingPreview_showsTheSpinner() {
     composeTestRule.setContent { EditTaskLoadingPreview() }
@@ -34,7 +34,7 @@ class EditTaskPreviewsTest {
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.LOADING).assertIsDisplayed()
   }
 
-  // Breaks if the load error or its retry button is missing.
+  /** Breaks if the load error preview loses the error or its retry button. */
   @Test
   fun loadErrorPreview_showsTheErrorAndTheRetry() {
     composeTestRule.setContent { EditTaskLoadErrorPreview() }
@@ -46,7 +46,7 @@ class EditTaskPreviewsTest {
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
   }
 
-  // Breaks if the form keeps the Create task title and button text.
+  /** Breaks if the form keeps the Create task title and button text, or Save is disabled. */
   @Test
   fun loadedPreview_showsTheEditLabelsAndAnEnabledSave() {
     composeTestRule.setContent { EditTaskLoadedPreview() }
@@ -60,7 +60,7 @@ class EditTaskPreviewsTest {
         .assertIsEnabled()
   }
 
-  // Breaks if the slots error is not shown under the people needed.
+  /** Breaks if the errors preview loses the title or slots error, or Save can be tapped. */
   @Test
   fun errorsPreview_showsTheTitleAndSlotsErrors() {
     composeTestRule.setContent { EditTaskErrorsPreview() }
@@ -77,7 +77,7 @@ class EditTaskPreviewsTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
   }
 
-  // Breaks if the discard dialog preview loses its buttons.
+  /** Breaks if the discard dialog preview loses its buttons. */
   @Test
   fun discardDialogPreview_showsTheDialog() {
     composeTestRule.setContent { EditTaskDiscardDialogPreview() }

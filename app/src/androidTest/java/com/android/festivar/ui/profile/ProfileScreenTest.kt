@@ -119,6 +119,7 @@ class ProfileScreenTest {
       authRepository: AuthRepository = FakeAuthRepository(),
       onBack: () -> Unit = {},
       onSignedOut: () -> Unit = {},
+      onSignOutStarted: () -> Unit = {},
       onSettingsClick: () -> Unit = {},
       credentialManager: CredentialManager = mockk(relaxed = true),
       launchPhotoPicker: ((String) -> Unit)? = null,
@@ -144,6 +145,7 @@ class ProfileScreenTest {
             profileViewModel = viewModel,
             onBack = onBack,
             onSignedOut = onSignedOut,
+            onSignOutStarted = onSignOutStarted,
             credentialManager = credentialManager,
             onSettingsClick = onSettingsClick,
             launchPhotoPicker = launchPhotoPicker,
@@ -182,7 +184,7 @@ class ProfileScreenTest {
     }
   }
 
-  /** Turns red when the title, the back arrow, the avatar, a field or a button disappears. */
+  /** Breaks if the title, the back arrow, the avatar, a field or a button disappears. */
   @Test
   fun everyPartOfTheProfileShows() {
     setProfile()
@@ -201,6 +203,7 @@ class ProfileScreenTest {
         .forEach { tag -> composeTestRule.onNodeWithTag(tag).assertIsDisplayed() }
   }
 
+  /** Breaks if the settings button is not shown or does not call onSettingsClick. */
   @Test
   fun settingsButtonIsDisplayedAndCallsClickHandler() {
     var settingsClicked = false
@@ -211,7 +214,7 @@ class ProfileScreenTest {
     assertTrue(settingsClicked)
   }
 
-  // Breaks if editing the profile picture stops requesting image content.
+  /** Breaks if editing the profile picture stops requesting image content. */
   @Test
   fun editProfilePictureRequestsImages() {
     var requestedMimeType: String? = null
@@ -222,7 +225,7 @@ class ProfileScreenTest {
     assertEquals("image/*", requestedMimeType)
   }
 
-  // Breaks if a selected URI stops reaching ProfileViewModel.
+  /** Breaks if a selected URI stops reaching ProfileViewModel. */
   @Test
   fun selectedProfilePictureIsForwardedToViewModel() {
     val viewModel = setProfile()
@@ -236,7 +239,7 @@ class ProfileScreenTest {
     assertEquals(R.string.profile_picture_save_failed, viewModel.uiState.value.errorMsg)
   }
 
-  // Breaks if cancelling the picker starts a profile-picture update.
+  /** Breaks if cancelling the picker starts a profile-picture update. */
   @Test
   fun cancelledProfilePicturePickerDoesNothing() {
     val viewModel = setProfile()
@@ -249,7 +252,7 @@ class ProfileScreenTest {
     assertEquals(null, viewModel.uiState.value.errorMsg)
   }
 
-  /** Turns red when the avatar stops being shown at its large size of 96.dp. */
+  /** Breaks if the avatar is no longer shown at its large size of 96.dp. */
   @Test
   fun theAvatarIsShownLarge() {
     setProfile()
@@ -260,7 +263,7 @@ class ProfileScreenTest {
         .assertHeightIsEqualTo(96.dp)
   }
 
-  /** Turns red when the fields stop showing the loaded user. */
+  /** Breaks if the fields stop showing the loaded user. */
   @Test
   fun theFieldsShowTheLoadedUser() {
     setProfile()
@@ -272,7 +275,7 @@ class ProfileScreenTest {
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).assertTextContains(yasser.name)
   }
 
-  /** Turns red when the email becomes a field the user can type into. */
+  /** Breaks if the email becomes a field the user can type into. */
   @Test
   fun theEmailCannotBeEdited() {
     setProfile()
@@ -282,7 +285,7 @@ class ProfileScreenTest {
         .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetText))
   }
 
-  /** Turns red when the spinner stops showing during the load, or the form shows before it ends. */
+  /** Breaks if the spinner stops showing during the load, or the form shows before it ends. */
   @Test
   fun whileLoadingOnlyTheSpinnerShows() {
     setProfile(usersRepository = neverLoadingUsers(), waitForLoad = false)
@@ -293,7 +296,7 @@ class ProfileScreenTest {
     saveButton().assertDoesNotExist()
   }
 
-  /** Turns red when Save stops following canSave: off without changes, on once a name changes. */
+  /** Breaks if Save stops following canSave: off without changes, on once a name changes. */
   @Test
   fun saveIsEnabledOnlyOnceANameChanges() {
     setProfile()
@@ -306,6 +309,10 @@ class ProfileScreenTest {
     saveButton().assertIsNotEnabled()
   }
 
+  /**
+   * Breaks if the upgrade button does not open the sheet with its fields, or swiping down does not
+   * close it.
+   */
   @Test
   fun upgradeButtonShowsAndDismissesBottomSheet() {
     setProfile(authRepository = anonymousAuthRepository())
@@ -324,6 +331,7 @@ class ProfileScreenTest {
     composeTestRule.onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT).assertDoesNotExist()
   }
 
+  /** Breaks if closing the upgrade sheet keeps the typed email or password. */
   @Test
   fun dismissingUpgradeBottomSheetClearsCredentials() {
     val viewModel = setProfile(authRepository = anonymousAuthRepository())
@@ -345,6 +353,10 @@ class ProfileScreenTest {
     assertEquals("", viewModel.uiState.value.password)
   }
 
+  /**
+   * Breaks if the upgrade form does not toggle the password visibility, or does not sign up with
+   * the typed credentials.
+   */
   @Test
   fun upgradeFormTogglesPasswordVisibilityAndSubmitsCredentials() {
     val authRepository = anonymousAuthRepository().apply { signUpResult = Result.success(mockk()) }
@@ -369,8 +381,8 @@ class ProfileScreenTest {
   }
 
   /**
-   * Breaks if upgrading the account with Google shows an upgrade error message despite Google
-   * sign-in succeeding.
+   * Breaks if the Google upgrade button does not sign in with the credential it gets, or shows the
+   * upgrade error after a successful sign-in.
    */
   @Test
   fun googleUpgradeButtonRequestsCredentialAndUpgradesAccount() {
@@ -400,10 +412,7 @@ class ProfileScreenTest {
         .assertDoesNotExist()
   }
 
-  /**
-   * Breaks if upgrading with Google catches a CredentialManager exception and does not show an
-   * error snackbar.
-   */
+  /** Breaks if a failure to get the Google credential does not show the upgrade error. */
   @Test
   fun googleUpgradeButtonFailureShowsErrorSnackbar() {
     val credentialManager = mockk<CredentialManager>()
@@ -423,10 +432,7 @@ class ProfileScreenTest {
     composeTestRule.onNodeWithText(string(R.string.profile_anon_upgrade_failed)).assertIsDisplayed()
   }
 
-  /**
-   * Breaks if upgrading with Google catches a CancellationException instead of rethrowing it,
-   * showing an error message when cancelled.
-   */
+  /** Breaks if a Google sign-in cancelled by the user shows the upgrade error. */
   @Test
   fun googleUpgradeButtonCancellationDoesNotShowErrorSnackbar() {
     val credentialManager = mockk<CredentialManager>()
@@ -449,8 +455,8 @@ class ProfileScreenTest {
   }
 
   /**
-   * Turns red when a field with invalid characters stops showing as an error with its message, or
-   * Save stays enabled, or the error stays once the field is fixed.
+   * Breaks if a field with invalid characters is not shown as an error with its message, Save stays
+   * enabled, or the error stays once fixed.
    */
   @Test
   fun invalidCharactersShowAnErrorUnderTheirField() {
@@ -483,7 +489,7 @@ class ProfileScreenTest {
     saveButton().assertIsEnabled()
   }
 
-  /** Turns red when the fields stop reaching the ViewModel or Save stops saving them. */
+  /** Breaks if the fields stop reaching the ViewModel or Save stops saving them. */
   @Test
   fun savingStoresTheTypedNames() {
     val viewModel = setProfile()
@@ -502,7 +508,7 @@ class ProfileScreenTest {
     saveButton().assertIsNotEnabled()
   }
 
-  /** Turns red when a failed save stops showing its error in the snackbar. */
+  /** Breaks if a failed save stops showing its error in the snackbar. */
   @Test
   fun failedSaveShowsTheError() {
     setProfile(usersRepository = offlineUsers())
@@ -515,8 +521,8 @@ class ProfileScreenTest {
   }
 
   /**
-   * Turns red when a failed load stops showing its error in the snackbar, or shows the form instead
-   * of Retry.
+   * Breaks if a failed load stops showing its error in the snackbar, or shows the form instead of
+   * Retry.
    */
   @Test
   fun failedLoadShowsTheError() {
@@ -528,7 +534,7 @@ class ProfileScreenTest {
     saveButton().assertDoesNotExist()
   }
 
-  /** Turns red when Retry stops loading the profile again after a failed load. */
+  /** Breaks if Retry stops loading the profile again after a failed load. */
   @Test
   fun retryAfterAFailedLoadShowsTheProfile() {
     setProfile(usersRepository = usersFailingTheFirstLoad(), waitForLoad = false)
@@ -541,6 +547,7 @@ class ProfileScreenTest {
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
   }
 
+  /** Breaks if an anonymous user signs out without the warning first. */
   @Test
   fun anonymousSignOutShowsConfirmationBeforeSigningOut() {
     var signedOut = false
@@ -555,6 +562,7 @@ class ProfileScreenTest {
     assertFalse(signedOut)
   }
 
+  /** Breaks if cancelling the warning signs out or keeps it open. */
   @Test
   fun cancellingAnonymousSignOutClosesConfirmationWithoutSigningOut() {
     var signedOut = false
@@ -567,6 +575,7 @@ class ProfileScreenTest {
     assertFalse(signedOut)
   }
 
+  /** Breaks if confirming the warning does not sign out. */
   @Test
   fun confirmingAnonymousSignOutSignsOut() {
     var signedOut = false
@@ -580,7 +589,7 @@ class ProfileScreenTest {
     assertTrue(viewModel.uiState.value.signedOut)
   }
 
-  /** Turns red when Sign out stops reaching the auth repository or stops calling onSignedOut. */
+  /** Breaks if Sign out stops reaching the auth repository or stops calling onSignedOut. */
   @Test
   fun signOutSignsOutAndCallsOnSignedOut() {
     var signedOut = false
@@ -592,7 +601,7 @@ class ProfileScreenTest {
     assertTrue(viewModel.uiState.value.signedOut)
   }
 
-  /** Turns red when Sign out stays enabled while the sign out is running. */
+  /** Breaks if Sign out stays enabled while the sign-out is running. */
   @Test
   fun signOutIsDisabledWhileSigningOut() {
     setProfile(authRepository = neverSigningOut())
@@ -603,7 +612,7 @@ class ProfileScreenTest {
   }
 
   /**
-   * Turns red when a failed sign out stops showing its error in the snackbar, or leaves the screen
+   * Breaks if a failed sign-out stops showing its error in the snackbar, or leaves the screen
    * anyway.
    */
   @Test
@@ -620,7 +629,59 @@ class ProfileScreenTest {
     assertFalse(signedOut)
   }
 
-  /** Turns red when the back arrow stops calling onBack. */
+  /**
+   * Breaks if Sign out stops calling onSignOutStarted, or calls it only once the sign-out has
+   * started, too late for the caller to know that this sign-out is expected.
+   */
+  @Test
+  fun signOutCallsOnSignOutStartedBeforeSigningOut() {
+    var signingOutWhenStarted: Boolean? = null
+    lateinit var viewModel: ProfileViewModel
+    viewModel =
+        setProfile(
+            authRepository = neverSigningOut(),
+            onSignOutStarted = { signingOutWhenStarted = viewModel.uiState.value.isSigningOut },
+        )
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(false, signingOutWhenStarted)
+    assertTrue(viewModel.uiState.value.isSigningOut)
+  }
+
+  /**
+   * Breaks if an anonymous user's Sign out calls onSignOutStarted when the warning only opens, or
+   * no longer calls it once they confirm.
+   */
+  @Test
+  fun anonymousSignOutCallsOnSignOutStartedOnlyOnceConfirmed() {
+    var started = false
+    setProfile(authRepository = anonymousAuthRepository(), onSignOutStarted = { started = true })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    assertFalse(started)
+
+    composeTestRule.onNodeWithText(string(R.string.action_continue_anyway)).performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(started)
+  }
+
+  /** Breaks if cancelling the anonymous sign-out warning calls onSignOutStarted. */
+  @Test
+  fun cancellingAnonymousSignOutDoesNotCallOnSignOutStarted() {
+    var started = false
+    setProfile(authRepository = anonymousAuthRepository(), onSignOutStarted = { started = true })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+    composeTestRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+    composeTestRule.waitForIdle()
+
+    assertFalse(started)
+  }
+
+  /** Breaks if the back arrow stops calling onBack. */
   @Test
   fun backCallsOnBack() {
     var back = false

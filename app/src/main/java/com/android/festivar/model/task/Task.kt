@@ -45,13 +45,13 @@ import java.time.ZonedDateTime
  * @property estimatedTime Estimation of the time needed to complete the [Task] (e.g. 1h), or `null`
  *   if not set.
  * @property location Where the [Task] takes place, with its name and its coordinates, or `null`
- *   when it is not set. It is a place on Earth; [spot] is the pin on the venue plan.
+ *   when it is not set. It is a place on Earth; [spot] is the pin on the site plan.
  * @property priority How urgent the [Task] is.
  * @property maxAssign Maximum number of people who can join or be assigned to the [Task].
  * @property assignees People who joined or were assigned the [Task].
  * @property takenAt When each assignee took the [Task], by [User.uid].
- * @property spot Where the task sits on the venue plan, or null when it has no pin (it then does
- *   not appear on the map).
+ * @property spot Where the task sits on the site plan, or null when it has no pin (it then does not
+ *   appear on the map).
  * @property completed Whether the [Task] has been completed.
  * @property voiceNote The voice note of the [Task], or `null` if it has none.
  * @property ownerId The [User.uid] of the task owner (the user who created it). Every task has one.

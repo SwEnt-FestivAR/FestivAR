@@ -9,8 +9,10 @@ class EventsRepositoryProviderTest {
   // The provider is process-wide: undo the assignment so other tests do not inherit it.
   @After fun tearDown() = EventsRepositoryProvider.reset()
 
-  // No FirebaseApp exists in a plain unit test: if setting or reading the repository built the
-  // Firestore one, these would throw.
+  /**
+   * Breaks if assigning or reading the repository builds the Firestore one, or does not return the
+   * assigned repository.
+   */
   @Test
   fun repository_canBeSwappedWithoutTouchingFirestore() {
     val local = EventsRepositoryLocal()
@@ -20,7 +22,7 @@ class EventsRepositoryProviderTest {
     assertSame(local, EventsRepositoryProvider.repository)
   }
 
-  // A later assignment replaces the earlier one, e.g. when a test sets its own repository.
+  /** Breaks if a later assignment of the repository does not replace the earlier one. */
   @Test
   fun repository_canBeSwappedAgain() {
     val first = EventsRepositoryLocal()

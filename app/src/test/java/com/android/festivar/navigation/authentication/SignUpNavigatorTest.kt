@@ -17,6 +17,7 @@ class SignUpNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = SignUpNavigator(navController)
 
+  /** Breaks if Log in now does not pop back to the login route. */
   @Test
   fun signInClickPopsBackStack() {
     navigator.onSignInClick()
@@ -24,6 +25,7 @@ class SignUpNavigatorTest {
     verify { navController.popBackStack(AppScreens.Login.name, inclusive = false) }
   }
 
+  /** Breaks if back from sign-up does not pop back to the login route. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBackClick()
@@ -31,6 +33,9 @@ class SignUpNavigatorTest {
     verify { navController.popBackStack(AppScreens.Login.name, inclusive = false) }
   }
 
+  /**
+   * Breaks if a successful sign-up does not open the events overview with the whole graph popped.
+   */
   @Test
   fun signUpSuccessNavigatesToEventsOverview() {
     val options = slot<NavOptionsBuilder.() -> Unit>()

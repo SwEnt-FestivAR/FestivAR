@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** Unit tests of the field error messages of the forms. */
 class FormFieldsTest {
-  // Breaks if the two announcement errors swap or lose their strings.
+  /** Breaks if EMPTY_ANNOUNCEMENT_TITLE is mapped to another message. */
   @Test
   fun emptyAnnouncementTitleMapsToItsString() {
     assertEquals(
@@ -17,7 +17,7 @@ class FormFieldsTest {
     )
   }
 
-  // Breaks if the two announcement errors swap or lose their strings.
+  /** Breaks if EMPTY_ANNOUNCEMENT_CONTENT is mapped to another message. */
   @Test
   fun emptyAnnouncementContentMapsToItsString() {
     assertEquals(
@@ -26,12 +26,21 @@ class FormFieldsTest {
     )
   }
 
-  // Breaks if TOO_FEW_SLOTS is mapped to another message.
+  /** Breaks if TOO_FEW_SLOTS is mapped to another message. */
   @Test
   fun tooFewSlotsMapsToItsString() {
     assertEquals(
         R.string.field_error_too_few_slots,
         fieldErrorMessageRes(FieldError.TOO_FEW_SLOTS),
+    )
+  }
+
+  /** Breaks if PEOPLE_OUT_OF_RANGE is mapped to another message. */
+  @Test
+  fun peopleOutOfRangeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_people_out_of_range,
+        fieldErrorMessageRes(FieldError.PEOPLE_OUT_OF_RANGE),
     )
   }
 
@@ -89,6 +98,15 @@ class FormFieldsTest {
     )
   }
 
+  /** Breaks if TOO_LONG_ESTIMATED_TIME is mapped to another message. */
+  @Test
+  fun tooLongEstimatedTimeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_too_long_estimated_time,
+        fieldErrorMessageRes(FieldError.TOO_LONG_ESTIMATED_TIME),
+    )
+  }
+
   /** Breaks if OUTDATED is mapped to another message. */
   @Test
   fun outdatedMapsToItsString() {
@@ -98,47 +116,52 @@ class FormFieldsTest {
     )
   }
 
-  // A text saved before the limit can be edited down: breaks if it is cut back to maxLength.
+  /** Breaks if a text saved before the limit is cut back to maxLength when it is edited down. */
   @Test
   fun limitEdit_keepsALongerSavedTextThatIsEditedDown() {
     assertEquals("abcdef", limitEdit(old = "abcdefg", new = "abcdef", maxLength = 5))
   }
 
-  // ...but it cannot grow: breaks if typing at its end is accepted.
+  /** Breaks if typing at the end of a text already longer than maxLength is accepted. */
   @Test
   fun limitEdit_doesNotLetALongerSavedTextGrow() {
     assertEquals("abcdefg", limitEdit(old = "abcdefg", new = "abcdefgh", maxLength = 5))
   }
 
-  // Pasting in the middle keeps what fits of the paste and all the text around it: breaks if the
-  // end of the text is cut instead, or the whole paste is dropped.
+  /**
+   * Breaks if a paste in the middle cuts the end of the text, or is dropped whole, instead of
+   * keeping what fits of it.
+   */
   @Test
   fun limitEdit_pastedInTheMiddle_keepsOnlyWhatFitsOfThePaste() {
     assertEquals("aXYbc", limitEdit(old = "abc", new = "aXYZbc", maxLength = 5))
   }
 
-  // Pasting over a selection (here all of the text) cuts the paste: breaks if it is dropped.
+  /** Breaks if a paste over a selection is dropped instead of cut to maxLength. */
   @Test
   fun limitEdit_pastedOverASelection_cutsThePaste() {
     assertEquals("01234", limitEdit(old = "abc", new = "0123456789", maxLength = 5))
   }
 
-  // With repeated letters, the shared start and end overlap ("aaa" is both); counting them twice
-  // would cut a negative range and crash.
+  /**
+   * Breaks if the shared start and end of repeated letters are counted twice, cutting a negative
+   * range.
+   */
   @Test
   fun limitEdit_repeatedLetterAtTheLimit_isDropped() {
     assertEquals("aaa", limitEdit(old = "aaa", new = "aaaa", maxLength = 3))
   }
 
-  // An emoji takes two chars: with room for one, it is dropped whole. Breaks if its first half is
-  // kept, which would leave a broken character in the text.
+  /**
+   * Breaks if the first half of an emoji is kept when only one char is left, leaving a broken
+   * character.
+   */
   @Test
   fun limitEdit_emojiWithRoomForHalfOfIt_isDroppedWhole() {
     assertEquals("ab", limitEdit(old = "ab", new = "ab😀", maxLength = 3))
   }
 
-  // An emoji that fits is kept and only what follows it is cut: breaks if the surrogate check
-  // drops a whole emoji when the cut falls right after it.
+  /** Breaks if an emoji that fits is dropped when the cut falls right after it. */
   @Test
   fun limitEdit_emojiThatFits_isKept() {
     assertEquals("a😀", limitEdit(old = "a", new = "a😀b", maxLength = 3))

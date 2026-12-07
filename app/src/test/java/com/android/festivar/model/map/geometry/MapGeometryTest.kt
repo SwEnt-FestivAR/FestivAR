@@ -142,6 +142,52 @@ class MapGeometryTest {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // rotateClockwise
+  // ---------------------------------------------------------------------------------------------
+
+  /** Breaks if a quarter turn does not bring the north to the east and the east to the south. */
+  @Test
+  fun aQuarterTurnBringsTheNorthToTheEast() {
+    assertPosition(at(5.0, 0.0), rotateClockwise(at(0.0, 5.0), 90.0))
+    assertPosition(at(0.0, -5.0), rotateClockwise(at(5.0, 0.0), 90.0))
+  }
+
+  /** Breaks if the turn goes counter-clockwise: a negative angle is the one that does. */
+  @Test
+  fun aNegativeAngleTurnsTheOtherWay() {
+    assertPosition(at(-5.0, 0.0), rotateClockwise(at(0.0, 5.0), -90.0))
+    assertPosition(at(3.0, 4.0), rotateClockwise(rotateClockwise(at(3.0, 4.0), 37.0), -37.0))
+  }
+
+  /** Breaks if an angle beyond a full turn is not the same turn as the angle within it. */
+  @Test
+  fun anAngleBeyondAFullTurnIsTheSameTurn() {
+    val within = rotateClockwise(at(2.0, 6.0), 80.0)
+
+    assertPosition(within, rotateClockwise(at(2.0, 6.0), 440.0))
+    assertPosition(within, rotateClockwise(at(2.0, 6.0), -280.0))
+  }
+
+  /** Breaks if a turn moves the origin, or changes the distance of a point to it. */
+  @Test
+  fun aTurnKeepsTheOriginAndTheDistanceToIt() {
+    assertPosition(at(0.0, 0.0), rotateClockwise(at(0.0, 0.0), 123.0))
+    assertEquals(5.0, distanceMeters(at(0.0, 0.0), rotateClockwise(at(3.0, 4.0), 123.0)), 1e-9)
+  }
+
+  /** Breaks if a turn by an angle that is not a number gives a position instead of an error. */
+  @Test
+  fun aTurnByAnAngleThatIsNotFiniteIsRefused() {
+    for (angle in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+      val exception =
+          assertThrows(IllegalArgumentException::class.java) {
+            rotateClockwise(at(1.0, 2.0), angle)
+          }
+      assertEquals("The angle must be finite.", exception.message)
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // normalizeDegrees
   // ---------------------------------------------------------------------------------------------
 

@@ -10,21 +10,18 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,15 +52,22 @@ import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.announcementPriorityLabelRes
 import com.android.festivar.ui.announcement.announcementPriorityPillStyle
-import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.layout.SectionLabel
+import com.android.festivar.ui.components.states.RefreshableStateList
+import com.android.festivar.ui.components.states.page
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 
 private const val LOG_TAG = "AnnouncementDetailsScreen"
+
+/** The space between the parts of the page. */
+private val PageSpacing = 8.dp
+
+/** The space around the page. */
+private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
 
 object AnnouncementDetailsScreenTestTags {
   const val BACK_BUTTON = "announcementDetailsBackButton"
@@ -75,15 +79,15 @@ object AnnouncementDetailsScreenTestTags {
   const val AUTHOR = "announcementDetailsAuthor"
   const val DESCRIPTION = "announcementDetailsDescription"
   const val PIN_BUTTON = "announcementDetailsPinButton"
-  const val LOADING = "announcementDetailsLoading"
   const val ERROR = "announcementDetailsError"
 
   fun link(url: String) = "announcementDetailsLink:$url"
 }
 
 /**
- * Displays announcement details from [viewModel]. Navigation remains owned by the caller through
- * [onBack] and [onEdit]; this screen does not add or select a navigation route.
+ * Displays announcement details from [viewModel]. Swiping down reloads them. Navigation remains
+ * owned by the caller through [onBack] and [onEdit]; this screen does not add or select a
+ * navigation route.
  *
  * @param viewModel holds the announcement to show and tells whether the user can edit it.
  * @param modifier applied to the whole screen.
@@ -109,7 +113,7 @@ fun AnnouncementDetailsScreen(
       onBack = onBack,
       onEdit = onEdit,
       onTogglePin = viewModel::togglePin,
-      onRetry = viewModel::load,
+      onRefresh = viewModel::load,
       onOpenLink = { url -> openAnnouncementLink(uriHandler, url) },
   )
 }
@@ -140,7 +144,7 @@ fun AnnouncementDetailsContent(
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
     onTogglePin: () -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
 ) {
   Scaffold(
@@ -204,49 +208,37 @@ fun AnnouncementDetailsContent(
             }
       },
   ) { padding ->
-    Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    RefreshableStateList(
+        isLoading = state.isLoading,
+        hasNoItems = state.announcement == null,
+        errorMessage =
+            if (state.hasLoadError) stringResource(R.string.announcement_details_load_failed)
+            else null,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PagePadding,
     ) {
-      state.errorMsg?.let { error ->
-        Row(
+      page(state.announcement) { announcement ->
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(PageSpacing),
         ) {
-          Text(
-              text = stringResource(error),
-              color = MaterialTheme.colorScheme.error,
-              style = MaterialTheme.typography.bodyMedium,
-              modifier = Modifier.weight(1f).testTag(AnnouncementDetailsScreenTestTags.ERROR),
-          )
-          if (state.announcement == null) {
-            RetryButton(onClick = onRetry, compact = true)
+          state.errorMsg?.let { error ->
+            Text(
+                text = stringResource(error),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.ERROR),
+            )
           }
-        }
-      }
-      if (state.isLoading && state.announcement == null) {
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-          CircularProgressIndicator(
-              modifier = Modifier.size(32.dp).testTag(AnnouncementDetailsScreenTestTags.LOADING),
+          AnnouncementBody(
+              announcement = announcement,
+              authorName = state.authorName,
+              authorNameRes = state.authorNameRes,
+              eventEndTime = state.eventEndTime,
+              onOpenLink = onOpenLink,
           )
         }
-      }
-      state.announcement?.let { announcement ->
-        AnnouncementBody(
-            announcement = announcement,
-            authorName = state.authorName,
-            authorNameRes = state.authorNameRes,
-            eventEndTime = state.eventEndTime,
-            onOpenLink = onOpenLink,
-        )
       }
     }
   }

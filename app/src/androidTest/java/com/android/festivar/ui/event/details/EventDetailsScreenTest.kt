@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -97,11 +98,13 @@ class EventDetailsScreenTest {
 
   private val eventSameDay =
       eventSameMonth.copy(endDate = eventEndDate.withDayOfMonth(eventStartDate.dayOfMonth))
-  private val eventDifferentMonth = eventSameMonth.copy(endDate = eventStartDate.plusMonths(1))
-  private val eventDifferentYear = eventSameMonth.copy(endDate = eventStartDate.plusYears(1))
+  private val eventDifferentMonth =
+      eventSameMonth.copy(endDate = eventStartDate.plusMonths(1).withHour(18))
+  private val eventDifferentYear =
+      eventSameMonth.copy(endDate = eventStartDate.plusYears(1).withHour(18))
   private val eventNoTasks = eventSameMonth.copy(tasks = emptyList())
 
-  /** Red if the screen does not display the event information and expected controls. */
+  /** Breaks if the screen does not show the event's information, open tasks and controls. */
   @Test
   fun displaysEventDataAndTaggedElements() {
     val event = eventSameMonth
@@ -124,13 +127,28 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("tasks still open").assertIsDisplayed()
   }
 
-  /** Breaks if the map card is missing from the screen, or exposes a click action. */
+  /** Breaks if the map card is missing from the screen, or is not clickable. */
   @Test
-  fun mapCardIsDisplayedAndNotClickable() {
+  fun mapCardIsDisplayedAndClickable() {
     setContent(eventSameMonth)
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasNoClickAction()
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasClickAction()
+  }
+
+  /** Breaks if tapping the map card does not call the map callback, once. */
+  @Test
+  fun tappingTheMapCardCallsOnMapClickedOnce() {
+    var mapClicks = 0
+    setContent(eventSameMonth, onMapClicked = { mapClicks++ })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, mapClicks)
   }
 
   /** Breaks if a member without any right does not see the map card. */
@@ -153,12 +171,41 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
   }
 
+  /** Breaks if a member without any right cannot open the full map from the map card. */
+  @Test
+  fun aMemberWithoutRightsCanOpenTheFullMap() {
+    var mapClicks = 0
+    val event =
+        Event(
+            eventId = EVENT_ID,
+            ownerId = "owner",
+            title = "Fête de l'Asso 2026",
+            members = listOf(User(uid = "owner"), User(uid = "user")),
+            startDate = eventStartDate,
+            endDate = eventEndDate,
+            location = eventSameMonth.location,
+        )
+    setContent(event, currentUserId = "user", onMapClicked = { mapClicks++ })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, mapClicks)
+  }
+
   /** Breaks if an event without a position still shows a map card. */
   @Test
   fun mapCardIsAbsentWithoutALocation() {
     setContent(eventSameMonth.copy(location = null))
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertDoesNotExist()
   }
 
   /** Breaks if the dates and the place are not on one line under the title. */
@@ -168,7 +215,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
   }
 
   /**
@@ -182,7 +229,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · $place")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · $place")
 
     val layouts = mutableListOf<TextLayoutResult>()
     composeTestRule
@@ -203,7 +250,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00")
   }
 
   /** Breaks if the description is not shown as plain text under the subtitle. */
@@ -262,7 +309,7 @@ class EventDetailsScreenTest {
         .assertTextEquals("Open")
   }
 
-  /** Breaks if a closed event still shows the Open chip. */
+  /** Breaks if a closed event does not show the Closed chip. */
   @Test
   fun statusChipShowsClosedForClosedEvent() {
     setContent(eventSameMonth.copy(closed = true))
@@ -272,34 +319,36 @@ class EventDetailsScreenTest {
         .assertTextEquals("Closed")
   }
 
-  /** Red if an event ending on its start day is formatted as a multi-day event. */
+  /** Breaks if an event ending on its start day does not show its start and end times. */
   @Test
   fun displaysSameDayEventDate() {
     setContent(eventSameDay)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to 18:00 · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event spanning one month is formatted without both endpoint dates. */
+  /** Breaks if an event over two months omits its start or end times. */
   @Test
   fun displaysDifferentMonthEventDate() {
     setContent(eventDifferentMonth)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct to Mon 16 Nov · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Mon 16 Nov, 18:00 · Parc de Vidy, Lausanne")
   }
 
-  /** Red if an event spanning one year omits either year from the displayed date. */
+  /** Breaks if an event over two years omits its start or end times. */
   @Test
   fun displaysDifferentYearEventDate() {
     setContent(eventDifferentYear)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct 2026 to Sat 16 Oct 2027 · Parc de Vidy, Lausanne")
+        .assertTextEquals(
+            "Fri 16 Oct 2026, 10:00 to Sat 16 Oct 2027, 18:00 · Parc de Vidy, Lausanne"
+        )
   }
 
-  /** Red if an event with no tasks displays incorrect task statistics. */
+  /** Breaks if an event without tasks does not show zero of zero open tasks. */
   @Test
   fun displaysNoTasksEventStatistics() {
     setContent(eventNoTasks)
@@ -307,7 +356,9 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("of 0").assertIsDisplayed()
   }
 
-  /** Red if a fetch failure leaves event content or actions visible. */
+  /**
+   * Breaks if a failed fetch does not show the error, or leaves the event or its actions visible.
+   */
   @Test
   fun displaysErrorWhenEventCannotBeFetched() {
     setContentFailingToFetch()
@@ -329,7 +380,7 @@ class EventDetailsScreenTest {
     )
   }
 
-  /** Red if clicking See tasks does not invoke the supplied callback exactly once. */
+  /** Breaks if See tasks does not call its callback exactly once. */
   @Test
   fun clickingSeeTasksButtonCallsOnTasksButtonClicked() {
     val onTasksButtonClicked = mockk<() -> Unit>(relaxed = true)
@@ -470,7 +521,7 @@ class EventDetailsScreenTest {
     assertTrue(announcementsBounds.bottom <= membersTop)
   }
 
-  /** Red if clicking Back does not invoke the supplied callback exactly once. */
+  /** Breaks if Back does not call onBack exactly once. */
   @Test
   fun clickingBackButtonCallsOnBack() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -750,6 +801,7 @@ class EventDetailsScreenTest {
       dataRepository: DataRepository = dataRepositoryWith(EventsRepositoryLocal(listOf(event))),
       onEventDeleted: () -> Unit = {},
       onChatsClicked: () -> Unit = {},
+      onMapClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
       onArClicked: (String) -> Unit = {},
@@ -764,6 +816,7 @@ class EventDetailsScreenTest {
             onAnnouncementsClicked = onAnnouncementsClicked,
             onChatsClicked = onChatsClicked,
             onEditClicked = onEditClicked,
+            onMapClicked = onMapClicked,
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,

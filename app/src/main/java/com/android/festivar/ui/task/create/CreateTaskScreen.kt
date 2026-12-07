@@ -3,7 +3,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.task.create
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,26 +25,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.datetime.DatesAndTimesFieldTags
-import com.android.festivar.ui.components.datetime.FestivarDatesAndTimes
-import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
-import com.android.festivar.ui.components.forms.FestivarFieldWithError
-import com.android.festivar.ui.components.forms.FestivarStepper
-import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.task.DiscardTaskDialog
+import com.android.festivar.ui.task.TaskFields
 import com.android.festivar.ui.task.TaskFormBackHandling
 import com.android.festivar.ui.task.TaskFormLabels
 import com.android.festivar.ui.task.TaskFormTopBar
-import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.task.taskFormActions
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -140,7 +130,8 @@ fun CreateTaskScreen(
  *
  * @param labels The top bar title and the button text.
  * @param canSubmit Whether the button at the bottom can be pressed.
- * @param maxAssignError The error shown under the people needed, or null for none.
+ * @param maxAssignError The error shown under the people needed, or null for none. Edit task passes
+ *   its own, which also counts the people already assigned.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,7 +141,7 @@ fun CreateTaskContent(
     modifier: Modifier = Modifier,
     labels: TaskFormLabels = TaskFormLabels(R.string.create_task, R.string.create_task),
     canSubmit: Boolean = state.canCreate,
-    maxAssignError: FieldError? = null,
+    maxAssignError: FieldError? = state.maxAssignError,
 ) {
   Scaffold(
       modifier = modifier,
@@ -186,99 +177,16 @@ fun CreateTaskContent(
         }
       },
   ) { padding ->
-    Column(
+    TaskFields(
+        state = state,
+        actions = actions,
+        maxAssignError = maxAssignError,
         modifier =
             Modifier.fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-      FestivarFieldWithError(state.titleError, CreateTaskScreenTestTags.TITLE_ERROR) {
-        FestivarTextField(
-            value = state.title,
-            onValueChange = actions.onTitleChange,
-            label = stringResource(R.string.create_task_field_title),
-            enabled = !state.isSaving,
-            isError = state.titleError != null,
-            modifier = Modifier.testTag(CreateTaskScreenTestTags.TITLE_FIELD),
-        )
-      }
-      FestivarTextField(
-          value = state.description,
-          onValueChange = actions.onDescriptionChange,
-          label = stringResource(R.string.create_task_field_description),
-          singleLine = false,
-          maxLength = LONG_TEXT_MAX_LENGTH,
-          showCounter = true,
-          enabled = !state.isSaving,
-          modifier = Modifier.testTag(CreateTaskScreenTestTags.DESCRIPTION_FIELD),
-      )
-      FestivarTextField(
-          value = state.location,
-          onValueChange = actions.onLocationChange,
-          label = stringResource(R.string.create_task_field_location),
-          enabled = !state.isSaving,
-          modifier = Modifier.testTag(CreateTaskScreenTestTags.LOCATION_FIELD),
-      )
-      FestivarDatesAndTimes(
-          range = state.range,
-          onRangeChange = actions.onRangeChange,
-          enabled = !state.isSaving,
-          timesError = state.endDateError,
-          allowPast = state.allowPast,
-          tags =
-              DatesAndTimesFieldTags(
-                  dates = CreateTaskScreenTestTags.DATES_FIELD,
-                  startTime = CreateTaskScreenTestTags.START_TIME_FIELD,
-                  endTime = CreateTaskScreenTestTags.END_TIME_FIELD,
-                  timesError = CreateTaskScreenTestTags.END_DATE_ERROR,
-              ),
-      )
-      FestivarChipSelector(
-          options = Priority.entries,
-          selected = state.priority,
-          onSelect = actions.onPriorityChange,
-          label = stringResource(R.string.create_task_field_priority),
-          optionLabelRes = ::priorityLabelRes,
-          enabled = !state.isSaving,
-          modifier =
-              Modifier.padding(bottom = 8.dp).testTag(CreateTaskScreenTestTags.PRIORITY_SELECTOR),
-      )
-      FestivarFieldWithError(maxAssignError, CreateTaskScreenTestTags.MAX_ASSIGN_ERROR) {
-        FestivarStepper(
-            value = state.maxAssign,
-            label = stringResource(R.string.create_task_field_max_assign),
-            onDecrease = actions.onMaxAssignDecrease,
-            onIncrease = actions.onMaxAssignIncrease,
-            decreaseDescription = stringResource(R.string.create_task_max_assign_decrease),
-            increaseDescription = stringResource(R.string.create_task_max_assign_increase),
-            minValue = MIN_MAX_ASSIGN,
-            typeable = true,
-            onValueChange = actions.onMaxAssignChange,
-            enabled = !state.isSaving,
-            modifier = Modifier.testTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD),
-            decreaseModifier =
-                Modifier.testTag(CreateTaskScreenTestTags.MAX_ASSIGN_DECREASE_BUTTON),
-            increaseModifier =
-                Modifier.testTag(CreateTaskScreenTestTags.MAX_ASSIGN_INCREASE_BUTTON),
-        )
-      }
-      FestivarFieldWithError(
-          state.estimatedTimeError,
-          CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR,
-      ) {
-        FestivarTextField(
-            value = state.estimatedMinutes,
-            onValueChange = actions.onEstimatedMinutesChange,
-            label = stringResource(R.string.create_task_field_estimated_time),
-            isError = state.estimatedTimeError != null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            enabled = !state.isSaving,
-            modifier = Modifier.testTag(CreateTaskScreenTestTags.ESTIMATED_TIME_FIELD),
-        )
-      }
-    }
+    )
   }
 }
 

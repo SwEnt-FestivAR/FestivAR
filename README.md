@@ -18,11 +18,13 @@
 
 
 ## Pitch
-Our app proposes itself as a centralized event maker and manager, allowing to prepare the spaces.
-The main organizers will have the ability to access a map of the location and place elements on it.
-This will allow the association's volunteers to know where every table, marquees and every other structure
-should be placed. Moreover, it allows to schedule events, to dispatch roles between all the volunteers
-and to assign them tasks. A true event manager. As a secondary feature, some parts can be viewable through an AR simulation.
+FestivAR is an Android app to prepare and run an event with a team of volunteers.
+
+An organizer creates an event and shares its six character code. Volunteers join with the code, and each member has one role in the event. With the right role, members create tasks, take them and mark them done, publish announcements, talk in chats with text and images, and attach a voice note to a task. The location of an event or of a task is shown on a map. An AR view finds the ground through the camera and places an anchor on it.
+
+Not in the app yet: placing the structures of a site (tables, marquees) on the map, and seeing them in AR. The forms search a place by name, and saving the place that was picked is not merged yet. All of it is work of Sprint 9 and Sprint 10.
+
+The app is in English and in French, with a light and a dark theme.
 
 
 ---
@@ -36,25 +38,37 @@ and to assign them tasks. A true event manager. As a secondary feature, some par
 ---
 
 ## Split-app model
-We intend to use Firebase cloud service, allowing to handle the management of different accounts containing each user's schedules. The map and information on the event will also be stored with Firebase. This will make each user able to see changes in real time.
+The app has no server of its own. It uses three Firebase services and two map services.
+
+- **Firebase Authentication**: the accounts.
+- **Cloud Firestore**: the users, events, tasks, announcements and chats.
+- **Firebase Storage**: the voice notes and the images (event image, profile picture, chat images).
+- **Google Maps SDK**: the map tiles.
+- **OpenStreetMap Nominatim**: the search of a place by name, in the location field of the forms.
+
+A screen reads its data when it opens and when the user refreshes it. Nothing is pushed to the phone: a change made by another member shows at the next refresh.
 
 ---
 
 ## Multi-user support
-The multi-user support will be supported by Firebase and using google accounts. This will give each user different permissions to modify or just see the event's layout depending on their given role in the association.
+A user signs in with a Google account, with an email and a password, or as a guest. A guest can join events but cannot create one.
+
+Every member of an event has one role there: visitor, staff, team lead, staff manager, admin or owner. Each role has the rights of the roles below it. A visitor reads the announcements, staff see and take tasks, a team lead creates tasks and announcements, a staff manager edits the event and changes roles, an admin removes members, and the owner can delete the event. The same user can be owner of one event and visitor of another.
+
+The roles are checked in the app. The Firestore rules do not check them yet (#949).
 
 ---
 
 ## Sensor use
-The camera will be used for the AR preview and navigation in the event.
-The GPS will be used to have better precision in the AR and to access a map of the event.
-The gyroscope will be used for the AR.
+- **Camera**: the AR view, through ARCore. The app asks for the camera only when AR is opened, and it installs on a phone without ARCore, minus the AR.
+- **Microphone**: recording the voice note of a task.
+
+The app asks for no location permission today, so it does not read the GPS. ARCore uses the motion sensors of the phone for its tracking; our code reads none of them itself.
 
 ---
 
 ## Offline mode
-In offline mode, the app will display cached tasks and schedules for the organizers and let them access the event's map. The AR layout will also be cached.
-The app will also be able to load the event from a local file.
+The app is built for use with a connection today. The offline mode (reading what was loaded before, making changes that are sent when the connection is back, and showing that the phone is offline) is the user story #1016, in progress. This section will say what works offline once it is merged.
 
 ---
 

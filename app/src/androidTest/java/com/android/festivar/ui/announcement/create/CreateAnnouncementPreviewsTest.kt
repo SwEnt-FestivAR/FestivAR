@@ -20,7 +20,9 @@ import org.junit.Test
 class CreateAnnouncementPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  // Breaks if the preview stops showing the filled form of the Figma, with Publish ready to tap.
+  /**
+   * Breaks if the preview stops showing the filled form of the Figma, with Publish ready to tap.
+   */
   @Test
   fun preview_showsTheFilledFormOfTheFigma() {
     composeTestRule.setContent { CreateAnnouncementContentPreview() }
@@ -32,7 +34,7 @@ class CreateAnnouncementPreviewsTest {
     composeTestRule.onNodeWithTag(CreateAnnouncementScreenTestTags.PUBLISH_BUTTON).assertIsEnabled()
   }
 
-  // Breaks if the preview stops showing a running save: the spinner, with Publish locked.
+  /** Breaks if the saving preview stops showing the spinner, or Publish can be tapped. */
   @Test
   fun savingPreview_showsTheIndicatorAndADisabledPublish() {
     composeTestRule.setContent { CreateAnnouncementContentSavingPreview() }
@@ -45,7 +47,7 @@ class CreateAnnouncementPreviewsTest {
         .assertIsNotEnabled()
   }
 
-  // Breaks if the preview stops showing both field errors, with Publish locked.
+  /** Breaks if the preview stops showing both field errors, or Publish can be tapped. */
   @Test
   fun fieldErrorsPreview_showsBothErrorsAndADisabledPublish() {
     composeTestRule.setContent { CreateAnnouncementContentFieldErrorsPreview() }

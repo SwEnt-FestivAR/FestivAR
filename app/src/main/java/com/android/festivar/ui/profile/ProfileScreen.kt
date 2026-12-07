@@ -93,6 +93,8 @@ object ProfileScreenTestTags {
  * @param profileViewModel Holds the profile shown and edited by the screen.
  * @param onBack Called when the user clicks on the back arrow of the top bar.
  * @param onSignedOut Called once the user is signed out, so the caller can go to the login screen.
+ * @param onSignOutStarted Called just before the user's own sign-out starts (the Sign out button,
+ *   or its confirmation for an anonymous user), so the caller knows that this sign-out is expected.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,6 +102,7 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel,
     onBack: () -> Unit = {},
     onSignedOut: () -> Unit = {},
+    onSignOutStarted: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     credentialManager: CredentialManager? = null,
     launchPhotoPicker: ((String) -> Unit)? = null,
@@ -175,6 +178,7 @@ fun ProfileScreen(
             if (profileUIState.isUserAnonymous) {
               profileViewModel.showSignOutWarning()
             } else {
+              onSignOutStarted()
               profileViewModel.signOut()
             }
           },
@@ -208,6 +212,7 @@ fun ProfileScreen(
             dismissText = stringResource(R.string.action_cancel),
             onConfirm = {
               profileViewModel.hideSignOutWarning()
+              onSignOutStarted()
               profileViewModel.signOut()
             },
             onDismiss = profileViewModel::hideSignOutWarning,

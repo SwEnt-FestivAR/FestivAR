@@ -50,7 +50,7 @@ class ChatFormContentTest {
           memberHint = R.string.create_chat_member_hint,
       )
 
-  /** Breaks if ChatFormContentPreview fails to render without errors. */
+  /** Breaks if the chat form preview no longer shows its title. */
   @Test
   fun chatFormContentPreview_rendersSuccessfully() {
     composeTestRule.setContent { ChatFormContentPreview() }
@@ -88,7 +88,9 @@ class ChatFormContentTest {
     composeTestRule.onNodeWithTag(ChatFormTestTags.SAVE_ERROR).assertIsDisplayed()
   }
 
-  /** Breaks if saving stops replacing the submit text with the progress indicator. */
+  /**
+   * Breaks if the submit button is hidden or disabled while a chat that can be submitted is saving.
+   */
   @Test
   fun showsSavingProgressAndDisablesSubmit() {
     composeTestRule.setContent {
@@ -118,7 +120,10 @@ class ChatFormContentTest {
     composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).assertIsDisplayed().assertIsEnabled()
   }
 
-  /** Breaks if retry loading stops rendering or invoking the retry action. */
+  /**
+   * Breaks if a load failure with retry does not show the retry button, or tapping it does not call
+   * onRetryLoad.
+   */
   @Test
   fun showsRetryButtonAndInvokesRetry() {
     var retried = false
@@ -152,8 +157,8 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if loading state or null event without error fails to display the loading members text
-   * (lines 146-150).
+   * Breaks if the form, while loading without an event or an error, does not say that the event
+   * members are loading.
    */
   @Test
   fun showsLoadingMembersWhenLoadingOrEventNullWithoutError() {
@@ -184,9 +189,7 @@ class ChatFormContentTest {
     composeTestRule.onNodeWithText("Loading event members").assertIsDisplayed()
   }
 
-  /**
-   * Breaks if empty members list fails to display the members unavailable message (lines 146-150).
-   */
+  /** Breaks if an event without members to list does not say that the members are unavailable. */
   @Test
   fun showsMembersUnavailableWhenMembersListIsEmpty() {
     composeTestRule.setContent {
@@ -217,8 +220,8 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if member selection text fails to show choose members when only pinned member is
-   * selected (lines 146-150).
+   * Breaks if the member field does not say "Choose members" when only the pinned creator is
+   * selected.
    */
   @Test
   fun showsChooseMembersWhenOnlyPinnedMemberSelected() {
@@ -250,8 +253,8 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if member selection text fails to show plural selected count when additional members are
-   * selected (lines 146-150).
+   * Breaks if the member field does not count the pinned creator and one other member as "2 members
+   * selected".
    */
   @Test
   fun showsPluralSelectedCountWhenAdditionalMembersSelected() {
@@ -283,8 +286,8 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if member hint text fails to display when no additional members are selected (lines
-   * 168-172).
+   * Breaks if the hint that the creator is included and another member is needed is hidden when
+   * only the creator is selected.
    */
   @Test
   fun showsMemberHintWhenNoAdditionalMembersSelected() {
@@ -318,8 +321,8 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if selected members summaries fail to render when additional members are selected (lines
-   * 168-172).
+   * Breaks if the selected members are not listed, by their full name or, without a name, by their
+   * email.
    */
   @Test
   fun rendersSelectedMembersSummaries() {
@@ -352,7 +355,8 @@ class ChatFormContentTest {
   }
 
   /**
-   * Breaks if user full name fallback to email or partial name formatting fails (lines 286-292).
+   * Breaks if a member without a name is not shown by email, or a member with only a first or only
+   * a last name is not shown by that name.
    */
   @Test
   fun userFullNameHandlesEmailFallbackAndPartialNames() {

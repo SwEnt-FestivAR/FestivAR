@@ -1,9 +1,15 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.ui.theme.AppTheme
@@ -42,8 +49,17 @@ class RefreshableStateListTest {
     const val EMPTY_STATE = "testEmptyState"
     const val FILTER_EMPTY_MESSAGE = "Nothing in this filter."
     const val ERROR = "Failed to load: Network down"
+    /** Several screens high, so that its end can only be reached by scrolling. */
+    val TALL_PAGE_HEIGHT = 3000.dp
+    const val SWIPES_TO_THE_END = 6
 
     fun itemTag(item: String) = "item_$item"
+
+    /** The filter empty state of the list if [isShown], null otherwise. */
+    fun filterEmptyState(isShown: Boolean): (@Composable LazyItemScope.() -> Unit)? =
+        if (isShown) {
+          { FilterEmptyMessage(FILTER_EMPTY_MESSAGE) }
+        } else null
   }
 
   /** The arguments of the list, which a test can change after the list is shown. */
@@ -74,10 +90,9 @@ class RefreshableStateListTest {
         RefreshableStateList(
             isLoading = state.isLoading,
             hasNoItems = state.hasNoItems,
-            hasNoShownItems = state.hasNoShownItems,
             errorMessage = state.errorMessage,
             onRefresh = { state.refreshes++ },
-            filterEmptyMessage = FILTER_EMPTY_MESSAGE,
+            filterEmptyState = filterEmptyState(state.hasNoShownItems),
             emptyState = {
               Text(
                   text = "No items yet",
@@ -106,10 +121,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that the first load shows a single spinner, vertically centered in the list area, and none
-   * of the other states, so that the empty state does not flash before the items arrive. Then that
-   * a refresh with items keeps them, with the pull-to-refresh indicator spinning instead, until it
-   * ends.
+   * Breaks if the first load does not show a single centered spinner alone, or a refresh with items
+   * hides them instead of spinning the pull indicator.
    */
   @Test
   fun loadingShowsTheSpinnerOnlyOnTheFirstLoad() {
@@ -151,9 +164,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that an error with nothing loaded shows the error state with a retry calling onRefresh,
-   * replaced by the spinner while retrying. Then that an error with items keeps them and only adds
-   * the message above them, with a retry too, until the error goes away.
+   * Breaks if an error without items does not show the error state with a retry, or one with items
+   * hides them instead of showing the message above.
    */
   @Test
   fun errorShowsTheErrorStateOrAnInlineErrorAboveTheItems() {
@@ -200,9 +212,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that no item at all shows the empty state, even though the filter shows nothing too, that
-   * a filter showing nothing while other items exist shows the filter's message, and that every
-   * state can be pulled down to refresh.
+   * Breaks if no items do not show the empty state, an empty filter does not show its message, or a
+   * state cannot be pulled to refresh.
    */
   @Test
   fun emptyAndFilterEmptyStatesCanBePulledToRefresh() {
@@ -228,9 +239,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that the list is lazy, the last of 100 items being composed only once scrolled to, that
-   * the scroll is kept while the list key stays the same, e.g. during a refresh, and that a new key
-   * starts back at the top.
+   * Breaks if the list is not lazy, loses its scroll while the key stays the same, or does not go
+   * back to the top on a new key.
    */
   @Test
   fun lazyListKeepsItsScrollUntilANewListKey() {
@@ -252,8 +262,8 @@ class RefreshableStateListTest {
   }
 
   /**
-   * Test that the items follow the given content padding, and that the states without items keep
-   * only its start and end, so that they stay centered in the list.
+   * Breaks if the items ignore the content padding, or the states without items do not stay
+   * centered with only its start and end.
    */
   @Test
   fun contentPaddingAppliesToTheItemsOnly() {
@@ -263,10 +273,9 @@ class RefreshableStateListTest {
         RefreshableStateList(
             isLoading = false,
             hasNoItems = !showsItems,
-            hasNoShownItems = !showsItems,
             errorMessage = null,
             onRefresh = {},
-            filterEmptyMessage = FILTER_EMPTY_MESSAGE,
+            filterEmptyState = filterEmptyState(!showsItems),
             emptyState = {
               Text(
                   text = "No items yet",
@@ -302,5 +311,84 @@ class RefreshableStateListTest {
         ((emptyState.top + emptyState.bottom) / 2).value,
         1f,
     )
+  }
+
+  /** Breaks if the items stop following the given spacing, e.g. rows meant to touch drift apart. */
+  @Test
+  fun itemsFollowTheGivenSpacing() {
+    composeTestRule.setContent {
+      AppTheme {
+        RefreshableStateList(
+            isLoading = false,
+            hasNoItems = false,
+            errorMessage = null,
+            onRefresh = {},
+            itemSpacing = 0.dp,
+        ) {
+          items(listOf("First", "Second")) {
+            Text(text = it, modifier = Modifier.testTag(itemTag(it)))
+          }
+        }
+      }
+    }
+
+    val first = composeTestRule.onNodeWithTag(itemTag("First")).getUnclippedBoundsInRoot()
+    val second = composeTestRule.onNodeWithTag(itemTag("Second")).getUnclippedBoundsInRoot()
+    assertEquals(first.bottom.value, second.top.value, 1f)
+  }
+
+  /** Breaks if a page is drawn before it is loaded, or not drawn once it is. */
+  @Test
+  fun aPageIsDrawnOnlyOnceLoaded() {
+    var value by mutableStateOf<String?>(null)
+    composeTestRule.setContent {
+      AppTheme {
+        RefreshableStateList(
+            // The list calls its content while the page is still null
+            isLoading = false,
+            hasNoItems = false,
+            errorMessage = null,
+            onRefresh = {},
+        ) {
+          page(value) { Text(text = it, modifier = Modifier.testTag(itemTag(it))) }
+        }
+      }
+    }
+
+    assertDoesNotExist(itemTag("Page"))
+
+    value = "Page"
+    composeTestRule.onNodeWithTag(itemTag("Page")).assertIsDisplayed()
+  }
+
+  /** Breaks if a page taller than the list cannot be scrolled to its end. */
+  @Test
+  fun aTallPageScrolls() {
+    composeTestRule.setContent {
+      AppTheme {
+        RefreshableStateList(
+            isLoading = false,
+            hasNoItems = false,
+            errorMessage = null,
+            onRefresh = {},
+        ) {
+          page("Page") {
+            Column {
+              Text(text = it)
+              Spacer(modifier = Modifier.height(TALL_PAGE_HEIGHT))
+              Text(text = "End", modifier = Modifier.testTag(itemTag("End")))
+            }
+          }
+        }
+      }
+    }
+
+    repeat(SWIPES_TO_THE_END) {
+      composeTestRule.onNodeWithTag(RefreshableListTestTags.PULL_TO_REFRESH).performTouchInput {
+        swipeUp()
+      }
+    }
+
+    composeTestRule.onNodeWithTag(itemTag("End")).assertIsDisplayed()
   }
 }

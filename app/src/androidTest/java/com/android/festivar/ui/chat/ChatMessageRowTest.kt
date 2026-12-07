@@ -41,8 +41,8 @@ class ChatMessageRowTest {
       )
 
   /**
-   * Breaks if an incoming chat message does not display the author name, timestamp, and message
-   * text.
+   * Breaks if an incoming chat message does not show its author line, its text or the avatar of its
+   * author.
    */
   @Test
   fun displaysIncomingMessageCorrectly() {
@@ -68,8 +68,8 @@ class ChatMessageRowTest {
   }
 
   /**
-   * Breaks if an outgoing chat message does not display the author name, timestamp, and message
-   * text.
+   * Breaks if an outgoing chat message does not show its author line, its text or the avatar of its
+   * author.
    */
   @Test
   fun displaysOutgoingMessageCorrectly() {

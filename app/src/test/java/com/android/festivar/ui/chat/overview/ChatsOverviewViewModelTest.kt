@@ -72,8 +72,8 @@ class ChatsOverviewViewModelTest {
   }
 
   /**
-   * Breaks if the first state is not loading, has an error, chats or other permissions than "stay,
-   * without create button", or fetches on creation.
+   * Breaks if the first state is not loading, has an error or chats, has other permissions than
+   * seeing the chats without creating one, or fetches on creation.
    */
   @Test
   fun initialStateIsLoadingWithoutErrorOrChatsAndFetchesNothing() {
