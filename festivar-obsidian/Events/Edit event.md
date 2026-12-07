@@ -15,7 +15,7 @@ The edit event screen changes the title, dates and times, location and notes of 
 - Reached from the "Edit event" item of the top-bar menu on [[Event details]].
 - On entry `fetchEvent(eventId)` loads the event.
   - While loading: a centred spinner, no save bar.
-  - If the load fails: the error "Unable to load the event." with a "Retry" button that calls `fetchEvent` again.
+  - If the load fails: the error "Unable to load the event." with the shared `RetryButton` 8dp under the message (tag `RetryButtonTestTags.BUTTON`) that calls `fetchEvent` again.
   - If the current user is not a member or their role lacks `CAN_EDIT_EVENT`: `canEditEvent` becomes false and the screen calls `onBack()`.
   - Otherwise the form is filled from the event: name = `title`, range = the local dates and times of `startDate` and `endDate`, location = `location?.name` or empty, notes = `description`, image URL = `imageUrl` (or `null` when empty). The start and end zones are taken from the stored date-times.
 - The form shows the shared fields of [[Event form and image handling]]. Past days can be picked (`allowPast = true`) and "Ends in the past" is never shown, so an event that has ended can still be saved. "Ends before it starts" still applies.
