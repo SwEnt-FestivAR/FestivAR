@@ -195,13 +195,22 @@ class ThemeTest {
     assertSame(AppTypography, renderTheme(darkTheme = false).second)
   }
 
+  /** Asserts that each (name, foreground to background, minimum) pair reaches its contrast. */
+  private fun assertContrasts(pairs: List<Triple<String, Pair<Color, Color>, Float>>) {
+    pairs.forEach { (name, colors, minimum) ->
+      val ratio = contrast(colors.first, colors.second)
+      assertTrue("$name: contrast $ratio is under $minimum", ratio >= minimum)
+    }
+  }
+
   /**
    * Breaks if a primary role loses its contrast with what it is drawn on, as when the light primary
    * goes back to lime on the off-white surface.
    */
   @Test
   fun primaryRoles_contrastWithWhatTheySitOn() {
-    listOf(
+    assertContrasts(
+        listOf(
             Triple("light primary on surface", primaryLight to surfaceLight, 3f),
             Triple("light onPrimary on primary", onPrimaryLight to primaryLight, 4.5f),
             Triple(
@@ -217,10 +226,23 @@ class ThemeTest {
                 4.5f,
             ),
         )
-        .forEach { (name, colors, minimum) ->
-          val ratio = contrast(colors.first, colors.second)
-          assertTrue("$name: contrast $ratio is under $minimum", ratio >= minimum)
-        }
+    )
+  }
+
+  /**
+   * Breaks if the mark of a taken or done pin stops standing out on its chip, as when a chip is
+   * darkened to read on the light surface or the mark turns white.
+   */
+  @Test
+  fun pinMarks_contrastWithTheirChip() {
+    assertContrasts(
+        listOf(
+            Triple("light taken chip", onPinContainer to pinTakenContainerLight, 3f),
+            Triple("dark taken chip", onPinContainer to pinTakenContainerDark, 3f),
+            Triple("light done chip", onPinContainer to pinDoneContainerLight, 3f),
+            Triple("dark done chip", onPinContainer to pinDoneContainerDark, 3f),
+        )
+    )
   }
 
   /** The colour resource [id], as read in the configuration of the running test. */
