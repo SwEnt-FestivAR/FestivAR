@@ -331,4 +331,32 @@ class LoginViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 1) { authRepository.signInWithGoogle(credential) }
   }
+
+  /** Breaks if updateEmail does not clear error. */
+  @Test
+  fun updateEmailClearsError() {
+    viewModel.signIn()
+    assertEquals("Enter your email address and password", viewModel.uiState.value.errorMsg)
+    viewModel.updateEmail("user@example.com")
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if updatePassword does not clear error. */
+  @Test
+  fun updatePasswordClearsError() {
+    viewModel.signIn()
+    assertEquals("Enter your email address and password", viewModel.uiState.value.errorMsg)
+    viewModel.updatePassword("secret")
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if sign-in with blank email and non-blank password does not show error. */
+  @Test
+  fun signInWithBlankEmailButPasswordShowsError() {
+    viewModel.updatePassword("secret")
+    viewModel.signIn()
+    assertEquals("Enter your email address and password", viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isLoading)
+    coVerify(exactly = 0) { authRepository.signInWithEmailAndPassword(any(), any()) }
+  }
 }
