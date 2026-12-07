@@ -25,7 +25,7 @@ The create event screen is a form that creates a new event with the signed-in us
   2. Within a 15 second timeout (`SAVE_TIMEOUT_MS`), the ViewModel checks that a user is signed in and not anonymous, reads the creator's stored `User` with `usersRepository.getUser(userId)`, builds the `Event` and calls `dataRepository.createEvent(newEvent)`.
   3. On success `createdEventId` is set and the screen calls `onCreated`, which returns to the overview.
   4. On a failure or timeout, the ViewModel reads the event back (`checkStoredEventOnSaveFailed`). If the event is stored after all, the save counts as a success. Otherwise the error "Unable to create the event." is shown above the button and the form stays as it was.
-- The event that is created has: `title` = name, `description` = notes, `members` = the creator only, `ownerId` = the creator, the start and end date-times in the device zone, `imageUrl` = the uploaded URL or `""`, and `location = null`. The location text is not stored: `toEvent` always sets `location = null`.
+- The event that is created has: `title` = name, `description` = notes, `members` = the creator only, `ownerId` = the creator, the start and end date-times in the device zone, `imageUrl` = the uploaded URL or `""`, and `location` = `selectedPlace`, the place chosen for the location text (`null` when none is chosen, so a typed text alone is not stored). The location field lists the places found for the text; picking one sets `selectedPlace`, and a text that names no picked place is cleared when the field loses the focus.
 - Leaving (top-bar back arrow or system back): `requestDiscard()`.
   - While saving, after creation, or once already discarded: nothing happens.
   - If nothing was entered (empty name, default range, empty location and notes, no image): the screen leaves at once.
@@ -54,7 +54,8 @@ Constructor: `dataRepository: DataRepository`, `userId: String = ""`, `saveTimeo
 
 | Field | Meaning |
 |---|---|
-| `name`, `location`, `notes` | Text of the fields. Default `""`. |
+| `name`, `query`, `notes` | Text of the fields (`query` is the location text). Default `""`. |
+| `selectedPlace` | The place chosen for `query`, saved as the event `location`; `null` when none is chosen. |
 | `nameEdited` | The name was typed in at least once, so the empty-name error may show. |
 | `range: DateTimeRange` | Dates and times. Default empty. |
 | `isSaving` | A save or an image upload is running. |
