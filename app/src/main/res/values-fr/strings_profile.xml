@@ -1,7 +1,6 @@
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="profile_title">Profil</string>
-    <string name="profile_back">Retour</string>
     <string name="profile_field_surname">Nom de famille</string>
     <string name="profile_field_name">Prénom</string>
     <string name="profile_save">Enregistrer les modifications</string>
