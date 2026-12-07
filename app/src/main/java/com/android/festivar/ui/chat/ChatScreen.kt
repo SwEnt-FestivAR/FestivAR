@@ -260,7 +260,7 @@ private fun ChatErrorMessage(
   errorMsg?.let { errorRes ->
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -269,7 +269,6 @@ private fun ChatErrorMessage(
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
-      Spacer(modifier = Modifier.width(12.dp))
       RetryButton(
           onClick = {
             val imageUri = selectedImageUri
