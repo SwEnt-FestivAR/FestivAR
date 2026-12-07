@@ -1,10 +1,15 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.tasks
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -17,8 +22,9 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 
 /**
- * Which pin this is, which decides its colour and what a screen reader says for it. The lime is
- * only ever "mine" or "done".
+ * Which pin this is, which decides its colour and what a screen reader says for it. "Mine" is the
+ * only pin on a chip (`onPrimary` on `primary`); "done" is the only one in the green of the
+ * container.
  */
 enum class PinKind(val description: Int) {
   STRUCTURE(R.string.pin_open),
@@ -36,10 +42,28 @@ fun PennantIcon(
     contentDescription: String? = null,
 ) {
   val scheme = MaterialTheme.colorScheme
+  if (kind == PinKind.MINE) {
+    // The pennant is ink in the light theme for an open task as well: "mine" is told apart by its
+    // chip, onPrimary on primary.
+    Box(
+        modifier =
+            modifier.size(size).background(scheme.primary, RoundedCornerShape(size * 7 / 24)),
+        contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+          imageVector = Pennant,
+          contentDescription = contentDescription,
+          tint = scheme.onPrimary,
+          modifier = Modifier.size(size * 2 / 3),
+      )
+    }
+    return
+  }
   val tint =
       when (kind) {
-        PinKind.STRUCTURE -> scheme.onSurface
-        PinKind.MINE -> scheme.primary
+        // MINE returned above and never reaches this.
+        PinKind.STRUCTURE,
+        PinKind.MINE -> scheme.onSurface
         PinKind.TAKEN -> scheme.tertiary
         PinKind.DONE -> scheme.onPrimaryContainer
       }
