@@ -1027,7 +1027,7 @@ class CreateTaskViewModelTest {
 
     runBlocking {
       val current = eventsRepository.getEvent("event-1")
-      eventsRepository.editEvent("event-1", current.kickMember("owner-1", "owner-2"))
+      eventsRepository.editEvent("event-1", current.removeMember("owner-2"))
     }
     vm.createTask()
 

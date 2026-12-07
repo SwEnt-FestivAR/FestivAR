@@ -11,13 +11,6 @@ interface EventsRepository {
   fun getNewUid(): String
 
   /**
-   * Retrieves all [Event] items from the repository.
-   *
-   * @return A list of all [Event] items.
-   */
-  suspend fun getAllEvents(): List<Event>
-
-  /**
    * Retrieves a specific [Event] item by its unique identifier.
    *
    * Besides the exceptions documented below, implementations backed by a remote storage may throw

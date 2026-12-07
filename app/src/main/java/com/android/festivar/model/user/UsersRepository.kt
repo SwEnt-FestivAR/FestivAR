@@ -7,13 +7,6 @@ interface UsersRepository {
   fun getNewUid(): String
 
   /**
-   * Retrieves all [User] item in the database.
-   *
-   * @return A list of all [User] items.
-   */
-  suspend fun getAllUsers(): List<User>
-
-  /**
    * Retrieves a specific [User] item by its unique identifier.
    *
    * Besides the exceptions documented below, implementations backed by a remote storage may throw

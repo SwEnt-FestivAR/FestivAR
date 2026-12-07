@@ -92,7 +92,7 @@ class CreateEventViewModelLocationTest {
   private suspend fun TestScope.createAndWait(): Event {
     viewModel.createEvent()
     advanceUntilIdle()
-    return eventsRepository.getAllEvents().single()
+    return eventsRepository.getEventsForUser(creator.uid).single()
   }
 
   /** Breaks if typing in the location does not search places for the typed text. */
