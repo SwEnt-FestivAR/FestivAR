@@ -1233,7 +1233,7 @@ class MainActivityNavigationTest {
   }
 
   private fun waitUntilTagExists(tag: String) {
-    composeTestRule.waitUntil(timeoutMillis = 20_000) {
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
   }
