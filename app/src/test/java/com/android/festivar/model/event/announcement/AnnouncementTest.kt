@@ -16,7 +16,9 @@ class AnnouncementTest {
   // Messages of the `init` block of Announcement, in the order in which the rules are checked.
   private val announcementIdMessage = "The announcementId cannot be empty."
   private val titleMessage = "The title cannot be empty."
+  private val titleLimitMessage = "The title cannot exceed 80 characters."
   private val authorIdMessage = "The authorId cannot be empty."
+  private val contentLimitMessage = "The content cannot exceed 500 characters."
   private val blankLinkMessage = "A link cannot be empty."
   private val duplicateLinkMessage = "A link is duplicated."
 
@@ -24,8 +26,6 @@ class AnnouncementTest {
   private val editTimeMessage = "The modification cannot be before the previous one."
   private val linkAlreadyExistsMessage = "The link already exists."
   private val linkNotPresentMessage = "This link is not present in this Announcement."
-  private val titleLimitMessage = "The title cannot exceed 80 characters."
-  private val contentLimitMessage = "The content cannot exceed 500 characters."
 
   private val updatedAt = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich"))
 
@@ -108,6 +108,35 @@ class AnnouncementTest {
   fun aBlankTitleIsRefused() {
     assertInvalid(titleMessage) { announcement(title = "") }
     assertInvalid(titleMessage) { announcement(title = " \t\n") }
+  }
+
+  /**
+   * Breaks if a title over 80 or a content over 500 characters can be built, read from storage or
+   * set by an edit, or if a text exactly at its limit is refused.
+   */
+  @Test
+  fun aTextOverItsLimitIsRefusedHoweverItArrivesAndOneAtTheLimitIsAccepted() {
+    val maxTitle = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH)
+    val maxContent = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH)
+    val overTitle = maxTitle + "t"
+    val overContent = maxContent + "c"
+    val valid = announcementWith()
+
+    val atTheLimit = announcement(title = maxTitle).copy(content = maxContent)
+    assertEquals(atTheLimit, Announcement.fromMap(atTheLimit.toMap()))
+    assertEquals(maxTitle, valid.editTitle(maxTitle, later).title)
+    assertEquals(maxContent, valid.editContent(maxContent, later).content)
+
+    assertInvalid(titleLimitMessage) { announcement(title = overTitle) }
+    assertInvalid(contentLimitMessage) { valid.copy(content = overContent) }
+    assertInvalid(titleLimitMessage) {
+      Announcement.fromMap(valid.toMap() + ("title" to overTitle))
+    }
+    assertInvalid(contentLimitMessage) {
+      Announcement.fromMap(valid.toMap() + ("content" to overContent))
+    }
+    assertInvalid(titleLimitMessage) { valid.editTitle(overTitle, later) }
+    assertInvalid(contentLimitMessage) { valid.editContent(overContent, later) }
   }
 
   /** Breaks if an announcement with an empty or blank authorId is accepted. */
