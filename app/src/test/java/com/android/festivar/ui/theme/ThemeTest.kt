@@ -1,16 +1,22 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.theme
 
+import android.content.Context
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -187,5 +193,69 @@ class ThemeTest {
   @Test
   fun theme_usesTheAppTypography() {
     assertSame(AppTypography, renderTheme(darkTheme = false).second)
+  }
+
+  /**
+   * Breaks if a primary role loses its contrast with what it is drawn on, as when the light primary
+   * goes back to lime on the off-white surface.
+   */
+  @Test
+  fun primaryRoles_contrastWithWhatTheySitOn() {
+    listOf(
+            Triple("light primary on surface", primaryLight to surfaceLight, 3f),
+            Triple("light onPrimary on primary", onPrimaryLight to primaryLight, 4.5f),
+            Triple(
+                "light inversePrimary on inverseSurface",
+                inversePrimaryLight to inverseSurfaceLight,
+                4.5f,
+            ),
+            Triple("dark primary on surface", primaryDark to surfaceDark, 3f),
+            Triple("dark onPrimary on primary", onPrimaryDark to primaryDark, 4.5f),
+            Triple(
+                "dark inversePrimary on inverseSurface",
+                inversePrimaryDark to inverseSurfaceDark,
+                4.5f,
+            ),
+        )
+        .forEach { (name, colors, minimum) ->
+          val ratio = contrast(colors.first, colors.second)
+          assertTrue("$name: contrast $ratio is under $minimum", ratio >= minimum)
+        }
+  }
+
+  /** The colour resource [id], as read in the configuration of the running test. */
+  private fun resourceColor(id: Int): Int =
+      ApplicationProvider.getApplicationContext<Context>().getColor(id)
+
+  /** Asserts that the logo colours resources have the ARGB of the given theme colours. */
+  private fun assertLogoColours(burst: Color, onBurst: Color, ink: Color) {
+    assertEquals("logo_burst", burst.toArgb(), resourceColor(R.color.logo_burst))
+    assertEquals("logo_on_burst", onBurst.toArgb(), resourceColor(R.color.logo_on_burst))
+    assertEquals("splash_ink", ink.toArgb(), resourceColor(R.color.splash_ink))
+  }
+
+  /**
+   * Breaks if the logo or settings colours in colors.xml stop copying the light theme, as when the
+   * swap is made in Color.kt only.
+   */
+  @Test
+  @Config(qualifiers = "notnight")
+  fun logoColourResources_copyTheLightTheme() {
+    assertLogoColours(primaryLight, onPrimaryLight, onBackgroundLight)
+    assertEquals(
+        "settings_primary_light",
+        primaryLight.toArgb(),
+        resourceColor(R.color.settings_primary_light),
+    )
+  }
+
+  /**
+   * Breaks if the night values of the logo colours stop copying the dark theme, leaving an ink
+   * burst on the dark start screen.
+   */
+  @Test
+  @Config(qualifiers = "night")
+  fun logoColourResources_copyTheDarkTheme() {
+    assertLogoColours(primaryDark, onPrimaryDark, onBackgroundDark)
   }
 }

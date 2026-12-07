@@ -1,11 +1,11 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,13 +33,6 @@ class PriorityColorsTest {
           Triple("high", priorityHighContainerDark, onPriorityHighContainerDark),
           Triple("urgent", priorityUrgentContainerDark, onPriorityUrgentContainerDark),
       )
-
-  /** The WCAG contrast ratio between [a] and [b], from 1 to 21. */
-  private fun contrast(a: Color, b: Color): Float {
-    val lighter = maxOf(a.luminance(), b.luminance())
-    val darker = minOf(a.luminance(), b.luminance())
-    return (lighter + 0.05f) / (darker + 0.05f)
-  }
 
   private fun assertReadable(pills: List<Triple<String, Color, Color>>) =
       pills.forEach { (name, container, content) ->
