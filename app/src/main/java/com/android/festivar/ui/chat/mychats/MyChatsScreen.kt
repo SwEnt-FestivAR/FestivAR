@@ -24,10 +24,13 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
+import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.chat.ChatRow
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.RefreshableStateList
+import com.android.festivar.ui.components.states.TouchingRowsSpacing
 import com.android.festivar.ui.theme.AppTheme
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -53,7 +56,7 @@ object MyChatsScreenTestTags {
 @Composable
 fun MyChatsScreen(
     viewModel: MyChatsViewModel,
-    onSelectEvent: (eventId: String) -> Unit = {},
+    onSelectEvent: (eventId: String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsState()
 
@@ -112,6 +115,7 @@ fun MyChatsContent(
         listTestTag = MyChatsScreenTestTags.CHAT_LIST,
         // No floating button to scroll the last row above
         contentPadding = PaddingValues(horizontal = 20.dp),
+        itemSpacing = TouchingRowsSpacing,
     ) {
       items(uiState.chats, key = { it.eventId }) { item ->
         ChatRow(
@@ -130,19 +134,26 @@ fun MyChatsContent(
 
 private val previewZone = ZoneId.of("Europe/Zurich")
 
-private fun previewMessage(
-    id: String,
-    authorId: String,
-    day: Int,
-    hour: Int,
-    minute: Int,
-    text: String,
-) =
+private fun previewSentAt(day: Int, hour: Int, minute: Int) =
+    ZonedDateTime.of(2026, 10, day, hour, minute, 0, 0, previewZone)
+
+private fun previewText(id: String, authorId: String, sentAt: ZonedDateTime, text: String) =
+    ChatMessage(id, authorId, sentAt, MessageContent.Text(text))
+
+private fun previewVoice(id: String, authorId: String, sentAt: ZonedDateTime) =
     ChatMessage(
         id,
         authorId,
-        ZonedDateTime.of(2026, 10, day, hour, minute, 0, 0, previewZone),
-        MessageContent.Text(text),
+        sentAt,
+        MessageContent.Voice(
+            VoiceNote(
+                id,
+                "https://example.com/$id.m4a",
+                Duration.ofSeconds(4),
+                sentAt,
+                listOf(0.5f),
+            )
+        ),
     )
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
@@ -156,12 +167,10 @@ internal fun MyChatsContentPreview() {
                       eventId = "asso",
                       eventTitle = "Fête de l'Asso 2026",
                       lastMessage =
-                          previewMessage(
+                          previewText(
                               "m1",
                               "u1",
-                              19,
-                              14,
-                              2,
+                              previewSentAt(19, 14, 2),
                               "Gates open at 10:00, see you there",
                           ),
                       lastMessageAuthor = User(uid = "u1", name = "Muriel"),
@@ -169,21 +178,34 @@ internal fun MyChatsContentPreview() {
                   MyChatsItem(
                       eventId = "vidy",
                       eventTitle = "Vidy Fest",
-                      lastMessage = previewMessage("m2", "u2", 19, 11, 15, "Stage plan is updated"),
+                      lastMessage =
+                          previewText(
+                              "m2",
+                              "u2",
+                              previewSentAt(19, 11, 15),
+                              "Sound check moved to 16:00",
+                          ),
                       lastMessageAuthor = User(uid = "u2", name = "Sam"),
                   ),
                   MyChatsItem(
                       eventId = "balelec",
                       eventTitle = "Balélec 2026",
-                      lastMessage = previewMessage("m3", "u3", 16, 9, 30, "Tents are up"),
+                      lastMessage = previewVoice("m3", "u3", previewSentAt(16, 9, 30)),
                       lastMessageAuthor = User(uid = "u3", name = "Lea"),
                   ),
                   MyChatsItem(
                       eventId = "sysmic",
                       eventTitle = "Sysmic Fair",
-                      lastMessage = previewMessage("m4", "me", 12, 18, 5, "Thanks everyone!"),
+                      lastMessage =
+                          previewText("m4", "me", previewSentAt(12, 18, 5), "Thanks everyone!"),
                       lastMessageAuthor = User(uid = "me", name = "Andi"),
                       isLastMessageOwn = true,
+                  ),
+                  MyChatsItem(
+                      eventId = "polynight",
+                      eventTitle = "Polynight",
+                      lastMessage = null,
+                      lastMessageAuthor = null,
                   ),
               ),
       )
