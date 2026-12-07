@@ -5,4 +5,5 @@
     <string name="edit_task_discard_title">Abandonner vos modifications ?</string>
     <string name="edit_task_error_load_failed">Impossible de charger la tâche.</string>
     <string name="edit_task_error_save_failed">Impossible d’enregistrer la tâche.</string>
+    <string name="edit_task_gone">Cette tâche n’existe plus.</string>
 </resources>

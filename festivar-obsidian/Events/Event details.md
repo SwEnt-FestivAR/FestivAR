@@ -29,7 +29,7 @@ The event details screen is the page of one event. Every member sees its title, 
 - Members:
   - The "Members" row is a `PeopleRow` given the members, the title "Members" and the subtitle "<n> member(s)". Tapping it opens a bottom sheet titled "Members" with the subtitle "<n> members · <event title>". Members are listed from the highest role to the lowest, grouped under "Owner", "Admins", "Staff managers", "Team leads", "Staff", "Visitors". Each row shows a role badge and "<n> task(s)", the number of event tasks the member is assigned to.
   - Tapping a member opens a dialog with their role badge, their task count, and the actions the current user may take on them: "Change role" and/or "Kick". Both are disabled while a change is being saved. A member with no allowed action gets a dialog without actions.
-  - "Change role" opens a picker titled "Change the role of <first name>" listing the roles the current user can give, highest first, with the member's present role marked "Current". Picking one opens the confirmation "Make <first name> <role>?" / "<full name> will get the permissions of this role in <event title>." with "Change role" and "Cancel". Confirming calls `changeRole(userId, newRole)` and closes the dialogs.
+  - "Change role" opens a picker titled "Change the role of <first name>" listing the roles the current user can give, highest first, with the member's present role marked "Current". Picking one opens the confirmation "Make <first name> <role>?" / "<full name> will get the permissions of this role in <event title>." with "Change role" and "Cancel". If the role lacks `CAN_SEE_TASK` or `CAN_TAKE_TASK` (today only "Visitor"), the message ends with "and lose its tasks." instead, since `DataRepository.changeRole` then unassigns the member from the tasks of the event. Confirming calls `changeRole(userId, newRole)` and closes the dialogs.
   - "Kick" opens the confirmation "Kick <full name>?" / "They leave <event title> and lose its tasks. They can join again with the join code." with "Kick" and "Cancel". Confirming calls `kickMember(userId)` and closes the dialogs.
   - When the name is empty, the user id is shown instead.
   - If the selected member is no longer in the event after a reload, their dialogs close.
@@ -55,7 +55,7 @@ Files in `ui/event/details/`.
 
 `EventDetailsViewModel` in `ui/event/details/EventDetailsViewModel.kt`.
 
-Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId: String`. It uses `dataRepository.eventsRepository`, `dataRepository.deleteEvent` and `dataRepository.kickMember`.
+Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId: String`. It uses `dataRepository.eventsRepository`, `dataRepository.deleteEvent`, `dataRepository.changeRole` and `dataRepository.kickMember`.
 
 `EventDetailsUIState`:
 
@@ -78,7 +78,7 @@ Functions:
 
 - `fetchEvent()`: does nothing while updating or deleting. Cancels the previous load, clears `errorMsg`, calls `eventsRepository.getEvent(eventId)`, then `ensureActive()`. Sets `isKicked` or the event with its permissions. A failure (after another `ensureActive()`) clears the event and permissions and sets `R.string.event_details_fetch_error`.
 - `deleteEvent()`: atomically sets `isDeleting` if `canDelete` (`getAndUpdate`), cancels the load in progress, then calls `dataRepository.deleteEvent(eventId)`. Success sets `isDeleted`. A failure resets `isDeleting` and sets `R.string.event_details_delete_error`.
-- `changeRole(userId, newRole)`: reads the latest event, applies `setRole(currentUserId, userId, newRole)` and saves it with `eventsRepository.editEvent`. Error message: `R.string.event_details_change_role_failed`.
+- `changeRole(userId, newRole)`: calls `dataRepository.changeRole(eventId, currentUserId, userId, newRole)`, then reads the event again. Error message: `R.string.event_details_change_role_failed`.
 - `kickMember(userId)`: calls `dataRepository.kickMember(eventId, currentUserId, userId)`, then reads the event again. Error message: `R.string.event_details_kick_failed`.
 - `clearError()`: sets `errorMsg = null`.
 - Private `save(failedMsg, applyAndResult)`: shared by the two changes. Requires a loaded event and no running change or deletion, cancels the load in progress, sets `isUpdating`, then shows the returned event with recomputed permissions or the error. The cancelled load is not restarted.
@@ -88,8 +88,9 @@ All work runs in `viewModelScope`; the state is a `MutableStateFlow`.
 ## Model
 
 - `Event` fields read: `title`, `closed`, `description`, `location`, `tasks` (`completed`, `assignees`), `members`, `roles`, `eventId`. Functions: `roleOf`, `canAct`, `setRole`, and the extensions `canSetRole`, `canKick`. See [[Events model]] and [[Event roles]].
-- `EventsRepository.getEvent` and `editEvent`.
+- `EventsRepository.getEvent`.
 - `DataRepository.deleteEvent(eventId)`: deletes the event and all its tasks, deletes the chats listed in `chatIds` when a chat repository is configured (a chat that does not exist is skipped), then removes the event from `User.joinedEvents` of each member and its tasks from their `User.tasksAssigned`. Throws `NoSuchElementException`, `IllegalArgumentException` or `DataInconsistencyException`.
+- `DataRepository.changeRole(eventId, actorId, userId, newRole)`: checks `Event.canSetRole` (through `Event.setRole`) before any write. If `newRole` lacks `CAN_SEE_TASK` or `CAN_TAKE_TASK` (a demotion to `VISITOR`), it also removes the member from the assignees of every task of the event and those tasks from their `User.tasksAssigned`; tasks they own stay theirs. Otherwise only the role is written.
 - `DataRepository.kickMember(eventId, actorId, userId)`: checks `Event.canKick` before any write, then does the same cleanup as `quitEvent`: it removes the member from the event (members and roles) and from the assignees of each of its tasks, and the event and its tasks from the user. Its KDoc says the Firestore rules check the permission again on the server. They do not yet: `firestore.rules` lets any signed-in user write any document, so `Event.canKick` is only checked in the app (#949).
 - See [[Data repository]].
 

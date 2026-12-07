@@ -31,6 +31,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.DiscardTaskDialog
 import com.android.festivar.ui.task.TaskFormBackHandling
@@ -47,15 +48,16 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /**
- * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error
- * with its retry; everything else keeps its tag from
+ * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error;
+ * its retry is the shared [RetryButton], with its own tag. Everything else keeps its tag from
  * [com.android.festivar.ui.task.create.CreateTaskScreenTestTags], as the Figma legend says.
  */
 object EditTaskScreenTestTags {
   const val SCREEN = "editTaskScreen"
   const val LOADING = "editTaskLoading"
   const val LOAD_ERROR = "editTaskLoadError"
-  const val LOAD_RETRY = "editTaskLoadRetry"
+  const val GONE = "editTaskGone"
+  const val GONE_CLOSE = "editTaskGoneClose"
 }
 
 /**
@@ -98,8 +100,9 @@ fun EditTaskScreen(
 
 /**
  * Stateless Edit task screen: the Create task form filled with the task once it is loaded, the load
- * error with a retry when a load failed, and otherwise a spinner. A user who cannot edit the task
- * never gets the form: [EditTaskScreen] leaves when [EditTaskUiState.canEdit] is false.
+ * error with a retry when a load failed, a sentence and a way out with no retry when the task
+ * exists no more, and otherwise a spinner. A user who cannot edit the task never gets the form:
+ * [EditTaskScreen] leaves when [EditTaskUiState.canEdit] is false.
  *
  * @param actions The form's input; `onCreate` saves the edit.
  * @param onRetry Loads the task again after a failed load.
@@ -114,6 +117,8 @@ fun EditTaskContent(
   Box(modifier = modifier.testTag(EditTaskScreenTestTags.SCREEN)) {
     val loadError = state.errorMsg
     when {
+      // First: a task deleted while its form is open leaves the form as well.
+      state.isGone -> NoForm(actions.onBack) { Gone(actions.onBack) }
       state.task != null ->
           CreateTaskContent(
               state = state.form.copy(errorMsg = state.errorMsg),
@@ -159,15 +164,34 @@ private fun LoadError(@StringRes message: Int, onRetry: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(EditTaskScreenTestTags.LOAD_ERROR),
     )
+    RetryButton(onClick = onRetry)
+  }
+}
+
+/** Says that the task exists no more, with the one thing left to do: leave. */
+@Composable
+private fun Gone(onClose: () -> Unit) {
+  Column(
+      modifier = Modifier.padding(horizontal = 32.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+        text = stringResource(R.string.edit_task_gone),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(EditTaskScreenTestTags.GONE),
+    )
     TextButton(
-        onClick = onRetry,
+        onClick = onClose,
         colors =
             ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ),
-        modifier = Modifier.testTag(EditTaskScreenTestTags.LOAD_RETRY),
+        modifier = Modifier.testTag(EditTaskScreenTestTags.GONE_CLOSE),
     ) {
-      Text(stringResource(R.string.action_retry))
+      Text(stringResource(R.string.action_close))
     }
   }
 }

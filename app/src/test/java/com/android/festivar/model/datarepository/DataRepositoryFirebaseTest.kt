@@ -6,6 +6,8 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryProvider
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.EventsRepositoryProvider
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryProvider
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.task.TasksRepositoryProvider
 import com.android.festivar.model.user.UsersRepositoryLocal
@@ -30,6 +32,7 @@ class DataRepositoryFirebaseTest {
     EventsRepositoryProvider.reset()
     UsersRepositoryProvider.reset()
     ChatRepositoryProvider.reset()
+    PlacedObjectsRepositoryProvider.reset()
   }
 
   // No FirebaseApp exists in a plain unit test: if building the data repository built a Firestore
@@ -48,6 +51,8 @@ class DataRepositoryFirebaseTest {
     EventsRepositoryProvider.repository = events
     UsersRepositoryProvider.repository = users
     ChatRepositoryProvider.repository = chats
+    val placedObjects = PlacedObjectsRepositoryLocal()
+    PlacedObjectsRepositoryProvider.repository = placedObjects
     // The default AuthRepositoryFirebase needs Firebase.auth, which is unavailable here.
     val auth = mockk<AuthRepository>()
 
@@ -58,5 +63,6 @@ class DataRepositoryFirebaseTest {
     assertSame(events, repository.eventsRepository)
     assertSame(users, repository.usersRepository)
     assertSame(chats, repository.chatRepository)
+    assertSame(placedObjects, repository.placedObjectsRepository)
   }
 }

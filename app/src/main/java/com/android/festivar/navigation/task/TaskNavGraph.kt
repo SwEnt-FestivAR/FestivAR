@@ -83,8 +83,7 @@ fun NavGraphBuilder.taskGraph(
       // No key needed: the view model is scoped to this back stack entry, which has its own
       // eventId.
       CreateTaskScreen(
-          viewModel =
-              viewModel { CreateTaskViewModel(eventId, { firebaseUser.uid }, dataRepository) },
+          viewModel = viewModel { CreateTaskViewModel(eventId, firebaseUser.uid, dataRepository) },
           onBack = leave,
           onTaskCreated = leave,
       )
@@ -140,7 +139,7 @@ fun NavGraphBuilder.taskGraph(
       require(taskId.isNotBlank()) { "taskId must not be blank" }
       // No key needed: the view model is scoped to this back stack entry, which has its own taskId.
       EditTaskScreen(
-          viewModel = viewModel { EditTaskViewModel(taskId, { firebaseUser.uid }, dataRepository) },
+          viewModel = viewModel { EditTaskViewModel(taskId, firebaseUser.uid, dataRepository) },
           onBack = leave,
           onSaved = leave,
       )

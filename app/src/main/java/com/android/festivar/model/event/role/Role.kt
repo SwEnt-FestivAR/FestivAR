@@ -68,6 +68,13 @@ enum class Role(val permissions: Set<Permission>) {
   }
 
   /**
+   * Whether a member with this [Role] can see and take tasks, and so stays assigned to them. A
+   * member given a [Role] without it is unassigned from the tasks of the event.
+   */
+  val canHoldTasks: Boolean
+    get() = hasPermission(CAN_SEE_TASK) && hasPermission(CAN_TAKE_TASK)
+
+  /**
    * Returns whether this dominates strictly [that].
    *
    * @param that The [Role] we try to check if this dominates or not.
