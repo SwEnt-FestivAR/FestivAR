@@ -66,18 +66,20 @@ enum class OfflineReason(@StringRes val message: Int) {
  *
  * @param reason why the action needs a connection, shown under it while offline; null shows no
  *   message, for an action with no room for one (for example a row or a floating menu item).
- * @param isOnline whether the app is online; [LocalIsOnline] by default.
+ * @param isOnline whether the app is online; null, the default, follows [LocalIsOnline].
  */
 @Composable
 fun OnlineOnly(
     modifier: Modifier = Modifier,
     reason: OfflineReason? = null,
-    isOnline: Boolean = LocalIsOnline.current,
+    isOnline: Boolean? = null,
     content: @Composable (enabled: Boolean) -> Unit,
 ) {
+  // Read here rather than as the default value, so that Compose adds no code that never runs.
+  val online = isOnline ?: LocalIsOnline.current
   Column(modifier) {
-    content(isOnline)
-    if (!isOnline && reason != null) {
+    content(online)
+    if (!online && reason != null) {
       Text(
           stringResource(reason.message),
           Modifier.padding(top = 4.dp).testTag(OfflineTestTags.reason(reason)),
@@ -92,11 +94,12 @@ fun OnlineOnly(
  * The shared offline indicator: a band that slides in while the app is offline and slides out when
  * the connection comes back. Each screen places it under its top bar.
  *
- * @param isOnline whether the app is online; [LocalIsOnline] by default.
+ * @param isOnline whether the app is online; null, the default, follows [LocalIsOnline].
  */
 @Composable
-fun OfflineBanner(modifier: Modifier = Modifier, isOnline: Boolean = LocalIsOnline.current) {
-  AnimatedVisibility(visible = !isOnline, modifier = modifier) {
+fun OfflineBanner(modifier: Modifier = Modifier, isOnline: Boolean? = null) {
+  val online = isOnline ?: LocalIsOnline.current
+  AnimatedVisibility(visible = !online, modifier = modifier) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
