@@ -341,10 +341,8 @@ private fun ChatMessagesList(
   val groupedMessages =
       remember(chat.messages) { chat.messages.groupBy { it.sentAt.toLocalDate() } }
   LaunchedEffect(chat.messages) {
-    if (chat.messages.isNotEmpty()) {
-      val lastIndex = groupedMessages.entries.sumOf { 1 + it.value.size } - 1
-      listState.animateScrollToItem(lastIndex)
-    }
+    val lastIndex = groupedMessages.entries.sumOf { 1 + it.value.size } - 1
+    listState.animateScrollToItem(lastIndex)
   }
 
   LazyColumn(

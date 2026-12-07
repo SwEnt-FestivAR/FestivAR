@@ -112,6 +112,30 @@ class ChatScreenRobolectricTest {
           members = listOf("u1", "u2"),
       )
 
+  private fun chatWithMessages(count: Int) =
+      sampleChat.copy(
+          messages =
+              (1..count).map { index ->
+                ChatMessage(
+                    messageId = "m$index",
+                    authorId = "u2",
+                    sentAt =
+                        ZonedDateTime.of(
+                            2026,
+                            10,
+                            17,
+                            13,
+                            58,
+                            index,
+                            0,
+                            ZoneOffset.UTC,
+                        ),
+                    content =
+                        MessageContent.Text(if (index == count) "Newest message" else "Old $index"),
+                )
+              },
+      )
+
   /** Breaks if the top bar fails to display the custom title or trigger the back callback. */
   @Test
   fun topBarDisplaysTitleAndTriggersBack() {
@@ -194,38 +218,29 @@ class ChatScreenRobolectricTest {
   /** Breaks if opening a long chat leaves the first message visible instead of the newest one. */
   @Test
   fun opensAtNewestMessage() {
-    val longChat =
-        sampleChat.copy(
-            messages =
-                (1..30).map { index ->
-                  ChatMessage(
-                      messageId = "m$index",
-                      authorId = "u2",
-                      sentAt =
-                          ZonedDateTime.of(
-                              2026,
-                              10,
-                              17,
-                              13,
-                              58,
-                              index,
-                              0,
-                              ZoneOffset.UTC,
-                          ),
-                      content =
-                          MessageContent.Text(if (index == 30) "Newest message" else "Old $index"),
-                  )
-                },
-        )
-
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
-            state = ChatUiState(chat = longChat, isLoading = false),
+            state = ChatUiState(chat = chatWithMessages(30), isLoading = false),
             currentUserId = "u2",
         )
       }
     }
+
+    composeTestRule.onNodeWithText("Newest message").assertIsDisplayed()
+  }
+
+  /** Breaks if new messages leave newest message offscreen in an open chat. */
+  @Test
+  fun scrollsToNewestMessageWhenMessagesArrive() {
+    val state = mutableStateOf(ChatUiState(chat = chatWithMessages(2), isLoading = false))
+    composeTestRule.setContent {
+      AppTheme { ChatContent(state = state.value, currentUserId = "u2") }
+    }
+    composeTestRule.waitForIdle()
+
+    state.value = state.value.copy(chat = chatWithMessages(30))
+    composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithText("Newest message").assertIsDisplayed()
   }
