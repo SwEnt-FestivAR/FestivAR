@@ -86,14 +86,13 @@ class EventFieldsLocationTest {
             notes = "",
             allowPast = false,
             enabled = enabled,
-            testTags = fieldTags,
+            testTags = fieldTags.copy(locationSuggestions = tags),
             onNameChange = {},
             onRangeChange = {},
             onLocationChange = { typed += it },
             onNotesChange = {},
             locationSuggestions = suggestions,
             onLocationSelect = { selected += it },
-            locationSuggestionTags = tags,
             onLocationFocusLost = { focusLost++ },
         )
       }
