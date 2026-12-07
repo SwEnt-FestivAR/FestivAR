@@ -86,6 +86,20 @@ class OnlineOnlyTest {
         .assertDoesNotExist()
   }
 
+  /** Breaks if an action greyed out without a reason shows a message, or can still be tapped. */
+  @Test
+  fun offlineWithoutReasonTheActionIsOnlyGreyedOut() {
+    online.value = false
+    setAction(reason = null)
+
+    composeTestRule.onNodeWithTag(ACTION).assertIsNotEnabled().performClick()
+
+    assertEquals(0, clicks)
+    OfflineReason.entries.forEach {
+      composeTestRule.onNodeWithTag(OfflineTestTags.reason(it)).assertDoesNotExist()
+    }
+  }
+
   private companion object {
     const val ACTION = "action"
   }
