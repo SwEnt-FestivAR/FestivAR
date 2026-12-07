@@ -78,7 +78,14 @@ internal object LoginScreenTestTags {
   const val CREATE_ACC_BUTTON = "createAccountButton"
 }
 
-/** Displays login fields and handles authentication events. */
+/**
+ * Displays login fields and handles authentication events.
+ *
+ * @param unexpectedSignOut true when the user was sent here by a sign-out they did not ask for: a
+ *   snackbar then tells them why. It is read once, when the screen is first drawn.
+ * @param onUnexpectedSignOutShown called when that snackbar is shown, so the caller can forget it
+ *   and the snackbar does not come back.
+ */
 @Composable
 fun LoginScreen(
     modifier: Modifier = Modifier,
@@ -86,6 +93,8 @@ fun LoginScreen(
     onSignUpClick: () -> Unit,
     onForgotPasswordClick: () -> Unit = {},
     onSignedIn: () -> Unit = {},
+    unexpectedSignOut: Boolean = false,
+    onUnexpectedSignOutShown: () -> Unit = {},
     credentialManager: CredentialManager = CredentialManager.create(LocalContext.current),
 ) {
   val context = LocalContext.current
@@ -93,11 +102,20 @@ fun LoginScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   val errorMessage = uiState.errorMsg?.let { stringResource(it) }
   var confirmAnonPopup by rememberSaveable { mutableStateOf(false) }
+  val unexpectedSignOutMessage = stringResource(R.string.login_unexpected_sign_out)
   LaunchedEffect(uiState.isSignedIn) { if (uiState.isSignedIn) onSignedIn() }
   LaunchedEffect(errorMessage) {
     errorMessage?.let { message ->
       snackbarHostState.showSnackbar(message)
       viewModel.clearError()
+    }
+  }
+  // Keyed on Unit, not on unexpectedSignOut: forgetting the flag below must not cancel the
+  // snackbar being shown.
+  LaunchedEffect(Unit) {
+    if (unexpectedSignOut) {
+      onUnexpectedSignOutShown()
+      snackbarHostState.showSnackbar(unexpectedSignOutMessage)
     }
   }
 
@@ -401,5 +419,33 @@ private fun LoginScreenPreview() {
         onForgotPasswordClick = {},
         onSignUpClick = {},
     ) {}
+  }
+}
+
+@Preview(showBackground = true, widthDp = 290, heightDp = 638)
+@Composable
+internal fun LoginScreenUnexpectedSignOutPreview() {
+  AppTheme(darkTheme = false) {
+    Scaffold(
+        snackbarHost = {
+          NoticeSnackbar(
+              message = stringResource(R.string.login_unexpected_sign_out),
+              actionLabel = stringResource(R.string.signup_snackbar_ok),
+              onAction = {},
+          )
+        },
+    ) { padding ->
+      LoginScreenContent(
+          uiState = LoginUIState(),
+          onEmailChange = {},
+          onPasswordChange = {},
+          onTogglePasswordVisibility = {},
+          onLoginClick = {},
+          onGoogleSignInClick = {},
+          onForgotPasswordClick = {},
+          onSignUpClick = {},
+          modifier = Modifier.padding(padding),
+      ) {}
+    }
   }
 }

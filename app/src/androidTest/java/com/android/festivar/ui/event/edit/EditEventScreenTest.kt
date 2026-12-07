@@ -23,6 +23,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.pickDays
@@ -134,17 +135,14 @@ class EditEventScreenTest {
     state.value = EditEventUIState(errorFetchMsg = R.string.edit_event_error_fetch_failed)
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_ERROR).assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.FETCH_RETRY)
-        .assertIsDisplayed()
-        .performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed().performClick()
     assertEquals(1, retryCount)
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertDoesNotExist()
 
     state.value = EditEventUIState()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_RETRY).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertDoesNotExist()
   }
 
@@ -258,7 +256,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     var backCount = 0
     composeTestRule.setContent {
@@ -302,7 +300,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     var savedCount = 0
     var backCount = 0
@@ -345,7 +343,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { "stranger" },
+            "stranger",
         )
     var backCount = 0
     composeTestRule.setContent {
@@ -377,7 +375,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     composeTestRule.setContent {
       AppTheme {
@@ -409,7 +407,7 @@ class EditEventScreenTest {
                 FakeAuthRepository(),
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
-            { event.ownerId },
+            event.ownerId,
         )
     composeTestRule.setContent {
       AppTheme {

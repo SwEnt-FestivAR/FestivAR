@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.authentication
 
 import androidx.credentials.CredentialManager
@@ -8,6 +9,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.navigation.AppScreens
+import com.android.festivar.navigation.UNEXPECTED_SIGN_OUT_KEY
 import com.android.festivar.ui.authentication.forgotpassword.ForgotPasswordScreen
 import com.android.festivar.ui.authentication.forgotpassword.ForgotPasswordViewModel
 import com.android.festivar.ui.authentication.login.LoginScreen
@@ -30,14 +32,19 @@ fun NavGraphBuilder.authGraph(
         onSignUpSuccess = navigator.onSignUpSuccess,
     )
   }
-  composable(route = AppScreens.Login.name) {
+  composable(route = AppScreens.Login.name) { backStackEntry ->
     val navigator = LoginNavigator(navController)
+    // Set by the signed-in gate after an unexpected sign-out. It lives in the saved state of this
+    // entry, so it survives a rotation, and is cleared once shown so the message is shown once.
+    val savedState = backStackEntry.savedStateHandle
     LoginScreen(
         credentialManager = credentialManager,
         viewModel = viewModel { LoginViewModel(dataRepository) },
         onSignUpClick = navigator.onSignUpClick,
         onForgotPasswordClick = navigator.onForgotPasswordClick,
         onSignedIn = navigator.onSignedIn,
+        unexpectedSignOut = savedState.get<Boolean>(UNEXPECTED_SIGN_OUT_KEY) == true,
+        onUnexpectedSignOutShown = { savedState[UNEXPECTED_SIGN_OUT_KEY] = false },
     )
   }
   composable(route = AppScreens.ForgotPassword.name) {

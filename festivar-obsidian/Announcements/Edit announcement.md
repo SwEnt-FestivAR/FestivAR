@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -46,10 +47,10 @@ The only state held in composables is the `askToDiscard` flag of `AnnouncementFo
 
 ## ViewModel
 
-`EditAnnouncementViewModel(eventId, announcementId, currentUserId, dataRepository, clock, saveTimeoutMs)` in `ui/announcement/edit/EditAnnouncementViewModel.kt`. It implements `AnnouncementFormEditor`.
+`EditAnnouncementViewModel(eventId, announcementId, userId, dataRepository, clock, saveTimeoutMs)` in `ui/announcement/edit/EditAnnouncementViewModel.kt`. It implements `AnnouncementFormEditor`.
 
 - `eventId`, `announcementId`: must not be blank (`init` throws `IllegalArgumentException`).
-- `currentUserId: () -> String`: asked at load and again at each save.
+- `userId: String`: the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at load and at each save.
 - `dataRepository: DataRepository`: only `eventsRepository` (`EventsRepository`) is used.
 - `clock: Clock`: gives the time of the edit, `Clock.systemDefaultZone()` by default.
 - `saveTimeoutMs: Long`: `ANNOUNCEMENT_SAVE_TIMEOUT_MS` (15 000 ms) by default.
@@ -75,7 +76,7 @@ Functions:
 - `editOrStoredCopy` (private): runs `editLatest(form)` inside `withTimeout(saveTimeoutMs)`. On a timeout or any other exception it calls `storedCopy`.
 - `editLatest` (private): reads the event, finds the latest stored announcement, checks `canEdit(event, latest)` (if false: `canEdit = false`, returns `null`, nothing written). Computes `at` = now, or `latest.updatedAt` when now is before it. Applies `editTitle(form.trimmedTitle, at)`, `editContent(form.trimmedContent, at)`, `editPriority(form.priority, at)` and calls `eventsRepository.editAnnouncement(eventId, edited)`.
 - `storedCopy` (private): inside `withTimeout(saveTimeoutMs)`, reads the event and returns the stored announcement only if `form.matches(it)`. A timeout or failure returns `null`.
-- `canEdit(event, announcement)` (private): `uid in event.roles && event.canEditAnnouncement(uid, announcement)`.
+- `canEdit(event, announcement)` (private): `userId in event.roles && event.canEditAnnouncement(userId, announcement)`.
 
 State is exposed as `uiState: StateFlow<EditAnnouncementUiState>`.
 
