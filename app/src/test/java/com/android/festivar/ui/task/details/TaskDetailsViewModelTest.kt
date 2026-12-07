@@ -12,6 +12,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -276,15 +277,15 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
-  /** Breaks if a missing task shows no load error, keeps loading, or clearError keeps the error. */
+  /** Breaks if a missing task is not reported as a load error, or dismissing clears it. */
   @Test
-  fun missingTask_setsErrorAndClearErrorResetsIt() {
+  fun missingTask_setsTheLoadErrorThatClearErrorKeeps() {
     val vm = TaskDetailsViewModel("missing", me, dataRepository).also { it.load() }
     assertNull(vm.uiState.value.task)
-    assertEquals(R.string.task_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
     vm.clearError()
-    assertNull(vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
   }
 
   /** Breaks if a reload after a failed load does not show the task and clear the error. */
@@ -292,13 +293,13 @@ class TaskDetailsViewModelTest {
   fun reloadAfterFailure_showsTheTaskAndClearsTheError() {
     repository.getFailure = IOException("offline")
     val vm = viewModel(task())
-    assertEquals(R.string.task_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertNull(vm.uiState.value.task)
 
     repository.getFailure = null
     vm.load()
 
-    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.hasLoadError)
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
@@ -337,9 +338,35 @@ class TaskDetailsViewModelTest {
 
     vm.load()
 
-    assertEquals(R.string.task_details_load_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
+    assertEquals("Run power to stage", vm.uiState.value.task?.title)
+  }
+
+  /** Breaks if a failed reload replaces the save error the user has not dismissed yet. */
+  @Test
+  fun failedReloadAfterAFailedSave_keepsBothErrors() {
+    val vm = viewModel(task())
+    repository.editFailure = IOException("no network")
+    vm.take()
+    repository.getFailure = IOException("offline")
+
+    vm.load()
+
+    assertTrue(vm.uiState.value.hasLoadError)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a reload does not report that it is loading, or drops the task shown meanwhile. */
+  @Test
+  fun whileReloading_theTaskStaysShown() {
+    val vm = viewModel(task())
+    repository.getGate = CompletableDeferred()
+
+    vm.load()
+
+    assertTrue(vm.uiState.value.isLoading)
     assertEquals("Run power to stage", vm.uiState.value.task?.title)
   }
 
@@ -819,7 +846,7 @@ class TaskDetailsViewModelTest {
     val state = viewModel(task()).uiState.value
 
     assertTrue(state.permissions.seeTaskPermission)
-    assertEquals(R.string.task_details_load_failed, state.errorMsg)
+    assertTrue(state.hasLoadError)
   }
 
   /** Breaks if the event cannot be read and the load still shows the task with no permission. */
@@ -830,7 +857,7 @@ class TaskDetailsViewModelTest {
 
     assertNull(state.task)
     assertTrue(state.permissions.seeTaskPermission)
-    assertEquals(R.string.task_details_load_failed, state.errorMsg)
+    assertTrue(state.hasLoadError)
   }
 
   /** Breaks if a role changed since the screen was opened is not applied by the next load. */
@@ -904,6 +931,18 @@ class TaskDetailsViewModelTest {
   fun load_populatesEventTitleFromTheEvent() {
     val vm = viewModel(task())
     assertEquals("Summer festival", vm.uiState.value.eventTitle)
+  }
+
+  /** Breaks if a reload after the priority was changed in Edit task still shows the old one. */
+  @Test
+  fun reloadAfterAnEdit_showsTheNewPriority() {
+    val vm = viewModel(task().copy(priority = Priority.LOW))
+    assertEquals(Priority.LOW, vm.uiState.value.task?.priority)
+
+    runBlocking { repository.local.editTask("t1", stored().copy(priority = Priority.HIGH)) }
+    vm.load()
+
+    assertEquals(Priority.HIGH, vm.uiState.value.task?.priority)
   }
 
   /** Breaks if a role changed meanwhile is not applied once an action is saved. */

@@ -65,8 +65,9 @@ class CreateEventViewModelTest {
 
   private lateinit var viewModel: CreateEventViewModel
 
-  private val startDate = LocalDate.now()
-  private val endDate = LocalDate.now().plusDays(1)
+  // Far in the future: the form refuses an end date in the past, so a fixed date must stay ahead.
+  private val startDate = LocalDate.of(2099, 3, 28)
+  private val endDate = startDate.plusDays(1)
   private val startTime = LocalTime.MIDNIGHT
   private val endTime = LocalTime.of(23, 0)
 
@@ -94,7 +95,7 @@ class CreateEventViewModelTest {
     assertEquals(endDate, state.range.endDate)
     assertEquals(startTime, state.range.startTime)
     assertEquals(endTime, state.range.endTime)
-    assertEquals("Main square", state.venue)
+    assertEquals("Main square", state.location)
     assertEquals("Bring the stage equipment", state.notes)
   }
 
@@ -149,7 +150,7 @@ class CreateEventViewModelTest {
             { it.updateRange(DateTimeRange(endDate = endDate)) },
             { it.updateRange(DateTimeRange(startTime = startTime)) },
             { it.updateRange(DateTimeRange(endTime = endTime)) },
-            { it.updateVenue("Main square") },
+            { it.updateLocation("Main square") },
             { it.updateNotes("Bring equipment") },
         )
     edits.forEach { edit ->
@@ -222,7 +223,7 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if the event built from the form loses a field, or turns the typed venue into a
+   * Breaks if the event built from the form loses a field, or turns the typed location text into a
    * location.
    */
   @Test
@@ -238,8 +239,8 @@ class CreateEventViewModelTest {
     assertEquals(listOf(creator), event.members)
     assertEquals(viewModel.uiState.value.startDateTime, event.startDate)
     assertEquals(viewModel.uiState.value.endDateTime, event.endDate)
-    // The typed venue has no coordinates, so it is not a location (the search will set one).
-    assertEquals("Main square", viewModel.uiState.value.venue)
+    // The typed text has no coordinates, so it is not a place (the search will set one).
+    assertEquals("Main square", viewModel.uiState.value.location)
     assertNull(event.location)
   }
 
@@ -319,8 +320,8 @@ class CreateEventViewModelTest {
   /** Breaks if an end date in the past is accepted. */
   @Test
   fun outdatedEndDateIsReported() {
-    val oldStartDate = LocalDate.now().minusDays(2)
-    val oldEndDate = LocalDate.now().minusDays(1)
+    val oldStartDate = LocalDate.of(2020, 3, 27)
+    val oldEndDate = LocalDate.of(2020, 3, 28)
     val state =
         CreateEventUIState(
             name = "Summer festival",
@@ -341,7 +342,8 @@ class CreateEventViewModelTest {
     fillRequiredFields()
     viewModel.createEvent()
 
-    val events = waitForEvents(eventsRepository)
+    waitForCreatedEventId()
+    val events = eventsRepository.getAllEvents()
     assertEquals(1, events.size)
     assertEquals("Summer festival", events.single().title)
     assertEquals(startDate, events.single().startDate.toLocalDate())
@@ -350,16 +352,20 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.createdEventId != null)
   }
 
-  /** Breaks if creating again after a success stores a second event. */
+  /**
+   * Breaks if a second createEvent starts a save once the event is created: the guard is read from
+   * isSaving, which createEvent sets before it launches anything, only when it lets the call
+   * through.
+   */
   @Test
   fun createEventDoesNotCreateAnotherEventAfterSuccess() = runBlocking {
     fillRequiredFields()
 
     viewModel.createEvent()
-    waitForEvents(eventsRepository)
+    waitForCreatedEventId()
 
     viewModel.createEvent()
-    delay(10.milliseconds)
+    assertFalse(viewModel.uiState.value.isSaving)
 
     assertEquals(1, eventsRepository.getAllEvents().size)
   }
@@ -503,7 +509,8 @@ class CreateEventViewModelTest {
 
     viewModel.createEvent()
 
-    val event = waitForEvents(eventsRepository).single()
+    waitForCreatedEventId()
+    val event = eventsRepository.getAllEvents().single()
     assertEquals(creator.uid, event.ownerId)
     assertEquals(listOf(creator), event.members)
     assertEquals(Role.OWNER, event.roles[creator.uid])
@@ -542,7 +549,7 @@ class CreateEventViewModelTest {
     assertEquals(endDate, failingViewModel.uiState.value.range.endDate)
     assertEquals(startTime, failingViewModel.uiState.value.range.startTime)
     assertEquals(endTime, failingViewModel.uiState.value.range.endTime)
-    assertEquals("Main square", failingViewModel.uiState.value.venue)
+    assertEquals("Main square", failingViewModel.uiState.value.location)
     assertEquals("Bring the stage equipment", failingViewModel.uiState.value.notes)
   }
 
@@ -1468,19 +1475,18 @@ class CreateEventViewModelTest {
             endTime = endTime,
         )
     )
-    viewModel.updateVenue("Main square")
+    viewModel.updateLocation("Main square")
     viewModel.updateNotes("Bring the stage equipment")
   }
 
-  private suspend fun waitForEvents(repository: EventsRepository): List<Event> {
-    var events = emptyList<Event>()
+  /**
+   * Waits until the save is over. The event reaches the repository before the state is updated, so
+   * checking the repository first can read the state in between.
+   */
+  private suspend fun waitForCreatedEventId() {
     withTimeout(5_000.milliseconds) {
-      while (events.isEmpty()) {
-        events = repository.getAllEvents()
-        if (events.isEmpty()) delay(10.milliseconds)
-      }
+      while (viewModel.uiState.value.createdEventId == null) delay(10.milliseconds)
     }
-    return events
   }
 
   private inline fun <T> withMimeTypeMap(extension: String? = "png", block: () -> T): T {

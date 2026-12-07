@@ -28,12 +28,14 @@ import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -86,6 +88,7 @@ class TaskDetailsContentTest {
       isLoading: Boolean = false,
       isUpdating: Boolean = false,
       errorMsg: Int? = null,
+      hasLoadError: Boolean = false,
       ownerName: String = "",
       permissions: TaskDetailsPermissions = volunteer,
   ) =
@@ -97,6 +100,7 @@ class TaskDetailsContentTest {
           errorMsg,
           ownerName,
           permissions = permissions,
+          hasLoadError = hasLoadError,
       )
 
   private fun show(
@@ -106,7 +110,7 @@ class TaskDetailsContentTest {
       onMarkDone: () -> Unit = {},
       onConfirmMarkDone: () -> Unit = onMarkDone,
       onDismissMarkDone: () -> Unit = {},
-      onRetry: () -> Unit = {},
+      onRefresh: () -> Unit = {},
       onDismissError: () -> Unit = {},
       onBack: () -> Unit = {},
       onEdit: (String) -> Unit = {},
@@ -122,7 +126,7 @@ class TaskDetailsContentTest {
         onMarkDone = onMarkDone,
         onConfirmMarkDone = onConfirmMarkDone,
         onDismissMarkDone = onDismissMarkDone,
-        onRetry = onRetry,
+        onRefresh = onRefresh,
         onDismissError = onDismissError,
         onEdit = onEdit,
         onDeleteTask = onDeleteTask,
@@ -147,6 +151,28 @@ class TaskDetailsContentTest {
         .onNodeWithTag(TaskDetailsScreenTestTags.PLACE)
         .assertTextContains("Location: Stage, north corner")
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
+  }
+
+  /** Breaks if a task with a priority does not show it next to its status, in the forms' words. */
+  @Test
+  fun taskWithAPriorityShowsItsPriorityBadge() {
+    show(state(task.copy(priority = Priority.URGENT)))
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.PRIORITY_BADGE)
+        .onChild()
+        .assertTextContains("Urgent")
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE)
+        .onChild()
+        .assertTextContains("Yours")
+  }
+
+  /** Breaks if a task without a priority shows a priority badge. */
+  @Test
+  fun taskWithoutAPriorityShowsNoPriorityBadge() {
+    show(state(task.copy(priority = Priority.NONE)))
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.PRIORITY_BADGE).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE).assertIsDisplayed()
   }
 
   /** Breaks if a completed task does not show the Done badge. */
@@ -334,7 +360,7 @@ class TaskDetailsContentTest {
   @Test
   fun loadingShowsASpinnerAndNoTask() {
     show(state(task = null, isLoading = true))
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertDoesNotExist()
   }
 
@@ -343,11 +369,11 @@ class TaskDetailsContentTest {
   fun loadErrorOffersRetry() {
     var retries = 0
     show(
-        state(task = null, errorMsg = R.string.task_details_load_failed),
-        onRetry = { retries++ },
+        state(task = null, hasLoadError = true),
+        onRefresh = { retries++ },
     )
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertEquals(1, retries)
   }
 

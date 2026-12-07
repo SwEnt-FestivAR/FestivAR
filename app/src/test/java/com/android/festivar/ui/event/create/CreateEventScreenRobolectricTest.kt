@@ -206,7 +206,7 @@ class CreateEventScreenRobolectricTest {
     actions.onBack()
     actions.onNameChange("name")
     actions.onRangeChange(DateTimeRange())
-    actions.onVenueChange("venue")
+    actions.onLocationChange("location")
     actions.onNotesChange("notes")
     actions.onCreate()
     actions.onDeleteImageClick()

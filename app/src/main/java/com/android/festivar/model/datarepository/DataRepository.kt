@@ -10,6 +10,7 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.user.User
@@ -37,6 +38,8 @@ import kotlinx.coroutines.withContext
  * @property eventsRepository The repository storing the [Event]s.
  * @property usersRepository The repository storing the [User]s.
  * @property chatRepository The repository storing the chats, when configured.
+ * @property placedObjectsRepository The repository storing the objects placed on the site of each
+ *   event, when configured.
  */
 interface DataRepository {
 
@@ -46,6 +49,7 @@ interface DataRepository {
   val usersRepository: UsersRepository
   val chatRepository: ChatRepository?
   val imageStorage: ImageStorage
+  val placedObjectsRepository: PlacedObjectsRepository?
 
   /**
    * Runs every undo, even if some fail, without being canceled by the calling coroutine.
@@ -194,8 +198,9 @@ interface DataRepository {
   }
 
   /**
-   * Deletes an [Event] and all its [Task]s, then removes the event from the [User.joinedEvents] of
-   * each member and its tasks from their [User.tasksAssigned].
+   * Deletes an [Event], all its [Task]s, its chats and the objects placed on its site, then removes
+   * the event from the [User.joinedEvents] of each member and its tasks from their
+   * [User.tasksAssigned].
    *
    * Only the members are updated: a user assigned to one of the tasks without being a member of the
    * event keeps the deleted task in [User.tasksAssigned].
@@ -212,6 +217,7 @@ interface DataRepository {
     val tasks = tasksRepository.getAllTasks(eventId)
     val userIds = event.members.map { it.uid }
     val users = usersRepository.getListUsers(userIds)
+    val placedObjects = placedObjectsRepository?.getObjects(eventId).orEmpty()
 
     // Compute the new versions that have to be stored.
     val newUsers = users.map {
@@ -246,6 +252,13 @@ interface DataRepository {
           } catch (_: NoSuchElementException) {
             // Events stored before chatIds existed may have no linked chat.
           }
+        }
+      }
+
+      placedObjectsRepository?.let {
+        for (placedObject in placedObjects) {
+          it.deleteObject(eventId, placedObject.objectId)
+          undoProcess.addFirst { it.addObject(placedObject) }
         }
       }
 

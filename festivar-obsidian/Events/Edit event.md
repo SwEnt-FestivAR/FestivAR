@@ -1,30 +1,32 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
+
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Edit event
 
-The edit event screen changes the title, dates and times, venue and notes of an existing event. Only a member whose role has `Permission.CAN_EDIT_EVENT` (staff manager, admin, owner) can use it; anyone else is sent back as soon as the event is loaded.
+The edit event screen changes the title, dates and times, location and notes of an existing event. Only a member whose role has `Permission.CAN_EDIT_EVENT` (staff manager, admin, owner) can use it; anyone else is sent back as soon as the event is loaded.
 
 ## Behaviour
 
 - Reached from the "Edit event" item of the top-bar menu on [[Event details]].
 - On entry `fetchEvent(eventId)` loads the event.
   - While loading: a centred spinner, no save bar.
-  - If the load fails: the error "Unable to load the event." with a "Retry" button that calls `fetchEvent` again.
+  - If the load fails: the error "Unable to load the event." with the shared `RetryButton` 8dp under the message (tag `RetryButtonTestTags.BUTTON`) that calls `fetchEvent` again.
   - If the current user is not a member or their role lacks `CAN_EDIT_EVENT`: `canEditEvent` becomes false and the screen calls `onBack()`.
-  - Otherwise the form is filled from the event: name = `title`, range = the local dates and times of `startDate` and `endDate`, venue = `location?.name` or empty, notes = `description`, image URL = `imageUrl` (or `null` when empty). The start and end zones are taken from the stored date-times.
+  - Otherwise the form is filled from the event: name = `title`, range = the local dates and times of `startDate` and `endDate`, location = `location?.name` or empty, notes = `description`, image URL = `imageUrl` (or `null` when empty). The start and end zones are taken from the stored date-times.
 - The form shows the shared fields of [[Event form and image handling]]. Past days can be picked (`allowPast = true`) and "Ends in the past" is never shown, so an event that has ended can still be saved. "Ends before it starts" still applies.
 - The screen draws no image area: `EditEventContent` contains only `EventFields`. The ViewModel has the image state and functions (`imageUrl`, `showDeleteImageConfirmation`, `updateImage`, `requestDeleteImage`, ...), but the edit screen does not call them and shows no image dialog.
 - The "Save changes" button is enabled when the form is valid, differs from the loaded event (`hasChanges`), and nothing is loading, saving or already saved (`canSave`). While saving it shows a spinner. The fields are not disabled during the save (`enabled` is not passed to `EventFields`).
 - Tapping "Save changes":
-  1. If no user is signed in (`currentUserId()` blank), the error "Unable to save the event changes." is shown and nothing is written.
-  2. The latest stored event is read again (15 second timeout). If the user can no longer edit it, nothing is written, `canEditEvent` becomes false and the screen leaves.
-  3. The form values (`title`, `description`, `startDate`, `endDate`, `location`, `imageUrl`) are copied onto that latest event, so members, roles, tasks, announcements and chats changed meanwhile are kept, and it is saved with `eventsRepository.editEvent` (15 second timeout).
-  4. On success the form is reloaded from the saved event (`load(eventToSave)`), `savedEventId` is set and the screen calls `onSaved`.
-  5. On a failure or timeout the event is read back. If the stored event has the same six form values as the edited one, the save counts as a success. Otherwise "Unable to save the event changes." is shown above the button.
-- Venue and location: the form only edits the venue text. If the text is unchanged, the event keeps its `location` (name and coordinates). If the text was changed in any way, the saved event gets `location = null`. A code comment says the place search (#705) is meant to replace this.
+  1. The latest stored event is read again (15 second timeout). If the user can no longer edit it, nothing is written, `canEditEvent` becomes false and the screen leaves.
+  2. The form values (`title`, `description`, `startDate`, `endDate`, `location`, `imageUrl`) are copied onto that latest event, so members, roles, tasks, announcements and chats changed meanwhile are kept, and it is saved with `eventsRepository.editEvent` (15 second timeout).
+  3. On success the form is reloaded from the saved event (`load(eventToSave)`), `savedEventId` is set and the screen calls `onSaved`.
+  4. On a failure or timeout the event is read back. If the stored event has the same six form values as the edited one, the save counts as a success. Otherwise "Unable to save the event changes." is shown above the button.
+- Location: the form only edits the location text. If the text is unchanged, the event keeps its `location` (name and coordinates). If the text was changed in any way, the saved event gets `location = null`. A code comment says the place search (#705) is meant to replace this.
 - Leaving (top-bar arrow or system back): `requestDiscard()`. Without changes the screen leaves at once. With changes, the dialog "Discard event edits?" / "What you typed will be lost." with "Discard" and "Keep editing". "Discard" restores the form to the loaded event and leaves.
 
 ## Screen
@@ -33,7 +35,7 @@ File `ui/event/edit/EditEventScreen.kt`.
 
 - `EditEventScreen(eventId, viewModel, onBack, onSaved, modifier)`: collects `uiState`; `LaunchedEffect(eventId)` fetches the event; other effects call `onBack` on `isDiscarded`, `onSaved` on `savedEventId != null`, and `onBack` when `canEditEvent` is false; a `BackHandler` calls `requestDiscard`.
 - `EditEventContent(state, actions: EditEventActions, modifier)`: stateless `Scaffold` tagged `editEventScreen` with `EditEventTopBar` (title "Edit event", back arrow), `EditEventSaveBar` as bottom bar (only when an event is loaded), and a body that is the form, the spinner or the fetch error. It also draws the `FestivarDiscardDialog`.
-- `EditEventActions`: `onBack`, `onRetry`, `onNameChange`, `onRangeChange`, `onVenueChange`, `onNotesChange`, `onSave`, `onCancelDiscard`, `onConfirmDiscard`.
+- `EditEventActions`: `onBack`, `onRetry`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onNotesChange`, `onSave`, `onCancelDiscard`, `onConfirmDiscard`.
 - Shared components: `EventFields`, `FestivarDiscardDialog`, `FestivarFieldError`.
 - Test tags: `EditEventScreenTestTags`.
 
@@ -41,14 +43,14 @@ File `ui/event/edit/EditEventScreen.kt`.
 
 `EditEventViewModel` in `ui/event/edit/EditEventViewModel.kt`, a subclass of `EventFormViewModel<EditEventUIState>`.
 
-Constructor: `dataRepository: DataRepository`, `currentUserId: () -> String`, `saveTimeoutMs: Long = 15_000` (must be positive), `ioDispatcher: CoroutineDispatcher = IO`. It uses `dataRepository.eventsRepository` and `dataRepository.imageStorage`.
+Constructor: `dataRepository: DataRepository`, `userId: String`, `saveTimeoutMs: Long = 15_000` (must be positive), `ioDispatcher: CoroutineDispatcher = IO`. It uses `dataRepository.eventsRepository` and `dataRepository.imageStorage`. `userId` is the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each save.
 
 `EditEventUIState`:
 
 | Field | Meaning |
 |---|---|
 | `event: Event?` | The loaded event, `null` before loading. |
-| `name`, `venue`, `notes`, `range` | The draft values. |
+| `name`, `location`, `notes`, `range` | The draft values. |
 | `nameEdited` | The name was typed in, so the empty-name error may show. |
 | `isLoading` | The event is being fetched. |
 | `isSaving` | The save is running. |
@@ -60,7 +62,7 @@ Constructor: `dataRepository: DataRepository`, `currentUserId: () -> String`, `s
 | `errorMsg: Int?` | String resource of the save error. |
 | `imageUrl: String?`, `showDeleteImageConfirmation` | Image state, not shown by the screen. |
 
-Computed: `hasImage`, `startDateTime`, `endDateTime`, `nameError`, `endDateError` (past allowed), `isValid`, `hasChanges` (name, range, venue, notes or image URL differ from the event), `canSave`. `toEvent()` copies the draft onto the loaded event. `load(event)` (internal) fills the form from an event and resets every transient flag.
+Computed: `hasImage`, `startDateTime`, `endDateTime`, `nameError`, `endDateError` (past allowed), `isValid`, `hasChanges` (name, range, location, notes or image URL differ from the event), `canSave`. `toEvent()` copies the draft onto the loaded event. `load(event)` (internal) fills the form from an event and resets every transient flag.
 
 Functions (besides those inherited):
 
@@ -68,7 +70,7 @@ Functions (besides those inherited):
 - `fetchEvent(eventId)`: does nothing if an event is already loaded, a save is running or a load job is active. A blank id sets the fetch error, unless an event is already loaded (the nav graph already rejects blank ids with `requireEventId`). Otherwise loads with `eventsRepository.getEvent`, then `load(event)` or `canEditEvent = false`. Any exception other than cancellation sets `errorFetchMsg = R.string.edit_event_error_fetch_failed`.
 - `requestDiscard()`, `cancelDiscard()`, `confirmDiscard()`.
 - `saveChanges()`: the save described above. On cancellation `isSaving` is reset and the exception rethrown.
-- Private `canEdit(event)`: `uid in event.roles && event.canAct(uid, Permission.CAN_EDIT_EVENT)`.
+- Private `canEdit(event)`: `userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)`.
 
 ## Model
 
@@ -81,7 +83,7 @@ Functions (besides those inherited):
 
 - Route: `"EditEvent/{eventId}"` (`AppScreens.editEvent(eventId)`), one string argument `eventId`, which must not be blank (`requireEventId`).
 - `EditEventNavigator(navController, eventId)`: both `onBack` and `onSaved` call `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. The details screen reloads on resume, so the saved values are shown.
-- The ViewModel is created with `currentUserId = { firebaseUser.uid }`.
+- The ViewModel is created with `userId = firebaseUser.uid`.
 
 ## Files
 
