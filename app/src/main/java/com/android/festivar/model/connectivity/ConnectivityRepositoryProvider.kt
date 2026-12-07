@@ -49,8 +49,8 @@ object ConnectivityRepositoryProvider {
     }
 
   /**
-   * Goes back to the repository built by [init] (or the always-online one). Tests call it to undo an
-   * assignment.
+   * Goes back to the repository built by [init] (or the always-online one). Tests call it to undo
+   * an assignment.
    */
   fun reset() {
     override = null
