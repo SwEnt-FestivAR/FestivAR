@@ -132,9 +132,12 @@ private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
       enabled = enabled,
       // A player with nothing to play yet keeps the primary button of the design (the "send
-      // confirm" frame), it is only not pressable.
+      // confirm" frame), it is only not pressable. The enabled colours are named too: left out,
+      // Material draws the icon in the content colour around the button instead of `onPrimary`.
       colors =
           IconButtonDefaults.filledIconButtonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
               disabledContainerColor = MaterialTheme.colorScheme.primary,
               disabledContentColor = MaterialTheme.colorScheme.onPrimary,
           ),
