@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -422,9 +423,10 @@ private fun SubtitleText(text: String, tag: String) {
 
 /**
  * The side padding of the two buttons that share the bottom row. Material's 24dp leaves too little
- * room on a narrow phone: the label wraps and its second line is cut by the button.
+ * room on a narrow phone: the label wraps and its second line is cut by the button. 8dp is what the
+ * longest label, the French "Rendre la tâche", needs at 320dp.
  */
-private val PairedButtonPadding = PaddingValues(horizontal = 12.dp)
+private val PairedButtonPadding = PaddingValues(horizontal = 8.dp)
 
 /** The buttons at the bottom: only the actions the current status allows. */
 @Composable
@@ -459,6 +461,7 @@ private fun Actions(
             stringResource(R.string.details_give_back),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
       }
       Button(
@@ -473,6 +476,7 @@ private fun Actions(
             stringResource(R.string.details_mark_done),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp),
         )
       }
