@@ -22,6 +22,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.event.EventImageTestTags
 import com.android.festivar.ui.event.IconsType
 import com.android.festivar.ui.event.ImagePlaceholderPicker
 import com.android.festivar.ui.event.ImageViewer
@@ -188,7 +189,10 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if the image placeholder with the load icon crashes when it is drawn. */
+  /**
+   * Breaks if the placeholder of an image that loads shows no spinner, or tags it with another tag
+   * than the image loading one.
+   */
   @Test
   fun imagePlaceholderPickerDisplaysLoadIcon() {
     composeTestRule.setContent {
@@ -199,7 +203,8 @@ class CreateEventScreenRobolectricTest {
         )
       }
     }
-    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EventImageTestTags.LOADING).assertIsDisplayed()
   }
 
   /** Breaks if a default handler of CreateEventActions crashes when it is called. */
