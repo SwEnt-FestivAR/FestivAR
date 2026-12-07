@@ -102,6 +102,7 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `EditEventNavigator` | `onBack`, `onSaved` | `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. |
 | `JoinEventNavigator` | `onOpenEvent` | Navigates to the event details with `popUpTo("JoinEvent") { inclusive = true }`, so back from the event skips the join screen. |
 | `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateTask`, `CreateAnnouncement` and `Chat`. |
+| `AnnouncementFeedNavigator` | `onAddAnnouncement`, `onSelectAnnouncement` | Navigate only while the feed is the current entry. |
 | `ChatsOverviewNavigator` | `onCreateChat`, `onSelectChat` | Navigate only while the overview is the current entry. |
 | `TaskOverviewNavigator`, `TaskDetailsNavigator`, `AnnouncementDetailsNavigator`, `ProfileNavigator`, `JoinEventNavigator` | `onBack` (`onTaskDeleted`) | Plain `popBackStack()`, without the guard. `EditTask` also uses a plain `popBackStack()` for `onBack` and `onSaved`. |
 | `TaskDetailsNavigator`, `AnnouncementDetailsNavigator` | `onEdit` | Navigate with `launchSingleTop = true`, so a double tap opens the edit screen once. |
