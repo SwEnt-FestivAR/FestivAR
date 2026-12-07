@@ -216,7 +216,8 @@ data class Event(
    * @param announcement The [Announcement] that is going to be added to `this`, to be added to
    *   [announcements] list.
    * @return The [Event] but with [announcement] added to it.
-   * @throws IllegalArgumentException If an [Announcement] with the same
+   * @throws IllegalArgumentException If the title or the content of [announcement] is over its
+   *   limit ([Announcement.requireTextLimits]), if an [Announcement] with the same
    *   [Announcement.announcementId] is already in the event, or if the event already has
    *   [MAX_ANNOUNCEMENTS_PER_EVENT] announcements.
    */
@@ -366,6 +367,7 @@ internal fun List<Announcement>.announcementOrNull(announcementId: String): Anno
 
 /** [Event.addAnnouncement] on the list alone, also used by EventRepositoryFirebase. */
 internal fun List<Announcement>.withAnnouncement(announcement: Announcement): List<Announcement> {
+  announcement.requireTextLimits()
   require(none { it.announcementId == announcement.announcementId }) {
     "This announcement is already in the event."
   }

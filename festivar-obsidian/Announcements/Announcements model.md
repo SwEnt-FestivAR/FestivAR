@@ -24,6 +24,10 @@ An immutable data class. Every "change" returns a new `Announcement`.
 | `links` | `List<String>` | `emptyList()` | Links attached to the announcement. |
 | `pinned` | `Boolean` | `false` | Whether it is pinned to the top of the feed. |
 
+Limits, top-level constants of `Announcement.kt`: `ANNOUNCEMENT_TITLE_MAX_LENGTH = 80` and `ANNOUNCEMENT_CONTENT_MAX_LENGTH = 500`. They are not rules of `init` and `fromMap` does not check them, so an announcement stored before the limits (or by another client) stays readable, and can still be pinned. They are checked where an announcement is published or edited:
+- `requireTextLimits()` throws `IllegalArgumentException` "The title cannot exceed 80 characters." or "The content cannot exceed 500 characters." (a text of exactly the limit passes). `Event.addAnnouncement` and `withAnnouncement` call it first, so `addAnnouncement` of both repositories refuses a text over a limit.
+- `editTitle` and `editContent` refuse a new text over its limit with the same messages. Each looks only at its own text.
+
 Rules checked in `init` (each throws `IllegalArgumentException`):
 - `announcementId` is not blank ("The announcementId cannot be empty.").
 - `title` is not blank ("The title cannot be empty.").
@@ -33,8 +37,8 @@ Rules checked in `init` (each throws `IllegalArgumentException`):
 The model allows a blank `content`. Only the form requires one (see [[Announcement form]]).
 
 Functions that return an edited copy. All except `togglePin` take the time of the edit `at`, set `updatedAt = at`, and throw `IllegalArgumentException` ("The modification cannot be before the previous one.") when `at` is strictly before the current `updatedAt`:
-- `editTitle(newTitle, at)`: also throws if `newTitle` is blank.
-- `editContent(newContent, at)`.
+- `editTitle(newTitle, at)`: also throws if `newTitle` is blank or over 80 characters.
+- `editContent(newContent, at)`: also throws if `newContent` is over 500 characters.
 - `editPriority(newPriority, at)`.
 - `addLink(link, at)`: throws if `link` is blank or already present.
 - `removeLink(link, at)`: throws if `link` is not present.
@@ -57,7 +61,7 @@ Enum with `INFO`, `WARNING`, `URGENT`.
 - `MAX_ANNOUNCEMENTS_PER_EVENT = 100`.
 - `Event.init` requires that no two announcements share an `announcementId` ("An announcement is duplicated.") and that there are at most 100 ("An event cannot have more than 100 announcements.").
 - `addAnnouncement(announcement)`, `editAnnouncement(announcement)`, `removeAnnouncement(announcementId)` return a new `Event`. `announcementOrNull(announcementId)` finds one or returns `null`.
-- The same four operations exist on the list alone as `internal` extensions (`withAnnouncement`, `withEditedAnnouncement`, `withoutAnnouncement`, `announcementOrNull`), used by `EventRepositoryFirebase`. `withAnnouncement` throws if the id is already used ("This announcement is already in the event.") or the list already has 100 items. `withEditedAnnouncement` and `withoutAnnouncement` throw "This announcement is not in the event." when the id is unknown. `withEditedAnnouncement` keeps the position in the list.
+- The same four operations exist on the list alone as `internal` extensions (`withAnnouncement`, `withEditedAnnouncement`, `withoutAnnouncement`, `announcementOrNull`), used by `EventRepositoryFirebase`. `withAnnouncement` first calls `announcement.requireTextLimits()`, then throws if the id is already used ("This announcement is already in the event.") or the list already has 100 items. `withEditedAnnouncement` and `withoutAnnouncement` throw "This announcement is not in the event." when the id is unknown. `withEditedAnnouncement` keeps the position in the list.
 
 ### Permissions (`model/event/role/Permission.kt`, `Role.kt`, `model/event/EventPermissionHandler.kt`)
 
@@ -80,7 +84,7 @@ Enum with `INFO`, `WARNING`, `URGENT`.
 
 - `getNewUid(): String`: not `suspend`, takes no event and throws nothing. A new id, used as `announcementId` by [[Create announcement]].
 - `getEvent(eventId): Event`: the event with its `announcements`. Every screen of the area reads announcements this way.
-- `addAnnouncement(eventId, announcement)`: adds it. Throws `IllegalArgumentException` if the id is already used in the event or the event already has `MAX_ANNOUNCEMENTS_PER_EVENT` announcements.
+- `addAnnouncement(eventId, announcement)`: adds it. Throws `IllegalArgumentException` if the title or the content is over its limit, the id is already used in the event or the event already has `MAX_ANNOUNCEMENTS_PER_EVENT` announcements.
 - `editAnnouncement(eventId, announcement)`: replaces the announcement with the same id. Throws `IllegalArgumentException` if the event has none with that id.
 - `setAnnouncementPinned(eventId, announcementId, pinned): Announcement`: sets only the pinned state and returns the updated announcement. Throws `IllegalArgumentException` if the announcement is not in the event.
 - `deleteAnnouncement(eventId, announcementId)`: removes it. Throws `IllegalArgumentException` if the event has none with that id. No ViewModel calls it yet.

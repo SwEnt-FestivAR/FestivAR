@@ -13,7 +13,7 @@ The form that publishes a new announcement in an event: a title, a description a
 1. The screen opens from the "Add announcement" button of the [[Announcement feed]], which is shown only to users who may create.
 2. The form (see [[Announcement form]]) starts empty with the priority "Info". The top bar reads "Create announcement" and the button reads "Publish".
 3. When the screen opens, the ViewModel loads the event to check the user's role. If the user is not a member or their role cannot create announcements, the screen leaves (`onBack`). If this load fails, nothing changes and the form stays open.
-4. "Publish" is enabled when the title and the description are both not blank, no save is running, nothing was published yet and the user may create. Field errors: "Give the announcement a title" and "Write the announcement", each shown once its field was edited and is blank. Limits: title 80 characters, description 500 characters.
+4. "Publish" is enabled when the title and the description are both not blank and within their limits, no save is running, nothing was published yet and the user may create. Field errors: "Give the announcement a title" and "Write the announcement", each shown once its field was edited and is blank. Limits: title 80 characters, description 500 characters.
 5. Tapping "Publish":
    - the inputs lock and the button shows a spinner (content description "Publishing");
    - the event is read again and the role checked again. If the role no longer allows it, nothing is saved and the screen leaves;
@@ -24,7 +24,7 @@ The form that publishes a new announcement in an event: a title, a description a
    - if it is not stored, or the check fails, "Unable to publish the announcement." is shown above the button and the user can tap "Publish" again. A retry reuses the same announcement id and the same time, so it cannot create a duplicate or move the announcement in the feed.
 7. Going back with something typed (a non-empty title or description, or a priority other than "Info") opens the discard dialog "Discard this announcement?" / "What you typed will be lost." with "Discard" and "Keep editing". With nothing typed, back leaves at once. During a save, back does nothing.
 
-An event can hold at most 100 announcements (`MAX_ANNOUNCEMENTS_PER_EVENT`). Adding one more is refused by the repository and ends as "Unable to publish the announcement."
+An event can hold at most 100 announcements (`MAX_ANNOUNCEMENTS_PER_EVENT`). Adding one more is refused by the repository and ends as "Unable to publish the announcement." So is a title over 80 or a description over 500 characters (`Announcement.requireTextLimits`, called by `Event.addAnnouncement`), which the form never offers.
 
 There is no offline handling in this code beyond the timeout above.
 
@@ -75,7 +75,7 @@ State is exposed as `uiState: StateFlow<CreateAnnouncementUiState>`.
 
 - `EventsRepository.getNewUid()`: the id of the new announcement.
 - `EventsRepository.getEvent(eventId)`: the roles, and the read-back after a failed save.
-- `EventsRepository.addAnnouncement(eventId, announcement)`: stores it. Throws `IllegalArgumentException` if the id is already in the event or the event already has 100 announcements, `NoSuchElementException` if the event does not exist.
+- `EventsRepository.addAnnouncement(eventId, announcement)`: stores it. Throws `IllegalArgumentException` if the id is already in the event, the event already has 100 announcements, or the title or the description is over its limit (`Announcement.requireTextLimits`), `NoSuchElementException` if the event does not exist.
 - `EventsRepository.editAnnouncement(eventId, announcement)`: used only in the recovery path described above.
 - The announcement is built with `links = emptyList()` and `pinned = false`.
 - See [[Announcements model]] for the storage.
