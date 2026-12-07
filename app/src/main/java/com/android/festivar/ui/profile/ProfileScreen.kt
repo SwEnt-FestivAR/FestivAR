@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored by Copilot
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.profile
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,6 +50,7 @@ import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
@@ -71,7 +73,6 @@ object ProfileScreenTestTags {
   const val UPGRADE_BUTTON = "profileUpgradeButton"
   const val UPGRADE_SHEET = "profileUpgradeSheet"
   const val SIGN_OUT_BUTTON = "profileSignOutButton"
-  const val RETRY_BUTTON = "profileRetryButton"
   const val ERROR_MESSAGE = "profileErrorMessage"
   const val SURNAME_ERROR = "profileSurnameError"
   const val NAME_ERROR = "profileNameError"
@@ -94,6 +95,8 @@ object ProfileScreenTestTags {
  * @param profileViewModel Holds the profile shown and edited by the screen.
  * @param onBack Called when the user clicks on the back arrow of the top bar.
  * @param onSignedOut Called once the user is signed out, so the caller can go to the login screen.
+ * @param onSignOutStarted Called just before the user's own sign-out starts (the Sign out button,
+ *   or its confirmation for an anonymous user), so the caller knows that this sign-out is expected.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +104,7 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel,
     onBack: () -> Unit = {},
     onSignedOut: () -> Unit = {},
+    onSignOutStarted: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     credentialManager: CredentialManager? = null,
     launchPhotoPicker: ((String) -> Unit)? = null,
@@ -176,6 +180,7 @@ fun ProfileScreen(
             if (profileUIState.isUserAnonymous) {
               profileViewModel.showSignOutWarning()
             } else {
+              onSignOutStarted()
               profileViewModel.signOut()
             }
           },
@@ -209,6 +214,7 @@ fun ProfileScreen(
             dismissText = stringResource(R.string.action_cancel),
             onConfirm = {
               profileViewModel.hideSignOutWarning()
+              onSignOutStarted()
               profileViewModel.signOut()
             },
             onDismiss = profileViewModel::hideSignOutWarning,
@@ -282,12 +288,7 @@ internal fun ProfileScreenContent(
     // The load failed: there is nothing to edit, so only offer to try again or to sign out.
     if (uiState.user == null) {
       Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        Button(
-            onClick = onRetryClick,
-            modifier = Modifier.testTag(ProfileScreenTestTags.RETRY_BUTTON),
-        ) {
-          Text(text = stringResource(R.string.profile_retry))
-        }
+        RetryButton(onClick = onRetryClick)
       }
       SignOutButton(
           onClick = onSignOutClick,

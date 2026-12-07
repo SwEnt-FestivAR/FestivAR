@@ -13,7 +13,7 @@ The list of every task of one event. A member whose role has `Permission.CAN_SEE
 2. On every `ON_RESUME`, including the first, the screen calls `refresh()`. So a task created on the next screen appears when the user comes back.
 3. While the first load runs and no section is shown, a spinner is displayed.
 4. If the load proves that the user may not see the tasks, `permissions.canSeeTasks` becomes false and the screen calls `onBack` at once. No error is shown and the tasks are not fetched.
-5. If the load fails, the previous sections and permissions stay and an error line appears under the chips with a "Retry" button. The text is the message of the exception (`e.message ?: e.toString()`), not a string resource.
+5. If the load fails, the previous sections and permissions stay and an error line appears under the chips with the compact shared `RetryButton` (tag `RetryButtonTestTags.BUTTON`). The text is the message of the exception (`e.message ?: e.toString()`), not a string resource.
 6. Four single-select chips filter the list, each with its count: "Open", "Mine", "Done", "All". "Open" is selected by default.
    - Open: not completed and `assignees.size < maxAssign`.
    - Mine: the user is an assignee (completed or not).

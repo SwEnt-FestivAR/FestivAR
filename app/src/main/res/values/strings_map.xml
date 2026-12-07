@@ -3,4 +3,7 @@
 <resources>
     <string name="full_screen_map_back">Navigate back</string>
     <string name="map_card_open">Open the full map</string>
+    <string name="event_map_title">Event map</string>
+    <string name="event_map_error">The map couldn\'t be loaded.</string>
+    <string name="event_map_error_hint">Check your connection, then try again.</string>
 </resources>

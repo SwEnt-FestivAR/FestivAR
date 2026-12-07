@@ -52,6 +52,9 @@ class CompassHeadingSource(context: Context) : HeadingSource {
     val listener =
         object : SensorEventListener {
           override fun onSensorChanged(event: SensorEvent) {
+            // Nothing promises a sensor only gives finite values, and one that is not would throw
+            // in the conversion, on the thread of the listener. The sample is dropped.
+            if (event.values.any { !it.isFinite() }) return
             val smoothed =
                 smoothHeading(heading, backCameraHeading(event.values), DEFAULT_HEADING_WEIGHT)
             heading = smoothed

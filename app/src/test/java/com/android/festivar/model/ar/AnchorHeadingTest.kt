@@ -109,4 +109,23 @@ class AnchorHeadingTest {
           }
     }
   }
+
+  /**
+   * Breaks if a camera heading that is not finite gives no heading when the phone is held down,
+   * which would make a broken compass look like a user holding the phone down, or is only refused
+   * for some directions.
+   */
+  @Test
+  fun aCameraHeadingThatIsNotFiniteIsRefusedWhateverTheDirections() {
+    listOf(Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN).forEach { bad ->
+      listOf(
+              { anchorHeadingDegrees(bad, 0.0, -1.0, 0.0, -1.0) },
+              { anchorHeadingDegrees(bad, 0.0, 0.0, 0.0, -1.0) },
+              { anchorHeadingDegrees(bad, 0.0, -1.0, 0.0, 0.0) },
+          )
+          .forEach { call ->
+            assertThrows("with $bad", IllegalArgumentException::class.java) { call() }
+          }
+    }
+  }
 }

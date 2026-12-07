@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +39,8 @@ internal fun ArCamera(viewModel: ArViewModel) {
       onSessionStarted = viewModel::onSessionStarted,
       onSessionResumed = viewModel::onSessionResumed,
       onPlaneFound = viewModel::onPlaneFound,
-      onAnchorPlaced = viewModel::onAnchorPlaced,
+      // No heading yet: the camera gives the anchor its compass heading in a later PR.
+      onAnchorPlaced = { viewModel.onAnchorPlaced(null) },
       onSessionFailed = viewModel::onSessionFailed,
   )
 }

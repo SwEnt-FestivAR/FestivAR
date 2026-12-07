@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored by Copilot
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.profile
 
 import android.app.Activity
@@ -48,6 +49,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.coEvery
 import io.mockk.every
@@ -117,6 +119,7 @@ class ProfileScreenTest {
       authRepository: AuthRepository = FakeAuthRepository(),
       onBack: () -> Unit = {},
       onSignedOut: () -> Unit = {},
+      onSignOutStarted: () -> Unit = {},
       onSettingsClick: () -> Unit = {},
       credentialManager: CredentialManager = mockk(relaxed = true),
       launchPhotoPicker: ((String) -> Unit)? = null,
@@ -142,6 +145,7 @@ class ProfileScreenTest {
             profileViewModel = viewModel,
             onBack = onBack,
             onSignedOut = onSignedOut,
+            onSignOutStarted = onSignOutStarted,
             credentialManager = credentialManager,
             onSettingsClick = onSettingsClick,
             launchPhotoPicker = launchPhotoPicker,
@@ -526,7 +530,7 @@ class ProfileScreenTest {
 
     waitForTag(ProfileScreenTestTags.ERROR_MESSAGE)
     composeTestRule.onNodeWithText(string(R.string.profile_load_failed)).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.RETRY_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
     saveButton().assertDoesNotExist()
   }
 
@@ -534,13 +538,13 @@ class ProfileScreenTest {
   @Test
   fun retryAfterAFailedLoadShowsTheProfile() {
     setProfile(usersRepository = usersFailingTheFirstLoad(), waitForLoad = false)
-    waitForTag(ProfileScreenTestTags.RETRY_BUTTON)
+    waitForTag(RetryButtonTestTags.BUTTON)
 
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.RETRY_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
 
     waitForTag(ProfileScreenTestTags.AVATAR)
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).assertTextContains(yasser.name)
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.RETRY_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
   }
 
   /** Breaks if an anonymous user signs out without the warning first. */
@@ -623,6 +627,58 @@ class ProfileScreenTest {
     waitForTag(ProfileScreenTestTags.ERROR_MESSAGE)
     composeTestRule.onNodeWithText(string(R.string.profile_sign_out_failed)).assertIsDisplayed()
     assertFalse(signedOut)
+  }
+
+  /**
+   * Breaks if Sign out stops calling onSignOutStarted, or calls it only once the sign-out has
+   * started, too late for the caller to know that this sign-out is expected.
+   */
+  @Test
+  fun signOutCallsOnSignOutStartedBeforeSigningOut() {
+    var signingOutWhenStarted: Boolean? = null
+    lateinit var viewModel: ProfileViewModel
+    viewModel =
+        setProfile(
+            authRepository = neverSigningOut(),
+            onSignOutStarted = { signingOutWhenStarted = viewModel.uiState.value.isSigningOut },
+        )
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(false, signingOutWhenStarted)
+    assertTrue(viewModel.uiState.value.isSigningOut)
+  }
+
+  /**
+   * Breaks if an anonymous user's Sign out calls onSignOutStarted when the warning only opens, or
+   * no longer calls it once they confirm.
+   */
+  @Test
+  fun anonymousSignOutCallsOnSignOutStartedOnlyOnceConfirmed() {
+    var started = false
+    setProfile(authRepository = anonymousAuthRepository(), onSignOutStarted = { started = true })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    assertFalse(started)
+
+    composeTestRule.onNodeWithText(string(R.string.action_continue_anyway)).performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(started)
+  }
+
+  /** Breaks if cancelling the anonymous sign-out warning calls onSignOutStarted. */
+  @Test
+  fun cancellingAnonymousSignOutDoesNotCallOnSignOutStarted() {
+    var started = false
+    setProfile(authRepository = anonymousAuthRepository(), onSignOutStarted = { started = true })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
+    composeTestRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+    composeTestRule.waitForIdle()
+
+    assertFalse(started)
   }
 
   /** Breaks if the back arrow stops calling onBack. */
