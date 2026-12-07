@@ -3,37 +3,51 @@
 package com.android.festivar.navigation.event
 
 import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
+import androidx.navigation.navOptions
 import com.android.festivar.navigation.AppScreens
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EventsOverviewNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = EventsOverviewNavigator(navController)
 
-  /** Breaks if selecting an event does not open its details route. */
+  /** Verifies that [route] was opened once, as a single-top destination. */
+  private fun verifyOpenedSingleTop(route: String) {
+    val options = slot<NavOptionsBuilder.() -> Unit>()
+    verify { navController.navigate(route, capture(options)) }
+    assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
+  }
+
+  /**
+   * Breaks if selecting an event does not open its details route, or a double tap opens it twice
+   * because `launchSingleTop` is dropped.
+   */
   @Test
   fun selectEventNavigatesToEventDetails() {
     navigator.onSelectEvent(mockk { every { eventId } returns "e1" })
 
-    verify { navController.navigate(AppScreens.eventDetails("e1")) }
+    verifyOpenedSingleTop(AppScreens.eventDetails("e1"))
   }
 
-  /** Breaks if Create does not open the Create event route. */
+  /** Breaks if Create does not open the Create event route, or a double tap opens it twice. */
   @Test
   fun addEventNavigatesToCreateEvent() {
     navigator.onAddEvent()
 
-    verify { navController.navigate(AppScreens.CreateEvent.name) }
+    verifyOpenedSingleTop(AppScreens.CreateEvent.name)
   }
 
-  /** Breaks if Join does not open the Join event route. */
+  /** Breaks if Join does not open the Join event route, or a double tap opens it twice. */
   @Test
   fun joinEventNavigatesToJoinEvent() {
     navigator.onJoinEvent()
 
-    verify { navController.navigate(AppScreens.JoinEvent.name) }
+    verifyOpenedSingleTop(AppScreens.JoinEvent.name)
   }
 }

@@ -105,6 +105,7 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `ChatsOverviewNavigator` | `onCreateChat`, `onSelectChat` | Navigate only while the overview is the current entry. |
 | `TaskOverviewNavigator`, `TaskDetailsNavigator`, `AnnouncementDetailsNavigator`, `ProfileNavigator`, `JoinEventNavigator` | `onBack` (`onTaskDeleted`) | Plain `popBackStack()`, without the guard. `EditTask` also uses a plain `popBackStack()` for `onBack` and `onSaved`. |
 | `TaskDetailsNavigator`, `AnnouncementDetailsNavigator` | `onEdit` | Navigate with `launchSingleTop = true`, so a double tap opens the edit screen once. |
+| `EventsOverviewNavigator` | `onSelectEvent`, `onJoinEvent`, `onAddEvent` | Navigate with `launchSingleTop = true`, so a double tap opens one destination. |
 | `ProfileNavigator` | `onSignedOut` | Navigates to `Login` and clears the whole back stack. |
 
 Tab navigation is described in [[Bottom bar]].
