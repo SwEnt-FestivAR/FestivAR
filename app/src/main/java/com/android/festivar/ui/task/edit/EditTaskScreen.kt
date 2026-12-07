@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,6 +29,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.DiscardTaskDialog
 import com.android.festivar.ui.task.TaskFormBackHandling
@@ -47,15 +46,14 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /**
- * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error
- * with its retry; everything else keeps its tag from
+ * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error;
+ * its retry is the shared [RetryButton], with its own tag. Everything else keeps its tag from
  * [com.android.festivar.ui.task.create.CreateTaskScreenTestTags], as the Figma legend says.
  */
 object EditTaskScreenTestTags {
   const val SCREEN = "editTaskScreen"
   const val LOADING = "editTaskLoading"
   const val LOAD_ERROR = "editTaskLoadError"
-  const val LOAD_RETRY = "editTaskLoadRetry"
 }
 
 /**
@@ -159,16 +157,7 @@ private fun LoadError(@StringRes message: Int, onRetry: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(EditTaskScreenTestTags.LOAD_ERROR),
     )
-    TextButton(
-        onClick = onRetry,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
-        modifier = Modifier.testTag(EditTaskScreenTestTags.LOAD_RETRY),
-    ) {
-      Text(stringResource(R.string.action_retry))
-    }
+    RetryButton(onClick = onRetry)
   }
 }
 

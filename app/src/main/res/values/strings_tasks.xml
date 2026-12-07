@@ -28,7 +28,6 @@
     <string name="overview_no_results">No task here matches “%1$s”.</string>
     <string name="overview_load_failed">Could not load the tasks. Try again.</string>
     <string name="overview_delete_failed">Could not delete the task. Try again.</string>
-    <string name="overview_retry">Retry</string>
     <string name="overview_add_task">Add task</string>
 
     <string name="pin_open">Open task</string>

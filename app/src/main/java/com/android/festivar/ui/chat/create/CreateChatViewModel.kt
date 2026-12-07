@@ -9,10 +9,14 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
-import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormEditor
 import com.android.festivar.ui.chat.ChatFormState
+import com.android.festivar.ui.chat.ChatFormUiState
+import com.android.festivar.ui.chat.applyChatFormEdit
+import com.android.festivar.ui.chat.canManageChat
+import com.android.festivar.ui.chat.selectedChatMemberIds
+import com.android.festivar.ui.chat.toggleChatMember
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,40 +28,26 @@ import kotlinx.coroutines.launch
 
 /** State displayed by the Create chat screen. */
 data class CreateChatUiState(
-    val event: Event? = null,
-    val form: ChatFormState = ChatFormState(),
-    val members: List<User> = emptyList(),
+    override val event: Event? = null,
+    override val form: ChatFormState = ChatFormState(),
+    override val members: List<User> = emptyList(),
     /** Selected IDs exclude the current user, who is included automatically. */
-    val selectedMemberIds: List<String> = emptyList(),
-    val currentUserId: String = "",
-    val isLoading: Boolean = false,
+    override val selectedMemberIds: List<String> = emptyList(),
+    override val currentUserId: String = "",
+    override val isLoading: Boolean = false,
     val isCreating: Boolean = false,
     val isCreated: Boolean = false,
-    val isAuthorized: Boolean? = null,
+    override val isAuthorized: Boolean? = null,
     @param:StringRes val errorMsg: Int? = null,
-) {
-  /** Total selected members, including the current user. */
-  val selectedMemberCount: Int
-    get() = selectedMemberIds.size + if (currentUserId.isNotBlank()) 1 else 0
+) : ChatFormUiState {
+  override val isSaving: Boolean
+    get() = isCreating
 
-  /** Whether the required name and at least one other event member are selected. */
+  override val isSaved: Boolean
+    get() = isCreated
+
   val canCreate: Boolean
-    get() {
-      val eventMemberIds = members.mapTo(mutableSetOf()) { it.uid }
-      return event != null &&
-          isAuthorized == true &&
-          form.isValid &&
-          currentUserId in eventMemberIds &&
-          selectedMemberIds.isNotEmpty() &&
-          selectedMemberIds.all { it != currentUserId && it in eventMemberIds } &&
-          !isLoading &&
-          !isCreating &&
-          !isCreated
-    }
-
-  /** Whether the form can still be changed. */
-  val isEditable: Boolean
-    get() = !isCreating && !isCreated
+    get() = canSubmit
 }
 
 private const val TAG = "CreateChatViewModel"
@@ -94,8 +84,7 @@ class CreateChatViewModel(
     loadJob = viewModelScope.launch {
       try {
         val event = dataRepository.eventsRepository.getEvent(eventId)
-        val isAuthorized =
-            currentUserId in event.roles && event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)
+        val isAuthorized = event.canManageChat(currentUserId)
         if (!isAuthorized) {
           _uiState.update { it.copy(isLoading = false, isAuthorized = false) }
           return@launch
@@ -122,7 +111,7 @@ class CreateChatViewModel(
   }
 
   override fun applyEdit(change: (ChatFormState) -> ChatFormState) {
-    _uiState.update { if (!it.isEditable) it else it.copy(form = change(it.form), errorMsg = null) }
+    _uiState.applyChatFormEdit(change) { state, form -> state.copy(form = form, errorMsg = null) }
   }
 
   /**
@@ -131,23 +120,8 @@ class CreateChatViewModel(
    * @param userId ID of the event member to toggle.
    */
   fun toggleMember(userId: String) {
-    _uiState.update { state ->
-      if (
-          !state.isEditable ||
-              state.event == null ||
-              userId == currentUserId ||
-              state.members.none { it.uid == userId }
-      ) {
-        state
-      } else {
-        val selected =
-            if (userId in state.selectedMemberIds) {
-              state.selectedMemberIds - userId
-            } else {
-              state.selectedMemberIds + userId
-            }
-        state.copy(selectedMemberIds = selected, errorMsg = null)
-      }
+    _uiState.toggleChatMember(userId) { state, selected ->
+      state.copy(selectedMemberIds = selected, errorMsg = null)
     }
   }
 
@@ -161,10 +135,7 @@ class CreateChatViewModel(
     viewModelScope.launch {
       try {
         val event = dataRepository.eventsRepository.getEvent(eventId)
-        if (
-            currentUserId !in event.roles ||
-                !event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)
-        ) {
+        if (!event.canManageChat(currentUserId)) {
           _uiState.update { it.copy(isCreating = false, isAuthorized = false) }
           return@launch
         }
@@ -172,11 +143,7 @@ class CreateChatViewModel(
             dataRepository.chatRepository
                 ?: throw IllegalStateException("Chat repository is not configured.")
         val memberIds =
-            before.members
-                .asSequence()
-                .map { it.uid }
-                .filter { it == currentUserId || it in before.selectedMemberIds }
-                .toList()
+            selectedChatMemberIds(before.members, currentUserId, before.selectedMemberIds)
         val chat =
             Chat(
                 chatId = chatRepository.getNewUid(),

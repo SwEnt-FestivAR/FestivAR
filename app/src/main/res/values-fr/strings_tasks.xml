@@ -32,7 +32,6 @@
     <string name="overview_no_results">Aucun résultat pour “%1$s”.</string>
     <string name="overview_load_failed">Impossible de charger les tâches. Réessayez.</string>
     <string name="overview_delete_failed">Impossible de supprimer la tâche. Réessayez.</string>
-    <string name="overview_retry">Réessayer</string>
     <string name="overview_add_task">Ajouter une tâche</string>
 
     <string name="pin_open">Ouvrir une tâche</string>

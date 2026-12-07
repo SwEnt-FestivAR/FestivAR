@@ -26,6 +26,7 @@ import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -173,16 +174,25 @@ class EditTaskViewModelTest {
     events.local.editEvent(event.eventId, event.copy(roles = event.roles + (userId to role)))
   }
 
-  private val viewModel = EditTaskViewModel("task-1", { "owner-1" }, dataRepository, zone = zone)
+  /** Stores the event without [userId], as kicking them out by an organizer would. */
+  private fun kick(userId: String) = runBlocking {
+    events.local.editEvent(
+        event.eventId,
+        event.copy(
+            members = event.members.filterNot { it.uid == userId },
+            roles = event.roles - userId,
+        ),
+    )
+  }
+
+  private val viewModel = EditTaskViewModel("task-1", "owner-1", dataRepository, zone = zone)
 
   private fun stored(): Task = runBlocking { local.getTask("task-1") }
 
   private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
   private fun loadedViewModel(saveTimeoutMs: Long = 15_000L): EditTaskViewModel =
-      EditTaskViewModel("task-1", { "owner-1" }, dataRepository, saveTimeoutMs, zone).apply {
-        load()
-      }
+      EditTaskViewModel("task-1", "owner-1", dataRepository, saveTimeoutMs, zone).apply { load() }
 
   /**
    * Breaks if the ViewModel loads at creation, reports loading before being asked, or accepts
@@ -231,8 +241,7 @@ class EditTaskViewModelTest {
     assertEquals("45", form.estimatedMinutes)
     assertEquals(zone, form.zone)
 
-    val elsewhere =
-        EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = ZoneId.of("UTC"))
+    val elsewhere = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = ZoneId.of("UTC"))
     elsewhere.load()
 
     val other = elsewhere.uiState.value
@@ -280,7 +289,7 @@ class EditTaskViewModelTest {
   /** Breaks if the load guard or the error reset blocks a retry after a failed load. */
   @Test
   fun aFailedLoadCanBeRetried() {
-    val vm = EditTaskViewModel("task-2", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-2", "owner-1", dataRepository, zone = zone)
     vm.load()
     assertEquals(R.string.edit_task_error_load_failed, vm.uiState.value.errorMsg)
 
@@ -297,29 +306,6 @@ class EditTaskViewModelTest {
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals("task-2", state.task?.taskId)
-  }
-
-  /**
-   * Breaks if save() checks a user id read at load time, so a user who signed out after the load
-   * can still save.
-   */
-  @Test
-  fun aUserWhoSignedOutBeforeSavingWritesNothingAndMustLeave() {
-    var user = "owner-1"
-    val vm = EditTaskViewModel("task-1", { user }, dataRepository, zone = zone)
-    vm.load()
-    vm.updateTitle("Run power to the main stage")
-    user = ""
-
-    vm.save()
-
-    val state = vm.uiState.value
-    assertEquals(0, repository.edits)
-    assertEquals(seeded, stored())
-    assertFalse(state.canEdit)
-    assertFalse(state.isSaving)
-    assertFalse(state.isSaved)
-    assertNull(state.errorMsg)
   }
 
   /** Breaks if the read-back is ignored, so a write that landed is reported as failed. */
@@ -367,7 +353,7 @@ class EditTaskViewModelTest {
             endTime = ZonedDateTime.of(day, END_OF_DAY, zone),
         )
     runBlocking { local.addTask(wholeDay) }
-    val vm = EditTaskViewModel("task-3", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-3", "owner-1", dataRepository, zone = zone)
 
     vm.load()
 
@@ -398,7 +384,7 @@ class EditTaskViewModelTest {
           )
       )
     }
-    val vm = EditTaskViewModel("task-4", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-4", "owner-1", dataRepository, zone = zone)
 
     vm.load()
 
@@ -431,7 +417,7 @@ class EditTaskViewModelTest {
   /** Breaks if loading a missing task leaves the screen loading or shows no error. */
   @Test
   fun aMissingTaskReportsTheLoadError() {
-    val vm = EditTaskViewModel("missing", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("missing", "owner-1", dataRepository, zone = zone)
 
     vm.load()
 
@@ -535,6 +521,27 @@ class EditTaskViewModelTest {
   }
 
   /**
+   * Breaks if a stored task with more people than the form allows can be saved as it is, shows no
+   * error, or cannot be repaired by typing a number within the range.
+   */
+  @Test
+  fun aStoredNumberOfPeopleAboveTheMaximumIsAnErrorUntilItIsCorrected() {
+    runBlocking { local.editTask(seeded.taskId, seeded.copy(maxAssign = MAX_MAX_ASSIGN + 1)) }
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+
+    assertEquals(FieldError.PEOPLE_OUT_OF_RANGE, viewModel.uiState.value.maxAssignError)
+    assertFalse(viewModel.uiState.value.canSave)
+    viewModel.save()
+    assertEquals(0, repository.edits)
+
+    viewModel.updateMaxAssign("10")
+
+    assertNull(viewModel.uiState.value.maxAssignError)
+    assertTrue(viewModel.uiState.value.canSave)
+  }
+
+  /**
    * Breaks if a maximum below the number of assignees shows no TOO_FEW_SLOTS error or can be saved.
    */
   @Test
@@ -563,7 +570,7 @@ class EditTaskViewModelTest {
   @Test
   fun aUserWhoCannotEditGetsNoFormAndCannotSave() {
     listOf("staff-1", "visitor-1", "someone-else").forEach { user ->
-      val vm = EditTaskViewModel("task-1", { user }, dataRepository, zone = zone)
+      val vm = EditTaskViewModel("task-1", user, dataRepository, zone = zone)
       vm.load()
       vm.updateTitle("Hijacked")
 
@@ -584,7 +591,7 @@ class EditTaskViewModelTest {
   /** Breaks if a member whose role has CAN_EDIT_TASK cannot edit a task they do not own. */
   @Test
   fun aTeamLeadWhoDoesNotOwnTheTaskCanEditAndSave() {
-    val vm = EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
     vm.load()
     vm.updateTitle("Run power to the main stage")
 
@@ -634,10 +641,32 @@ class EditTaskViewModelTest {
   /** Breaks if the role is only checked at load, so a user demoted since then can still save. */
   @Test
   fun aUserDemotedBeforeSavingWritesNothingAndMustLeave() {
-    val vm = EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
     vm.load()
     vm.updateTitle("Run power to the main stage")
     setRole("lead-2", Role.STAFF)
+
+    vm.save()
+
+    val state = vm.uiState.value
+    assertEquals(0, repository.edits)
+    assertEquals(seeded, stored())
+    assertFalse(state.canEdit)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if save() does not check that the user is still a member before reading their role, so a
+   * user kicked out since the load gets the save error instead of leaving, or can still save.
+   */
+  @Test
+  fun aUserKickedBeforeSavingWritesNothingAndMustLeave() {
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
+    vm.load()
+    vm.updateTitle("Run power to the main stage")
+    kick("lead-2")
 
     vm.save()
 
@@ -877,7 +906,7 @@ class EditTaskViewModelTest {
   /** Breaks if clearError keeps the message the snackbar shows. */
   @Test
   fun clearErrorRemovesTheMessage() {
-    val vm = EditTaskViewModel("missing", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("missing", "owner-1", dataRepository, zone = zone)
     vm.load()
     assertEquals(R.string.edit_task_error_load_failed, vm.uiState.value.errorMsg)
 
@@ -890,7 +919,7 @@ class EditTaskViewModelTest {
   @Test
   fun aBlankTaskIdFailsFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      EditTaskViewModel(" ", { "owner-1" }, dataRepository)
+      EditTaskViewModel(" ", "owner-1", dataRepository)
     }
   }
 

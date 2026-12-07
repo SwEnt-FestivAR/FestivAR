@@ -503,7 +503,7 @@ class AnnouncementFeedScreenTest {
             eventId = EVENT_ID,
             dataRepository =
                 DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
-            currentUserId = { userId },
+            userId = userId,
             clock = Clock.fixed(at(today, 15).toInstant(), zone),
         )
     composeTestRule.setContent {
