@@ -19,6 +19,8 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -166,6 +168,48 @@ class EventImageHandlerTest {
     assertEquals("https://example.com/new.png", state.imageUrl)
     assertFalse(state.isSaving)
     assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if an upload longer than the handler's time limit keeps the form saving instead of
+   * showing the error, or a handler built without a limit, as the edit form does, cuts a slow
+   * upload short.
+   */
+  @Test
+  fun uploadIsCutAtTheTimeLimitAndUnlimitedByDefault() = runTest {
+    val uri = mockk<Uri>()
+    val resolver = mockk<ContentResolver>()
+    val mimeTypeMap = mockk<MimeTypeMap>()
+    mockkStatic(MimeTypeMap::class)
+    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
+    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } answers { ByteArrayInputStream("bytes".toByteArray()) }
+    val cacheDir = File(requireNotNull(System.getProperty("java.io.tmpdir")))
+
+    coEvery { imageStorage.upload(any(), "events") } coAnswers { awaitCancellation() }
+    val limitedHandler = EventImageHandler(imageStorage, testDispatcher, uploadTimeoutMs = 1_000)
+    var createState = CreateEventUIState()
+    limitedHandler.updateImage(uri, resolver, cacheDir, createState, this, 7) { update ->
+      createState = update(createState)
+    }
+    advanceUntilIdle()
+    assertFalse(createState.isSaving)
+    assertNull(createState.imageUrl)
+    assertEquals(7, createState.errorMsg)
+
+    suspend fun slowUpload(): String {
+      delay(10 * 60_000L)
+      return "https://example.com/slow.png"
+    }
+    coEvery { imageStorage.upload(any(), "events") } coAnswers { slowUpload() }
+    var editState = EditEventUIState()
+    imageHandler.updateImage(uri, resolver, cacheDir, editState, this, 7) { update ->
+      editState = update(editState)
+    }
+    advanceUntilIdle()
+    assertEquals("https://example.com/slow.png", editState.imageUrl)
+    assertNull(editState.errorMsg)
   }
 
   /**
