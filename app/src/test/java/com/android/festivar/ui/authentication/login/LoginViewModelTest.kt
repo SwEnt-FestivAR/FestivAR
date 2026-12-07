@@ -14,6 +14,9 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -330,5 +333,82 @@ class LoginViewModelTest {
     assertTrue(viewModel.uiState.value.isSignedIn)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 1) { authRepository.signInWithGoogle(credential) }
+  }
+
+  /** Breaks if FirebaseAuthInvalidCredentialsException does not map to auth_wrong_password. */
+  @Test
+  fun firebaseAuthInvalidCredentialsExceptionShowsWrongPasswordError() {
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } returns
+        Result.failure(FirebaseAuthInvalidCredentialsException("error", "msg"))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertEquals(R.string.auth_wrong_password, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if FirebaseAuthInvalidUserException does not map to auth_unknown_account. */
+  @Test
+  fun firebaseAuthInvalidUserExceptionShowsUnknownAccountError() {
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } returns
+        Result.failure(FirebaseAuthInvalidUserException("error", "msg"))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertEquals(R.string.auth_unknown_account, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if FirebaseNetworkException does not map to auth_no_network. */
+  @Test
+  fun firebaseNetworkExceptionShowsNoNetworkError() {
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } returns
+        Result.failure(FirebaseNetworkException("network error"))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertEquals(R.string.auth_no_network, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if anonymousAuth while loading calls repository twice. */
+  @Test
+  fun anonymousAuthWhileLoadingDoesNotCallRepositoryTwice() {
+    val result = CompletableDeferred<Result<FirebaseUser>>()
+    coEvery { authRepository.signInAnonymous() } coAnswers { result.await() }
+
+    viewModel.anonymousAuth()
+    viewModel.anonymousAuth()
+    result.complete(Result.success(mockk()))
+    shadowOf(Looper.getMainLooper()).idle()
+
+    coVerify(exactly = 1) { authRepository.signInAnonymous() }
+  }
+
+  /** Breaks if signIn while loading calls repository twice. */
+  @Test
+  fun signInWhileLoadingDoesNotCallRepositoryTwice() {
+    val result = CompletableDeferred<Result<FirebaseUser>>()
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } coAnswers
+        {
+          result.await()
+        }
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    viewModel.signIn()
+    result.complete(Result.success(mockk()))
+    shadowOf(Looper.getMainLooper()).idle()
+
+    coVerify(exactly = 1) {
+      authRepository.signInWithEmailAndPassword("user@example.com", "secret")
+    }
   }
 }

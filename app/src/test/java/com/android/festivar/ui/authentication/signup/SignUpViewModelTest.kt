@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlin.time.Duration.Companion.milliseconds
@@ -99,6 +101,56 @@ class SignUpViewModelTest {
 
     response.complete(Result.failure(IllegalStateException("test complete")))
     awaitState(viewModel) { it.errorMsg != null }
+  }
+
+  /** Breaks if signUp allows weak passwords without setting weak password error. */
+  @Test
+  fun signUp_showsErrorOnWeakPassword() {
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "short")
+    Assert.assertEquals(R.string.auth_weak_password, viewModel.uiState.value.errorMsg)
+    Assert.assertEquals(0, authRepository.signUpCallCount)
+  }
+
+  /** Breaks if FirebaseAuthUserCollisionException does not map to auth_email_already_used. */
+  @Test
+  fun signUp_setsEmailAlreadyUsedError() {
+    authRepository.signUpBehavior = { _, _ ->
+      Result.failure(FirebaseAuthUserCollisionException("error", "msg"))
+    }
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "validpassword")
+    val state = awaitState(viewModel) { it.errorMsg != null }
+    Assert.assertEquals(R.string.auth_email_already_used, state.errorMsg)
+  }
+
+  /** Breaks if FirebaseNetworkException does not map to auth_no_network. */
+  @Test
+  fun signUp_setsNoNetworkError() {
+    authRepository.signUpBehavior = { _, _ ->
+      Result.failure(FirebaseNetworkException("network error"))
+    }
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "validpassword")
+    val state = awaitState(viewModel) { it.errorMsg != null }
+    Assert.assertEquals(R.string.auth_no_network, state.errorMsg)
+  }
+
+  /** Breaks if field setters or canSubmit property logic behave incorrectly. */
+  @Test
+  fun fieldsAndUpdateStatesWorkCorrectly() {
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("validpassword")
+    viewModel.updateConfirmPassword("validpassword")
+
+    Assert.assertEquals("user@example.com", viewModel.uiState.value.email)
+    Assert.assertEquals("validpassword", viewModel.uiState.value.password)
+    Assert.assertEquals("validpassword", viewModel.uiState.value.confirmPassword)
+    Assert.assertTrue(viewModel.uiState.value.canSubmit)
+
+    viewModel.updateConfirmPassword("different")
+    Assert.assertFalse(viewModel.uiState.value.canSubmit)
   }
 
   private fun awaitState(
