@@ -5,14 +5,10 @@ package com.android.festivar.ui.event.edit
 // Co-authored-by: Gemini <noreply@google.com>
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -41,16 +36,17 @@ import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
+import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.event.EventFormColumn
+import com.android.festivar.ui.event.EventFormImage
 import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
 import com.android.festivar.ui.event.EventFormTags
 import com.android.festivar.ui.event.EventFormTopBar
-import com.android.festivar.ui.event.IconsType
-import com.android.festivar.ui.event.ImagePlaceholderPicker
-import com.android.festivar.ui.event.ImageViewer
+import com.android.festivar.ui.event.EventImageTags
+import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -103,6 +99,13 @@ private val editEventFieldTags =
                 noResult = EditEventScreenTestTags.LOCATION_NO_RESULT,
                 error = EditEventScreenTestTags.LOCATION_ERROR,
             ),
+    )
+
+private val editEventImageTags =
+    EventImageTags(
+        preview = EditEventScreenTestTags.IMAGE_PREVIEW,
+        delete = EditEventScreenTestTags.DELETE_IMAGE_BUTTON,
+        select = EditEventScreenTestTags.IMAGE_SELECT_BUTTON,
     )
 
 private val editEventFormTags =
@@ -162,12 +165,7 @@ fun EditEventScreen(
   val canEditEvent = uiState.canEditEvent
   LaunchedEffect(canEditEvent) { if (!canEditEvent) onBack() }
 
-  val context = LocalContext.current
-  val photoPicker =
-      rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { viewModel.updateImage(it, context.contentResolver, context.cacheDir) }
-      }
-  val launchPicker = launchPhotoPicker ?: { mimeType -> photoPicker.launch(mimeType) }
+  val launchPicker = rememberEventImagePicker(viewModel, launchPhotoPicker)
 
   EditEventContent(
       state = uiState,
@@ -227,29 +225,13 @@ fun EditEventContent(
     when {
       state.event != null ->
           EventFormColumn(padding) {
-            if (state.hasImage && !state.imageUrl.isNullOrEmpty()) {
-              ImageViewer(
-                  url = state.imageUrl,
-                  onEditImageClick = { launchPicker("image/*") },
-                  onDeleteImageClick = actions.onDeleteImageClick,
-                  isSaving = state.isSaving,
-                  hasImage = state.hasImage,
-                  imagePreviewTestTag = EditEventScreenTestTags.IMAGE_PREVIEW,
-                  deleteImageButtonTestTag = EditEventScreenTestTags.DELETE_IMAGE_BUTTON,
-              )
-            } else {
-              ImagePlaceholderPicker(
-                  modifier =
-                      Modifier.padding(top = 5.dp)
-                          .testTag(EditEventScreenTestTags.IMAGE_SELECT_BUTTON),
-                  icon = IconsType.CAM,
-                  text = stringResource(R.string.create_event_image_add),
-                  enabled = !state.isSaving,
-                  onEditImageClick = { launchPicker("image/*") },
-              )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
+            EventFormImage(
+                imageUrl = state.imageUrl,
+                isSaving = state.isSaving,
+                tags = editEventImageTags,
+                onPickImage = { launchPicker(EVENT_IMAGE_MIME_TYPE) },
+                onDeleteImage = actions.onDeleteImageClick,
+            )
             EventFields(
                 name = state.name,
                 nameError = state.nameError,

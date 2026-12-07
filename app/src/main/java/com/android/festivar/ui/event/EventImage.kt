@@ -1,10 +1,14 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +32,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +47,15 @@ object EventImageTestTags {
   /** The spinner shown while the image of the event loads. */
   const val LOADING = "eventImageLoading"
 }
+
+/** The type of file the image picker of the event forms lets the user choose. */
+const val EVENT_IMAGE_MIME_TYPE = "image/*"
+
+/** The space above the image area of an event form. */
+private val ImageAreaTopPadding = 5.dp
+
+/** The space between the image area and the fields of an event form. */
+private val ImageAreaBottomSpace = 14.dp
 
 /** The corner radius of the dashed border of the image placeholder. */
 private val PlaceholderCornerRadius = 12.dp
@@ -172,7 +186,6 @@ fun ImagePlaceholderPicker(
  *
  * @param url Where the image is loaded from.
  * @param isSaving Whether the form is saving: the image and its button are then disabled.
- * @param hasImage Whether the form has an image to delete.
  * @param imagePreviewTestTag The test tag of the image.
  * @param deleteImageButtonTestTag The test tag of the delete button.
  */
@@ -182,7 +195,6 @@ fun ImageViewer(
     url: String,
     modifier: Modifier = Modifier,
     isSaving: Boolean = false,
-    hasImage: Boolean = true,
     onEditImageClick: () -> Unit = {},
     onDeleteImageClick: () -> Unit = {},
     imagePreviewTestTag: String,
@@ -219,7 +231,7 @@ fun ImageViewer(
     }
     IconButton(
         onClick = onDeleteImageClick,
-        enabled = !isSaving && hasImage,
+        enabled = !isSaving,
         modifier =
             Modifier.align(Alignment.BottomEnd)
                 .padding(DeleteButtonPadding)
@@ -238,4 +250,70 @@ fun ImageViewer(
       )
     }
   }
+}
+
+/**
+ * The test tags of the image area of one event form, which each screen sets for itself.
+ *
+ * @property preview The image.
+ * @property delete The button that deletes the image.
+ * @property select The card that adds an image.
+ */
+data class EventImageTags(val preview: String, val delete: String, val select: String)
+
+/**
+ * The image area at the top of an event form: the image with its delete button, or the card to add
+ * one, then the space before the fields.
+ *
+ * @param imageUrl The image of the form, or null without one.
+ * @param isSaving Whether the form is saving: the image area is then disabled.
+ * @param onPickImage Opens the image picker.
+ * @param onDeleteImage Asks to delete the image.
+ */
+@Composable
+internal fun EventFormImage(
+    imageUrl: String?,
+    isSaving: Boolean,
+    tags: EventImageTags,
+    onPickImage: () -> Unit,
+    onDeleteImage: () -> Unit,
+) {
+  if (imageUrl.isNullOrEmpty()) {
+    ImagePlaceholderPicker(
+        modifier = Modifier.padding(top = ImageAreaTopPadding).testTag(tags.select),
+        icon = IconsType.CAM,
+        text = stringResource(R.string.create_event_image_add),
+        enabled = !isSaving,
+        onEditImageClick = onPickImage,
+    )
+  } else {
+    ImageViewer(
+        url = imageUrl,
+        onEditImageClick = onPickImage,
+        onDeleteImageClick = onDeleteImage,
+        isSaving = isSaving,
+        imagePreviewTestTag = tags.preview,
+        deleteImageButtonTestTag = tags.delete,
+    )
+  }
+  Spacer(modifier = Modifier.height(ImageAreaBottomSpace))
+}
+
+/**
+ * The image picker of an event form: the image the user picks goes to [viewModel].
+ *
+ * @param launchPhotoPicker Opens the picker in tests instead of the system one, or null.
+ * @return What opens the picker for a type of file, such as [EVENT_IMAGE_MIME_TYPE].
+ */
+@Composable
+internal fun rememberEventImagePicker(
+    viewModel: EventFormViewModel<*>,
+    launchPhotoPicker: ((String) -> Unit)?,
+): (String) -> Unit {
+  val context = LocalContext.current
+  val photoPicker =
+      rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { viewModel.updateImage(it, context.contentResolver, context.cacheDir) }
+      }
+  return launchPhotoPicker ?: { mimeType -> photoPicker.launch(mimeType) }
 }
