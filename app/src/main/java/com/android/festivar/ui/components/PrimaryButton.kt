@@ -23,6 +23,7 @@ fun FestivarPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
+    loadingIndicatorModifier: Modifier = Modifier,
 ) {
   Button(
       onClick = onClick,
@@ -33,7 +34,7 @@ fun FestivarPrimaryButton(
   ) {
     if (isLoading) {
       CircularProgressIndicator(
-          modifier = Modifier.size(16.dp),
+          modifier = Modifier.size(16.dp).then(loadingIndicatorModifier),
           color = MaterialTheme.colorScheme.onPrimary,
           strokeWidth = 2.dp,
       )

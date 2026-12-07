@@ -284,6 +284,7 @@ private fun CreateEventSaveBar(
         onClick = guardedCreate,
         enabled = canCreate,
         isLoading = isSaving,
+        loadingIndicatorModifier = Modifier.testTag(CreateEventScreenTestTags.SAVING_INDICATOR),
         modifier =
             Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
                 .testTag(CreateEventScreenTestTags.CREATE_BUTTON),
