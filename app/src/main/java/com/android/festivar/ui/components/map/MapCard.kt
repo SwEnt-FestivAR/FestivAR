@@ -55,7 +55,7 @@ object MapCardTestTags {
  *
  * It takes the size of its [modifier], so the screen decides how tall the card is.
  *
- * @param locations Where the map looks, at their barycenter. With none, it looks at EPFL.
+ * @param cameraCenter Where the map looks, for example the location of the event.
  * @param shape The outline of the card. With none (`null`), the card takes the usual rounded
  *   corners of the theme (`MaterialTheme.shapes.large`), on all four corners. A screen that puts
  *   the card inside a larger one passes a shape that rounds only the corners that show.
@@ -65,7 +65,7 @@ object MapCardTestTags {
  */
 @Composable
 fun MapCard(
-    locations: List<GeoPosition>,
+    cameraCenter: GeoPosition,
     modifier: Modifier = Modifier,
     shape: Shape? = null,
     onClick: (() -> Unit)? = null,
@@ -85,7 +85,7 @@ fun MapCard(
       modifier = modifier.clip(cardShape).then(clickable).testTag(MapCardTestTags.CARD),
   ) {
     FestivarMap(
-        locations = locations,
+        cameraCenter = cameraCenter,
         modifier = Modifier.matchParentSize(),
         gesturesEnabled = false,
         content = content,
@@ -125,8 +125,8 @@ internal fun TouchBlocker(modifier: Modifier) {
 @Preview(showBackground = true)
 @Composable
 internal fun MapCardPreview() {
-  // Two titled markers around the center of the card: tapping one is how to check by hand that the
-  // card neither moves its camera nor opens an info window.
+  // Two titled markers, one on the center of the card and one beside it: tapping one is how to
+  // check by hand that the card neither moves its camera nor opens an info window.
   val locations =
       listOf(
           EPFL_LOCATION,
@@ -134,7 +134,7 @@ internal fun MapCardPreview() {
       )
   AppTheme {
     MapCard(
-        locations,
+        EPFL_LOCATION,
         Modifier.fillMaxWidth().padding(20.dp).height(DetailMapCardHeight),
         onClick = {},
     ) {

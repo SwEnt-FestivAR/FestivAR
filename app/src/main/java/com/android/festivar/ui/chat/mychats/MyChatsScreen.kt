@@ -98,11 +98,8 @@ fun MyChatsContent(
     RefreshableStateList(
         isLoading = uiState.isLoading,
         hasNoItems = uiState.hasNoChats,
-        // There is no filter: every loaded chat is shown
-        hasNoShownItems = false,
         errorMessage = uiState.errorMsg?.let { stringResource(it) },
         onRefresh = onRefresh,
-        filterEmptyMessage = "",
         emptyState = {
           EmptyState(
               icon = R.drawable.ic_forum,

@@ -100,8 +100,9 @@ private const val TAG = "EditAnnouncementViewModel"
  *
  * @param eventId The event the announcement belongs to. It cannot be blank.
  * @param announcementId The announcement to edit. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user. It is asked at load and again at each
- *   save, so a sign-out or an account change after the load is taken into account.
+ * @param userId The uid of the signed-in user, whose role decides whether they can edit. The
+ *   signed-in gate closes the screen on sign-out, so it stays the same for the life of the view
+ *   model.
  * @param dataRepository Gives the [EventsRepository] the announcement is read from and saved to.
  * @param clock Gives the time of the edit. The device's clock by default.
  * @param saveTimeoutMs How long a save may last before it is reported as failed. A failed save is
@@ -110,7 +111,7 @@ private const val TAG = "EditAnnouncementViewModel"
 class EditAnnouncementViewModel(
     private val eventId: String,
     private val announcementId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val saveTimeoutMs: Long = ANNOUNCEMENT_SAVE_TIMEOUT_MS,
@@ -289,8 +290,6 @@ class EditAnnouncementViewModel(
    * and their role must allow it (see [Event.canEditAnnouncement]). A non-member gets `false`
    * instead of the exception thrown by [Event.roleOf].
    */
-  private fun canEdit(event: Event, announcement: Announcement): Boolean {
-    val uid = currentUserId()
-    return uid in event.roles && event.canEditAnnouncement(uid, announcement)
-  }
+  private fun canEdit(event: Event, announcement: Announcement): Boolean =
+      userId in event.roles && event.canEditAnnouncement(userId, announcement)
 }

@@ -1,9 +1,11 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.mytasks
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -45,13 +47,13 @@ class MyTasksScreenPreviewsTest {
     composeTestRule.onNodeWithTag(MyTasksScreenTestTags.CLEAR_FILTERS).assertIsDisplayed()
   }
 
-  /** Breaks if the refresh error preview hides the list or loses the Retry snackbar. */
+  /** Breaks if the refresh error preview hides the list or loses the error and its Retry. */
   @Test
-  fun refreshErrorPreview_keepsTheListUnderTheRetrySnackbar() {
+  fun refreshErrorPreview_keepsTheListUnderTheErrorAndRetry() {
     composeTestRule.setContent { MyTasksRefreshErrorPreview() }
 
     composeTestRule.onNodeWithTag(MyTasksScreenTestTags.LIST).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MyTasksScreenTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MyTasksScreenTestTags.RETRY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).assertIsDisplayed()
   }
 }

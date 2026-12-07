@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
 import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.event.EventRepositoryFirebase
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryFirebase
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.FirebaseApp
@@ -39,5 +40,6 @@ class DataRepositoryFirebaseDefaultTest {
     assertTrue(repository.eventsRepository is EventRepositoryFirebase)
     assertTrue(repository.usersRepository is UsersRepositoryFirebase)
     assertTrue(repository.chatRepository is ChatRepositoryFirebase)
+    assertTrue(repository.placedObjectsRepository is PlacedObjectsRepositoryFirebase)
   }
 }

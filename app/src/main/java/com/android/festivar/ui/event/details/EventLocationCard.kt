@@ -23,16 +23,18 @@ internal fun eventMapPin(location: GeoPosition): EventMapPin =
 
 /**
  * The map card of the Event Details screen, centred on [location] with the pin of the event on it.
- * The card is not clickable: there is no full-screen map from this screen.
+ * The whole card is clickable and opens the full-screen map; the card draws an expand icon.
  *
  * @param location Where the event is.
+ * @param onClick Called when the card is tapped.
  */
 @Composable
-internal fun EventLocationCard(location: GeoPosition) {
+internal fun EventLocationCard(location: GeoPosition, onClick: () -> Unit) {
   val pin = eventMapPin(location)
   MapCard(
-      locations = listOf(pin.position),
+      cameraCenter = pin.position,
       modifier = Modifier.fillMaxWidth().height(DetailMapCardHeight),
+      onClick = onClick,
   ) {
     MapPin(pin.position, pin.kind)
   }
