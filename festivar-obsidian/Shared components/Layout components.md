@@ -60,7 +60,7 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
 
 ## EditDeleteMenu
 
-- An `IconButton` with the `MoreVert` icon that opens a Material 3 `DropdownMenu`. The menu has an edit item (the `Edit` icon and `editLabel`) and, only when `delete` is not null, a delete item (the `Delete` icon and `delete.label`, both in the `error` colour).
+- An `IconButton` with the `MoreVert` icon that opens a Material 3 `DropdownMenu`. The menu has an edit item (the `Edit` icon and `editLabel`) and, only when `delete` is not null, a red item (`delete.icon`, the `Delete` icon by default, and `delete.label`, both in the `error` colour). The edit item is drawn only when `showEdit` is true.
 - Whether the menu is open is kept in `remember` inside the component. Picking an item first closes the menu, then calls its callback. Tapping outside closes the menu.
 - Parameters:
   - `moreActionsDescription: String`: content description of the button.
@@ -68,8 +68,9 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
   - `editLabel: String`: text of the edit item.
   - `editTag: String`: test tag of the edit item.
   - `onEdit: () -> Unit`: called when the edit item is picked.
-  - `delete: DeleteMenuItem? = null`: the delete item, or `null` for a menu that cannot delete.
-- `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `onClick: () -> Unit`.
+  - `delete: DeleteMenuItem? = null`: the red item, or `null` for a menu without one.
+  - `showEdit: Boolean = true`: whether the edit item is drawn.
+- `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `icon: ImageVector = Icons.Filled.Delete`, `onClick: () -> Unit`. The red item is a deletion by default, or another action that takes something away, with its own icon.
 - Test tags: none of its own. All three tags are given by the caller (`moreActionsTag`, `editTag`, `delete.testTag`). The component takes no `modifier`.
 - Used in: `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 

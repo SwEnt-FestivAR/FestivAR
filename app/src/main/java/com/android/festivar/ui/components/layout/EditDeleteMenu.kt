@@ -19,20 +19,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 
 /**
- * The red delete item of an [EditDeleteMenu].
+ * The red item of an [EditDeleteMenu]: a deletion by default, or another action that takes
+ * something away, with its own [icon].
  *
  * @property label text of the item.
  * @property testTag test tag of the item.
+ * @property icon icon of the item, the bin by default.
  * @property onClick called when the item is picked.
  */
-class DeleteMenuItem(val label: String, val testTag: String, val onClick: () -> Unit)
+class DeleteMenuItem(
+    val label: String,
+    val testTag: String,
+    val icon: ImageVector = Icons.Filled.Delete,
+    val onClick: () -> Unit,
+)
 
 /**
- * A "more actions" button that opens a Material 3 dropdown with an edit item and, when [delete] is
- * given, a red delete item. Picking an item closes the menu, then calls its callback.
+ * A "more actions" button that opens a Material 3 dropdown with an edit item (unless [showEdit] is
+ * false) and, when [delete] is given, a red item. Picking an item closes the menu, then calls its
+ * callback.
  *
  * @param moreActionsDescription accessibility label of the "more actions" button.
  * @param moreActionsTag test tag of the "more actions" button.
@@ -40,6 +49,7 @@ class DeleteMenuItem(val label: String, val testTag: String, val onClick: () -> 
  * @param editTag test tag of the edit item.
  * @param onEdit called when the edit item is picked.
  * @param delete the delete item, or null for a menu that cannot delete.
+ * @param showEdit whether the edit item is drawn; false for a menu with the red item only.
  */
 @Composable
 fun EditDeleteMenu(
@@ -49,6 +59,7 @@ fun EditDeleteMenu(
     editTag: String,
     onEdit: () -> Unit,
     delete: DeleteMenuItem? = null,
+    showEdit: Boolean = true,
 ) {
   var expanded by remember { mutableStateOf(false) }
   Box {
@@ -56,15 +67,17 @@ fun EditDeleteMenu(
       Icon(Icons.Filled.MoreVert, contentDescription = moreActionsDescription)
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-      DropdownMenuItem(
-          text = { Text(editLabel) },
-          onClick = {
-            expanded = false
-            onEdit()
-          },
-          leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-          modifier = Modifier.testTag(editTag),
-      )
+      if (showEdit) {
+        DropdownMenuItem(
+            text = { Text(editLabel) },
+            onClick = {
+              expanded = false
+              onEdit()
+            },
+            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+            modifier = Modifier.testTag(editTag),
+        )
+      }
       if (delete != null) {
         DropdownMenuItem(
             text = { Text(delete.label, color = MaterialTheme.colorScheme.error) },
@@ -74,7 +87,7 @@ fun EditDeleteMenu(
             },
             leadingIcon = {
               Icon(
-                  Icons.Filled.Delete,
+                  delete.icon,
                   contentDescription = null,
                   tint = MaterialTheme.colorScheme.error,
               )
