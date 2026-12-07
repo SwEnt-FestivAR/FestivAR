@@ -16,22 +16,28 @@ import com.android.festivar.ui.event.edit.EditEventUIState
 import com.android.festivar.ui.profile.isProfilePictureTooLarge
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val LOG_TAG = "EventImageHandler"
 
 /**
  * Handles photo picker selection, temporary file management, uploading to [ImageStorage], and image
  * deletion flow for event forms.
+ *
+ * @param uploadTimeoutMs The time an upload may take, in milliseconds. A longer upload fails like a
+ *   refused one. `null` (the default, used by the edit form) sets no limit.
  */
 class EventImageHandler(
     private val imageStorage: ImageStorage,
     private val ioDispatcher: CoroutineDispatcher,
+    private val uploadTimeoutMs: Long? = null,
 ) {
 
   private fun <S> shouldDeferDeletion(state: S): Boolean = state is EditEventUIState
@@ -152,7 +158,7 @@ class EventImageHandler(
   ) {
     var newImageUrl: String? = null
     try {
-      newImageUrl = imageStorage.upload(storedImage, "events")
+      newImageUrl = upload(storedImage)
       updateState { setImageUrlState(it, newImageUrl, false, null) }
       if (!shouldDeferDeletion(currentState)) {
         deleteOldImageIfNeeded(
@@ -176,6 +182,13 @@ class EventImageHandler(
       }
       updateState { setImageUrlState(it, null, false, saveErrorResId) }
     }
+  }
+
+  /** Uploads [storedImage], within [uploadTimeoutMs] when there is one. */
+  private suspend fun upload(storedImage: StoredImage): String {
+    val limit = uploadTimeoutMs ?: return imageStorage.upload(storedImage, "events")
+    return withTimeoutOrNull(limit) { imageStorage.upload(storedImage, "events") }
+        ?: throw IOException("The image upload took longer than $limit ms.")
   }
 
   private suspend fun <S> deleteOldImageIfNeeded(
