@@ -1,4 +1,5 @@
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="events_overview_title">Aperçu des événements</string>
     <string name="events_overview_chip_ongoing">En cours</string>
@@ -17,6 +18,5 @@
     <string name="events_overview_actions_join">Rejoindre un événement</string>
     <!-- The days of an event, then its location, e.g. "Fri 16 Oct · Parc de Vidy" -->
 
-    <string name="events_overview_error">Impossible de charger les événements : %1$s</string>
-    <string name="events_overview_error_no_cause">Impossible de charger les événements.</string>
+    <string name="events_overview_load_failed">Impossible de charger les événements.</string>
 </resources>

@@ -158,7 +158,7 @@ fun EventsOverviewContent(
       },
       floatingActionButton = {
         // The empty state has its own "Join" and "Create" buttons, the error state has none
-        if (uiState.hasError || !uiState.hasNoEvents) {
+        if (uiState.errorMsg != null || !uiState.hasNoEvents) {
           EventActionsMenu(
               canCreateEvent = uiState.canCreateEvent,
               onJoinEvent = onJoinEvent,
@@ -201,7 +201,7 @@ fun EventsOverviewContent(
       RefreshableStateList(
           isLoading = uiState.isLoading,
           hasNoItems = uiState.hasNoEvents,
-          errorMessage = if (uiState.hasError) errorMessage(uiState) else null,
+          errorMessage = uiState.errorMsg?.let { stringResource(it) },
           onRefresh = onRefresh,
           filterEmptyState = filterEmptyState(uiState),
           emptyState = {
@@ -223,12 +223,6 @@ fun EventsOverviewContent(
     }
   }
 }
-
-/** The error of the [uiState], with its cause if the repository gave one. */
-@Composable
-private fun errorMessage(uiState: EventsOverviewUIState): String =
-    uiState.errorMsg?.let { stringResource(R.string.events_overview_error, it) }
-        ?: stringResource(R.string.events_overview_error_no_cause)
 
 /** The state shown when the selected tab has no event; null when it has some. */
 private fun filterEmptyState(
