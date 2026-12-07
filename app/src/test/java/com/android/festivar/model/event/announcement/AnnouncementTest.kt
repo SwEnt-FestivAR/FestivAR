@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.event.announcement
 
 import java.time.ZoneId
@@ -23,6 +24,8 @@ class AnnouncementTest {
   private val editTimeMessage = "The modification cannot be before the previous one."
   private val linkAlreadyExistsMessage = "The link already exists."
   private val linkNotPresentMessage = "This link is not present in this Announcement."
+  private val titleLimitMessage = "The title cannot exceed 80 characters."
+  private val contentLimitMessage = "The content cannot exceed 500 characters."
 
   private val updatedAt = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich"))
 
@@ -182,6 +185,41 @@ class AnnouncementTest {
   @Test
   fun editTitleRefusesABlankTitle() {
     assertInvalid(titleMessage) { announcementWith().editTitle(" ", later) }
+  }
+
+  /**
+   * Breaks if the limits move into the constructor, so one stored over-long announcement makes its
+   * event unreadable, or if the check accepts a text over its limit or refuses one exactly at it.
+   */
+  @Test
+  fun anAnnouncementOverALimitIsStillBuiltAndReadButFailsTheLimitCheck() {
+    val longTitle = announcement(title = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH + 1))
+    val longContent = announcement().copy(content = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH + 1))
+
+    listOf(longTitle, longContent).forEach { assertEquals(it, Announcement.fromMap(it.toMap())) }
+    assertInvalid(titleLimitMessage) { longTitle.requireTextLimits() }
+    assertInvalid(contentLimitMessage) { longContent.requireTextLimits() }
+    announcement(title = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH))
+        .copy(content = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH))
+        .requireTextLimits()
+  }
+
+  /**
+   * Breaks if an edit can store a title or a content over its limit, or if editing one text of an
+   * over-long stored announcement is refused because of the other.
+   */
+  @Test
+  fun editTitleAndEditContentRefuseOnlyTheirOwnTextOverItsLimit() {
+    val announcement = announcementWith()
+    val overContent = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH + 1)
+
+    assertInvalid(titleLimitMessage) {
+      announcement.editTitle("t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH + 1), later)
+    }
+    assertInvalid(contentLimitMessage) { announcement.editContent(overContent, later) }
+
+    val storedOverLong = announcement.copy(content = overContent)
+    assertEquals("Gates open", storedOverLong.editTitle("Gates open", later).title)
   }
 
   /**

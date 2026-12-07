@@ -505,6 +505,22 @@ class EventTest {
     }
   }
 
+  /**
+   * Breaks if an announcement over a limit can be published through the event, or if editing the
+   * event's list, which is how both repositories pin, refuses one stored over a limit.
+   */
+  @Test
+  fun addAnnouncement_refusesATextOverItsLimit_butEditAnnouncementKeepsAStoredOne() {
+    val overLong = announcement("a1", title = "t".repeat(81))
+
+    assertInvalid("The title cannot exceed 80 characters.") {
+      eventWith().addAnnouncement(overLong)
+    }
+    val pinned =
+        eventWith(announcements = listOf(overLong)).editAnnouncement(overLong.copy(pinned = true))
+    assertTrue(pinned.announcements.single().pinned)
+  }
+
   /** Breaks if editAnnouncement does not replace the one with the same id at its place. */
   @Test
   fun editAnnouncement_replacesTheOneWithTheSameId() {
