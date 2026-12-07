@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,8 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.theme.AppTheme
 
 /**
  * Whether the app is online, provided once at the root of the app from the shared
@@ -106,6 +109,26 @@ fun OfflineBanner(modifier: Modifier = Modifier, isOnline: Boolean = LocalIsOnli
       ) {
         Icon(Icons.Outlined.CloudOff, contentDescription = null, Modifier.size(18.dp))
         Text(stringResource(R.string.offline_banner), style = MaterialTheme.typography.labelLarge)
+      }
+    }
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun OfflinePreview() {
+  AppTheme {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+      OfflineBanner(isOnline = false)
+      OnlineOnly(
+          modifier = Modifier.padding(horizontal = 16.dp),
+          reason = OfflineReason.NEEDS_SERVER,
+          isOnline = false,
+      ) { enabled ->
+        Button(onClick = {}, enabled = enabled) { Text("Sign in") }
+      }
+      OnlineOnly(modifier = Modifier.padding(horizontal = 16.dp), isOnline = false) { enabled ->
+        Button(onClick = {}, enabled = enabled) { Text("Join") }
       }
     }
   }
