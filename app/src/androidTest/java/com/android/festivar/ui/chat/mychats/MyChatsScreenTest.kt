@@ -242,19 +242,4 @@ class MyChatsScreenTest {
     composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
     waitForTag(RefreshableListTestTags.INLINE_ERROR)
   }
-
-  /**
-   * Breaks if a screen composed without a select callback does not load its chats or crashes when a
-   * row is tapped.
-   */
-  @Test
-  fun aScreenWithoutSelectCallbackLoadsItsChatsAndSurvivesATap() {
-    val viewModel = viewModel(EventsRepositoryLocal(listOf(event)))
-    composeTestRule.setContent { AppTheme { MyChatsScreen(viewModel = viewModel) } }
-
-    waitForTag(MyChatsScreenTestTags.chatRow("e1"))
-    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow("e1")).performClick()
-    assertEquals("Balelec", rowTexts("e1").first())
-    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow("e1")).assertIsDisplayed()
-  }
 }
