@@ -2,6 +2,7 @@ package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
 
 import androidx.activity.ComponentActivity
@@ -22,6 +23,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
@@ -303,6 +305,8 @@ class EditEventScreenTest {
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
             event.ownerId,
+            // The test types in the location: a fake search, never the real one.
+            locationRepository = LocationRepository { emptyList() },
         )
     var savedCount = 0
     var backCount = 0
