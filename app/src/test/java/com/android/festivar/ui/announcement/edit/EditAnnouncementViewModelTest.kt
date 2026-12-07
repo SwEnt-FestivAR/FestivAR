@@ -206,17 +206,17 @@ class EditAnnouncementViewModelTest {
 
   /**
    * Breaks if an announcement deleted before the load is shown as a load error to retry, or if the
-   * deleted state reads the event again.
+   * gone state reads the event again.
    */
   @Test
-  fun anAnnouncementMissingAtLoadIsReportedDeletedAndNeverLoadedAgain() {
+  fun anAnnouncementMissingAtLoadIsReportedGoneAndNeverLoadedAgain() {
     runBlocking { repo.local.deleteAnnouncement("event-1", "ann-1") }
     val vm = viewModel()
 
     vm.load()
 
     val state = vm.uiState.value
-    assertTrue(state.isDeleted)
+    assertTrue(state.isGone)
     assertNull(state.errorMsg)
     assertFalse(state.isLoading)
 
@@ -500,7 +500,7 @@ class EditAnnouncementViewModelTest {
    * still enabled, is written again, or leaves Back asking to discard.
    */
   @Test
-  fun anAnnouncementDeletedBeforeOrDuringTheSaveIsReportedDeletedAndStoresNothing() {
+  fun anAnnouncementDeletedBeforeOrDuringTheSaveIsReportedGoneAndStoresNothing() {
     listOf(false, true).forEach { duringTheSave ->
       runBlocking { repo.local.editEvent("event-1", event) }
       repo.edits = 0
@@ -513,7 +513,7 @@ class EditAnnouncementViewModelTest {
       idle()
 
       val state = vm.uiState.value
-      assertTrue(state.isDeleted)
+      assertTrue(state.isGone)
       assertNull(state.errorMsg)
       assertFalse(state.isSaving)
       assertFalse(state.needsDiscardConfirmation)

@@ -33,7 +33,7 @@ import kotlinx.coroutines.withTimeout
  * [announcement].
  *
  * @property announcement The announcement as stored, or null until it is loaded (or if it could not
- *   be loaded). Also null once it is found deleted (see [isDeleted]).
+ *   be loaded). Also null once it is found gone (see [isGone]).
  * @property form What the user edits, with the field rules of an announcement form.
  * @property canEdit Whether the current user is a member of the event whose role can edit the
  *   announcement (see [Event.canEditAnnouncement]). True until the load says otherwise, so the
@@ -44,8 +44,8 @@ import kotlinx.coroutines.withTimeout
  *   called.
  * @property isSaving True while a save is running, so a second tap does nothing.
  * @property isSaved True once the edit is stored; the form is then final.
- * @property isDeleted True once a load or a save found that the event no longer holds the
- *   announcement. It is final: the screen says so and leaves.
+ * @property isGone True once a load or a save found that the event no longer holds the
+ *   announcement: nothing can be loaded or saved again, so the screen says so and offers no retry.
  * @property errorMsg The string resource of the last failure, or null.
  */
 data class EditAnnouncementUiState(
@@ -55,7 +55,7 @@ data class EditAnnouncementUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
-    val isDeleted: Boolean = false,
+    val isGone: Boolean = false,
     @StringRes val errorMsg: Int? = null,
 ) {
   /**
@@ -137,18 +137,18 @@ class EditAnnouncementViewModel(
   /**
    * Loads the announcement once; a running load is not started twice, and a resume never wipes
    * unsaved edits. After a failed load it can be called again. An announcement the event no longer
-   * holds sets [EditAnnouncementUiState.isDeleted] instead of an error, and nothing is read again.
+   * holds sets [EditAnnouncementUiState.isGone] instead of an error, and nothing is read again.
    */
   fun load() {
     val current = _uiState.value
-    if (loadJob?.isActive == true || current.announcement != null || current.isDeleted) return
+    if (loadJob?.isActive == true || current.announcement != null || current.isGone) return
     _uiState.update { it.copy(isLoading = true, errorMsg = null) }
     loadJob = viewModelScope.launch {
       try {
         val event = eventsRepository.getEvent(eventId)
         val announcement = event.announcementOrNull(announcementId)
         if (announcement == null) {
-          markDeleted()
+          markGone()
           return@launch
         }
         val canEdit = canEdit(event, announcement)
@@ -190,7 +190,7 @@ class EditAnnouncementViewModel(
    * latest stored event no longer lets the current user edit the announcement, nothing is written
    * and [EditAnnouncementUiState.canEdit] is set to false. If the event no longer holds the
    * announcement, nothing is written (or what was written is gone) and
-   * [EditAnnouncementUiState.isDeleted] is set.
+   * [EditAnnouncementUiState.isGone] is set.
    */
   fun save() {
     val state = _uiState.value
@@ -210,7 +210,7 @@ class EditAnnouncementViewModel(
       _uiState.update {
         when {
           saved != null -> it.copy(announcement = saved, isSaving = false, isSaved = true)
-          !it.canEdit || it.isDeleted -> it.copy(isSaving = false)
+          !it.canEdit || it.isGone -> it.copy(isSaving = false)
           else -> it.copy(isSaving = false, errorMsg = R.string.edit_announcement_error_save_failed)
         }
       }
@@ -243,13 +243,13 @@ class EditAnnouncementViewModel(
    *
    * @return The saved announcement, or null if nothing is written: the latest stored event no
    *   longer lets the current user edit it ([EditAnnouncementUiState.canEdit] is set to false), or
-   *   no longer holds the announcement ([EditAnnouncementUiState.isDeleted] is set).
+   *   no longer holds the announcement ([EditAnnouncementUiState.isGone] is set).
    */
   private suspend fun editLatest(form: AnnouncementFormState): Announcement? {
     val event = eventsRepository.getEvent(eventId)
     val latest = event.announcementOrNull(announcementId)
     if (latest == null) {
-      markDeleted()
+      markGone()
       return null
     }
     if (!canEdit(event, latest)) {
@@ -273,7 +273,7 @@ class EditAnnouncementViewModel(
   /**
    * A failed save may still have reached the server (for example a timeout): reads the announcement
    * back and returns it if it holds the edit. If the event is read and no longer holds the
-   * announcement (removed between the read and the write), sets [EditAnnouncementUiState.isDeleted]
+   * announcement (removed between the read and the write), sets [EditAnnouncementUiState.isGone]
    * and returns null.
    */
   private suspend fun storedCopy(form: AnnouncementFormState, e: Exception): Announcement? {
@@ -281,7 +281,7 @@ class EditAnnouncementViewModel(
     return try {
       withTimeout(saveTimeoutMs) {
         val stored = eventsRepository.getEvent(eventId).announcementOrNull(announcementId)
-        if (stored == null) markDeleted()
+        if (stored == null) markGone()
         stored?.takeIf { form.matches(it) }
       }
     } catch (_: TimeoutCancellationException) {
@@ -295,10 +295,10 @@ class EditAnnouncementViewModel(
     }
   }
 
-  /** Sets the final deleted state: the event no longer holds the announcement. */
-  private fun markDeleted() {
+  /** Sets the final gone state: the event no longer holds the announcement. */
+  private fun markGone() {
     _uiState.update {
-      it.copy(announcement = null, isDeleted = true, isLoading = false, errorMsg = null)
+      it.copy(announcement = null, isGone = true, isLoading = false, errorMsg = null)
     }
   }
 

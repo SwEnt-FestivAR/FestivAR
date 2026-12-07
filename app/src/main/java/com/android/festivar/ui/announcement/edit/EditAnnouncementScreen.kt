@@ -3,28 +3,25 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.edit
 
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +63,8 @@ object EditAnnouncementScreenTestTags {
   const val DISCARD_BUTTON = "editAnnouncementDiscardButton"
   const val LOADING = "editAnnouncementLoading"
   const val LOAD_ERROR = "editAnnouncementLoadError"
+  const val GONE = "editAnnouncementGone"
+  const val GONE_CLOSE = "editAnnouncementGoneClose"
 
   /** Test tag of the chip of [priority]. */
   fun priorityChip(priority: AnnouncementPriority) = "editAnnouncementPriority_${priority.name}"
@@ -102,8 +101,9 @@ private val editAnnouncementLabels =
  * who is signed in.
  *
  * @param viewModel Holds the state of the screen, loads the announcement and saves the edit.
- * @param onBack Called when the user leaves without saving, when they cannot edit the announcement,
- *   or, once, when the announcement no longer exists (a Toast says so first).
+ * @param onBack Called when the user leaves without saving (also from the message shown when the
+ *   announcement no longer exists), or right away once the [viewModel] finds that they cannot edit
+ *   the announcement.
  * @param onSaved Called once the edit has been saved.
  * @param modifier Applied to the whole screen.
  */
@@ -116,18 +116,6 @@ fun EditAnnouncementScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   LaunchedEffect(Unit) { viewModel.load() }
-
-  // Saved, so an Activity recreated while the screen leaves (dark mode, language change) neither
-  // shows the Toast nor calls onBack again.
-  val context = LocalContext.current
-  var deletedReported by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(state.isDeleted) {
-    if (state.isDeleted && !deletedReported) {
-      deletedReported = true
-      Toast.makeText(context, R.string.edit_announcement_deleted, Toast.LENGTH_LONG).show()
-      onBack()
-    }
-  }
 
   // The latest callback is called, even if the caller passed a new one during the save.
   val currentOnSaved by rememberUpdatedState(onSaved)
@@ -163,8 +151,9 @@ fun EditAnnouncementScreen(
 
 /**
  * Stateless Edit announcement screen: the shared announcement form filled with the announcement
- * once it is loaded and the current user can edit it, the load error with a retry when a load
- * failed, and otherwise a spinner.
+ * once it is loaded and the current user can edit it, a sentence and a way out with no retry when
+ * the announcement exists no more, the load error with a retry when a load failed, and otherwise a
+ * spinner.
  *
  * @param state What to show: the loaded announcement with its form, or the loading and error flags.
  * @param actions The form's input; `onSubmit` saves the edit.
@@ -181,6 +170,8 @@ fun EditAnnouncementContent(
   Box(modifier = modifier.testTag(EditAnnouncementScreenTestTags.SCREEN)) {
     val loadError = state.errorMsg
     when {
+      // First: an announcement deleted while its form is open leaves the form as well.
+      state.isGone -> NoForm(actions.onBack) { Gone(actions.onBack) }
       // A user who cannot edit never gets the form: the screen leaves (see EditAnnouncementScreen)
       // and the spinner covers the frame before.
       state.announcement != null && state.canEdit ->
@@ -217,6 +208,34 @@ private fun NoForm(onBack: () -> Unit, content: @Composable () -> Unit) {
       },
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { content() }
+  }
+}
+
+/** Says that the announcement exists no more, with the one thing left to do: leave. */
+@Composable
+private fun Gone(onClose: () -> Unit) {
+  Column(
+      modifier = Modifier.padding(horizontal = 32.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+        text = stringResource(R.string.edit_announcement_gone),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(EditAnnouncementScreenTestTags.GONE),
+    )
+    TextButton(
+        onClick = onClose,
+        colors =
+            ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ),
+        modifier = Modifier.testTag(EditAnnouncementScreenTestTags.GONE_CLOSE),
+    ) {
+      Text(stringResource(R.string.action_close))
+    }
   }
 }
 
