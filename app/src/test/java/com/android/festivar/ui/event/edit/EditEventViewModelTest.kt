@@ -522,6 +522,33 @@ class EditEventViewModelTest {
     assertEquals(vidy, viewModel.uiState.value.selectedPlace)
   }
 
+  /**
+   * Breaks if a save that failed but was stored anyway does not seed the saved place: typing its
+   * name back after an edit must give the saved place, not nothing.
+   */
+  @Test
+  fun theSavedPlaceComesBackAfterAFailedSaveThatWasStored() = runTest {
+    viewModel =
+        createViewModel(
+            object : EventsRepository by eventsRepository {
+              override suspend fun editEvent(eventId: String, newValue: Event) {
+                eventsRepository.editEvent(eventId, newValue)
+                throw IllegalStateException("stored, then failed")
+              }
+            }
+        )
+    viewModel.fetchEvent(initialEvent.eventId)
+    advanceUntilIdle()
+    viewModel.selectLocation(vidy)
+    viewModel.saveChanges()
+    advanceUntilIdle()
+
+    viewModel.updateLocation("x")
+    viewModel.updateLocation(vidy.name)
+
+    assertEquals(vidy, viewModel.uiState.value.selectedPlace)
+  }
+
   /** Breaks if the original location is lost when the location is typed away and back again. */
   @Test
   fun locationTypedAwayAndBackKeepsTheOriginalLocation() = runTest {
