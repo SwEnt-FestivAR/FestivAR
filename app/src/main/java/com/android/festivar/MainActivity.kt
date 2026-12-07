@@ -16,18 +16,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.android.festivar.model.audio.AndroidVoicePlayer
 import com.android.festivar.model.audio.AndroidVoiceRecorder
 import com.android.festivar.model.audio.AudioStorageFirebase
+import com.android.festivar.model.connectivity.ConnectivityRepository
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
 import com.android.festivar.navigation.AppScreens
@@ -40,6 +44,7 @@ import com.android.festivar.navigation.event.eventGraph
 import com.android.festivar.navigation.profile.profileGraph
 import com.android.festivar.navigation.task.taskGraph
 import com.android.festivar.ui.components.layout.BottomNavigationBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.settings.applySavedSettings
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
@@ -51,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     installSplashScreen()
     super.onCreate(savedInstanceState)
     applySavedSettings(this)
+    // Starts following the network before any screen reads whether the app is online.
+    ConnectivityRepositoryProvider.init(this)
     // Source - https://stackoverflow.com/q/73598309
     // Posted by Alix Blaine
     // Retrieved 2026-11-05, License - CC BY-SA 4.0
@@ -67,6 +74,8 @@ class MainActivity : AppCompatActivity() {
  *
  * @param voiceNoteServices creates what records, keeps and plays the voice note of a task: the
  *   microphone and the speaker of the device, and Firebase Storage.
+ * @param connectivity says whether the app is online. Its state is shared with every screen through
+ *   [LocalIsOnline].
  *
  * The bottom bar shows under the top-level screens and is hidden on forms and authentication. Its
  * selected tab is derived from the current back stack entry: a task's details keep the tab they
@@ -85,6 +94,26 @@ fun FestivAR(
           player = AndroidVoicePlayer(context),
       )
     },
+    connectivity: ConnectivityRepository = ConnectivityRepositoryProvider.repository,
+) {
+  val isOnline by connectivity.isOnline.collectAsStateWithLifecycle()
+  CompositionLocalProvider(LocalIsOnline provides isOnline) {
+    FestivARContent(
+        dataRepository = dataRepository,
+        credentialManager = credentialManager,
+        startDestinationOverride = startDestinationOverride,
+        voiceNoteServices = voiceNoteServices,
+    )
+  }
+}
+
+/** The navigation and the bottom bar of [FestivAR], under the shared online state. */
+@Composable
+private fun FestivARContent(
+    dataRepository: DataRepository,
+    credentialManager: CredentialManager,
+    startDestinationOverride: String?,
+    voiceNoteServices: () -> VoiceNoteServices?,
 ) {
   val navController = rememberNavController()
 
