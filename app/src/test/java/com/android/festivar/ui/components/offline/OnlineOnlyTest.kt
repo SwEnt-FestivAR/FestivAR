@@ -158,6 +158,23 @@ class OnlineOnlyTest {
     composeTestRule.onNodeWithTag(tag(OfflineReason.NEEDS_SERVER)).assertDoesNotExist()
     composeTestRule.onNodeWithTag(ACTION).assertIsEnabled()
   }
+
+  /** Breaks if a given [isOnline] does not win over the connection of [LocalIsOnline]. */
+  @Test
+  fun aGivenConnectionWinsOverTheSharedOne() {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides false) {
+        OnlineOnly(reason = OfflineReason.NEEDS_SERVER, isOnline = true) { enabled ->
+          Button(onClick = {}, enabled = enabled, modifier = Modifier.testTag(ACTION)) {}
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ACTION).assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+  }
 }
 
 /** An action whose caller has no parameter, so it is not redrawn when the connection changes. */

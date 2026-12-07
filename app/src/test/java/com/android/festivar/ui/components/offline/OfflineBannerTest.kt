@@ -95,6 +95,16 @@ class OfflineBannerTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(OfflineTestTags.BANNER).assertDoesNotExist()
   }
+
+  /** Breaks if a given [isOnline] does not win over the connection of [LocalIsOnline]. */
+  @Test
+  fun aGivenConnectionWinsOverTheSharedOne() {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides false) { OfflineBanner(isOnline = true) }
+    }
+
+    composeTestRule.onNodeWithTag(OfflineTestTags.BANNER).assertDoesNotExist()
+  }
 }
 
 /** A banner whose caller has no parameter, so it is not redrawn when the connection changes. */
