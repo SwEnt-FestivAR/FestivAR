@@ -53,7 +53,8 @@ class FestivARTest {
   fun theUserStaysOnTheirScreenWhenTheConnectionOrTheRootChanges() {
     val connectivity = ConnectivityRepositoryLocal()
     val credentialManager = mockk<CredentialManager>(relaxed = true)
-    val dataRepository = DataRepositoryFirebase(authRepository = FakeAuthRepository(currentUser = null))
+    val dataRepository =
+        DataRepositoryFirebase(authRepository = FakeAuthRepository(currentUser = null))
     var redraws by mutableIntStateOf(0)
     composeTestRule.setContent {
       redraws.let {}

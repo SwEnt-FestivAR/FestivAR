@@ -60,7 +60,9 @@ class OfflineBannerTest {
     composeTestRule.onNodeWithTag(OfflineTestTags.BANNER).assertDoesNotExist()
   }
 
-  /** Breaks if a banner inside a part of the screen that is not redrawn misses a lost connection. */
+  /**
+   * Breaks if a banner inside a part of the screen that is not redrawn misses a lost connection.
+   */
   @Test
   fun theBannerFollowsTheConnectionWhenOnlyItIsRedrawn() {
     composeTestRule.setContent {
@@ -73,7 +75,9 @@ class OfflineBannerTest {
     composeTestRule.onNodeWithTag(OfflineTestTags.BANNER).assertIsDisplayed()
   }
 
-  /** Breaks if a redraw of the screen hides the banner, or it ignores an [isOnline] that changes. */
+  /**
+   * Breaks if a redraw of the screen hides the banner, or it ignores an [isOnline] that changes.
+   */
   @Test
   fun theBannerFollowsTheStateItIsGiven() {
     var isOnline by mutableStateOf(false)
