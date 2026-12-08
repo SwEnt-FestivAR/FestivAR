@@ -4,11 +4,11 @@ package com.android.festivar.ui.authentication.signup
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.model.authentication.EmailAlreadyUsedException
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.authentication.NoNetworkException
+import com.android.festivar.model.authentication.WeakPasswordException
 import com.android.festivar.model.datarepository.DataRepositoryLocal
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
-import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlin.time.Duration.Companion.milliseconds
@@ -50,7 +50,7 @@ class SignUpViewModelTest {
     Assert.assertNull(state.errorMsg)
   }
 
-  /** Breaks if a failed sign-up does not show the repository's message or still signs in. */
+  /** Breaks if a failed sign-up with an unmapped exception does not fall back to auth_signup_failed. */
   @Test
   fun signUp_setsErrorWhenRepositoryFails() {
     val failure = IllegalStateException("Account already exists")
@@ -114,13 +114,13 @@ class SignUpViewModelTest {
   }
 
   /**
-   * Breaks if FirebaseAuthWeakPasswordException does not map to auth_weak_password when thrown by
+   * Breaks if WeakPasswordException does not map to auth_weak_password when thrown by
    * the repository.
    */
   @Test
   fun signUp_setsWeakPasswordErrorWhenThrownByRepository() {
     authRepository.signUpBehavior = { _, _ ->
-      Result.failure(FirebaseAuthWeakPasswordException("errorCode", "message", null))
+      Result.failure(WeakPasswordException("errorCode", null))
     }
     val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
     viewModel.signUp("user@example.com", "validpassword")
@@ -128,11 +128,11 @@ class SignUpViewModelTest {
     Assert.assertEquals(R.string.auth_weak_password, state.errorMsg)
   }
 
-  /** Breaks if FirebaseAuthUserCollisionException does not map to auth_email_already_used. */
+  /** Breaks if EmailAlreadyUsedException does not map to auth_email_already_used. */
   @Test
   fun signUp_setsEmailAlreadyUsedError() {
     authRepository.signUpBehavior = { _, _ ->
-      Result.failure(FirebaseAuthUserCollisionException("error", "msg"))
+      Result.failure(EmailAlreadyUsedException("error", null))
     }
     val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
     viewModel.signUp("user@example.com", "validpassword")
@@ -140,11 +140,11 @@ class SignUpViewModelTest {
     Assert.assertEquals(R.string.auth_email_already_used, state.errorMsg)
   }
 
-  /** Breaks if FirebaseNetworkException does not map to auth_no_network. */
+  /** Breaks if NoNetworkException does not map to auth_no_network. */
   @Test
   fun signUp_setsNoNetworkError() {
     authRepository.signUpBehavior = { _, _ ->
-      Result.failure(FirebaseNetworkException("network error"))
+      Result.failure(NoNetworkException("network error"))
     }
     val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
     viewModel.signUp("user@example.com", "validpassword")
@@ -152,7 +152,7 @@ class SignUpViewModelTest {
     Assert.assertEquals(R.string.auth_no_network, state.errorMsg)
   }
 
-  /** Breaks if field setters or canSubmit property logic behave incorrectly. */
+  /** Breaks if field updates stop propagating or canSubmit accepts mismatched or invalid credentials. */
   @Test
   fun fieldsAndUpdateStatesWorkCorrectly() {
     val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
