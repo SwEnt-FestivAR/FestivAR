@@ -4,10 +4,7 @@ package com.android.festivar.model.offline
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import java.io.IOException
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -24,14 +21,19 @@ class PendingChangesSyncTest {
   private val first = change("c1", "t1")
   private val second = change("c2", "t2")
 
-  /** Sends the changes of the tasks, with the answer [answer] gives, and records what it sent. */
+  /**
+   * Sends the changes of the tasks, with the answer [answer] gives, and records what it sent and
+   * how many times it tried.
+   */
   private class FakeReplayer(
       var answer: suspend (PendingChange) -> ReplayResult = { ReplayResult.Applied }
   ) : PendingChangeReplayer {
     override val collection = "tasks"
     val sent = mutableListOf<PendingChange>()
+    var tries = 0
 
     override suspend fun replay(change: PendingChange): ReplayResult {
+      tries++
       val result = answer(change)
       sent += change
       return result
@@ -107,17 +109,35 @@ class PendingChangesSyncTest {
     val replayer = FakeReplayer {
       if (it == first) ReplayResult.Refused("changed") else ReplayResult.Applied
     }
-    val refused = mutableListOf<RefusedChange>()
-    val sync =
-        PendingChangesSync(store, ConnectivityRepositoryLocal(), listOf(replayer), backgroundScope)
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sync.refused.toList(refused) }
 
-    sync.start()
-    runCurrent()
+    val sync = startSync(store, ConnectivityRepositoryLocal(online = true), replayer)
 
-    assertEquals(listOf(RefusedChange(first, "changed")), refused)
+    assertEquals(listOf(RefusedChange(first, "changed")), sync.refused.value)
     assertEquals(listOf(first, second), replayer.sent)
     assertTrue(store.changes.value.isEmpty())
+  }
+
+  /**
+   * Breaks if a change refused before anyone reads the refused changes is lost, or if a refused
+   * change cannot be forgotten once the user was told.
+   */
+  @Test
+  fun aRefusedChange_staysUntilItIsForgotten() = runTest {
+    val store = storeWith(first, second)
+    val sync =
+        startSync(
+            store,
+            ConnectivityRepositoryLocal(online = true),
+            FakeReplayer { ReplayResult.Refused("deleted") },
+        )
+
+    // Read only after the sync, as a screen opened later would.
+    val refused = sync.refused.value
+    assertEquals(listOf(first, second), refused.map { it.change })
+
+    sync.forgetRefused(refused.first())
+
+    assertEquals(listOf(RefusedChange(second, "deleted")), sync.refused.value)
   }
 
   /**
@@ -160,20 +180,64 @@ class PendingChangesSyncTest {
     assertEquals(listOf(first), store.changes.value)
   }
 
-  /** Breaks if a change made offline while the one of its document is sent is lost. */
+  /**
+   * Breaks if a change made while the one of its document is sent is lost, waits for the next
+   * reconnect, or is still compared with the document as it was before the sent change.
+   */
   @Test
-  fun aChangeMergedWhileItsDocumentIsSent_isKept() = runTest {
+  fun aChangeMergedWhileItsDocumentIsSent_isSentNextAsAnEditOfTheSentData() = runTest {
     val store = storeWith(first)
     val later = first.copy(id = "c3", data = mapOf("title" to "later"))
+    var merged = false
     val replayer = FakeReplayer {
-      store.add(later)
+      if (!merged) {
+        merged = true
+        store.add(later)
+      }
       ReplayResult.Applied
     }
 
     startSync(store, ConnectivityRepositoryLocal(online = true), replayer)
 
+    assertEquals(
+        listOf(first, first.copy(data = later.data, baseData = first.data)),
+        replayer.sent,
+    )
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if a change kept while the app is online waits for the next reconnect. */
+  @Test
+  fun aChangeKeptWhileOnline_isSentAtOnce() = runTest {
+    val store = PendingChangesStore()
+    val replayer = FakeReplayer()
+    startSync(store, ConnectivityRepositoryLocal(online = true), replayer)
+
+    store.add(first)
+    runCurrent()
+
     assertEquals(listOf(first), replayer.sent)
-    assertEquals(listOf(first.copy(data = later.data)), store.changes.value)
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /**
+   * Breaks if the sync tries again in a loop when the server cannot be reached, or does not try
+   * again, in order, when a change is kept later.
+   */
+  @Test
+  fun anUnreachableServer_isTriedAgainAtTheNextChange_notInALoop() = runTest {
+    val store = storeWith(first)
+    val replayer = FakeReplayer { throw IOException("unreachable") }
+
+    startSync(store, ConnectivityRepositoryLocal(online = true), replayer)
+    assertEquals(1, replayer.tries)
+
+    replayer.answer = { ReplayResult.Applied }
+    store.add(second)
+    runCurrent()
+
+    assertEquals(listOf(first, second), replayer.sent)
+    assertTrue(store.changes.value.isEmpty())
   }
 
   /** Breaks if a change of a collection nothing sends is lost, or holds back the others. */

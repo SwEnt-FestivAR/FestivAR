@@ -124,6 +124,61 @@ class PendingChangesStoreTest {
     assertEquals(listOf(edit.copy(data = mapOf("title" to "Newer title"))), store.changes.value)
   }
 
+  /** Breaks if markApplied keeps the written change, or forgets another one. */
+  @Test
+  fun markApplied_forgetsOnlyThatChange() = runTest {
+    val store = PendingChangesStore()
+    store.add(edit)
+    store.add(create)
+
+    store.markApplied(edit)
+
+    assertEquals(listOf(create), store.changes.value)
+  }
+
+  /**
+   * Breaks if an edit merged while the one waiting was written is lost, or is still compared with
+   * the document as it was before the written change.
+   */
+  @Test
+  fun markApplied_keepsAMergedEditAsAnEditOfTheWrittenData() = runTest {
+    val store = PendingChangesStore()
+    store.add(edit)
+    val sent = store.changes.value.single()
+    store.add(edit.copy(id = "c3", data = mapOf("title" to "Newer title")))
+
+    store.markApplied(sent)
+
+    assertEquals(
+        listOf(edit.copy(data = mapOf("title" to "Newer title"), baseData = sent.data)),
+        store.changes.value,
+    )
+  }
+
+  /** Breaks if a document created offline and changed while it was written is created again. */
+  @Test
+  fun markApplied_turnsAMergedCreateIntoAnEditOfTheCreatedData() = runTest {
+    val store = PendingChangesStore()
+    store.add(create)
+    val sent = store.changes.value.single()
+    store.add(
+        create.copy(id = "c3", kind = PendingChangeKind.EDIT, data = mapOf("title" to "Edited"))
+    )
+
+    store.markApplied(sent)
+
+    assertEquals(
+        listOf(
+            create.copy(
+                kind = PendingChangeKind.EDIT,
+                data = mapOf("title" to "Edited"),
+                baseData = sent.data,
+            )
+        ),
+        store.changes.value,
+    )
+  }
+
   /** Breaks if isWaiting misses a waiting change, or sees one of another document. */
   @Test
   fun isWaiting_tellsWhetherTheDocumentHasAChangeWaiting() = runTest {
