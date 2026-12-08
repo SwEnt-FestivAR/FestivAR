@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class ChatRepositoryFirebaseTest {
@@ -25,6 +26,11 @@ class ChatRepositoryFirebaseTest {
   private val collectionRef = mockk<CollectionReference>()
   private val documentRef = mockk<DocumentReference>()
   private val repository = ChatRepositoryFirebase(db)
+
+  @Before
+  fun setUp() {
+    clearAllMocks()
+  }
 
   private val sentAt = ZonedDateTime.of(2026, 11, 20, 16, 0, 0, 0, ZoneOffset.UTC)
   private val chat =
