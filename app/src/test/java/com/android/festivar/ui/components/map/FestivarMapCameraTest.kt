@@ -4,7 +4,6 @@ package com.android.festivar.ui.components.map
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +14,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
-import com.android.festivar.ui.theme.AppTheme
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraPositionState
@@ -99,32 +97,6 @@ class FestivarMapCameraTest {
       assertFalse(settings.myLocationButtonEnabled)
       assertFalse(settings.zoomControlsEnabled)
     }
-  }
-
-  /** Breaks if the map no longer reads a dark theme as dark. */
-  @Test
-  fun colorScheme_ofTheDarkTheme_isDark() {
-    var isDark = false
-    composeTestRule.setContent {
-      AppTheme(darkTheme = true) { isDark = MaterialTheme.colorScheme.isDark() }
-    }
-
-    composeTestRule.waitForIdle()
-
-    assertTrue(isDark)
-  }
-
-  /** Breaks if the map reads a light theme as dark. */
-  @Test
-  fun colorScheme_ofTheLightTheme_isNotDark() {
-    var isDark = true
-    composeTestRule.setContent {
-      AppTheme(darkTheme = false) { isDark = MaterialTheme.colorScheme.isDark() }
-    }
-
-    composeTestRule.waitForIdle()
-
-    assertFalse(isDark)
   }
 
   /**

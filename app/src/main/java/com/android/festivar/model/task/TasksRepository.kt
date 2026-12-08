@@ -1,4 +1,7 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
+
+import com.android.festivar.model.firestore.NotCachedException
 
 /** Represents a repository that manages [Task] items. */
 interface TasksRepository {
@@ -11,6 +14,7 @@ interface TasksRepository {
    *
    * @param eventId The unique identifier of the [Event] whose tasks to retrieve.
    * @return A list of [Task] items belonging to the event.
+   * @throws NotCachedException if the app is offline and the list was never loaded.
    */
   suspend fun getAllTasks(eventId: String): List<Task>
 
@@ -23,6 +27,7 @@ interface TasksRepository {
    * @param taskId The unique identifier of the [Task] item to retrieve.
    * @return The [Task] item with the specified identifier.
    * @throws NoSuchElementException if the [Task] item is not found.
+   * @throws NotCachedException if the app is offline and the [Task] item was never loaded.
    */
   suspend fun getTask(taskId: String): Task
 

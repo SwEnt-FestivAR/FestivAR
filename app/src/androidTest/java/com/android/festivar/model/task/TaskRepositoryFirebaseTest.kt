@@ -5,11 +5,13 @@ package com.android.festivar.model.task
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -445,6 +447,42 @@ class TaskRepositoryFirebaseTest {
 
     assertEquals(1, results.count { it.isSuccess })
     assertTrue(results.single { it.isFailure }.exceptionOrNull() is NoSuchElementException)
+  }
+
+  /** Breaks if a task read online cannot be read again offline. */
+  @Test
+  fun getTask_offline_returnsTheTaskReadBefore() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+
+    assertEquals(task, whileOffline { repository.getTask(task.taskId) })
+  }
+
+  /** Breaks if a task never read fails offline with another error than not cached. */
+  @Test
+  fun getTask_offline_throwsNotCachedForATaskNeverRead() = runBlocking {
+    whileOffline { assertThrowsOfType<NotCachedException> { repository.getTask(task.taskId) } }
+  }
+
+  /** Breaks if the tasks of an event read online cannot be read again offline. */
+  @Test
+  fun getAllTasks_offline_returnsTheTasksReadBefore() = runBlocking {
+    // An event of its own, so that no task cached by another test is listed with it.
+    task = task.copy(eventId = "event-${UUID.randomUUID()}")
+    repository.addTask(task)
+    repository.getAllTasks(task.eventId)
+
+    assertEquals(listOf(task), whileOffline { repository.getAllTasks(task.eventId) })
+  }
+
+  /** Breaks if the tasks of an event never read are shown offline as an empty list. */
+  @Test
+  fun getAllTasks_offline_throwsNotCachedForAnEventNeverRead() = runBlocking {
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        repository.getAllTasks("event-${UUID.randomUUID()}")
+      }
+    }
   }
 
   private fun voiceNote() =

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -183,14 +182,7 @@ private fun Gone(onClose: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(EditTaskScreenTestTags.GONE),
     )
-    TextButton(
-        onClick = onClose,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
-        modifier = Modifier.testTag(EditTaskScreenTestTags.GONE_CLOSE),
-    ) {
+    TextButton(onClick = onClose, modifier = Modifier.testTag(EditTaskScreenTestTags.GONE_CLOSE)) {
       Text(stringResource(R.string.action_close))
     }
   }

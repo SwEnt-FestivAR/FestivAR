@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.bottombar
 
 import androidx.navigation.NavHostController
@@ -38,6 +39,14 @@ class BottomBarNavigatorTest {
     navigator.onTabSelected(NavigationTab.MY_TASKS, BottomBarState(NavigationTab.EVENTS))
 
     verify { navController.navigate(AppScreens.MyTasks.name, any<NavOptionsBuilder.() -> Unit>()) }
+  }
+
+  /** Breaks if the My chats tab opens another screen than My chats. */
+  @Test
+  fun theMyChatsTabOpensMyChats() {
+    navigator.onTabSelected(NavigationTab.MY_CHATS, BottomBarState(NavigationTab.EVENTS))
+
+    verify { navController.navigate(AppScreens.MyChats.name, any<NavOptionsBuilder.() -> Unit>()) }
   }
 
   /** Breaks if the Profile tab opens another screen than the profile. */

@@ -11,13 +11,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormTestTags
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
+import java.io.IOException
 import java.time.ZonedDateTime
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,6 +56,26 @@ class CreateChatScreenTest {
                   chatRepository = ChatRepositoryLocal(),
               ),
       )
+
+  private class ScriptedEventsRepository(private val local: EventsRepositoryLocal) :
+      EventsRepository by local {
+    var beforeRead: suspend () -> Unit = {}
+
+    override suspend fun getEvent(eventId: String): Event {
+      beforeRead()
+      return local.getEvent(eventId)
+    }
+  }
+
+  private class ScriptedChatRepository(private val local: ChatRepositoryLocal) :
+      ChatRepository by local {
+    var beforeAdd: suspend () -> Unit = {}
+
+    override suspend fun addChat(chat: Chat) {
+      beforeAdd()
+      local.addChat(chat)
+    }
+  }
 
   /** Breaks if the chat form hides event context or enables submit before valid input. */
   @Test
@@ -90,6 +115,73 @@ class CreateChatScreenTest {
     composeTestRule.waitForIdle()
 
     assertTrue(created)
+  }
+
+  /**
+   * Breaks if a failed event load leaves the create screen without a working retry or if retry does
+   * not disappear after recovery.
+   */
+  @Test
+  fun loadFailureShowsRetryAndRetryReloadsEvent() {
+    val eventsRepository = ScriptedEventsRepository(EventsRepositoryLocal(listOf(event)))
+    eventsRepository.beforeRead = { throw IOException("offline") }
+    val vm =
+        CreateChatViewModel(
+            eventId = event.eventId,
+            currentUserId = owner.uid,
+            dataRepository =
+                DataRepositoryLocal(
+                    authRepository = FakeAuthRepository(),
+                    eventsRepository = eventsRepository,
+                    chatRepository = ChatRepositoryLocal(),
+                ),
+        )
+
+    composeTestRule.setContent { AppTheme { CreateChatScreen(vm, {}, {}) } }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { vm.uiState.value.errorMsg != null }
+
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
+
+    eventsRepository.beforeRead = {}
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { vm.uiState.value.event != null }
+
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if a save error is mistaken for a load error and shows a retry button, or if the retry
+   * branch leaks into a loaded form.
+   */
+  @Test
+  fun saveFailureKeepsLoadedEventWithoutRetry() {
+    val chatRepository = ScriptedChatRepository(ChatRepositoryLocal())
+    chatRepository.beforeAdd = { throw IOException("offline") }
+    val vm =
+        CreateChatViewModel(
+            eventId = event.eventId,
+            currentUserId = owner.uid,
+            dataRepository =
+                DataRepositoryLocal(
+                    authRepository = FakeAuthRepository(),
+                    eventsRepository = EventsRepositoryLocal(listOf(event)),
+                    chatRepository = chatRepository,
+                ),
+        )
+
+    composeTestRule.setContent { AppTheme { CreateChatScreen(vm, {}, {}) } }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { vm.uiState.value.event != null }
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).performTextInput("Bar crew")
+    composeTestRule.onNodeWithTag(ChatFormTestTags.MEMBERS_PICKER).performClick()
+    composeTestRule
+        .onNodeWithTag("${ChatFormTestTags.MEMBER_ROW_PREFIX}${member.uid}")
+        .performClick()
+    composeTestRule.onNodeWithText("Done").performClick()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { vm.uiState.value.errorMsg != null }
+
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
   }
 
   /**
