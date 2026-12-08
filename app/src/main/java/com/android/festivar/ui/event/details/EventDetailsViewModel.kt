@@ -243,11 +243,12 @@ class EventDetailsViewModel(
 
   /**
    * Runs [applyAndResult] unless the event is not loaded, another change is being saved or the
-   * event is being deleted, then shows the event it returns with the permissions recomputed, or
-   * [failedMsg] if it fails. [EventDetailsUIState.isUpdating] is set before the save starts, so a
-   * second tap does nothing until it ends. It cancels the load in progress, whose older event would
-   * overwrite the saved one or replace it with the loading error; the load is not restarted, so
-   * after a failed save the event from before that load stays until the next [fetchEvent].
+   * event is being deleted, then shows the event it returns with the permissions recomputed and no
+   * loading error, or [failedMsg] if it fails. [EventDetailsUIState.isUpdating] is set before the
+   * save starts, so a second tap does nothing until it ends. It cancels the load in progress, whose
+   * older event would overwrite the saved one or replace it with the loading error; the load is not
+   * restarted, so after a failed save the event from before that load stays until the next
+   * [fetchEvent].
    */
   private fun save(@StringRes failedMsg: Int, applyAndResult: suspend () -> Event) {
     val state = _uiState.value
@@ -260,7 +261,13 @@ class EventDetailsViewModel(
       try {
         val saved = applyAndResult()
         _uiState.update {
-          it.copy(event = saved, permissions = permissionsIn(saved), isUpdating = false)
+          // The saved event was just read, so the error of an earlier failed load no longer holds
+          it.copy(
+              event = saved,
+              permissions = permissionsIn(saved),
+              isUpdating = false,
+              hasLoadError = false,
+          )
         }
       } catch (e: CancellationException) {
         _uiState.update { it.copy(isUpdating = false) }

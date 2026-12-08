@@ -293,6 +293,34 @@ class EventDetailsViewModelTest {
     assertEquals(saved, viewModel.uiState.value.event)
   }
 
+  /**
+   * Breaks if a saved change of role keeps the error of a failed reload above the event it saved.
+   */
+  @Test
+  fun aSavedChangeOfRoleClearsTheErrorOfAFailedReload() = runTest {
+    val stored = EventsRepositoryLocal(listOf(rolesEvent))
+    var shouldFail = false
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            if (shouldFail) throw IllegalStateException("fetch failed")
+            return stored.getEvent(eventId)
+          }
+        }
+    val viewModel = loadedViewModel(owner.uid, repository)
+    shouldFail = true
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.hasLoadError)
+    shouldFail = false
+
+    viewModel.changeRole(visitor.uid, Role.TEAM_LEAD)
+    advanceUntilIdle()
+
+    assertEquals(Role.TEAM_LEAD, viewModel.uiState.value.event?.roleOf(visitor.uid))
+    assertFalse(viewModel.uiState.value.hasLoadError)
+  }
+
   /** Breaks if a kicked member stays in the event, or the screen still offers actions on them. */
   @Test
   fun kickMemberRemovesThemAndTheActionsOnThem() = runTest {
