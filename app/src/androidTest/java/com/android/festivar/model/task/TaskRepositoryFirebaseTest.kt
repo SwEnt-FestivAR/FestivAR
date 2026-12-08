@@ -8,8 +8,10 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.ReplayResult
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
@@ -673,6 +675,66 @@ class TaskRepositoryFirebaseTest {
 
     assertEquals(edited, online.getTask(task.taskId))
     assertEquals(task, repository.getTask(task.taskId))
+  }
+
+  /** Adds the task, then keeps [edited] offline, as the app does, and returns the kept edit. */
+  private suspend fun keptEdit(edited: Task): PendingChange {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val store = PendingChangesStore()
+    whileOffline { offlineRepository(store).editTask(task.taskId, edited) }
+    return store.changes.value.single()
+  }
+
+  private val replayer by lazy { TaskPendingChangeReplayer(Firebase.firestore) }
+
+  /** Breaks if an edit made offline is not written on reconnect when no one changed the task. */
+  @Test
+  fun replay_unchangedTask_writesTheEdit() = runBlocking {
+    val edited = task.copy(title = "Edited offline")
+    val change = keptEdit(edited)
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+    assertEquals(edited, repository.getTask(task.taskId))
+  }
+
+  /** Breaks if an edit made offline erases a change someone made on the server since. */
+  @Test
+  fun replay_taskChangedOnTheServer_refusesTheEdit() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+    val other = task.copy(title = "Edited by someone else")
+    repository.editTask(task.taskId, other)
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertEquals(other, repository.getTask(task.taskId))
+  }
+
+  /** Breaks if an edit made offline brings back a task deleted since. */
+  @Test
+  fun replay_deletedTask_refusesTheEdit() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+    repository.deleteTask(task.taskId)
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertNull(serverData(task.taskId))
+  }
+
+  /** Breaks if an edit the server already has, as when it is sent twice, is refused. */
+  @Test
+  fun replay_editTheServerAlreadyHas_countsAsWritten() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+    replayer.replay(change)
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+  }
+
+  /** Breaks if an edit sent while the server is out of reach is refused instead of retried. */
+  @Test
+  fun replay_offline_throwsSoTheEditIsSentLater() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+
+    whileOffline { assertThrows { replayer.replay(change) } }
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
   }
 
   private fun voiceNote() =
