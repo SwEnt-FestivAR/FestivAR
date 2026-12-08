@@ -69,6 +69,8 @@ data class ChatDetailsMember(
  *   [hasLoadError] instead.
  * @property hasLoadError true when the latest load failed, until a load succeeds. The chat already
  *   loaded is kept.
+ * @property isGone true when the latest load, or a deletion, found that the chat or its event no
+ *   longer exists. The state then holds no chat and no members. It stays until a load succeeds.
  */
 data class ChatDetailsUIState(
     val chat: Chat? = null,
@@ -80,6 +82,7 @@ data class ChatDetailsUIState(
     val isDeleted: Boolean = false,
     @StringRes val errorMsg: Int? = null,
     val hasLoadError: Boolean = false,
+    val isGone: Boolean = false,
 ) {
   /** Whether the chat is the General chat of its event, whose id is the id of the event. */
   val isGeneralChat: Boolean
@@ -112,19 +115,17 @@ class ChatDetailsViewModel(
 
   /**
    * Loads the chat, its event, the permissions and the members. A user who may not see the chat
-   * gets no chat and no members. A failure keeps what is shown and sets
-   * [ChatDetailsUIState.hasLoadError], which a success clears. Does nothing while a load runs or a
-   * deletion has started.
+   * gets no chat and no members. A chat or event that no longer exists sets
+   * [ChatDetailsUIState.isGone], which a success clears. Another failure keeps what is shown and
+   * sets [ChatDetailsUIState.hasLoadError], which a success clears. A deletion error is kept. Does
+   * nothing while a load runs or a deletion has started.
    */
   fun load() {
     if (loadJob?.isActive == true || _uiState.value.isDeleting) return
-    _uiState.update { it.copy(isLoading = true, errorMsg = null) }
+    _uiState.update { it.copy(isLoading = true) }
     loadJob = viewModelScope.launch {
       try {
-        val chatRepository = checkNotNull(dataRepository.chatRepository)
-        val chat = chatRepository.getChat(chatId)
-        val event = dataRepository.eventsRepository.getEvent(chat.eventId)
-        val permissions = permissionsIn(chat, event)
+        val (chat, event, permissions) = readChat()
         val members = if (permissions.canSeeChat) membersOf(chat, event) else emptyList()
         _uiState.update {
           it.copy(
@@ -134,10 +135,13 @@ class ChatDetailsViewModel(
               permissions = permissions,
               isLoading = false,
               hasLoadError = false,
+              isGone = false,
           )
         }
       } catch (e: CancellationException) {
         throw e
+      } catch (e: NoSuchElementException) {
+        markGone(e)
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading chat $chatId", e)
         _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
@@ -148,8 +152,10 @@ class ChatDetailsViewModel(
   /**
    * Deletes the chat and unlinks it from its event, then sets [ChatDetailsUIState.isDeleted].
    * [ChatDetailsUIState.isDeleting] stays true after a success, since the screen is left for good.
-   * A failure keeps the chat shown and sets [ChatDetailsUIState.errorMsg]. Does nothing unless
-   * [ChatDetailsUIState.canDelete].
+   * The chat, its event and the permissions are read again first: a user who may no longer delete
+   * the chat deletes nothing and gets the new permissions, with no error. A chat or event that no
+   * longer exists sets [ChatDetailsUIState.isGone]. Another failure keeps the chat shown and sets
+   * [ChatDetailsUIState.errorMsg]. Does nothing unless [ChatDetailsUIState.canDelete].
    */
   fun deleteChat() {
     val before = _uiState.getAndUpdate {
@@ -159,10 +165,26 @@ class ChatDetailsViewModel(
 
     viewModelScope.launch {
       try {
+        val (chat, _, permissions) = readChat()
+        if (!permissions.canDeleteChat) {
+          Log.w(LOG_TAG, "The user may no longer delete chat $chatId")
+          _uiState.update {
+            it.copy(
+                chat = chat.takeIf { permissions.canSeeChat },
+                members = if (permissions.canSeeChat) it.members else emptyList(),
+                permissions = permissions,
+                isDeleting = false,
+            )
+          }
+          return@launch
+        }
         dataRepository.deleteChat(chatId)
       } catch (e: CancellationException) {
         _uiState.update { it.copy(isDeleting = false) }
         throw e
+      } catch (e: NoSuchElementException) {
+        markGone(e)
+        return@launch
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error deleting chat $chatId", e)
         _uiState.update {
@@ -176,6 +198,29 @@ class ChatDetailsViewModel(
 
   /** Clears [ChatDetailsUIState.errorMsg] once the screen has shown it. */
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
+
+  /** The chat, its event and the permissions of the current user in them, as just read. */
+  private data class ChatRead(
+      val chat: Chat,
+      val event: Event,
+      val permissions: ChatDetailsPermissions,
+  )
+
+  /** Reads the chat and its event, which throw [NoSuchElementException] if either is not stored. */
+  private suspend fun readChat(): ChatRead {
+    val chat = checkNotNull(dataRepository.chatRepository).getChat(chatId)
+    val event = dataRepository.eventsRepository.getEvent(chat.eventId)
+    return ChatRead(chat, event, permissionsIn(chat, event))
+  }
+
+  // The repositories throw NoSuchElementException for a chat or an event that is not stored.
+  // isDeleted is kept: a load that was running when the user deleted the chat must not undo it.
+  private fun markGone(e: NoSuchElementException) {
+    Log.w(LOG_TAG, "Chat $chatId or its event exists no more", e)
+    _uiState.update {
+      ChatDetailsUIState(isLoading = false, isDeleted = it.isDeleted, isGone = true)
+    }
+  }
 
   /**
    * The permissions of the current user. A user who is not in the event, or not in a chat other

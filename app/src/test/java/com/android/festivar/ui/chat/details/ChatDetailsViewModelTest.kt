@@ -46,6 +46,7 @@ class ChatDetailsViewModelTest {
 
   private val bar = chat(BAR, ME, "alice")
   private val deleteFailed = R.string.chat_details_delete_failed
+  private val gone = ChatDetailsUIState(isLoading = false, isGone = true)
 
   @Before
   fun setUp() {
@@ -209,7 +210,8 @@ class ChatDetailsViewModelTest {
 
   /**
    * Breaks if the chat is deleted without going through the data repository (a dangling id stays in
-   * the event's chatIds), or if the state never says the chat is deleted.
+   * the event's chatIds), if the state never says the chat is deleted, or if a reload still running
+   * when the user deletes the chat replaces "deleted" by "not found", so the screen never leaves.
    */
   @Test
   fun deleteChatDeletesItUnlinksItFromTheEventAndIsDeleted() = runTest {
@@ -222,12 +224,24 @@ class ChatDetailsViewModelTest {
     assertTrue(viewModel.uiState.value.isDeleted)
     assertEquals(emptyList<Chat>(), chats.getAllChats())
     assertEquals(listOf(EVENT_ID), events.getEvent(EVENT_ID).chatIds)
+
+    val late = FakeChatRepository(listOf(bar))
+    val lateModel = loadedViewModel(late)
+    val reload = CompletableDeferred<Unit>()
+    late.gate = reload
+    lateModel.load()
+    late.gate = null
+    lateModel.deleteChat()
+    reload.complete(Unit)
+
+    assertTrue(lateModel.uiState.value.isDeleted)
   }
 
   /**
    * Breaks if a failed deletion drops the chat, marks it deleted, leaves the deletion running (no
-   * retry), shows no error, keeps it after clearError, or keeps the error of a failed deletion
-   * while the next one runs.
+   * retry), shows no error, keeps it after clearError, keeps the error of a failed deletion while
+   * the next one runs, or if a reload (rotation, return to the app, swipe) wipes the deletion
+   * error.
    */
   @Test
   fun aFailedDeletionKeepsTheChatAndShowsItsErrorUntilCleared() = runTest {
@@ -237,6 +251,10 @@ class ChatDetailsViewModelTest {
     chats.deleteFailure = IllegalStateException("denied")
 
     viewModel.deleteChat()
+
+    assertEquals(shown.copy(errorMsg = deleteFailed), viewModel.uiState.value)
+
+    viewModel.load()
 
     assertEquals(shown.copy(errorMsg = deleteFailed), viewModel.uiState.value)
 
@@ -257,6 +275,83 @@ class ChatDetailsViewModelTest {
     chats.deleteGate?.complete(Unit)
 
     assertTrue(viewModel.uiState.value.isDeleted)
+  }
+
+  /**
+   * Breaks if a deleted chat or event is reported as a load error to retry, keeps the stale chat
+   * and its menu, or stays "gone" after a load that found it.
+   */
+  @Test
+  fun aMissingChatOrEventIsGoneNotALoadErrorAndALaterLoadFindsItAgain() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    val events = eventsOf(Role.OWNER)
+    val viewModel = loadedViewModel(chats, events)
+    val shown = viewModel.uiState.value
+
+    chats.deleteChat(BAR)
+    viewModel.load()
+
+    assertEquals(gone, viewModel.uiState.value)
+
+    chats.addChat(bar)
+    viewModel.load()
+
+    assertEquals(shown, viewModel.uiState.value)
+
+    events.deleteEvent(EVENT_ID)
+    viewModel.load()
+
+    assertEquals(gone, viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if deleting a chat somebody already deleted shows "Unable to delete, try again" for ever
+   * or reports it as deleted by this user.
+   */
+  @Test
+  fun deletingAChatThatNoLongerExistsIsGoneNotAFailureNorDeleted() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    val viewModel = loadedViewModel(chats)
+    chats.deleteChat(BAR)
+
+    viewModel.deleteChat()
+
+    assertEquals(gone, viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if a user whose role was lowered, or who was removed from the chat, since the last load
+   * can still delete it, or keeps seeing it after the refused deletion.
+   */
+  @Test
+  fun theRoleIsReadAgainBeforeDeletingAndARefusedDeletionDeletesNothing() = runTest {
+    val chats = FakeChatRepository(listOf(bar))
+    val events = eventsOf(Role.OWNER)
+    val viewModel = loadedViewModel(chats, events)
+    val shown = viewModel.uiState.value
+    events.editEvent(EVENT_ID, event(Role.STAFF))
+
+    viewModel.deleteChat()
+
+    assertEquals(shown.copy(permissions = ChatDetailsPermissions()), viewModel.uiState.value)
+
+    // A view model that still believes it may delete, as the first one no longer does.
+    val removedFrom = FakeChatRepository(listOf(bar))
+    val stale = loadedViewModel(removedFrom)
+    removedFrom.editChat(BAR, bar.copy(members = listOf("alice")))
+
+    stale.deleteChat()
+
+    assertEquals(
+        shown.copy(
+            chat = null,
+            members = emptyList(),
+            permissions = ChatDetailsPermissions(canSeeChat = false),
+        ),
+        stale.uiState.value,
+    )
+    assertEquals(0, removedFrom.deleteCalls)
+    assertEquals(0, chats.deleteCalls)
   }
 
   /**
@@ -286,13 +381,14 @@ class ChatDetailsViewModelTest {
     deletingModel.deleteChat()
     deletingModel.load()
 
+    // One deletion reads the chat twice: the view model's own check, then the data repository's.
     assertEquals(1, deleting.deleteCalls)
-    assertEquals(fetches + 1, deleting.getCalls)
+    assertEquals(fetches + 2, deleting.getCalls)
 
     deleting.deleteGate?.complete(Unit)
     deletingModel.load()
 
-    assertEquals(fetches + 1, deleting.getCalls)
+    assertEquals(fetches + 2, deleting.getCalls)
   }
 
   /**
