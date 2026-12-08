@@ -59,7 +59,7 @@ See [[Tasks model]] and [[Data repository]].
 - Route: `"CreateTask/{eventId}"`, built with `AppScreens.createTask(eventId)`.
 - Reached from `TaskOverviewNavigator.onAddTask`.
 - The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `firebaseUser.uid`.
-- `CreateTaskNavigator(navController, backStackEntry)`: `onBack` pops the back stack only while this entry is the current one. `onTaskCreated(taskId)` navigates to `AppScreens.taskDetails(taskId)` (origin `TaskOrigin.EVENT`) with `popUpTo(<the form's destination id>) { inclusive = true }`, also only while this entry is the current one.
+- `CreateTaskNavigator(navController, backStackEntry, eventId)`: `onBack` pops the back stack only while this entry is the current one. `onTaskCreated(taskId)`, also only while this entry is the current one, navigates to `AppScreens.taskDetails(taskId)` (origin `TaskOrigin.EVENT`) with `popUpTo(AppScreens.taskOverview(eventId))`, not inclusive: the details sit on top of the task overview, so back from them returns to the overview and no form is left, even if a double tap on "Add task" opened the form twice.
 - The bottom bar is hidden on this screen.
 
 ## Files
