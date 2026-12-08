@@ -11,11 +11,11 @@ The `Wordmark` composable in `ui/components/Wordmark.kt` draws the name of the a
 
 - A `Row` that takes the caller's `modifier` (the caller puts its test tag there; the component sets none on its root), centred vertically, with 4dp between its two children.
 - "Festiv" (`R.string.wordmark_festiv`) is drawn in `onSurface`.
-- "AR" (`R.string.wordmark_ar`) is drawn in `onPrimary`, inside a `Box` tagged `WordmarkTestTags.AR_BOX` with a `primary` background in a 7dp rounded shape and 5dp of horizontal padding. The box is ink with lime letters in the light theme, lime with ink letters in the dark one, so the lime always sits on ink.
+- "AR" (`R.string.wordmark_ar`) is drawn in `onPrimary`, inside a `Box` with a `primary` background in a 7dp rounded shape and 5dp of horizontal padding. The box is ink with lime letters in the light theme, lime with ink letters in the dark one, so the lime always sits on ink.
 - Both texts use `displayMedium` (Bricolage Grotesque Bold) at 24sp with a 27sp line height, on one line.
 - The two texts are not semantics nodes (`clearAndSetSemantics {}`): the root has the content description `R.string.app_name` ("FestivAR"), so a screen reader says the name once.
 - The two strings are not translated (`translatable="false"`), like `app_name`.
-- No preview.
+- `WordmarkPreview` (internal) shows it in the light and in the dark theme, through two `@Preview` annotations (the second with `UI_MODE_NIGHT_YES`); `WordmarkTest` renders it.
 
 ## Parameters
 
@@ -23,7 +23,7 @@ The `Wordmark` composable in `ui/components/Wordmark.kt` draws the name of the a
 
 ## Test tags
 
-`WordmarkTestTags.AR_BOX` ("wordmarkArBox"): the box behind "AR". It is inside the wordmark, so a test finds it in the unmerged tree.
+None. The caller tags the root through `modifier`.
 
 ## Files
 
