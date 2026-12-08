@@ -493,14 +493,14 @@ class CreateEventScreenTest {
 
   /**
    * Breaks if the form stays enabled or shows no spinner while saving, back leaves during the save,
-   * or the saved event does not call onCreated.
+   * or the saved event does not call onCreated with its id.
    */
   @Test
   fun savingDisablesTheButtonWithASpinnerAndASavedEventCallsOnCreated() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
     val gate = CompletableDeferred<Unit>()
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val onBack = mockk<() -> Unit>(relaxed = true)
     val creator = User("creator-123", "Alice", "AliceInWonderland")
     dataRepository =
@@ -548,11 +548,14 @@ class CreateEventScreenTest {
             .isEmpty()
     )
     verify(exactly = 0) { onBack() }
-    verify(exactly = 0) { onCreated() }
+    verify(exactly = 0) { onCreated(any()) }
 
     gate.complete(Unit)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.createdEventId != null
+    }
     composeTestRule.waitForIdle()
-    verify(exactly = 1) { onCreated() }
+    verify(exactly = 1) { onCreated(viewModel.uiState.value.createdEventId!!) }
   }
 
   /**
@@ -635,7 +638,7 @@ class CreateEventScreenTest {
    */
   @Test
   fun aFailedSaveShowsTheErrorLineAndKeepsTheButtonEnabled() {
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
     dataRepository = DataRepositoryLocal(mockk(), eventsRepository = FailingRepository())
@@ -652,7 +655,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SAVE_ERROR).assertIsDisplayed()
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertIsEnabled()
-    verify(exactly = 0) { onCreated() }
+    verify(exactly = 0) { onCreated(any()) }
   }
 
   /** Breaks if editing the form keeps the error of a failed save. */

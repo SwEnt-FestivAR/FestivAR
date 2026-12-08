@@ -42,16 +42,19 @@ import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.ar.ArEntryViewModel
 import com.android.festivar.ui.ar.ArViewModel
 import com.android.festivar.ui.chat.ChatScreenTestTags
+import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
+import com.android.festivar.ui.event.create.CreateEventViewModel
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
 import io.mockk.mockk
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -462,6 +465,82 @@ class EventNavGraphTest {
   }
 
   /**
+   * Breaks if saving on the create route does not open the details of the event that was just
+   * stored (it still pops to the overview, or opens another id).
+   */
+  @Test
+  fun createEventRoute_savingOpensTheDetailsOfTheNewEvent() {
+    val dataRepository = signedUpRepository(isAnonymous = false)
+    val navController = openCreateEventRoute(isAnonymous = false, dataRepository = dataRepository)
+
+    saveTheForm(navController)
+    waitForRoute(navController, AppScreens.EventDetails)
+
+    val stored = runBlocking { dataRepository.eventsRepository.getEventsForUser("user-1") }
+    assertEquals(1, stored.size)
+    assertEquals(
+        stored.single().eventId,
+        navController.currentBackStackEntry?.arguments?.getString("eventId"),
+    )
+  }
+
+  /**
+   * Breaks if the create form stays on the back stack after the save, so back from the new event
+   * returns to the form instead of the overview.
+   */
+  @Test
+  fun createEventRoute_backFromTheNewEventReturnsToTheOverviewNotTheForm() {
+    val navController = openCreateEventRoute(isAnonymous = false)
+
+    saveTheForm(navController)
+    waitForRoute(navController, AppScreens.EventDetails)
+
+    assertEquals(
+        AppScreens.EventsOverview.name,
+        navController.previousBackStackEntry?.destination?.route,
+    )
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(EventDetailsScreenTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route == AppScreens.EventsOverview.name
+    }
+
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if a form opened twice by a double tap on Create leaves its first copy under the new
+   * event, so back from the details returns to an empty form.
+   */
+  @Test
+  fun createEventRoute_aFormOpenedTwiceLeavesNoFormUnderTheNewEvent() {
+    val navController = openCreateEventRoute(isAnonymous = false)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.CreateEvent.name) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.previousBackStackEntry?.destination?.route == AppScreens.CreateEvent.name
+    }
+
+    saveTheForm(navController)
+    waitForRoute(navController, AppScreens.EventDetails)
+
+    assertEquals(
+        AppScreens.EventsOverview.name,
+        navController.previousBackStackEntry?.destination?.route,
+    )
+  }
+
+  /**
    * Breaks if the chat route does not show the chat screen, or its back button does not return to
    * the events overview.
    */
@@ -505,22 +584,27 @@ class EventNavGraphTest {
     }
   }
 
-  /**
-   * Starts on the events overview, signed in with an account that is anonymous or not, and opens
-   * the create event route on top of it, as the "Create" button does.
-   */
-  private fun openCreateEventRoute(isAnonymous: Boolean): NavHostController {
+  private fun signedUpRepository(isAnonymous: Boolean): DataRepositoryLocal {
     val uid = "user-1"
     val firebaseUser =
         mockk<FirebaseUser> {
           every { this@mockk.uid } returns uid
           every { this@mockk.isAnonymous } returns isAnonymous
         }
-    val dataRepository =
-        DataRepositoryLocal(
-            authRepository = FakeAuthRepository(currentUser = firebaseUser),
-            usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
-        )
+    return DataRepositoryLocal(
+        authRepository = FakeAuthRepository(currentUser = firebaseUser),
+        usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
+    )
+  }
+
+  /**
+   * Starts on the events overview, signed in with an account that is anonymous or not, and opens
+   * the create event route on top of it, as the "Create" button does.
+   */
+  private fun openCreateEventRoute(
+      isAnonymous: Boolean,
+      dataRepository: DataRepositoryLocal = signedUpRepository(isAnonymous),
+  ): NavHostController {
     lateinit var navController: NavHostController
 
     composeTestRule.setContent {
@@ -533,6 +617,35 @@ class EventNavGraphTest {
     }
     composeTestRule.runOnIdle { navController.navigate(AppScreens.CreateEvent.name) }
     return navController
+  }
+
+  /** Fills a valid form through the view model the create route built, and taps "Create". */
+  private fun saveTheForm(navController: NavHostController) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    // The view model the route built, read back from its entry: a factory that fails proves none
+    // is built here.
+    val viewModel =
+        ViewModelProvider(
+            checkNotNull(navController.currentBackStackEntry),
+            viewModelFactory {
+              initializer<CreateEventViewModel> { error("not built by the route") }
+            },
+        )[CreateEventViewModel::class.java]
+    composeTestRule.runOnIdle {
+      viewModel.updateName("Summer festival")
+      viewModel.updateRange(
+          DateTimeRange(
+              startDate = LocalDate.now().plusWeeks(1),
+              endDate = LocalDate.now().plusWeeks(2),
+          )
+      )
+    }
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
   }
 
   private fun locatedEvent(eventId: String, ownerId: String, location: Location?) =
