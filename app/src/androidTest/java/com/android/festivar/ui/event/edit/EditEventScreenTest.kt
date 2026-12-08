@@ -2,14 +2,22 @@ package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +30,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
@@ -30,10 +39,12 @@ import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -301,6 +312,8 @@ class EditEventScreenTest {
                 eventsRepository = EventsRepositoryLocal(listOf(event)),
             ),
             event.ownerId,
+            // The test types in the location: a fake search, never the real one.
+            locationRepository = LocationRepository { emptyList() },
         )
     var savedCount = 0
     var backCount = 0
@@ -449,6 +462,161 @@ class EditEventScreenTest {
     assertNull(viewModel.uiState.value.imageUrl)
   }
 
+  private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
+
+  /**
+   * Opens the edit screen of [event] with a ViewModel whose place search answers with [search], and
+   * returns the repository that holds the event.
+   */
+  private fun showScreen(
+      event: Event,
+      search: suspend (String) -> List<Location> = { listOf(vidy) },
+  ): EventsRepositoryLocal {
+    val repository = EventsRepositoryLocal(listOf(event))
+    val viewModel =
+        EditEventViewModel(
+            DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
+            event.ownerId,
+            locationRepository = LocationRepository { query -> search(query) },
+        )
+    composeTestRule.setContent {
+      AppTheme {
+        EditEventScreen(eventId = event.eventId, viewModel = viewModel, onBack = {}, onSaved = {})
+      }
+    }
+    composeTestRule.waitForIdle()
+    return repository
+  }
+
+  private fun waitForTag(tag: String) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  /** Breaks if the location field does not suggest the places found while the user types. */
+  @Test
+  fun typingTheLocationSuggestsPlaces() {
+    showScreen(testState().event!!)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" vidy")
+    waitForTag(EditEventScreenTestTags.LOCATION_RESULT)
+
+    composeTestRule.onNodeWithText(vidy.name).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_ATTRIBUTION).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if choosing a place does not fill the field with it, close the list, or save the place
+   * with its position.
+   */
+  @Test
+  fun choosingAPlaceFillsTheLocationClosesTheListAndSavesThePosition() {
+    val event = testState().event!!
+    val repository = showScreen(event)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" vidy")
+    waitForTag(EditEventScreenTestTags.LOCATION_RESULT)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertTextContains(vidy.name)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(vidy, runBlocking { repository.getEvent(event.eventId) }.location)
+  }
+
+  /** Breaks if a location edited without choosing a place keeps the old position when saved. */
+  @Test
+  fun aLocationEditedWithoutChoosingAPlaceIsSavedWithoutLocation() {
+    val event = testState().event!!
+    val repository = showScreen(event)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" bis")
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertNull(runBlocking { repository.getEvent(event.eventId) }.location)
+  }
+
+  /**
+   * Breaks if a location typed without choosing a place stays in the field once the focus leaves.
+   */
+  @Test
+  fun leavingTheLocationBlanksATextThatNamesNoPlace() {
+    showScreen(testState().event!!)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" bis")
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).assertLocationIsEmpty()
+  }
+
+  /** Breaks if the location the event already has is blanked when the focus passes through it. */
+  @Test
+  fun leavingTheUntouchedLocationKeepsIt() {
+    val event = testState().event!!
+    showScreen(event)
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performClick()
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertTextContains(event.location!!.name)
+  }
+
+  /** Breaks if the "No place found" message is not shown when the search finds nothing. */
+  @Test
+  fun aSearchWithoutAPlaceShowsTheNoPlaceFoundMessage() {
+    showScreen(testState().event!!, search = { emptyList() })
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput("zzz")
+    waitForTag(EditEventScreenTestTags.LOCATION_NO_RESULT)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_NO_RESULT).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).assertDoesNotExist()
+  }
+
+  /** Breaks if the search error message is not shown when the search service cannot be reached. */
+  @Test
+  fun aFailedSearchShowsTheSearchErrorMessage() {
+    showScreen(testState().event!!, search = { throw IOException("offline") })
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput("vidy")
+    waitForTag(EditEventScreenTestTags.LOCATION_ERROR)
+
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_ERROR).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the edit form of an event that has no location yet, as opened to add it, hides the
+   * location field or fills it with a text.
+   */
+  @Test
+  fun anEventWithoutALocationShowsAnEmptyLocationField() {
+    showScreen(testState().event!!.copy(location = null))
+
+    composeTestRule
+        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .assertIsDisplayed()
+        .assertLocationIsEmpty()
+    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
+  }
+
+  /** Asserts the text typed in the field is empty; its label is not part of what is typed. */
+  private fun SemanticsNodeInteraction.assertLocationIsEmpty() =
+      assert(
+          SemanticsMatcher("has no text typed") {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty().isEmpty()
+          }
+      )
+
   /** A range that ended long ago, which the edit screen must still open with its days selected. */
   private fun pastRange(): DateTimeRange {
     return DateTimeRange(pastDay, LocalTime.of(9, 0), pastDay, LocalTime.of(10, 0))
@@ -478,7 +646,7 @@ class EditEventScreenTest {
         event = event,
         name = event.title,
         range = DateTimeRange(startDate, LocalTime.of(16, 0), endDate, LocalTime.of(10, 0)),
-        location = event.location?.name.orEmpty(),
+        query = event.location?.name.orEmpty(),
         notes = "Updated notes",
         zone = zone,
         endZone = zone,

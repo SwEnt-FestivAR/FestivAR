@@ -8,10 +8,12 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
@@ -110,13 +112,12 @@ class EventRepositoryFirebaseTest {
     assertEquals(mapOf("user-1" to "OWNER"), data["roles"])
   }
 
-  /** Breaks if an added event is not returned the same by getEvent and getAllEvents. */
+  /** Breaks if an added event is not returned the same by getEvent. */
   @Test
-  fun addEvent_thenGetEventAndGetAllEventsReturnIt() = runBlocking {
+  fun addEvent_thenGetEventReturnsIt() = runBlocking {
     repository.addEvent(event)
 
     assertEquals(event, repository.getEvent(event.eventId))
-    assertEquals(listOf(event), repository.getAllEvents())
   }
 
   /** Breaks if an event whose id is already stored can be added again. */
@@ -704,6 +705,54 @@ class EventRepositoryFirebaseTest {
             )
         )
         .await()
+  }
+
+  /** Breaks if an event read online, with its announcements, cannot be read again offline. */
+  @Test
+  fun getEvent_offline_returnsTheEventReadBefore() = runBlocking {
+    event = event.copy(announcements = listOf(announcement("a1")))
+    repository.addEvent(event)
+    repository.getEvent(event.eventId)
+
+    assertEquals(event, whileOffline { repository.getEvent(event.eventId) })
+  }
+
+  /** Breaks if an event never read fails offline with another error than not cached. */
+  @Test
+  fun getEvent_offline_throwsNotCachedForAnEventNeverRead() = runBlocking {
+    whileOffline { assertThrowsOfType<NotCachedException> { repository.getEvent(event.eventId) } }
+  }
+
+  /** Breaks if the events of a user read online are not listed again offline. */
+  @Test
+  fun getEventsForUser_offline_returnsTheEventsReadBefore() = runBlocking {
+    repository.addEvent(event)
+    repository.getEventsForUser("user-1")
+
+    // Other tests may have cached other events of user-1, so only this one is looked for.
+    assertTrue(whileOffline { repository.getEventsForUser("user-1") }.contains(event))
+  }
+
+  /** Breaks if the events of a user never read are shown offline as an empty list. */
+  @Test
+  fun getEventsForUser_offline_throwsNotCachedForAUserNeverRead() = runBlocking {
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        repository.getEventsForUser("user-${UUID.randomUUID()}")
+      }
+    }
+  }
+
+  /** Breaks if an event read online is lost from the disk cache when the app restarts. */
+  @Test
+  fun getEvent_offlineAfterARestart_returnsTheEventReadBefore() = runBlocking {
+    repository.addEvent(event)
+    repository.getEvent(event.eventId)
+
+    FirebaseEmulatorSetup.restartFirestore()
+    val restarted = EventRepositoryFirebase(Firebase.firestore)
+
+    assertEquals(event, whileOffline { restarted.getEvent(event.eventId) })
   }
 
   private suspend fun assertThrows(block: suspend () -> Unit) {

@@ -1,7 +1,9 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import android.util.Log
+import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.UUID
@@ -24,13 +26,13 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
   }
 
   override suspend fun getAllChats(): List<Chat> {
-    val documents = chatCollection.get().await().documents
+    val documents = chatCollection.getOrThrowIfNotCached().documents
     val retVal = documents.map { documentToChat(it) }
     return retVal
   }
 
   override suspend fun getChat(chatId: String): Chat {
-    val document = chatCollection.document(chatId).get().await()
+    val document = chatCollection.document(chatId).getOrThrowIfNotCached()
     if (!document.exists()) {
       Log.e(
           TAG,
@@ -43,7 +45,8 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
   }
 
   override suspend fun getChatsForEvent(eventId: String): List<Chat> {
-    val eventChatsDoc = chatCollection.whereEqualTo("eventId", eventId).get().await().documents
+    val eventChatsDoc =
+        chatCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents
     val eventChats = eventChatsDoc.map { documentToChat(it) }
     return eventChats
   }

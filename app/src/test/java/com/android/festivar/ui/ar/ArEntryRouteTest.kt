@@ -80,8 +80,8 @@ class ArEntryRouteTest {
   }
 
   /**
-   * Breaks if the install button does not start the install, or leaves the screen as it is when the
-   * Play Store does not open: AR is checked again right away.
+   * Breaks if the install button does not call the install action, or AR is not checked again right
+   * after it.
    */
   @Test
   fun theInstallButtonStartsTheInstallAndChecksAgain() {
@@ -237,6 +237,30 @@ class ArEntryRouteTest {
     assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
   }
 
+  /**
+   * Breaks if a second tap on "Allow camera", before the system dialog covers the screen, asks
+   * again: its time would replace the time of the first request, and a dialog the user dismissed
+   * after more than a second would be read as a refusal with no dialog, sending them to the
+   * settings for a camera the system still asks about. Also breaks if the button stays dead once
+   * the answer came.
+   */
+  @Test
+  fun aSecondTapOnAllowCameraDoesNotAskAgainUntilTheAnswerCame() {
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    setRouteAsInTheApp(viewModel)
+
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+    ShadowSystemClock.advanceBy(Duration.ofMillis(900))
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+    ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+    answerTheCameraRequest(granted = false)
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
+
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+    answerTheCameraRequest(granted = false)
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = true), viewModel.uiState.value)
+  }
+
   /** Breaks if a camera granted in the system dialog does not go on to the AR view. */
   @Test
   fun grantingTheCameraInTheDialogShowsTheArView() {
@@ -317,6 +341,7 @@ class ArEntryRouteTest {
   private fun setRouteOnItsLifecycle(viewModel: ArEntryViewModel) {
     screen.lifecycle.currentState = Lifecycle.State.RESUMED
     composeTestRule.setContent {
+      activity = checkNotNull(LocalActivity.current)
       CompositionLocalProvider(LocalLifecycleOwner provides screen) {
         ArEntryRoute(
             onNotNow = {},
@@ -328,6 +353,26 @@ class ArEntryRouteTest {
       }
     }
     composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if a request whose answer never came leaves "Allow camera" dead once the user is back on
+   * the screen: the tap after the return has to ask again. It does when its refusal, which comes at
+   * once, is read as a refusal with no dialog; an ignored tap would leave the two seconds of the
+   * first request on the clock.
+   */
+  @Test
+  fun aRequestWithNoAnswerCanBeMadeAgainOnceTheUserIsBack() {
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    setRouteOnItsLifecycle(viewModel)
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+
+    leaveAndComeBack()
+    ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
+    answerTheCameraRequest(granted = false)
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = true), viewModel.uiState.value)
   }
 
   /**

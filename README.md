@@ -80,6 +80,64 @@ The app is built for use with a connection today. The offline mode (reading what
 
 ---
 
+## Prerequisites & Installation
+
+To get a fresh clone of FestivAR up and running, ensure you have installed:
+
+1. **Android Studio** (latest stable version) with:
+   - **JDK 21** (Temurin or Android Studio bundled JDK).
+   - **Android SDK** (API level 34).
+   - An **Android Virtual Device (AVD)** system image (API 34 Google APIs x86_64).
+2. **Node.js & Firebase CLI** (required for running Firebase emulators during instrumented tests):
+   ```bash
+   npm install -g firebase-tools
+   ```
+
+### Setup Steps from a Fresh Clone
+
+1. Clone the repository and navigate to the project directory:
+   ```bash
+   git clone https://github.com/SwEnt-FestivAR/FestivAR.git
+   cd FestivAR
+   ```
+2. Configure your Google Maps API key in `local.properties` as detailed in the [Maps API key](#maps-api-key) section below.
+3. Open the project in Android Studio, let Gradle sync complete, and launch an emulator (API 34).
+4. Run the app in Android Studio or build it via Gradle:
+   ```bash
+   ./gradlew assembleDebug
+   ```
+
+---
+
+## Building, Testing & Quality Checks
+
+The project uses Gradle for building, formatting, linting, and testing (matching the CI configuration in [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+
+- **Code Formatting Check**:
+  ```bash
+  ./gradlew ktfmtCheck
+  ```
+- **Unit Checks & Lint (All unit tests and static analysis)**:
+  ```bash
+  ./gradlew check
+  ```
+- **Instrumented Tests with Firebase Emulators**:
+  1. Verify the emulator ports configured in [firebase.json](firebase.json) (Auth: `9099`, Firestore: `8080`, Storage: `9199`).
+  2. Start the Firebase emulators:
+     ```bash
+     firebase emulators:start --only auth,firestore,storage
+     ```
+  3. Run the connected instrumented tests on your running emulator:
+     ```bash
+     ./gradlew connectedDebugAndroidTest
+     ```
+- **Generate Coverage Report**:
+  ```bash
+  ./gradlew jacocoTestReport
+  ```
+
+---
+
 ## Maps API key
 The map needs a Google Maps key to show its tiles. The app builds, runs and passes its tests without one: a placeholder is used and the map stays grey.
 

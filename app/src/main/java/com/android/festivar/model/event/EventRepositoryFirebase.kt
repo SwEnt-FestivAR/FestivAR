@@ -7,6 +7,7 @@ package com.android.festivar.model.event
 import android.util.Log
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
@@ -35,12 +36,8 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
     return UUID.randomUUID().toString()
   }
 
-  override suspend fun getAllEvents(): List<Event> {
-    return eventCollection.get().await().documents.map { documentToEvent(it) }
-  }
-
   override suspend fun getEvent(eventId: String): Event {
-    val document = eventCollection.document(eventId).get().await()
+    val document = eventCollection.document(eventId).getOrThrowIfNotCached()
     if (!document.exists()) {
       throw NoSuchElementException("Event '$eventId' does not exist.")
     }
@@ -48,9 +45,11 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
   }
 
   override suspend fun getEventsForUser(userId: String): List<Event> {
-    return eventCollection.whereArrayContains("members", userId).get().await().documents.map {
-      documentToEvent(it)
-    }
+    return eventCollection
+        .whereArrayContains("members", userId)
+        .getOrThrowIfNotCached()
+        .documents
+        .map { documentToEvent(it) }
   }
 
   /**

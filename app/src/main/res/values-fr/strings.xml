@@ -104,6 +104,7 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Événements</string>
     <string name="nav_my_tasks">Mes tâches</string>
+    <string name="nav_my_chats">Discussions</string>
     <string name="nav_profile">Profil</string>
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
@@ -120,4 +121,7 @@
     <string name="auth_failed_credentials">Impossible d’obtenir les informations de connexion</string>
     <string name="auth_signin_failed">Impossible de se connecter. Vérifiez vos informations et réessayez.</string>
     <string name="auth_signup_failed">Impossible de créer le compte. Réessayez.</string>
+    <string name="offline_banner">Vous êtes hors ligne</string>
+    <string name="offline_delete_disabled">La suppression demande une connexion, pour que tout le monde le sache tout de suite.</string>
+    <string name="offline_needs_server">Demande une connexion.</string>
 </resources>
