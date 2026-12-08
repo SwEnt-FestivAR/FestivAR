@@ -4,7 +4,6 @@ package com.android.festivar.ui.event.edit
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
@@ -43,6 +42,7 @@ import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
 import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.EventFormTopBar
+import com.android.festivar.ui.event.eventDiscard
 import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
@@ -73,8 +73,6 @@ class EditEventActions(
     val onLocationFocusLost: () -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
-    val onCancelDiscard: () -> Unit = {},
-    val onConfirmDiscard: () -> Unit = {},
     val onDeleteImageClick: () -> Unit = {},
     val onCancelDeleteImage: () -> Unit = {},
     val onConfirmDeleteImage: () -> Unit = {},
@@ -97,37 +95,42 @@ fun EditEventScreen(
   val locationSuggestions by viewModel.locationSuggestions.collectAsState()
 
   LaunchedEffect(eventId) { viewModel.fetchEvent(eventId) }
-  LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
   LaunchedEffect(uiState.savedEventId) { if (uiState.savedEventId != null) onSaved() }
-  BackHandler(onBack = viewModel::requestDiscard)
   val canEditEvent = uiState.canEditEvent
   LaunchedEffect(canEditEvent) { if (!canEditEvent) onBack() }
 
   val launchPicker = rememberEventImagePicker(viewModel, launchPhotoPicker)
 
-  EditEventContent(
-      state = uiState,
-      locationSuggestions = locationSuggestions,
-      actions =
-          EditEventActions(
-              onBack = viewModel::requestDiscard,
-              onRetry = { viewModel.fetchEvent(eventId) },
-              onNameChange = viewModel::updateName,
-              onRangeChange = viewModel::updateRange,
-              onLocationChange = viewModel::updateLocation,
-              onLocationSelect = viewModel::selectLocation,
-              onLocationFocusLost = viewModel::onLocationFocusLost,
-              onNotesChange = viewModel::updateNotes,
-              onSave = viewModel::saveChanges,
-              onCancelDiscard = viewModel::cancelDiscard,
-              onConfirmDiscard = viewModel::confirmDiscard,
-              onDeleteImageClick = viewModel::requestDeleteImage,
-              onCancelDeleteImage = viewModel::cancelDeleteImage,
-              onConfirmDeleteImage = viewModel::confirmDeleteImage,
-          ),
-      modifier = modifier,
-      launchPicker = launchPicker,
-  )
+  FormBackHandling(
+      isSaving = { uiState.isSaving },
+      onBack = {
+        viewModel.discardChanges()
+        onBack()
+      },
+      discard = eventDiscard(R.string.edit_event_discard_title) { uiState.hasChanges },
+  ) { requestBack ->
+    EditEventContent(
+        state = uiState,
+        locationSuggestions = locationSuggestions,
+        actions =
+            EditEventActions(
+                onBack = requestBack,
+                onRetry = { viewModel.fetchEvent(eventId) },
+                onNameChange = viewModel::updateName,
+                onRangeChange = viewModel::updateRange,
+                onLocationChange = viewModel::updateLocation,
+                onLocationSelect = viewModel::selectLocation,
+                onLocationFocusLost = viewModel::onLocationFocusLost,
+                onNotesChange = viewModel::updateNotes,
+                onSave = viewModel::saveChanges,
+                onDeleteImageClick = viewModel::requestDeleteImage,
+                onCancelDeleteImage = viewModel::cancelDeleteImage,
+                onConfirmDeleteImage = viewModel::confirmDeleteImage,
+            ),
+        modifier = modifier,
+        launchPicker = launchPicker,
+    )
+  }
 }
 
 /**
@@ -215,17 +218,6 @@ fun EditEventContent(
             }
           }
     }
-  }
-
-  if (state.showDiscardConfirmation) {
-    FestivarDiscardDialog(
-        title = stringResource(R.string.edit_event_discard_title),
-        onConfirm = actions.onConfirmDiscard,
-        onDismiss = actions.onCancelDiscard,
-        modifier = Modifier.testTag(EventFormTestTags.DISCARD_DIALOG),
-        confirmModifier = Modifier.testTag(EventFormTestTags.DISCARD_BUTTON),
-        dismissModifier = Modifier.testTag(EventFormTestTags.KEEP_EDITING_BUTTON),
-    )
   }
 
   if (state.showDeleteImageConfirmation) {

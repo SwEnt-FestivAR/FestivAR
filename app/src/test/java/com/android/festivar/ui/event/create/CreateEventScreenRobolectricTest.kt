@@ -129,8 +129,8 @@ class CreateEventScreenRobolectricTest {
   fun createEventScreenShowsDiscardConfirmationDialog() {
     val viewModel = CreateEventViewModel(dataRepository, creator.uid)
     viewModel.updateName("Festival")
-    viewModel.requestDiscard()
     composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
@@ -244,7 +244,7 @@ class CreateEventScreenRobolectricTest {
 
   /** Breaks if confirming the discard of a changed form does not call onBack exactly once. */
   @Test
-  fun createEventScreenNavigatesBackWhenIsDiscarded() {
+  fun createEventScreenNavigatesBackWhenDiscardIsConfirmed() {
     val onBack = mockk<() -> Unit>(relaxed = true)
     val viewModel = CreateEventViewModel(dataRepository, creator.uid)
     composeTestRule.setContent {
@@ -258,8 +258,8 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
 
     viewModel.updateName("Test Event")
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     verify(exactly = 1) { onBack() }
@@ -341,12 +341,12 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
 
     viewModel.updateName("Festival")
-    viewModel.requestDiscard()
     composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
-    viewModel.requestDiscard()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()

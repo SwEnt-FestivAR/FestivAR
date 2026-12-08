@@ -101,30 +101,6 @@ class EditEventScreenTest {
     assertEquals(1, saveCount)
   }
 
-  /** Breaks if the discard dialog is not shown, or Keep editing calls the wrong action. */
-  @Test
-  fun discardDialogButtonsCallTheirActions() {
-    var confirmCount = 0
-    var cancelCount = 0
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventContent(
-            state = testState().copy(showDiscardConfirmation = true),
-            actions =
-                EditEventActions(
-                    onConfirmDiscard = { confirmCount++ },
-                    onCancelDiscard = { cancelCount++ },
-                ),
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithText("Discard event edits?").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
-    assertEquals(0, confirmCount)
-    assertEquals(1, cancelCount)
-  }
-
   /**
    * Breaks if the loading or fetch error state is not shown, Retry does not call onRetry, or Save
    * shows without a loaded event.
@@ -262,26 +238,9 @@ class EditEventScreenTest {
     assertEquals(pastDay, ranges.single().startDate)
   }
 
-  /** Breaks if confirming the discard dialog does not call onConfirmDiscard once. */
-  @Test
-  fun discardConfirmationCallsConfirmAction() {
-    var confirmCount = 0
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventContent(
-            state = testState().copy(showDiscardConfirmation = true),
-            actions = EditEventActions(onConfirmDiscard = { confirmCount++ }),
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
-    assertEquals(1, confirmCount)
-  }
-
   /**
-   * Breaks if back on a changed form does not ask to discard, or confirming does not call onBack
-   * once.
+   * Breaks if back on a changed form does not ask to discard, Keep editing leaves the form, or
+   * confirming does not call onBack once.
    */
   @Test
   fun screenCallsBackWhenDiscardIsConfirmed() {
@@ -313,8 +272,12 @@ class EditEventScreenTest {
       composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertDoesNotExist()
+    assertEquals(0, backCount)
 
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
 

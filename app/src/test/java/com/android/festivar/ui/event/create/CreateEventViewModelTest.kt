@@ -170,34 +170,6 @@ class CreateEventViewModelTest {
     }
   }
 
-  /**
-   * Breaks if an untouched form asks to confirm a discard, or cancelling or confirming it does the
-   * wrong thing.
-   */
-  @Test
-  fun discardRequestCanBeCancelledOrConfirmed() {
-    val untouchedViewModel = CreateEventViewModel(dataRepository, creator.uid)
-    untouchedViewModel.requestDiscard()
-    assertTrue(untouchedViewModel.uiState.value.isDiscarded)
-    assertFalse(untouchedViewModel.uiState.value.showDiscardConfirmation)
-
-    viewModel.updateName("Festival")
-
-    viewModel.requestDiscard()
-    assertTrue(viewModel.uiState.value.showDiscardConfirmation)
-    assertFalse(viewModel.uiState.value.isDiscarded)
-
-    viewModel.cancelDiscard()
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-    assertFalse(viewModel.uiState.value.isDiscarded)
-    assertEquals("Festival", viewModel.uiState.value.name)
-
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-    assertTrue(viewModel.uiState.value.isDiscarded)
-  }
-
   /** Breaks if submitting an invalid form starts saving, shows an error or writes an event. */
   @Test
   fun createEventDoesNothingWhenFormIsInvalid() = runBlocking {
@@ -789,11 +761,11 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if an uploaded image does not make leaving ask to discard, is not deleted once the
-   * discard is confirmed, or a failed delete stops the discard.
+   * Breaks if an uploaded image does not make leaving ask to discard, is not deleted when the user
+   * leaves, or a failed delete crashes.
    */
   @Test
-  fun uploadedImageRequiresDiscardConfirmationAndDeletesOnConfirm() {
+  fun uploadedImageRequiresDiscardConfirmationAndDeletesOnLeave() {
     runBlocking {
       withMimeTypeMap {
         val imageStorage = RecordingImageStorage()
@@ -822,25 +794,24 @@ class CreateEventViewModelTest {
         assertNotNull(uploadedUrl)
         assertTrue(viewModel.needsDiscardConfirmation)
 
-        viewModel.confirmDiscard()
+        viewModel.discardUploadedImage()
         withTimeout(5_000.milliseconds) {
           while (imageStorage.deletedUrls.isEmpty()) delay(10.milliseconds)
         }
         assertEquals(listOf(uploadedUrl), imageStorage.deletedUrls)
 
         imageStorage.deleteError = RuntimeException("delete error")
-        viewModel.confirmDiscard()
-        assertTrue(viewModel.uiState.value.isDiscarded)
+        viewModel.discardUploadedImage()
       }
     }
   }
 
   /**
-   * Breaks if confirming the discard tries to delete an image when there is none, its URL is blank,
-   * or the event was already created with it.
+   * Breaks if leaving the form tries to delete an image when there is none, its URL is blank, or
+   * the event was already created with it.
    */
   @Test
-  fun confirmDiscardNoOpsImageDeletionWhenNotNeeded() {
+  fun discardUploadedImageNoOpsWhenNotNeeded() {
     runBlocking {
       val imageStorage = RecordingImageStorage()
       dataRepository =
@@ -858,9 +829,9 @@ class CreateEventViewModelTest {
           )
 
       viewModel.setImageUrlForTesting(null)
-      viewModel.confirmDiscard()
+      viewModel.discardUploadedImage()
       viewModel.setImageUrlForTesting("   ")
-      viewModel.confirmDiscard()
+      viewModel.discardUploadedImage()
 
       viewModel.setImageUrlForTesting("https://example.com/image.png")
       val stateField =
@@ -868,7 +839,7 @@ class CreateEventViewModelTest {
       @Suppress("UNCHECKED_CAST")
       val stateFlow = stateField.get(viewModel) as MutableStateFlow<CreateEventUIState>
       stateFlow.value = stateFlow.value.copy(createdEventId = "event-123")
-      viewModel.confirmDiscard()
+      viewModel.discardUploadedImage()
 
       assertTrue(imageStorage.deletedUrls.isEmpty())
     }

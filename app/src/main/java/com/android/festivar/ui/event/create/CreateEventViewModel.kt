@@ -59,8 +59,6 @@ data class CreateEventUIState(
     val notes: String = "",
     override val isSaving: Boolean = false,
     val createdEventId: String? = null,
-    val showDiscardConfirmation: Boolean = false,
-    val isDiscarded: Boolean = false,
     override val showDeleteImageConfirmation: Boolean = false,
     val canCreateEvent: Boolean = true,
     val zone: ZoneId = ZoneId.systemDefault(),
@@ -187,25 +185,9 @@ class CreateEventViewModel(
   override fun updateNotesState(state: CreateEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
 
-  /** Handles system or top-bar back requests, asking before losing entered details. */
-  fun requestDiscard() {
-    updateState { state ->
-      when {
-        state.isSaving || state.createdEventId != null || state.isDiscarded -> state
-        hasChanges(state) -> state.copy(showDiscardConfirmation = true)
-        else -> state.copy(isDiscarded = true)
-      }
-    }
-  }
-
-  /** Closes the discard dialog and keeps the entered details. */
-  fun cancelDiscard() {
-    updateState { it.copy(showDiscardConfirmation = false) }
-  }
-
-  /** Confirms that the user wants to leave and discard the entered details. */
-  fun confirmDiscard() {
-    val urlToDelete = uiState.value.imageUrl
+  /** Deletes the image uploaded for the form when the user leaves before the event is created. */
+  fun discardUploadedImage() {
+    val urlToDelete = currentState.imageUrl
     if (currentState.createdEventId == null && !urlToDelete.isNullOrBlank()) {
       viewModelScope.launch(ioDispatcher) {
         try {
@@ -214,11 +196,6 @@ class CreateEventViewModel(
           Log.e(LOG_TAG, "Error deleting image on discard", e)
         }
       }
-    }
-
-    updateState {
-      if (it.isSaving || it.createdEventId != null) it.copy(showDiscardConfirmation = false)
-      else it.copy(showDiscardConfirmation = false, isDiscarded = true)
     }
   }
 

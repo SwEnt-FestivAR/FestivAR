@@ -482,7 +482,7 @@ class EditEventViewModelTest {
     viewModel.selectLocation(vidy)
     assertEquals(vidy, viewModel.uiState.value.selectedPlace)
 
-    viewModel.confirmDiscard()
+    viewModel.discardChanges()
 
     assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
@@ -499,7 +499,7 @@ class EditEventViewModelTest {
     viewModel.updateLocation("vidy")
     viewModel.selectLocation(vidy)
 
-    viewModel.confirmDiscard()
+    viewModel.discardChanges()
     viewModel.onLocationFocusLost()
 
     assertEquals(initialEvent.location, viewModel.uiState.value.selectedPlace)
@@ -812,39 +812,17 @@ class EditEventViewModelTest {
     assertEquals("Draft name", eventsRepository.getEvent(initialEvent.eventId).title)
   }
 
-  /**
-   * Breaks if discarding changes asks no confirmation, or cancelling or confirming it does the
-   * wrong thing.
-   */
+  /** Breaks if discarding the changes keeps the draft instead of the loaded event. */
   @Test
-  fun discardConfirmationCanBeCancelledOrConfirmed() = runTest {
+  fun discardChangesRestoresTheLoadedEvent() = runTest {
     viewModel.fetchEvent(initialEvent.eventId)
     advanceUntilIdle()
     viewModel.updateName("Updated festival")
 
-    viewModel.requestDiscard()
-    assertTrue(viewModel.uiState.value.showDiscardConfirmation)
-    viewModel.cancelDiscard()
-    assertEquals("Updated festival", viewModel.uiState.value.name)
+    viewModel.discardChanges()
 
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
     assertEquals(initialEvent.title, viewModel.uiState.value.name)
-    assertTrue(viewModel.uiState.value.isDiscarded)
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-  }
-
-  /** Breaks if discarding a form without changes, or before loading, asks for a confirmation. */
-  @Test
-  fun discardWithoutChangesAndConfirmBeforeLoadingDiscardImmediately() {
-    viewModel.requestDiscard()
-    assertTrue(viewModel.uiState.value.isDiscarded)
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-
-    val freshViewModel = createViewModel(eventsRepository)
-    freshViewModel.confirmDiscard()
-    assertTrue(freshViewModel.uiState.value.isDiscarded)
-    assertFalse(freshViewModel.uiState.value.showDiscardConfirmation)
+    assertFalse(viewModel.uiState.value.hasChanges)
   }
 
   /**
@@ -1216,17 +1194,6 @@ class EditEventViewModelTest {
     }
   }
 
-  /** Breaks if requestDiscard without changes does not immediately discard. */
-  @Test
-  fun requestDiscardWithoutChangesDiscardsImmediately() = runTest {
-    viewModel.fetchEvent(initialEvent.eventId)
-    advanceUntilIdle()
-
-    viewModel.requestDiscard()
-    assertTrue(viewModel.uiState.value.isDiscarded)
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-  }
-
   /** Breaks if fetchEvent with a blank ID overwrites an already loaded event. */
   @Test
   fun fetchEventBlankIdWhenEventAlreadyLoadedDoesNothing() = runTest {
@@ -1431,9 +1398,9 @@ class EditEventViewModelTest {
     assertEquals(listOf("https://example.com/original.jpg"), imageStorage.deletedUrls)
   }
 
-  /** Breaks if confirmDiscard fails to delete uploaded replacement images from storage. */
+  /** Breaks if discarding the changes fails to delete uploaded replacement images from storage. */
   @Test
-  fun confirmDiscardDeletesUploadedReplacementImages() = runTest {
+  fun discardChangesDeletesUploadedReplacementImages() = runTest {
     val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
     val imageStorage = RecordingImageStorage()
     eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
@@ -1448,8 +1415,7 @@ class EditEventViewModelTest {
     advanceUntilIdle()
 
     viewModel.setImageUrlForTesting("https://example.com/uploaded.jpg")
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
+    viewModel.discardChanges()
     advanceUntilIdle()
 
     assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
@@ -1570,18 +1536,17 @@ class EditEventViewModelTest {
     viewModel.setImageUrlForTesting("https://example.com/new.jpg")
 
     // Verify by discarding: only Branch 4 ("https://example.com/new.jpg") should be deleted
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
+    viewModel.discardChanges()
     advanceUntilIdle()
 
     assertEquals(listOf("https://example.com/new.jpg"), imageStorage.deletedUrls)
   }
 
   /**
-   * Breaks if confirmDiscard image filtering handles original vs uploaded image URLs incorrectly.
+   * Breaks if discardChanges image filtering handles original vs uploaded image URLs incorrectly.
    */
   @Test
-  fun confirmDiscardImageFilteringCoversAllBranches() = runTest {
+  fun discardChangesImageFilteringCoversAllBranches() = runTest {
     val eventWithImage = initialEvent.copy(imageUrl = "https://example.com/original.jpg")
     val imageStorage = RecordingImageStorage()
     eventsRepository = EventsRepositoryLocal(listOf(eventWithImage))
@@ -1604,8 +1569,7 @@ class EditEventViewModelTest {
     @Suppress("UNCHECKED_CAST") val set = uploadedSetField.get(viewModel) as MutableSet<String>
     set.add("https://example.com/original.jpg")
 
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
+    viewModel.discardChanges()
     advanceUntilIdle()
 
     assertEquals(listOf("https://example.com/uploaded.jpg"), imageStorage.deletedUrls)
