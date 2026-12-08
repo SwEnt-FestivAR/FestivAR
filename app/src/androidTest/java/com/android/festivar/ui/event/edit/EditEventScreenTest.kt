@@ -28,6 +28,7 @@ import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.LocationRepository
@@ -45,6 +46,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -244,33 +246,12 @@ class EditEventScreenTest {
    */
   @Test
   fun screenCallsBackWhenDiscardIsConfirmed() {
-    val event = testState().event!!
-    val viewModel =
-        EditEventViewModel(
-            DataRepositoryLocal(
-                FakeAuthRepository(),
-                eventsRepository = EventsRepositoryLocal(listOf(event)),
-            ),
-            event.ownerId,
-        )
     var backCount = 0
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventScreen(
-            eventId = event.eventId,
-            viewModel = viewModel,
-            onBack = { backCount++ },
-            onSaved = {},
-        )
-      }
-    }
-    composeTestRule.waitForIdle()
+    showScreen(testState().event!!, onBack = { backCount++ })
 
     composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextClearance()
     composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Changed festival")
-    composeTestRule.runOnUiThread {
-      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
-    }
+    pressSystemBack()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
@@ -281,6 +262,45 @@ class EditEventScreenTest {
     composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
+    assertEquals(1, backCount)
+  }
+
+  /**
+   * Breaks if back, by the top bar or the system, leaves or asks to discard while the event saves,
+   * or stays blocked once the save has failed.
+   */
+  @Test
+  fun backDoesNothingWhileSavingAndWorksAgainAfterAFailedSave() {
+    val gate = CompletableDeferred<Unit>()
+    var backCount = 0
+    val event = testState().event!!
+    showScreen(event, repository = GatedFailingRepository(event, gate), onBack = { backCount++ })
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput(" updated")
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVING_INDICATOR)
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    pressSystemBack()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertDoesNotExist()
+    assertEquals(0, backCount)
+
+    gate.complete(Unit)
+    waitForTag(EventFormTestTags.SAVE_ERROR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+  }
+
+  /** Breaks if back on an unchanged form asks to discard instead of leaving at once. */
+  @Test
+  fun backOnAnUnchangedFormLeavesAtOnce() {
+    var backCount = 0
+    showScreen(testState().event!!, onBack = { backCount++ })
+
+    pressSystemBack()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertDoesNotExist()
     assertEquals(1, backCount)
   }
 
@@ -440,13 +460,14 @@ class EditEventScreenTest {
 
   /**
    * Opens the edit screen of [event] with a ViewModel whose place search answers with [search], and
-   * returns the repository that holds the event.
+   * returns the [repository] that holds the event. Leaving the screen calls [onBack].
    */
   private fun showScreen(
       event: Event,
       search: suspend (String) -> List<Location> = { listOf(vidy) },
-  ): EventsRepositoryLocal {
-    val repository = EventsRepositoryLocal(listOf(event))
+      repository: EventsRepository = EventsRepositoryLocal(listOf(event)),
+      onBack: () -> Unit = {},
+  ): EventsRepository {
     val viewModel =
         EditEventViewModel(
             DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
@@ -455,7 +476,12 @@ class EditEventScreenTest {
         )
     composeTestRule.setContent {
       AppTheme {
-        EditEventScreen(eventId = event.eventId, viewModel = viewModel, onBack = {}, onSaved = {})
+        EditEventScreen(
+            eventId = event.eventId,
+            viewModel = viewModel,
+            onBack = onBack,
+            onSaved = {},
+        )
       }
     }
     composeTestRule.waitForIdle()
@@ -623,5 +649,20 @@ class EditEventScreenTest {
         zone = zone,
         endZone = zone,
     )
+  }
+
+  /** Holds [event]; saving it waits for [gate], then fails. */
+  private class GatedFailingRepository(event: Event, private val gate: CompletableDeferred<Unit>) :
+      EventsRepository by EventsRepositoryLocal(listOf(event)) {
+    override suspend fun editEvent(eventId: String, newValue: Event) {
+      gate.await()
+      throw IllegalStateException("offline")
+    }
+  }
+
+  private fun pressSystemBack() {
+    composeTestRule.runOnUiThread {
+      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+    }
   }
 }
