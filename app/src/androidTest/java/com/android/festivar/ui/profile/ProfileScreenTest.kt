@@ -763,6 +763,22 @@ class ProfileScreenTest {
     assertEquals(0, backCount)
   }
 
+  /** Breaks if the fields, the actions or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theFormAndBackWorkAgain() {
+    var backCount = 0
+    val gate = CompletableDeferred<Unit>()
+    startASave(gate, fails = true, onBack = { backCount++ })
+
+    gate.complete(Unit)
+    waitForTag(ProfileScreenTestTags.ERROR_MESSAGE)
+
+    composeTestRule.onNodeWithText(string(R.string.profile_save_failed)).assertIsDisplayed()
+    formTags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).performClick()
+    assertEquals(1, backCount)
+  }
+
   private companion object {
     const val ME = "uid-yasser"
   }
