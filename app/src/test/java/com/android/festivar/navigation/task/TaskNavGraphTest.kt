@@ -334,6 +334,34 @@ class TaskNavGraphTest {
     waitForTaskDetailsRoute(navController)
   }
 
+  /** Breaks if double tapping the back button of the full map also leaves the task details. */
+  @Test
+  fun taskMapRoute_doubleTapBackPopsOnlyOnce() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "owner-1")
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.advanceTimeBy(100L)
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.autoAdvance = true
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "${AppScreens.TaskDetails.name}/{taskId}?from={from}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+  }
+
   /** Breaks if a member who is not the owner of the task cannot open the full map. */
   @Test
   fun mapCard_opensTheFullMapForAMemberWhoIsNotTheOwner() {
