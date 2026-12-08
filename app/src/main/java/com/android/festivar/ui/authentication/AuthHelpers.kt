@@ -1,3 +1,5 @@
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini
 package com.android.festivar.ui.authentication
 
 import androidx.annotation.StringRes
@@ -31,7 +33,7 @@ fun isEmailValid(email: String): Boolean {
  * Checks if the provided password is valid.
  *
  * @param password The password to check.
- * @return A null string if the password is valid, otherwise an error message.
+ * @return A null resource ID if the password is valid, otherwise a string resource error message ID.
  */
 @StringRes
 fun checkPassword(password: String): Int? {
