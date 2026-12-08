@@ -418,29 +418,14 @@ class ChatViewModel(
   }
 
   private suspend fun pollChatUpdate() {
-    if (_uiState.value.isSending || _uiState.value.isChatUnavailable) return
+    if (!canPollChatUpdate()) return
     try {
       val chat = getAuthorizedChat()
       val userIds = (chat.members + chat.messages.map { it.authorId }).distinct()
       val authorsMap = usersRepository.getAuthorsSkippingMissing(userIds, LOG_TAG)
       val isMember = chat.members.contains(currentUserId)
 
-      _uiState.update { state ->
-        if (state.isSending) {
-          state
-        } else if (state.chat != chat || state.errorMsg == R.string.chat_refresh_failed) {
-          state.copy(
-              chat = chat,
-              authors = authorsMap,
-              isMember = isMember,
-              canAccessChat = true,
-              errorMsg =
-                  if (state.errorMsg == R.string.chat_refresh_failed) null else state.errorMsg,
-          )
-        } else {
-          state
-        }
-      }
+      _uiState.update { state -> reducePollSuccessState(state, chat, authorsMap, isMember) }
     } catch (e: ChatUnavailableException) {
       closeUnavailableChat()
     } catch (e: NoSuchElementException) {
@@ -449,16 +434,40 @@ class ChatViewModel(
       throw e
     } catch (e: Exception) {
       Log.w(LOG_TAG, "Error refreshing chat $chatId", e)
-      _uiState.update { state ->
-        if (
-            state.isSending ||
-                state.isChatUnavailable ||
-                (state.errorMsg != null && state.errorMsg != R.string.chat_refresh_failed)
-        )
-            state
-        else state.copy(errorMsg = R.string.chat_refresh_failed)
-      }
+      _uiState.update { state -> reducePollFailureState(state) }
     }
+  }
+
+  private fun canPollChatUpdate(): Boolean {
+    val state = _uiState.value
+    return !state.isSending && !state.isChatUnavailable
+  }
+
+  private fun reducePollSuccessState(
+      state: ChatUiState,
+      chat: Chat,
+      authorsMap: Map<String, User>,
+      isMember: Boolean,
+  ): ChatUiState {
+    if (state.isSending) return state
+    val needsUpdate = state.chat != chat || state.errorMsg == R.string.chat_refresh_failed
+    if (!needsUpdate) return state
+    val updatedErrorMsg =
+        if (state.errorMsg == R.string.chat_refresh_failed) null else state.errorMsg
+    return state.copy(
+        chat = chat,
+        authors = authorsMap,
+        isMember = isMember,
+        canAccessChat = true,
+        errorMsg = updatedErrorMsg,
+    )
+  }
+
+  private fun reducePollFailureState(state: ChatUiState): ChatUiState {
+    if (state.isSending || state.isChatUnavailable) return state
+    val hasOtherError = state.errorMsg != null && state.errorMsg != R.string.chat_refresh_failed
+    if (hasOtherError) return state
+    return state.copy(errorMsg = R.string.chat_refresh_failed)
   }
 
   /** Stops periodic polling. */
@@ -521,56 +530,76 @@ class ChatViewModel(
     if (!beginSending()) return
     lastFailedMessage = null
     lastFailedDeleteMessageId = null
-    viewModelScope.launch {
-      var alreadyStored: Chat? = null
-      try {
-        getAuthorizedChat()
-        chatRepository.addMessage(chatId, message)
-      } catch (e: ChatDocumentFullException) {
-        lastFailedMessage = message
-        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_document_full) }
-        return@launch
-      } catch (e: ChatUnavailableException) {
-        closeUnavailableChat()
-        return@launch
-      } catch (e: NoSuchElementException) {
-        closeUnavailableChat()
-        return@launch
-      } catch (e: CancellationException) {
-        _uiState.update { it.copy(isSending = false) }
-        throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "Error sending message to chat $chatId", e)
-        val storedChat =
-            try {
-              getAuthorizedChat()
-            } catch (e: ChatUnavailableException) {
-              closeUnavailableChat()
-              return@launch
-            } catch (e: NoSuchElementException) {
-              closeUnavailableChat()
-              return@launch
-            } catch (e: CancellationException) {
-              _uiState.update { it.copy(isSending = false) }
-              throw e
-            } catch (refreshError: Exception) {
-              Log.w(
-                  LOG_TAG,
-                  "Could not verify message ${message.messageId} after send failure",
-                  refreshError,
-              )
-              null
-            }
-        if (storedChat?.messages?.any { it.messageId == message.messageId } != true) {
-          lastFailedMessage = message
-          _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
-          return@launch
-        }
-        alreadyStored = storedChat
-      }
+    viewModelScope.launch { performMessageSend(message) }
+  }
 
-      lastFailedMessage = null
-      completeMessageSend(message, alreadyStored)
+  private suspend fun performMessageSend(message: ChatMessage) {
+    var alreadyStored: Chat? = null
+    try {
+      getAuthorizedChat()
+      chatRepository.addMessage(chatId, message)
+    } catch (e: ChatDocumentFullException) {
+      lastFailedMessage = message
+      _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_document_full) }
+      return
+    } catch (e: ChatUnavailableException) {
+      closeUnavailableChat()
+      return
+    } catch (e: NoSuchElementException) {
+      closeUnavailableChat()
+      return
+    } catch (e: CancellationException) {
+      _uiState.update { it.copy(isSending = false) }
+      throw e
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Error sending message to chat $chatId", e)
+      val verifiedChat = verifyUnconfirmedMessageSent(message) ?: return
+      alreadyStored = verifiedChat
+    }
+
+    lastFailedMessage = null
+    completeMessageSend(message, alreadyStored)
+  }
+
+  private suspend fun verifyUnconfirmedMessageSent(message: ChatMessage): Chat? {
+    var isClosed = false
+    val storedChat =
+        verifyMessageSentOnServer(
+            messageId = message.messageId,
+            onCloseChat = {
+              closeUnavailableChat()
+              isClosed = true
+            },
+            onCancelled = { _uiState.update { it.copy(isSending = false) } },
+        )
+    if (isClosed) return null
+    if (storedChat?.messages?.any { it.messageId == message.messageId } != true) {
+      lastFailedMessage = message
+      _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
+      return null
+    }
+    return storedChat
+  }
+
+  private suspend fun verifyMessageSentOnServer(
+      messageId: String,
+      onCloseChat: () -> Unit,
+      onCancelled: () -> Unit,
+  ): Chat? {
+    return try {
+      getAuthorizedChat()
+    } catch (e: ChatUnavailableException) {
+      onCloseChat()
+      null
+    } catch (e: NoSuchElementException) {
+      onCloseChat()
+      null
+    } catch (e: CancellationException) {
+      onCancelled()
+      throw e
+    } catch (refreshError: Exception) {
+      Log.w(LOG_TAG, "Could not verify message $messageId after send failure", refreshError)
+      null
     }
   }
 
@@ -642,59 +671,80 @@ class ChatViewModel(
 
   /** Deletes a message authored by the signed-in user. */
   fun deleteMessage(messageId: String) {
-    val state = _uiState.value
-    val chat = state.chat ?: return
-    val message = chat.messages.firstOrNull { it.messageId == messageId } ?: return
-    if (!state.canAccessChat || message.authorId != currentUserId || !beginSending()) return
+    if (!canDeleteMessage(messageId) || !beginSending()) return
     lastFailedMessage = null
     lastFailedDeleteMessageId = null
-    viewModelScope.launch {
-      try {
-        val authorizedChat = getAuthorizedChat()
-        if (authorizedChat.messages.none { it.messageId == messageId }) {
-          removeDeletedMessage(messageId)
-          return@launch
-        }
-        chatRepository.deleteMessage(chatId, messageId)
+    viewModelScope.launch { performMessageDeletion(messageId) }
+  }
+
+  private fun canDeleteMessage(messageId: String): Boolean {
+    val state = _uiState.value
+    val chat = state.chat ?: return false
+    val message = chat.messages.firstOrNull { it.messageId == messageId } ?: return false
+    return state.canAccessChat && message.authorId == currentUserId
+  }
+
+  private suspend fun performMessageDeletion(messageId: String) {
+    try {
+      val authorizedChat = getAuthorizedChat()
+      if (authorizedChat.messages.none { it.messageId == messageId }) {
         removeDeletedMessage(messageId)
-      } catch (e: ChatUnavailableException) {
-        closeUnavailableChat()
-      } catch (e: NoSuchElementException) {
-        closeUnavailableChat()
-      } catch (e: CancellationException) {
-        _uiState.update { it.copy(isSending = false) }
-        throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "Error deleting message $messageId from chat $chatId", e)
-        val messageWasDeleted =
-            try {
-              getAuthorizedChat().messages.none { it.messageId == messageId }
-            } catch (e: ChatUnavailableException) {
-              closeUnavailableChat()
-              return@launch
-            } catch (e: NoSuchElementException) {
-              closeUnavailableChat()
-              return@launch
-            } catch (e: CancellationException) {
-              _uiState.update { it.copy(isSending = false) }
-              throw e
-            } catch (refreshError: Exception) {
-              Log.w(
-                  LOG_TAG,
-                  "Could not verify deletion of message $messageId",
-                  refreshError,
-              )
-              false
-            }
-        if (messageWasDeleted) {
-          removeDeletedMessage(messageId)
-          return@launch
-        }
-        lastFailedDeleteMessageId = messageId
-        _uiState.update {
-          it.copy(isSending = false, errorMsg = R.string.chat_delete_message_failed)
-        }
+        return
       }
+      chatRepository.deleteMessage(chatId, messageId)
+      removeDeletedMessage(messageId)
+    } catch (e: ChatUnavailableException) {
+      closeUnavailableChat()
+    } catch (e: NoSuchElementException) {
+      closeUnavailableChat()
+    } catch (e: CancellationException) {
+      _uiState.update { it.copy(isSending = false) }
+      throw e
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "Error deleting message $messageId from chat $chatId", e)
+      handleDeleteMessageFailure(messageId)
+    }
+  }
+
+  private suspend fun handleDeleteMessageFailure(messageId: String) {
+    var isClosed = false
+    val messageWasDeleted =
+        verifyMessageDeletedOnServer(
+            messageId = messageId,
+            onCloseChat = {
+              closeUnavailableChat()
+              isClosed = true
+            },
+            onCancelled = { _uiState.update { it.copy(isSending = false) } },
+        )
+    if (isClosed) return
+    if (messageWasDeleted) {
+      removeDeletedMessage(messageId)
+      return
+    }
+    lastFailedDeleteMessageId = messageId
+    _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_delete_message_failed) }
+  }
+
+  private suspend fun verifyMessageDeletedOnServer(
+      messageId: String,
+      onCloseChat: () -> Unit,
+      onCancelled: () -> Unit,
+  ): Boolean {
+    return try {
+      getAuthorizedChat().messages.none { it.messageId == messageId }
+    } catch (e: ChatUnavailableException) {
+      onCloseChat()
+      false
+    } catch (e: NoSuchElementException) {
+      onCloseChat()
+      false
+    } catch (e: CancellationException) {
+      onCancelled()
+      throw e
+    } catch (refreshError: Exception) {
+      Log.w(LOG_TAG, "Could not verify deletion of message $messageId", refreshError)
+      false
     }
   }
 
@@ -737,85 +787,16 @@ class ChatViewModel(
       var uploadedImageUrl: String? = null
       try {
         getAuthorizedChat()
-        val mimeType =
-            withContext(ioDispatcher) { contentResolver.getType(uri)?.lowercase(Locale.ROOT) }
-                ?: throw IOException("Unable to determine selected image type.")
-        if (!mimeType.startsWith("image/")) {
-          throw IOException("Selected file is not an image.")
-        }
-        val extension =
-            MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
-                ?: throw IOException("Unsupported selected image type.")
-
-        val storedImage =
-            withContext(ioDispatcher) {
-              val file = File.createTempFile("chat_image_", ".$extension", cacheDir)
-              tempFile = file
-              val inputStream =
-                  contentResolver.openInputStream(uri)
-                      ?: throw IOException("Unable to read selected image.")
-              inputStream.use { input ->
-                file.outputStream().use { output -> copyImageWithSizeLimit(input, output) }
-              }
-              StoredImage(file, mimeType)
-            }
+        val (storedImage, file) = prepareStoredImage(uri, contentResolver, cacheDir)
+        tempFile = file
         uploadedImageUrl = imageStorage.upload(storedImage, "chat")
 
-        val messageId = chatRepository.getNewUid()
-        val messageContent =
-            MessageContent.Text(
-                text = text.trim().take(CHAT_MESSAGE_MAX_LENGTH),
-                imageUrl = uploadedImageUrl,
-            )
-        val message =
-            ChatMessage(
-                messageId = messageId,
-                authorId = currentUserId,
-                sentAt = ZonedDateTime.now(clock),
-                content = messageContent,
-            )
-        try {
-          getAuthorizedChat()
-          chatRepository.addMessage(chatId, message)
-        } catch (e: ChatDocumentFullException) {
-          throw e
-        } catch (e: ChatUnavailableException) {
-          throw e
-        } catch (e: NoSuchElementException) {
-          throw e
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          val storedChat =
-              try {
-                getAuthorizedChat()
-              } catch (e: ChatUnavailableException) {
-                throw e
-              } catch (e: NoSuchElementException) {
-                throw e
-              } catch (e: CancellationException) {
-                throw e
-              } catch (refreshError: Exception) {
-                Log.w(
-                    LOG_TAG,
-                    "Could not verify image message $messageId after send failure",
-                    refreshError,
-                )
-                null
-              }
-          if (storedChat == null) {
-            lastFailedMessage = message
-            uploadedImageUrl = null
-            _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
-            return@launch
-          }
-          if (storedChat.messages.none { it.messageId == messageId }) throw e
+        val posted = postImageMessage(uploadedImageUrl, text) { uploadedImageUrl = null }
+        if (posted) {
+          uploadedImageUrl = null
         }
-        uploadedImageUrl = null
-        completeMessageSend(message)
       } catch (e: ChatDocumentFullException) {
-        uploadedImageUrl?.let { deleteUploadedImage(it) }
-        _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_document_full) }
+        handleImageSendException(uploadedImageUrl, R.string.chat_document_full)
       } catch (e: ChatUnavailableException) {
         uploadedImageUrl?.let { deleteUploadedImage(it) }
         closeUnavailableChat()
@@ -829,22 +810,136 @@ class ChatViewModel(
         _uiState.update { it.copy(isSending = false) }
         throw e
       } catch (e: Exception) {
-        uploadedImageUrl?.let { deleteUploadedImage(it) }
         Log.e(LOG_TAG, "Error sending image message to chat $chatId", e)
-        _uiState.update {
-          it.copy(
-              isSending = false,
-              errorMsg = R.string.chat_send_failed,
-              retryImageSend = true,
-          )
-        }
+        handleImageSendException(uploadedImageUrl, R.string.chat_send_failed, retryImageSend = true)
       } finally {
-        tempFile?.let { file ->
-          withContext(NonCancellable + ioDispatcher) {
-            if (file.exists() && !file.delete()) {
-              Log.w(LOG_TAG, "Could not delete temporary chat image file")
-            }
+        deleteTempFile(tempFile)
+      }
+    }
+  }
+
+  private suspend fun prepareStoredImage(
+      uri: Uri,
+      contentResolver: ContentResolver,
+      cacheDir: File,
+  ): Pair<StoredImage, File> =
+      withContext(ioDispatcher) {
+        val mimeType =
+            contentResolver.getType(uri)?.lowercase(Locale.ROOT)
+                ?: throw IOException("Unable to determine selected image type.")
+        if (!mimeType.startsWith("image/")) {
+          throw IOException("Selected file is not an image.")
+        }
+        val extension =
+            MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+                ?: throw IOException("Unsupported selected image type.")
+
+        val file = File.createTempFile("chat_image_", ".$extension", cacheDir)
+        try {
+          val inputStream =
+              contentResolver.openInputStream(uri)
+                  ?: throw IOException("Unable to read selected image.")
+          inputStream.use { input ->
+            file.outputStream().use { output -> copyImageWithSizeLimit(input, output) }
           }
+          Pair(StoredImage(file, mimeType), file)
+        } catch (e: Exception) {
+          deleteTempFile(file)
+          throw e
+        }
+      }
+
+  private suspend fun postImageMessage(
+      uploadedImageUrl: String,
+      text: String,
+      onUnconfirmedNullChat: () -> Unit,
+  ): Boolean {
+    val messageId = chatRepository.getNewUid()
+    val messageContent =
+        MessageContent.Text(
+            text = text.trim().take(CHAT_MESSAGE_MAX_LENGTH),
+            imageUrl = uploadedImageUrl,
+        )
+    val message =
+        ChatMessage(
+            messageId = messageId,
+            authorId = currentUserId,
+            sentAt = ZonedDateTime.now(clock),
+            content = messageContent,
+        )
+    try {
+      getAuthorizedChat()
+      chatRepository.addMessage(chatId, message)
+    } catch (e: ChatDocumentFullException) {
+      throw e
+    } catch (e: ChatUnavailableException) {
+      throw e
+    } catch (e: NoSuchElementException) {
+      throw e
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      return verifyAndHandleUnconfirmedImageMessage(message, e, onUnconfirmedNullChat)
+    }
+    completeMessageSend(message)
+    return true
+  }
+
+  private suspend fun verifyAndHandleUnconfirmedImageMessage(
+      message: ChatMessage,
+      originalException: Exception,
+      onUnconfirmedNullChat: () -> Unit,
+  ): Boolean {
+    val storedChat =
+        try {
+          getAuthorizedChat()
+        } catch (e: ChatUnavailableException) {
+          throw e
+        } catch (e: NoSuchElementException) {
+          throw e
+        } catch (e: CancellationException) {
+          throw e
+        } catch (refreshError: Exception) {
+          Log.w(
+              LOG_TAG,
+              "Could not verify image message ${message.messageId} after send failure",
+              refreshError,
+          )
+          null
+        }
+    if (storedChat == null) {
+      lastFailedMessage = message
+      onUnconfirmedNullChat()
+      _uiState.update { it.copy(isSending = false, errorMsg = R.string.chat_send_failed) }
+      return false
+    }
+    if (storedChat.messages.none { it.messageId == message.messageId }) {
+      throw originalException
+    }
+    completeMessageSend(message)
+    return true
+  }
+
+  private suspend fun handleImageSendException(
+      uploadedImageUrl: String?,
+      errorResId: Int,
+      retryImageSend: Boolean = false,
+  ) {
+    uploadedImageUrl?.let { deleteUploadedImage(it) }
+    _uiState.update {
+      it.copy(
+          isSending = false,
+          errorMsg = errorResId,
+          retryImageSend = retryImageSend,
+      )
+    }
+  }
+
+  private suspend fun deleteTempFile(file: File?) {
+    file?.let {
+      withContext(NonCancellable + ioDispatcher) {
+        if (it.exists() && !it.delete()) {
+          Log.w(LOG_TAG, "Could not delete temporary chat image file")
         }
       }
     }

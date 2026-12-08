@@ -406,8 +406,6 @@ fun ChatContent(
           onSendImageMessage = onSendImageMessage,
           onRetry = onRetry,
           setPendingImageSend = { pendingImageSend = it },
-          canRetry = state.canRetry,
-          retryImageSend = state.retryImageSend,
       )
       ChatBodyContent(
           state = state,
@@ -441,8 +439,6 @@ private fun ChatErrorMessage(
     onSendImageMessage: (Uri, String) -> Unit,
     onRetry: () -> Unit,
     setPendingImageSend: (Boolean) -> Unit,
-    canRetry: Boolean,
-    retryImageSend: Boolean,
 ) {
   errorMsg?.let { errorRes ->
     Row(
