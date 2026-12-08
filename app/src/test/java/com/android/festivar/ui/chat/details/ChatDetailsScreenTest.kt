@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,6 +19,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -37,6 +41,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
+import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneOffset
@@ -116,6 +121,13 @@ class ChatDetailsScreenTest {
 
   private fun inRow(uid: String, text: String, substring: Boolean = false) =
       hasText(text, substring) and hasAnyAncestor(hasTestTag(UserListTestTags.row(uid)))
+
+  private fun layoutInputOf(tag: String): TextLayoutInput {
+    val results = mutableListOf<TextLayoutResult>()
+    val node = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode()
+    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+    return results.single().layoutInput
+  }
 
   private fun top(uid: String): Dp =
       composeTestRule.onNodeWithTag(UserListTestTags.row(uid)).getUnclippedBoundsInRoot().top
@@ -323,6 +335,36 @@ class ChatDetailsScreenTest {
     composeTestRule.waitForIdle()
 
     assertEquals(1, callbacks.backs)
+  }
+
+  /** Breaks if a chat that no longer exists shows a blank screen, or leaves no way back. */
+  @Test
+  fun aGoneChatSaysSoAndBackStillLeaves() {
+    val (callbacks, _) = setContent(ChatDetailsUIState(isLoading = false, isGone = true))
+
+    composeTestRule.onNodeWithTag(tags.GONE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EmptyStateTestTags.TITLE).assertTextEquals("Chat not found")
+    composeTestRule
+        .onNodeWithText("This chat no longer exists. It may have been deleted.")
+        .assertIsDisplayed()
+
+    tap(tags.BACK_BUTTON)
+    assertEquals(1, callbacks.backs)
+  }
+
+  /**
+   * Breaks if a very long chat name or event title can again push the members out of a rotated
+   * screen, because the header no longer limits its lines or ellipsizes.
+   */
+  @Test
+  fun theHeaderLimitsTheLinesOfTheChatNameAndTheEventTitle() {
+    setContent(loaded)
+
+    for ((tag, lines) in listOf(tags.CHAT_NAME to 2, tags.EVENT_NAME to 1)) {
+      val input = layoutInputOf(tag)
+      assertEquals(tag, lines, input.maxLines)
+      assertEquals(tag, TextOverflow.Ellipsis, input.overflow)
+    }
   }
 
   private val bar = Chat("bar", "event-1", name = "Bar crew", members = listOf("me", "noah"))
