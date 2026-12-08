@@ -13,6 +13,7 @@ class EventDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = EventDetailsNavigator(navController)
 
+  /** Breaks if back from the event details does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
@@ -20,11 +21,20 @@ class EventDetailsNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /** Breaks if See tasks does not open the task overview of that event. */
   @Test
   fun tasksButtonNavigatesToTaskOverviewOfThatEvent() {
     navigator.onTasksButtonClicked("event-123")
 
     verify { navController.navigate(AppScreens.taskOverview("event-123")) }
+  }
+
+  /** Breaks if the map card opens a screen other than the full-screen map of that event. */
+  @Test
+  fun mapNavigatesToTheEventMapOfThatEvent() {
+    navigator.onMapClicked("event-123")
+
+    verify { navController.navigate(AppScreens.eventMap("event-123")) }
   }
 
   /** Breaks if Edit event opens a screen other than the Edit Event screen of that event. */

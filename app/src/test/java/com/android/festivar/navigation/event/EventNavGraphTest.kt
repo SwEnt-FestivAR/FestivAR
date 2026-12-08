@@ -28,13 +28,23 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.chat.chatGraph
 import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.ar.ArEntryViewModel
+import com.android.festivar.ui.ar.ArViewModel
 import com.android.festivar.ui.chat.ChatScreenTestTags
+import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
@@ -43,9 +53,13 @@ import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
 import io.mockk.mockk
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,10 +69,10 @@ class EventNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
-   * Breaks if the AR route and `AppScreens.ar` no longer agree on the event or on the title, for
-   * instance a title argument named otherwise in the route, or a title that does not come back as
-   * it was typed: the AR view would open without the name of its event. It also breaks if the back
-   * arrow of the AR destination does not return to the event.
+   * Breaks if the AR route and `AppScreens.ar` no longer agree on the event or on the title (a
+   * title argument named otherwise in the route, or a title that does not come back as it was
+   * typed), so the AR view opens without the name of its event, or if the back arrow of the AR
+   * destination does not return to the event details.
    */
   @Test
   fun arRoute_receivesTheEventAndItsDecodedTitleAndBackReturnsToDetails() {
@@ -119,6 +133,80 @@ class EventNavGraphTest {
   }
 
   /**
+   * Breaks if the AR destination does not build its view model for the event it was opened on and
+   * for the signed-in user: the objects of the event would not be drawn, or the owner could not
+   * edit them.
+   */
+  @Test
+  fun arRoute_buildsTheViewModelOfItsEventForTheSignedInUser() {
+    val eventId = "event-123"
+    val event =
+        Event(
+            eventId = eventId,
+            ownerId = "owner-1",
+            title = "Summer festival",
+            startDate = ZonedDateTime.now().plusDays(1),
+            endDate = ZonedDateTime.now().plusDays(2),
+        )
+    val stage =
+        PlacedObject(
+            "stage",
+            eventId,
+            "Main stage",
+            PlacedObjectKind.STAGE,
+            LocalPosition(0.0, 5.0),
+            6.0,
+            4.0,
+            1.0,
+            0.0,
+        )
+    val objects = PlacedObjectsRepositoryLocal()
+    runBlocking { objects.addObject(stage) }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository =
+                FakeAuthRepository(
+                    currentUser = mockk<FirebaseUser> { every { uid } returns "owner-1" }
+                ),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            placedObjectsRepository = objects,
+        )
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.eventDetails(eventId)) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle {
+      navController.navigate(AppScreens.ar(eventId, event.title))
+      // The checks of the way in answer here: the real ones ask ARCore, which is not here.
+      val arEntry = viewModelFactory {
+        initializer { ArEntryViewModel(ArSupport { ArAvailability.UNSUPPORTED }) }
+      }
+      ViewModelProvider(checkNotNull(navController.currentBackStackEntry), arEntry)[
+          ArEntryViewModel::class.java]
+    }
+    composeTestRule.waitForIdle()
+
+    // The view model the destination built, read back from its entry: a factory that fails
+    // proves none is built here.
+    val arViewModel =
+        ViewModelProvider(
+            checkNotNull(navController.currentBackStackEntry),
+            viewModelFactory { initializer<ArViewModel> { error("not built by the route") } },
+        )[ArViewModel::class.java]
+    val screen = CoroutineScope(Dispatchers.Main).launch { arViewModel.uiState.collect {} }
+    composeTestRule.waitForIdle()
+    val state = arViewModel.uiState.value
+    assertEquals(listOf(stage), state.objects)
+    assertTrue(state.canEditLayout)
+    screen.cancel()
+  }
+
+  /**
    * Breaks if reading a text argument crashes, or gives something else than an empty text, when the
    * destination was opened without it.
    */
@@ -129,6 +217,10 @@ class EventNavGraphTest {
     assertEquals("Balelec", bundleOf("title" to "Balelec").textArgument("title"))
   }
 
+  /**
+   * Breaks if the Edit event route does not load the event of its argument, or back does not return
+   * to that event's details.
+   */
   @Test
   fun editEventRoute_loadsEventFromArgumentAndBackReturnsToDetails() {
     val eventId = "event-123"
@@ -284,11 +376,13 @@ class EventNavGraphTest {
     }
   }
 
+  /** Breaks if a blank event id is accepted by the Edit event route. */
   @Test
   fun editEventRoute_rejectsBlankEventId() {
     assertThrows(IllegalArgumentException::class.java) { requireEventId(" ") }
   }
 
+  /** Breaks if saving the Edit event route does not return to that event's details. */
   @Test
   fun editEventRoute_savingReturnsToDetails() {
     val eventId = "event-123"
@@ -367,7 +461,10 @@ class EventNavGraphTest {
     )
   }
 
-  /** Breaks if opening the chat route fails to display the chat screen or pop back stack. */
+  /**
+   * Breaks if the chat route does not show the chat screen, or its back button does not return to
+   * the events overview.
+   */
   @Test
   fun chatRoute_opensChatScreenAndBackPopsStack() {
     val uid = "user-1"
@@ -436,5 +533,110 @@ class EventNavGraphTest {
     }
     composeTestRule.runOnIdle { navController.navigate(AppScreens.CreateEvent.name) }
     return navController
+  }
+
+  private fun locatedEvent(eventId: String, ownerId: String, location: Location?) =
+      Event(
+          eventId = eventId,
+          ownerId = ownerId,
+          title = "Festival",
+          startDate = ZonedDateTime.now().plusDays(1),
+          endDate = ZonedDateTime.now().plusDays(2),
+          location = location,
+      )
+
+  private fun setEventGraph(event: Event, userId: String): NavHostController {
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository =
+                FakeAuthRepository(
+                    currentUser = mockk<FirebaseUser> { every { uid } returns userId }
+                ),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        )
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.eventDetails(event.eventId)) {
+          eventGraph(navController, dataRepository)
+        }
+      }
+    }
+    return navController
+  }
+
+  private fun waitForRoute(navController: NavHostController, screen: AppScreens) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route == "${screen.name}/{eventId}"
+    }
+  }
+
+  /**
+   * Breaks if tapping the map card of an event with a location does not open the full map, or if
+   * its back button does not return to the details of that event.
+   */
+  @Test
+  fun mapCard_opensTheFullMapAndBackReturnsToTheDetails() {
+    val event = locatedEvent("event-123", "owner-1", Location("EPFL", GeoPosition(46.52, 6.56)))
+    val navController = setEventGraph(event, "owner-1")
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+      composeTestRule
+          .onAllNodesWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+    waitForRoute(navController, AppScreens.EventMap)
+
+    assertEquals("event-123", navController.currentBackStackEntry?.arguments?.getString("eventId"))
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    waitForRoute(navController, AppScreens.EventDetails)
+  }
+
+  /** Breaks if a member who is not the organizer cannot open the full map. */
+  @Test
+  fun mapCard_opensTheFullMapForAMember() {
+    val event =
+        locatedEvent("event-123", "owner-1", Location("EPFL", GeoPosition(46.52, 6.56)))
+            .addMember(User(uid = "member-1"))
+    val navController = setEventGraph(event, "member-1")
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+      composeTestRule
+          .onAllNodesWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+    waitForRoute(navController, AppScreens.EventMap)
+
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertExists()
+  }
+
+  /**
+   * Breaks if the map route of an event without a location shows a map of nowhere, or leaves
+   * without a word instead of explaining, and keeps the user from going back to the details.
+   */
+  @Test
+  fun eventMapRoute_withoutLocationExplainsAndBackReturnsToTheDetails() {
+    val event = locatedEvent("event-123", "owner-1", null)
+    val navController = setEventGraph(event, "owner-1")
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.eventMap("event-123")) }
+    waitForRoute(navController, AppScreens.EventMap)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(MapStateScreenTestTags.ERROR)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).performClick()
+
+    waitForRoute(navController, AppScreens.EventDetails)
   }
 }

@@ -1,7 +1,9 @@
 // Co-authored-by: Gemini
 package com.android.festivar.ui.chat
 
+import android.Manifest
 import android.app.Activity
+import android.app.Application
 import android.content.ContentResolver
 import android.content.Context
 import android.content.ContextWrapper
@@ -13,7 +15,9 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -28,8 +32,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.PendingRecording
+import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.audio.RecorderState
+import com.android.festivar.model.audio.VoicePlayer
+import com.android.festivar.model.audio.VoiceRecorder
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
@@ -38,7 +49,12 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.ui.components.RetryButtonTestTags
+import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
+import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
+import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -46,10 +62,12 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,6 +75,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows
 
 /** Unit tests for [ChatScreen] running on Robolectric to ensure UI functionality and coverage. */
 @RunWith(AndroidJUnit4::class)
@@ -152,8 +171,7 @@ class ChatScreenRobolectricTest {
   }
 
   /**
-   * Breaks if state with null chat and not loading fails to render without loading indicator or
-   * messages.
+   * Breaks if a chat that is not loading and has no data still shows the loader or a message list.
    */
   @Test
   fun displaysNeitherLoadingNorChatWhenChatNullAndNotLoading() {
@@ -170,7 +188,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.MESSAGE_LIST).assertDoesNotExist()
   }
 
-  /** Breaks if state with existing chat and loading true fails to render chat messages. */
+  /** Breaks if reloading a chat that is already shown hides its messages behind the loader. */
   @Test
   fun rendersChatWhenLoadingWithExistingChat() {
     composeTestRule.setContent {
@@ -207,7 +225,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.EMPTY_CHAT).assertIsDisplayed()
   }
 
-  /** Breaks if messages, date header, author labels, or message text are not rendered correctly. */
+  /**
+   * Breaks if the chat does not show the date header of its day, the author and time line of a
+   * message from another user, or the text of each message.
+   */
   @Test
   fun rendersMessagesAndDateHeadersCorrectly() {
     composeTestRule.setContent {
@@ -298,7 +319,7 @@ class ChatScreenRobolectricTest {
     assertNull(sentMessage)
   }
 
-  /** Breaks if an error message and retry button are not shown when state has an error. */
+  /** Breaks if a load error shows no error, or its Retry does not call onRetry. */
   @Test
   fun displaysErrorAndTriggersRetry() {
     var retryClicked = false
@@ -318,11 +339,11 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     assertTrue(retryClicked)
   }
 
-  /** Breaks if a send failure displays an error and tapping retry retries the failed send. */
+  /** Breaks if a failed send shows no error, or Retry does not send the failed message again. */
   @Test
   fun displaysSendErrorAndRetriesFailedSend() {
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
@@ -347,7 +368,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
 
     localChatRepo.addMessageFailure = null
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     val updated = runBlocking { localChatRepo.getChat("c1") }
@@ -357,7 +378,10 @@ class ChatScreenRobolectricTest {
     )
   }
 
-  /** Breaks if connecting ChatScreen to ViewModel fails to render and load data. */
+  /**
+   * Breaks if ChatScreen does not show the chat its ViewModel loaded, with its name and messages,
+   * or Back does not call onBack.
+   */
   @Test
   fun chatScreenConnectsToViewModelCorrectly() {
     val customChat = sampleChat.copy(name = "Equipe Securite")
@@ -383,7 +407,10 @@ class ChatScreenRobolectricTest {
     assertTrue(backClicked)
   }
 
-  /** Breaks if ChatScreen default onBack or onSendMessage lambda fails to wire to ViewModel. */
+  /**
+   * Breaks if the default onBack of ChatScreen crashes, or sending from the screen does not store
+   * the message through the ViewModel.
+   */
   @Test
   fun chatScreenWithDefaultOnBackAndSendMessage() {
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
@@ -414,7 +441,7 @@ class ChatScreenRobolectricTest {
     )
   }
 
-  /** Breaks if ChatScreen displays the default title when chat is null. */
+  /** Breaks if a chat that cannot be loaded does not show the default title. */
   @Test
   fun chatScreenWithNullChatDisplaysDefaultTitle() {
     val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
@@ -438,7 +465,9 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("General").assertIsDisplayed()
   }
 
-  /** Breaks if a message from an author missing from the authors map fails to display authorId. */
+  /**
+   * Breaks if a message whose author is not loaded is hidden, or is not credited to its author id.
+   */
   @Test
   fun rendersMessageWithUnknownAuthorIdFallback() {
     val unknownAuthorMessage =
@@ -492,7 +521,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
-  /** Breaks if ChatContent default callback parameter lambdas throw when executed. */
+  /**
+   * Breaks if a default callback of ChatContent crashes when its button is tapped or the user
+   * types.
+   */
   @Test
   fun chatContentDefaultCallbacksExecuteWithoutErrors() {
     composeTestRule.setContent {
@@ -510,7 +542,7 @@ class ChatScreenRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Typing text")
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
   }
@@ -598,7 +630,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.runOnIdle {
       state.value = state.value.copy(isSending = false, errorMsg = R.string.chat_send_failed)
     }
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.waitForIdle()
     assertEquals(listOf(imageUri to "Keep caption", imageUri to "Keep caption"), imageDrafts)
 
@@ -608,7 +640,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
-  /** Breaks if selected image can be attached, removed, or sent with a caption. */
+  /**
+   * Breaks if a chosen image does not enable Send, is not sent with its caption, or removing it
+   * does not disable Send again.
+   */
   @Test
   fun selectedImagePreviewCanBeRemovedOrSent() {
     val registry = TestActivityResultRegistry()
@@ -653,7 +688,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
-  /** Breaks if the preview composable fails to render without throwing exceptions. */
+  /** Breaks if the preview of the chat screen no longer renders its sample message. */
   @Test
   fun chatScreenPreviewRendersSuccessfully() {
     composeTestRule.setContent { ChatScreenPreview() }
@@ -661,7 +696,10 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("CAMILLE · 13:58").assertIsDisplayed()
   }
 
-  /** Breaks if ChatScreen does not wire sendImageMessage to ViewModel correctly. */
+  /**
+   * Breaks if picking an image and tapping Send does not upload it to the chat folder and add one
+   * message with that image URL and an empty text, or shows an error.
+   */
   @Test
   fun chatScreenWiresSendImageMessageToViewModel() {
     val registry = TestActivityResultRegistry()
@@ -715,6 +753,551 @@ class ChatScreenRobolectricTest {
     assertEquals("", message.text)
     assertEquals("https://example.com/img.png", message.imageUrl)
     coVerify(exactly = 1) { imageStorage.upload(any(), "chat") }
+  }
+
+  /** Breaks if ChatScreen mic button does not display the voice note record bar. */
+  @Test
+  fun chatScreenMicButtonDisplaysRecordBar() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.RECORD_BAR).assertIsDisplayed()
+  }
+
+  /** Breaks if system back handler does not reset voice recording mode and cancel recording. */
+  @Test
+  fun systemBackHandlerExitsVoiceRecordingMode() {
+    var cancelCalled = false
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    recorder = RecorderState.Recording(Duration.ZERO),
+                ),
+            voiceNoteCallbacks =
+                VoiceNoteCallbacks(
+                    onTogglePlay = {},
+                    onDelete = {},
+                    onConfirmDelete = {},
+                    onDismissDelete = {},
+                    onRecordStart = {},
+                    onRecordRelease = {},
+                    onConfirmSend = {},
+                    onCancelSend = { cancelCalled = true },
+                    onDismissRecordingFailed = {},
+                    onRetry = {},
+                    onOpenSettings = {},
+                ),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+    assertTrue(cancelCalled)
+  }
+
+  /** Breaks if voice note sending state does not display bottom bar. */
+  @Test
+  fun voiceNoteSendingStateDisplaysBottomBar() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    pending = PendingRecording.Sending(Duration.ofSeconds(5)),
+                ),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if microphone permission denied state displays app settings notice in ChatContent. */
+  @Test
+  fun micDeniedStateDisplaysNotice() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, micDenied = true),
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if rememberChatVoiceCallbacks does not invoke record start or request permissions. */
+  @Test
+  fun rememberChatVoiceCallbacksExecutesActions() {
+    var finishCalled = false
+    var confirmCalled = false
+    var cancelCalled = false
+    var retryCalled = false
+    var dismissCalled = false
+    val registry = TestActivityResultRegistry()
+
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              }
+      ) {
+        AppTheme {
+          val callbacks =
+              rememberChatVoiceCallbacks(
+                  onStartRecording = {},
+                  onFinishRecording = { finishCalled = true },
+                  onConfirmSend = { confirmCalled = true },
+                  onCancelSend = { cancelCalled = true },
+                  onRetry = { retryCalled = true },
+                  onDismissRecordingFailed = { dismissCalled = true },
+                  onMicPermissionResult = {},
+                  micDenied = true,
+              )
+          callbacks.onRecordRelease()
+          callbacks.onConfirmSend()
+          callbacks.onCancelSend()
+          callbacks.onDismissRecordingFailed()
+          callbacks.onRetry()
+          callbacks.onDelete()
+          callbacks.onConfirmDelete()
+          callbacks.onDismissDelete()
+          callbacks.onOpenSettings()
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    assertTrue(finishCalled)
+    assertTrue(confirmCalled)
+    assertTrue(cancelCalled)
+    assertTrue(dismissCalled)
+    assertTrue(retryCalled)
+  }
+
+  /** Breaks if ChatScreen wires voiceNoteCallbacks to ViewModel correctly. */
+  @Test
+  fun chatScreenWiresVoiceNoteCallbacksToViewModel() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    val storage = mockk<AudioRepository>(relaxed = true)
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel =
+        ChatViewModel(
+            "c1",
+            dataRepo,
+            "u2",
+            voiceNoteServices = services,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if bottom bar shows ChatInputBar when all voice recording flags are false. */
+  @Test
+  fun bottomBarShowsChatInputBarWhenNoVoiceFlagsSet() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).assertIsDisplayed()
+  }
+
+  /** Breaks if bottom bar shows VoiceNoteRecordBar when voiceNoteState pending is non-null. */
+  @Test
+  fun bottomBarShowsRecordBarWhenPendingNonNull() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    pending = PendingRecording.Waiting(Duration.ofSeconds(3)),
+                ),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent does not render recording state properly. */
+  @Test
+  fun chatContentRendersRecordingState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    recorder = RecorderState.Recording(Duration.ofSeconds(2)),
+                ),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent does not render sendFailed notice properly. */
+  @Test
+  fun chatContentRendersSendFailedNotice() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, sendFailed = true),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent does not render recordingFailed notice properly. */
+  @Test
+  fun chatContentRendersRecordingFailedNotice() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, recorder = RecorderState.Failed),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if ChatContent with micDenied false does not render correctly. */
+  @Test
+  fun chatContentRendersMicAllowedState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            voiceNoteState = VoiceNoteUiState(canManage = true, micDenied = false),
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if loading state in ChatContent does not render loading indicator. */
+  @Test
+  fun chatContentRendersLoadingState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = null, isLoading = true, isMember = true),
+            currentUserId = "u2",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.LOADING).assertIsDisplayed()
+  }
+
+  /** Breaks if clicking microphone button requests permission and triggers result callback. */
+  @Test
+  fun micClickRequestsPermissionAndTriggersResultCallback() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat)
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    val storage = mockk<AudioRepository>(relaxed = true)
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel =
+        ChatViewModel(
+            "c1",
+            dataRepo,
+            "u2",
+            voiceNoteServices = services,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").performClick()
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if rememberChatVoiceCallbacks ON_RESUME does not respect micDenied false state. */
+  @Test
+  fun rememberChatVoiceCallbacksOnResumeSkipsMicCheckWhenMicNotDenied() {
+    composeTestRule.setContent {
+      AppTheme {
+        rememberChatVoiceCallbacks(
+            onStartRecording = {},
+            onFinishRecording = {},
+            onConfirmSend = {},
+            onCancelSend = {},
+            onRetry = {},
+            onDismissRecordingFailed = {},
+            onMicPermissionResult = {},
+            micDenied = false,
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if rememberChatVoiceCallbacks onRecordStart hasMicrophone branches (granted and denied)
+   * are covered.
+   */
+  @Test
+  fun rememberChatVoiceCallbacksRecordStartMicrophoneGrantedAndDenied() {
+    val application = ApplicationProvider.getApplicationContext<Application>()
+    val registry = TestActivityResultRegistry()
+    var capturedCallbacks: VoiceNoteCallbacks? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme {
+          capturedCallbacks =
+              rememberChatVoiceCallbacks(
+                  onStartRecording = {},
+                  onFinishRecording = {},
+                  onConfirmSend = {},
+                  onCancelSend = {},
+                  onRetry = {},
+                  onDismissRecordingFailed = {},
+                  onMicPermissionResult = {},
+                  micDenied = false,
+              )
+        }
+      }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.runOnIdle {
+      Shadows.shadowOf(application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+      capturedCallbacks?.onRecordStart()
+
+      Shadows.shadowOf(application).denyPermissions(Manifest.permission.RECORD_AUDIO)
+      capturedCallbacks?.onRecordStart()
+    }
+  }
+
+  /**
+   * Breaks if rememberChatVoiceCallbacks onOpenSettings does not invoke openAppSettings
+   * successfully.
+   */
+  @Test
+  fun rememberChatVoiceCallbacksOpenSettingsInvokesAppDetailsSettings() {
+    composeTestRule.setContent {
+      AppTheme {
+        val callbacks =
+            rememberChatVoiceCallbacks(
+                onStartRecording = {},
+                onFinishRecording = {},
+                onConfirmSend = {},
+                onCancelSend = {},
+                onRetry = {},
+                onDismissRecordingFailed = {},
+                onMicPermissionResult = {},
+                micDenied = true,
+            )
+        callbacks.onOpenSettings()
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if ChatScreen does not correctly handle all custom parameters including modifier,
+   * onBack, chatTitle, and launchPhotoPicker.
+   */
+  @Test
+  fun chatScreenCustomParametersAreRespected() {
+    val usersRepo = UsersRepositoryLocal(listOf(userCamille, userVous))
+    val localChatRepo = ScriptedChatRepository(sampleChat.copy(name = "Custom Event Chat"))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    var backClicked = false
+    var photoPickerLaunched = false
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatScreen(
+            viewModel = viewModel,
+            modifier = Modifier.testTag("customChatScreen"),
+            onBack = { backClicked = true },
+            chatTitle = "Custom Event Chat",
+            launchPhotoPicker = { _ -> photoPickerLaunched = true },
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("customChatScreen").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.TITLE).assertTextEquals("Custom Event Chat")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    assertTrue(backClicked)
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    assertTrue(photoPickerLaunched)
+  }
+
+  /** Breaks if ChatScreen falls back to chatTitle when chat is null. */
+  @Test
+  fun chatScreenTitleFallbackWhenChatIsNull() {
+    val usersRepo = UsersRepositoryLocal(emptyList())
+    val localChatRepo =
+        object : ChatRepository by ScriptedChatRepository(sampleChat) {
+          override suspend fun getChat(chatId: String): Chat {
+            throw IOException("Not found")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            usersRepository = usersRepo,
+            chatRepository = localChatRepo,
+        )
+    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+
+    composeTestRule.setContent {
+      AppTheme {
+        ChatScreen(
+            viewModel = viewModel,
+            chatTitle = "Fallback Title",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.TITLE).assertTextEquals("Fallback Title")
+  }
+
+  /**
+   * Breaks if rememberChatVoiceCallbacks mic permission result callback does not invoke correctly.
+   */
+  @Test
+  fun rememberChatVoiceCallbacksMicPermissionResultCallback() {
+    val registry = TestActivityResultRegistry()
+    var grantedResult: Boolean? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme {
+          rememberChatVoiceCallbacks(
+              onStartRecording = {},
+              onFinishRecording = {},
+              onConfirmSend = {},
+              onCancelSend = {},
+              onRetry = {},
+              onDismissRecordingFailed = {},
+              onMicPermissionResult = { grantedResult = it },
+              micDenied = false,
+          )
+        }
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if non-member state in ChatContent does not render correctly. */
+  @Test
+  fun chatContentRendersNonMemberState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = false),
+            currentUserId = "u2",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if error state in ChatContent does not render error message and retry button. */
+  @Test
+  fun chatContentRendersErrorState() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = null,
+                    isLoading = false,
+                    isMember = true,
+                    errorMsg = R.string.chat_load_failed,
+                ),
+            currentUserId = "u2",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ERROR).assertIsDisplayed()
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {

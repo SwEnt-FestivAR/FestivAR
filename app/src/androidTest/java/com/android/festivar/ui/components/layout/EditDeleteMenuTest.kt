@@ -52,7 +52,10 @@ class EditDeleteMenuTest {
     composeTestRule.onNodeWithContentDescription("More actions").assertIsDisplayed()
   }
 
-  /** Breaks if the items show before the button is clicked or the labels are swapped. */
+  /**
+   * Breaks if the Edit item shows before the button is clicked, or an item or its label is missing
+   * after the click.
+   */
   @Test
   fun itemsAppearWithTheirLabelsAfterTheButtonIsClicked() {
     setMenu()

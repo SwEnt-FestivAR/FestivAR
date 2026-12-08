@@ -95,7 +95,7 @@ class VoiceNoteMicrophoneTest {
     assertEquals(1, recorder.starts)
   }
 
-  /** Breaks if a denied microphone starts recording instead of launching the permission request. */
+  /** Breaks if pressing record starts the recorder while the microphone permission is denied. */
   @Test
   fun recordingDoesNotStartWhenMicrophonePermissionIsDenied() {
     showMicrophone(hasMicrophone = false)

@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
@@ -34,7 +35,7 @@ File `ui/event/overview/EventsOverviewScreen.kt`.
 - `EventsOverviewContent(uiState, onSelectFilter, onRefresh, onSelectEvent, onJoinEvent, onAddEvent)`: stateless. A `Scaffold` with:
   - a `TopAppBar` titled "Events overview";
   - a row of three `FilterChip` (from `ui/components/states`) with label, count and selected flag;
-  - a `RefreshableStateList` (from `ui/components/states`) given `isLoading`, `hasNoItems`, `hasNoShownItems`, the error message, `onRefresh`, the filter-empty message, the `emptyState` slot, `listKey = selectedFilter` and the list test tag; its items are `EventItem` keyed by `eventId`;
+  - a `RefreshableStateList` (from `ui/components/states`) given `isLoading`, `hasNoItems`, the error message, `onRefresh`, a `filterEmptyState` (a `FilterEmptyMessage` when the selected filter has no event), the `emptyState` slot, `listKey = selectedFilter` and the list test tag; its items are `EventItem` keyed by `eventId`;
   - the `floatingActionButton` slot holding `EventActionsMenu`.
 - `EmptyEventsState` (private): `EmptyState` from `ui/components/states` with icon `R.drawable.ic_event` and the two buttons sharing the width equally.
 - `EventActionsMenu` (private): holds `expanded` in `rememberSaveable`, an `AnimatedVisibility` column of `EventActionButton` (an `ExtendedFloatingActionButton`) and the round `FloatingActionButton`. It uses `Modifier.floatingShadow` from `ui/components/layout` instead of Material elevation. Content descriptions: "Close" when expanded, otherwise "Join or create an event" or, without create rights, "Join an event".

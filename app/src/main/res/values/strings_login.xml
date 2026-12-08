@@ -1,4 +1,5 @@
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="login_catchphrase">Every table in the right place.</string>
     <string name="login_description">Create events and tasks, and keep everything in one place.</string>
@@ -9,4 +10,5 @@
     <string name="login_no_account">Use without account</string>
     <string name="login_warning">Warning</string>
     <string name="login_warning_msg">This will create a temporary account that will disappear as soon as you sign out or delete the app.</string>
+    <string name="login_unexpected_sign_out">An unexpected error happened and you have been signed out. Please sign in again.</string>
 </resources>

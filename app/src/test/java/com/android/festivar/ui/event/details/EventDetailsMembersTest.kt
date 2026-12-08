@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -219,7 +220,10 @@ class EventDetailsMembersTest {
         .forEach { composeTestRule.onAllNodesWithTag(it).assertCountEquals(0) }
   }
 
-  /** Breaks if an element is shown or hidden by another permission than its own. */
+  /**
+   * Breaks if a staff member cannot see the tasks and the members, or is shown the menu of the
+   * event.
+   */
   @Test
   fun aStaffSeesTheTasksAndTheMembersButNotTheMenu() {
     setContent(MembersFixture.eventWithRoles(sara to Role.STAFF), currentUserId = sara.uid)
@@ -289,6 +293,33 @@ class EventDetailsMembersTest {
     listOf(EventDetailsScreenTestTags.CHANGE_ROLE_CONFIRM, MemberDialogTestTags.DIALOG).forEach {
       composeTestRule.onAllNodesWithTag(it).assertCountEquals(0)
     }
+  }
+
+  /**
+   * Breaks if the confirmation of a role that cannot see or take tasks does not warn that the
+   * member loses their tasks, or if a role that keeps them shows that warning.
+   */
+  @Test
+  fun theRoleConfirmationWarnsOnlyWhenTheMemberLosesTheirTasks() {
+    setContent(rolesEvent)
+    openMemberDialogOf(lea)
+    tap(MemberDialogTestTags.action("Change role"))
+    val message = "Léa Martin will get the permissions of this role in ${rolesEvent.title}"
+
+    pickRole("Visitor")
+    composeTestRule.onNodeWithText("$message and lose its tasks.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Cancel").performClick()
+    pickRole("Team lead")
+
+    composeTestRule.onNodeWithText("$message.").assertIsDisplayed()
+  }
+
+  /** Picks [label] in the open role picker, which can share its text with a member's badge. */
+  private fun pickRole(label: String) {
+    composeTestRule
+        .onNode(hasText(label) and hasAnyAncestor(hasTestTag(OptionPickerDialogTestTags.DIALOG)))
+        .performClick()
+    composeTestRule.waitForIdle()
   }
 
   /**

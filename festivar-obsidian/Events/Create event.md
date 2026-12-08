@@ -3,6 +3,8 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
+
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Create event
 
 The create event screen is a form that creates a new event with the signed-in user as its owner and only member. Any signed-in user with a regular account can use it. A user with an anonymous account cannot: the screen leaves immediately for them, and the save refuses anonymous accounts again.
@@ -11,7 +13,7 @@ The create event screen is a form that creates a new event with the signed-in us
 
 - Reached from the "Create" button of [[Events overview]] (empty state or floating menu).
 - If `canCreateEvent` is false (anonymous account), a `LaunchedEffect` calls `onBack()` as soon as the screen is composed.
-- The form shows, from top to bottom: the image area, then the shared fields described in [[Event form and image handling]] (name, dates and times, venue, notes). The dates picker does not allow past days (`allowPast = false`), and an end before now gives "Ends in the past".
+- The form shows, from top to bottom: the image area, then the shared fields described in [[Event form and image handling]] (name, dates and times, location, notes). The dates picker does not allow past days (`allowPast = false`), and an end before now gives "Ends in the past".
 - Image:
   - Without an image, a dashed card with a camera icon and "Add an image". Tapping it opens the system picker (`ActivityResultContracts.GetContent()` with `"image/*"`). It is disabled while saving.
   - With an image, a preview card (not taller than its width). Tapping the preview opens the picker again to replace the image. Both the preview and the delete button are disabled while saving. A round delete button in the bottom-right corner opens the dialog "Delete image?" / "Are you sure you want to delete this image?" with the buttons "Delete image" and "Cancel".
@@ -23,10 +25,10 @@ The create event screen is a form that creates a new event with the signed-in us
   2. Within a 15 second timeout (`SAVE_TIMEOUT_MS`), the ViewModel checks that a user is signed in and not anonymous, reads the creator's stored `User` with `usersRepository.getUser(userId)`, builds the `Event` and calls `dataRepository.createEvent(newEvent)`.
   3. On success `createdEventId` is set and the screen calls `onCreated`, which returns to the overview.
   4. On a failure or timeout, the ViewModel reads the event back (`checkStoredEventOnSaveFailed`). If the event is stored after all, the save counts as a success. Otherwise the error "Unable to create the event." is shown above the button and the form stays as it was.
-- The event that is created has: `title` = name, `description` = notes, `members` = the creator only, `ownerId` = the creator, the start and end date-times in the device zone, `imageUrl` = the uploaded URL or `""`, and `location = null`. The venue text is not stored: `toEvent` always sets `location = null`.
+- The event that is created has: `title` = name, `description` = notes, `members` = the creator only, `ownerId` = the creator, the start and end date-times in the device zone, `imageUrl` = the uploaded URL or `""`, and `location` = `selectedPlace`, the place chosen for the location text (`null` when none is chosen, so a typed text alone is not stored). The location field lists the places found for the text; picking one sets `selectedPlace`, and a text that names no picked place is cleared when the field loses the focus.
 - Leaving (top-bar back arrow or system back): `requestDiscard()`.
   - While saving, after creation, or once already discarded: nothing happens.
-  - If nothing was entered (empty name, default range, empty venue and notes, no image): the screen leaves at once.
+  - If nothing was entered (empty name, default range, empty location and notes, no image): the screen leaves at once.
   - Otherwise the dialog "Discard this event?" with the message "What you typed will be lost." and the buttons "Discard" and "Keep editing". "Discard" leaves and deletes the uploaded image from storage; "Keep editing" closes the dialog.
 - If the ViewModel is cleared while an image is uploaded and no event was created, `onCleared` deletes that image from storage in a detached `NonCancellable` coroutine.
 
@@ -35,8 +37,8 @@ The create event screen is a form that creates a new event with the signed-in us
 File `ui/event/create/CreateEventScreen.kt`.
 
 - `CreateEventScreen(modifier, viewModel, onBack, onCreated, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; three `LaunchedEffect`s call `onBack` on `isDiscarded`, `onCreated` on `createdEventId != null`, and `onBack` when `canCreateEvent` is false; a `BackHandler` calls `requestDiscard`. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent`, the `FestivarDiscardDialog` and the `FestivarConfirmDialog` for the image deletion.
-- `CreateEventContent(state, actions: CreateEventActions, modifier, launchPicker)`: stateless `Scaffold` with `CreateEventTopBar` (title "Create event", back arrow), `CreateEventSaveBar` as bottom bar (error line with `FestivarFieldError`, then the button), and a scrollable column with `ImageViewer` or `ImagePlaceholderPicker` followed by `EventFields`.
-- `CreateEventActions`: `onBack`, `onNameChange`, `onRangeChange`, `onVenueChange`, `onNotesChange`, `onCreate`, `onDeleteImageClick`.
+- `CreateEventContent(state, actions: CreateEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` with `CreateEventTopBar` (title "Create event", back arrow), `CreateEventSaveBar` as bottom bar (error line with `FestivarFieldError`, then the button), and a scrollable column with `ImageViewer` or `ImagePlaceholderPicker` followed by `EventFields`.
+- `CreateEventActions`: `onBack`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onCreate`, `onDeleteImageClick`. `CreateEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
 - `ImagePlaceholderPicker(modifier, icon: IconsType, text, enabled, onEditImageClick, savingIndicatorTestTag)`: the dashed card; `IconsType` is `CAM`, `WARNING` or `LOAD`.
 - `ImageViewer(url, modifier, isSaving, hasImage, onEditImageClick, onDeleteImageClick, imagePreviewTestTag, deleteImageButtonTestTag)`: a `GlideImage` in a clickable card plus the delete `IconButton`. A second overload takes a `CreateEventUIState`.
 - Shared components: `FestivarDiscardDialog`, `FestivarConfirmDialog` (`ui/components/dialogs`), `FestivarFieldError` (`ui/components/forms`), and those used by `EventFields`.
@@ -52,7 +54,8 @@ Constructor: `dataRepository: DataRepository`, `userId: String = ""`, `saveTimeo
 
 | Field | Meaning |
 |---|---|
-| `name`, `venue`, `notes` | Text of the fields. Default `""`. |
+| `name`, `query`, `notes` | Text of the fields (`query` is the location text). Default `""`. |
+| `selectedPlace` | The place chosen for `query`, saved as the event `location`; `null` when none is chosen. |
 | `nameEdited` | The name was typed in at least once, so the empty-name error may show. |
 | `range: DateTimeRange` | Dates and times. Default empty. |
 | `isSaving` | A save or an image upload is running. |

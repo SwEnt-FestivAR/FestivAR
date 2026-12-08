@@ -39,28 +39,28 @@ class AvatarTest {
     }
   }
 
-  /** Test that the avatar shows the first letter of the name and of the surname. */
+  /** Breaks if the avatar does not show the first letters of the name and the surname. */
   @Test
   fun showsInitialsOfNameAndSurname() {
     setContent(User("u1", name = "Sara", surname = "Keller"))
     composeTestRule.onNodeWithText("SK").assertIsDisplayed()
   }
 
-  /** Test that the avatar shows the first two letters of the name if there is no surname. */
+  /** Breaks if a user without a surname does not get the first two letters of the name. */
   @Test
   fun showsFirstTwoLettersOfNameWithoutSurname() {
     setContent(User("u1", name = "Sara"))
     composeTestRule.onNodeWithText("SA").assertIsDisplayed()
   }
 
-  /** Test that the avatar shows the first two letters of the surname if there is no name. */
+  /** Breaks if a user without a name does not get the first two letters of the surname. */
   @Test
   fun showsFirstTwoLettersOfSurnameWithoutName() {
     setContent(User("u1", surname = "Keller"))
     composeTestRule.onNodeWithText("KE").assertIsDisplayed()
   }
 
-  /** Test that the avatar shows a person icon if the user has no name and no surname. */
+  /** Breaks if a user without a name and surname does not get the person icon. */
   @Test
   fun showsPersonIconWithoutNameAndSurname() {
     setContent(User("u1", name = " ", surname = ""))
@@ -69,7 +69,7 @@ class AvatarTest {
         .assertIsDisplayed()
   }
 
-  /** Test that clicking on the avatar calls onClick. */
+  /** Breaks if clicking the avatar does not call onClick once. */
   @Test
   fun clickingCallsOnClick() {
     var clicks = 0
@@ -80,14 +80,14 @@ class AvatarTest {
     assertEquals(1, clicks)
   }
 
-  /** Test that a modifier passed to the avatar is applied to it. */
+  /** Breaks if the avatar ignores the modifier it is given. */
   @Test
   fun appliesModifier() {
     setContent(sara, modifier = Modifier.testTag(avatarTag))
     composeTestRule.onNodeWithTag(avatarTag).assertIsDisplayed()
   }
 
-  /** Test that the avatar is 32.dp large if the modifier has no size. */
+  /** Breaks if the avatar is not 32.dp large when the modifier sets no size. */
   @Test
   fun hasDefaultSizeWithoutSizeInModifier() {
     setContent(sara, modifier = Modifier.testTag(avatarTag))
@@ -97,7 +97,7 @@ class AvatarTest {
         .assertHeightIsEqualTo(32.dp)
   }
 
-  /** Test that a size passed in the modifier replaces the default size of the avatar. */
+  /** Breaks if a size in the modifier does not replace the default size. */
   @Test
   fun sizeInModifierReplacesDefaultSize() {
     setContent(sara, modifier = Modifier.testTag(avatarTag).size(80.dp))
@@ -107,7 +107,7 @@ class AvatarTest {
         .assertHeightIsEqualTo(80.dp)
   }
 
-  /** Test that the avatar is still clickable when a modifier is passed with onClick. */
+  /** Breaks if the avatar is no longer clickable when a modifier is given. */
   @Test
   fun clickingWithModifierCallsOnClick() {
     var clicks = 0

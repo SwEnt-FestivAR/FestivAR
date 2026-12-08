@@ -89,7 +89,10 @@ class ChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if an incoming message without author user displays an avatar. */
+  /**
+   * Breaks if an incoming message without its author user shows an avatar, or loses its author line
+   * or its text.
+   */
   @Test
   fun displaysIncomingMessageWithoutUserCorrectly() {
     composeTestRule.setContent {
@@ -137,7 +140,10 @@ class ChatMessageRowRobolectricTest {
         .assertIsDisplayed()
   }
 
-  /** Breaks if an outgoing message without author user displays an avatar. */
+  /**
+   * Breaks if an outgoing message without its author user shows an avatar, or loses its author line
+   * or its text.
+   */
   @Test
   fun displaysOutgoingMessageWithoutUserCorrectly() {
     composeTestRule.setContent {
@@ -160,8 +166,7 @@ class ChatMessageRowRobolectricTest {
   }
 
   /**
-   * Breaks if an incoming image message fails to display author name, timestamp, image, or text
-   * content.
+   * Breaks if an incoming image message does not show its author line, its image or its caption.
    */
   @Test
   fun displaysIncomingImageMessageCorrectly() {
@@ -182,9 +187,9 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
   }
 
-  /** Breaks if a non-text/image message displays a chat message row. */
+  /** Breaks if a voice message, which the row cannot show, still draws a message row. */
   @Test
-  fun nonTextMessageReturnsEarlyWithoutDisplayingRow() {
+  fun voiceMessageDisplaysRowAndPlayerCorrectly() {
     composeTestRule.setContent {
       AppTheme {
         ChatMessageRow(
@@ -197,10 +202,11 @@ class ChatMessageRowRobolectricTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("chatMessageVoicePlayer").assertIsDisplayed()
   }
 
-  /** Breaks if incoming message preview fails to render without errors. */
+  /** Breaks if the incoming message preview no longer shows its author line and its text. */
   @Test
   fun incomingMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { IncomingMessagePreview() }
@@ -209,7 +215,7 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithText("Every table in the right place ?").assertIsDisplayed()
   }
 
-  /** Breaks if outgoing message preview fails to render without errors. */
+  /** Breaks if the outgoing message preview no longer shows its author line and its text. */
   @Test
   fun outgoingMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { OutgoingMessagePreview() }
@@ -218,7 +224,10 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
   }
 
-  /** Breaks if incoming image message preview fails to render without errors. */
+  /**
+   * Breaks if the incoming image message preview no longer shows its author line, its caption and
+   * its image.
+   */
   @Test
   fun incomingImageMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { IncomingImageMessagePreview() }
@@ -228,7 +237,10 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
   }
 
-  /** Breaks if outgoing image message preview fails to render without errors. */
+  /**
+   * Breaks if the outgoing image message preview no longer shows its author line, its caption and
+   * its image.
+   */
   @Test
   fun outgoingImageMessagePreviewRendersSuccessfully() {
     composeTestRule.setContent { OutgoingImageMessagePreview() }

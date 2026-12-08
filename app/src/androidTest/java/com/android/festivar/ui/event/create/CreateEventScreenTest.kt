@@ -33,6 +33,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
@@ -47,10 +49,12 @@ import io.mockk.verify
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +69,17 @@ class CreateEventScreenTest {
   private var dataRepository = DataRepositoryLocal(mockk())
   private val DEFAULT_PICKED_TIME = LocalTime.of(9, 0)
 
+  /** The tests type in the location: no real search, which would need the network. */
+  @Before
+  fun noPlaceSearch() {
+    LocationRepositoryProvider.repository = LocationRepository { emptyList() }
+  }
+
+  @After
+  fun restorePlaceSearch() {
+    LocationRepositoryProvider.reset()
+  }
+
   private class GatedRepository(val gate: CompletableDeferred<Unit>) :
       EventsRepository by EventsRepositoryLocal() {
     override suspend fun addEvent(event: Event) = gate.await()
@@ -74,7 +89,7 @@ class CreateEventScreenTest {
     override suspend fun addEvent(event: Event): Unit = throw IllegalStateException("offline")
   }
 
-  /** Red if the screen does not display non-error tagged elements. */
+  /** Breaks if the screen loses one of its fields or buttons. */
   @Test
   fun nonErrorTaggedElementsAreDisplayed() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -95,7 +110,7 @@ class CreateEventScreenTest {
         .forEach { tag -> composeTestRule.onNodeWithTag(tag).assertIsDisplayed() }
   }
 
-  /** Red if the notes lose their long limit and counter, or if another field gets a counter too. */
+  /** Breaks if the notes lose their long limit and counter, or another field gets a counter too. */
   @Test
   fun onlyTheNotesShowACharacterCounter() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -108,22 +123,21 @@ class CreateEventScreenTest {
   }
 
   /**
-   * Red if the fields do not respond to input or if the button is not enabled after all required
+   * Breaks if a field does not take and show the input, or Create is not enabled once the required
    * fields are filled.
    */
   @Test
   fun fieldsReceiveAndDisplayInput() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
+    // The location is left out: a text typed there without picking a place is cleared when the
+    // field loses the focus. CreateEventLocationScreenTest covers the location field.
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
     composeTestRule
         .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
         .performTextInput("Summer festival")
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-        .performTextInput("Main square")
     composeTestRule
         .onNodeWithTag(CreateEventScreenTestTags.DESCRIPTION_FIELD)
         .performTextInput("Bring the stage equipment")
@@ -132,7 +146,6 @@ class CreateEventScreenTest {
     // name off the top of a small screen. Hide it, as a user would to check the form.
     Espresso.closeSoftKeyboard()
     composeTestRule.onNodeWithText("Summer festival").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Main square").assertIsDisplayed()
     composeTestRule.onNodeWithText("Bring the stage equipment").assertIsDisplayed()
 
     composeTestRule.pickDays(CreateEventScreenTestTags.DATES_FIELD, startDate, endDate)
@@ -170,7 +183,10 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.END_DATE_ERROR).assertIsDisplayed()
   }
 
-  /** Breaks if leaving the dates picker without saving changes the days. */
+  /**
+   * Breaks if leaving the dates picker by its back arrow sets a start date or leaves the picker
+   * open.
+   */
   @Test
   fun cancellingDatePickerKeepsTheDateUnchanged() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -215,7 +231,7 @@ class CreateEventScreenTest {
     assertNull(viewModel.uiState.value.range.startDate)
   }
 
-  /** Red if an end date before the start date does not display an end-date error. */
+  /** Breaks if an end date before the start date shows no error or leaves Create enabled. */
   @Test
   fun endDateRangeErrorIsDisplayed() {
     val startDate = inOneWeek.plusDays(1)
@@ -231,7 +247,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
   }
 
-  /** Red if clicking the navigation button on an untouched form does not call onBack. */
+  /** Breaks if the back arrow on an untouched form does not call onBack once. */
   @Test
   fun navigateButtonCallsOnBack() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -266,7 +282,10 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsDisplayed()
   }
 
-  /** Red if the back arrow skips confirmation or if either dialog choice behaves incorrectly. */
+  /**
+   * Breaks if the back arrow leaves an edited form without asking, or a choice of the dialog does
+   * the wrong thing.
+   */
   @Test
   fun backArrowAsksBeforeDiscardingEnteredDetails() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -331,7 +350,10 @@ class CreateEventScreenTest {
 
   private val activityResultRegistry = TestActivityResultRegistry()
 
-  /** Breaks if selecting an image via the photo picker contract fails to trigger image update. */
+  /**
+   * Breaks if a chosen image is not kept in the state, or the screen shows no delete image button
+   * for it.
+   */
   @Test
   fun photoPickerContractUpdatesImageWhenUriIsDispatched() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -355,8 +377,8 @@ class CreateEventScreenTest {
   }
 
   /**
-   * Breaks if clicking the delete image button when an image is present does not display the delete
-   * confirmation dialog and handle confirmation correctly.
+   * Breaks if the delete image button of a form with an image does not open the confirmation,
+   * dismissing it removes the image, or confirming it keeps the image.
    */
   @Test
   fun deleteImageButtonOpensConfirmationDialogAndConfirmsDeletion() {
@@ -393,7 +415,7 @@ class CreateEventScreenTest {
     assertNull(viewModel.uiState.value.imageUrl)
   }
 
-  /** Red if system back leaves an edited event without asking first. */
+  /** Breaks if system back leaves an edited form without asking first. */
   @Test
   fun systemBackAsksBeforeDiscardingEnteredDetails() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -412,7 +434,7 @@ class CreateEventScreenTest {
     verify(exactly = 1) { onBack() }
   }
 
-  /** Red if the create button is enabled even though the form is invalid. */
+  /** Breaks if Create is enabled while the form is invalid. */
   @Test
   fun createButtonIsDisabledWithInvalidForm() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -426,7 +448,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
   }
 
-  /** Red if clicking the create button with an invalid form invokes createEvent(). */
+  /** Breaks if tapping Create on an invalid form calls createEvent. */
   @Test
   fun createButtonDoesNotCallCreateEventWhenFieldsAreInvalid() {
     viewModel = spyk(CreateEventViewModel(dataRepository))
@@ -436,7 +458,7 @@ class CreateEventScreenTest {
     verify(exactly = 0) { viewModel.createEvent() }
   }
 
-  /** Red if a valid event form leaves the create button disabled. */
+  /** Breaks if Create stays disabled on a valid form. */
   @Test
   fun createButtonIsEnabledWithValidForm() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -451,7 +473,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
   }
 
-  /** Red if clicking create with a valid form does not call createEvent. */
+  /** Breaks if tapping Create on a valid form does not call createEvent once. */
   @Test
   fun createButtonCallsCreateEventWhenValid() {
     viewModel = spyk(CreateEventViewModel(dataRepository))
@@ -470,8 +492,8 @@ class CreateEventScreenTest {
   }
 
   /**
-   * Red if the button stays enabled or shows no spinner while the write runs, back leaves during
-   * the write, or the screen never reports the saved event.
+   * Breaks if the form stays enabled or shows no spinner while saving, back leaves during the save,
+   * or the saved event does not call onCreated.
    */
   @Test
   fun savingDisablesTheButtonWithASpinnerAndASavedEventCallsOnCreated() {
@@ -533,7 +555,10 @@ class CreateEventScreenTest {
     verify(exactly = 1) { onCreated() }
   }
 
-  /** Breaks if image picker remains enabled while saving. */
+  /**
+   * Breaks if the image picker is disabled before saving, or stays enabled while the event is
+   * saved.
+   */
   @Test
   fun savingDisablesImagePickerAndImageViewer() {
     val startDate = LocalDate.now()
@@ -605,7 +630,9 @@ class CreateEventScreenTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Red if a failed write shows nothing, or leaves the button disabled so no retry is possible. */
+  /**
+   * Breaks if a failed save shows no error, or leaves the form disabled so no retry is possible.
+   */
   @Test
   fun aFailedSaveShowsTheErrorLineAndKeepsTheButtonEnabled() {
     val onCreated = mockk<() -> Unit>(relaxed = true)
@@ -628,7 +655,7 @@ class CreateEventScreenTest {
     verify(exactly = 0) { onCreated() }
   }
 
-  /** Red if changing the form does not dismiss a stale save error. */
+  /** Breaks if editing the form keeps the error of a failed save. */
   @Test
   fun editingAfterAFailedSaveHidesTheErrorLine() {
     val startDate = inOneWeek

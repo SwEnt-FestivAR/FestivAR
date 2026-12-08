@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot App
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -6,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
 import org.junit.Rule
@@ -29,7 +31,7 @@ class TaskDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if the taken preview shows an action that a volunteer cannot perform. */
+  /** Breaks if the taken preview no longer shows the task, or still offers to take it. */
   @Test
   fun takenPreview_showsTaskWithoutActions() {
     composeTestRule.setContent { TaskDetailsTakenPreview() }
@@ -47,7 +49,7 @@ class TaskDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON).assertIsDisplayed()
   }
 
-  /** Breaks if the done preview shows actions for a completed task. */
+  /** Breaks if the done preview loses its status badge, or still offers to mark the task done. */
   @Test
   fun donePreview_showsDoneTaskWithoutActions() {
     composeTestRule.setContent { TaskDetailsDonePreview() }
@@ -83,8 +85,8 @@ class TaskDetailsPreviewsTest {
   fun loadErrorPreview_showsRetryError() {
     composeTestRule.setContent { TaskDetailsLoadErrorPreview() }
 
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).assertIsDisplayed()
   }
 
   /** Breaks if the save-error preview loses either the task or its dismissible error. */

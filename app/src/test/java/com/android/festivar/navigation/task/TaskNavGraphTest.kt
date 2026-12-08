@@ -316,7 +316,10 @@ class TaskNavGraphTest {
     return navController
   }
 
-  /** Breaks if the edit route does not save as the signed-in owner or does not leave once saved. */
+  /**
+   * Breaks if saving the edit route does not store the new title of task t1, or does not go back to
+   * the previous screen.
+   */
   @Test
   fun editTaskRoute_afterTheEditIsSaved_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()
@@ -332,8 +335,8 @@ class TaskNavGraphTest {
   }
 
   /**
-   * Breaks if the optional origin argument does not parse, so a task opened from My tasks has no
-   * destination.
+   * Breaks if the details route opened from My tasks does not show the task, or loses its MY_TASKS
+   * origin argument.
    */
   @Test
   fun taskDetailsRoute_fromMyTasks_opensTheDetailsAndKeepsTheOrigin() {
@@ -366,7 +369,10 @@ class TaskNavGraphTest {
     )
   }
 
-  /** Breaks if back from an unchanged edit form does not pop the edit route. */
+  /**
+   * Breaks if back from an unchanged edit form does not return to the previous screen, or saves the
+   * task.
+   */
   @Test
   fun editTaskRoute_back_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()

@@ -1,6 +1,7 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
 import android.text.format.DateFormat
@@ -30,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.layout.floatingShadow
@@ -71,7 +72,6 @@ object TaskOverviewScreenTestTags {
   const val EMPTY = "overviewEmpty"
   const val NO_RESULTS = "overviewNoResults"
   const val ERROR_MESSAGE = "overviewError"
-  const val RETRY = "overviewRetry"
   const val ADD_TASK = "overviewAddTask"
 
   fun row(taskId: String) = "overviewRow$taskId"
@@ -191,7 +191,7 @@ fun TaskOverviewContent(
           )
         }
       }
-      state.errorMsg?.let { ErrorLine(it, onRetry) }
+      state.errorMsg?.let { ErrorLine(stringResource(it), onRetry) }
       if (state.isLoading && state.sections.isEmpty()) {
         CircularProgressIndicator(
             modifier =
@@ -270,6 +270,7 @@ private fun AddTaskButton(onClick: () -> Unit) {
 private fun ErrorLine(message: String, onRetry: () -> Unit) {
   Row(
       Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
@@ -278,9 +279,7 @@ private fun ErrorLine(message: String, onRetry: () -> Unit) {
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.weight(1f).testTag(TaskOverviewScreenTestTags.ERROR_MESSAGE),
     )
-    TextButton(onClick = onRetry, Modifier.testTag(TaskOverviewScreenTestTags.RETRY)) {
-      Text(stringResource(R.string.overview_retry))
-    }
+    RetryButton(onClick = onRetry, compact = true)
   }
 }
 

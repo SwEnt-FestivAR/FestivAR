@@ -16,6 +16,7 @@ class StatusPillTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
+  /** Breaks if a pill of one of the styles does not show its label. */
   @Test
   fun showsLabelForEveryStyle() {
     composeTestRule.setContent {

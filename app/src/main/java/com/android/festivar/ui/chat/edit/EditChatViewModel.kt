@@ -151,11 +151,10 @@ class EditChatViewModel(
         val memberIds =
             selectedChatMemberIds(before.members, currentUserId, before.selectedMemberIds)
         val updatedChat =
-            checkNotNull(before.chat)
-                .copy(
-                    name = before.form.trimmedName,
-                    members = memberIds,
-                )
+            before.chat.copy(
+                name = before.form.trimmedName,
+                members = memberIds,
+            )
         chatRepository.editChat(chatId, updatedChat)
       } catch (e: CancellationException) {
         _uiState.update { it.copy(isSaving = false) }

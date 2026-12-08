@@ -19,6 +19,7 @@ class SecondActivityTest : TestCase() {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<SecondActivity>()
 
+  /** Breaks if the second screen does not show its Hello Robolectric! text under Robolectric. */
   @Test
   fun test() = run {
     step("Start Second Activity") {

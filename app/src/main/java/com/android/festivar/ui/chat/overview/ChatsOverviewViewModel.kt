@@ -15,13 +15,13 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
+import com.android.festivar.ui.chat.getAuthorsSkippingMissing
+import com.android.festivar.ui.chat.getChatsSkippingMissing
+import com.android.festivar.ui.chat.inZoneOf
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -211,7 +211,7 @@ class ChatsOverviewViewModel(
     // screen shows its error instead of crashing.
     val chatRepository: ChatRepository =
         checkNotNull(dataRepository.chatRepository) { "Chat repository is not configured." }
-    val chats = getChatsByIds(chatRepository, chatIds)
+    val chats = chatRepository.getChatsSkippingMissing(chatIds, eventId, LOG_TAG)
     val generalChat = chats.firstOrNull { it.chatId == eventId }
     val memberChats = chats.filter { it.chatId != eventId && currentUserId in it.members }
     // Only the chats that are shown need the author of their last message: a chat the user is not
@@ -220,53 +220,13 @@ class ChatsOverviewViewModel(
         (listOfNotNull(generalChat) + memberChats)
             .mapNotNull { it.messages.lastOrNull()?.authorId }
             .distinct()
-    val authors = getAuthors(authorIds)
+    val authors = usersRepository.getAuthorsSkippingMissing(authorIds, LOG_TAG)
     val yourChats =
         memberChats
             .map { it.toItem(authors) }
             .sortedByDescending { it.lastMessage?.sentAt?.toInstant() ?: Instant.MIN }
     return generalChat?.toItem(authors) to yourChats
   }
-
-  /**
-   * Fetches the chats with these [ids] from [chatRepository] in parallel. A chat that is missing,
-   * e.g. one deleted while still listed in the event, is left out instead of failing the overview:
-   * the other chats are still shown. Any other failure fails the fetch.
-   */
-  private suspend fun getChatsByIds(chatRepository: ChatRepository, ids: List<String>): List<Chat> =
-      coroutineScope {
-        ids.map { id -> async { getChatOrNull(chatRepository, id) } }.awaitAll().filterNotNull()
-      }
-
-  /** The chat with this [id] in [chatRepository], or `null` if it is missing. */
-  private suspend fun getChatOrNull(chatRepository: ChatRepository, id: String): Chat? =
-      try {
-        chatRepository.getChat(id)
-      } catch (e: NoSuchElementException) {
-        Log.w(LOG_TAG, "The chat $id of event $eventId is missing", e)
-        null
-      }
-
-  /**
-   * Fetches the stored users with these [ids] in parallel, by their uid. A user who no longer
-   * exists, e.g. one who deleted their account after writing, is left out instead of failing the
-   * overview: their chat is still shown, without author. Any other failure fails the fetch.
-   */
-  private suspend fun getAuthors(ids: List<String>): Map<String, User> = coroutineScope {
-    ids.map { id -> async { getAuthorOrNull(id) } }
-        .awaitAll()
-        .filterNotNull()
-        .associateBy { it.uid }
-  }
-
-  /** The stored user with this [id], or `null` if they no longer exist. */
-  private suspend fun getAuthorOrNull(id: String): User? =
-      try {
-        usersRepository.getUser(id)
-      } catch (e: NoSuchElementException) {
-        Log.w(LOG_TAG, "The author $id of a last message no longer exists", e)
-        null
-      }
 
   /**
    * What the row of this chat shows. The messages of a [Chat] are sorted oldest first, so the last
@@ -277,8 +237,7 @@ class ChatsOverviewViewModel(
     return ChatsOverviewItem(
         chatId = chatId,
         name = name,
-        lastMessage =
-            lastMessage?.copy(sentAt = lastMessage.sentAt.withZoneSameInstant(clock.zone)),
+        lastMessage = lastMessage?.inZoneOf(clock),
         lastMessageAuthor = lastMessage?.let { authors[it.authorId] },
         isLastMessageOwn = lastMessage?.authorId == currentUserId,
     )

@@ -46,7 +46,9 @@ class TaskTest {
   // Valid tasks
   // ---------------------------------------------------------------------------------------- //
 
-  /** A task with only the required fields is valid and gets the default values. */
+  /**
+   * Breaks if a task with only the required fields is refused or does not get the default values.
+   */
   @Test
   fun init_succeeds_withOnlyRequiredFields() {
     val task = Task(ownerId = "owner-1", taskId = "t1", eventId = "e1", title = "Task")
@@ -65,7 +67,9 @@ class TaskTest {
     assertFalse(task.completed)
   }
 
-  /** A task with every field set to a valid value is valid, for every priority. */
+  /**
+   * Breaks if a task with every field set to a valid value is refused for one of the priorities.
+   */
   @Test
   fun init_succeeds_withAllFieldsValid_forEveryPriority() {
     for (priority in Priority.entries) {
@@ -93,7 +97,7 @@ class TaskTest {
   // taskId, eventId and title
   // ---------------------------------------------------------------------------------------- //
 
-  /** A blank taskId is refused. */
+  /** Breaks if a task with an empty or blank taskId is accepted. */
   @Test
   fun init_fails_whenTaskIdIsBlank() {
     for (blank in blankStrings) {
@@ -103,7 +107,7 @@ class TaskTest {
     }
   }
 
-  /** A blank eventId is refused. */
+  /** Breaks if a task with an empty or blank eventId is accepted. */
   @Test
   fun init_fails_whenEventIdIsBlank() {
     for (blank in blankStrings) {
@@ -113,7 +117,7 @@ class TaskTest {
     }
   }
 
-  /** A blank title is refused. */
+  /** Breaks if a task with an empty or blank title is accepted. */
   @Test
   fun init_fails_whenTitleIsBlank() {
     for (blank in blankStrings) {
@@ -127,7 +131,7 @@ class TaskTest {
   // maxAssign and assignees
   // ---------------------------------------------------------------------------------------- //
 
-  /** maxAssign lower than 1 is refused. */
+  /** Breaks if a task with a maxAssign lower than 1 is accepted. */
   @Test
   fun init_fails_whenMaxAssignIsLowerThanOne() {
     for (maxAssign in (-100..0) + Int.MIN_VALUE) {
@@ -143,7 +147,7 @@ class TaskTest {
     }
   }
 
-  /** maxAssign of at least 1 is accepted. */
+  /** Breaks if a task with a maxAssign of at least 1 is refused or changes it. */
   @Test
   fun init_succeeds_whenMaxAssignIsAtLeastOne() {
     for (maxAssign in (1..100) + Int.MAX_VALUE) {
@@ -159,7 +163,7 @@ class TaskTest {
     }
   }
 
-  /** More assignees than maxAssign is refused. */
+  /** Breaks if a task with more assignees than maxAssign is accepted. */
   @Test
   fun init_fails_whenMoreAssigneesThanMaxAssign() {
     for (maxAssign in 1..10) {
@@ -178,7 +182,7 @@ class TaskTest {
     }
   }
 
-  /** A user assigned twice is refused, wherever the duplicate is in the list. */
+  /** Breaks if a task with the same user assigned twice is accepted, wherever the duplicate is. */
   @Test
   fun init_fails_whenAUserIsAssignedTwice() {
     for (size in 1..10) {
@@ -205,7 +209,7 @@ class TaskTest {
   // startTime and endTime
   // ---------------------------------------------------------------------------------------- //
 
-  /** startTime and endTime can each be null, whatever the other one is. */
+  /** Breaks if a task with a null startTime or endTime is refused or changes the other one. */
   @Test
   fun init_succeeds_whenStartTimeOrEndTimeIsNull() {
     val times = listOf(null, start, start.minusYears(1), start.plusYears(1))
@@ -227,7 +231,7 @@ class TaskTest {
     }
   }
 
-  /** An endTime equal to or after startTime is accepted. */
+  /** Breaks if a task whose endTime is equal to or after its startTime is refused. */
   @Test
   fun init_succeeds_whenEndTimeIsNotBeforeStartTime() {
     for (minutes in 0L..600L) {
@@ -244,7 +248,9 @@ class TaskTest {
     }
   }
 
-  /** An endTime before startTime is refused, even by a single nanosecond. */
+  /**
+   * Breaks if a task whose endTime is before its startTime, even by one nanosecond, is accepted.
+   */
   @Test
   fun init_fails_whenEndTimeIsBeforeStartTime() {
     for (minutes in 1L..600L) {
@@ -273,7 +279,7 @@ class TaskTest {
   }
 
   /**
-   * The instants are compared, not the clock readings: 13:30 in London is after 14:00 in Zurich.
+   * Breaks if the times are compared as clock readings: 13:30 in London is after 14:00 in Zurich.
    */
   @Test
   fun init_succeeds_whenEndTimeIsALaterInstantInAnotherZone() {
@@ -290,7 +296,9 @@ class TaskTest {
     assertEquals(end, task.endTime)
   }
 
-  /** 14:30 in Tokyo reads later than 14:00 in Zurich, but is hours before it, so it is refused. */
+  /**
+   * Breaks if the times are compared as clock readings: 14:30 in Tokyo is before 14:00 in Zurich.
+   */
   @Test
   fun init_fails_whenEndTimeIsAnEarlierInstantInAnotherZone() {
     val end = ZonedDateTime.of(2026, 7, 1, 14, 30, 0, 0, ZoneId.of("Asia/Tokyo"))
@@ -310,7 +318,7 @@ class TaskTest {
   // estimatedTime
   // ---------------------------------------------------------------------------------------- //
 
-  /** A null, zero or positive estimatedTime is accepted. */
+  /** Breaks if a task with a null, zero or positive estimatedTime is refused or changes it. */
   @Test
   fun init_succeeds_whenEstimatedTimeIsNullOrNotNegative() {
     val durations =
@@ -328,7 +336,7 @@ class TaskTest {
     }
   }
 
-  /** A negative estimatedTime is refused. */
+  /** Breaks if a task with a negative estimatedTime is accepted. */
   @Test
   fun init_fails_whenEstimatedTimeIsNegative() {
     val durations = listOf(Duration.ofNanos(-1)) + (1L..600L).map { Duration.ofMinutes(-it) }
@@ -360,7 +368,7 @@ class TaskTest {
 
   private val ownedTask = Task(ownerId = "owner", taskId = "t1", eventId = "e1", title = "Task")
 
-  /** A blank ownerId is refused: a task always has an owner. */
+  /** Breaks if a task with an empty or blank ownerId is accepted. */
   @Test
   fun init_fails_whenOwnerIdIsBlank() {
     for (blank in blankStrings) {
@@ -368,7 +376,7 @@ class TaskTest {
     }
   }
 
-  /** Attaching a note returns a new task and leaves the original untouched. */
+  /** Breaks if attachVoiceNote does not return a task with the note, or changes the original. */
   @Test
   fun attachVoiceNote_returnsATaskHoldingTheNote() {
     val task = ownedTask.attachVoiceNote(voiceNote("a"))
@@ -377,7 +385,7 @@ class TaskTest {
     assertNull(ownedTask.voiceNote)
   }
 
-  /** A task has only one note: attaching a second one fails. */
+  /** Breaks if a second voice note can be attached to a task that already has one. */
   @Test
   fun attachVoiceNote_fails_whenTheTaskAlreadyHasOne() {
     val task = ownedTask.attachVoiceNote(voiceNote("a"))
@@ -387,7 +395,7 @@ class TaskTest {
     assertEquals("The task already has a voice note.", exception.message)
   }
 
-  /** The note can be replaced by removing the first one. */
+  /** Breaks if a new voice note cannot be attached once the first one is removed. */
   @Test
   fun attachVoiceNote_succeeds_afterTheNoteWasRemoved() {
     val task = ownedTask.attachVoiceNote(voiceNote("a"))
@@ -397,7 +405,7 @@ class TaskTest {
     assertEquals(voiceNote("b"), replaced.voiceNote)
   }
 
-  /** Removing the note returns a task without one. */
+  /** Breaks if removeVoiceNote returns a task that still has the note. */
   @Test
   fun removeVoiceNote_returnsATaskWithoutNote() {
     val task = ownedTask.attachVoiceNote(voiceNote("a"))
@@ -405,14 +413,14 @@ class TaskTest {
     assertNull(task.removeVoiceNote().voiceNote)
   }
 
-  /** There is nothing to remove from a task without note. */
+  /** Breaks if removeVoiceNote succeeds on a task without a voice note. */
   @Test
   fun removeVoiceNote_fails_whenTheTaskHasNone() {
     val exception = assertThrows(IllegalStateException::class.java) { ownedTask.removeVoiceNote() }
     assertEquals("The task has no voice note.", exception.message)
   }
 
-  /** The other changes of a task keep its voice note and owner. */
+  /** Breaks if completing a task or adding an assignee loses its voice note or owner. */
   @Test
   fun otherChanges_keepVoiceNoteAndOwner() {
     val task = ownedTask.copy(voiceNote = voiceNote("a"))
@@ -427,7 +435,7 @@ class TaskTest {
   // copy goes through init
   // ---------------------------------------------------------------------------------------- //
 
-  /** copy() goes through the init block, so it cannot create an invalid task. */
+  /** Breaks if copy() can create a task that breaks one of the init rules. */
   @Test
   fun copy_fails_whenTheCopyBreaksARule() {
     val task =
@@ -500,9 +508,7 @@ class TaskTest {
   // complete
   // ---------------------------------------------------------------------------------------- //
 
-  /**
-   * complete returns a completed copy, keeps every other field and does not change the original.
-   */
+  /** Breaks if complete does not return a completed copy, changes another field or the original. */
   @Test
   fun complete_returnsCompletedCopy_andKeepsOtherFields() {
     for (maxAssign in 1..10) {
@@ -523,8 +529,8 @@ class TaskTest {
   // ---------------------------------------------------------------------------------------- //
 
   /**
-   * addAssignee adds the users one by one at the end of the list until the task is full, keeps
-   * every other field and never changes the previous version of the task.
+   * Breaks if addAssignee does not add the user at the end with their time, changes another field
+   * or the previous task.
    */
   @Test
   fun addAssignee_addsUsersOneByOne_untilTaskIsFull() {
@@ -547,7 +553,7 @@ class TaskTest {
     }
   }
 
-  /** addAssignee throws an IllegalStateException when the task is full. */
+  /** Breaks if a user can be added to a full task, or the task changes. */
   @Test
   fun addAssignee_fails_whenTaskIsFull() {
     for (maxAssign in 1..10) {
@@ -560,7 +566,9 @@ class TaskTest {
     }
   }
 
-  /** addAssignee throws an IllegalArgumentException when the user is already assigned. */
+  /**
+   * Breaks if an assigned user can be added again to a task that is not full, or the task changes.
+   */
   @Test
   fun addAssignee_fails_whenUserIsAlreadyAssigned() {
     for (maxAssign in 2..10) {
@@ -577,7 +585,7 @@ class TaskTest {
     }
   }
 
-  /** A user equal to an assigned one (same uid, other object) is also refused. */
+  /** Breaks if a user equal to an assignee, as another object, can be added again. */
   @Test
   fun addAssignee_fails_whenAnEqualUserIsAlreadyAssigned() {
     val task = taskWith(maxAssign = 3, assignees = listOf(User("same")))
@@ -587,10 +595,7 @@ class TaskTest {
     }
   }
 
-  /**
-   * When the task is full and the user is already assigned, the "full" check comes first, so an
-   * IllegalStateException is thrown.
-   */
+  /** Breaks if the already assigned check comes before the full check when both fail. */
   @Test
   fun addAssignee_fails_withTaskFull_whenFullAndUserAlreadyAssigned() {
     for (maxAssign in 1..10) {
@@ -609,8 +614,8 @@ class TaskTest {
   // ---------------------------------------------------------------------------------------- //
 
   /**
-   * removeAssignee removes only the given user, keeps the order of the others and every other
-   * field, and does not change the original task. Tested for every user of lists of 1 to 10 users.
+   * Breaks if removeAssignee removes another user, changes the order of the others, another field
+   * or the original.
    */
   @Test
   fun removeAssignee_removesOnlyTheGivenUser() {
@@ -628,7 +633,7 @@ class TaskTest {
     }
   }
 
-  /** removeAssignee throws an IllegalArgumentException when the user is not assigned. */
+  /** Breaks if removeAssignee accepts a user who is not assigned, or the task changes. */
   @Test
   fun removeAssignee_fails_whenUserIsNotAssigned() {
     for (size in 0..10) {
@@ -647,7 +652,7 @@ class TaskTest {
   // Assignees are identified by their uid, whatever their name or surname
   // ---------------------------------------------------------------------------------------- //
 
-  /** A user assigned twice with the same uid is refused, even with other names. */
+  /** Breaks if two assignees with the same uid but other names are accepted. */
   @Test
   fun init_fails_whenAUidIsAssignedTwice_withOtherNames() {
     assertInvalid(duplicateMessage) {
@@ -662,7 +667,7 @@ class TaskTest {
     }
   }
 
-  /** addAssignee refuses a user whose uid is already assigned, even with other names. */
+  /** Breaks if addAssignee accepts a user whose uid is already assigned, with other names. */
   @Test
   fun addAssignee_fails_whenAnAssigneeHasTheSameUid() {
     val task = taskWith(maxAssign = 3, assignees = listOf(sara))
@@ -673,7 +678,7 @@ class TaskTest {
     assertEquals(listOf(sara), task.assignees) // The task is not modified.
   }
 
-  /** removeAssignee removes the assignee with the given uid, whatever its name or surname. */
+  /** Breaks if removeAssignee misses the assignee with the given uid because of their names. */
   @Test
   fun removeAssignee_removesTheAssigneeWithTheGivenUid() {
     val assignees = listOf(User("user0"), sara, User("user1"))
@@ -730,7 +735,7 @@ class TaskTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // spot: where the task sits on the venue plan
+  // spot: where the task sits on the site plan
   // ---------------------------------------------------------------------------------------- //
 
   /** Breaks if a task gets a spot by default, so every task would show on the map. */

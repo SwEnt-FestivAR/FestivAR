@@ -39,8 +39,8 @@ class ChatTest {
   }
 
   /**
-   * Breaks if an otherwise valid chat no longer gets default values and rejects blank IDs or
-   * invalid names.
+   * Breaks if a chat does not get its default name and empty lists, drops a custom name, or accepts
+   * a blank id or a blank or too long name.
    */
   @Test
   fun chatCreationUsesDefaultsAndRejectsBlankIdsAndInvalidNames() {
@@ -64,7 +64,10 @@ class ChatTest {
     }
   }
 
-  /** Breaks if Chat accepts duplicate users or member changes are not immutable. */
+  /**
+   * Breaks if a chat accepts a blank or duplicated member, addMember or removeMember does not add
+   * or remove them as it should, or changes the original.
+   */
   @Test
   fun chatMemberValidationAndChanges() {
     val alice = "u1"
@@ -112,7 +115,7 @@ class ChatTest {
     assertInvalid("The text cannot be empty.") { MessageContent.Text(" \t") }
   }
 
-  /** Breaks if text content rejects blank text when image is present or vice versa. */
+  /** Breaks if a blank text is refused when it comes with an image, or accepted without one. */
   @Test
   fun textContentAllowsBlankTextWhenImagePresent() {
     val content = MessageContent.Text(text = "   ", imageUrl = "https://example.com/img.png")
@@ -169,7 +172,10 @@ class ChatTest {
   }
 
   /** Breaks if text message serialization loses fields or image URLs. */
-  /** Breaks if text message serialization with an image loses fields or image URLs. */
+  /**
+   * Breaks if a text message with an image is not stored as an IMAGE with its text and URL, or is
+   * not read back the same.
+   */
   @Test
   fun textMessageMapRoundTrips() {
     val original =
@@ -245,7 +251,7 @@ class ChatTest {
     }
   }
 
-  /** Breaks if voice data stored in a message is no longer rebuilt through VoiceNote. */
+  /** Breaks if a voice message stored without its voice note is accepted. */
   @Test
   fun chatMessageMapRejectsInvalidVoiceNote() {
     val stored = message(content = MessageContent.Voice(voiceNote())).toMap()
@@ -255,7 +261,10 @@ class ChatTest {
     }
   }
 
-  /** Breaks if chat message fromMap rejects or accepts IMAGE type correctly. */
+  /**
+   * Breaks if a stored message of type IMAGE is refused, or is not read as a text content keeping
+   * both its text and its image URL.
+   */
   @Test
   fun fromMapParsesImageMessageType() {
     val map =
@@ -274,7 +283,10 @@ class ChatTest {
     assertEquals("https://example.com/img.png", content.imageUrl)
   }
 
-  /** Breaks if image message type with missing text field defaults text to empty string. */
+  /**
+   * Breaks if an image message stored without text cannot be read, or does not get an empty text
+   * and its image.
+   */
   @Test
   fun fromMapDefaultsMissingTextForImageMessageType() {
     val map =
