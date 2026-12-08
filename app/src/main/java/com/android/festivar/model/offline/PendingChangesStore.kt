@@ -1,9 +1,11 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.offline
 
-import android.util.AtomicFile
 import android.util.Log
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +30,7 @@ private const val TAG = "PendingChangesStore"
  * @param ioDispatcher where the file is written.
  */
 class PendingChangesStore(
-    private val file: AtomicFile? = null,
+    private val file: File? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
   private val mutex = Mutex()
@@ -75,10 +77,10 @@ private fun PendingChange.isOf(collection: String, documentId: String) =
  * The changes kept in [file], or none if it does not exist yet. A file that cannot be read is
  * logged and its changes are left out, so that the app still starts.
  */
-private fun readChanges(file: AtomicFile): List<PendingChange> {
-  if (!file.baseFile.exists()) return emptyList()
+private fun readChanges(file: File): List<PendingChange> {
+  if (!file.exists()) return emptyList()
   return try {
-    val array = JSONArray(String(file.readFully()))
+    val array = JSONArray(file.readText())
     (0 until array.length()).map { changeFromJson(array.getJSONObject(it)) }
   } catch (e: IOException) {
     Log.e(TAG, "The pending changes could not be read", e)
@@ -89,16 +91,20 @@ private fun readChanges(file: AtomicFile): List<PendingChange> {
   }
 }
 
-/** Writes [changes] to [file] in one go: a write that fails leaves the previous content. */
-private fun writeChanges(file: AtomicFile, changes: List<PendingChange>) {
-  val stream = file.startWrite()
-  try {
-    stream.write(JSONArray(changes.map(::changeToJson)).toString().toByteArray())
-    file.finishWrite(stream)
-  } catch (e: IOException) {
-    file.failWrite(stream)
-    throw e
-  }
+/**
+ * Writes [changes] to [file] in one go: they are written to a file next to it, which then replaces
+ * it, so that a write that stops halfway leaves the previous content.
+ */
+private fun writeChanges(file: File, changes: List<PendingChange>) {
+  val json = JSONArray(changes.map(::changeToJson)).toString()
+  val next = File(file.parentFile, "${file.name}.next")
+  next.writeText(json)
+  Files.move(
+      next.toPath(),
+      file.toPath(),
+      StandardCopyOption.REPLACE_EXISTING,
+      StandardCopyOption.ATOMIC_MOVE,
+  )
 }
 
 private fun changeToJson(change: PendingChange): JSONObject =
