@@ -698,6 +698,17 @@ class TaskRepositoryFirebaseTest {
     assertEquals(edited, repository.getTask(task.taskId))
   }
 
+  /** Breaks if, once an edit is sent, the phone reads the task offline as it was before it. */
+  @Test
+  fun replay_thenOffline_readsTheTaskAsWritten() = runBlocking {
+    val edited = task.copy(title = "Edited offline")
+    val change = keptEdit(edited)
+
+    replayer.replay(change)
+
+    assertEquals(edited, whileOffline { repository.getTask(task.taskId) })
+  }
+
   /** Breaks if an edit made offline erases a change someone made on the server since. */
   @Test
   fun replay_taskChangedOnTheServer_refusesTheEdit() = runBlocking {
