@@ -6,10 +6,11 @@ import androidx.navigation.NavHostController
 import com.android.festivar.navigation.AppScreens
 
 /**
- * Where the create task screen can go: back to what opened it, or to the details of the task it
- * created.
+ * Where the create task screen can go: back to the task overview that opened it, or to the details
+ * of the task it created.
  *
- * @param backStackEntry The form's own entry: the only one [onBack] may pop.
+ * @param backStackEntry The form's own entry: [onBack] and [onTaskCreated] act only while it is the
+ *   current one.
  * @param eventId The event of the new task, whose task overview opened the form.
  */
 class CreateTaskNavigator(
@@ -17,9 +18,14 @@ class CreateTaskNavigator(
     private val backStackEntry: NavBackStackEntry,
     private val eventId: String,
 ) {
-  /** Pops the form only while it is the current entry, so a double tap pops once. */
+  /**
+   * Pops back to the task overview of the event, only while the form is the current entry: a double
+   * tap pops once, and a form opened twice leaves no copy on screen.
+   */
   val onBack: () -> Unit = {
-    if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
+    if (navController.currentBackStackEntry == backStackEntry) {
+      navController.popBackStack(AppScreens.taskOverview(eventId), inclusive = false)
+    }
   }
 
   /**
