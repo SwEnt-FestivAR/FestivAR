@@ -72,10 +72,11 @@ Around that:
 ### Where it is used
 
 - `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]])
+- `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]): its page is one item sized with `fillParentMaxSize`, because the page holds a `UserList` that scrolls itself.
 - `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]])
 - `ui/event/overview/EventsOverviewScreen.kt` ([[Events]])
 
-All three also import `EmptyState` from [[State components]].
+The other three also import `EmptyState` from [[State components]].
 
 ## Files
 
