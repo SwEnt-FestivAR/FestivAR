@@ -6,6 +6,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.navigation.task
 
+import android.os.Bundle
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
@@ -33,10 +34,11 @@ import com.android.festivar.ui.task.overview.TaskOverviewScreen
 import com.android.festivar.ui.task.overview.TaskOverviewViewModel
 
 /**
- * The id of a task read from a route, which must be there and not blank. A route that matches its
- * pattern always carries it, so this only fails on a mistake in the graph.
+ * The id of a task read from the arguments of a route, which must be there and not blank. A route
+ * that matches its pattern always carries it, so this only fails on a mistake in the graph.
  */
-internal fun requireTaskId(taskId: String?): String {
+internal fun requireTaskId(arguments: Bundle?): String {
+  val taskId = arguments?.getString("taskId")
   requireNotNull(taskId) { "taskId argument is required" }
   require(taskId.isNotBlank()) { "taskId must not be blank" }
   return taskId
@@ -144,7 +146,7 @@ fun NavGraphBuilder.taskGraph(
     val navigator = TaskMapNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) {
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
-      val taskId = requireTaskId(backStackEntry.arguments?.getString("taskId"))
+      val taskId = requireTaskId(backStackEntry.arguments)
       TaskMapScreen(
           viewModel(key = taskId) { TaskMapViewModel(dataRepository, taskId) },
           onBack = navigator.onBack,
@@ -160,7 +162,7 @@ fun NavGraphBuilder.taskGraph(
     val leave: () -> Unit = { navController.popBackStack() }
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
-      val taskId = requireTaskId(backStackEntry.arguments?.getString("taskId"))
+      val taskId = requireTaskId(backStackEntry.arguments)
       // No key needed: the view model is scoped to this back stack entry, which has its own taskId.
       EditTaskScreen(
           viewModel = viewModel { EditTaskViewModel(taskId, firebaseUser.uid, dataRepository) },
