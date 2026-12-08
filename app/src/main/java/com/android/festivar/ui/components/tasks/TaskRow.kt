@@ -40,7 +40,7 @@ fun TaskRow(
       modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
       verticalAlignment = Alignment.Top,
   ) {
-    PennantIcon(
+    TaskPin(
         kind = pinKind,
         size = 20.dp,
         contentDescription = stringResource(pinKind.description),

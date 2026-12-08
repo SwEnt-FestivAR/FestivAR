@@ -103,8 +103,8 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | Component | Purpose | Note |
 |---|---|---|
 | `TaskRow` | One task in a list: pin, title, subtitle, time and progress | [[Task components]] |
-| `PennantIcon` | The pin of a task, by `PinKind`: a bare pennant, or a pennant or check mark on a chip (mine, taken, done) | [[Task components]] |
-| `PinKind` | Enum `STRUCTURE`, `MINE`, `TAKEN`, `DONE` holding a spoken description; `PennantIcon` picks the drawing and colours from it | [[Task components]] |
+| `TaskPin` | The pin of a task, by `PinKind`: a bare pennant, or a pennant or check mark on a chip (mine, taken, done) | [[Task components]] |
+| `PinKind` | Enum `STRUCTURE`, `MINE`, `TAKEN`, `DONE` holding a spoken description; `TaskPin` picks the drawing and colours from it | [[Task components]] |
 
 ### `map`
 
@@ -117,7 +117,6 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | Object | Component | Note |
 |---|---|---|
 | `RetryButtonTestTags` | `RetryButton` | [[Status pill and retry button]] |
-| `WordmarkTestTags` | `Wordmark` | [[Wordmark]] |
 | `DatesAndTimesTestTags` | `FestivarDatesAndTimes` (defaults) | [[Date and time components]] |
 | `DateRangePickerTestTags` | `FestivarDateRangePickerDialog` | [[Date and time components]] |
 | `MemberDialogTestTags` | `MemberDialog` | [[Dialogs]] |

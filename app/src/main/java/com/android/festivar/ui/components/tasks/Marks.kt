@@ -24,6 +24,12 @@ import com.android.festivar.ui.theme.onPinContainer
 import com.android.festivar.ui.theme.pinDoneContainer
 import com.android.festivar.ui.theme.pinTakenContainer
 
+/** The corner radius of a pin chip as a share of its size: 7dp on a 24dp chip. */
+private const val CHIP_CORNER_RATIO = 7f / 24f
+
+/** The size of the mark on a pin chip as a share of the chip. */
+private const val CHIP_MARK_RATIO = 2f / 3f
+
 /**
  * Which pin this is, which decides its drawing and what a screen reader says for it. "Open" is the
  * bare pennant in `onSurface`. "Mine" (`onPrimary` on `primary`), "taken" (ink on amber) and "done"
@@ -41,7 +47,7 @@ enum class PinKind(val description: Int) {
  * state.
  */
 @Composable
-fun PennantIcon(
+fun TaskPin(
     modifier: Modifier = Modifier,
     kind: PinKind = PinKind.STRUCTURE,
     size: Dp = 24.dp,
@@ -68,14 +74,14 @@ fun PennantIcon(
     return
   }
   Box(
-      modifier = modifier.size(size).background(chip, RoundedCornerShape(size * 7 / 24)),
+      modifier = modifier.size(size).background(chip, RoundedCornerShape(size * CHIP_CORNER_RATIO)),
       contentAlignment = Alignment.Center,
   ) {
     Icon(
         imageVector = mark,
         contentDescription = contentDescription,
         tint = tint,
-        modifier = Modifier.size(size * 2 / 3),
+        modifier = Modifier.size(size * CHIP_MARK_RATIO),
     )
   }
 }
