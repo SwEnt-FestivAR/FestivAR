@@ -55,6 +55,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -83,6 +84,45 @@ class ProfileScreenTest {
         override suspend fun editUser(uId: String, newValue: User) =
             throw IllegalStateException("offline")
       }
+
+  /**
+   * A users repository whose saves wait for [gate], so a save can be kept running, then fail with
+   * `offline` when [fails].
+   */
+  private fun gatedUsers(gate: CompletableDeferred<Unit>, fails: Boolean = false) =
+      object : UsersRepository by users {
+        override suspend fun editUser(uId: String, newValue: User) {
+          gate.await()
+          if (fails) throw IllegalStateException("offline")
+          users.editUser(uId, newValue)
+        }
+      }
+
+  /** Every field and action of the form that a save disables. */
+  private val formTags =
+      listOf(
+          ProfileScreenTestTags.SURNAME_FIELD,
+          ProfileScreenTestTags.NAME_FIELD,
+          ProfileScreenTestTags.EDIT_PROFILE_PICTURE_BUTTON,
+          ProfileScreenTestTags.UPGRADE_BUTTON,
+          ProfileScreenTestTags.SIGN_OUT_BUTTON,
+          ProfileScreenTestTags.SETTINGS,
+      )
+
+  /** Starts a save of an anonymous profile on [gatedUsers], and keeps it running. */
+  private fun startASave(
+      gate: CompletableDeferred<Unit>,
+      fails: Boolean = false,
+      onBack: () -> Unit = {},
+  ) {
+    setProfile(
+        usersRepository = gatedUsers(gate, fails),
+        authRepository = anonymousAuthRepository(),
+        onBack = onBack,
+    )
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sami")
+    saveButton().performClick()
+  }
 
   /** A users repository whose fetch never ends, so the profile stays loading. */
   private fun neverLoadingUsers() =
@@ -701,6 +741,26 @@ class ProfileScreenTest {
     setProfile()
 
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).assertDoesNotExist()
+  }
+
+  /** Breaks if a field or an action of the profile can still be used while it saves. */
+  @Test
+  fun whileSaving_theFormIsDisabled() {
+    startASave(CompletableDeferred())
+
+    formTags.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+  }
+
+  /** Breaks if the user can leave the profile while its save is still running. */
+  @Test
+  fun whileSaving_backDoesNothing() {
+    var backCount = 0
+    startASave(CompletableDeferred(), onBack = { backCount++ })
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(0, backCount)
   }
 
   private companion object {
