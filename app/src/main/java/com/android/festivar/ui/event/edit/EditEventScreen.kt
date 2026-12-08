@@ -32,12 +32,12 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFormColumn
+import com.android.festivar.ui.event.EventFormDeleteImageDialog
 import com.android.festivar.ui.event.EventFormImage
 import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
@@ -229,16 +229,9 @@ fun EditEventContent(
   }
 
   if (state.showDeleteImageConfirmation) {
-    FestivarConfirmDialog(
-        title = stringResource(R.string.create_event_delete_image_title),
-        message = stringResource(R.string.create_event_delete_image_message),
-        confirmText = stringResource(R.string.create_event_image_del),
-        dismissText = stringResource(R.string.create_event_delete_image_cancel),
+    EventFormDeleteImageDialog(
         onConfirm = actions.onConfirmDeleteImage,
         onDismiss = actions.onCancelDeleteImage,
-        modifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
-        confirmModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
-        dismissModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON),
     )
   }
 }

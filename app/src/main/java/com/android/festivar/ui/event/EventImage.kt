@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
@@ -275,6 +276,22 @@ internal fun EventFormImage(
     )
   }
   Spacer(modifier = Modifier.height(ImageAreaBottomSpace))
+}
+
+/** Asks the user to confirm before the image of an event form is deleted. */
+@Composable
+internal fun EventFormDeleteImageDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+  FestivarConfirmDialog(
+      title = stringResource(R.string.create_event_delete_image_title),
+      message = stringResource(R.string.create_event_delete_image_message),
+      confirmText = stringResource(R.string.create_event_image_del),
+      dismissText = stringResource(R.string.create_event_delete_image_cancel),
+      onConfirm = onConfirm,
+      onDismiss = onDismiss,
+      modifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
+      confirmModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
+      dismissModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON),
+  )
 }
 
 /**
