@@ -8,6 +8,8 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.offline.PendingChangeKind
+import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
@@ -15,6 +17,7 @@ import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import java.time.Duration
 import java.time.ZoneId
@@ -483,6 +486,132 @@ class TaskRepositoryFirebaseTest {
         repository.getAllTasks("event-${UUID.randomUUID()}")
       }
     }
+  }
+
+  /** A repository that counts as offline, with its own pending changes [store]. */
+  private fun offlineRepository(store: PendingChangesStore) =
+      TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+
+  /** The task as the server holds it, read past the cache. */
+  private suspend fun serverData(taskId: String): Map<String, Any?>? =
+      Firebase.firestore
+          .collection(TASK_COLLECTION_PATH)
+          .document(taskId)
+          .get(Source.SERVER)
+          .await()
+          .data
+
+  /**
+   * Breaks if an edit made offline is written instead of kept, or is kept without its data or the
+   * task as the phone had it.
+   */
+  @Test
+  fun editTask_offline_keepsTheEditWithTheCachedTask() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val before = serverData(task.taskId)
+    val store = PendingChangesStore()
+    val edited = task.copy(title = "Edited offline")
+
+    whileOffline { offlineRepository(store).editTask(task.taskId, edited) }
+
+    val kept = store.changes.value.single()
+    assertEquals(TASK_COLLECTION_PATH, kept.collection)
+    assertEquals(task.taskId, kept.documentId)
+    assertEquals(PendingChangeKind.EDIT, kept.kind)
+    assertEquals(invokeToFirestoreData(edited), kept.data)
+    assertEquals(before, kept.baseData)
+    assertEquals(before, serverData(task.taskId))
+  }
+
+  /**
+   * Breaks if a second edit made offline is kept apart from the first, or loses the task as the
+   * phone had it before the first one.
+   */
+  @Test
+  fun editTask_offline_twice_keepsOneEditOnTheFirstBase() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val before = serverData(task.taskId)
+    val store = PendingChangesStore()
+    val last = task.copy(title = "Second edit")
+
+    whileOffline {
+      offlineRepository(store).editTask(task.taskId, task.copy(title = "First edit"))
+      offlineRepository(store).editTask(task.taskId, last)
+    }
+
+    val kept = store.changes.value.single()
+    assertEquals(invokeToFirestoreData(last), kept.data)
+    assertEquals(before, kept.baseData)
+  }
+
+  /**
+   * Breaks if an edit made online while an edit of the task waits is written before the waiting
+   * one, instead of being kept behind it.
+   */
+  @Test
+  fun editTask_online_whileAnEditWaits_keepsItBehind() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val before = serverData(task.taskId)
+    val store = PendingChangesStore()
+    whileOffline {
+      offlineRepository(store).editTask(task.taskId, task.copy(title = "Offline edit"))
+    }
+    val online =
+        TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { true })
+    val last = task.copy(title = "Online edit")
+
+    online.editTask(task.taskId, last)
+
+    assertEquals(invokeToFirestoreData(last), store.changes.value.single().data)
+    assertEquals(before, serverData(task.taskId))
+  }
+
+  /** Breaks if an edit made online with nothing waiting is kept instead of written. */
+  @Test
+  fun editTask_online_withNothingWaiting_writesAtOnce() = runBlocking {
+    repository.addTask(task)
+    val store = PendingChangesStore()
+    val online =
+        TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { true })
+    val edited = task.copy(title = "Online edit")
+
+    online.editTask(task.taskId, edited)
+
+    assertTrue(store.changes.value.isEmpty())
+    assertEquals(edited, repository.getTask(task.taskId))
+  }
+
+  /** Breaks if an edit of a task never loaded is kept offline without its base. */
+  @Test
+  fun editTask_offline_throwsNotCachedForATaskNeverRead() = runBlocking {
+    val store = PendingChangesStore()
+
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        offlineRepository(store).editTask(task.taskId, task)
+      }
+    }
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if an edit of a task known to be deleted is kept offline, or creates it later. */
+  @Test
+  fun editTask_offline_throwsForATaskKnownToBeDeleted() = runBlocking {
+    repository.addTask(task)
+    repository.deleteTask(task.taskId)
+    // Read once deleted, so that the cache knows it no longer exists.
+    assertThrowsOfType<NoSuchElementException> { repository.getTask(task.taskId) }
+    val store = PendingChangesStore()
+
+    whileOffline {
+      assertThrowsOfType<NoSuchElementException> {
+        offlineRepository(store).editTask(task.taskId, task)
+      }
+    }
+    assertTrue(store.changes.value.isEmpty())
   }
 
   private fun voiceNote() =
