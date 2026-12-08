@@ -22,10 +22,6 @@ class UsersRepositoryLocal(initialUsers: List<User> = emptyList()) : UsersReposi
     return UUID.randomUUID().toString()
   }
 
-  override suspend fun getAllUsers(): List<User> {
-    return users.toList()
-  }
-
   override suspend fun getUser(uId: String): User {
     return users.find { it.uid == uId }
         ?: throw NoSuchElementException("UsersRepositoryLocal: User $uId not found")

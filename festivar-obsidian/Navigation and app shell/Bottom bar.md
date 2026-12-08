@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
 area: Navigation and app shell
 ---
@@ -17,7 +18,7 @@ The bottom bar has three tabs: Events, My tasks and Profile. It is drawn once, b
 | `MY_TASKS` | `nav_my_tasks`, "My tasks" | `AppScreens.MyTasks.name` |
 | `PROFILE` | `nav_profile`, "Profile" | `AppScreens.Profile.name` |
 
-`NavigationSubScreen` names the screens that are shown "nested" under a tab: `EVENT_DETAILS`, `EVENT_TASKS`, `TASK_DETAILS`. When a sub-screen is set, the bar greys out the icon of the selected tab and shows a lime disc with the sub-screen icon on top of it.
+`NavigationSubScreen` names the screens that are shown "nested" under a tab: `EVENT_DETAILS`, `EVENT_TASKS`, `TASK_DETAILS`. When a sub-screen is set, the bar greys out the icon of the selected tab and shows a `primary` disc (ink in the light theme, lime in the dark one) with the sub-screen icon on top of it.
 
 ## State: `BottomBarState` and `bottomBarStateFor`
 

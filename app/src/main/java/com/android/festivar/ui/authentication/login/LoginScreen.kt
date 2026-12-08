@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
 import androidx.compose.foundation.BorderStroke
@@ -27,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -53,10 +55,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
+import com.android.festivar.ui.components.Wordmark
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
@@ -78,7 +82,14 @@ internal object LoginScreenTestTags {
   const val CREATE_ACC_BUTTON = "createAccountButton"
 }
 
-/** Displays login fields and handles authentication events. */
+/**
+ * Displays login fields and handles authentication events.
+ *
+ * @param unexpectedSignOut true when the user was sent here by a sign-out they did not ask for: a
+ *   snackbar then tells them why. It is read once, when the screen is first drawn.
+ * @param onUnexpectedSignOutShown called when that snackbar is shown, so the caller can forget it
+ *   and the snackbar does not come back.
+ */
 @Composable
 fun LoginScreen(
     modifier: Modifier = Modifier,
@@ -86,13 +97,24 @@ fun LoginScreen(
     onSignUpClick: () -> Unit,
     onForgotPasswordClick: () -> Unit = {},
     onSignedIn: () -> Unit = {},
+    unexpectedSignOut: Boolean = false,
+    onUnexpectedSignOutShown: () -> Unit = {},
     credentialManager: CredentialManager = CredentialManager.create(LocalContext.current),
 ) {
   val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsState()
   val snackbarHostState = remember { SnackbarHostState() }
   var confirmAnonPopup by rememberSaveable { mutableStateOf(false) }
+  val unexpectedSignOutMessage = stringResource(R.string.login_unexpected_sign_out)
   LaunchedEffect(uiState.isSignedIn) { if (uiState.isSignedIn) onSignedIn() }
+  // Keyed on Unit, not on unexpectedSignOut: forgetting the flag below must not cancel the
+  // snackbar being shown.
+  LaunchedEffect(Unit) {
+    if (unexpectedSignOut) {
+      onUnexpectedSignOutShown()
+      snackbarHostState.showSnackbar(unexpectedSignOutMessage)
+    }
+  }
   LaunchedEffect(uiState.errorMsg) {
     uiState.errorMsg?.let { error ->
       snackbarHostState.showSnackbar(error)
@@ -169,15 +191,11 @@ private fun LoginScreenContent(
       Icon(
           painter = painterResource(R.drawable.app_logo),
           contentDescription = null,
-          tint = MaterialTheme.colorScheme.onSurface,
+          // The burst keeps its own lime (@color/logo_burst), in the light theme too.
+          tint = Color.Unspecified,
           modifier = Modifier.size(40.dp).testTag(LoginScreenTestTags.LOGO),
       )
-      Text(
-          text = stringResource(R.string.app_name),
-          color = MaterialTheme.colorScheme.onSurface,
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.padding(start = 8.dp).testTag(LoginScreenTestTags.TITLE),
-      )
+      Wordmark(Modifier.padding(start = 12.dp).testTag(LoginScreenTestTags.TITLE))
     }
 
     Text(
@@ -209,7 +227,6 @@ private fun LoginScreenContent(
       TextButton(onClick = onForgotPasswordClick) {
         Text(
             text = stringResource(R.string.login_forgot_password),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelSmall,
         )
       }
@@ -253,8 +270,8 @@ private fun LoginScreenContent(
       ) {
         Text(
             text = stringResource(R.string.signup_title),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelMedium,
+            textDecoration = TextDecoration.Underline,
         )
       }
     }
@@ -333,7 +350,7 @@ fun EmailLoginForm(
       if (isLoading) {
         CircularProgressIndicator(
             modifier = Modifier.size(16.dp),
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = LocalContentColor.current,
             strokeWidth = 2.dp,
         )
       } else {
@@ -400,5 +417,33 @@ private fun LoginScreenPreview() {
         onForgotPasswordClick = {},
         onSignUpClick = {},
     ) {}
+  }
+}
+
+@Preview(showBackground = true, widthDp = 290, heightDp = 638)
+@Composable
+internal fun LoginScreenUnexpectedSignOutPreview() {
+  AppTheme(darkTheme = false) {
+    Scaffold(
+        snackbarHost = {
+          NoticeSnackbar(
+              message = stringResource(R.string.login_unexpected_sign_out),
+              actionLabel = stringResource(R.string.signup_snackbar_ok),
+              onAction = {},
+          )
+        },
+    ) { padding ->
+      LoginScreenContent(
+          uiState = LoginUIState(),
+          onEmailChange = {},
+          onPasswordChange = {},
+          onTogglePasswordVisibility = {},
+          onLoginClick = {},
+          onGoogleSignInClick = {},
+          onForgotPasswordClick = {},
+          onSignUpClick = {},
+          modifier = Modifier.padding(padding),
+      ) {}
+    }
   }
 }

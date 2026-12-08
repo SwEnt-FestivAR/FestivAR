@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import androidx.annotation.StringRes
@@ -29,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
@@ -70,7 +73,6 @@ object ChatFormTestTags {
   const val MEMBER_SHEET = "chatFormMemberSheet"
   const val MEMBER_COUNT = "chatFormMemberCount"
   const val MEMBER_ROW_PREFIX = "chatFormMember-"
-  const val RETRY_LOAD = "chatFormRetryLoad"
   const val SAVE_ERROR = "chatFormSaveError"
   const val SUBMIT = "chatFormSubmit"
 }
@@ -168,7 +170,7 @@ fun ChatFormContent(
             if (isSaving) {
               CircularProgressIndicator(
                   modifier = Modifier.height(20.dp),
-                  color = MaterialTheme.colorScheme.onPrimary,
+                  color = LocalContentColor.current,
                   strokeWidth = 2.dp,
               )
             } else {
@@ -284,12 +286,7 @@ fun ChatFormContent(
       }
 
       if (showRetry) {
-        Button(
-            onClick = onRetryLoad,
-            modifier = Modifier.testTag(ChatFormTestTags.RETRY_LOAD),
-        ) {
-          Text(stringResource(R.string.action_retry))
-        }
+        RetryButton(onClick = onRetryLoad)
       }
     }
   }

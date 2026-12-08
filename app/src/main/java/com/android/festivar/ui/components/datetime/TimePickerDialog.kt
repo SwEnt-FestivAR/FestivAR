@@ -7,8 +7,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerColors
-import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -48,24 +46,15 @@ fun FestivarTimePickerDialog(
         )
       },
       dismissButton = {
-        DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
+        DialogButton(
+            text = stringResource(R.string.action_cancel),
+            onClick = onDismiss,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       },
-      text = { TimePicker(state = state, colors = readableTimePickerColors()) },
+      text = { TimePicker(state = state) },
   )
 }
-
-/**
- * Time picker colors: the clock hand and the circle around the selected number are drawn in
- * `primary` by default, a thin lime line that cannot be read on the dial. They use the dark green
- * of the theme, with white text inside the circle.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun readableTimePickerColors(): TimePickerColors =
-    TimePickerDefaults.colors(
-        selectorColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        clockDialSelectedContentColor = MaterialTheme.colorScheme.surfaceBright,
-    )
 
 @Preview
 @Composable

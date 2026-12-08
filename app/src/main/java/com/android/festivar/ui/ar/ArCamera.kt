@@ -1,8 +1,9 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -11,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import com.android.festivar.ui.theme.brandLime
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
@@ -38,7 +40,8 @@ internal fun ArCamera(viewModel: ArViewModel) {
       onSessionStarted = viewModel::onSessionStarted,
       onSessionResumed = viewModel::onSessionResumed,
       onPlaneFound = viewModel::onPlaneFound,
-      onAnchorPlaced = viewModel::onAnchorPlaced,
+      // No heading yet: the camera gives the anchor its compass heading in a later PR.
+      onAnchorPlaced = { viewModel.onAnchorPlaced(null) },
       onSessionFailed = viewModel::onSessionFailed,
   )
 }
@@ -73,7 +76,7 @@ private fun ArCamera(
 ) {
   val engine = rememberEngine()
   val materialLoader = rememberMaterialLoader(engine)
-  val markerColor = MaterialTheme.colorScheme.primary
+  val markerColor = brandLime
   val markerMaterial = remember(materialLoader) { materialLoader.createColorInstance(markerColor) }
   var anchor by remember { mutableStateOf<Anchor?>(null) }
   // A tap waits here for the next frame: a frame must not be kept to be hit tested later.

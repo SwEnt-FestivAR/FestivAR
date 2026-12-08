@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, map-and-ar]
 area: Map and AR
 ---
@@ -11,7 +12,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 
 1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(it.position)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp). When the event has no location, nothing is drawn. The KDoc states the card is not clickable: "there is no full-screen map from this screen".
 2. Task details: when `task.location` is not `null`, `TaskDetailsScreen` draws `TaskMapCard(it.position, it.name)` after the voice note section. The card is a column with a 123 dp high map (task pin, lime flag, 40 dp) and, when the address is not blank, the name of the place under the map (`titleSmall`).
-3. Camera: the map looks at the barycenter of the locations it is given (here always one location, so the pin itself) at zoom level 16 (`MAP_ZOOM = 16f`). With an empty list it looks at the EPFL campus (`EPFL_LOCATION`, latitude 46.5191, longitude 6.5668). When the list changes (for example the event loads after the screen is shown), a `LaunchedEffect` moves the camera to the new barycenter.
+3. Camera: the map looks at the `cameraCenter` it is given (here the location of the event or of the task, so the pin itself) at zoom level 16 (`MAP_ZOOM = 16f`). When `cameraCenter` changes (for example the event loads after the screen is shown), a `LaunchedEffect` moves the camera to the new center.
 4. Theme: on a dark colour scheme (`background.luminance() < 0.5f`) the map uses the style `res/raw/map_style_dark.json` (the night mode sample of the Google Maps documentation, Apache 2.0); otherwise the default Google Maps style.
 5. Controls: compass, map toolbar, my-location button and zoom controls are always off. Scroll, zoom, rotate and tilt gestures follow `gesturesEnabled` (off in `MapCard`, on in `FullScreenMap`).
 6. Touches on a card: gestures are off, and a transparent `TouchBlocker` layer (`pointerInput(Unit) {}`) sits above the map so a tap on a marker does not move the camera or open an info window. The blocker does not consume the touches, so a screen could still make the whole card clickable.
@@ -24,12 +25,12 @@ Limit in the current code: no production form saves a location with coordinates 
 ## Screen
 
 `app/src/main/java/com/android/festivar/ui/components/map/FestivarMap.kt`
-- `FestivarMap(locations: List<GeoPosition>, modifier, gesturesEnabled: Boolean = false, content: @Composable () -> Unit = {})`: a `GoogleMap` (maps-compose) with test tag `FestivarMapTestTags.MAP` (`"festivar_map"`). It draws nothing by itself; markers and polygons are passed as `content`. It takes the size of its modifier.
-- Helpers (internal): `cameraPositionFor(locations)` (barycenter + zoom 16), `ColorScheme.isDark()`, `mapPropertiesFor(darkTheme, context)`, `mapUiSettingsFor(gesturesEnabled)`, `rememberFestivarCameraState(locations)`.
+- `FestivarMap(cameraCenter: GeoPosition, modifier, gesturesEnabled: Boolean = false, content: @Composable () -> Unit = {})`: a `GoogleMap` (maps-compose) with test tag `FestivarMapTestTags.MAP` (`"festivar_map"`). It draws nothing by itself; markers and polygons are passed as `content`. It takes the size of its modifier.
+- Helpers (internal): `mapPropertiesFor(darkTheme, context)`, `mapUiSettingsFor(gesturesEnabled)`, `rememberFestivarCameraState(cameraCenter)` (builds the camera target from the center and zoom 16). `mapPropertiesFor` gets its `darkTheme` from `ColorScheme.isDark()`, which is defined in `ui/theme/Theme.kt` (see [[Theme]]).
 - State held: the `CameraPositionState`; `MapProperties` remembered per `darkTheme`; `MapUiSettings` remembered per `gesturesEnabled`.
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapCard.kt`
-- `MapCard(locations, modifier, shape: Shape? = null, content)`: a `Box` clipped to `shape ?: MaterialTheme.shapes.large`, tag `MapCardTestTags.CARD` (`"map_card"`), holding a `FestivarMap` with `gesturesEnabled = false` and a `TouchBlocker` tagged `MapCardTestTags.TOUCH_BLOCKER` (`"map_card_touch_blocker"`).
+- `MapCard(cameraCenter, modifier, shape: Shape? = null, content)`: a `Box` clipped to `shape ?: MaterialTheme.shapes.large`, tag `MapCardTestTags.CARD` (`"map_card"`), holding a `FestivarMap` with `gesturesEnabled = false` and a `TouchBlocker` tagged `MapCardTestTags.TOUCH_BLOCKER` (`"map_card_touch_blocker"`).
 - `DetailMapCardHeight = 156.dp` (internal).
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapPin.kt`
@@ -40,11 +41,11 @@ Limit in the current code: no production form saves a location with coordinates 
 - Each of these files also holds internal previews: `FestivarMapPreview`, `MapCardPreview`, `MapPinImagePreview`, `MapPinPreview`, `FullScreenMapPreview` (and `TaskMapCardPreview` in `TaskMapCard.kt`).
 
 `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
-- `FullScreenMap(locations, onBack: () -> Unit, modifier, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. It has no production caller: only its preview uses it.
+- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. It has no production caller: only its preview uses it.
 
 Callers outside this area (owned by other notes):
 - `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location: GeoPosition)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
-- `app/src/main/java/com/android/festivar/ui/task/details/TaskMapCard.kt`: `TaskMapCard(location, address, modifier)`, with `taskMapPins(location)` returning one `TaskMapPin(MapPinKind.TASK, location)`; the map is passed `shape = RectangleShape` because the outer column is clipped; address tag `TaskMapCardTestTags.ADDRESS` (`"task_map_card_address"`).
+- `app/src/main/java/com/android/festivar/ui/task/details/TaskMapCard.kt`: `TaskMapCard(location, address, modifier)`, with `taskMapPin(location)` returning the `TaskMapPin(MapPinKind.TASK, location)`, whose position is the camera center and where the pin stands; the map is passed `shape = RectangleShape` because the outer column is clipped; address tag `TaskMapCardTestTags.ADDRESS` (`"task_map_card_address"`).
 
 ## ViewModel
 
@@ -52,7 +53,7 @@ None. These composables are stateless and receive `GeoPosition` values from the 
 
 ## Model
 
-- `GeoPosition(latitude, longitude)` and `barycenter(locations)` from [[Map geometry]].
+- `GeoPosition(latitude, longitude)` from [[Map geometry]].
 - `Location(name, position)` from [[Map and AR model]], read from the `location` field of the event and task documents.
 
 ## Navigation

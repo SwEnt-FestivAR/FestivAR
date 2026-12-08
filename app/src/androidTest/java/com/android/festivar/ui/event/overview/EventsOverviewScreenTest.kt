@@ -35,6 +35,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -724,5 +725,18 @@ class EventsOverviewScreenTest {
     composeTestRule
         .onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
         .assertDoesNotExist()
+  }
+
+  /** Breaks if swiping down does not reload the events, or a failed reload drops them. */
+  @Test
+  fun aFailedSwipeReloadKeepsTheEvents() {
+    val repository = EventsRepositoryImpl(listOf(ongoingEvent))
+    setContent(withRepository = repository)
+
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = EventsOverviewScreenTestTags.getTestTagForEventItem(ongoingEvent),
+        loads = { repository.fetches.get() },
+        setFails = { repository.error = if (it) RuntimeException("Network down") else null },
+    )
   }
 }

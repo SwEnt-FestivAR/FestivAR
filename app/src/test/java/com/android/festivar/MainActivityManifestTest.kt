@@ -24,6 +24,21 @@ import org.w3c.dom.Element
 @RunWith(AndroidJUnit4::class)
 class MainActivityManifestTest {
 
+  /**
+   * Breaks if the ACCESS_NETWORK_STATE permission leaves the manifest: the app then crashes at
+   * start when it follows the network to know whether it is online.
+   */
+  @Test
+  fun theNetworkStatePermissionIsRequested() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val info =
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+
+    assertTrue(
+        info.requestedPermissions.orEmpty().contains(Manifest.permission.ACCESS_NETWORK_STATE)
+    )
+  }
+
   // The flag is deprecated from API 30 for edge-to-edge apps; this app targets SDK 34 and draws
   // behind no system bar, so the window manager still honours it.
   /**

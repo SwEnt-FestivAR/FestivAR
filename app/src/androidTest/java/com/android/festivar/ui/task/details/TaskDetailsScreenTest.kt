@@ -4,7 +4,13 @@
 // Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.ui.task.details
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -16,16 +22,19 @@ import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
+import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.people.PeopleCardTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
 import java.time.ZonedDateTime
@@ -37,6 +46,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+/** The height given to each preview, so that its list has room to compose the page. */
+private val PreviewHeight = 800.dp
 
 /**
  * Wiring only: the screen shows the ViewModel's state and calls back. The rules are unit tested.
@@ -271,19 +283,53 @@ class TaskDetailsScreenTest {
     assertEquals(1, backs)
   }
 
+  /** Breaks if swiping down does not reload, or a failed reload hides the task or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheTaskWithARetry() {
+    val stored = repository
+    var loads = 0
+    var fails = false
+    val failing =
+        object : TasksRepository by stored {
+          override suspend fun getTask(taskId: String): Task {
+            loads++
+            check(!fails) { "fetch failed" }
+            return stored.getTask(taskId)
+          }
+        }
+    dataRepository =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = failing,
+            eventsRepository = dataRepository.eventsRepository,
+            usersRepository = dataRepository.usersRepository,
+        )
+    showScreen()
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = TaskDetailsScreenTestTags.TITLE,
+        loads = { loads },
+        setFails = { fails = it },
+    )
+  }
+
+  @Composable
+  private fun Preview(content: @Composable () -> Unit) {
+    Box(Modifier.height(PreviewHeight)) { content() }
+  }
+
   /**
    * Breaks if one of the previews no longer composes, or one showing a task loses its status badge.
    */
   @Test
   fun previewsCompose() {
     composeTestRule.setContent {
-      Column {
-        TaskDetailsOpenPreview()
-        TaskDetailsTakenPreview()
-        TaskDetailsYoursPreview()
-        TaskDetailsDonePreview()
-        TaskDetailsLoadErrorPreview()
-        TaskDetailsSaveErrorPreview()
+      Column(Modifier.verticalScroll(rememberScrollState())) {
+        Preview { TaskDetailsOpenPreview() }
+        Preview { TaskDetailsTakenPreview() }
+        Preview { TaskDetailsYoursPreview() }
+        Preview { TaskDetailsDonePreview() }
+        Preview { TaskDetailsLoadErrorPreview() }
+        Preview { TaskDetailsSaveErrorPreview() }
       }
     }
     // Every preview but the load error shows a task, so has a status badge.
