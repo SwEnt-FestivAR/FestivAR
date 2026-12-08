@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="ar_back">Retour</string>
     <string name="ar_checking">Vérification de la RA sur ce téléphone</string>
@@ -38,7 +39,8 @@
     <string name="ar_kind_other">Autre</string>
     <string name="ar_layout_loading">Chargement des objets</string>
     <string name="ar_layout_empty">Aucun objet pour l’instant.</string>
-    <string name="ar_layout_empty_editor">Une fois le repère placé, vous pourrez ajouter le premier.</string>
+    <string name="ar_layout_empty_editor">Placez le repère pour ajouter le premier objet.</string>
+    <string name="ar_layout_empty_editor_ready">Vous pouvez ajouter le premier objet.</string>
     <string name="ar_layout_objects_unavailable">Les objets n’ont pas pu être chargés.</string>
     <string name="ar_layout_write_failed">L’enregistrement a échoué. Réessayez.</string>
     <string name="ar_layout_added">Objet ajouté.</string>
@@ -52,7 +54,7 @@
     <string name="ar_layout_add_title">Ajouter un objet</string>
     <string name="ar_layout_add_name">Nom</string>
     <string name="ar_layout_add_name_blank">Donnez un nom à l’objet.</string>
-    <string name="ar_layout_adding_hint">Touchez le sol là où il va</string>
+    <string name="ar_layout_adding_hint">Touchez le sol là où il va.</string>
     <string name="ar_layout_delete">Supprimer</string>
     <string name="ar_layout_delete_title">Supprimer %1$s ?</string>
     <string name="ar_layout_delete_body">Il est retiré pour tout le monde dans cet événement.</string>

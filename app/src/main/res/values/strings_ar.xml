@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="ar_back">Back</string>
     <string name="ar_checking">Checking whether this phone can show AR</string>
@@ -38,7 +39,8 @@
     <string name="ar_kind_other">Other</string>
     <string name="ar_layout_loading">Loading the objects</string>
     <string name="ar_layout_empty">No objects yet.</string>
-    <string name="ar_layout_empty_editor">Once the anchor is placed, you can add the first one.</string>
+    <string name="ar_layout_empty_editor">Place the anchor to add the first object.</string>
+    <string name="ar_layout_empty_editor_ready">You can add the first object.</string>
     <string name="ar_layout_objects_unavailable">The objects could not be loaded.</string>
     <string name="ar_layout_write_failed">That could not be saved. Try again.</string>
     <string name="ar_layout_added">Object added.</string>
@@ -52,7 +54,7 @@
     <string name="ar_layout_add_title">Add an object</string>
     <string name="ar_layout_add_name">Name</string>
     <string name="ar_layout_add_name_blank">Give the object a name.</string>
-    <string name="ar_layout_adding_hint">Tap the ground where it goes</string>
+    <string name="ar_layout_adding_hint">Tap the ground where it goes.</string>
     <string name="ar_layout_delete">Delete</string>
     <string name="ar_layout_delete_title">Delete %1$s?</string>
     <string name="ar_layout_delete_body">It is removed for everyone at this event.</string>

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.annotation.StringRes
@@ -242,7 +243,10 @@ private fun ArLayoutTop(
       if (state.canEditLayout) {
         ArNotice(
             Icons.Outlined.Add,
-            stringResource(R.string.ar_layout_empty_editor),
+            stringResource(
+                if (state.anchorPlaced && !state.realigning) R.string.ar_layout_empty_editor_ready
+                else R.string.ar_layout_empty_editor
+            ),
             ArLayoutTestTags.EMPTY_EDITOR,
         )
       }
