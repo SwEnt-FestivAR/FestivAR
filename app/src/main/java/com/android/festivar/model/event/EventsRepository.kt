@@ -2,6 +2,7 @@
 package com.android.festivar.model.event
 
 import com.android.festivar.model.event.announcement.Announcement
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.user.User
 
 /** Represents a repository that manages [Event] items. */
@@ -19,6 +20,7 @@ interface EventsRepository {
    * @param eventId The unique identifier of the [Event] item to retrieve.
    * @return The [Event] item with the specified identifier.
    * @throws NoSuchElementException if the [Event] item is not found.
+   * @throws NotCachedException if the app is offline and the [Event] item was never loaded.
    */
   suspend fun getEvent(eventId: String): Event
 
@@ -27,6 +29,7 @@ interface EventsRepository {
    *
    * @param userId The unique identifier of the [User].
    * @return The list of [Event] items whose members contain this [User].
+   * @throws NotCachedException if the app is offline and the list was never loaded.
    */
   suspend fun getEventsForUser(userId: String): List<Event>
 

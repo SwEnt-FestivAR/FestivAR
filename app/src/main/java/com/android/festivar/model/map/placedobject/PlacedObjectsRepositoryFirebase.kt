@@ -2,6 +2,7 @@
 package com.android.festivar.model.map.placedobject
 
 import android.util.Log
+import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
@@ -41,7 +42,7 @@ class PlacedObjectsRepositoryFirebase(private val db: FirebaseFirestore) : Place
   override fun getNewId(): String = UUID.randomUUID().toString()
 
   override suspend fun getObjects(eventId: String): List<PlacedObject> =
-      objectsOf(eventId).get().await().documents.mapNotNull { readOrNull(it) }
+      objectsOf(eventId).getOrThrowIfNotCached().documents.mapNotNull { readOrNull(it) }
 
   override fun observeObjects(eventId: String): Flow<List<PlacedObject>> = callbackFlow {
     val registration =
