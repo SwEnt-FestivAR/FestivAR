@@ -59,13 +59,21 @@ class PendingChangesStore(
     )
   }
 
-  /** Forgets the change [changeId], once it is sent or refused. */
-  suspend fun remove(changeId: String) = mutex.withLock {
-    save(_changes.value.filterNot { it.id == changeId })
+  /**
+   * Forgets [change], once it is sent or refused. If a later change was merged into it in the
+   * meantime, it stays, so that this later change is not lost: it is sent the next time.
+   */
+  suspend fun remove(change: PendingChange) = mutex.withLock {
+    save(_changes.value.filterNot { it == change })
   }
 
+  /**
+   * Keeps [changes], in the file too if there is one. They are turned into JSON first, also without
+   * a file, so that a value that cannot be kept is refused the same way in the tests.
+   */
   private suspend fun save(changes: List<PendingChange>) {
-    if (file != null) withContext(ioDispatcher) { writeChanges(file, changes) }
+    val json = JSONArray(changes.map(::changeToJson)).toString()
+    if (file != null) withContext(ioDispatcher) { writeChanges(file, json) }
     _changes.value = changes
   }
 }
@@ -88,15 +96,22 @@ private fun readChanges(file: File): List<PendingChange> {
   } catch (e: JSONException) {
     Log.e(TAG, "The pending changes could not be read", e)
     emptyList()
+  } catch (e: IllegalArgumentException) {
+    // An unknown kind.
+    Log.e(TAG, "The pending changes could not be read", e)
+    emptyList()
+  } catch (e: ClassCastException) {
+    // Data that is not an object.
+    Log.e(TAG, "The pending changes could not be read", e)
+    emptyList()
   }
 }
 
 /**
- * Writes [changes] to [file] in one go: they are written to a file next to it, which then replaces
- * it, so that a write that stops halfway leaves the previous content.
+ * Writes [json] to [file] in one go: it is written to a file next to it, which then replaces it, so
+ * that a write that stops halfway leaves the previous content.
  */
-private fun writeChanges(file: File, changes: List<PendingChange>) {
-  val json = JSONArray(changes.map(::changeToJson)).toString()
+private fun writeChanges(file: File, json: String) {
   val next = File(file.parentFile, "${file.name}.next")
   next.writeText(json)
   Files.move(
