@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,7 @@ class ArScreenTest {
 
   /**
    * Breaks if the kind and the name picked in the dialog of the screen do not start an add in the
-   * view model: the next tap on the ground would add nothing.
+   * view model or the next ground tap stores the wrong name.
    */
   @Test
   fun theKindAndTheNamePickedOnTheScreenStartAnAdd() {
@@ -89,5 +90,9 @@ class ArScreenTest {
 
     assertEquals(PlacedObjectKind.TENT, viewModel.uiState.value.addingKind)
     assertEquals(GroundTap.ADD_OBJECT, viewModel.uiState.value.groundTap)
+
+    composeTestRule.runOnUiThread { viewModel.onGroundTapped(0.0, 0.0) }
+    composeTestRule.waitUntil { viewModel.uiState.value.objects.isNotEmpty() }
+    assertEquals("Tent 2", viewModel.uiState.value.objects.single().name)
   }
 }

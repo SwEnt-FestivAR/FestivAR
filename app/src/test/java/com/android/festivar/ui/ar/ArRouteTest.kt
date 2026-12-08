@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import android.Manifest
@@ -322,6 +323,7 @@ class ArRouteTest {
   @Test
   fun theScreenPassesOnWhatTheUserStandsAt() {
     val viewModel = setRouteOfAnOwnerWithAStage()
+    theCameraSays { onPlaneFound() }
 
     click(ArLayoutTestTags.anchorObject(stage.objectId))
     assertEquals(stage.objectId, viewModel.uiState.value.anchorReferenceId)
