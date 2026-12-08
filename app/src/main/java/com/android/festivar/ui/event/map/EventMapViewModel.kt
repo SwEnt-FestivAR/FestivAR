@@ -31,7 +31,7 @@ data class EventMapUIState(val isLoading: Boolean = true, val location: GeoPosit
  * Loads the event shown by the full-screen map, to give its location. Loading starts when the
  * screen calls [fetchLocation], each time it comes back to the foreground. A reload keeps the
  * location shown until its result, a reload with nothing to show is loading again, and a failed one
- * leaves the state with no location.
+ * keeps the location already shown, or none if nothing was shown yet.
  *
  * @param dataRepository repository giving access to the events repository used to load the event.
  * @param eventId identifier of the event whose location the map shows.

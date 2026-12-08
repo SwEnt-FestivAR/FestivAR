@@ -78,8 +78,8 @@ class EventPermissionHandlerTest {
 
   /**
    * Breaks if editing or deleting a task stops following the permissions on every task: a team lead
-   * can, a staff member cannot, even on a task they own. No current role has the `_OWN_` task
-   * permissions without the ones on every task, so owning a task never adds a right on its own.
+   * can on another member's task, a staff member cannot even on a task they own, and a visitor
+   * cannot edit.
    */
   @Test
   fun canEditAndDeleteTask_followThePermissionsOnEveryTask() {
@@ -112,20 +112,6 @@ class EventPermissionHandlerTest {
       assertInvalid(taskOfAnotherEventMessage) { check(lead.uid, otherEventTask) }
       assertInvalid(notMemberMessage) { check(outsider.uid, task(ownerId = lead.uid)) }
     }
-  }
-
-  /**
-   * Breaks if a member can assign a task without the permission, or to themselves, an equal or a
-   * higher role instead of only to a member strictly below them.
-   */
-  @Test
-  fun canAssignTask_needsThePermissionAndToDominateTheAssignee() {
-    assertTrue(event.canAssignTask(lead.uid, staff.uid))
-    assertTrue(event.canAssignTask(owner.uid, admin.uid))
-    assertFalse(event.canAssignTask(lead.uid, lead.uid))
-    assertFalse(event.canAssignTask(lead.uid, manager.uid))
-    assertFalse(event.canAssignTask(staff.uid, visitor.uid))
-    assertInvalid(notMemberMessage) { event.canAssignTask(lead.uid, outsider.uid) }
   }
 
   // ---------------------------------------------------------------------------------------- //

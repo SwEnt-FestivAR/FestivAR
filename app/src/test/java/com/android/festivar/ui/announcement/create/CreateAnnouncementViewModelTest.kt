@@ -61,7 +61,7 @@ class CreateAnnouncementViewModelTest {
   private val dataRepository = DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repo)
 
   private fun viewModel(
-      userId: () -> String = { "owner-1" },
+      userId: String = "owner-1",
       clock: Clock = this.clock,
       saveTimeoutMs: Long = 15_000L,
   ) = CreateAnnouncementViewModel("event-1", userId, dataRepository, clock, saveTimeoutMs)
@@ -226,27 +226,6 @@ class CreateAnnouncementViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
-  /**
-   * Breaks if a user signed out after the screen opened writes an announcement without author, or
-   * gets no save error.
-   */
-  @Test
-  fun aBlankUserIdPublishesNothingAndShowsTheSaveError() {
-    // The user is signed out after the screen opened: a blank uid from the start is not a member,
-    // so the form would not let them publish at all.
-    var userId = "owner-1"
-    val vm = viewModel(userId = { userId })
-    vm.fill()
-
-    userId = " "
-    vm.publish()
-
-    assertTrue(stored().isEmpty())
-    assertTrue(repo.addedIds.isEmpty())
-    assertFalse(vm.uiState.value.isPublished)
-    assertEquals(R.string.create_announcement_error_save_failed, vm.uiState.value.errorMsg)
-  }
-
   /** Breaks if canPublish ignores isSaving, so a second tap writes a second announcement. */
   @Test
   fun aSecondTapWhileSavingIsIgnored() {
@@ -402,9 +381,8 @@ class CreateAnnouncementViewModelTest {
 
   /**
    * Breaks if the read-back marks a stored copy that differs from the form published without
-   * editing it to the new text, if the edit carries a new time instead of the first attempt's, or
-   * if it hands the announcement to the user who retried. Which fields are compared is tested in
-   * AnnouncementFormTest (matches).
+   * editing it to the new text, or if the edit carries a new time instead of the first attempt's.
+   * Which fields are compared is tested in AnnouncementFormTest (matches).
    */
   @Test
   fun aRetryThatFindsTheStoredCopyUpdatesItWithTheEditedText() {
@@ -425,14 +403,12 @@ class CreateAnnouncementViewModelTest {
       }
     }
     val moving = MovingClock(zone)
-    var user = "owner-1"
-    val vm = viewModel(userId = { user }, clock = moving)
+    val vm = viewModel(clock = moving)
     vm.fill()
     vm.publish()
     assertEquals(R.string.create_announcement_error_save_failed, vm.uiState.value.errorMsg)
 
     moving.now = moving.now.plusSeconds(60)
-    user = "lead-1"
     vm.updateContent("The north gate opens at 16:30.")
     vm.publish()
 
@@ -492,7 +468,7 @@ class CreateAnnouncementViewModelTest {
    */
   @Test
   fun aRoleWithTheCreatePermissionCanPublish() {
-    val vm = viewModel(userId = { "lead-1" })
+    val vm = viewModel(userId = "lead-1")
     vm.fill()
 
     assertTrue(vm.uiState.value.canCreateAnnouncement)
@@ -510,7 +486,7 @@ class CreateAnnouncementViewModelTest {
   @Test
   fun aRoleWithoutTheCreatePermissionCannotPublish() {
     for (userId in listOf("staff-1", "visitor-1")) {
-      val vm = viewModel(userId = { userId })
+      val vm = viewModel(userId = userId)
       vm.fill()
 
       assertFalse(userId, vm.uiState.value.canCreateAnnouncement)
@@ -525,7 +501,7 @@ class CreateAnnouncementViewModelTest {
   /** Breaks if a user who is not a member makes the role check throw instead of refusing them. */
   @Test
   fun aUserWhoIsNotAMemberCannotPublish() {
-    val vm = viewModel(userId = { "stranger" })
+    val vm = viewModel(userId = "stranger")
 
     assertFalse(vm.uiState.value.canCreateAnnouncement)
     assertNull(vm.uiState.value.errorMsg)
@@ -555,7 +531,7 @@ class CreateAnnouncementViewModelTest {
    */
   @Test
   fun aRoleLostAfterTheScreenOpenedPublishesNothing() {
-    val vm = viewModel(userId = { "lead-1" })
+    val vm = viewModel(userId = "lead-1")
     vm.fill()
     assertTrue(vm.uiState.value.canPublish)
 
@@ -624,7 +600,7 @@ class CreateAnnouncementViewModelTest {
   @Test
   fun aBlankEventIdFailsFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      CreateAnnouncementViewModel(" ", { "owner-1" }, dataRepository, clock)
+      CreateAnnouncementViewModel(" ", "owner-1", dataRepository, clock)
     }
   }
 }

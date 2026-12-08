@@ -98,8 +98,10 @@ class EventDetailsScreenTest {
 
   private val eventSameDay =
       eventSameMonth.copy(endDate = eventEndDate.withDayOfMonth(eventStartDate.dayOfMonth))
-  private val eventDifferentMonth = eventSameMonth.copy(endDate = eventStartDate.plusMonths(1))
-  private val eventDifferentYear = eventSameMonth.copy(endDate = eventStartDate.plusYears(1))
+  private val eventDifferentMonth =
+      eventSameMonth.copy(endDate = eventStartDate.plusMonths(1).withHour(18))
+  private val eventDifferentYear =
+      eventSameMonth.copy(endDate = eventStartDate.plusYears(1).withHour(18))
   private val eventNoTasks = eventSameMonth.copy(tasks = emptyList())
 
   /** Breaks if the screen does not show the event's information, open tasks and controls. */
@@ -213,7 +215,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
   }
 
   /**
@@ -227,7 +229,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · $place")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · $place")
 
     val layouts = mutableListOf<TextLayoutResult>()
     composeTestRule
@@ -248,7 +250,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00")
   }
 
   /** Breaks if the description is not shown as plain text under the subtitle. */
@@ -317,31 +319,33 @@ class EventDetailsScreenTest {
         .assertTextEquals("Closed")
   }
 
-  /** Breaks if an event ending on its start day is shown as a multi-day event. */
+  /** Breaks if an event ending on its start day does not show its start and end times. */
   @Test
   fun displaysSameDayEventDate() {
     setContent(eventSameDay)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to 18:00 · Parc de Vidy, Lausanne")
   }
 
-  /** Breaks if an event over two months is not shown with both its dates. */
+  /** Breaks if an event over two months omits its start or end times. */
   @Test
   fun displaysDifferentMonthEventDate() {
     setContent(eventDifferentMonth)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct to Mon 16 Nov · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Mon 16 Nov, 18:00 · Parc de Vidy, Lausanne")
   }
 
-  /** Breaks if an event over two years omits one of its years. */
+  /** Breaks if an event over two years omits its start or end times. */
   @Test
   fun displaysDifferentYearEventDate() {
     setContent(eventDifferentYear)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 Oct 2026 to Sat 16 Oct 2027 · Parc de Vidy, Lausanne")
+        .assertTextEquals(
+            "Fri 16 Oct 2026, 10:00 to Sat 16 Oct 2027, 18:00 · Parc de Vidy, Lausanne"
+        )
   }
 
   /** Breaks if an event without tasks does not show zero of zero open tasks. */
@@ -499,8 +503,8 @@ class EventDetailsScreenTest {
   }
 
   /**
-   * Breaks if the announcements row is not directly under the join code and above the members row,
-   * as in Figma, for instance back above the join code.
+   * Breaks if the announcements row is not below the join code row and above the Members card, for
+   * instance back above the join code.
    */
   @Test
   fun announcementsRowSitsBetweenTheJoinCodeAndTheMembers() {

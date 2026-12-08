@@ -2,14 +2,19 @@
 package com.android.festivar.ui.task.map
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,6 +42,9 @@ class TaskMapContentTest {
     composeTestRule.onNodeWithTag(it).assertDoesNotExist()
   }
 
+  private fun string(id: Int): String =
+      InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
   /** Breaks if the map or its back button is not on screen for a task with a location. */
   @Test
   fun withALocation_showsTheMapAndTheBackButton() {
@@ -57,13 +65,17 @@ class TaskMapContentTest {
     assertEquals(1, backCalls)
   }
 
-  /** Breaks if the user faces a blank screen, or a map of nowhere, while the task loads. */
+  /**
+   * Breaks if the user faces a blank screen, a map of nowhere, or another title than the one of the
+   * task map, while the task loads.
+   */
   @Test
   fun whileLoading_showsTheSpinnerAndTheBackButtonOnly() {
     show(loading)
 
     composeTestRule.onNodeWithTag(MapStateScreenTestTags.LOADING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.task_map_title)).assertIsDisplayed()
     assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.ERROR)
   }
 
@@ -77,7 +89,10 @@ class TaskMapContentTest {
     assertEquals(1, backCalls)
   }
 
-  /** Breaks if a task with nothing to show leaves the user without an explanation. */
+  /**
+   * Breaks if a task with nothing to show leaves the user without an explanation, or with another
+   * title, message or hint than those of the task map, in that role.
+   */
   @Test
   fun withNothingToShow_explainsAndOffersToRetry() {
     show(nothingToShow)
@@ -85,6 +100,11 @@ class TaskMapContentTest {
     composeTestRule.onNodeWithTag(MapStateScreenTestTags.ERROR).assertIsDisplayed()
     composeTestRule.onNodeWithTag(MapStateScreenTestTags.RETRY).assertIsDisplayed()
     composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.task_map_title)).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(EmptyStateTestTags.TITLE)
+        .assertTextEquals(string(R.string.map_error))
+    composeTestRule.onNodeWithText(string(R.string.map_error_hint)).assertIsDisplayed()
     assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.LOADING)
   }
 }

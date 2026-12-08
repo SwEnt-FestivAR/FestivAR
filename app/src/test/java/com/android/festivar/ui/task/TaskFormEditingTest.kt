@@ -6,7 +6,9 @@ import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.task.create.MAX_ESTIMATED_DIGITS
+import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
+import com.android.festivar.ui.task.create.NO_PEOPLE
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +38,45 @@ class TaskFormEditingTest {
   fun decrementStopsAtTheMinimum() {
     editing.incrementMaxAssign()
     repeat(3) { editing.decrementMaxAssign() }
+
+    assertEquals(MIN_MAX_ASSIGN, state.value.maxAssign)
+  }
+
+  /**
+   * Breaks if incrementing goes above MAX_MAX_ASSIGN: with no limit the number ends up wrapping to
+   * a negative one, which Task refuses.
+   */
+  @Test
+  fun incrementStopsAtTheMaximum() {
+    editing.updateMaxAssign(MAX_MAX_ASSIGN.toString())
+    repeat(3) { editing.incrementMaxAssign() }
+
+    assertEquals(MAX_MAX_ASSIGN, state.value.maxAssign)
+  }
+
+  /**
+   * Breaks if an empty field, or a typed number below the minimum, above the maximum or too large
+   * for an Int, keeps the number of before or is taken as it is: the form must hold NO_PEOPLE,
+   * which it reports as an error.
+   */
+  @Test
+  fun aTypedNumberOutOfRangeLeavesNoPeople() {
+    listOf("0", (MAX_MAX_ASSIGN + 1).toString(), Int.MAX_VALUE.toString(), "99999999999", "")
+        .forEach { typed ->
+          editing.updateMaxAssign("12")
+
+          editing.updateMaxAssign(typed)
+
+          assertEquals("after typing '$typed'", NO_PEOPLE, state.value.maxAssign)
+        }
+  }
+
+  /** Breaks if plus on an emptied field does not give the fewest people a task can need. */
+  @Test
+  fun incrementFromNoPeopleGivesTheMinimum() {
+    editing.updateMaxAssign("")
+
+    editing.incrementMaxAssign()
 
     assertEquals(MIN_MAX_ASSIGN, state.value.maxAssign)
   }

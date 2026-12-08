@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import android.util.Log
@@ -71,7 +72,9 @@ private fun Event.permissionsOf(
  * @property isLoading true while the announcement is being loaded.
  * @property isUpdating true while the pin state is being saved.
  * @property permissions what the signed-in user can do on the announcement, updated at each load.
- * @property errorMsg the string resource of the latest load or save failure, or null.
+ * @property errorMsg the string resource of the latest save failure, or null.
+ * @property hasLoadError true when the latest load failed. It stays until a load succeeds, and the
+ *   [announcement] already loaded is kept.
  */
 data class AnnouncementDetailsUiState(
     val announcement: Announcement? = null,
@@ -82,6 +85,7 @@ data class AnnouncementDetailsUiState(
     val isUpdating: Boolean = false,
     val permissions: AnnouncementDetailsPermissions = AnnouncementDetailsPermissions(),
     @param:StringRes val errorMsg: Int? = null,
+    val hasLoadError: Boolean = false,
 ) {
   /** Whether the pin button can be used: the user may pin and nothing is loading or saving. */
   val canTogglePin: Boolean
@@ -91,18 +95,19 @@ data class AnnouncementDetailsUiState(
 /**
  * Loads an announcement and its author, and saves changes to its pin state.
  *
- * Loading starts when the screen calls [load], such as on each resume.
+ * Loading starts when the screen calls [load], such as on each resume or when the user reloads.
  *
  * @param eventId identifier of the event containing the announcement.
  * @param announcementId identifier of the announcement to show.
- * @param currentUserId returns the uid of the signed-in user, to tell what they can do on the
- *   announcement. It is read at each load and again before saving the pin.
+ * @param userId the uid of the signed-in user, to tell what they can do on the announcement. The
+ *   signed-in gate closes the screen on sign-out, so it stays the same for the life of the view
+ *   model.
  * @param dataRepository provides the event and user repositories used by this ViewModel.
  */
 class AnnouncementDetailsViewModel(
     private val eventId: String,
     private val announcementId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
 ) : ViewModel() {
   private val eventsRepository: EventsRepository = dataRepository.eventsRepository
@@ -120,7 +125,8 @@ class AnnouncementDetailsViewModel(
 
   /**
    * Loads the event, announcement, author, and what the user can do on the announcement. An
-   * announcement the user may not see is not kept. A failed reload keeps the last loaded details.
+   * announcement the user may not see is not kept. A failed reload keeps the last loaded details
+   * and sets [AnnouncementDetailsUiState.hasLoadError].
    */
   fun load() {
     if (_uiState.value.isUpdating || loadJob?.isActive == true) return
@@ -140,7 +146,7 @@ class AnnouncementDetailsViewModel(
             } catch (_: NoSuchElementException) {
               null
             }
-        val permissions = event.permissionsOf(currentUserId(), announcement)
+        val permissions = event.permissionsOf(userId, announcement)
         _uiState.update {
           it.copy(
               announcement = announcement.takeIf { permissions.canSeeAnnouncement },
@@ -150,19 +156,14 @@ class AnnouncementDetailsViewModel(
               eventEndTime = event.endDate,
               isLoading = false,
               permissions = permissions,
-              errorMsg =
-                  it.errorMsg.takeUnless { error ->
-                    error == R.string.announcement_details_load_failed
-                  },
+              hasLoadError = false,
           )
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading announcement $announcementId from event $eventId", e)
-        _uiState.update {
-          it.copy(isLoading = false, errorMsg = R.string.announcement_details_load_failed)
-        }
+        _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
       }
     }
   }
@@ -188,12 +189,12 @@ class AnnouncementDetailsViewModel(
                 ?: throw NoSuchElementException(
                     "Announcement $announcementId not found in event $eventId"
                 )
-        val permissions = event.permissionsOf(currentUserId(), current)
-        if (!permissions.canPin) {
-          // Shows the up-to-date permissions, so the pin button goes away after the first refusal.
+        val permissions = event.permissionsOf(userId, current)
+        if (!permissions.canPin || current != announcement) {
+          // Shows the up-to-date permissions or latest announcement if changed, so save fails.
           _uiState.update {
             it.copy(
-                announcement = it.announcement.takeIf { permissions.canSeeAnnouncement },
+                announcement = current.takeIf { permissions.canSeeAnnouncement },
                 isUpdating = false,
                 permissions = permissions,
                 errorMsg = R.string.announcement_details_save_failed,

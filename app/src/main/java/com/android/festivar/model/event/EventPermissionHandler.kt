@@ -60,22 +60,6 @@ fun Event.canMarkTaskDone(userId: String, task: Task): Boolean {
 }
 
 /**
- * Tells whether a member can assign a task to another member: their [Role] must have
- * [Permission.CAN_ASSIGN_TASK] and strictly dominate the [Role] of the assignee. A member who wants
- * a task for themselves takes it instead, with [Permission.CAN_TAKE_TASK].
- *
- * @param actorId The [User.uid] of the member who assigns the task.
- * @param assigneeId The [User.uid] of the member the task is assigned to.
- * @return `true` if [actorId] can assign a task to [assigneeId], `false` otherwise.
- * @throws IllegalArgumentException If [actorId] or [assigneeId] is not a member of the event.
- */
-fun Event.canAssignTask(actorId: String, assigneeId: String): Boolean {
-  val actorRole = roleOf(actorId)
-  return actorRole.hasPermission(Permission.CAN_ASSIGN_TASK) &&
-      actorRole.dominates(roleOf(assigneeId))
-}
-
-/**
  * Tells whether a member can edit an [Announcement] of the [Event]: either their [Role] has
  * [Permission.CAN_EDIT_ANNOUNCEMENT], or they are its author and their [Role] has
  * [Permission.CAN_EDIT_OWN_ANNOUNCEMENT].

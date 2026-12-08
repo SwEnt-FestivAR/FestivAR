@@ -3,12 +3,16 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +28,7 @@ import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -234,5 +239,83 @@ class LoginScreenTest {
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.email.length)
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.password.length)
     }
+  }
+
+  /**
+   * Breaks if the login sent here by an unexpected sign-out does not explain it in a snackbar, does
+   * not tell the caller once to forget it, or hides the snackbar when the caller forgets it.
+   */
+  @Test
+  fun anUnexpectedSignOutShowsTheMessageAndIsForgottenOnce() {
+    // Plays the caller: the flag is forgotten as soon as the login says it was shown.
+    var unexpectedSignOut by mutableStateOf(true)
+    var shown = 0
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          unexpectedSignOut = unexpectedSignOut,
+          onUnexpectedSignOutShown = {
+            shown++
+            unexpectedSignOut = false
+          },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(1, shown)
+      assertFalse(unexpectedSignOut)
+    }
+  }
+
+  /** Breaks if the login shows the unexpected sign-out message when nobody asked for it. */
+  @Test
+  fun withoutAnUnexpectedSignOutNoMessageIsShown() {
+    var shown = 0
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          onUnexpectedSignOutShown = { shown++ },
+      )
+    }
+
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(0, shown) }
+  }
+
+  /**
+   * Breaks if the unexpected sign-out message comes back when the login is recreated (a rotation)
+   * after it was shown.
+   */
+  @Test
+  fun theMessageDoesNotComeBackAfterARecreation() {
+    var unexpectedSignOut by mutableStateOf(true)
+    var shown = 0
+    val restorationTester = StateRestorationTester(composeTestRule)
+    restorationTester.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          unexpectedSignOut = unexpectedSignOut,
+          onUnexpectedSignOutShown = {
+            shown++
+            unexpectedSignOut = false
+          },
+      )
+    }
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertIsDisplayed()
+
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, shown) }
+  }
+
+  private companion object {
+    const val UNEXPECTED_SIGN_OUT_MESSAGE =
+        "An unexpected error happened and you have been signed out. Please sign in again."
   }
 }

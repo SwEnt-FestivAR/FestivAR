@@ -7,7 +7,6 @@
     <string name="profile_field_name">Name</string>
     <string name="profile_save">Save changes</string>
     <string name="profile_sign_out">Sign out</string>
-    <string name="profile_retry">Retry</string>
     <string name="profile_load_failed">Unable to load your profile.</string>
     <string name="profile_save_failed">Unable to update your profile.</string>
     <string name="profile_picture_save_failed">Unable to update your profile picture.</string>

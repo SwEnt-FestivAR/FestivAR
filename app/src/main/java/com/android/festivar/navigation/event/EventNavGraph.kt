@@ -130,10 +130,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       EditEventScreen(
           eventId = eventId,
-          viewModel =
-              viewModel {
-                EditEventViewModel(dataRepository, currentUserId = { firebaseUser.uid })
-              },
+          viewModel = viewModel { EditEventViewModel(dataRepository, userId = firebaseUser.uid) },
           onBack = navigator.onBack,
           onSaved = navigator.onSaved,
       )
@@ -163,12 +160,19 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
               },
           ),
   ) { backStackEntry ->
-    requireEventId(backStackEntry.arguments.textArgument("eventId"))
+    val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
     val title = backStackEntry.arguments.textArgument("title")
     val navigator = ArNavigator(navController, backStackEntry)
-    RequireSignedIn(navController, dataRepository) {
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // No map is offered from here: the event has no map screen to open yet.
-      ArRoute(title = title, onBack = navigator.onBack, onOpenMap = null)
+      ArRoute(
+          eventId = eventId,
+          userId = firebaseUser.uid,
+          dataRepository = dataRepository,
+          title = title,
+          onBack = navigator.onBack,
+          onOpenMap = null,
+      )
     }
   }
 }

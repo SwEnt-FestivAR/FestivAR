@@ -69,7 +69,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.PillStyle
 import com.android.festivar.ui.components.StatusPill
-import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
+import com.android.festivar.ui.components.datetime.formatEventDateTimeAndLocation
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
@@ -314,7 +314,7 @@ private fun EventInfo(
         )
       }
       Text(
-          text = formatEventDateAndLocation(event),
+          text = formatEventDateTimeAndLocation(event),
           modifier = Modifier.testTag(EventDetailsScreenTestTags.SUBTITLE),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           style = MaterialTheme.typography.bodyMedium,

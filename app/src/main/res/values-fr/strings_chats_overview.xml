@@ -10,8 +10,4 @@
     <string name="chats_overview_no_team_chats">Aucune discussion d\'équipe. Créez-en une pour une équipe, comme Bar ou Scène.</string>
     <string name="chats_overview_empty_title">Aucune discussion</string>
     <string name="chats_overview_create">Nouvelle discussion</string>
-    <string name="chats_overview_sender_you">Vous</string>
-    <string name="chats_overview_last_message">%1$s : %2$s</string>
-    <string name="chats_overview_voice_message">Message vocal</string>
-    <string name="chats_overview_no_messages">Aucun message</string>
 </resources>

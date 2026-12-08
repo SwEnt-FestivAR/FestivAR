@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
 area: Navigation and app shell
 ---
@@ -48,7 +49,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 
 | Route pattern | Arguments | Screen (ViewModel) | Graph | Gate | Who navigates there |
 |---|---|---|---|---|---|
-| `Login` | none | `LoginScreen` (`LoginViewModel`) | `authGraph` | no | Start destination when nobody is signed in; `RequireSignedIn` when the user becomes null; `ProfileNavigator.onSignedOut`; pops back from `SignUp` and `ForgotPassword` |
+| `Login` | none | `LoginScreen` (`LoginViewModel`) | `authGraph` | no | Start destination when nobody is signed in; `RequireSignedIn` when the user becomes null (with the unexpected sign-out flag in its saved state, see [[Signed-in gate]]); `ProfileNavigator.onSignedOut`; pops back from `SignUp` and `ForgotPassword` |
 | `SignUp` | none | `SignUpScreen` (`SignUpViewModel`) | `authGraph` | no | `LoginNavigator.onSignUpClick` |
 | `ForgotPassword` | none | `ForgotPasswordScreen` (`ForgotPasswordViewModel`) | `authGraph` | no | `LoginNavigator.onForgotPasswordClick` |
 | `EventsOverview` | none | `EventsOverviewScreen` (`EventsOverviewViewModel`) | `eventGraph` | yes | Start destination when signed in; `LoginNavigator.onSignedIn`; `SignUpNavigator.onSignUpSuccess`; Events tab (`BottomBarNavigator`) |
