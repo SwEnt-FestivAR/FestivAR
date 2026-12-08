@@ -547,11 +547,11 @@ class MainActivityNavigationTest {
   }
 
   /**
-   * Breaks if Add task does not open Create task, or the saved task is not listed on return to the
-   * overview.
+   * Breaks if Add task does not open Create task, if saving does not open the details of the new
+   * task, or if back from them returns to the form instead of an overview listing the task.
    */
   @Test
-  fun addTaskOnTheOverviewOpensCreateTaskAndTheNewTaskShowsOnReturn() {
+  fun addTaskOnTheOverviewOpensCreateTaskThenTheNewTaskDetailsAndTheOverviewListsIt() {
     val tasks = TasksRepositoryLocal()
     TasksRepositoryProvider.repository = tasks
     // The create screen saves through the data repository, which also adds the task to its event
@@ -590,9 +590,18 @@ class MainActivityNavigationTest {
         .performTextInput("Hang the banner")
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
 
-    // The create screen pops itself once saved, and the overview reloads on return. The local
-    // repository numbers its ids from 0, so the first saved task is row "0"; the row tag is used
-    // because the title also sits in the create screen's field while that screen leaves.
+    // Saving opens the details of the new task and drops the form. The details title tag is
+    // matched with its text, because the title also sits in the form's field while it leaves.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE).fetchSemanticsNodes().any {
+        it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Hang the banner"
+      }
+    }
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+
+    // Back from the details returns to the overview, which reloads on resume. The local
+    // repository numbers its ids from 0, so the first saved task is row "0".
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
     waitUntilTagExists(TaskOverviewScreenTestTags.row("0"))
     composeTestRule

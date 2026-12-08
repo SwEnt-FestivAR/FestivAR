@@ -230,6 +230,20 @@ class CreateTaskViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if the created state carries no id, or an id other than the stored task's, so the
+   * details would open on a task that does not exist.
+   */
+  @Test
+  fun createTask_reportsTheIdOfTheStoredTask() {
+    viewModel.updateTitle("Run power to stage")
+    assertNull(viewModel.uiState.value.createdTaskId)
+
+    viewModel.createTask()
+
+    assertEquals(savedTasks().single().taskId, viewModel.uiState.value.createdTaskId)
+  }
+
   /** Breaks if the created task is not owned by the signed-in user. */
   @Test
   fun createTask_makesTheSignedInUserTheOwner() {
@@ -456,6 +470,36 @@ class CreateTaskViewModelTest {
     assertEquals(1, runBlocking { local.getAllTasks("event-1") }.size)
   }
 
+  /**
+   * Breaks if a failed save reports a created task, which would open the details of nothing, or if
+   * the retry reports another id than the task it stored.
+   */
+  @Test
+  fun createTask_whenTheSaveFails_reportsNoCreatedTaskUntilTheRetryStoresIt() {
+    val local = TasksRepositoryLocal()
+    var failing = true
+    // FAKE that fails and stores nothing while `failing`, then works like TasksRepositoryLocal.
+    val flaky =
+        object : TasksRepository by local {
+          override suspend fun addTask(task: Task) {
+            if (failing) throw IllegalStateException("offline")
+            local.addTask(task)
+          }
+        }
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(flaky))
+    vm.updateTitle("Run power to stage")
+
+    vm.createTask()
+    assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
+    assertNull(vm.uiState.value.createdTaskId)
+
+    failing = false
+    vm.createTask()
+
+    val storedId = runBlocking { local.getAllTasks("event-1") }.single().taskId
+    assertEquals(storedId, vm.uiState.value.createdTaskId)
+  }
+
   /** Breaks if a cancelled save shows an error or keeps saving. */
   @Test
   fun createTask_whenTheSaveIsCancelled_doesNotReportAnError() {
@@ -578,6 +622,22 @@ class CreateTaskViewModelTest {
     assertEquals(listOf(taskId), event.tasks.map { it.taskId })
     assertEquals(listOf(taskId), runBlocking { usersRepository.getUser("owner-1") }.tasksAssigned)
     assertTrue(vm.uiState.value.isCreated)
+  }
+
+  /**
+   * Breaks if the "stored despite the failure" branch finishes without the id of the task, so that
+   * save would open no details.
+   */
+  @Test
+  fun createTask_storedButFailedSave_reportsTheIdOfTheStoredTask() {
+    val repo = AnswerLost()
+    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(repo))
+    vm.updateTitle("Run power to stage")
+
+    vm.createTask()
+
+    val taskId = runBlocking { repo.local.getAllTasks("event-1") }.single().taskId
+    assertEquals(taskId, vm.uiState.value.createdTaskId)
   }
 
   /**
@@ -1258,7 +1318,7 @@ class CreateTaskUiStateTest {
   /** Breaks if a form already created can be submitted again. */
   @Test
   fun createdForm_cannotBeCreatedAgain() {
-    assertFalse(valid.copy(isCreated = true).canCreate)
+    assertFalse(valid.copy(createdTaskId = "task-1").canCreate)
   }
 
   /** Breaks if a form ending before its start turns into a task. */
