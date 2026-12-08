@@ -146,9 +146,9 @@ class MapPinTest {
     return layouts.single()
   }
 
-  /** Breaks if the preview of the two pins fails to compose, or does not draw both of them. */
+  /** Breaks if the preview of the pins fails to compose, or does not draw all of them. */
   @Test
-  fun pinImagesPreview_showsBothPins() {
+  fun pinImagesPreview_showsEveryPin() {
     composeTestRule.setContent { MapPinImagePreview() }
 
     composeTestRule.onNodeWithTag(MapPinKind.EVENT.testTag).assertIsDisplayed()

@@ -188,7 +188,7 @@ fun MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null) {
   }
 }
 
-/** Preview of the two pins, side by side. */
+/** Preview of the two pins, side by side, and of a task pin with its title. */
 @Preview(showBackground = true)
 @Composable
 internal fun MapPinImagePreview() {
