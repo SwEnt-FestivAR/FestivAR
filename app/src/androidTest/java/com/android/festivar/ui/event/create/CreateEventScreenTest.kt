@@ -643,6 +643,32 @@ class CreateEventScreenTest {
     verify(exactly = 0) { onCreated() }
   }
 
+  /** Breaks if the fields, the image picker or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theFieldsAndBackWorkAgain() {
+    dataRepository = DataRepositoryLocal(mockk(), eventsRepository = FailingRepository())
+    viewModel = CreateEventViewModel(dataRepository)
+    composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
+    viewModel.updateName("Summer festival")
+    viewModel.updateRange(DateTimeRange(startDate = inOneWeek, endDate = inOneWeek.plusDays(1)))
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVE_ERROR)
+
+    listOf(
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.IMAGE_SELECT_BUTTON,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+  }
+
   /** Breaks if editing the form keeps the error of a failed save. */
   @Test
   fun editingAfterAFailedSaveHidesTheErrorLine() {
