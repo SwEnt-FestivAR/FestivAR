@@ -75,7 +75,7 @@ fun NavGraphBuilder.taskGraph(
         requireNotNull(backStackEntry.arguments?.getString("eventId")) {
           "eventId argument is required"
         }
-    val navigator = CreateTaskNavigator(navController, backStackEntry)
+    val navigator = CreateTaskNavigator(navController, backStackEntry, eventId)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // No key needed: the view model is scoped to this back stack entry, which has its own
       // eventId.
