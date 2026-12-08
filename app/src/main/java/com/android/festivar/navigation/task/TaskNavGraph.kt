@@ -160,11 +160,7 @@ fun NavGraphBuilder.taskGraph(
     val leave: () -> Unit = { navController.popBackStack() }
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
-      val taskId =
-          requireNotNull(backStackEntry.arguments?.getString("taskId")) {
-            "taskId argument is required"
-          }
-      require(taskId.isNotBlank()) { "taskId must not be blank" }
+      val taskId = requireTaskId(backStackEntry.arguments?.getString("taskId"))
       // No key needed: the view model is scoped to this back stack entry, which has its own taskId.
       EditTaskScreen(
           viewModel = viewModel { EditTaskViewModel(taskId, firebaseUser.uid, dataRepository) },
