@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Duration
 
@@ -110,11 +111,18 @@ fun VoiceNotePlayer(
   }
 }
 
-/** The trash of the owner, 40dp like the play button, to put at the end of the player. */
+/**
+ * The trash of the owner, 40dp like the play button, to put at the end of the player.
+ *
+ * While the app is offline ([LocalIsOnline]), it is greyed out and does nothing, as the other
+ * deletes: the audio file could not be deleted, and the others would not know yet. There is no room
+ * to say why under it.
+ */
 @Composable
 internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   IconButton(
       onClick = onClick,
+      enabled = LocalIsOnline.current,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_DELETE),
   ) {
     Icon(
