@@ -324,7 +324,7 @@ private fun Members(members: List<ChatDetailsMember>, modifier: Modifier = Modif
         users = members.map { it.user },
         modifier = Modifier.weight(1f),
         displayName = {
-          if (myName != null && it.uid == me?.uid) myName else defaultUserListName(it)
+          if (myName != null && it.uid == me.uid) myName else defaultUserListName(it)
         },
         supportingText = { roles[it.uid] },
     )
