@@ -108,4 +108,7 @@
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
     <string name="nav_task_details">Détails de la tâche</string>
+    <string name="offline_banner">Vous êtes hors ligne</string>
+    <string name="offline_delete_disabled">La suppression demande une connexion, pour que tout le monde le sache tout de suite.</string>
+    <string name="offline_needs_server">Demande une connexion.</string>
 </resources>
