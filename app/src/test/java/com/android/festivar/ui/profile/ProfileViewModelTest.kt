@@ -702,6 +702,7 @@ class ProfileViewModelTest {
     assertEquals(sara.copy(name = "Sarah"), state.user)
     assertEquals("Sarita", state.name)
     assertTrue(state.canSave)
+    assertFalse(state.isSaved)
   }
 
   /** Breaks if a failed save shows no error, loses the typed values, or cannot be retried. */
