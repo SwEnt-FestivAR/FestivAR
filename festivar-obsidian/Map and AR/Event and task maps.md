@@ -3,13 +3,14 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, map-and-ar]
 area: Map and AR
 ---
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Event and task maps
 
-Any signed-in user who can open the details of an event or of a task sees a small Google map centred on its location, with a pin on it, when the event or task has a stored location with coordinates. The map is read-only: it cannot be moved, zoomed or tapped. A full-screen, movable map component (`FullScreenMap`) also exists but no production screen opens it yet. There are no role checks in this code; the surrounding screens decide who sees them.
+Any signed-in user who can open the details of an event or of a task sees a small Google map centred on its location, with a pin on it, when the event or task has a stored location with coordinates. The small maps are read-only: they cannot be moved or zoomed. The map card of an event opens its full-screen, movable map (`EventMapScreen`). Both maps of an event also show a pin for each of its tasks that has a location, only to a member who has `CAN_SEE_TASK`.
 
 ## Behaviour
 
-1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(it.position)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp). When the event has no location, nothing is drawn. The KDoc states the card is not clickable: "there is no full-screen map from this screen".
+1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(location, taskPins, onClick)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp) and the task pins without their titles. When the event has no location, nothing is drawn. Tapping the card opens the full-screen map, where each task pin has its title at its right, on one line, cut with an ellipsis when long.
 2. Task details: when `task.location` is not `null`, `TaskDetailsScreen` draws `TaskMapCard(it.position, it.name)` after the voice note section. The card is a column with a 123 dp high map (task pin, lime flag, 40 dp) and, when the address is not blank, the name of the place under the map (`titleSmall`).
 3. Camera: the map looks at the `cameraCenter` it is given (here the location of the event or of the task, so the pin itself) at zoom level 16 (`MAP_ZOOM = 16f`). When `cameraCenter` changes (for example the event loads after the screen is shown), a `LaunchedEffect` moves the camera to the new center.
 4. Theme: on a dark colour scheme (`background.luminance() < 0.5f`) the map uses the style `res/raw/map_style_dark.json` (the night mode sample of the Google Maps documentation, Apache 2.0); otherwise the default Google Maps style.
@@ -29,26 +30,29 @@ Limit in the current code: no production form saves a location with coordinates 
 - State held: the `CameraPositionState`; `MapProperties` remembered per `darkTheme`; `MapUiSettings` remembered per `gesturesEnabled`.
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapCard.kt`
-- `MapCard(cameraCenter, modifier, shape: Shape? = null, content)`: a `Box` clipped to `shape ?: MaterialTheme.shapes.large`, tag `MapCardTestTags.CARD` (`"map_card"`), holding a `FestivarMap` with `gesturesEnabled = false` and a `TouchBlocker` tagged `MapCardTestTags.TOUCH_BLOCKER` (`"map_card_touch_blocker"`).
+- `MapCard(cameraCenter, modifier, shape: Shape? = null, onClick: (() -> Unit)? = null, content)`: a `Box` clipped to `shape ?: MaterialTheme.shapes.large`, tag `MapCardTestTags.CARD` (`"map_card"`), holding a `FestivarMap` with `gesturesEnabled = false` and a `TouchBlocker` tagged `MapCardTestTags.TOUCH_BLOCKER` (`"map_card_touch_blocker"`).
 - `DetailMapCardHeight = 156.dp` (internal).
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapPin.kt`
 - `enum class MapPinKind(drawable, size, testTag)`: `EVENT` (`R.drawable.ic_map_pin_event`, 56 dp, `"map_pin_event"`), `TASK` (`R.drawable.ic_map_pin_task`, 40 dp, `"map_pin_task"`). The two tags are the constants `MapPinTestTags.EVENT` and `MapPinTestTags.TASK`.
 - `MapPinImage(kind, modifier)`: the image alone, no content description.
-- `MapPin(location: GeoPosition, kind: MapPinKind)`: a `MarkerComposable` at `location.toLatLng()` anchored on `MapPinAnchor`. The kind of a pin must not change after it is first drawn: the marker draws it once.
+- `TitledMapPinImage(kind, title, modifier)` (internal): the pin with its title at its right, tag `MapPinTestTags.TITLE` (`"map_pin_title"`).
+- `MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null)`: a `MarkerComposable` at `location.toLatLng()` anchored on the ring of the pin. With a title it draws `TitledMapPinImage` and takes its anchor from `titledMapPinAnchor(kind, title)`, since the title widens the image; the pin stays at the left in right-to-left layouts too, and the title is the content description of the marker. The kind of a pin must not change after it is first drawn: the marker draws it again only when the title changes.
 - `GeoPosition.toLatLng()` (internal): `LatLng(latitude, longitude)`.
 - Each of these files also holds internal previews: `FestivarMapPreview`, `MapCardPreview`, `MapPinImagePreview`, `MapPinPreview`, `FullScreenMapPreview` (and `TaskMapCardPreview` in `TaskMapCard.kt`).
 
 `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
-- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. It has no production caller: only its preview uses it.
+- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. The full-screen map of an event uses it.
 
 Callers outside this area (owned by other notes):
-- `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location: GeoPosition)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
+- `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location, taskPins, onClick)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
+- `app/src/main/java/com/android/festivar/ui/event/map/EventTaskPins.kt`: `eventTaskPins(tasks, canSeeTasks)` returns one `EventTaskPin(taskId, title, position)` per task with a location, and none without the permission; `EventTaskPinMarkers(pins, showTitles)` draws them on both maps of an event.
+- `app/src/main/java/com/android/festivar/ui/event/map/EventMapScreen.kt`: the full-screen map of an event, built on `FullScreenMap`.
 - `app/src/main/java/com/android/festivar/ui/task/details/TaskMapCard.kt`: `TaskMapCard(location, address, modifier)`, with `taskMapPin(location)` returning the `TaskMapPin(MapPinKind.TASK, location)`, whose position is the camera center and where the pin stands; the map is passed `shape = RectangleShape` because the outer column is clipped; address tag `TaskMapCardTestTags.ADDRESS` (`"task_map_card_address"`).
 
 ## ViewModel
 
-None. These composables are stateless and receive `GeoPosition` values from the event and task details screens, which read them from `Event.location` and `Task.location`.
+The shared composables are stateless and receive `GeoPosition` values. The full-screen map of an event has `EventMapViewModel(dataRepository, eventId, currentUserId)`: its state holds the location, the tasks and whether the user can see them. It reloads on each resume, and a failed reload keeps what is shown.
 
 ## Model
 
@@ -57,7 +61,7 @@ None. These composables are stateless and receive `GeoPosition` values from the 
 
 ## Navigation
 
-No route of its own. `FullScreenMap` takes an `onBack` callback but is not registered in any nav graph.
+The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user.
 
 ## Files
 
@@ -68,6 +72,7 @@ No route of its own. `FullScreenMap` takes an `onBack` callback but is not regis
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`
+- `app/src/main/java/com/android/festivar/ui/event/map/EventMapScreen.kt`, `EventMapViewModel.kt`, `EventTaskPins.kt`
 - Callers: `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`, `app/src/main/java/com/android/festivar/ui/task/details/TaskMapCard.kt`
 
 ## Related

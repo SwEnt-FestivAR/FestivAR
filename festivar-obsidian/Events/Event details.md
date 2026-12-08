@@ -3,9 +3,10 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Event details
 
-The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count and "See tasks" button (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
+The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count, the "See tasks" button and the task pins of the map card (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
 
 ## Behaviour
 
@@ -23,7 +24,7 @@ The event details screen is the page of one event. Every member sees its title, 
   5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
   6. Join code row: the label "JOIN CODE" and the code from `joinCodeOf(event)`. The code is selectable so it can be copied. There is no share action.
   7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
-  8. Map card centred on the event location with the event pin, only when the event has a location. The card is not clickable.
+  8. Map card centred on the event location with the event pin, only when the event has a location. With `CAN_SEE_TASK` it also shows a pin, without title, for each task that has a location. Tapping the card opens the full-screen map of the event.
   9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.
 - Deleting: "Delete event" opens the dialog "Delete <title>?" / "Its tasks, structures and team go with it. This cannot be undone." with "Delete" and "Keep it". Confirming calls `deleteEvent()`. On success the screen calls `onEventDeleted` and returns to the overview. On failure the event stays and a snackbar shows "Unable to delete the event. Please try again.".
 - Members:
@@ -47,7 +48,7 @@ Files in `ui/event/details/`.
 - `MembersEntry(event, state, actions, startOpen = false)` in `EventDetailsMembers.kt`: the `PeopleRow`, the `UserListBottomSheet`, and the private `MemberActions`, which switches between `MemberDialog`, `OptionPickerDialog` and two `FestivarConfirmDialog`s. State held with `rememberSaveable`: `showMembers`, `selectedId`, and per member `pickingRole`, `pendingRole`, `confirmingKick`.
 - `EventMembers.kt`: `Event.membersByRole()` sorts members by descending `Role.ordinal`; `Event.tasksOf(userId)` counts the tasks whose `assignees` contain the user.
 - `RoleDisplay.kt`: `Role.labelRes()`, `Role.categoryRes()`, `Role.pillStyle()` (owner `INK`; admin and staff manager `LIME`; team lead `MUTED`; staff and visitor `OUTLINED`), `RoleBadge(role)` and `roleTag(role)` for the list rows.
-- `EventLocationCard.kt`: `EventLocationCard(location: GeoPosition)` draws a `MapCard` of height `DetailMapCardHeight` with one `MapPin` of kind `MapPinKind.EVENT`; `eventMapPin(location)` builds the pin data, an internal `EventMapPin(kind, position)`.
+- `EventLocationCard.kt`: `EventLocationCard(location, taskPins, onClick)` draws a clickable `MapCard` of height `DetailMapCardHeight` with one `MapPin` of kind `MapPinKind.EVENT` and the task pins built by `eventTaskPins` (`ui/event/map`); `eventMapPin(location)` builds the event pin data, an internal `EventMapPin(kind, position)`.
 - Shared components: `StatusPill`, `PillStyle` (`ui/components`); `formatEventDateAndLocation` (`ui/components/datetime`); `FestivarConfirmDialog`, `MemberDialog`, `MemberDialogAction`, `OptionPickerDialog` (`ui/components/dialogs`); `EditDeleteMenu`, `DeleteMenuItem`, `Hairline` (`ui/components/layout`); `NoticeSnackbar` (`ui/components/states`); `PeopleRow`, `UserListBottomSheet`, `UserTag` (`ui/components/people`); `MapCard`, `MapPin`, `MapPinKind` (`ui/components/map`).
 - Test tags: `EventDetailsScreenTestTags`.
 
