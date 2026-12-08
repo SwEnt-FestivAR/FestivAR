@@ -260,29 +260,25 @@ class TaskNavGraphTest {
     assertTrue(!hasRecordButton())
   }
 
-  /**
-   * Breaks if tapping the back button on the create task screen fails to return to the previous
-   * screen.
-   */
+  /** Breaks if back from the form does not return to the task overview that opened it. */
   @Test
-  fun createTaskRoute_backButton_returnsToThePreviousScreen() {
-    // The owner of the event, whose role can create a task: any other user leaves at once.
-    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
+  fun createTaskRoute_backButton_returnsToTheTaskOverview() {
+    val navController = openCreateTaskFromTheOverview()
 
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
   }
 
-  /**
-   * Breaks if double tapping the back button on the create task screen pops more than once from the
-   * back stack.
-   */
+  /** Breaks if a double tap on the form's back arrow pops past the task overview. */
   @Test
-  fun createTaskRoute_doubleTapBackPopsOnlyOnce() {
+  fun createTaskRoute_doubleTapBack_staysOnTheOverview() {
     // The owner of the event, whose role can create a task: any other user leaves at once.
-    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
+    val navController = openOnTopOfStart(AppScreens.taskOverview("event-1"), signedInAs("owner-1"))
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
+    composeTestRule.waitForIdle()
 
     composeTestRule.mainClock.autoAdvance = false
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
@@ -291,8 +287,34 @@ class TaskNavGraphTest {
     composeTestRule.mainClock.autoAdvance = true
     composeTestRule.waitForIdle()
 
-    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
-    assertTrue(navController.previousBackStackEntry == null)
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
+    assertEquals("start", navController.previousBackStackEntry?.destination?.route)
+  }
+
+  /**
+   * Breaks if back from a form opened twice by a double tap on Add task shows the other copy of the
+   * form instead of the task overview.
+   */
+  @Test
+  fun createTaskRoute_backFromAFormOpenedTwice_landsOnTheOverview() {
+    val navController = openCreateTaskTwiceFromTheOverview()
+
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+  }
+
+  // The form opened twice, as a double tap on Add task does: [overview, form, form].
+  private fun openCreateTaskTwiceFromTheOverview(): NavHostController {
+    val navController = openCreateTaskFromTheOverview()
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.previousBackStackEntry?.destination?.route ==
+          "${AppScreens.CreateTask.name}/{eventId}"
+    }
+    return navController
   }
 
   // The form opened from the real task overview of the event, as Add task does: [overview, form].
@@ -395,12 +417,7 @@ class TaskNavGraphTest {
    */
   @Test
   fun createTaskRoute_aFormOpenedTwiceLeavesNoFormUnderTheNewTask() {
-    val navController = openCreateTaskFromTheOverview()
-    composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      navController.previousBackStackEntry?.destination?.route ==
-          "${AppScreens.CreateTask.name}/{eventId}"
-    }
+    val navController = openCreateTaskTwiceFromTheOverview()
 
     createATaskAndWaitForItsDetails(navController)
 

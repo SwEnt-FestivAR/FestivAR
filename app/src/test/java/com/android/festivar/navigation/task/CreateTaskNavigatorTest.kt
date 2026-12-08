@@ -19,24 +19,38 @@ class CreateTaskNavigatorTest {
   private val backStackEntry = mockk<NavBackStackEntry>()
   private val navigator = CreateTaskNavigator(navController, backStackEntry, "event-1")
 
-  /** Breaks if back does not pop the form while it is the current entry. */
+  private fun verifyNothingPopped() {
+    verify(exactly = 0) { navController.popBackStack() }
+    verify(exactly = 0) { navController.popBackStack(any<String>(), any(), any()) }
+  }
+
+  /**
+   * Breaks if back from the form does not pop back to the task overview of its event: a bare pop
+   * would show the other copy of a form opened twice, an inclusive one would drop the overview.
+   */
   @Test
-  fun backClickPopsWhenCreateTaskIsCurrent() {
+  fun backClickPopsToTheTaskOverviewWhenCreateTaskIsCurrent() {
     every { navController.currentBackStackEntry } returns backStackEntry
 
     navigator.onBack()
 
-    verify(exactly = 1) { navController.popBackStack() }
+    verify(exactly = 1) {
+      navController.popBackStack(AppScreens.taskOverview("event-1"), inclusive = false)
+    }
+    verify(exactly = 0) { navController.popBackStack() }
   }
 
-  /** Breaks if a second, stale back tap pops the screen under the form. */
+  /**
+   * Breaks if a stale back tap, after the form was left, pops the screen now on top (for example
+   * the details of the task just created).
+   */
   @Test
   fun backClickDoesNotPopWhenCreateTaskIsNotCurrent() {
     every { navController.currentBackStackEntry } returns mockk()
 
     navigator.onBack()
 
-    verify(exactly = 0) { navController.popBackStack() }
+    verifyNothingPopped()
   }
 
   /**
@@ -55,7 +69,7 @@ class CreateTaskNavigatorTest {
     val navOptions = navOptions(options.captured)
     assertEquals(AppScreens.taskOverview("event-1"), navOptions.popUpToRoute)
     assertFalse(navOptions.isPopUpToInclusive())
-    verify(exactly = 0) { navController.popBackStack() }
+    verifyNothingPopped()
   }
 
   /**
@@ -71,6 +85,6 @@ class CreateTaskNavigatorTest {
     verify(exactly = 0) {
       navController.navigate(any<String>(), any<NavOptionsBuilder.() -> Unit>())
     }
-    verify(exactly = 0) { navController.popBackStack() }
+    verifyNothingPopped()
   }
 }
