@@ -79,7 +79,7 @@ class RequireSignedInTest {
     assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
   }
 
-  /** Breaks if the route that needs a user is drawn, even for one frame, with nobody signed in. */
+  /** Breaks if the gate draws the route's content while nobody is signed in. */
   @Test
   fun aSignedOutUserNeverSeesTheRoute() {
     open(null)

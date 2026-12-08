@@ -107,11 +107,12 @@ class FakeAudioRepository : AudioRepository {
 
   override fun getNewUid(): String = "uid"
 
-  override suspend fun upload(audio: Audio, taskId: String): String {
+  override suspend fun upload(audio: Audio, taskId: String, subFolder: String): String {
     uploadGate?.await()
     uploadFailure?.let { throw it }
     uploads += taskId
-    return "https://fake/$taskId/${uploads.size}.m4a"
+    val prefix = if (subFolder == "voice-note") "" else "$subFolder/"
+    return "https://fake/$prefix$taskId/${uploads.size}.m4a"
   }
 
   override suspend fun delete(audioUrl: String) {
