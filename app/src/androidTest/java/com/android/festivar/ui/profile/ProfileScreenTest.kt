@@ -693,7 +693,7 @@ class ProfileScreenTest {
     assertFalse(started)
   }
 
-  /** Breaks if the back arrow stops calling onBack. */
+  /** Breaks if the profile screen incorrectly displays a back button. */
   @Test
   fun backButtonIsNotShown() {
     setProfile()
