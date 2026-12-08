@@ -729,6 +729,56 @@ class ChatViewModelTest {
     assertTrue(inputStream.wasClosed)
   }
 
+  /** Breaks if sendImageMessage fails to close the chat when ChatUnavailableException occurs. */
+  @Test
+  fun sendImageMessageHandlesChatUnavailableException() {
+    val eventRepo = EventsRepositoryLocal(listOf(event))
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = eventRepo,
+            usersRepository = users,
+            chatRepository = localChatRepo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    assertTrue(vm.uiState.value.canSend)
+
+    runBlocking {
+      eventRepo.editEvent("e1", event.copy(roles = mapOf("u1" to Role.OWNER, "u2" to Role.VISITOR)))
+    }
+
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns TrackingInputStream("fake".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if sendImageMessage fails to close the chat when NoSuchElementException occurs. */
+  @Test
+  fun sendImageMessageHandlesNoSuchElementException() {
+    val vm = viewModel().also { it.loadChat() }
+    assertTrue(vm.uiState.value.canSend)
+
+    localChatRepo.getFailure = NoSuchElementException("chat deleted")
+
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns TrackingInputStream("fake".toByteArray())
+
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
   /** Breaks if images larger than 10 MB are copied or uploaded. */
   @Test
   fun sendImageMessageRejectsImagesLargerThanLimit() {
@@ -787,6 +837,113 @@ class ChatViewModelTest {
     assertFalse(vm.uiState.value.isSending)
     assertNull(vm.uiState.value.errorMsg)
     coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
+  }
+
+  /** Breaks if sendImageMessage does not show send error when image mime type is null. */
+  @Test
+  fun sendImageMessageNullMimeTypeShowsError() {
+    val vm = viewModel().also { it.loadChat() }
+    val uri = Uri.parse("content://media/image")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns null
+
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+  }
+
+  /**
+   * Breaks if sendImageMessage does not show document full error when ChatDocumentFullException
+   * occurs.
+   */
+  @Test
+  fun sendImageMessageHandlesChatDocumentFullException() {
+    val imageStorage = mockk<ImageStorage>()
+    val imageUrl = "https://example.com/image.png"
+    coEvery { imageStorage.upload(any(), "chat") } returns imageUrl
+    coEvery { imageStorage.delete(imageUrl) } returns Unit
+    localChatRepo.addMessageFailure = ChatDocumentFullException(IOException("1 MiB"))
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1))
+
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
+
+    assertEquals(R.string.chat_document_full, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
+    localChatRepo.addMessageFailure = null
+  }
+
+  /**
+   * Breaks if sendImageMessage does not close chat when NoSuchElementException occurs during add
+   * message.
+   */
+  @Test
+  fun sendImageMessageHandlesNoSuchElementExceptionDuringAdd() {
+    val imageStorage = mockk<ImageStorage>()
+    val imageUrl = "https://example.com/image.png"
+    coEvery { imageStorage.upload(any(), "chat") } returns imageUrl
+    coEvery { imageStorage.delete(imageUrl) } returns Unit
+    localChatRepo.addMessageFailure = NoSuchElementException("chat deleted")
+    val vm = viewModel(dataRepository(imageStorage = imageStorage)).also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1))
+
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
+    localChatRepo.addMessageFailure = null
+  }
+
+  /**
+   * Breaks if sendImageMessage does not show send error when verification throws a generic
+   * exception.
+   */
+  @Test
+  fun sendImageMessageFailureVerificationThrowsGenericException() {
+    val imageStorage = mockk<ImageStorage>()
+    val imageUrl = "https://example.com/image.png"
+    coEvery { imageStorage.upload(any(), "chat") } returns imageUrl
+    var getChatCalls = 0
+    val repo =
+        object : ChatRepository by localChatRepo {
+          override suspend fun getChat(chatId: String): Chat {
+            getChatCalls++
+            if (getChatCalls == 3) {
+              throw IOException("refresh failed")
+            }
+            return localChatRepo.getChat(chatId)
+          }
+        }
+    localChatRepo.addMessageFailure = IOException("write failed")
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = users,
+            chatRepository = repo,
+        )
+    val vm = ChatViewModel("e1", "c1", dataRepo, "u2").also { it.loadChat() }
+    val uri = Uri.parse("content://media/image.png")
+    val resolver = mockk<ContentResolver>(relaxed = true)
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns ByteArrayInputStream(byteArrayOf(1))
+
+    vm.sendImageMessage(uri, resolver, cacheDir, "caption")
+    Thread.sleep(50)
+
+    assertEquals(R.string.chat_send_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isSending)
+    localChatRepo.addMessageFailure = null
   }
 
   /**
@@ -2442,6 +2599,24 @@ class ChatViewModelTest {
     assertNull(vm.uiState.value.chat)
     assertTrue(vm.uiState.value.isChatUnavailable)
     assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+    localChatRepo.getFailure = null
+  }
+
+  /** Breaks if loadChat cancellation does not reset isLoading to false. */
+  @Test
+  fun loadChatCancellationExceptionResetsLoading() = runTest {
+    localChatRepo.getFailure = CancellationException("cancelled load")
+    val vm = viewModel()
+
+    try {
+      vm.loadChat()
+      runCurrent()
+    } catch (_: CancellationException) {
+      // expected
+    }
+
+    assertFalse(vm.uiState.value.isLoading)
+    localChatRepo.getFailure = null
   }
 
   @Test
@@ -2582,6 +2757,28 @@ class ChatViewModelTest {
     assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if ChatUnavailableException due to mismatched event during polling fails to close the
+   * chat.
+   */
+  @Test
+  fun pollChatUpdateCatchesChatUnavailableExceptionDueToMismatchedEvent() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+    assertFalse(vm.uiState.value.isChatUnavailable)
+
+    localChatRepo.chatState = chat.copy(eventId = "other-event")
+
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    assertTrue(vm.uiState.value.isChatUnavailable)
+    assertEquals(R.string.chat_access_lost, vm.uiState.value.errorMsg)
+  }
+
   /** Breaks if NoSuchElementException during polling fails to mark chat as unavailable. */
   @Test
   fun pollChatUpdateCatchesNoSuchElementDuringPoll() = runTest {
@@ -2707,6 +2904,28 @@ class ChatViewModelTest {
     vm.stopPolling()
 
     assertEquals(chat, vm.uiState.value.chat)
+    assertTrue(vm.uiState.value.isSending)
+  }
+
+  /** Breaks if pollChatUpdate fails to ignore chat updates when sending starts while fetching. */
+  @Test
+  fun pollChatUpdateIgnoredWhenIsSendingSetDuringFetch() = runTest {
+    val vm = viewModel()
+    vm.loadChat()
+    runCurrent()
+
+    val field = vm.javaClass.getDeclaredField("_uiState")
+    field.isAccessible = true
+    @Suppress("UNCHECKED_CAST") val stateFlow = field[vm] as MutableStateFlow<ChatUiState>
+
+    localChatRepo.beforeGet = { stateFlow.update { it.copy(isSending = true) } }
+
+    vm.startPolling()
+    advanceTimeBy(3_001)
+    runCurrent()
+    vm.stopPolling()
+
+    localChatRepo.beforeGet = {}
     assertTrue(vm.uiState.value.isSending)
   }
 
