@@ -27,6 +27,7 @@ const val TASK_COLLECTION_PATH = "tasks"
  * The tasks stored in Firestore.
  *
  * Offline, an edit is kept in the pending changes instead of being written, and sent on reconnect.
+ * Until then, the task is read as the edit leaves it.
  *
  * @param db the Firestore instance of the tasks.
  * @param pendingChanges gives the store of the changes made offline; the one of the app by default.
@@ -51,7 +52,7 @@ class TaskRepositoryFirebase(
 
   override suspend fun getAllTasks(eventId: String): List<Task> {
     return taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
-      documentToTask(it)
+      readWithWaitingEdit(it)
     }
   }
 
@@ -60,7 +61,19 @@ class TaskRepositoryFirebase(
     if (!document.exists()) {
       throw NoSuchElementException("Task '$taskId' does not exist.")
     }
-    return documentToTask(document)
+    return readWithWaitingEdit(document)
+  }
+
+  /**
+   * The task of [document], as the edit still waiting for it leaves it, if there is one: so that an
+   * edit made offline is shown at once, before it is sent.
+   */
+  private suspend fun readWithWaitingEdit(document: DocumentSnapshot): Task {
+    val waiting =
+        pendingChanges().changes.value.firstOrNull {
+          it.collection == TASK_COLLECTION_PATH && it.documentId == document.id
+        }
+    return if (waiting != null) dataToTask(document.id, waiting.data) else documentToTask(document)
   }
 
   override suspend fun addTask(task: Task) {
