@@ -40,7 +40,8 @@ class FestivARApplicationTest {
     val change =
         PendingChange(
             id = "application-test",
-            collection = "tasks",
+            // A collection no replayer sends, so that the sync the app runs leaves it in the file.
+            collection = "application-test",
             documentId = "application-test-task",
             kind = PendingChangeKind.EDIT,
             data = mapOf("title" to "Kept"),
