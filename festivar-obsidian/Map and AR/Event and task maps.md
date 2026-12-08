@@ -6,11 +6,11 @@ area: Map and AR
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Event and task maps
 
-Any signed-in user who can open the details of an event or of a task sees a small Google map centred on its location, with a pin on it, when the event or task has a stored location with coordinates. The small maps are read-only: they cannot be moved or zoomed. The map card of an event opens its full-screen, movable map (`EventMapScreen`). Both maps of an event also show a pin for each of its tasks that has a location, only to a member who has `CAN_SEE_TASK`.
+Any signed-in user who can open the details of an event or of a task sees a small Google map centred on its location, with a pin on it, when the event or task has a stored location with coordinates. The small maps are read-only: they cannot be moved or zoomed. The map card of an event opens its full-screen, movable map (`EventMapScreen`). Both maps of an event also show a pin for each of its tasks that has a location, only to a member who has `CAN_SEE_TASK`. Task pins that would overlap are drawn as one; they can cover the event pin.
 
 ## Behaviour
 
-1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(location, taskPins, onClick)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp) and the task pins without their titles. When the event has no location, nothing is drawn. Tapping the card opens the full-screen map, where each task pin has its title at its right, on one line, cut with an ellipsis when long.
+1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(location, taskPins, onClick)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp) and the task pins without their titles. When the event has no location, nothing is drawn. Tapping the card opens the full-screen map, where a task pin alone has its title at its right, on one line, cut with an ellipsis when long. Task pins that would overlap at the zoom of the map are one pin, labelled with their count on the full map; a task pin can cover the event pin, as the task pins are drawn above it (`zIndex`). Only the drawing changes, not the stored locations.
 2. Task details: when `task.location` is not `null`, `TaskDetailsScreen` draws `TaskMapCard(it.position, it.name)` after the voice note section. The card is a column with a 123 dp high map (task pin, lime flag, 40 dp) and, when the address is not blank, the name of the place under the map (`titleSmall`).
 3. Camera: the map looks at the `cameraCenter` it is given (here the location of the event or of the task, so the pin itself) at zoom level 16 (`MAP_ZOOM = 16f`). When `cameraCenter` changes (for example the event loads after the screen is shown), a `LaunchedEffect` moves the camera to the new center.
 4. Theme: on a dark colour scheme (`background.luminance() < 0.5f`) the map uses the style `res/raw/map_style_dark.json` (the night mode sample of the Google Maps documentation, Apache 2.0); otherwise the default Google Maps style.
@@ -37,7 +37,7 @@ Limit in the current code: no production form saves a location with coordinates 
 - `enum class MapPinKind(drawable, size, testTag)`: `EVENT` (`R.drawable.ic_map_pin_event`, 56 dp, `"map_pin_event"`), `TASK` (`R.drawable.ic_map_pin_task`, 40 dp, `"map_pin_task"`). The two tags are the constants `MapPinTestTags.EVENT` and `MapPinTestTags.TASK`.
 - `MapPinImage(kind, modifier)`: the image alone, no content description.
 - `TitledMapPinImage(kind, title, modifier)` (internal): the pin with its title at its right, tag `MapPinTestTags.TITLE` (`"map_pin_title"`).
-- `MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null)`: a `MarkerComposable` at `location.toLatLng()` anchored on the ring of the pin. With a title it draws `TitledMapPinImage` and takes its anchor from `titledMapPinAnchor(kind, title)`, since the title widens the image; the pin stays at the left in right-to-left layouts too, and the title is the content description of the marker. The kind of a pin must not change after it is first drawn: the marker draws it again only when the title changes.
+- `MapPin(location: GeoPosition, kind: MapPinKind, modifier: Modifier = Modifier, title: String? = null)` (`modifier` goes around the image inside the marker, to tag it): a `MarkerComposable` at `location.toLatLng()` anchored on the ring of the pin. With a title it draws `TitledMapPinImage` and takes its anchor from `titledMapPinAnchor(kind, title)`, since the title widens the image; the pin stays at the left in right-to-left layouts too, and the title is the content description of the marker. The kind of a pin must not change after it is first drawn: the marker draws it again only when the title changes.
 - `GeoPosition.toLatLng()` (internal): `LatLng(latitude, longitude)`.
 - Each of these files also holds internal previews: `FestivarMapPreview`, `MapCardPreview`, `MapPinImagePreview`, `MapPinPreview`, `FullScreenMapPreview` (and `TaskMapCardPreview` in `TaskMapCard.kt`).
 
@@ -46,7 +46,8 @@ Limit in the current code: no production form saves a location with coordinates 
 
 Callers outside this area (owned by other notes):
 - `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location, taskPins, onClick)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
-- `app/src/main/java/com/android/festivar/ui/event/map/EventTaskPins.kt`: `eventTaskPins(tasks, canSeeTasks)` returns one `EventTaskPin(taskId, title, position)` per task with a location, and none without the permission; `EventTaskPinMarkers(pins, showTitles)` draws them on both maps of an event.
+- `app/src/main/java/com/android/festivar/ui/event/map/EventTaskPins.kt`: `eventTaskPins(tasks, canSeeTasks)` returns one `EventTaskPin(taskId, title, position)` per task with a location, and none without the permission; `EventTaskPinMarkers(pins, event, showTitles)` draws them on both maps of an event, grouped by `groupTaskPins` from the zoom and bearing of the camera; the image of a group has the tag `EventMapTestTags.TASK_GROUP`.
+- `app/src/main/java/com/android/festivar/ui/event/map/EventTaskPinGrouping.kt`: `groupTaskPins(pins, event, zoom, bearing, pinFootprint)`, pure Kotlin, which places each pin in dp on the screen (one dp covers `156543 * cos(latitude) / 2^zoom` metres, turned by the bearing; the tilt is ignored). Each pin joins the first group whose drawn pin it overlaps, from the width and height of its `PinFootprint` (in `MapPin.kt`). A group stands on the location of its first pin. The event pin is not taken into account.
 - `app/src/main/java/com/android/festivar/ui/event/map/EventMapScreen.kt`: the full-screen map of an event, built on `FullScreenMap`.
 - `app/src/main/java/com/android/festivar/ui/task/details/TaskMapCard.kt`: `TaskMapCard(location, address, modifier)`, with `taskMapPin(location)` returning the `TaskMapPin(MapPinKind.TASK, location)`, whose position is the camera center and where the pin stands; the map is passed `shape = RectangleShape` because the outer column is clipped; address tag `TaskMapCardTestTags.ADDRESS` (`"task_map_card_address"`).
 
@@ -73,6 +74,7 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`
 - `app/src/main/java/com/android/festivar/ui/event/map/EventMapScreen.kt`, `EventMapViewModel.kt`, `EventTaskPins.kt`
+- `app/src/main/java/com/android/festivar/ui/event/map/EventTaskPinGrouping.kt`
 - Callers: `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`, `app/src/main/java/com/android/festivar/ui/task/details/TaskMapCard.kt`
 
 ## Related

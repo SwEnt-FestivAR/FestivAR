@@ -24,7 +24,7 @@ The event details screen is the page of one event. Every member sees its title, 
   5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
   6. Join code row: the label "JOIN CODE" and the code from `joinCodeOf(event)`. The code is selectable so it can be copied. There is no share action.
   7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
-  8. Map card centred on the event location with the event pin, only when the event has a location. With `CAN_SEE_TASK` it also shows a pin, without title, for each task that has a location. Tapping the card opens the full-screen map of the event.
+  8. Map card centred on the event location with the event pin, only when the event has a location. With `CAN_SEE_TASK` it also shows a pin, without title, for each task that has a location, pins that would overlap being drawn as one. Tapping the card opens the full-screen map of the event.
   9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.
 - Deleting: "Delete event" opens the dialog "Delete <title>?" / "Its tasks, structures and team go with it. This cannot be undone." with "Delete" and "Keep it". Confirming calls `deleteEvent()`. On success the screen calls `onEventDeleted` and returns to the overview. On failure the event stays and a snackbar shows "Unable to delete the event. Please try again.".
 - Members:
