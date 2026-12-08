@@ -5,10 +5,11 @@ area: Chat
 ---
 # Chat
 
-Every event has a general chat, created with the event, and any number of named team chats created by members whose role allows it. Event members who may see chats open the list from the event details, read a conversation, and send text messages and images. Chats are stored as one Firestore document each in the `chats` collection, and the conversation is refreshed by polling, not by a listener.
+Every event has a general chat, created with the event, and any number of named team chats created by members whose role allows it. Event members who may see chats open the list from the event details or from the My chats tab of the bottom bar, read a conversation, and send text messages and images. Chats are stored as one Firestore document each in the `chats` collection, and the conversation is refreshed by polling, not by a listener.
 
 ## Notes
 
+- [[My chats]]: the events of the user that have a chat they can see, each with the last message, opened from the My chats tab.
 - [[Chats overview]]: the list of an event's chats ("Everyone" and "Your chats"), with the last message of each and the "New chat" button.
 - [[Create chat]]: the form to name a chat and choose its members among the event's members.
 - [[Chat conversation]]: the message list of one chat, grouped by day, with the input bar to send text.
@@ -29,11 +30,12 @@ Every event has a general chat, created with the event, and any number of named 
 
 | Destination | Route | Opened from |
 |---|---|---|
-| Chats overview | `ChatsOverview/{eventId}` | The "Chats" row of the event details. |
+| My chats | `MyChats` | The My chats tab of the bottom bar. |
+| Chats overview | `ChatsOverview/{eventId}` | The "Chats" row of the event details, or a row of My chats. |
 | Create chat | `CreateChat/{eventId}` | "New chat" in the overview. |
 | Chat conversation | `Chat/{chatId}` | A row of the overview. |
 
-All three are declared in `chatGraph` (`app/src/main/java/com/android/festivar/navigation/chat/ChatNavGraph.kt`), called from `MainActivity`, and wrapped in `RequireSignedIn`.
+All four are declared in `chatGraph` (`app/src/main/java/com/android/festivar/navigation/chat/ChatNavGraph.kt`), called from `MainActivity`, and wrapped in `RequireSignedIn`.
 
 ## Not in the code
 

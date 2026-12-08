@@ -48,11 +48,11 @@ class BottomNavigationBarTest {
   private fun text(id: Int): String =
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-  /** Breaks if a tab or its label goes missing, or a fourth tab comes back. */
+  /** Breaks if a tab or its label goes missing, or a fifth tab appears. */
   @Test
-  fun showsThreeTabsWithTheirLabels() {
+  fun showsFourTabsWithTheirLabels() {
     setBar()
-    assertEquals(3, NavigationTab.entries.size)
+    assertEquals(4, NavigationTab.entries.size)
     composeTestRule
         .onNodeWithTag(BottomNavigationBarTestTags.BOTTOM_NAVIGATION_BAR)
         .assertIsDisplayed()

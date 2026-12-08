@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
 import com.android.festivar.ui.components.layout.NavigationSubScreen
@@ -32,6 +33,7 @@ fun bottomBarStateFor(route: String?, from: String?): BottomBarState? {
             NavigationSubScreen.TASK_DETAILS,
         )
     AppScreens.MyTasks -> BottomBarState(NavigationTab.MY_TASKS)
+    AppScreens.MyChats -> BottomBarState(NavigationTab.MY_CHATS)
     AppScreens.Profile -> BottomBarState(NavigationTab.PROFILE)
     // Forms, authentication and any screen not listed above show no bar.
     else -> null
