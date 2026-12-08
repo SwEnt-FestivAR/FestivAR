@@ -58,10 +58,14 @@
     <string name="create_task_error_save_failed">Unable to create the task.</string>
     <!-- Chat create/edit form -->
     <string name="create_chat_title">Create chat</string>
+    <string name="edit_chat_title">Edit chat</string>
     <string name="chat_form_back">Navigate back</string>
     <string name="create_chat_button">Create chat</string>
+    <string name="edit_chat_button">Save changes</string>
     <string name="create_chat_description">Make a chat for your crew, like Bar or Stage.</string>
+    <string name="edit_chat_description">Update the chat name and members.</string>
     <string name="create_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
+    <string name="edit_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
     <string name="chat_form_name_label">Chat name</string>
     <string name="chat_form_members">Members</string>
     <string name="chat_form_loading_members">Loading event members</string>
@@ -85,6 +89,8 @@
     <string name="join_event_lookup_failed">Could not look the code up. Try again.</string>
     <string name="join_event_join_failed">Could not join the event. Try again.</string>
     <string name="join_event_open_failed">Could not open the event. Try again.</string>
+    <string name="join_event_gone">This event no longer exists.</string>
+    <string name="join_event_looking_up">Looking the code up</string>
     <string name="join_event_several">Several events share this code. Pick yours.</string>
     <string name="join_event_join">Join as a volunteer</string>
     <string name="join_event_open">Open event</string>
@@ -101,6 +107,7 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Events</string>
     <string name="nav_my_tasks">My tasks</string>
+    <string name="nav_my_chats">My chats</string>
     <string name="nav_profile">Profile</string>
     <string name="nav_event_details">Event details</string>
     <string name="nav_event_tasks">Event tasks</string>

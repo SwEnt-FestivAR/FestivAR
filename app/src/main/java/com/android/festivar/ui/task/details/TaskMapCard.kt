@@ -38,14 +38,20 @@ internal fun taskMapPin(location: GeoPosition): TaskMapPin = TaskMapPin(MapPinKi
 
 /**
  * The where card of a task, as in the "Task details" frames of Figma: a map centred on [location]
- * with the pin of the task on it, and the [address] of the task under the map. The card does not
- * react to touches.
+ * with the pin of the task on it, and the [address] of the task under the map. The map is clickable
+ * and opens the full-screen map, with an expand icon; the address does not react to touches.
  *
  * @param location Where the task is on the map.
  * @param address The place of the task, as text. With a blank one, the card is the map alone.
+ * @param onClick Called when the map is tapped.
  */
 @Composable
-fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Modifier) {
+fun TaskMapCard(
+    location: GeoPosition,
+    address: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
   val pin = taskMapPin(location)
   val shape = MaterialTheme.shapes.large
   Column(
@@ -58,6 +64,7 @@ fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Mod
         cameraCenter = pin.position,
         modifier = Modifier.fillMaxWidth().height(123.dp),
         shape = RectangleShape,
+        onClick = onClick,
     ) {
       MapPin(pin.position, pin.kind)
     }
@@ -80,6 +87,11 @@ fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Mod
 @Composable
 internal fun TaskMapCardPreview() {
   AppTheme {
-    TaskMapCard(EPFL_LOCATION, "Parc de Vidy, Lausanne, Vaud, Switzerland", Modifier.padding(20.dp))
+    TaskMapCard(
+        EPFL_LOCATION,
+        "Parc de Vidy, Lausanne, Vaud, Switzerland",
+        onClick = {},
+        modifier = Modifier.padding(20.dp),
+    )
   }
 }

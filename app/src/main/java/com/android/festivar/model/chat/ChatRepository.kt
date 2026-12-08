@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 /** Firestore rejected a message because the chat document reached its size limit. */
@@ -14,6 +15,7 @@ interface ChatRepository {
    * Retrieves all chats in the repository.
    *
    * @return A list of all chats.
+   * @throws NotCachedException if the app is offline and the list was never loaded.
    */
   suspend fun getAllChats(): List<Chat>
 
@@ -23,6 +25,7 @@ interface ChatRepository {
    * @param chatId The unique identifier of the chat.
    * @return The chat with the specified identifier.
    * @throws NoSuchElementException if the chat is not found.
+   * @throws NotCachedException if the app is offline and the chat was never loaded.
    */
   suspend fun getChat(chatId: String): Chat
 
@@ -31,6 +34,7 @@ interface ChatRepository {
    *
    * @param eventId The unique identifier of the event.
    * @return The chats for the event.
+   * @throws NotCachedException if the app is offline and the list was never loaded.
    */
   suspend fun getChatsForEvent(eventId: String): List<Chat>
 
