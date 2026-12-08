@@ -140,9 +140,13 @@ class DataRepositoryLocalTest {
 
   private suspend fun snapshot() =
       State(
-          eventsRepository.getAllEvents().toSet(),
+          listOf("e1", "e2", "e3")
+              .mapNotNull { runCatching { eventsRepository.getEvent(it) }.getOrNull() }
+              .toSet(),
           listOf("e1", "e2", "e3").flatMap { tasksRepository.getAllTasks(it) }.toSet(),
-          usersRepository.getAllUsers().toSet(),
+          listOf("alice", "bob", "carla")
+              .mapNotNull { runCatching { usersRepository.getUser(it) }.getOrNull() }
+              .toSet(),
       )
 
   private fun repositoryWith(
@@ -284,9 +288,9 @@ class DataRepositoryLocalTest {
   fun defaultRepositories_startEmpty() = runTest {
     val repository = DataRepositoryLocal(mockk<AuthRepository>())
 
-    assertTrue(repository.eventsRepository.getAllEvents().isEmpty())
+    assertTrue(runCatching { repository.eventsRepository.getEvent("e1") }.isFailure)
     assertTrue(repository.tasksRepository.getAllTasks("e1").isEmpty())
-    assertTrue(repository.usersRepository.getAllUsers().isEmpty())
+    assertTrue(runCatching { repository.usersRepository.getUser("alice") }.isFailure)
   }
 
   /** Breaks if DataRepositoryLocal stops defaulting to an in-memory placed objects repository. */

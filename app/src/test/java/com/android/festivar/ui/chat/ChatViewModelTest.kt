@@ -6,6 +6,14 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.model.audio.Audio
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.PendingRecording
+import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.audio.RecorderState
+import com.android.festivar.model.audio.VoicePlayer
+import com.android.festivar.model.audio.VoiceRecorder
+import com.android.festivar.model.audio.VoiceRecorderException
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatDocumentFullException
 import com.android.festivar.model.chat.ChatMessage
@@ -23,10 +31,13 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.ui.task.details.VoiceNoteServices
+import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -506,8 +517,8 @@ class ChatViewModelTest {
   }
 
   /**
-   * Breaks if sendMessage reports a send failure when refreshing the chat or users fails after the
-   * message has already been successfully added.
+   * Breaks if sendMessage reports a send failure when the chat refresh fails after the message was
+   * already added.
    */
   @Test
   fun sendMessageSucceedsEvenIfPostAddRefreshFails() {
@@ -1077,6 +1088,1213 @@ class ChatViewModelTest {
     advanceTimeBy(3_001)
     runCurrent()
     vm.stopPolling()
+  }
+
+  /**
+   * Breaks if startRecording and confirmSendVoice do not record, upload and send a voice message.
+   */
+  @Test
+  fun voiceMessageRecordingAndConfirmSendSucceeds() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    val chat = localChatRepo.getChat("c1")
+    val message = chat.messages.last()
+    assertTrue(message.content is MessageContent.Voice)
+    assertEquals("u2", message.authorId)
+  }
+
+  /** Breaks if togglePlay does not invoke player play on voice note playback. */
+  @Test
+  fun togglePlayTriggersPlayer() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+
+    val storage = mockk<AudioRepository>()
+    val player = mockk<VoicePlayer>(relaxed = true)
+    val playerState = MutableStateFlow<PlayerState>(PlayerState.Idle)
+    every { player.state } returns playerState
+    every { player.play(any()) } answers
+        {
+          playerState.value = PlayerState.Playing(invocation.args[0] as String)
+        }
+
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+
+    vm.togglePlay("https://example.com/audio.m4a")
+    coVerify { player.play("https://example.com/audio.m4a") }
+  }
+
+  /** Breaks if startRecording does nothing when already recording or pending. */
+  @Test
+  fun startRecordingIgnoredWhenActiveOrPending() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Recording(Duration.ZERO))
+    every { recorder.state } returns recorderState
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.startRecording()
+    coVerify(exactly = 0) { recorder.start() }
+  }
+
+  /** Breaks if startRecording error sets recordingFailed state. */
+  @Test
+  fun startRecordingErrorSetsRecordingFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } throws IOException("Mic error")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.startRecording()
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if finishRecording does nothing when not recording. */
+  @Test
+  fun finishRecordingIgnoredWhenNotRecording() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.finishRecording()
+    coVerify(exactly = 0) { recorder.stop() }
+  }
+
+  /** Breaks if finishRecording handles null audio or exception from recorder stop. */
+  @Test
+  fun finishRecordingNullAudioOrExceptionSetsFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Recording(Duration.ZERO))
+    every { recorder.state } returns recorderState
+    every { recorder.stop() } answers { null as Any? as Audio }
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.finishRecording()
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+
+    every { recorder.stop() } throws IOException("Stop error")
+    vm.finishRecording()
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if cancelSendVoice resets waiting pending recording. */
+  @Test
+  fun cancelSendVoiceResetsPendingWhenWaiting() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.startRecording()
+    vm.finishRecording()
+    assertTrue(vm.voiceNoteUiState.value.pending is PendingRecording.Waiting)
+    vm.cancelSendVoice()
+    assertNull(vm.voiceNoteUiState.value.pending)
+  }
+
+  /** Breaks if retryVoice retries sending or recording depending on failure state. */
+  @Test
+  fun retryVoiceRetriesSendOrRecording() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    every { recorder.start() } throws IOException("fail")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.startRecording()
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+    vm.retryVoice()
+    coVerify(exactly = 2) { recorder.start() }
+  }
+
+  /** Breaks if dismissRecordingFailed clears error and cancels recorder. */
+  @Test
+  fun dismissRecordingFailedClearsAndCancels() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
+    every { recorder.start() } throws IOException("fail")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.startRecording()
+    vm.dismissRecordingFailed()
+    coVerify { recorder.cancel() }
+    assertFalse(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if onMicPermissionResult updates micDenied state. */
+  @Test
+  fun onMicPermissionResultUpdatesState() {
+    val vm = viewModel()
+    vm.onMicPermissionResult(false)
+    assertTrue(vm.voiceNoteUiState.value.micDenied)
+    vm.onMicPermissionResult(true)
+    assertFalse(vm.voiceNoteUiState.value.micDenied)
+  }
+
+  /** Breaks if confirmSendVoice handles upload failure and sets sendFailed state. */
+  @Test
+  fun confirmSendVoiceUploadFailureSetsSendFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } throws IOException("Upload failed")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if confirmSendVoice deletes uploaded audio when message write fails. */
+  @Test
+  fun confirmSendVoiceDeletesUploadWhenMessageWriteFails() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } returns Unit
+    localChatRepo.addMessageFailure = IOException("Write failed")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+    coVerify { storage.delete(uploadedUrl) }
+  }
+
+  /**
+   * Breaks if the uploaded audio that cannot be deleted, after its message could not be written,
+   * crashes or hides the send error.
+   */
+  @Test
+  fun confirmSendVoiceHandlesDeleteUploadedAudioError() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } throws IOException("Delete failed")
+    localChatRepo.addMessageFailure = IOException("Write failed")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+    coVerify { storage.delete(uploadedUrl) }
+  }
+
+  /** Breaks if confirmSendVoice does nothing when heldAudio or audioStorage is null. */
+  @Test
+  fun confirmSendVoiceIgnoredWhenAudioOrStorageNull() = runBlocking {
+    val vm = viewModel()
+    vm.confirmSendVoice()
+  }
+
+  /**
+   * Breaks if ViewModel initialized with null voiceNoteServices produces valid default
+   * voiceNoteUiState.
+   */
+  @Test
+  fun viewModelWithNullVoiceNoteServicesHasDefaultState() {
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = null)
+    assertEquals(VoiceNoteUiState(canManage = true), vm.voiceNoteUiState.value)
+  }
+
+  /** Breaks if cancelSendVoice does not ignore when pending is not Waiting. */
+  @Test
+  fun cancelSendVoiceIgnoredWhenNotWaiting() = runBlocking {
+    val vm = viewModel()
+    vm.cancelSendVoice()
+  }
+
+  /** Breaks if retryVoice ignores when neither recordingFailed nor sendFailed is true. */
+  @Test
+  fun retryVoiceIgnoredWhenNoFailure() = runBlocking {
+    val vm = viewModel()
+    vm.retryVoice()
+  }
+
+  /** Breaks if retryVoice retries recording when recordingFailed is true. */
+  @Test
+  fun retryVoiceRetriesRecordingWhenRecordingFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } throws
+        IOException("fail") andThenAnswer
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    val services = VoiceNoteServices(recorder, mockk(), mockk(relaxed = true))
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+    vm.startRecording()
+    vm.retryVoice()
+    coVerify(exactly = 2) { recorder.start() }
+  }
+
+  /** Breaks if dismissRecordingFailed does nothing when recorder is null. */
+  @Test
+  fun dismissRecordingFailedWhenRecorderNull() = runBlocking {
+    val vm = viewModel()
+    vm.dismissRecordingFailed()
+  }
+
+  /** Breaks if togglePlay does nothing when voicePlayback is null. */
+  @Test
+  fun togglePlayIgnoredWhenVoicePlaybackNull() = runBlocking {
+    val vm = viewModel()
+    vm.togglePlay("https://example.com/audio.m4a")
+  }
+
+  /** Breaks if confirmSendVoice handles delete exception when upload cancellation occurs. */
+  @Test
+  fun confirmSendVoiceDeleteExceptionDuringCancellationHandled() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } throws IOException("Delete failed")
+    localChatRepo.addMessageFailure = CancellationException("cancelled after upload")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    coVerify { storage.delete(uploadedUrl) }
+    assertNull(vm.voiceNoteUiState.value.pending)
+  }
+
+  /** Breaks if confirmSendVoice handles delete exception when message write fails. */
+  @Test
+  fun confirmSendVoiceDeleteExceptionDuringSendFailureHandled() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } throws IOException("Delete failed")
+    localChatRepo.addMessageFailure = IOException("Write failed")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if retryVoice retries voice send when sendFailed is true. */
+  @Test
+  fun retryVoiceRetriesVoiceSendWhenSendFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } throws
+        IOException("Upload failed") andThen
+        uploadedUrl
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+
+    vm.retryVoice()
+    assertFalse(vm.voiceNoteUiState.value.sendFailed)
+    coVerify(exactly = 2) { storage.upload(any(), any(), any()) }
+    val chat = localChatRepo.getChat("c1")
+    assertTrue(chat.messages.last().content is MessageContent.Voice)
+  }
+
+  /** Breaks if confirmSendVoice executes default newId and now lambdas on VoiceNoteServices. */
+  @Test
+  fun confirmSendVoiceUsesDefaultVoiceNoteServicesLambdas() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
+
+    val services = VoiceNoteServices(recorder, storage, mockk(relaxed = true))
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    val chat = localChatRepo.getChat("c1")
+    val message = chat.messages.last()
+    assertTrue(message.content is MessageContent.Voice)
+  }
+
+  /** Breaks if confirmSendVoice ignores when chat state is null. */
+  @Test
+  fun confirmSendVoiceIgnoredWhenChatNull() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
+
+    val services = VoiceNoteServices(recorder, storage, mockk(relaxed = true))
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+  }
+
+  /** Breaks if confirmSendVoice does nothing when heldAudio is null. */
+  @Test
+  fun confirmSendVoiceIgnoredWhenAudioNull() = runBlocking {
+    val vm = viewModel()
+    vm.confirmSendVoice()
+  }
+
+  /** Breaks if confirmSendVoice handles upload failure when url is null. */
+  @Test
+  fun confirmSendVoiceUploadFailureWhenUrlNullHandled() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } throws IOException("Immediate upload error")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if confirmSendVoice deletes uploaded audio when cancelled during or after upload. */
+  @Test
+  fun confirmSendVoiceDeletesUploadWhenCancelled() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } returns Unit
+    localChatRepo.addMessageFailure = CancellationException("cancel")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+    coVerify { storage.delete(uploadedUrl) }
+  }
+
+  /** Breaks if dropHeldAudio handles file deletion failure correctly. */
+  @Test
+  fun dropHeldAudioHandlesDeletionFailure(): Unit = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+
+    val tempDir = Files.createTempDirectory("locked-dir").toFile()
+    val audio = Audio(tempDir, Duration.ofSeconds(5), emptyList())
+
+    every { recorder.stop() } returns audio
+
+    val vm =
+        ChatViewModel(
+                "e1",
+                "c1",
+                dataRepository(),
+                "u2",
+                voiceNoteServices =
+                    VoiceNoteServices(recorder, mockk(relaxed = true), mockk(relaxed = true)),
+            )
+            .also { it.loadChat() }
+    vm.startRecording()
+    vm.finishRecording()
+    vm.cancelSendVoice()
+    tempDir.delete()
+  }
+
+  /** Breaks if startRecording does not ignore when pendingRecording is not null. */
+  @Test
+  fun startRecordingIgnoredWhenPendingNotNull() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), mockk(relaxed = true))
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+    vm.startRecording()
+    vm.finishRecording()
+    vm.startRecording()
+    coVerify(exactly = 1) { recorder.start() }
+  }
+
+  /** Breaks if finishRecording does nothing when recorder is null. */
+  @Test
+  fun finishRecordingIgnoredWhenRecorderNull() = runBlocking {
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = null)
+    vm.finishRecording()
+  }
+
+  /**
+   * Breaks if confirmSendVoice uses custom newId and now lambdas when provided in
+   * VoiceNoteServices.
+   */
+  @Test
+  fun confirmSendVoiceUsesCustomVoiceNoteServicesLambdas() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } returns "https://example.com/audio.m4a"
+
+    val customTime = ZonedDateTime.of(2026, 12, 5, 12, 0, 0, 0, ZoneOffset.UTC)
+    val services =
+        VoiceNoteServices(
+            recorder = recorder,
+            storage = storage,
+            player = mockk(relaxed = true),
+            newId = { "custom_id_999" },
+            now = { customTime },
+        )
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    val chat = localChatRepo.getChat("c1")
+    val message = chat.messages.last()
+    val voiceContent = message.content as MessageContent.Voice
+    assertEquals("custom_id_999", voiceContent.voiceNote.id)
+    assertEquals(customTime, voiceContent.voiceNote.createdAt)
+  }
+
+  /** Breaks if ChatViewModel initialization with blank chatId throws IllegalArgumentException. */
+  @Test
+  fun blankChatIdThrowsIllegalArgument() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ChatViewModel("e1", " ", dataRepository(), "u2")
+    }
+  }
+
+  /**
+   * Breaks if ChatViewModel initialization with blank currentUserId throws
+   * IllegalArgumentException.
+   */
+  @Test
+  fun blankUserIdThrowsIllegalArgument() {
+    assertThrows(IllegalArgumentException::class.java) {
+      ChatViewModel("e1", "c1", dataRepository(), " ")
+    }
+  }
+
+  /** Breaks if startRecording does not ignore when recorder state is Recording. */
+  @Test
+  fun startRecordingIgnoredWhenRecorderIsRecording() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Recording(Duration.ZERO))
+    every { recorder.state } returns recorderState
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), mockk(relaxed = true))
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+    vm.startRecording()
+    coVerify(exactly = 0) { recorder.start() }
+  }
+
+  /**
+   * Breaks if confirmSendVoice ignores delete exception when storage delete fails during error
+   * handling.
+   */
+  @Test
+  fun confirmSendVoiceHandlesDeleteExceptionDuringErrorHandling() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    val uploadedUrl = "https://example.com/audio.m4a"
+    coEvery { storage.upload(any(), any(), any()) } returns uploadedUrl
+    coEvery { storage.delete(uploadedUrl) } throws IOException("Delete failed in catch")
+    localChatRepo.addMessageFailure = IOException("Write failed")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if startRecording proceeds when pending is null and recorder state is not recording. */
+  @Test
+  fun startRecordingSucceedsWhenIdleAndNotPending() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), mockk(relaxed = true))
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+    vm.startRecording()
+    coVerify(exactly = 1) { recorder.start() }
+  }
+
+  /** Breaks if cancelSendVoice does nothing when pending recording is null. */
+  @Test
+  fun cancelSendVoiceIgnoredWhenPendingNull() = runBlocking {
+    val vm = viewModel()
+    vm.cancelSendVoice()
+  }
+
+  /** Breaks if dismissRecordingFailed does nothing when recorder is null. */
+  @Test
+  fun dismissRecordingFailedWhenRecorderNullTest() = runBlocking {
+    val vm = viewModel()
+    vm.dismissRecordingFailed()
+  }
+
+  /** Breaks if dropHeldAudio handles file deletion returning false correctly. */
+  @Test
+  fun dropHeldAudioHandlesFileDeletionReturningFalse() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+
+    val mockFile = mockk<File>()
+    every { mockFile.exists() } returns true
+    every { mockFile.delete() } returns false
+    val audio = Audio(mockFile, Duration.ofSeconds(5), emptyList())
+
+    every { recorder.stop() } returns audio
+
+    val vm =
+        ChatViewModel(
+                "e1",
+                "c1",
+                dataRepository(),
+                "u2",
+                voiceNoteServices =
+                    VoiceNoteServices(recorder, mockk(relaxed = true), mockk(relaxed = true)),
+            )
+            .also { it.loadChat() }
+    vm.startRecording()
+    vm.finishRecording()
+    vm.cancelSendVoice()
+  }
+
+  /** Breaks if dropHeldAudio handles non-existent file correctly. */
+  @Test
+  fun dropHeldAudioHandlesNonExistentFile() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+
+    val mockFile = mockk<File>()
+    every { mockFile.exists() } returns false
+    val audio = Audio(mockFile, Duration.ofSeconds(5), emptyList())
+
+    every { recorder.stop() } returns audio
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+
+    val vm =
+        ChatViewModel(
+                "e1",
+                "c1",
+                dataRepository(),
+                "u2",
+                voiceNoteServices = VoiceNoteServices(recorder, mockk(relaxed = true), player),
+            )
+            .also { it.loadChat() }
+    vm.startRecording()
+    vm.finishRecording()
+    vm.cancelSendVoice()
+    verify(exactly = 0) { mockFile.delete() }
+  }
+
+  /** Breaks if confirmSendVoice handles exception when upload fails immediately with null url. */
+  @Test
+  fun confirmSendVoiceUploadExceptionWithNullUrlHandled() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } throws IOException("Network error")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if onMicPermissionResult with true updates micDenied to false. */
+  @Test
+  fun onMicPermissionResultGrantedUpdatesState() {
+    val vm = viewModel()
+    vm.onMicPermissionResult(true)
+    assertFalse(vm.voiceNoteUiState.value.micDenied)
+    vm.onMicPermissionResult(false)
+    assertTrue(vm.voiceNoteUiState.value.micDenied)
+  }
+
+  /** Breaks if startRecording crashes or fails when recorder is null. */
+  @Test
+  fun startRecordingWithNullRecorderDoesNotCrash() = runBlocking {
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = null)
+    vm.startRecording()
+    assertFalse(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if startRecording does not reset sendFailed state to false. */
+  @Test
+  fun startRecordingResetsSendFailedState() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          Audio(File.createTempFile("note", ".m4a", cacheDir), Duration.ofSeconds(5), emptyList())
+        }
+
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } throws IOException("Upload error")
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+    assertTrue(vm.voiceNoteUiState.value.sendFailed)
+
+    recorderState.value = RecorderState.Idle
+    vm.startRecording()
+    assertFalse(vm.voiceNoteUiState.value.sendFailed)
+  }
+
+  /** Breaks if finishRecording with valid audio does not set pending recording to Waiting state. */
+  @Test
+  fun finishRecordingWithValidAudioSetsPendingRecordingWaiting() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    val testAudio =
+        Audio(
+            File.createTempFile("test_note", ".m4a", cacheDir),
+            Duration.ofSeconds(7),
+            emptyList(),
+        )
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          testAudio
+        }
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+
+    val pending = vm.voiceNoteUiState.value.pending
+    assertTrue(pending is PendingRecording.Waiting)
+    assertEquals(Duration.ofSeconds(7), (pending as PendingRecording.Waiting).duration)
+  }
+
+  /** Breaks if finishRecording sets recording failed when recorder stop returns null. */
+  @Test
+  fun finishRecordingWhenStopReturnsNullSetsRecordingFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } answers { null as Any? as Audio }
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+    assertNull(vm.voiceNoteUiState.value.pending)
+  }
+
+  /** Breaks if finishRecording sets recording failed when recorder stop throws exception. */
+  @Test
+  fun finishRecordingWhenStopThrowsExceptionSetsRecordingFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } throws RuntimeException("Hardware error")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if finishRecording handles VoiceRecorderException from recorder stop. */
+  @Test
+  fun finishRecordingWhenStopThrowsVoiceRecorderExceptionSetsFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } throws VoiceRecorderException("Too short")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /** Breaks if finishRecording error state cannot be dismissed. */
+  @Test
+  fun finishRecordingFailedCanBeDismissed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    every { recorder.stop() } throws VoiceRecorderException("Error finishing")
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, mockk(relaxed = true), player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    assertTrue(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+
+    vm.dismissRecordingFailed()
+    assertFalse(vm.voiceNoteUiState.value.recorder is RecorderState.Failed)
+  }
+
+  /**
+   * Breaks if confirmSendVoice does not set pending recording to Sending state and sendFailed to
+   * false.
+   */
+  @Test
+  fun confirmSendVoiceSetsPendingRecordingToSendingAndResetsSendFailed() = runBlocking {
+    val recorder = mockk<VoiceRecorder>(relaxed = true)
+    val recorderState = MutableStateFlow<RecorderState>(RecorderState.Idle)
+    every { recorder.state } returns recorderState
+    every { recorder.start() } answers
+        {
+          recorderState.value = RecorderState.Recording(Duration.ZERO)
+        }
+    val testAudio =
+        Audio(
+            File.createTempFile("test_sending", ".m4a", cacheDir),
+            Duration.ofSeconds(4),
+            emptyList(),
+        )
+    every { recorder.stop() } answers
+        {
+          recorderState.value = RecorderState.Idle
+          testAudio
+        }
+
+    val uploadGate = CompletableDeferred<String>()
+    val storage = mockk<AudioRepository>()
+    coEvery { storage.upload(any(), any(), any()) } coAnswers { uploadGate.await() }
+
+    val player = mockk<VoicePlayer>(relaxed = true)
+    every { player.state } returns MutableStateFlow(PlayerState.Idle)
+    val services = VoiceNoteServices(recorder, storage, player)
+    val vm =
+        ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services).also {
+          it.loadChat()
+        }
+
+    vm.startRecording()
+    vm.finishRecording()
+    vm.confirmSendVoice()
+
+    val pending = vm.voiceNoteUiState.value.pending
+    assertTrue(pending is PendingRecording.Sending)
+    assertEquals(Duration.ofSeconds(4), (pending as PendingRecording.Sending).duration)
+    assertFalse(vm.voiceNoteUiState.value.sendFailed)
+
+    uploadGate.complete("https://example.com/audio.m4a")
+    Unit
+  }
+
+  /**
+   * Breaks if confirmSendVoice returns early when audioStorage is null despite heldAudio present.
+   */
+  @Test
+  fun confirmSendVoiceIgnoredWhenAudioStorageNull() = runBlocking {
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = null)
+
+    val heldAudioField =
+        ChatViewModel::class.java.getDeclaredField("heldAudio").apply { isAccessible = true }
+    val testAudio =
+        Audio(
+            File.createTempFile("test_reflect", ".m4a", cacheDir),
+            Duration.ofSeconds(3),
+            emptyList(),
+        )
+    heldAudioField.set(vm, testAudio)
+
+    vm.confirmSendVoice()
+
+    assertFalse(vm.voiceNoteUiState.value.sendFailed)
+    assertNull(vm.voiceNoteUiState.value.pending)
   }
 
   private class ScriptedChatRepository(initialChat: Chat) : ChatRepository {

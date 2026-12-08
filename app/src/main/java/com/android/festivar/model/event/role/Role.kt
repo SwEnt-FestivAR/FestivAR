@@ -1,7 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.event.role
 
-import com.android.festivar.model.event.role.Permission.CAN_ASSIGN_TASK
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_ANNOUNCEMENT
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_TASK
@@ -29,9 +28,9 @@ import com.android.festivar.model.event.role.Permission.CAN_TAKE_TASK
  * represents what a member having this [Role] is allowed to do in the
  * [com.android.festivar.model.event.Event].
  *
- * For the permissions such as having the right to kick, to manage the role, to assign, if the
- * [Role] has that [Permission], it can apply that right only to the roles that it dominates.
- * Domination here is defined as a strict domination over the other [Role].
+ * For the permissions such as having the right to kick, to manage the role, if the [Role] has that
+ * [Permission], it can apply that right only to the roles that it dominates. Domination here is
+ * defined as a strict domination over the other [Role].
  *
  * @param permissions The set of permissions, of accesses that the role has within an
  *   [com.android.festivar.model.event.Event].
@@ -45,8 +44,8 @@ enum class Role(val permissions: Set<Permission>) {
   // and the chats, take tasks and mark the ones they took as done, but cannot create tasks.
   STAFF(STAFF_PERMISSIONS),
   // A team leader, who coordinates the staff for specific areas or subjects within the event (the
-  // team lead for the workshop at 11AM for example). They can create, edit, delete and assign
-  // every task of the event, and publish announcements.
+  // team lead for the workshop at 11AM for example). They can create, edit and delete every task
+  // of the event, and publish announcements.
   TEAM_LEAD(TEAM_LEAD_PERMISSIONS),
   // A more general staff manager that manages the team leads and has more control on every task
   // and announcement. They can also create chats.
@@ -82,16 +81,6 @@ enum class Role(val permissions: Set<Permission>) {
    */
   fun dominates(that: Role): Boolean {
     return permissions.containsAll(that.permissions) && permissions.size > that.permissions.size
-  }
-
-  /**
-   * Returns whether this and [that] are comparable in term of dominance.
-   *
-   * @param that The [Role] we try to check if it is comparable to this.
-   * @return true if the roles are comparable (one dominates the other), false otherwise.
-   */
-  fun comparable(that: Role): Boolean {
-    return this.dominates(that) || that.dominates(this)
   }
 
   /**
@@ -143,7 +132,6 @@ private val TEAM_LEAD_PERMISSIONS =
             CAN_CREATE_TASK,
             CAN_EDIT_TASK,
             CAN_DELETE_TASK,
-            CAN_ASSIGN_TASK,
             CAN_EDIT_OWN_ANNOUNCEMENT,
             CAN_DELETE_OWN_ANNOUNCEMENT,
             CAN_CREATE_ANNOUNCEMENT,

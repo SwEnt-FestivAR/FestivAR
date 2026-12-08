@@ -28,6 +28,8 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.joinCodeOf
@@ -72,6 +74,7 @@ import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -93,7 +96,21 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class EndToEndTest {
-  @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
+  /**
+   * Keeps the app online whatever the network of the emulator, so that the delete actions can be
+   * tapped. It runs before the activity starts, since the app reads the connectivity state then.
+   */
+  @get:Rule(order = 0)
+  val online =
+      object : ExternalResource() {
+        override fun before() {
+          ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
+        }
+
+        override fun after() = ConnectivityRepositoryProvider.reset()
+      }
+
+  @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<MainActivity>()
 
   /**
    * Breaks if a new member, on the real app and the Firebase emulators, cannot walk the whole
@@ -387,7 +404,7 @@ class EndToEndTest {
       // The organizer is the first member of the event they created
       asTheUser(ORGANIZER_EMAIL) { uid ->
         val created =
-            EventRepositoryFirebase(Firebase.firestore).getAllEvents().single {
+            EventRepositoryFirebase(Firebase.firestore).getEventsForUser(uid).single {
               it.title == CREATED_EVENT_TITLE
             }
         assertTrue("The creator is not a member", created.members.any { it.uid == uid })
@@ -888,10 +905,13 @@ class EndToEndTest {
         }
         logged("delete the seeded event") { events.deleteEvent(event.eventId) }
         logged("delete the created event") {
-          events
-              .getAllEvents()
-              .filter { it.title == CREATED_EVENT_TITLE }
-              .forEach { events.deleteEvent(it.eventId) }
+          Firebase.firestore
+              .collection("events")
+              .whereEqualTo("title", CREATED_EVENT_TITLE)
+              .get()
+              .await()
+              .documents
+              .forEach { events.deleteEvent(it.id) }
         }
       }
       // An Auth account can only be deleted by itself, so each member signs in once more

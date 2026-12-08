@@ -18,17 +18,17 @@ class AudioStorageFirebase(private val storageRef: StorageReference) : AudioRepo
   /** The storage of the app: the default Firebase Storage bucket. */
   constructor() : this(FirebaseStorage.getInstance().reference)
 
-  private val audioRef = storageRef.child("audio").child("voice-note")
+  private val audioRef = storageRef.child("audio")
 
   override fun getNewUid(): String {
     return UUID.randomUUID().toString()
   }
 
-  override suspend fun upload(audio: Audio, taskId: String): String {
+  override suspend fun upload(audio: Audio, taskId: String, subFolder: String): String {
     try {
       val extension = audio.file.extension.let { if (it.isNotBlank()) ".$it" else ".m4a" }
       val fileName = "${getNewUid()}$extension"
-      val ref = audioRef.child(taskId).child(fileName)
+      val ref = audioRef.child(subFolder.trim('/')).child(taskId).child(fileName)
       val metadata = StorageMetadata.Builder().setContentType("audio/m4a").build()
       ref.putFile(audio.uri, metadata).await()
       val downloadUrl = ref.downloadUrl.await().toString()
@@ -52,9 +52,7 @@ class AudioStorageFirebase(private val storageRef: StorageReference) : AudioRepo
             // getReferenceFromUrl rejects emulator URLs, so we read the object path ourselves.
             val pathPart = audioUrl.substringAfter("/o/").substringBefore("?")
             val decodedPath = withContext(IO) { URLDecoder.decode(pathPart, "UTF-8") }
-            require(decodedPath.startsWith("audio/voice-note/")) {
-              "Not a voice note URL: $audioUrl"
-            }
+            require(decodedPath.startsWith("audio/")) { "Not an audio URL: $audioUrl" }
             storageRef.storage.reference.child(decodedPath)
           }
       ref.delete().await()

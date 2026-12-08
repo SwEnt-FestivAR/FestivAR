@@ -110,13 +110,12 @@ class EventRepositoryFirebaseTest {
     assertEquals(mapOf("user-1" to "OWNER"), data["roles"])
   }
 
-  /** Breaks if an added event is not returned the same by getEvent and getAllEvents. */
+  /** Breaks if an added event is not returned the same by getEvent. */
   @Test
-  fun addEvent_thenGetEventAndGetAllEventsReturnIt() = runBlocking {
+  fun addEvent_thenGetEventReturnsIt() = runBlocking {
     repository.addEvent(event)
 
     assertEquals(event, repository.getEvent(event.eventId))
-    assertEquals(listOf(event), repository.getAllEvents())
   }
 
   /** Breaks if an event whose id is already stored can be added again. */

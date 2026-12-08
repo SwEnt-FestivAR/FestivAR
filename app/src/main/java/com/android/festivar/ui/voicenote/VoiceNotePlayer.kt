@@ -78,7 +78,7 @@ private val waveform =
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
 @Composable
-internal fun VoiceNotePlayer(
+fun VoiceNotePlayer(
     duration: Duration,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,

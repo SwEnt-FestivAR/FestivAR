@@ -184,8 +184,8 @@ class NominatimLocationRepositoryTest {
   }
 
   /**
-   * Breaks if a service that cannot be reached, as without internet, leaves the search waiting for
-   * ever instead of failing.
+   * Breaks if an IOException from the HTTP client, as without internet, is swallowed, turned into
+   * an empty result or wrapped, instead of reaching the caller with its own message.
    */
   @Test
   fun aServiceThatCannotBeReachedIsAnIOException() {

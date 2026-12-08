@@ -15,6 +15,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -88,7 +89,7 @@ class EventMapScreenTest {
   fun withoutALocation_explainsAndStays() {
     show(EventsRepositoryLocal(listOf(event(null))))
 
-    waitUntil { isOnScreen(EventMapTestTags.ERROR) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.ERROR) }
 
     assertEquals(0, backCalls)
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
@@ -105,7 +106,7 @@ class EventMapScreenTest {
         }
     )
 
-    waitUntil { isOnScreen(EventMapTestTags.ERROR) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.ERROR) }
 
     assertEquals(0, backCalls)
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
@@ -124,10 +125,10 @@ class EventMapScreenTest {
           }
         }
     )
-    waitUntil { isOnScreen(EventMapTestTags.RETRY) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.RETRY) }
 
     failing = false
-    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.RETRY).performClick()
 
     waitUntil { isOnScreen(FestivarMapTestTags.MAP) }
     assertEquals(0, backCalls)
@@ -149,10 +150,10 @@ class EventMapScreenTest {
           }
         }
     )
-    waitUntil { isOnScreen(EventMapTestTags.LOADING) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.LOADING) }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EventMapTestTags.ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.ERROR).assertDoesNotExist()
     assertEquals(0, backCalls)
 
     gate.complete(Unit)
