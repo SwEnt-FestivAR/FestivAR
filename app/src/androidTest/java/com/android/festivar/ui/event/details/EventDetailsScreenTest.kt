@@ -503,8 +503,8 @@ class EventDetailsScreenTest {
   }
 
   /**
-   * Breaks if the announcements row is not directly under the join code and above the members row,
-   * as in Figma, for instance back above the join code.
+   * Breaks if the announcements row is not below the join code row and above the Members card, for
+   * instance back above the join code.
    */
   @Test
   fun announcementsRowSitsBetweenTheJoinCodeAndTheMembers() {

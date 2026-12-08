@@ -191,7 +191,7 @@ fun TaskOverviewContent(
           )
         }
       }
-      state.errorMsg?.let { ErrorLine(it, onRetry) }
+      state.errorMsg?.let { ErrorLine(stringResource(it), onRetry) }
       if (state.isLoading && state.sections.isEmpty()) {
         CircularProgressIndicator(
             modifier =
@@ -248,7 +248,7 @@ fun TaskOverviewContent(
   }
 }
 
-/** The pill of the design: a lime extended button with its own floating shadow, no elevation. */
+/** The pill of the design: a primary extended button with its own floating shadow, no elevation. */
 @Composable
 private fun AddTaskButton(onClick: () -> Unit) {
   ExtendedFloatingActionButton(

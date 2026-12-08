@@ -26,9 +26,9 @@ val DEFAULT_ROLE = Role.VISITOR
  * etc.
  *
  * An [Event] is immutable: its fields can never be changed. Every "modification" ([copy],
- * [addMember], [removeMember], [addAnnouncement], [close],...) returns a new [Event] instead, so
- * the result must be kept as: `event = event.close()`. And for any other change of one of the
- * [Event] variables, it has to be done through a copy of this [Event]. This implementation is the
+ * [addMember], [removeMember], [addAnnouncement],...) returns a new [Event] instead, so the result
+ * must be kept as: `event = event.addMember(user)`. And for any other change of one of the [Event]
+ * variables, it has to be done through a copy of this [Event]. This implementation is the
  * consequence of working with Compose that needs, to refresh the View automatically, to have an
  * object that is reassigned. Only changing a field of an object would not automatically refresh the
  * View.
@@ -104,16 +104,6 @@ data class Event(
       "An event cannot have more than $MAX_ANNOUNCEMENTS_PER_EVENT announcements."
     }
     require(endDate.isAfter(startDate)) { "endDate must be strictly after startDate." }
-  }
-
-  /**
-   * Meant to inform that the [Event] is finished/closed by returning a closed version copy of
-   * `this`.
-   *
-   * @return The [Event] but finished/closed.
-   */
-  fun close(): Event {
-    return copy(closed = true)
   }
 
   /**
@@ -309,26 +299,6 @@ data class Event(
       "This member cannot give this role to this user."
     }
     return copy(roles = roles + (userId to newRole))
-  }
-
-  /**
-   * Kicks a member out of the [Event] by returning a version of `this` without them, as
-   * [removeMember] does.
-   *
-   * The member [actorId] who kicks must be allowed to, as decided by [canKick]: their [Role] must
-   * have [Permission.CAN_KICK_MEMBER] and strictly dominate the [Role] of [userId]. So nobody can
-   * kick themselves or the owner. A member who leaves the event on their own uses [removeMember]
-   * instead.
-   *
-   * @param actorId The [User.uid] of the member who kicks.
-   * @param userId The [User.uid] of the member who is kicked.
-   * @return The [Event] but without [userId] in [members] and in [roles].
-   * @throws IllegalArgumentException If [actorId] or [userId] is not a member of the event, or if
-   *   [actorId] is not allowed to kick [userId].
-   */
-  fun kickMember(actorId: String, userId: String): Event {
-    require(canKick(actorId, userId)) { "This member cannot kick this user." }
-    return removeMember(userId)
   }
 
   /**

@@ -96,6 +96,9 @@ class DataRepositoryLocalTest {
   /** `e1` once its ownership went to bob, so that alice can quit it. */
   private val e1WithBobAsOwner = e1.transferOwnership(alice.uid, bob.uid)
 
+  /** `e1` once alice made bob a staff member, who can see and take tasks. */
+  private val e1WithBobAsStaff = e1.setRole(alice.uid, bob.uid, Role.STAFF)
+
   /** A task of `e1` that is not stored yet, owned by bob and assigned to alice. */
   private val t3 =
       Task(
@@ -136,9 +139,13 @@ class DataRepositoryLocalTest {
 
   private suspend fun snapshot() =
       State(
-          eventsRepository.getAllEvents().toSet(),
+          listOf("e1", "e2", "e3")
+              .mapNotNull { runCatching { eventsRepository.getEvent(it) }.getOrNull() }
+              .toSet(),
           listOf("e1", "e2", "e3").flatMap { tasksRepository.getAllTasks(it) }.toSet(),
-          usersRepository.getAllUsers().toSet(),
+          listOf("alice", "bob", "carla")
+              .mapNotNull { runCatching { usersRepository.getUser(it) }.getOrNull() }
+              .toSet(),
       )
 
   private fun repositoryWith(
@@ -280,9 +287,9 @@ class DataRepositoryLocalTest {
   fun defaultRepositories_startEmpty() = runTest {
     val repository = DataRepositoryLocal(mockk<AuthRepository>())
 
-    assertTrue(repository.eventsRepository.getAllEvents().isEmpty())
+    assertTrue(runCatching { repository.eventsRepository.getEvent("e1") }.isFailure)
     assertTrue(repository.tasksRepository.getAllTasks("e1").isEmpty())
-    assertTrue(repository.usersRepository.getAllUsers().isEmpty())
+    assertTrue(runCatching { repository.usersRepository.getUser("alice") }.isFailure)
   }
 
   /** Breaks if DataRepositoryLocal stops defaulting to an in-memory placed objects repository. */
@@ -862,6 +869,136 @@ class DataRepositoryLocalTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
       dataRepository.kickMember("e1", "bob", "carla")
     }
+  }
+
+  // ********************************* changeRole ********************************* //
+
+  /**
+   * Breaks if a member demoted to visitor keeps the new role from being saved, stays assigned to a
+   * task of the event or keeps it in their tasks, or also loses a task of another event.
+   */
+  @Test
+  fun changeRole_toVisitor_unassignsTheMemberFromTheTasksOfThatEventOnly() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    dataRepository.changeRole("e1", "alice", "bob", Role.VISITOR)
+
+    assertEquals(Role.VISITOR, eventsRepository.getEvent("e1").roleOf("bob"))
+    assertEquals(listOf("alice", "bob"), memberIds("e1"))
+    assertAssignees("t1", emptyList())
+    assertUser("bob", listOf("e1", "e2"), listOf("t2"))
+    assertAssignees("t2", listOf("bob"))
+  }
+
+  /**
+   * Breaks if a demoted member loses the ownership of their tasks, or if a task they own without
+   * being assigned to it leaves their tasks.
+   */
+  @Test
+  fun changeRole_toVisitor_keepsTheOwnedTasksButRemovesTheAssignedOnes() = runTest {
+    // bob owns e1 and alice is its admin; alice owns t1 and is assigned to t3, owned by bob.
+    eventsRepository.editEvent("e1", e1WithBobAsOwner)
+    dataRepository.addTask(t3)
+
+    dataRepository.changeRole("e1", "bob", "alice", Role.VISITOR)
+
+    assertAssignees("t3", emptyList())
+    assertAssignees("t1", listOf("bob"))
+    assertEquals("bob", tasksRepository.getTask("t3").ownerId)
+    assertEquals("alice", tasksRepository.getTask("t1").ownerId)
+    assertUser("alice", listOf("e1"), listOf("t1"))
+  }
+
+  /**
+   * Breaks if a role that keeps the task permissions, a promotion or a demotion between staff
+   * roles, writes anything else than the role, e.g. unassigns the member from their tasks.
+   */
+  @Test
+  fun changeRole_keepingTheTaskPermissions_onlyWritesTheRole() = runTest {
+    // Every task or user write fails, so the role must be the only write.
+    dataRepository =
+        repositoryWith(
+            BrokenUsersRepository(usersRepository, "bob", false),
+            BrokenTasksRepository(tasksRepository),
+        )
+
+    // bob, a visitor assigned to t1, is promoted to team lead, then demoted to staff.
+    listOf(Role.TEAM_LEAD, Role.STAFF).forEach { role ->
+      val before = snapshot()
+      val event = eventsRepository.getEvent("e1")
+
+      dataRepository.changeRole("e1", "alice", "bob", role)
+
+      assertEquals(event.setRole("alice", "bob", role), eventsRepository.getEvent("e1"))
+      assertEquals(before.tasks, snapshot().tasks)
+      assertEquals(before.users, snapshot().users)
+    }
+  }
+
+  /**
+   * Breaks if a member can give a role their own role does not allow, e.g. a staff member demoting
+   * the owner, someone changing their own role or giving the ownership, or if such an attempt
+   * writes anything.
+   */
+  @Test
+  fun changeRole_notAllowed_throwsAndChangesNothing() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    listOf(
+            Triple("bob", "alice", Role.VISITOR),
+            Triple("alice", "alice", Role.VISITOR),
+            Triple("alice", "bob", Role.OWNER),
+            Triple("alice", "carla", Role.VISITOR),
+        )
+        .forEach { (actorId, userId, role) ->
+          assertFailsWithoutChanges(IllegalArgumentException::class.java) {
+            dataRepository.changeRole("e1", actorId, userId, role)
+          }
+        }
+  }
+
+  /** Breaks if changing a role in an unknown event does not throw or changes any data. */
+  @Test
+  fun changeRole_unknownEvent_throwsAndChangesNothing() = runTest {
+    assertFailsWithoutChanges(NoSuchElementException::class.java) {
+      dataRepository.changeRole("unknown", "alice", "bob", Role.STAFF)
+    }
+  }
+
+  /**
+   * Breaks if a failed task or user write while demoting a member leaves the earlier writes, the
+   * new role included, in place.
+   */
+  @Test
+  fun changeRole_toVisitor_failingWrite_isUndone() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    assertRollsBack("bob") { changeRole("e1", "alice", "bob", Role.VISITOR) }
+    assertRollsBackWhenTaskEditFails { changeRole("e1", "alice", "bob", Role.VISITOR) }
+  }
+
+  /**
+   * Breaks if a demotion whose task write fails and whose event undo fails too is not reported as a
+   * DataInconsistencyException.
+   */
+  @Test
+  fun changeRole_toVisitor_failingUndo_throwsDataInconsistencyException() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+    val stored = eventsRepository
+    var edits = 0
+    // The first edit, the demotion, succeeds; its undo fails.
+    eventsRepository =
+        object : EventsRepository by stored {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            if (edits++ > 0) throw IOException("Connection lost while undoing $eventId")
+            stored.editEvent(eventId, newValue)
+          }
+        }
+    dataRepository = repositoryWith(tasks = BrokenTasksRepository(tasksRepository))
+
+    val thrown = runCatching { dataRepository.changeRole("e1", "alice", "bob", Role.VISITOR) }
+
+    assertTrue(thrown.exceptionOrNull() is DataInconsistencyException)
   }
 
   // ********************************* joinTask ********************************* //

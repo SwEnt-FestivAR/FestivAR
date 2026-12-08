@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
 import androidx.compose.foundation.BorderStroke
@@ -52,11 +53,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.Wordmark
 import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
@@ -188,15 +191,11 @@ private fun LoginScreenContent(
       Icon(
           painter = painterResource(R.drawable.app_logo),
           contentDescription = null,
-          tint = MaterialTheme.colorScheme.onSurface,
+          // The burst keeps its own lime (@color/logo_burst), in the light theme too.
+          tint = Color.Unspecified,
           modifier = Modifier.size(40.dp).testTag(LoginScreenTestTags.LOGO),
       )
-      Text(
-          text = stringResource(R.string.app_name),
-          color = MaterialTheme.colorScheme.onSurface,
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.padding(start = 8.dp).testTag(LoginScreenTestTags.TITLE),
-      )
+      Wordmark(Modifier.padding(start = 12.dp).testTag(LoginScreenTestTags.TITLE))
     }
 
     Text(
@@ -228,7 +227,6 @@ private fun LoginScreenContent(
       TextButton(onClick = onForgotPasswordClick) {
         Text(
             text = stringResource(R.string.login_forgot_password),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelSmall,
         )
       }
@@ -272,8 +270,8 @@ private fun LoginScreenContent(
       ) {
         Text(
             text = stringResource(R.string.signup_title),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelMedium,
+            textDecoration = TextDecoration.Underline,
         )
       }
     }
@@ -377,7 +375,7 @@ fun SignInButton(
       if (showGoogle) {
         Icon(
             painter = painterResource(id = R.drawable.ic_google_logo),
-            contentDescription = "Google Logo",
+            contentDescription = null,
             tint = Color.Unspecified,
         )
       }

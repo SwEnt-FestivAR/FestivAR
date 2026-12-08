@@ -22,6 +22,12 @@ class AppScreensTest {
     )
   }
 
+  /** Breaks if the task map route loses the task id that its screen reads. */
+  @Test
+  fun taskMapCarriesTheTaskId() {
+    assertEquals("TaskMap/t1", AppScreens.taskMap("t1"))
+  }
+
   /** Breaks if the event map route loses the event id that its screen reads. */
   @Test
   fun eventMapCarriesTheEventId() {

@@ -129,6 +129,128 @@ class JoinEventViewModelTest {
     assertEquals("FETE2", viewModel.uiState.value.code)
   }
 
+  /**
+   * Breaks if a letter with an accent, a digit of another script or a letter that grows when
+   * uppercased takes a cell: no event id holds one, so the code could never match.
+   */
+  @Test
+  fun aCharacterNoEventIdCanHoldIsDroppedInsteadOfTakingACell() {
+    val viewModel = viewModel()
+
+    viewModel.setCode("\u00e9f\u0663e\u00dft\u4e2d2")
+
+    assertEquals("FET2", viewModel.uiState.value.code)
+  }
+
+  /**
+   * Breaks if a complete code being read shows nothing, or if the mark stays once the events came.
+   */
+  @Test
+  fun aCompleteCodeIsMarkedAsLookedUpUntilItsEventsCame() {
+    val gate = CompletableDeferred<Unit>()
+    val slow =
+        object : EventsRepository by events {
+          override suspend fun getEventsByJoinCode(code: String): List<Event> {
+            gate.await()
+            return events.getEventsByJoinCode(code)
+          }
+        }
+    val viewModel = viewModel(eventsRepository = slow)
+
+    viewModel.setCode("FETE2")
+    assertFalse(viewModel.uiState.value.isLookingUp)
+    viewModel.setCode("FETE20")
+    assertTrue(viewModel.uiState.value.isLookingUp)
+    gate.complete(Unit)
+
+    assertFalse(viewModel.uiState.value.isLookingUp)
+    assertEquals(listOf(fete.eventId), viewModel.uiState.value.matches.map { it.id })
+  }
+
+  /** Breaks if the mark of a running lookup stays after the lookup failed or was given up. */
+  @Test
+  fun aLookupThatFailedOrWasGivenUpIsNoLongerMarkedAsRunning() {
+    val failed = viewModel(eventsRepository = offlineEvents())
+    failed.setCode("FETE20")
+    assertFalse(failed.uiState.value.isLookingUp)
+
+    val never =
+        object : EventsRepository by events {
+          override suspend fun getEventsByJoinCode(code: String): List<Event> =
+              CompletableDeferred<List<Event>>().await()
+        }
+    val givenUp = viewModel(eventsRepository = never)
+    givenUp.setCode("FETE20")
+    assertTrue(givenUp.uiState.value.isLookingUp)
+    givenUp.setCode("FETE2")
+    assertFalse(givenUp.uiState.value.isLookingUp)
+  }
+
+  /** An events repository where [goneId] was deleted after the lookup: reading it finds nothing. */
+  private fun eventsWhereIsGone(goneId: String) =
+      object : EventsRepository by events {
+        override suspend fun getEvent(eventId: String): Event =
+            if (eventId == goneId) throw NoSuchElementException("gone")
+            else events.getEvent(eventId)
+      }
+
+  /**
+   * Breaks if joining an event deleted since the code matched keeps its card, whose button could
+   * never work, says only that the join failed, or stays on joining.
+   */
+  @Test
+  fun anEventDeletedSinceTheCodeMatchedLosesItsCardAndIsSaidToBeGone() {
+    val viewModel = viewModel(eventsRepository = eventsWhereIsGone(noel.eventId))
+    viewModel.setCode("NOEL12")
+    assertEquals(listOf(noel.eventId), viewModel.uiState.value.matches.map { it.id })
+
+    viewModel.join(noel.eventId)
+
+    val state = viewModel.uiState.value
+    assertEquals(emptyList<FoundEventUi>(), state.matches)
+    assertEquals(R.string.join_event_gone, state.errorRes)
+    assertFalse(state.isJoining)
+    assertNull(state.joinedEventId)
+    assertEquals(0, events.writes)
+    assertEquals(0, users.writes)
+  }
+
+  /** Breaks if a deleted event takes with it the card of another event sharing its code. */
+  @Test
+  fun aDeletedEventLeavesTheCardOfAnotherEventSharingItsCode() {
+    val twin = fete.copy(eventId = "fete20-bis", title = "Twin")
+    val both = EventsRepositoryLocal(listOf(fete, twin))
+    val goneFete =
+        object : EventsRepository by both {
+          override suspend fun getEvent(eventId: String): Event =
+              if (eventId == fete.eventId) throw NoSuchElementException("gone")
+              else both.getEvent(eventId)
+        }
+    val viewModel = viewModel(eventsRepository = goneFete)
+    viewModel.setCode("FETE20")
+
+    viewModel.join(fete.eventId)
+    assertEquals(listOf(twin.eventId), viewModel.uiState.value.matches.map { it.id })
+    viewModel.join(twin.eventId)
+
+    assertEquals(twin.eventId, viewModel.uiState.value.joinedEventId)
+  }
+
+  /**
+   * Breaks if a signed-in person whose own record is missing is told the event is gone: the event
+   * is still there, so its card stays and the join is what failed.
+   */
+  @Test
+  fun aMissingUserRecordIsAFailedJoinAndNotAGoneEvent() {
+    val viewModel = viewModel(userId = "uid-nobody")
+    viewModel.setCode("NOEL12")
+
+    viewModel.join(noel.eventId)
+
+    assertEquals(R.string.join_event_join_failed, viewModel.uiState.value.errorRes)
+    assertEquals(listOf(noel.eventId), viewModel.uiState.value.matches.map { it.id })
+  }
+
   /** Breaks if the code keeps more than six characters. */
   @Test
   fun theCodeStopsAtSixCharacters() {
@@ -150,21 +272,15 @@ class JoinEventViewModelTest {
     assertFalse(viewModel.uiState.value.notFound)
   }
 
-  /** Breaks if a lookup asks the repository more than once or downloads every event. */
+  /** Breaks if a lookup asks the repository for the code more than once. */
   @Test
-  fun aLookupAsksTheRepositoryForTheCodeOnceAndNeverDownloadsEveryEvent() {
+  fun aLookupAsksTheRepositoryForTheCodeOnce() {
     var byCode = 0
-    var all = 0
     val counting =
         object : EventsRepository by events {
           override suspend fun getEventsByJoinCode(code: String): List<Event> {
             byCode++
             return events.getEventsByJoinCode(code)
-          }
-
-          override suspend fun getAllEvents(): List<Event> {
-            all++
-            return events.getAllEvents()
           }
         }
     val viewModel = viewModel(eventsRepository = counting)
@@ -172,7 +288,6 @@ class JoinEventViewModelTest {
     viewModel.setCode("FETE20")
 
     assertEquals(1, byCode)
-    assertEquals(0, all)
     assertEquals("fete2026", viewModel.uiState.value.matches.single().id)
   }
 
