@@ -497,7 +497,8 @@ class EventDetailsViewModelTest {
 
   /**
    * Breaks if a reload still running when a change of role, the deletion or a newer reload starts
-   * is not cancelled, or still writes its late event or its loading error over their result.
+   * is not cancelled, still writes its late event or its loading error over their result, or keeps
+   * the loading indicator on after a change of role or a deletion stopped it.
    */
   @Test
   fun aReloadOvertakenByAChangeADeletionOrANewerReloadNeverReachesTheState() = runTest {
@@ -510,11 +511,13 @@ class EventDetailsViewModelTest {
         }
     assertEquals(Role.TEAM_LEAD, roleBefore.event?.roleOf(visitor.uid))
     assertEquals("change of role", roleBefore, roleAfter)
+    assertFalse("change of role", roleAfter.isLoading)
 
     val (deleteBefore, deleteAfter) =
         statesAroundALateReload(staleFailure) { viewModel, _ -> viewModel.deleteEvent() }
     assertTrue(deleteBefore.isDeleted)
     assertEquals("deletion", deleteBefore, deleteAfter)
+    assertFalse("deletion", deleteAfter.isLoading)
 
     val (reloadBefore, reloadAfter) =
         statesAroundALateReload(staleEvent) { viewModel, stored ->
