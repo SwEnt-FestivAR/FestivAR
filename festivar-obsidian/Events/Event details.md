@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
@@ -10,10 +11,12 @@ The event details screen is the page of one event. Every member sees its title, 
 ## Behaviour
 
 - Reached by tapping a card on [[Events overview]], or after joining or opening an event on [[Join event]].
-- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), so changes made on other screens or by other people show up when coming back.
-  - Until the first load ends the body is empty: there is no loading indicator.
-  - A reload keeps the event shown until its result arrives.
-  - If the load fails, the event is cleared and the centred text "Something wrong happened while fetching the event. Please try again" is shown. There is no retry button; the next resume loads again.
+- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), and when the user swipes the page down, so changes made on other screens or by other people show up.
+  - Until the first load ends, a progress indicator is shown in the middle of the screen.
+  - A reload keeps the event shown, with the swipe indicator at the top, until its result arrives.
+  - If the first load fails, the error "Something wrong happened while fetching the event. Please try again" is shown in the middle with "Retry".
+  - If a reload fails, the event and its actions stay, with the same error and "Retry" above them. The error goes away at the next successful load, or when a change of role or a kick is saved.
+  - If the event no longer exists (for example it was deleted on another phone), the state is reset to `isDeleted = true` and the screen calls `onEventDeleted`, which returns to the overview.
   - If the loaded event does not list the current user in `roles` (for example they were kicked), the state is reset to `isKicked = true` and the screen calls `onKicked`, which returns to the overview.
 - Content, top to bottom:
   1. Top bar: a back arrow and, if the user can edit the event and no deletion is running, a "More event actions" menu with "Edit event" and, if the user can delete it and nothing is being updated or deleted, "Delete event".
@@ -41,8 +44,8 @@ The event details screen is the page of one event. Every member sees its title, 
 Files in `ui/event/details/`.
 
 - `EventDetailsScreen(viewModel, onBack, onTasksButtonClicked, onAnnouncementsClicked, onChatsClicked, onEditClicked, modifier, onEventDeleted, onKicked, onArClicked: (title: String) -> Unit)` in `EventDetailsScreen.kt`: collects `uiState`, fetches on `ON_RESUME`, and calls the latest `onEventDeleted` / `onKicked` (through `rememberUpdatedState`) when `isDeleted` / `isKicked` become true. It builds `EventDetailsActions` and draws the private `EventDetailsContent`.
-- `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`.
-- `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: `EventInfo` when an event is loaded, else the fetch error text. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
+- `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`, `onRefresh`.
+- `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: a `RefreshableStateList` (see [[Refreshable state list]]) given `isLoading`, `hasNoItems = event == null`, the fetch error when `hasLoadError`, `onRefresh` and the page padding, which shows `EventInfo` as its only item with `page(event)`. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
 - `EventInfo`, `OpenTasksStat`, `JoinCodeRow`, `EventLinks`, `EventLinkRow` (private) draw the sections above.
 - `MembersEntry(event, state, actions, startOpen = false)` in `EventDetailsMembers.kt`: the `PeopleRow`, the `UserListBottomSheet`, and the private `MemberActions`, which switches between `MemberDialog`, `OptionPickerDialog` and two `FestivarConfirmDialog`s. State held with `rememberSaveable`: `showMembers`, `selectedId`, and per member `pickingRole`, `pendingRole`, `confirmingKick`.
 - `EventMembers.kt`: `Event.membersByRole()` sorts members by descending `Role.ordinal`; `Event.tasksOf(userId)` counts the tasks whose `assignees` contain the user.
@@ -61,12 +64,14 @@ Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId
 
 | Field | Meaning |
 |---|---|
-| `event: Event?` | The loaded event, `null` until a load succeeds or after a failed load. |
+| `event: Event?` | The loaded event, `null` until a load succeeds. A failed reload keeps it. |
 | `permissions: EventDetailsPermissions` | What the current user can do; everything false or empty until loaded. |
 | `isUpdating` | A role change or a kick is being saved. |
-| `errorMsg: Int?` | String resource of the latest failure. Without an event it is the load error; with one it is an action error. |
+| `errorMsg: Int?` | String resource of the latest failed change or deletion. |
+| `isLoading` | The event is being loaded or reloaded. |
+| `hasLoadError` | The latest load failed. Cleared by a successful load or a saved change. |
 | `isDeleting` | The deletion is running. Stays true after a success. |
-| `isDeleted` | The event was deleted; the screen leaves. |
+| `isDeleted` | The event was deleted, here or elsewhere as a load found; the screen leaves. |
 | `isKicked` | A load found the user is no longer a member; the screen leaves. |
 | `canDelete` (computed) | `permissions.canDeleteEvent && !isUpdating && !isDeleting`. |
 
@@ -76,12 +81,12 @@ Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId
 
 Functions:
 
-- `fetchEvent()`: does nothing while updating or deleting. Cancels the previous load, clears `errorMsg`, calls `eventsRepository.getEvent(eventId)`, then `ensureActive()`. Sets `isKicked` or the event with its permissions. A failure (after another `ensureActive()`) clears the event and permissions and sets `R.string.event_details_fetch_error`.
+- `fetchEvent()`: does nothing while updating or deleting. Cancels the previous load, sets `isLoading`, clears `errorMsg`, calls `eventsRepository.getEvent(eventId)`, then `ensureActive()`. Sets `isKicked`, or the event with its permissions and no `hasLoadError`. A `NoSuchElementException` resets the state to `isDeleted = true`. Any other failure (after another `ensureActive()`) keeps the event and permissions and sets `hasLoadError`.
 - `deleteEvent()`: atomically sets `isDeleting` if `canDelete` (`getAndUpdate`), cancels the load in progress, then calls `dataRepository.deleteEvent(eventId)`. Success sets `isDeleted`. A failure resets `isDeleting` and sets `R.string.event_details_delete_error`.
 - `changeRole(userId, newRole)`: calls `dataRepository.changeRole(eventId, currentUserId, userId, newRole)`, then reads the event again. Error message: `R.string.event_details_change_role_failed`.
 - `kickMember(userId)`: calls `dataRepository.kickMember(eventId, currentUserId, userId)`, then reads the event again. Error message: `R.string.event_details_kick_failed`.
 - `clearError()`: sets `errorMsg = null`.
-- Private `save(failedMsg, applyAndResult)`: shared by the two changes. Requires a loaded event and no running change or deletion, cancels the load in progress, sets `isUpdating`, then shows the returned event with recomputed permissions or the error. The cancelled load is not restarted.
+- Private `save(failedMsg, applyAndResult)`: shared by the two changes. Requires a loaded event and no running change or deletion, cancels the load in progress, sets `isUpdating` and turns `isLoading` off, then shows the returned event with recomputed permissions and no `hasLoadError`, or the error. The cancelled load is not restarted.
 
 All work runs in `viewModelScope`; the state is a `MutableStateFlow`.
 

@@ -73,10 +73,11 @@ Around that:
 
 - `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]])
 - `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]])
+- `ui/event/details/EventDetailsScreen.kt` ([[Event details]]), with `page`
 - `ui/event/overview/EventsOverviewScreen.kt` ([[Events]])
 - `ui/task/overview/TaskOverviewScreen.kt` ([[Tasks overview]])
 
-The announcement feed, the chats overview and the events overview use `EmptyState` from [[State components]] as their empty state; the task overview uses its own centred line.
+The announcement feed, the chats overview and the events overview use `EmptyState` from [[State components]] as their empty state; the task overview uses its own centred line. Event details shows a single page, so it gives no empty state.
 
 ## Files
 
