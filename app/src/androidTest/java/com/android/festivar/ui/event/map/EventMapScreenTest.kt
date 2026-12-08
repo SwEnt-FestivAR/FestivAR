@@ -49,6 +49,7 @@ class EventMapScreenTest {
                 eventsRepository = eventsRepository,
             ),
             "event-1",
+            "owner",
         )
     composeTestRule.setContent { AppTheme { EventMapScreen(viewModel, onBack = { backCalls++ }) } }
   }
