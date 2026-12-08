@@ -9,7 +9,7 @@ The event details screen is the page of one event. Every member sees its title, 
 
 ## Behaviour
 
-- Reached by tapping a card on [[Events overview]], or after joining or opening an event on [[Join event]].
+- Reached by tapping a card on [[Events overview]], or after joining or opening an event on [[Join event]], or right after creating an event on [[Create event]].
 - The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), so changes made on other screens or by other people show up when coming back.
   - Until the first load ends the body is empty: there is no loading indicator.
   - A reload keeps the event shown until its result arrives.
