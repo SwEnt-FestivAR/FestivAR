@@ -191,7 +191,8 @@ private fun LoginScreenContent(
       Icon(
           painter = painterResource(R.drawable.app_logo),
           contentDescription = null,
-          tint = MaterialTheme.colorScheme.primary,
+          // The burst keeps its own lime (@color/logo_burst), in the light theme too.
+          tint = Color.Unspecified,
           modifier = Modifier.size(40.dp).testTag(LoginScreenTestTags.LOGO),
       )
       Wordmark(Modifier.padding(start = 12.dp).testTag(LoginScreenTestTags.TITLE))

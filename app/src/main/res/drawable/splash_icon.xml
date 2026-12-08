@@ -10,9 +10,13 @@
      burst's axis, has centre (75.132, 121.04) and radius 101.81, so the whole is scaled by 0.94
      (farthest point at 95.7) and moved so that centre lands on (144, 144).
      The burst is @string/logo_burst_path, the one path of the launcher icon and app_logo, scaled by 3.
-     Wordmark from res/font/bricolage_grotesque.ttf. The colours are @color/logo_burst (burst and
-     box), @color/logo_on_burst ("AR") and @color/splash_ink ("Festiv"), which values-night
-     overrides, so this one file serves both light and dark mode.
+     Wordmark from res/font/bricolage_grotesque.ttf.
+     This file is the light start screen and splash_icon_night the dark one: the same drawing with
+     other colours. Theme.App.Starting names one or the other next to the background colour
+     (values/themes.xml, values-night/themes.xml), and no colour here has a night value, so the
+     icon and the background are chosen by the same theme and cannot disagree when the system is
+     in dark mode and the app is set to light (seen on a Samsung phone: light background with the
+     night colours). The burst is lime in both. The outlines are strings in values/logo_path.xml.
      Lint's VectorRaster and VectorPath warnings about drawing cost are ignored: the system splash
      requires this 288dp size, the paths are the Figma logo as is, and it is drawn once per launch. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -38,34 +42,16 @@
     </group>
     <group android:translateX="-11">
       <path
-          android:fillColor="@color/splash_ink"
-          android:pathData="M2.643 175.88V152.12H7.816V175.88ZM5.105 166.99V162.741H18.957V166.99ZM5.105 156.547V152.12H20.317V156.547Z" />
-      <path
-          android:fillColor="@color/splash_ink"
-          android:pathData="M31.334 176.372Q28.994 176.372 27.171 175.73Q25.348 175.089 24.08 173.856Q22.812 172.624 22.144 170.84Q21.475 169.056 21.475 166.772Q21.475 164.527 22.118 162.638Q22.76 160.748 23.981 159.367Q25.201 157.986 26.97 157.231Q28.739 156.476 30.962 156.476Q33.126 156.476 34.812 157.186Q36.499 157.897 37.627 159.296Q38.756 160.695 39.291 162.727Q39.827 164.758 39.66 167.401L24.85 167.512V164.683L36.685 164.574L34.863 166.014Q35.096 164.099 34.599 162.876Q34.102 161.653 33.143 161.073Q32.184 160.493 31.015 160.493Q29.651 160.493 28.614 161.222Q27.576 161.951 27.005 163.327Q26.433 164.703 26.433 166.678Q26.433 169.72 27.771 171.157Q29.109 172.595 31.317 172.595Q32.331 172.595 33.026 172.325Q33.722 172.055 34.179 171.624Q34.637 171.194 34.907 170.651Q35.178 170.109 35.335 169.564L39.841 170.554Q39.545 171.879 38.9 172.949Q38.255 174.019 37.213 174.785Q36.171 175.551 34.721 175.961Q33.271 176.372 31.334 176.372Z" />
-      <path
-          android:fillColor="@color/splash_ink"
-          android:pathData="M50.509 176.372Q48.59 176.372 47.052 176.012Q45.515 175.651 44.394 174.97Q43.274 174.288 42.589 173.336Q41.903 172.383 41.689 171.206L45.634 169.592Q45.805 170.361 46.438 171.055Q47.071 171.748 48.176 172.162Q49.281 172.575 50.846 172.575Q52.484 172.575 53.384 172.087Q54.284 171.598 54.284 170.684Q54.284 170.008 53.774 169.613Q53.264 169.217 52.304 168.929Q51.343 168.642 49.961 168.376Q48.625 168.084 47.249 167.708Q45.874 167.331 44.692 166.684Q43.511 166.036 42.786 164.974Q42.061 163.912 42.061 162.285Q42.061 160.535 42.988 159.243Q43.914 157.952 45.72 157.214Q47.526 156.476 50.096 156.476Q52.449 156.476 54.207 157.11Q55.964 157.744 57.1 158.905Q58.235 160.066 58.633 161.696L54.433 163.101Q54.295 162.224 53.728 161.584Q53.161 160.944 52.248 160.609Q51.335 160.275 50.112 160.275Q48.58 160.275 47.724 160.779Q46.869 161.284 46.869 162.135Q46.869 162.807 47.425 163.233Q47.981 163.659 48.993 163.929Q50.006 164.199 51.363 164.494Q52.798 164.781 54.165 165.156Q55.532 165.531 56.642 166.149Q57.753 166.768 58.405 167.777Q59.058 168.787 59.058 170.372Q59.058 172.259 58.048 173.607Q57.038 174.956 55.132 175.664Q53.225 176.372 50.509 176.372Z" />
-      <path
-          android:fillColor="@color/splash_ink"
-          android:pathData="M68.843 176.323Q65.658 176.323 64.169 174.635Q62.679 172.948 62.679 169.288V161.054H59.939L60.027 156.986H61.915Q63.022 156.98 63.564 156.656Q64.105 156.332 64.238 155.467L64.696 152.761H67.633V156.968H72.42V161.204H67.633V169.079Q67.633 170.359 68.247 170.95Q68.86 171.541 70.114 171.541Q70.794 171.541 71.435 171.388Q72.075 171.235 72.555 170.912V175.748Q71.435 176.113 70.499 176.218Q69.562 176.323 68.843 176.323Z" />
-      <path
-          android:fillColor="@color/splash_ink"
-          android:pathData="M75.407 175.88V156.968H80.574V175.88ZM78.005 154.154Q76.479 154.154 75.673 153.515Q74.868 152.876 74.868 151.651Q74.868 150.405 75.675 149.76Q76.482 149.115 78.003 149.115Q79.557 149.115 80.364 149.76Q81.172 150.405 81.172 151.647Q81.172 152.864 80.363 153.509Q79.555 154.154 78.005 154.154Z" />
-      <path
-          android:fillColor="@color/splash_ink"
-          android:pathData="M88.967 175.88 82.645 157.003H88.382L92.366 171.782H92.944L96.955 157.003H102.462L96.111 175.88Z" />
+          android:fillColor="@color/splash_festiv_light"
+          android:pathData="@string/splash_festiv_path" />
     </group>
     <path
-        android:fillColor="@color/logo_burst"
-        android:pathData="M106.132,144H150.132A10,10 0 0 1 160.132,154V174A10,10 0 0 1 150.132,184H106.132A10,10 0 0 1 96.132,174V154A10,10 0 0 1 106.132,144Z" />
+        android:fillColor="@color/splash_ar_box_light"
+        android:pathData="@string/splash_ar_box_path" />
     <group android:translateX="3">
       <path
-          android:fillColor="@color/logo_on_burst"
-          android:pathData="M102.769 175.88 110.904 152.12H118.492L126.625 175.88H120.986L114.98 156.216H114.448L108.413 175.88ZM107.347 171.205V167.655H122.8V171.205Z" />
-      <path
-          android:fillColor="@color/logo_on_burst"
-          android:pathData="M129.183 175.88V152.12H138.833Q140.763 152.12 142.349 152.422Q143.935 152.725 145.157 153.312Q146.38 153.899 147.229 154.742Q148.078 155.584 148.507 156.683Q148.937 157.782 148.937 159.116Q148.937 160.373 148.545 161.389Q148.152 162.406 147.357 163.169Q146.562 163.932 145.378 164.407Q144.193 164.883 142.61 165.092V165.603Q144.449 165.805 145.542 166.464Q146.635 167.124 147.268 168.245Q147.902 169.367 148.373 171.008L149.779 175.88H144.055L142.967 171.391Q142.639 169.949 142.031 169.13Q141.422 168.31 140.486 167.971Q139.551 167.633 138.191 167.633H134.356V175.88ZM134.356 163.741H138.467Q140.91 163.741 142.233 162.807Q143.555 161.874 143.555 159.911Q143.555 157.969 142.328 157.036Q141.101 156.104 138.588 156.104H134.356Z" />
+          android:fillColor="@color/splash_ar_light"
+          android:pathData="@string/splash_ar_path" />
     </group>
   </group>
 </vector>
