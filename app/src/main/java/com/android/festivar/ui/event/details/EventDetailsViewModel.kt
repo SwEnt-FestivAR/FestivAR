@@ -47,8 +47,8 @@ data class MemberPermissions(
 
 /**
  * What the current user can do on the Event Details screen, decided by their role in the event.
- * Everything is `false` or empty by default, so nothing is offered while the event loads or after
- * an error.
+ * Everything is `false` or empty by default, so nothing is offered until the event is loaded. A
+ * failed reload keeps the permissions of the event shown.
  *
  * @property canEditEvent whether the screen offers to edit (and close) the event.
  * @property canDeleteEvent whether the screen offers to delete the event.
@@ -196,10 +196,10 @@ class EventDetailsViewModel(
    * Deletes the event, its tasks and the links of its members, then sets
    * [EventDetailsUIState.isDeleted] so the screen leaves. [EventDetailsUIState.isDeleting] stays
    * true after a success, since the screen is left for good. A failure keeps the event shown and
-   * sets [EventDetailsUIState.errorMsg]. It cancels the load in progress, whose older event would
-   * otherwise overwrite the shown one or replace it with the loading error; the load is not
-   * restarted, so after a failed deletion the event from before that load stays until the next
-   * [fetchEvent]. Does nothing unless [EventDetailsUIState.canDelete].
+   * sets [EventDetailsUIState.errorMsg]. It cancels the load in progress, whose older event or
+   * loading error would otherwise reach the state after it; the load is not restarted, so after a
+   * failed deletion the event from before that load stays until the next [fetchEvent]. Does nothing
+   * unless [EventDetailsUIState.canDelete].
    */
   fun deleteEvent() {
     val before = _uiState.getAndUpdate {
@@ -253,8 +253,8 @@ class EventDetailsViewModel(
    * event is being deleted, then shows the event it returns with the permissions recomputed and no
    * loading error, or [failedMsg] if it fails. [EventDetailsUIState.isUpdating] is set before the
    * save starts, so a second tap does nothing until it ends. It cancels the load in progress, whose
-   * older event would overwrite the saved one or replace it with the loading error; the load is not
-   * restarted, so after a failed save the event from before that load stays until the next
+   * older event or loading error would otherwise reach the state after the saved one; the load is
+   * not restarted, so after a failed save the event from before that load stays until the next
    * [fetchEvent].
    */
   private fun save(@StringRes failedMsg: Int, applyAndResult: suspend () -> Event) {
