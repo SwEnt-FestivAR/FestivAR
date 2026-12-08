@@ -48,7 +48,7 @@ import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.components.people.PeopleCardTestTags
-import com.android.festivar.ui.event.create.CreateEventScreenTestTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
@@ -369,23 +369,21 @@ class EndToEndTest {
 
       waitUntilTagExists(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
       composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON).performClick()
-      waitUntilTagExists(CreateEventScreenTestTags.NAME_FIELD)
+      waitUntilTagExists(EventFormTestTags.NAME_FIELD)
       composeTestRule
-          .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .onNodeWithTag(EventFormTestTags.NAME_FIELD)
           .performTextInput(CREATED_EVENT_TITLE)
       Espresso.closeSoftKeyboard()
       // The real clock is needed: the event must be upcoming to show in the lists checked below
       val today = LocalDate.now()
       composeTestRule.pickDays(
-          CreateEventScreenTestTags.DATES_FIELD,
+          EventFormTestTags.DATES_FIELD,
           today.plusDays(1),
           today.plusDays(2),
       )
-      composeTestRule
-          .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-          .performTextInput("Vidy")
+      composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("Vidy")
       Espresso.closeSoftKeyboard()
-      composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+      composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
       // A saved event returns to the overview and is listed under the upcoming chip
       waitUntilTagExists(EventsOverviewScreenTestTags.UPCOMING_CHIP)

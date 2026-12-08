@@ -28,83 +28,21 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.map.LocationSearchState
-import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
-import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.event.EventFormColumn
 import com.android.festivar.ui.event.EventFormImage
 import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
-import com.android.festivar.ui.event.EventFormTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.EventFormTopBar
-import com.android.festivar.ui.event.EventImageTags
 import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 
+/** The test tags of the Create event screen only; those of its form are [EventFormTestTags]. */
 object CreateEventScreenTestTags {
-  const val DELETE_IMAGE_BUTTON: String = "DeleteImageButton"
-  const val IMAGE_PREVIEW: String = "ImagePreview"
-  const val DELETE_IMAGE_CONFIRM_DIALOG = "deleteImageConfirmDialog"
-  const val DELETE_IMAGE_CONFIRM_BUTTON = "deleteImageConfirmButton"
-  const val DELETE_IMAGE_DISMISS_BUTTON = "deleteImageDismissButton"
-  const val NAVIGATION_BUTTON = "navigationButton"
-  const val TITLE = "title"
-  const val NAME_FIELD = "nameField"
-  const val DATES_FIELD = "datesField"
-  const val START_TIME_FIELD = "startTimeField"
-  const val END_TIME_FIELD = "endTimeField"
-  const val LOCATION_FIELD = "locationField"
-  const val LOCATION_RESULT = "locationResult"
-  const val LOCATION_ATTRIBUTION = "locationAttribution"
-  const val LOCATION_NO_RESULT = "locationNoResult"
-  const val LOCATION_ERROR = "locationError"
-  const val DESCRIPTION_FIELD = "descriptionField"
-  const val NAME_ERROR = "nameError"
-  const val END_DATE_ERROR = "endDateError"
-  const val CREATE_BUTTON = "createButton"
-  const val SAVING_INDICATOR = "createEventSaving"
-  const val SAVE_ERROR = "createEventSaveError"
-  const val DISCARD_DIALOG = "createEventDiscardDialog"
-  const val DISCARD_BUTTON = "createEventDiscardButton"
-  const val KEEP_EDITING_BUTTON = "createEventKeepEditingButton"
-  const val IMAGE_SELECT_BUTTON = "imageSelectButton"
+  const val SCREEN = "createEventScreen"
 }
-
-private val createEventFieldTags =
-    EventFieldsTestTags(
-        name = CreateEventScreenTestTags.NAME_FIELD,
-        dates = CreateEventScreenTestTags.DATES_FIELD,
-        startTime = CreateEventScreenTestTags.START_TIME_FIELD,
-        endTime = CreateEventScreenTestTags.END_TIME_FIELD,
-        location = CreateEventScreenTestTags.LOCATION_FIELD,
-        notes = CreateEventScreenTestTags.DESCRIPTION_FIELD,
-        nameError = CreateEventScreenTestTags.NAME_ERROR,
-        timesError = CreateEventScreenTestTags.END_DATE_ERROR,
-        locationSuggestions =
-            LocationSearchTags(
-                result = CreateEventScreenTestTags.LOCATION_RESULT,
-                attribution = CreateEventScreenTestTags.LOCATION_ATTRIBUTION,
-                noResult = CreateEventScreenTestTags.LOCATION_NO_RESULT,
-                error = CreateEventScreenTestTags.LOCATION_ERROR,
-            ),
-    )
-
-private val createEventImageTags =
-    EventImageTags(
-        preview = CreateEventScreenTestTags.IMAGE_PREVIEW,
-        delete = CreateEventScreenTestTags.DELETE_IMAGE_BUTTON,
-        select = CreateEventScreenTestTags.IMAGE_SELECT_BUTTON,
-    )
-
-private val createEventFormTags =
-    EventFormTags(
-        title = CreateEventScreenTestTags.TITLE,
-        back = CreateEventScreenTestTags.NAVIGATION_BUTTON,
-        submit = CreateEventScreenTestTags.CREATE_BUTTON,
-        saving = CreateEventScreenTestTags.SAVING_INDICATOR,
-        saveError = CreateEventScreenTestTags.SAVE_ERROR,
-    )
 
 private val createEventLabels =
     EventFormLabels(
@@ -173,9 +111,9 @@ fun CreateEventScreen(
         title = stringResource(R.string.create_event_discard_title),
         onConfirm = viewModel::confirmDiscard,
         onDismiss = viewModel::cancelDiscard,
-        modifier = Modifier.testTag(CreateEventScreenTestTags.DISCARD_DIALOG),
-        confirmModifier = Modifier.testTag(CreateEventScreenTestTags.DISCARD_BUTTON),
-        dismissModifier = Modifier.testTag(CreateEventScreenTestTags.KEEP_EDITING_BUTTON),
+        modifier = Modifier.testTag(EventFormTestTags.DISCARD_DIALOG),
+        confirmModifier = Modifier.testTag(EventFormTestTags.DISCARD_BUTTON),
+        dismissModifier = Modifier.testTag(EventFormTestTags.KEEP_EDITING_BUTTON),
     )
   }
 
@@ -187,9 +125,9 @@ fun CreateEventScreen(
         dismissText = stringResource(R.string.create_event_delete_image_cancel),
         onConfirm = viewModel::confirmDeleteImage,
         onDismiss = viewModel::cancelDeleteImage,
-        modifier = Modifier.testTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
-        confirmModifier = Modifier.testTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
-        dismissModifier = Modifier.testTag(CreateEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON),
+        modifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
+        confirmModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
+        dismissModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON),
     )
   }
 }
@@ -208,13 +146,12 @@ fun CreateEventContent(
     launchPicker: ((String) -> Unit) = {},
 ) {
   Scaffold(
-      modifier = modifier,
+      modifier = modifier.testTag(CreateEventScreenTestTags.SCREEN),
       containerColor = MaterialTheme.colorScheme.background,
-      topBar = { EventFormTopBar(createEventLabels, createEventFormTags, actions.onBack) },
+      topBar = { EventFormTopBar(createEventLabels, actions.onBack) },
       bottomBar = {
         EventFormSaveBar(
             labels = createEventLabels,
-            tags = createEventFormTags,
             canSubmit = state.canCreate,
             isSaving = state.isSaving,
             errorMsg = state.errorMsg,
@@ -226,7 +163,6 @@ fun CreateEventContent(
       EventFormImage(
           imageUrl = state.imageUrl,
           isSaving = state.isSaving,
-          tags = createEventImageTags,
           onPickImage = { launchPicker(EVENT_IMAGE_MIME_TYPE) },
           onDeleteImage = actions.onDeleteImageClick,
       )
@@ -239,7 +175,6 @@ fun CreateEventContent(
           notes = state.notes,
           allowPast = false,
           enabled = !state.isSaving,
-          testTags = createEventFieldTags,
           onNameChange = actions.onNameChange,
           onRangeChange = actions.onRangeChange,
           onLocationChange = actions.onLocationChange,

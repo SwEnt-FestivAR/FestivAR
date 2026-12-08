@@ -35,87 +35,25 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.map.LocationSearchState
-import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
-import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.event.EventFormColumn
 import com.android.festivar.ui.event.EventFormImage
 import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
-import com.android.festivar.ui.event.EventFormTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.EventFormTopBar
-import com.android.festivar.ui.event.EventImageTags
 import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+/** The test tags of the Edit event screen only; those of its form are [EventFormTestTags]. */
 object EditEventScreenTestTags {
   const val SCREEN = "editEventScreen"
   const val LOADING = "editEventLoading"
-  const val BACK_BUTTON = "editEventBackButton"
-  const val TITLE = "editEventTitle"
-  const val NAME_FIELD = "editEventNameField"
-  const val DATES_FIELD = "editEventDatesField"
-  const val START_TIME_FIELD = "editEventStartTimeField"
-  const val END_TIME_FIELD = "editEventEndTimeField"
-  const val LOCATION_FIELD = "editEventLocationField"
-  const val LOCATION_RESULT = "editEventLocationResult"
-  const val LOCATION_ATTRIBUTION = "editEventLocationAttribution"
-  const val LOCATION_NO_RESULT = "editEventLocationNoResult"
-  const val LOCATION_ERROR = "editEventLocationError"
-  const val DESCRIPTION_FIELD = "editEventDescriptionField"
-  const val NAME_ERROR = "editEventNameError"
-  const val END_DATE_ERROR = "editEventEndDateError"
-  const val SAVE_BUTTON = "editEventSaveButton"
-  const val SAVING_INDICATOR = "editEventSaving"
   const val FETCH_ERROR = "editEventFetchError"
-  const val SAVE_ERROR = "editEventSaveError"
-  const val DISCARD_CONFIRM = "editEventDiscardConfirm"
-  const val DISCARD_KEEP_EDITING = "editEventDiscardKeepEditing"
-  const val DELETE_IMAGE_BUTTON = "editEventDeleteImageButton"
-  const val IMAGE_PREVIEW = "editEventImagePreview"
-  const val DELETE_IMAGE_CONFIRM_DIALOG = "editEventDeleteImageConfirmDialog"
-  const val DELETE_IMAGE_CONFIRM_BUTTON = "editEventDeleteImageConfirmButton"
-  const val DELETE_IMAGE_DISMISS_BUTTON = "editEventDeleteImageDismissButton"
-  const val IMAGE_SELECT_BUTTON = "editEventImageSelectButton"
 }
-
-private val editEventFieldTags =
-    EventFieldsTestTags(
-        name = EditEventScreenTestTags.NAME_FIELD,
-        dates = EditEventScreenTestTags.DATES_FIELD,
-        startTime = EditEventScreenTestTags.START_TIME_FIELD,
-        endTime = EditEventScreenTestTags.END_TIME_FIELD,
-        location = EditEventScreenTestTags.LOCATION_FIELD,
-        notes = EditEventScreenTestTags.DESCRIPTION_FIELD,
-        nameError = EditEventScreenTestTags.NAME_ERROR,
-        timesError = EditEventScreenTestTags.END_DATE_ERROR,
-        locationSuggestions =
-            LocationSearchTags(
-                result = EditEventScreenTestTags.LOCATION_RESULT,
-                attribution = EditEventScreenTestTags.LOCATION_ATTRIBUTION,
-                noResult = EditEventScreenTestTags.LOCATION_NO_RESULT,
-                error = EditEventScreenTestTags.LOCATION_ERROR,
-            ),
-    )
-
-private val editEventImageTags =
-    EventImageTags(
-        preview = EditEventScreenTestTags.IMAGE_PREVIEW,
-        delete = EditEventScreenTestTags.DELETE_IMAGE_BUTTON,
-        select = EditEventScreenTestTags.IMAGE_SELECT_BUTTON,
-    )
-
-private val editEventFormTags =
-    EventFormTags(
-        title = EditEventScreenTestTags.TITLE,
-        back = EditEventScreenTestTags.BACK_BUTTON,
-        submit = EditEventScreenTestTags.SAVE_BUTTON,
-        saving = EditEventScreenTestTags.SAVING_INDICATOR,
-        saveError = EditEventScreenTestTags.SAVE_ERROR,
-    )
 
 private val editEventLabels =
     EventFormLabels(
@@ -208,12 +146,11 @@ fun EditEventContent(
   Scaffold(
       modifier = modifier.testTag(EditEventScreenTestTags.SCREEN),
       containerColor = MaterialTheme.colorScheme.background,
-      topBar = { EventFormTopBar(editEventLabels, editEventFormTags, actions.onBack) },
+      topBar = { EventFormTopBar(editEventLabels, actions.onBack) },
       bottomBar = {
         if (state.event != null) {
           EventFormSaveBar(
               labels = editEventLabels,
-              tags = editEventFormTags,
               canSubmit = state.canSave,
               isSaving = state.isSaving,
               errorMsg = state.errorMsg,
@@ -228,7 +165,6 @@ fun EditEventContent(
             EventFormImage(
                 imageUrl = state.imageUrl,
                 isSaving = state.isSaving,
-                tags = editEventImageTags,
                 onPickImage = { launchPicker(EVENT_IMAGE_MIME_TYPE) },
                 onDeleteImage = actions.onDeleteImageClick,
             )
@@ -241,7 +177,6 @@ fun EditEventContent(
                 notes = state.notes,
                 allowPast = true,
                 enabled = !state.isSaving,
-                testTags = editEventFieldTags,
                 onNameChange = actions.onNameChange,
                 onRangeChange = actions.onRangeChange,
                 onLocationChange = actions.onLocationChange,
@@ -287,8 +222,9 @@ fun EditEventContent(
         title = stringResource(R.string.edit_event_discard_title),
         onConfirm = actions.onConfirmDiscard,
         onDismiss = actions.onCancelDiscard,
-        confirmModifier = Modifier.testTag(EditEventScreenTestTags.DISCARD_CONFIRM),
-        dismissModifier = Modifier.testTag(EditEventScreenTestTags.DISCARD_KEEP_EDITING),
+        modifier = Modifier.testTag(EventFormTestTags.DISCARD_DIALOG),
+        confirmModifier = Modifier.testTag(EventFormTestTags.DISCARD_BUTTON),
+        dismissModifier = Modifier.testTag(EventFormTestTags.KEEP_EDITING_BUTTON),
     )
   }
 
@@ -300,9 +236,9 @@ fun EditEventContent(
         dismissText = stringResource(R.string.create_event_delete_image_cancel),
         onConfirm = actions.onConfirmDeleteImage,
         onDismiss = actions.onCancelDeleteImage,
-        modifier = Modifier.testTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
-        confirmModifier = Modifier.testTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
-        dismissModifier = Modifier.testTag(EditEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON),
+        modifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG),
+        confirmModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON),
+        dismissModifier = Modifier.testTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON),
     )
   }
 }

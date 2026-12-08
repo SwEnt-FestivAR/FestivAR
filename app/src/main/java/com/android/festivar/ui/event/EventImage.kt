@@ -42,12 +42,6 @@ import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 
-/** The test tags of the image views of the event forms that no screen sets for itself. */
-object EventImageTestTags {
-  /** The spinner shown while the image of the event loads. */
-  const val LOADING = "eventImageLoading"
-}
-
 /** The type of file the image picker of the event forms lets the user choose. */
 const val EVENT_IMAGE_MIME_TYPE = "image/*"
 
@@ -97,7 +91,6 @@ enum class IconsType {
  *
  * @param icon What is shown above [text]: a camera, a warning or a spinner.
  * @param text The text under the icon.
- * @param loadingTestTag The test tag of the spinner shown for [IconsType.LOAD].
  */
 @Composable
 fun ImagePlaceholderPicker(
@@ -106,7 +99,6 @@ fun ImagePlaceholderPicker(
     text: String,
     enabled: Boolean = true,
     onEditImageClick: () -> Unit = {},
-    loadingTestTag: String = EventImageTestTags.LOADING,
 ) {
   // Source - https://stackoverflow.com/a/67039676
   // Posted by Gabriele Mariotti, modified by community. See post 'Timeline' for change history
@@ -165,7 +157,7 @@ fun ImagePlaceholderPicker(
               modifier =
                   Modifier.padding(PlaceholderContentPadding)
                       .size(LoadingSpinnerSize)
-                      .testTag(loadingTestTag),
+                      .testTag(EventFormTestTags.IMAGE_LOADING),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               strokeWidth = LoadingSpinnerStroke,
           )
@@ -186,8 +178,6 @@ fun ImagePlaceholderPicker(
  *
  * @param url Where the image is loaded from.
  * @param isSaving Whether the form is saving: the image and its button are then disabled.
- * @param imagePreviewTestTag The test tag of the image.
- * @param deleteImageButtonTestTag The test tag of the delete button.
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -197,8 +187,6 @@ fun ImageViewer(
     isSaving: Boolean = false,
     onEditImageClick: () -> Unit = {},
     onDeleteImageClick: () -> Unit = {},
-    imagePreviewTestTag: String,
-    deleteImageButtonTestTag: String,
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     Card(
@@ -226,7 +214,7 @@ fun ImageViewer(
                     enabled = !isSaving,
                 )
               },
-          modifier = Modifier.fillMaxWidth().testTag(imagePreviewTestTag),
+          modifier = Modifier.fillMaxWidth().testTag(EventFormTestTags.IMAGE_PREVIEW),
       )
     }
     IconButton(
@@ -236,7 +224,7 @@ fun ImageViewer(
             Modifier.align(Alignment.BottomEnd)
                 .padding(DeleteButtonPadding)
                 .size(DeleteButtonSize)
-                .testTag(deleteImageButtonTestTag),
+                .testTag(EventFormTestTags.DELETE_IMAGE_BUTTON),
         colors =
             IconButtonDefaults.iconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -253,15 +241,6 @@ fun ImageViewer(
 }
 
 /**
- * The test tags of the image area of one event form, which each screen sets for itself.
- *
- * @property preview The image.
- * @property delete The button that deletes the image.
- * @property select The card that adds an image.
- */
-data class EventImageTags(val preview: String, val delete: String, val select: String)
-
-/**
  * The image area at the top of an event form: the image with its delete button, or the card to add
  * one, then the space before the fields.
  *
@@ -274,13 +253,14 @@ data class EventImageTags(val preview: String, val delete: String, val select: S
 internal fun EventFormImage(
     imageUrl: String?,
     isSaving: Boolean,
-    tags: EventImageTags,
     onPickImage: () -> Unit,
     onDeleteImage: () -> Unit,
 ) {
   if (imageUrl.isNullOrEmpty()) {
     ImagePlaceholderPicker(
-        modifier = Modifier.padding(top = ImageAreaTopPadding).testTag(tags.select),
+        modifier =
+            Modifier.padding(top = ImageAreaTopPadding)
+                .testTag(EventFormTestTags.IMAGE_SELECT_BUTTON),
         icon = IconsType.CAM,
         text = stringResource(R.string.create_event_image_add),
         enabled = !isSaving,
@@ -292,8 +272,6 @@ internal fun EventFormImage(
         onEditImageClick = onPickImage,
         onDeleteImageClick = onDeleteImage,
         isSaving = isSaving,
-        imagePreviewTestTag = tags.preview,
-        deleteImageButtonTestTag = tags.delete,
     )
   }
   Spacer(modifier = Modifier.height(ImageAreaBottomSpace))

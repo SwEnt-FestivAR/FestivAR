@@ -50,22 +50,36 @@ private val EventFormSavingSpinnerSize = 16.dp
 /** The width of the line of that spinner. */
 private val EventFormSavingSpinnerStroke = 2.dp
 
-/**
- * The test tags of the parts of an event form around its fields, which each screen sets for itself.
- *
- * @property title The title in the top bar.
- * @property back The back button of the top bar.
- * @property submit The button at the bottom.
- * @property saving The spinner of the button while the form is saved.
- * @property saveError The error shown above the button after a failed save.
- */
-data class EventFormTags(
-    val title: String,
-    val back: String,
-    val submit: String,
-    val saving: String,
-    val saveError: String,
-)
+/** The test tags of the event forms, the same on the create and the edit screen. */
+object EventFormTestTags {
+  const val TITLE = "eventFormTitle"
+  const val BACK_BUTTON = "eventFormBackButton"
+  const val NAME_FIELD = "eventFormNameField"
+  const val NAME_ERROR = "eventFormNameError"
+  const val DATES_FIELD = "eventFormDatesField"
+  const val START_TIME_FIELD = "eventFormStartTimeField"
+  const val END_TIME_FIELD = "eventFormEndTimeField"
+  const val END_DATE_ERROR = "eventFormEndDateError"
+  const val LOCATION_FIELD = "eventFormLocationField"
+  const val LOCATION_RESULT = "eventFormLocationResult"
+  const val LOCATION_ATTRIBUTION = "eventFormLocationAttribution"
+  const val LOCATION_NO_RESULT = "eventFormLocationNoResult"
+  const val LOCATION_ERROR = "eventFormLocationError"
+  const val DESCRIPTION_FIELD = "eventFormDescriptionField"
+  const val IMAGE_SELECT_BUTTON = "eventFormImageSelectButton"
+  const val IMAGE_PREVIEW = "eventFormImagePreview"
+  const val IMAGE_LOADING = "eventFormImageLoading"
+  const val DELETE_IMAGE_BUTTON = "eventFormDeleteImageButton"
+  const val DELETE_IMAGE_CONFIRM_DIALOG = "eventFormDeleteImageConfirmDialog"
+  const val DELETE_IMAGE_CONFIRM_BUTTON = "eventFormDeleteImageConfirmButton"
+  const val DELETE_IMAGE_DISMISS_BUTTON = "eventFormDeleteImageDismissButton"
+  const val SUBMIT_BUTTON = "eventFormSubmitButton"
+  const val SAVING_INDICATOR = "eventFormSaving"
+  const val SAVE_ERROR = "eventFormSaveError"
+  const val DISCARD_DIALOG = "eventFormDiscardDialog"
+  const val DISCARD_BUTTON = "eventFormDiscardButton"
+  const val KEEP_EDITING_BUTTON = "eventFormKeepEditingButton"
+}
 
 /**
  * The texts that differ between the event forms.
@@ -83,17 +97,17 @@ data class EventFormLabels(
 /** The top bar of the event forms: the back button and the title of [labels]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EventFormTopBar(labels: EventFormLabels, tags: EventFormTags, onBack: () -> Unit) {
+internal fun EventFormTopBar(labels: EventFormLabels, onBack: () -> Unit) {
   TopAppBar(
       title = {
         Text(
             text = stringResource(labels.title),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.testTag(tags.title),
+            modifier = Modifier.testTag(EventFormTestTags.TITLE),
         )
       },
       navigationIcon = {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(tags.back)) {
+        IconButton(onClick = onBack, modifier = Modifier.testTag(EventFormTestTags.BACK_BUTTON)) {
           Icon(
               imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
               contentDescription = stringResource(labels.back),
@@ -116,7 +130,6 @@ internal fun EventFormTopBar(labels: EventFormLabels, tags: EventFormTags, onBac
 @Composable
 internal fun EventFormSaveBar(
     labels: EventFormLabels,
-    tags: EventFormTags,
     canSubmit: Boolean,
     isSaving: Boolean,
     @StringRes errorMsg: Int?,
@@ -126,7 +139,7 @@ internal fun EventFormSaveBar(
     errorMsg?.let {
       FestivarFieldError(
           message = stringResource(it),
-          modifier = Modifier.testTag(tags.saveError),
+          modifier = Modifier.testTag(EventFormTestTags.SAVE_ERROR),
       )
     }
     Button(
@@ -139,7 +152,7 @@ internal fun EventFormSaveBar(
                     vertical = EventFormButtonVerticalPadding,
                 )
                 .height(EventFormButtonHeight)
-                .testTag(tags.submit),
+                .testTag(EventFormTestTags.SUBMIT_BUTTON),
         shape = RoundedCornerShape(EventFormButtonCornerRadius),
         colors =
             ButtonDefaults.buttonColors(
@@ -151,7 +164,9 @@ internal fun EventFormSaveBar(
     ) {
       if (isSaving) {
         CircularProgressIndicator(
-            modifier = Modifier.size(EventFormSavingSpinnerSize).testTag(tags.saving),
+            modifier =
+                Modifier.size(EventFormSavingSpinnerSize)
+                    .testTag(EventFormTestTags.SAVING_INDICATOR),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             strokeWidth = EventFormSavingSpinnerStroke,
         )
