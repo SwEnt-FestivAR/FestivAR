@@ -19,6 +19,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateTimeRange
@@ -27,9 +28,11 @@ import com.android.festivar.ui.event.IconsType
 import com.android.festivar.ui.event.ImagePlaceholderPicker
 import com.android.festivar.ui.event.ImageViewer
 import com.android.festivar.ui.theme.AppTheme
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -350,5 +353,30 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
+  }
+
+  /** Breaks if leaving the form by confirming the discard keeps its uploaded image in storage. */
+  @Test
+  fun confirmingTheDiscardDeletesTheUploadedImage() {
+    val imageUrl = "https://example.com/image.png"
+    val imageStorage = mockk<ImageStorage>(relaxed = true)
+    val viewModel =
+        CreateEventViewModel(
+            DataRepositoryLocal(
+                authRepository = mockk(),
+                usersRepository = UsersRepositoryLocal(listOf(creator)),
+                imageStorage = imageStorage,
+            ),
+            creator.uid,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+    viewModel.setImageUrlForTesting(imageUrl)
+    composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    coVerify(exactly = 1) { imageStorage.delete(imageUrl) }
   }
 }
