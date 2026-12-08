@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -438,6 +439,35 @@ class ChatScreenRobolectricTest {
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
     assertNull(sentMessage)
+  }
+
+  /**
+   * Breaks if the message field, the send, attach or voice button stays enabled while a message
+   * sends, or any of them stays disabled after the send fails.
+   */
+  @Test
+  fun messageBoxDisabledWhileSendingAndEnabledAfterFailure() {
+    val state =
+        mutableStateOf(
+            ChatUiState(chat = sampleChat, isLoading = false, isMember = true, isSending = true)
+        )
+    composeTestRule.setContent {
+      AppTheme { ChatContent(state = state.value, currentUserId = "u2") }
+    }
+    val boxTags =
+        listOf(
+            ChatScreenTestTags.INPUT_FIELD,
+            ChatScreenTestTags.SEND_BUTTON,
+            ChatScreenTestTags.ATTACH_IMAGE_BUTTON,
+            "chatScreenMicButton",
+        )
+
+    boxTags.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+
+    state.value = state.value.copy(isSending = false, errorMsg = R.string.chat_send_failed)
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Again")
+
+    boxTags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
   }
 
   /** Breaks if a load error shows no error, or its Retry does not call onRetry. */
