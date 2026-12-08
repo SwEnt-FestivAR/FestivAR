@@ -7,8 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -25,6 +27,9 @@ class WordmarkTest {
 
   private val wordmarkTag = "wordmark"
 
+  private val appName =
+      InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.app_name)
+
   /** Breaks if the wordmark is read in two pieces, or loses its name, for a screen reader. */
   @Test
   fun wordmark_isAnnouncedAsTheAppName() {
@@ -36,10 +41,16 @@ class WordmarkTest {
       }
     }
 
-    val appName =
-        InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.app_name)
     composeTestRule.onNodeWithTag(wordmarkTag).assertContentDescriptionEquals(appName)
     composeTestRule.onAllNodesWithText("Festiv").assertCountEquals(0)
     composeTestRule.onAllNodesWithText("AR").assertCountEquals(0)
+  }
+
+  /** Breaks if the wordmark preview fails to compose, or no longer draws the wordmark. */
+  @Test
+  fun wordmarkPreview_showsTheWordmark() {
+    composeTestRule.setContent { WordmarkPreview() }
+
+    composeTestRule.onNodeWithContentDescription(appName).assertIsDisplayed()
   }
 }
