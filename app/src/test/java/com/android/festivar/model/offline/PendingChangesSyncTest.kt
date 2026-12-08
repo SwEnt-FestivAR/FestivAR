@@ -3,6 +3,7 @@ package com.android.festivar.model.offline
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import java.io.IOException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -12,14 +13,20 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+/**
+ * Under Robolectric, since the store turns the changes into JSON with the `org.json` of Android.
+ */
+@RunWith(RobolectricTestRunner::class)
 class PendingChangesSyncTest {
   private val first = change("c1", "t1")
   private val second = change("c2", "t2")
 
   /** Sends the changes of the tasks, with the answer [answer] gives, and records what it sent. */
   private class FakeReplayer(
-      var answer: (PendingChange) -> ReplayResult = { ReplayResult.Applied }
+      var answer: suspend (PendingChange) -> ReplayResult = { ReplayResult.Applied }
   ) : PendingChangeReplayer {
     override val collection = "tasks"
     val sent = mutableListOf<PendingChange>()
@@ -135,6 +142,38 @@ class PendingChangesSyncTest {
 
     assertEquals(listOf(first, second), replayer.sent)
     assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if a sync stopped while it sends a change forgets that change. */
+  @Test
+  fun aSyncStoppedWhileItSends_keepsTheChange() = runTest {
+    val store = storeWith(first)
+    val replayer = FakeReplayer { awaitCancellation() }
+    val sync =
+        PendingChangesSync(store, ConnectivityRepositoryLocal(), listOf(replayer), backgroundScope)
+    val job = sync.start()
+    runCurrent()
+
+    job.cancel()
+    runCurrent()
+
+    assertEquals(listOf(first), store.changes.value)
+  }
+
+  /** Breaks if a change made offline while the one of its document is sent is lost. */
+  @Test
+  fun aChangeMergedWhileItsDocumentIsSent_isKept() = runTest {
+    val store = storeWith(first)
+    val later = first.copy(id = "c3", data = mapOf("title" to "later"))
+    val replayer = FakeReplayer {
+      store.add(later)
+      ReplayResult.Applied
+    }
+
+    startSync(store, ConnectivityRepositoryLocal(online = true), replayer)
+
+    assertEquals(listOf(first), replayer.sent)
+    assertEquals(listOf(first.copy(data = later.data)), store.changes.value)
   }
 
   /** Breaks if a change of a collection nothing sends is lost, or holds back the others. */
