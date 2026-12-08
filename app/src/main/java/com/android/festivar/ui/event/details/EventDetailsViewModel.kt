@@ -219,18 +219,17 @@ class EventDetailsViewModel(
   }
 
   /**
-   * Gives [newRole] to the member [userId] and saves it, on the latest stored event so that changes
-   * made meanwhile are kept.
+   * Gives [newRole] to the member [userId] with [DataRepository.changeRole], which also unassigns
+   * them from the tasks of the event if [newRole] can no longer see or take tasks, then reloads the
+   * event.
    *
    * @param newRole The [Role] they get, among [MemberPermissions.assignableRoles].
    */
-  fun changeRole(userId: String, newRole: Role) {
-    save(R.string.event_details_change_role_failed) {
-      val updated = eventsRepository.getEvent(eventId).setRole(currentUserId, userId, newRole)
-      eventsRepository.editEvent(eventId, updated)
-      updated
-    }
-  }
+  fun changeRole(userId: String, newRole: Role) =
+      save(R.string.event_details_change_role_failed) {
+        dataRepository.changeRole(eventId, currentUserId, userId, newRole)
+        eventsRepository.getEvent(eventId)
+      }
 
   /** Kicks the member [userId] out of the event with [DataRepository.kickMember]. */
   fun kickMember(userId: String) =

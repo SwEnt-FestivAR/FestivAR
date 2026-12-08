@@ -116,6 +116,7 @@ class EventDetailsActions(
     val onTasksButtonClicked: () -> Unit = {},
     val onAnnouncementsClicked: () -> Unit = {},
     val onChatsClicked: () -> Unit = {},
+    val onMapClicked: () -> Unit = {},
     val onArClicked: () -> Unit = {},
     val onEditClicked: () -> Unit = {},
     val onDeleteEvent: () -> Unit = {},
@@ -136,6 +137,7 @@ class EventDetailsActions(
  * @param onTasksButtonClicked called when the "See tasks" button is clicked.
  * @param onAnnouncementsClicked called when the "Announcements" row is clicked.
  * @param onChatsClicked called when the "Chats" row is clicked.
+ * @param onMapClicked called when the map card is clicked, to open the full-screen map.
  * @param onEditClicked called when the organizer picks "Edit event" in the menu.
  * @param modifier modifier applied to the event content.
  * @param onEventDeleted called once the event is deleted, to leave the screen.
@@ -152,6 +154,7 @@ fun EventDetailsScreen(
     onChatsClicked: () -> Unit,
     onEditClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    onMapClicked: () -> Unit = {},
     onEventDeleted: () -> Unit = {},
     onKicked: () -> Unit = {},
     onArClicked: (title: String) -> Unit = {},
@@ -173,6 +176,7 @@ fun EventDetailsScreen(
               onTasksButtonClicked = onTasksButtonClicked,
               onAnnouncementsClicked = onAnnouncementsClicked,
               onChatsClicked = onChatsClicked,
+              onMapClicked = onMapClicked,
               onArClicked = { uiState.event?.let { onArClicked(it.title) } },
               onEditClicked = onEditClicked,
               onDeleteEvent = viewModel::deleteEvent,
@@ -321,7 +325,7 @@ private fun EventInfo(
 
     EventLinks(event = event, state = state, actions = actions)
 
-    event.location?.let { EventLocationCard(it.position) }
+    event.location?.let { EventLocationCard(it.position, actions.onMapClicked) }
   }
 }
 

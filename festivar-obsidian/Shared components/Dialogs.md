@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
@@ -10,8 +11,8 @@ The `ui/components/dialogs` package holds the dialogs shared by the screens. The
 ## FestivarConfirmDialog
 
 - An `AlertDialog` with 20dp rounded corners, `title` as its title, `message` as its text, a confirm button and a dismiss button. Both buttons are the internal `DialogButton`.
-- The confirm button calls `onConfirm`. Its label is drawn in `error` when `destructive` is true, otherwise in `onPrimaryContainer`.
-- The dismiss button, and a tap outside the dialog or the back gesture (`onDismissRequest`), call `onDismiss`. The dismiss label is drawn in `onSurface`.
+- The confirm button calls `onConfirm`. Its label is drawn in `error` when `destructive` is true, otherwise in `primary`.
+- The dismiss button, and a tap outside the dialog or the back gesture (`onDismissRequest`), call `onDismiss`. The dismiss label is always drawn in `onSurfaceVariant`, so the button that steps back is quieter than the one that acts.
 - The dialog does not close itself: the caller removes it from the composition in its callbacks.
 - Parameters:
   - `title: String`: what is asked, e.g. "Discard this task?".
@@ -23,9 +24,9 @@ The `ui/components/dialogs` package holds the dialogs shared by the screens. The
   - `modifier: Modifier = Modifier`: applied to the `AlertDialog`.
   - `confirmModifier: Modifier = Modifier`: applied to the confirm button, e.g. for a test tag.
   - `dismissModifier: Modifier = Modifier`: applied to the dismiss button, e.g. for a test tag.
-  - `destructive: Boolean = true`: whether the confirm label is drawn in the error colour.
+  - `destructive: Boolean = true`: whether the confirm label is drawn in the error colour (true) or in `primary` (false). The dismiss label does not depend on it.
 - Test tags: none of its own. Callers tag the dialog and its buttons through the three modifiers.
-- Used in: `ui/authentication/login/LoginScreen.kt` ([[Authentication]]); `ui/event/create/CreateEventScreen.kt`, `ui/event/details/EventDetailsMembers.kt`, `ui/event/details/EventDetailsScreen.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]); `ui/voicenote/VoiceNoteSection.kt` ([[Voice notes and audio]]).
+- Used in: `ui/authentication/login/LoginScreen.kt` ([[Authentication]]); `ui/chat/details/ChatDetailsScreen.kt` ([[Chat]]); `ui/event/create/CreateEventScreen.kt`, `ui/event/details/EventDetailsMembers.kt`, `ui/event/details/EventDetailsScreen.kt`, `ui/event/edit/EditEventScreen.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]); `ui/voicenote/VoiceNoteSection.kt` ([[Voice notes and audio]]).
 
 ## FestivarDiscardDialog
 
@@ -81,7 +82,7 @@ These three composables are `internal`, so only code in the app module uses them
 
 - `DialogSurface(modifier: Modifier, content: @Composable () -> Unit)`: the card of the custom dialogs. A full-width `Surface` with 20dp rounded corners in `surfaceContainerHigh`, whose content is a `Column` padded 20dp at the start, top and bottom and 12dp at the end. Used by `MemberDialog` and `OptionPickerDialog`.
 - `DialogCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier)`: a 40dp `IconButton` with the `Close` icon and the content description "Close" (`R.string.action_close`). Used by `MemberDialog` and `OptionPickerDialog`.
-- `DialogButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer)`: a `TextButton` whose label colour is `contentColor` instead of Material's `primary`. Used by `FestivarConfirmDialog` and by `FestivarTimePickerDialog` in [[Date and time components]].
+- `DialogButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentColor: Color = MaterialTheme.colorScheme.primary)`: a `TextButton` whose label colour is `contentColor`, `primary` by default for the button that does the action. A button that steps back passes `onSurfaceVariant`, and a destructive confirm passes `error`. Used by `FestivarConfirmDialog` and by `FestivarTimePickerDialog` in [[Date and time components]].
 
 ## Files
 

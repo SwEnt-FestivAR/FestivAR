@@ -1,4 +1,5 @@
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="announcement_details_load_failed">Impossible de charger l\'annonce.</string>
     <string name="announcement_details_save_failed">Impossible de mettre à jour l\'annonce.</string>
@@ -12,5 +13,4 @@
     <string name="announcement_details_open_link">Ouvrir le lien</string>
     <string name="announcement_details_pin_to_top">Épingler en haut</string>
     <string name="announcement_details_unpin_from_top">Désépingler</string>
-    <string name="announcement_details_retry">Réessayer</string>
 </resources>

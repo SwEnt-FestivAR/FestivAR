@@ -52,6 +52,7 @@ import com.android.festivar.ui.announcement.feed.AnnouncementFeedScreenTestTags
 import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
+import com.android.festivar.ui.chat.mychats.MyChatsScreenTestTags
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
@@ -1153,6 +1154,20 @@ class MainActivityNavigationTest {
 
     waitUntilTagExists(ProfileScreenTestTags.TITLE)
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.TITLE).assertIsDisplayed()
+  }
+
+  /** Breaks if the My chats tab is not drawn, has no destination or is not shown selected. */
+  @Test
+  fun theMyChatsTabOpensMyChats() {
+    seedNoEvents()
+    setContentStartingOn(AppScreens.EventsOverview.name)
+
+    waitUntilTagExists(BottomNavigationBarTestTags.BOTTOM_NAVIGATION_BAR)
+    composeTestRule.onNodeWithTag(tabTag(NavigationTab.MY_CHATS)).performClick()
+
+    waitUntilTagExists(MyChatsScreenTestTags.TITLE)
+    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(tabTag(NavigationTab.MY_CHATS)).assertIsSelected()
   }
 
   private fun tabTag(tab: NavigationTab) = BottomNavigationBarTestTags.getTestTagForTab(tab)

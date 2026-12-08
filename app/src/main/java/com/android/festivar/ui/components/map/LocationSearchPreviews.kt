@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -34,6 +36,13 @@ private val PreviewLongPlace =
     Location(
         "Stade Olympique de la Pontaise, Avenue de la Pontaise, Lausanne, Vaud, Switzerland",
         GeoPosition(46.54, 6.62),
+    )
+
+/** A second long name, to show that two of them in a row can be told apart. */
+private val PreviewSecondLongPlace =
+    Location(
+        "Théâtre de Vidy, Avenue Émile-Henri-Jaques-Dalcroze, Lausanne, Vaud, Switzerland",
+        GeoPosition(46.52, 6.60),
     )
 
 /** A field of the previews: a preview draws no popup, so a menu is drawn under it by hand. */
@@ -90,17 +99,23 @@ internal fun LocationSearchFieldPreview() {
   }
 }
 
-/** The typed field with each menu under it: places, a long name that wraps, no result, an error. */
+/**
+ * The typed field with each menu under it: one place, which has no divider, several places, long
+ * names that wrap, no result, an error.
+ */
 @Preview(showBackground = true)
 @Composable
 internal fun LocationSuggestionsPreview() {
   AppTheme {
     Column(
-        Modifier.padding(PreviewPadding),
+        Modifier.verticalScroll(rememberScrollState()).padding(PreviewPadding),
         verticalArrangement = Arrangement.spacedBy(PreviewSpacing),
     ) {
+      PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace)))
       PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace, PreviewSecondPlace)))
-      PreviewFieldWithMenu(LocationSearchState.Results(listOf(PreviewPlace, PreviewLongPlace)))
+      PreviewFieldWithMenu(
+          LocationSearchState.Results(listOf(PreviewLongPlace, PreviewSecondLongPlace))
+      )
       PreviewFieldWithMenu(LocationSearchState.NoResult)
       PreviewFieldWithMenu(LocationSearchState.Error)
     }

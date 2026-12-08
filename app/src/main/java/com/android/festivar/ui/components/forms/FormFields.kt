@@ -17,9 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,21 +81,6 @@ internal fun limitEdit(old: String, new: String, maxLength: Int): String {
 }
 
 /**
- * Colors of the fields. Material draws the focused border, label and cursor in `primary`, the lime
- * of the app, which is too flashy and hard to read on the light background. They use the dark green
- * of the theme instead; the other states keep the Material defaults.
- */
-@Composable
-private fun festivarFieldColors(): TextFieldColors {
-  val accent = MaterialTheme.colorScheme.onPrimaryContainer
-  return OutlinedTextFieldDefaults.colors(
-      focusedBorderColor = accent,
-      focusedLabelColor = accent,
-      cursorColor = accent,
-  )
-}
-
-/**
  * Outlined text field in the FestivAR style, with its label sitting on the border.
  *
  * Colors and text style come from the app theme. Pass a test tag through [modifier]. Show an error
@@ -154,7 +137,6 @@ fun FestivarTextField(
               )
             }
           } else null,
-      colors = festivarFieldColors(),
       shape = FieldShape,
   )
 }
@@ -191,7 +173,6 @@ fun FestivarPickerField(
       textStyle = MaterialTheme.typography.bodyLarge,
       singleLine = true,
       isError = isError,
-      colors = festivarFieldColors(),
       shape = FieldShape,
       interactionSource = interactionSource,
   )
@@ -237,11 +218,17 @@ enum class FieldError {
   /** The estimated time is not a number of minutes, at least 1. */
   INVALID_ESTIMATED_TIME,
 
+  /** The estimated time is above the longest one a task can have. */
+  TOO_LONG_ESTIMATED_TIME,
+
   /** The selected DateTime range is in the past. */
   OUTDATED,
 
   /** Fewer people than are already assigned. */
   TOO_FEW_SLOTS,
+
+  /** A number of people below the fewest or above the most a task can need. */
+  PEOPLE_OUT_OF_RANGE,
 }
 
 /** The string resource of the message shown under a field for [error]. */
@@ -257,8 +244,10 @@ fun fieldErrorMessageRes(error: FieldError): Int =
       FieldError.TOO_LONG_CHAT_NAME -> R.string.field_error_too_long_chat_name
       FieldError.END_BEFORE_START -> R.string.field_error_end_before_start
       FieldError.INVALID_ESTIMATED_TIME -> R.string.field_error_invalid_estimated_time
+      FieldError.TOO_LONG_ESTIMATED_TIME -> R.string.field_error_too_long_estimated_time
       FieldError.OUTDATED -> R.string.field_error_outdated
       FieldError.TOO_FEW_SLOTS -> R.string.field_error_too_few_slots
+      FieldError.PEOPLE_OUT_OF_RANGE -> R.string.field_error_people_out_of_range
     }
 
 /**

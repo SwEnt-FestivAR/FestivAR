@@ -26,7 +26,7 @@ The list content is chosen by the first matching case:
 
 Around that:
 
-- Inline error: when `errorMessage != null && !hasNoItems`, a row is added above the list (20dp of horizontal padding) with the message in `bodyMedium` and the `error` colour and a `RetryButton` beside it. The items stay visible under it. The condition does not look at `filterEmptyState`, so the inline error also appears above the filter empty state.
+- Inline error: when `errorMessage != null && !hasNoItems`, a row is added above the list (20dp of horizontal padding) with the message in `bodyMedium` and the `error` colour and a compact `RetryButton` beside it (the error state keeps the default one). The items stay visible under it. The condition does not look at `filterEmptyState`, so the inline error also appears above the filter empty state.
 - Pull-to-refresh indicator: `isRefreshing = isLoading && !hasNoItems`. On the first load only the centred spinner is shown; on a later refresh the current list stays and only the pull indicator is shown.
 - Refresh: pulling the list down and tapping either Retry button both call `onRefresh`.
 - Scroll state: `key(listKey) { rememberLazyListState() }`. A new `listKey` gives a new scroll state, so the list starts at the top again (for example after a new filter is selected).
@@ -74,8 +74,9 @@ Around that:
 - `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]])
 - `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]])
 - `ui/event/overview/EventsOverviewScreen.kt` ([[Events]])
+- `ui/task/overview/TaskOverviewScreen.kt` ([[Tasks overview]])
 
-All three also import `EmptyState` from [[State components]].
+The announcement feed, the chats overview and the events overview use `EmptyState` from [[State components]] as their empty state; the task overview uses its own centred line.
 
 ## Files
 

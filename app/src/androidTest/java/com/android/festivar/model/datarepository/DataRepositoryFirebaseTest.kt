@@ -6,6 +6,11 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryFirebase
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TaskRepositoryFirebase
@@ -59,7 +64,23 @@ class DataRepositoryFirebaseTest {
   private val usersRepository = UsersRepositoryFirebase(Firebase.firestore)
   private val tasksRepository = TaskRepositoryFirebase(Firebase.firestore)
   private val eventsRepository = EventRepositoryFirebase(Firebase.firestore)
+  private val placedObjectsRepository = PlacedObjectsRepositoryFirebase(Firebase.firestore)
   private lateinit var dataRepository: DataRepository
+
+  /** Two objects placed on the site of `e1`, which only the tests about them store. */
+  private val stage =
+      PlacedObject(
+          objectId = "o1",
+          eventId = e1,
+          name = "Main stage",
+          kind = PlacedObjectKind.STAGE,
+          position = LocalPosition(12.5, -4.0),
+          widthMeters = 20.0,
+          depthMeters = 10.0,
+          heightMeters = 6.0,
+          rotationDegrees = 45.0,
+      )
+  private val tent = stage.copy(objectId = "o2", name = "Tent", kind = PlacedObjectKind.TENT)
 
   /** A task of `e1` that is not stored yet, owned by bob and assigned to alice. */
   private val newTask
@@ -108,6 +129,9 @@ class DataRepositoryFirebaseTest {
     val db = Firebase.firestore
     listOf(e1, e3).forEach { db.collection("events").document(it).delete().await() }
     listOf(t1, t3).forEach { db.collection(TASK_COLLECTION_PATH).document(it).delete().await() }
+    placedObjectsRepository.getObjects(e1).forEach {
+      placedObjectsRepository.deleteObject(e1, it.objectId)
+    }
     listOf(alice, bob, carla).forEach {
       db.collection(USER_COLLECTION_PATH).document(it).delete().await()
     }
@@ -119,7 +143,13 @@ class DataRepositoryFirebaseTest {
   // The repositories are built here rather than taken from the providers, which other instrumented
   // tests replace. The authentication is not used by any operation.
   private fun repositoryWith(users: UsersRepository) =
-      DataRepositoryFirebase(mockk<AuthRepository>(), tasksRepository, eventsRepository, users)
+      DataRepositoryFirebase(
+          mockk<AuthRepository>(),
+          tasksRepository,
+          eventsRepository,
+          users,
+          placedObjectsRepository = placedObjectsRepository,
+      )
 
   /** Everything this test stored, as ids, so it can be compared before and after an operation. */
   private suspend fun snapshot() =
@@ -230,6 +260,20 @@ class DataRepositoryFirebaseTest {
   }
 
   /**
+   * Breaks if deleting an event in Firestore leaves the objects placed on its site: they would stay
+   * stored for an event that no longer exists.
+   */
+  @Test
+  fun deleteEvent_removesTheObjectsPlacedOnItsSite() = runBlocking {
+    placedObjectsRepository.addObject(stage)
+    placedObjectsRepository.addObject(tent)
+
+    dataRepository.deleteEvent(e1)
+
+    assertEquals(emptyList<PlacedObject>(), placedObjectsRepository.getObjects(e1))
+  }
+
+  /**
    * Breaks if joining an event in Firestore does not add the user to its members and the event to
    * the user.
    */
@@ -249,6 +293,23 @@ class DataRepositoryFirebaseTest {
     assertEquals(listOf(alice), memberIds(e1))
     assertAssignees(t1, emptyList())
     assertUser(bob, emptyList(), emptyList())
+  }
+
+  /**
+   * Breaks if demoting a member to visitor in Firestore does not store the new role, or leaves them
+   * in the assignees of the event's tasks or the tasks in their tasks.
+   */
+  @Test
+  fun changeRole_toVisitor_storesTheRoleAndUnassignsTheMemberFromTheTasks() = runBlocking {
+    val event = eventsRepository.getEvent(e1)
+    eventsRepository.editEvent(e1, event.setRole(alice, bob, Role.STAFF))
+
+    dataRepository.changeRole(e1, alice, bob, Role.VISITOR)
+
+    assertEquals(Role.VISITOR, eventsRepository.getEvent(e1).roleOf(bob))
+    assertEquals(listOf(alice, bob), memberIds(e1))
+    assertAssignees(t1, emptyList())
+    assertUser(bob, listOf(e1), emptyList())
   }
 
   /**
@@ -309,6 +370,31 @@ class DataRepositoryFirebaseTest {
     dataRepository = repositoryWith(brokenUsers)
 
     assertFailsWithoutChanges<IOException> { dataRepository.deleteEvent(e1) }
+  }
+
+  /**
+   * Breaks if a failed write while deleting an event leaves its placed objects deleted in
+   * Firestore: the event is put back by the undo, so its objects must be too, as they were.
+   */
+  @Test
+  fun failingWrite_putsThePlacedObjectsBackInFirestore() = runBlocking {
+    placedObjectsRepository.addObject(stage)
+    placedObjectsRepository.addObject(tent)
+    val brokenUsers =
+        object : UsersRepository by usersRepository {
+          override suspend fun editUser(uId: String, newValue: User) {
+            if (uId == bob) throw IOException("Connection lost while editing $uId")
+            usersRepository.editUser(uId, newValue)
+          }
+        }
+    dataRepository = repositoryWith(brokenUsers)
+
+    assertFailsWithoutChanges<IOException> { dataRepository.deleteEvent(e1) }
+
+    assertEquals(
+        setOf(stage, tent),
+        placedObjectsRepository.getObjects(e1).toSet(),
+    )
   }
 
   private companion object {

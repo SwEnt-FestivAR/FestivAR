@@ -31,8 +31,6 @@ enum class Permission {
   CAN_DELETE_TASK,
   /** Create a new task in the event. */
   CAN_CREATE_TASK,
-  /** Assign a task to another member whose [Role] the member's [Role] dominates. */
-  CAN_ASSIGN_TASK,
   /** See the announcements of the event. */
   CAN_SEE_ANNOUNCEMENT,
   /** Edit the announcements the member owns. */
