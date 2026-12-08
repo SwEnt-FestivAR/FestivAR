@@ -132,17 +132,20 @@ internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   }
 }
 
-/** The lime round button that plays, pauses or resumes the note. */
+/** The primary round button that plays, pauses or resumes the note. */
 @Composable
 private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit) {
   FilledIconButton(
       onClick = onClick,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
       enabled = enabled,
-      // A player with nothing to play yet keeps the lime button of the design (the "send confirm"
-      // frame), it is only not pressable.
+      // A player with nothing to play yet keeps the primary button of the design (the "send
+      // confirm" frame), it is only not pressable. The enabled colours are named too: left out,
+      // Material draws the icon in the content colour around the button instead of `onPrimary`.
       colors =
           IconButtonDefaults.filledIconButtonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
               disabledContainerColor = MaterialTheme.colorScheme.primary,
               disabledContentColor = MaterialTheme.colorScheme.onPrimary,
           ),

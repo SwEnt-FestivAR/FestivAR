@@ -25,7 +25,8 @@ import com.android.festivar.ui.theme.AppTheme
  * @param confirmModifier Modifier of the confirm button, e.g. to give it a test tag.
  * @param dismissModifier Modifier of the dismiss button, e.g. to give it a test tag.
  * @param destructive Whether the confirm button does something that cannot be undone. It is then
- *   drawn in the error color, as in the Figma dialogs; the dismiss button keeps the text color.
+ *   drawn in the error color, as in the Figma dialogs, and in `primary` otherwise. The dismiss
+ *   button is always drawn in `onSurfaceVariant`.
  */
 @Composable
 fun FestivarConfirmDialog(
@@ -51,7 +52,7 @@ fun FestivarConfirmDialog(
             text = confirmText,
             onClick = onConfirm,
             modifier = confirmModifier,
-            contentColor = if (destructive) colors.error else colors.onPrimaryContainer,
+            contentColor = if (destructive) colors.error else colors.primary,
         )
       },
       dismissButton = {
@@ -59,7 +60,7 @@ fun FestivarConfirmDialog(
             text = dismissText,
             onClick = onDismiss,
             modifier = dismissModifier,
-            contentColor = colors.onSurface,
+            contentColor = colors.onSurfaceVariant,
         )
       },
       modifier = modifier,
