@@ -60,7 +60,6 @@ import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.event.details.labelRes
-import com.android.festivar.ui.theme.AppTheme
 
 /** Test tags for [ChatFormContent]. */
 object ChatFormTestTags {
@@ -426,31 +425,5 @@ private fun User.fullName(): String =
 @Preview(showBackground = true)
 @Composable
 internal fun ChatFormContentPreview() {
-  AppTheme {
-    ChatFormContent(
-        form = ChatFormState(),
-        event = null,
-        members = emptyList(),
-        selectedMemberIds = emptySet(),
-        pinnedMemberIds = emptySet(),
-        isLoading = false,
-        isEditable = true,
-        isSaving = false,
-        canSubmit = false,
-        errorMessage = null,
-        showRetry = false,
-        labels =
-            ChatFormLabels(
-                R.string.create_chat_title,
-                R.string.create_chat_button,
-                R.string.create_chat_description,
-                R.string.create_chat_member_hint,
-            ),
-        onBack = {},
-        onNameChange = {},
-        onToggleMember = {},
-        onRetryLoad = {},
-        onSubmit = {},
-    )
-  }
+  ChatFormPreview()
 }

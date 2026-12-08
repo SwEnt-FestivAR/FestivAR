@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepositoryLocal
@@ -18,6 +19,7 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.chat.ChatFormTestTags
+import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
@@ -112,6 +114,19 @@ class EditChatScreenTest {
     composeTestRule.waitForIdle()
 
     assertTrue(wentBack)
+  }
+
+  /** Breaks if a failed edit-chat load hides its error or retry action. */
+  @Test
+  fun failedLoadShowsRetryAndLoadError() {
+    val vm = viewModel(chats = ChatRepositoryLocal(emptyList()))
+    composeTestRule.setContent { AppTheme { EditChatScreen(vm, {}, {}) } }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      vm.uiState.value.errorMsg == R.string.edit_chat_error_load_failed
+    }
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.SAVE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
   }
 
   /** Breaks if the edit chat screen preview fails to render. */
