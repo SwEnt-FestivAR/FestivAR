@@ -39,4 +39,12 @@ class SameValuesTest {
     assertFalse(sameValues(true, false))
     assertTrue(sameValues(null, null))
   }
+
+  /** Breaks if a number, a map or a list counts as the same as a value of another kind. */
+  @Test
+  fun aNumberMapOrListIsNotTheSameAsAnotherKind() {
+    assertFalse(sameValues(2L, "2"))
+    assertFalse(sameValues(mapOf("a" to 1L), listOf(1L)))
+    assertFalse(sameValues(listOf(1L), mapOf("a" to 1L)))
+  }
 }
