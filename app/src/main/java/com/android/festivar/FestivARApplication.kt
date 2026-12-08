@@ -3,6 +3,7 @@ package com.android.festivar
 
 import android.app.Application
 import com.android.festivar.model.firestore.FirestoreCache
+import com.android.festivar.model.offline.PendingChangesStoreProvider
 import com.google.firebase.FirebaseApp
 
 /**
@@ -12,6 +13,8 @@ import com.google.firebase.FirebaseApp
 class FestivARApplication : Application() {
   override fun onCreate() {
     super.onCreate()
+    // Before any screen, so that every repository keeps its offline changes in the same file.
+    PendingChangesStoreProvider.init(this)
     // Firebase is not started in the unit tests, which run without its configuration.
     if (FirebaseApp.getApps(this).isNotEmpty()) {
       FirestoreCache.init()
