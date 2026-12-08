@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -377,6 +378,7 @@ fun ChatContent(
         } else {
           ChatInputBar(
               canSend = state.canSend,
+              isSending = state.isSending,
               selectedImageUri = selectedImageUri,
               textInput = textInput,
               onTextInputChange = ::updateMessageDraft,
@@ -607,6 +609,7 @@ private fun ChatMessagesList(
  * Bottom bar component for entering and sending text messages or attaching/previewing images.
  *
  * @param canSend Whether sending messages is enabled in current state.
+ * @param isSending Whether a message is sending; the field and the image removal are disabled.
  * @param selectedImageUri Currently selected pending image URI, if any.
  * @param textInput Current message draft.
  * @param onTextInputChange Callback invoked when the draft text changes.
@@ -618,6 +621,7 @@ private fun ChatMessagesList(
 @OptIn(ExperimentalGlideComposeApi::class)
 private fun ChatInputBar(
     canSend: Boolean,
+    isSending: Boolean,
     selectedImageUri: Uri?,
     textInput: String,
     onTextInputChange: (String) -> Unit,
@@ -647,6 +651,7 @@ private fun ChatInputBar(
         )
         IconButton(
             onClick = onRemoveSelectedImage,
+            enabled = !isSending,
             modifier =
                 Modifier.align(Alignment.TopEnd)
                     .padding(4.dp)
@@ -703,7 +708,7 @@ private fun ChatInputBar(
       OutlinedTextField(
           value = textInput,
           onValueChange = { onTextInputChange(it.take(CHAT_MESSAGE_MAX_LENGTH)) },
-          enabled = canSend,
+          enabled = canSend && !isSending,
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
