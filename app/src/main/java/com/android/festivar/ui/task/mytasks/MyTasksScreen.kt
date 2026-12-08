@@ -443,7 +443,7 @@ private fun EventsSelector(
   Column(
       Modifier.fillMaxWidth()
           .clip(shape)
-          .border(1.dp, if (tinted) colors.onPrimaryContainer else colors.outline, shape)
+          .border(1.dp, if (tinted) colors.primary else colors.outline, shape)
   ) {
     Surface(
         onClick = onToggleOpen,
@@ -503,10 +503,7 @@ private fun EventsSelector(
               enabled = active,
               modifier = Modifier.testTag(MyTasksScreenTestTags.EVENTS_CLEAR),
           ) {
-            Text(
-                stringResource(R.string.mytasks_clear),
-                color = if (active) colors.onPrimaryContainer else Color.Unspecified,
-            )
+            Text(stringResource(R.string.mytasks_clear))
           }
         }
         // At most five lines high, scrolling past them, so many events never push the tasks away
