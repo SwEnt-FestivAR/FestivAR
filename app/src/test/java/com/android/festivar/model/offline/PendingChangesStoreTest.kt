@@ -106,9 +106,22 @@ class PendingChangesStoreTest {
     store.add(edit)
     store.add(create)
 
-    store.remove(edit.id)
+    store.remove(edit)
 
     assertEquals(listOf(create), store.changes.value)
+  }
+
+  /** Breaks if a change merged into the one being sent is lost when the sent one is removed. */
+  @Test
+  fun remove_keepsAChangeMergedSinceItWasRead() = runTest {
+    val store = PendingChangesStore()
+    store.add(edit)
+    val sent = store.changes.value.single()
+    store.add(edit.copy(id = "c3", data = mapOf("title" to "Newer title")))
+
+    store.remove(sent)
+
+    assertEquals(listOf(edit.copy(data = mapOf("title" to "Newer title"))), store.changes.value)
   }
 
   /** Breaks if isWaiting misses a waiting change, or sees one of another document. */
@@ -149,7 +162,7 @@ class PendingChangesStoreTest {
     fileStore().apply {
       add(edit)
       add(create)
-      remove(edit.id)
+      remove(edit)
     }
 
     assertEquals(listOf(create), fileStore().changes.value)
@@ -161,10 +174,30 @@ class PendingChangesStoreTest {
    */
   @Test
   fun theNumbersAreReadBackAsLongOrDouble() = runTest {
-    fileStore().add(edit.copy(data = mapOf("int" to 3, "whole" to 2.0, "decimal" to 2.5)))
+    fileStore()
+        .add(
+            edit.copy(
+                data =
+                    mapOf(
+                        "int" to 3,
+                        "short" to 4.toShort(),
+                        "byte" to 5.toByte(),
+                        "whole" to 2.0,
+                        "decimal" to 2.5,
+                        "float" to 1.5f,
+                    )
+            )
+        )
 
     assertEquals(
-        mapOf("int" to 3L, "whole" to 2L, "decimal" to 2.5),
+        mapOf(
+            "int" to 3L,
+            "short" to 4L,
+            "byte" to 5L,
+            "whole" to 2L,
+            "decimal" to 2.5,
+            "float" to 1.5,
+        ),
         fileStore().changes.value.single().data,
     )
   }
@@ -181,6 +214,59 @@ class PendingChangesStoreTest {
     File(folder.root, "pending.json").writeText("not json")
 
     assertTrue(fileStore().changes.value.isEmpty())
+  }
+
+  /** Breaks if a file that cannot be opened stops the app from starting. */
+  @Test
+  fun aFileThatCannotBeOpenedStartsEmpty() {
+    // A folder in its place exists but cannot be read as a file.
+    File(folder.root, "pending.json").mkdir()
+
+    assertTrue(fileStore().changes.value.isEmpty())
+  }
+
+  /** Breaks if a file with a change of an unknown kind stops the app from starting. */
+  @Test
+  fun aFileWithAnUnknownKindStartsEmpty() {
+    File(folder.root, "pending.json")
+        .writeText(
+            """[{"id":"c1","collection":"tasks","documentId":"t1","kind":"MOVE","data":{},"baseData":null}]"""
+        )
+
+    assertTrue(fileStore().changes.value.isEmpty())
+  }
+
+  /** Breaks if a file whose data is not an object stops the app from starting. */
+  @Test
+  fun aFileWithDataThatIsNotAnObjectStartsEmpty() {
+    File(folder.root, "pending.json")
+        .writeText(
+            """[{"id":"c1","collection":"tasks","documentId":"t1","kind":"EDIT","data":[1],"baseData":null}]"""
+        )
+
+    assertTrue(fileStore().changes.value.isEmpty())
+  }
+
+  /** Breaks if a map whose keys are not strings is accepted, though JSON cannot keep it. */
+  @Test
+  fun add_refusesAMapWhoseKeysAreNotStrings() = runTest {
+    val store = PendingChangesStore()
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { store.add(edit.copy(data = mapOf("takenAt" to mapOf(1 to "u1")))) }
+    }
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if a store kept in memory accepts a value that the file would refuse. */
+  @Test
+  fun add_refusesAValueThatCannotBeKeptAlsoInMemory() = runTest {
+    val store = PendingChangesStore()
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { store.add(edit.copy(data = mapOf("date" to Any()))) }
+    }
+    assertTrue(store.changes.value.isEmpty())
   }
 
   /** Breaks if a value that JSON cannot keep is accepted, or keeps the change anyway. */
