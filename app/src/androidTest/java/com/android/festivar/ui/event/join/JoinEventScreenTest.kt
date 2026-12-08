@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -480,5 +481,27 @@ class JoinEventScreenTest {
 
     composeTestRule.waitForIdle()
     assertEquals(0, backs)
+  }
+
+  /** Breaks if the code, the cells, Join or back stay blocked once a join has failed. */
+  @Test
+  fun afterAFailedJoin_theFormAndBackWorkAgain() {
+    var backs = 0
+    joinFails = true
+    startAJoin(onBack = { backs++ })
+
+    joinGate?.complete(Unit)
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(JoinEventScreenTestTags.ERROR_MESSAGE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT).assertIsEnabled()
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.cell(0)).assertIsEnabled()
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.join(event.eventId)).assertIsEnabled()
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.BACK).performClick()
+    assertEquals(1, backs)
   }
 }
