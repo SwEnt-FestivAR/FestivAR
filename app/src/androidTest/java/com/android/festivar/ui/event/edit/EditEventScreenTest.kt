@@ -183,6 +183,33 @@ class EditEventScreenTest {
     composeTestRule.onNodeWithTag(EventFormTestTags.SAVING_INDICATOR).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if a field or the image picker stays enabled while the event saves, or stays disabled
+   * once the save has failed.
+   */
+  @Test
+  fun fieldsAreDisabledWhileSavingAndEnabledAfterAFailedSave() {
+    val state = mutableStateOf(testState().copy(isSaving = true))
+    composeTestRule.setContent { AppTheme { EditEventContent(state.value, EditEventActions()) } }
+    val tags =
+        listOf(
+            EventFormTestTags.NAME_FIELD,
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.IMAGE_SELECT_BUTTON,
+        )
+
+    tags.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+
+    state.value = testState().copy(errorMsg = R.string.edit_event_error_save_failed)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVE_ERROR).assertIsDisplayed()
+    tags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+  }
+
   /** Breaks if the date picker of an event that already ended opens without its days selected. */
   @Test
   fun anEventThatEndedOpensItsDaysSelected() {
