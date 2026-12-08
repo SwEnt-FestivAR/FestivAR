@@ -52,7 +52,7 @@ internal fun EventLocationCard(
       modifier = Modifier.fillMaxWidth().height(DetailMapCardHeight),
       onClick = onClick,
   ) {
-    EventTaskPinMarkers(taskPins, showTitles = false)
+    EventTaskPinMarkers(taskPins, event = pin.position, showTitles = false)
     MapPin(pin.position, pin.kind)
   }
 }
