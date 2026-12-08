@@ -8,20 +8,16 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -36,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -49,11 +44,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
-import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.layout.floatingShadow
 import com.android.festivar.ui.components.states.FilterChip
+import com.android.festivar.ui.components.states.FilterEmptyMessage
+import com.android.festivar.ui.components.states.RefreshableStateList
+import com.android.festivar.ui.components.states.TouchingRowsSpacing
 import com.android.festivar.ui.components.tasks.PinKind
 import com.android.festivar.ui.components.tasks.TaskRow
 import java.time.LocalDate
@@ -68,10 +65,8 @@ object TaskOverviewScreenTestTags {
   const val CHIP_MINE = "overviewChipMine"
   const val CHIP_DONE = "overviewChipDone"
   const val CHIP_ALL = "overviewChipAll"
-  const val LOADING = "overviewLoading"
   const val EMPTY = "overviewEmpty"
   const val NO_RESULTS = "overviewNoResults"
-  const val ERROR_MESSAGE = "overviewError"
   const val ADD_TASK = "overviewAddTask"
 
   fun row(taskId: String) = "overviewRow$taskId"
@@ -84,8 +79,9 @@ object TaskOverviewScreenTestTags {
 /**
  * The task overview of one event, where a member picks an open task or, when their role allows it,
  * adds one. The list reloads every time the screen comes back to the front, so a task created on
- * the next screen shows up on return. A user who may not see the tasks, e.g. a visitor or a user
- * kicked out of the event, is sent back with [onBack] as soon as a load proves it.
+ * the next screen shows up on return, and when the user swipes it down. A user who may not see the
+ * tasks, e.g. a visitor or a user kicked out of the event, is sent back with [onBack] as soon as a
+ * load proves it.
  *
  * @param viewModel holds the event's tasks and the user's permissions in it; the nav graph builds
  *   it with the event and the user.
@@ -110,7 +106,7 @@ fun TaskOverviewScreen(
       onSelectFilter = viewModel::selectFilter,
       onToggleSearch = viewModel::toggleSearch,
       onQueryChange = viewModel::setQuery,
-      onRetry = viewModel::refresh,
+      onRefresh = viewModel::refresh,
       onOpenTask = onOpenTask,
       onAddTask = onAddTask,
   )
@@ -119,6 +115,7 @@ fun TaskOverviewScreen(
 /**
  * The stateless overview: everything it shows comes from [state].
  *
+ * @param onRefresh Called when the user swipes the list down or taps "Retry" after a failed load.
  * @param onAddTask Called when the Add task button is tapped. The button is shown only when
  *   [TaskOverviewPermissions.canCreateTask] of [state] is `true`.
  */
@@ -130,7 +127,7 @@ fun TaskOverviewContent(
     onSelectFilter: (OverviewFilter) -> Unit = {},
     onToggleSearch: () -> Unit = {},
     onQueryChange: (String) -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onOpenTask: (String) -> Unit = {},
     onAddTask: () -> Unit = {},
 ) {
@@ -191,38 +188,29 @@ fun TaskOverviewContent(
           )
         }
       }
-      state.errorMsg?.let { ErrorLine(stringResource(it), onRetry) }
-      if (state.isLoading && state.sections.isEmpty()) {
-        CircularProgressIndicator(
-            modifier =
-                Modifier.align(Alignment.CenterHorizontally)
-                    .padding(20.dp)
-                    .size(32.dp)
-                    .testTag(TaskOverviewScreenTestTags.LOADING)
-        )
-      }
-      if (!state.isLoading && state.errorMsg == null && state.sections.isEmpty()) {
-        // A search that finds nothing under this chip names the query instead of the filter hint
-        val (message, tag) =
-            if (state.noResultsFor != null) {
-              stringResource(R.string.overview_no_results, state.noResultsFor) to
-                  TaskOverviewScreenTestTags.NO_RESULTS
-            } else {
-              stringResource(R.string.overview_empty) to TaskOverviewScreenTestTags.EMPTY
-            }
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(20.dp).testTag(tag),
-        )
-      }
+      // A search that finds nothing under this chip names the query instead of the filter hint
+      val (emptyMessage, emptyTag) =
+          if (state.noResultsFor != null) {
+            stringResource(R.string.overview_no_results, state.noResultsFor) to
+                TaskOverviewScreenTestTags.NO_RESULTS
+          } else {
+            stringResource(R.string.overview_empty) to TaskOverviewScreenTestTags.EMPTY
+          }
       val timeFormat = rememberTimeFormat()
-      // The bottom padding keeps the last row clear of the Add task button
-      LazyColumn(
-          Modifier.weight(1f),
-          contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp),
+      RefreshableStateList(
+          isLoading = state.isLoading,
+          hasNoItems = state.hasNoTasks,
+          errorMessage = state.errorMsg?.let { stringResource(it) },
+          onRefresh = onRefresh,
+          filterEmptyState =
+              if (state.sections.isEmpty()) {
+                { FilterEmptyMessage(emptyMessage) }
+              } else null,
+          emptyState = { EmptyLine(emptyMessage, Modifier.testTag(emptyTag)) },
+          modifier = Modifier.weight(1f),
+          // A new list state for each chip, so that switching chip starts back at the top
+          listKey = state.filter,
+          itemSpacing = TouchingRowsSpacing,
       ) {
         state.sections.forEach { section ->
           val sectionTag = TaskOverviewScreenTestTags.section(section.group, section.day)
@@ -248,6 +236,18 @@ fun TaskOverviewContent(
   }
 }
 
+/** The line shown when the event has no task to show at all. */
+@Composable
+private fun EmptyLine(message: String, modifier: Modifier = Modifier) {
+  Text(
+      message,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = modifier,
+  )
+}
+
 /** The pill of the design: a primary extended button with its own floating shadow, no elevation. */
 @Composable
 private fun AddTaskButton(onClick: () -> Unit) {
@@ -263,24 +263,6 @@ private fun AddTaskButton(onClick: () -> Unit) {
           Modifier.floatingShadow(MaterialTheme.colorScheme.onSurface)
               .testTag(TaskOverviewScreenTestTags.ADD_TASK),
   )
-}
-
-/** The load error in the theme's error colour, with a retry beside it. */
-@Composable
-private fun ErrorLine(message: String, onRetry: () -> Unit) {
-  Row(
-      Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-        message,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.weight(1f).testTag(TaskOverviewScreenTestTags.ERROR_MESSAGE),
-    )
-    RetryButton(onClick = onRetry, compact = true)
-  }
 }
 
 private data class Chip(val filter: OverviewFilter, val label: Int, val tag: String)
