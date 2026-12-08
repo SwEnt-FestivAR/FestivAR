@@ -705,6 +705,43 @@ class ProfileViewModelTest {
     assertFalse(state.isSaved)
   }
 
+  /** Breaks if typing surname during a save incorrectly considers the state saved. */
+  @Test
+  fun typingSurnameDuringASaveSetsIsSavedToFalse() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository = RecordingUsersRepository(listOf(sara), editGate = gate)
+    val viewModel = createViewModel(repository)
+    advanceUntilIdle()
+
+    viewModel.updateName("Sarah")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    viewModel.updateSurname("Keller Jr.")
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertFalse(state.isSaved)
+  }
+
+  /** Breaks if completing a save without typing sets isSaved to false. */
+  @Test
+  fun typingNothingDuringASaveSetsIsSavedToTrue() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository = RecordingUsersRepository(listOf(sara), editGate = gate)
+    val viewModel = createViewModel(repository)
+    advanceUntilIdle()
+
+    viewModel.updateName("Sarah")
+    viewModel.saveChanges()
+    advanceUntilIdle()
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isSaved)
+  }
+
   /** Breaks if a failed save shows no error, loses the typed values, or cannot be retried. */
   @Test
   fun saveFailureShowsErrorMsgAndCanBeRetried() = runTest {
