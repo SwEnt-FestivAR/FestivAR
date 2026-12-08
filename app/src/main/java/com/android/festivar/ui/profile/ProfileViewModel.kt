@@ -209,7 +209,13 @@ class ProfileViewModel(
       try {
 
         repository.editUser(uId, newUser)
-        _uiState.update { it.copy(user = newUser, isSaving = false, isSaved = true) }
+        val currentState = _uiState.value
+        val matchesSnapshot =
+            currentState.name.trim() == newUser.name &&
+                currentState.surname.trim() == newUser.surname
+        _uiState.update {
+          it.copy(user = newUser, isSaving = false, isSaved = matchesSnapshot)
+        }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
