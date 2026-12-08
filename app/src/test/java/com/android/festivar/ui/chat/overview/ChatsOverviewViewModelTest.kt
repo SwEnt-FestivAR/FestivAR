@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import com.android.festivar.R
@@ -11,6 +12,7 @@ import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
@@ -255,6 +257,47 @@ class ChatsOverviewViewModelTest {
     assertEquals(loaded, viewModel.uiState.value)
   }
 
+  /**
+   * Breaks if a deleted event shows "Failed to load chats." with a Retry that can never succeed,
+   * keeps its stale rows or its New chat button, makes the screen leave, or stays "gone" after a
+   * fetch that found it.
+   */
+  @Test
+  fun aDeletedEventIsGoneAndAFetchThatFindsItAgainShowsItsChats() = runTest {
+    val creator = event(Role.STAFF_MANAGER)
+    val events = EventsRepositoryLocal(listOf(creator))
+    val viewModel = overviewViewModel(ChatRepositoryLocal(listOf(general, older)), creator, events)
+    viewModel.refreshUIState()
+
+    assertTrue(viewModel.uiState.value.permissions.canCreateChat)
+
+    events.deleteEvent(EVENT_ID)
+    viewModel.refreshUIState()
+
+    assertEquals(ChatsOverviewUIState("Festival", isGone = true), viewModel.uiState.value)
+
+    events.addEvent(creator)
+    viewModel.refreshUIState()
+
+    assertFalse(viewModel.uiState.value.isGone)
+    assertEquals(loaded.yourChats, viewModel.uiState.value.yourChats)
+  }
+
+  /**
+   * Breaks if one stored chat that cannot be read (e.g. a name over the limit) empties the overview
+   * of every member of the event.
+   */
+  @Test
+  fun aChatThatCannotBeReadIsLeftOutOfTheOverview() = runTest {
+    val repository = FakeChatRepository(listOf(general, older, newer))
+    repository.unreadable = "newer"
+    val viewModel = overviewViewModel(repository)
+
+    viewModel.refreshUIState()
+
+    assertEquals(loaded, viewModel.uiState.value)
+  }
+
   /** Breaks if the empty state only looks at the general chat or only at the user's chats. */
   @Test
   fun hasNoChatsOnlyWithoutGeneralChatAndWithoutChatOfTheUser() = runTest {
@@ -266,13 +309,14 @@ class ChatsOverviewViewModelTest {
   private fun overviewViewModel(
       chatRepository: ChatRepository?,
       event: Event = event(),
+      events: EventsRepository = EventsRepositoryLocal(listOf(event)),
       users: UsersRepository = UsersRepositoryLocal(listOf(me, alice, bob)),
   ) =
       ChatsOverviewViewModel(
           EVENT_ID,
           DataRepositoryLocal(
               FakeAuthRepository(),
-              eventsRepository = EventsRepositoryLocal(listOf(event)),
+              eventsRepository = events,
               usersRepository = users,
               chatRepository = chatRepository,
           ),
@@ -336,9 +380,11 @@ class ChatsOverviewViewModelTest {
     var calls = 0
     var failure: Exception? = null
     var gate: CompletableDeferred<Unit>? = null
+    var unreadable: String? = null
 
     override suspend fun getChat(chatId: String): Chat {
       calls++
+      require(chatId != unreadable) { "chat $chatId cannot be read" }
       failure?.let { throw it }
       gate?.let { withContext(NonCancellable) { it.await() } }
       return local.getChat(chatId)
