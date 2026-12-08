@@ -1,14 +1,17 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 package com.android.festivar.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 // Light
 private val lightScheme =
@@ -285,3 +288,6 @@ fun AppTheme(
       content = content,
   )
 }
+
+/** Whether this colour scheme is a dark one: its background is closer to black than to white. */
+internal fun ColorScheme.isDark(): Boolean = background.luminance() < 0.5f

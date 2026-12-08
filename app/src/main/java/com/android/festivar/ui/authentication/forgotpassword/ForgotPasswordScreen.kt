@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.forgotpassword
 
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -124,13 +126,12 @@ private fun ForgotPasswordScreenContent(
         if (uiState.isLoading) {
           CircularProgressIndicator(
               modifier = Modifier.size(18.dp),
-              color = MaterialTheme.colorScheme.onPrimary,
+              color = LocalContentColor.current,
               strokeWidth = 2.dp,
           )
         } else {
           Text(
               text = stringResource(R.string.forgot_password_send),
-              color = MaterialTheme.colorScheme.onPrimary,
               style = MaterialTheme.typography.labelLarge,
           )
         }
@@ -139,7 +140,7 @@ private fun ForgotPasswordScreenContent(
       if (uiState.isRequestSuccessful) {
         Text(
             text = stringResource(R.string.forgot_password_success),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag(ForgotPasswordScreenTestTags.SUCCESS_MESSAGE),
         )
@@ -166,7 +167,6 @@ private fun ForgotPasswordScreenContent(
       ) {
         Text(
             text = stringResource(R.string.forgot_password_return_to_login),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
             style = MaterialTheme.typography.labelLarge,
         )
       }

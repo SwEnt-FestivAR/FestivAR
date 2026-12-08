@@ -248,7 +248,7 @@ fun TaskOverviewContent(
   }
 }
 
-/** The pill of the design: a lime extended button with its own floating shadow, no elevation. */
+/** The pill of the design: a primary extended button with its own floating shadow, no elevation. */
 @Composable
 private fun AddTaskButton(onClick: () -> Unit) {
   ExtendedFloatingActionButton(

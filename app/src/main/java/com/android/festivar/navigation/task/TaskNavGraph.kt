@@ -6,6 +6,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.navigation.task
 
+import android.os.Bundle
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
@@ -25,10 +26,23 @@ import com.android.festivar.ui.task.details.TaskDetailsViewModel
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.task.edit.EditTaskScreen
 import com.android.festivar.ui.task.edit.EditTaskViewModel
+import com.android.festivar.ui.task.map.TaskMapScreen
+import com.android.festivar.ui.task.map.TaskMapViewModel
 import com.android.festivar.ui.task.mytasks.MyTasksScreen
 import com.android.festivar.ui.task.mytasks.MyTasksViewModel
 import com.android.festivar.ui.task.overview.TaskOverviewScreen
 import com.android.festivar.ui.task.overview.TaskOverviewViewModel
+
+/**
+ * The id of a task read from the arguments of a route, which must be there and not blank. A route
+ * that matches its pattern always carries it, so this only fails on a mistake in the graph.
+ */
+internal fun requireTaskId(arguments: Bundle?): String {
+  val taskId = arguments?.getString("taskId")
+  requireNotNull(taskId) { "taskId argument is required" }
+  require(taskId.isNotBlank()) { "taskId must not be blank" }
+  return taskId
+}
 
 /**
  * The destinations of the task feature.
@@ -123,11 +137,26 @@ fun NavGraphBuilder.taskGraph(
               },
           onBack = navigator.onBack,
           onEdit = navigator.onEdit,
+          onMapClicked = navigator.onMapClicked,
           onTaskDeleted = navigator.onTaskDeleted,
       )
     }
   }
-
+  // Reached through AppScreens.taskMap(taskId), from the map card of the task details.
+  composable(
+      route = "${AppScreens.TaskMap.name}/{taskId}",
+      arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val navigator = TaskMapNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) {
+      // Checked once signed in, so a signed-out user on a blank route still reaches the login
+      val taskId = requireTaskId(backStackEntry.arguments)
+      TaskMapScreen(
+          viewModel(key = taskId) { TaskMapViewModel(dataRepository, taskId) },
+          onBack = navigator.onBack,
+      )
+    }
+  }
   // Reached through AppScreens.editTask(taskId), from the details of a task its owner opened.
   composable(
       route = "${AppScreens.EditTask.name}/{taskId}",
@@ -137,11 +166,7 @@ fun NavGraphBuilder.taskGraph(
     val leave: () -> Unit = { navController.popBackStack() }
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
-      val taskId =
-          requireNotNull(backStackEntry.arguments?.getString("taskId")) {
-            "taskId argument is required"
-          }
-      require(taskId.isNotBlank()) { "taskId must not be blank" }
+      val taskId = requireTaskId(backStackEntry.arguments)
       // No key needed: the view model is scoped to this back stack entry, which has its own taskId.
       EditTaskScreen(
           viewModel = viewModel { EditTaskViewModel(taskId, firebaseUser.uid, dataRepository) },

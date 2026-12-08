@@ -57,4 +57,17 @@ class TaskDetailsNavigatorTest {
     verify { navController.navigate(AppScreens.editTask("t1"), capture(options)) }
     assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
   }
+
+  /**
+   * Breaks if the map card opens a screen other than the map of that task, or can open it twice.
+   */
+  @Test
+  fun mapOpensTheTaskMapRouteSingleTop() {
+    val options = slot<NavOptionsBuilder.() -> Unit>()
+
+    navigator.onMapClicked("t1")
+
+    verify { navController.navigate(AppScreens.taskMap("t1"), capture(options)) }
+    assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
+  }
 }
