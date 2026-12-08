@@ -72,7 +72,7 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
   - `delete: DeleteMenuItem? = null`: the delete item, or `null` for a menu that cannot delete.
 - `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `onClick: () -> Unit`.
 - Test tags: none of its own. All three tags are given by the caller (`moreActionsTag`, `editTag`, `delete.testTag`). The component takes no `modifier`.
-- Used in: `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
+- Used in: `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]); `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
 ## SectionLabel
 
