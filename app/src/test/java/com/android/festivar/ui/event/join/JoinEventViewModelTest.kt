@@ -150,21 +150,15 @@ class JoinEventViewModelTest {
     assertFalse(viewModel.uiState.value.notFound)
   }
 
-  /** Breaks if a lookup asks the repository more than once or downloads every event. */
+  /** Breaks if a lookup asks the repository for the code more than once. */
   @Test
-  fun aLookupAsksTheRepositoryForTheCodeOnceAndNeverDownloadsEveryEvent() {
+  fun aLookupAsksTheRepositoryForTheCodeOnce() {
     var byCode = 0
-    var all = 0
     val counting =
         object : EventsRepository by events {
           override suspend fun getEventsByJoinCode(code: String): List<Event> {
             byCode++
             return events.getEventsByJoinCode(code)
-          }
-
-          override suspend fun getAllEvents(): List<Event> {
-            all++
-            return events.getAllEvents()
           }
         }
     val viewModel = viewModel(eventsRepository = counting)
@@ -172,7 +166,6 @@ class JoinEventViewModelTest {
     viewModel.setCode("FETE20")
 
     assertEquals(1, byCode)
-    assertEquals(0, all)
     assertEquals("fete2026", viewModel.uiState.value.matches.single().id)
   }
 

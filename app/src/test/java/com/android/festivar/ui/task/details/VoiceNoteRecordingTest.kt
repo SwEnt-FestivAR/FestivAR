@@ -407,7 +407,10 @@ class VoiceNoteRecordingTest {
     assertTrue(file.exists())
   }
 
-  /** Breaks if an in-flight upload loses its recording before it finishes. */
+  /**
+   * Breaks if an upload in flight loses its recording file before it finishes, or does not return
+   * to Idle once it does.
+   */
   @Test
   fun sending_keepsTheRecordingUntilTheUploadFinishes() = runTest {
     val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -415,10 +418,12 @@ class VoiceNoteRecordingTest {
     val subject = recording
     subject.start()
     subject.finish()
+    val file = recorder.lastAudio!!.file
 
     subject.confirmSend()
 
     assertTrue(subject.stage.value is RecordingStage.Sending)
+    assertTrue(file.exists())
     gate.complete(Unit)
     testScheduler.advanceUntilIdle()
     assertEquals(RecordingStage.Idle, subject.stage.value)

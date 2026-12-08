@@ -12,6 +12,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -930,6 +931,18 @@ class TaskDetailsViewModelTest {
   fun load_populatesEventTitleFromTheEvent() {
     val vm = viewModel(task())
     assertEquals("Summer festival", vm.uiState.value.eventTitle)
+  }
+
+  /** Breaks if a reload after the priority was changed in Edit task still shows the old one. */
+  @Test
+  fun reloadAfterAnEdit_showsTheNewPriority() {
+    val vm = viewModel(task().copy(priority = Priority.LOW))
+    assertEquals(Priority.LOW, vm.uiState.value.task?.priority)
+
+    runBlocking { repository.local.editTask("t1", stored().copy(priority = Priority.HIGH)) }
+    vm.load()
+
+    assertEquals(Priority.HIGH, vm.uiState.value.task?.priority)
   }
 
   /** Breaks if a role changed meanwhile is not applied once an action is saved. */
