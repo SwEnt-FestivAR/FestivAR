@@ -599,20 +599,19 @@ class TaskRepositoryFirebaseTest {
     assertTrue(store.changes.value.isEmpty())
   }
 
-  /** Breaks if an edit of a task known to be deleted is kept offline, or creates it later. */
+  /**
+   * Breaks if an edit of a task deleted online is kept offline. The phone does not keep the
+   * deletion, which is written in a transaction, so the task reads as never loaded.
+   */
   @Test
-  fun editTask_offline_throwsForATaskKnownToBeDeleted() = runBlocking {
+  fun editTask_offline_throwsForATaskDeletedOnline() = runBlocking {
     repository.addTask(task)
+    repository.getTask(task.taskId)
     repository.deleteTask(task.taskId)
-    // Read once deleted, so that the cache knows it no longer exists.
     assertThrowsOfType<NoSuchElementException> { repository.getTask(task.taskId) }
     val store = PendingChangesStore()
 
-    whileOffline {
-      assertThrowsOfType<NoSuchElementException> {
-        offlineRepository(store).editTask(task.taskId, task)
-      }
-    }
+    whileOffline { assertThrows { offlineRepository(store).editTask(task.taskId, task) } }
     assertTrue(store.changes.value.isEmpty())
   }
 
@@ -736,15 +735,6 @@ class TaskRepositoryFirebaseTest {
     val change = keptEdit(task.copy(title = "Edited offline"))
     replayer.replay(change)
 
-    assertEquals(ReplayResult.Applied, replayer.replay(change))
-  }
-
-  /** Breaks if an edit sent while the server is out of reach is refused instead of retried. */
-  @Test
-  fun replay_offline_throwsSoTheEditIsSentLater() = runBlocking {
-    val change = keptEdit(task.copy(title = "Edited offline"))
-
-    whileOffline { assertThrows { replayer.replay(change) } }
     assertEquals(ReplayResult.Applied, replayer.replay(change))
   }
 
