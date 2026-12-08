@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.model.chat
 
 import com.google.android.gms.tasks.Tasks
@@ -8,6 +9,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SnapshotMetadata
 import io.mockk.*
 import java.lang.reflect.InvocationTargetException
 import java.time.ZoneOffset
@@ -90,13 +92,18 @@ class ChatRepositoryFirebaseTest {
     assertEquals(IllegalArgumentException::class.java, invocationError.cause!!::class.java)
   }
 
+  /** Breaks if getAllChats fails to return the list of chats from Firestore. */
   @Test
   fun getAllChats_returnsList() = runTest {
-    val querySnapshot = mockk<QuerySnapshot>()
     val docSnap = mockk<DocumentSnapshot>()
+    val querySnapshot =
+        mockk<QuerySnapshot> {
+          every { isEmpty } returns false
+          every { metadata } returns mockk<SnapshotMetadata> { every { isFromCache } returns false }
+          every { documents } returns listOf(docSnap)
+        }
     every { db.collection(any()) } returns collectionRef
     every { collectionRef.get() } returns Tasks.forResult(querySnapshot)
-    every { querySnapshot.documents } returns listOf(docSnap)
     every { docSnap.exists() } returns true
     every { docSnap.id } returns "c1"
     every { docSnap.getString("eventId") } returns "e1"
