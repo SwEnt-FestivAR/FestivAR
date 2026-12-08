@@ -119,11 +119,11 @@ class EndToEndTest {
    * journey: sign up and land on the empty events overview with its Join button, type the join code
    * of the seeded event and join it, land on its details with its title, open its tasks as a team
    * lead, add a task through the create form, land on the details of the new task and take it so
-   * that Give back shows, go back through the overview and the details to the events and find the
-   * event under the upcoming chip, sign out from the profile, sign back in through the login form
-   * and find the event again. It also breaks if the join or the task are not stored: the event does
-   * not list the member, the member does not list the event, or the task does not belong to the
-   * event with the member on it.
+   * that Give back shows, go back to the overview and find the taken task under the Mine chip, go
+   * back through the details to the events and find the event under the upcoming chip, sign out
+   * from the profile, sign back in through the login form and find the event again. It also breaks
+   * if the join or the task are not stored: the event does not list the member, the member does not
+   * list the event, or the task does not belong to the event with the member on it.
    */
   @Test
   fun aNewMemberSignsUpJoinsAnEventByItsCodeAddsATaskTakesItAndSignsOut() {
@@ -168,12 +168,13 @@ class EndToEndTest {
       composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).performClick()
       waitUntilTagExists(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON)
 
-      // Back through the overview, which lists the task, and the details to the events, where the
-      // event is now listed under the upcoming chip; the keyboard is closed first, or back would
-      // only dismiss it
+      // Back to the overview: the taken task is full, so it left the Open chip and is found under
+      // Mine. Then back through the details to the events, where the event is now listed under the
+      // upcoming chip; the keyboard is closed first, or back would only dismiss it
       Espresso.closeSoftKeyboard()
       Espresso.pressBack()
       waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
+      composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.CHIP_MINE).performClick()
       waitUntilTextExists(TASK_TITLE)
       Espresso.pressBack()
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
