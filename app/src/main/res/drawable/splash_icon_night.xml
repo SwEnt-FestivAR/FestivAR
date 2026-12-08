@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<!-- The dark start screen: the drawing of splash_icon.xml with the dark wordmark colours. See that
+     file for the geometry and for why there are two files. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorRaster,VectorPath"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+  <group
+      android:scaleX="0.94"
+      android:scaleY="0.94"
+      android:translateX="73.376"
+      android:translateY="30.222">
+    <group
+        android:scaleX="3"
+        android:scaleY="3"
+        android:translateX="15.132"
+        android:translateY="0">
+      <path
+          android:fillColor="@color/logo_burst"
+          android:pathData="@string/logo_burst_path" />
+    </group>
+    <group android:translateX="-11">
+      <path
+          android:fillColor="@color/splash_festiv_dark"
+          android:pathData="@string/splash_festiv_path" />
+    </group>
+    <path
+        android:fillColor="@color/splash_ar_box_dark"
+        android:pathData="@string/splash_ar_box_path" />
+    <group android:translateX="3">
+      <path
+          android:fillColor="@color/splash_ar_dark"
+          android:pathData="@string/splash_ar_path" />
+    </group>
+  </group>
+</vector>
