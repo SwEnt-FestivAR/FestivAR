@@ -528,6 +528,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(EventFormTestTags.DATES_FIELD).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.START_TIME_FIELD).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.END_TIME_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DESCRIPTION_FIELD).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     pressSystemBack()
