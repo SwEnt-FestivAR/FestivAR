@@ -89,8 +89,8 @@ Functions (besides those inherited, see [[Event form and image handling]]):
 ## Navigation
 
 - Route: `AppScreens.CreateEvent.name`, no arguments.
-- In `eventGraph`, `onBack` is the `leave` lambda, which calls `CreateEventNavigator.onBack` (`popBackStack(AppScreens.EventsOverview.name, inclusive = false)`) only if this destination is still the current back stack entry, so a double trigger pops once.
-- `onCreated` has the same guard and calls `CreateEventNavigator.onCreated(eventId)`: `navigate(AppScreens.eventDetails(eventId))` with `popUpTo(AppScreens.EventsOverview.name)` (the overview stays, everything above it goes, also a second form opened by a double tap on "Create"), so back from the details returns to the overview, which refreshes on resume and lists the new event.
+- `CreateEventNavigator(navController, backStackEntry)` holds the guard. `onBack` and `onCreated` are passed to the screen as they are; each runs only if this destination is still the current back stack entry (`navController.currentBackStackEntry == backStackEntry`), so a double trigger acts once. `onBack` is `popBackStack(AppScreens.EventsOverview.name, inclusive = false)`.
+- `onCreated(eventId)` is `navigate(AppScreens.eventDetails(eventId))` with `popUpTo(AppScreens.EventsOverview.name)` (the overview stays, everything above it goes, also a second form opened by a double tap on "Create"), so back from the details returns to the overview, which refreshes on resume and lists the new event.
 
 ## Files
 
