@@ -24,7 +24,7 @@ import com.android.festivar.ui.theme.AppTheme
  * It shows a spinner while the event loads, and an explanation with a retry if there is no location
  * to show, so the user never sees a map of nowhere nor a blank screen. It never leaves by itself.
  *
- * @param viewModel gives the location of the event.
+ * @param viewModel gives the location and the tasks of the event.
  * @param onBack called when the user taps the back button.
  */
 @Composable
@@ -35,15 +35,15 @@ fun EventMapScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   // Reloads each time the screen comes back, like the Event Details screen.
-  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.fetchLocation() }
-  EventMapContent(state, onBack, onRetry = viewModel::fetchLocation, modifier = modifier)
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.fetchEvent() }
+  EventMapContent(state, onBack, onRetry = viewModel::fetchEvent, modifier = modifier)
 }
 
 /**
  * The stateless full-screen map of an event. It shows, according to [state]:
  * - while the event loads, a spinner under a back button and the title of the screen;
- * - once it has loaded with a location, the map centred on it with the pin of the event, the same
- *   one as on the map card of the Event Details screen;
+ * - once it has loaded with a location, the map centred on it with the pin of the event and the
+ *   titled pins of its tasks, the same pins as on the map card of the Event Details screen;
  * - once it has loaded with none, or failed to load, a message and a button to try again.
  *
  * @param state what to show.
@@ -62,7 +62,10 @@ internal fun EventMapContent(
     state.isLoading -> MapLoadingScreen(stringResource(R.string.event_map_title), onBack, modifier)
     location != null -> {
       val pin = eventMapPin(location)
-      FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) { MapPin(pin.position, pin.kind) }
+      FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) {
+        EventTaskPinMarkers(eventTaskPins(state.tasks, state.canSeeTasks), showTitles = true)
+        MapPin(pin.position, pin.kind)
+      }
     }
     else ->
         MapErrorScreen(
@@ -81,7 +84,12 @@ internal fun EventMapContent(
 internal fun EventMapPreview() {
   AppTheme {
     EventMapContent(
-        EventMapUIState(isLoading = false, location = EPFL_LOCATION),
+        EventMapUIState(
+            isLoading = false,
+            location = EPFL_LOCATION,
+            tasks = previewEventTasks,
+            canSeeTasks = true,
+        ),
         onBack = {},
         onRetry = {},
     )
