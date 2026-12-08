@@ -3,6 +3,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
@@ -30,13 +31,13 @@ class TaskRepositoryFirebase(
   }
 
   override suspend fun getAllTasks(eventId: String): List<Task> {
-    return taskCollection.whereEqualTo("eventId", eventId).get().await().documents.map {
+    return taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
       documentToTask(it)
     }
   }
 
   override suspend fun getTask(taskId: String): Task {
-    val document = taskCollection.document(taskId).get().await()
+    val document = taskCollection.document(taskId).getOrThrowIfNotCached()
     if (!document.exists()) {
       throw NoSuchElementException("Task '$taskId' does not exist.")
     }

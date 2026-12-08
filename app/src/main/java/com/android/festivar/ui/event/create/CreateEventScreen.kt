@@ -395,14 +395,14 @@ fun ImagePlaceholderPicker(
         IconsType.CAM -> {
           Icon(
               imageVector = Icons.Outlined.CameraAlt,
-              contentDescription = "Camera icon",
+              contentDescription = null,
               modifier = Modifier.fillMaxWidth(1f).padding(20.dp),
           )
         }
         IconsType.WARNING -> {
           Icon(
               imageVector = Icons.Outlined.Warning,
-              contentDescription = "Warning icon",
+              contentDescription = null,
               modifier = Modifier.fillMaxWidth(1f).padding(20.dp),
           )
         }

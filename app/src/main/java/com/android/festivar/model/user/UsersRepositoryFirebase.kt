@@ -1,6 +1,8 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.user
 
+import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
@@ -20,7 +22,7 @@ class UsersRepositoryFirebase(
   }
 
   override suspend fun getUser(uId: String): User {
-    val document = userCollection.document(uId).get().await()
+    val document = userCollection.document(uId).getOrThrowIfNotCached()
     if (!document.exists()) {
       throw NoSuchElementException("User '$uId' does not exist.")
     }
@@ -41,8 +43,7 @@ class UsersRepositoryFirebase(
             .flatMap { uidChunk ->
               userCollection
                   .whereIn(FieldPath.documentId(), uidChunk)
-                  .get()
-                  .await()
+                  .getOrThrowIfNotCached()
                   .documents
                   .map(::documentToUser)
             }

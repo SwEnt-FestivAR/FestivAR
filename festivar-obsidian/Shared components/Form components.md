@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
@@ -9,7 +10,7 @@ The `ui/components/forms` package holds the inputs of the forms: the outlined te
 
 ## FestivarTextField
 
-- A full-width Material `OutlinedTextField` with a 12dp rounded shape, the label on the border, text in `bodyLarge`, and the focused border, focused label and cursor in `onPrimaryContainer` instead of Material's `primary`.
+- A full-width Material `OutlinedTextField` with a 12dp rounded shape, the label on the border, text in `bodyLarge`, and Material's own colours: the field sets none, so the focused border, focused label and cursor are drawn in `primary`.
 - Length limit: every edit goes through `limitEdit(value, newText, maxLength)` before `onValueChange` is called, so text typed or pasted past `maxLength` is cut off. If the field already holds a text longer than `maxLength`, that text is kept but cannot grow, and the field is drawn as invalid (`isError || value.length > maxLength`).
 - With `showCounter`, a "length/maxLength" counter (`"${value.length}/$maxLength"`, `bodySmall`) is shown as supporting text under the field.
 - The field does not show an error message itself. The message goes under it with `FestivarFieldError` or `FestivarFieldWithError`.

@@ -44,14 +44,16 @@ internal fun DialogCloseButton(onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 /**
- * Text button of the dialogs. Material draws these in `primary`, which is the lime of the app and
- * cannot be read on the dialog background, so the dark green of the theme is used instead.
+ * Text button of the dialogs. The label is drawn in `primary` by default, for the button that does
+ * the action; the button that steps back passes `onSurfaceVariant`, and a destructive confirm
+ * passes `error`.
  *
  * @param text Label of the button.
  * @param onClick Called when the button is tapped.
  * @param modifier Modifier of the button.
  * @param enabled Whether the button can be tapped.
- * @param contentColor Color of the label; the dark green of the theme by default.
+ * @param contentColor Color of the label: `primary` by default, `onSurfaceVariant` to step back,
+ *   `error` to confirm something that cannot be undone.
  */
 @Composable
 internal fun DialogButton(
@@ -59,7 +61,7 @@ internal fun DialogButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
   TextButton(
       onClick = onClick,

@@ -105,6 +105,7 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Events</string>
     <string name="nav_my_tasks">My tasks</string>
+    <string name="nav_my_chats">My chats</string>
     <string name="nav_profile">Profile</string>
     <string name="nav_event_details">Event details</string>
     <string name="nav_event_tasks">Event tasks</string>
@@ -112,4 +113,7 @@
     <!-- The days of an event, then its location, e.g. "Fri 16 Oct · Parc de Vidy" -->
     <string name="event_dates_location" translatable="false">%1$s · %2$s</string>
     <string name="chat_image_content_description" translatable="false">Chat image</string>
+    <string name="offline_banner">You are offline</string>
+    <string name="offline_delete_disabled">Delete needs a connection, so that everyone knows at once.</string>
+    <string name="offline_needs_server">Needs a connection.</string>
 </resources>
