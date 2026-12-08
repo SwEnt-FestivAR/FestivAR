@@ -1,13 +1,16 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +26,7 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.ui.chat.ChatFormTestTags
+import com.android.festivar.ui.chat.mychats.MyChatsScreenTestTags
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
@@ -64,6 +68,25 @@ class ChatNavGraphTest {
           eventsRepository = EventsRepositoryLocal(listOf(event)),
           chatRepository = ChatRepositoryLocal(),
       )
+
+  /** A repository where [STAFF_ID], signed in, is a staff member of an event with its chat. */
+  private fun staffDataRepository(): DataRepositoryLocal {
+    val event =
+        Event(
+            eventId = EVENT_ID,
+            ownerId = "owner",
+            title = "Balelec",
+            members = listOf(User("owner"), User(STAFF_ID)),
+            roles = mapOf("owner" to Role.OWNER, STAFF_ID to Role.STAFF),
+            startDate = ZonedDateTime.now().plusDays(1),
+            endDate = ZonedDateTime.now().plusDays(2),
+        )
+    return DataRepositoryLocal(
+        FakeAuthRepository(currentUser = mockk<FirebaseUser> { every { uid } returns STAFF_ID }),
+        eventsRepository = EventsRepositoryLocal(listOf(event)),
+        chatRepository = ChatRepositoryLocal(listOf(Chat(chatId = EVENT_ID, eventId = EVENT_ID))),
+    )
+  }
 
   /** Breaks if an authorized user cannot navigate from chat overview to chat creation and back. */
   @Test
@@ -129,25 +152,7 @@ class ChatNavGraphTest {
    */
   @Test
   fun routeShowsTheChatsOfItsEventAndBackPopsIt() {
-    val event =
-        Event(
-            eventId = EVENT_ID,
-            ownerId = "owner",
-            title = "Balelec",
-            members = listOf(User("owner"), User(STAFF_ID)),
-            roles = mapOf("owner" to Role.OWNER, STAFF_ID to Role.STAFF),
-            startDate = ZonedDateTime.now().plusDays(1),
-            endDate = ZonedDateTime.now().plusDays(2),
-        )
-    val dataRepository =
-        DataRepositoryLocal(
-            FakeAuthRepository(
-                currentUser = mockk<FirebaseUser> { every { uid } returns STAFF_ID }
-            ),
-            eventsRepository = EventsRepositoryLocal(listOf(event)),
-            chatRepository =
-                ChatRepositoryLocal(listOf(Chat(chatId = EVENT_ID, eventId = EVENT_ID))),
-        )
+    val dataRepository = staffDataRepository()
     lateinit var navController: NavHostController
     composeTestRule.setContent {
       AppTheme {
@@ -168,5 +173,55 @@ class ChatNavGraphTest {
       assertNull(navController.previousBackStackEntry)
     }
     composeTestRule.onNodeWithText(PREVIOUS_SCREEN).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the My chats route is not in the chat graph, does not pass the signed-in user, opens
+   * the overview of another event, opens it twice on a double tap, or back from it does not return
+   * to My chats or pops past it.
+   */
+  @Test
+  fun myChatsOpensTheOverviewOfTheClickedEventOnceAndBackReturnsOnce() {
+    val dataRepository = staffDataRepository()
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController = navController, startDestination = AppScreens.MyChats.name) {
+          chatGraph(navController, dataRepository)
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow(EVENT_ID)).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.chatRow(EVENT_ID)).performTouchInput {
+      click()
+      click()
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          "${AppScreens.ChatsOverview.name}/{eventId}",
+          navController.currentDestination?.route,
+      )
+      assertEquals(EVENT_ID, navController.currentBackStackEntry?.arguments?.getString("eventId"))
+      assertEquals(
+          AppScreens.MyChats.name,
+          navController.previousBackStackEntry?.destination?.route,
+      )
+    }
+
+    composeTestRule.onNodeWithTag(ChatsOverviewScreenTestTags.BACK_BUTTON).performTouchInput {
+      click()
+      click()
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle {
+      assertEquals(AppScreens.MyChats.name, navController.currentDestination?.route)
+      assertNull(navController.previousBackStackEntry)
+    }
+    composeTestRule.onNodeWithTag(MyChatsScreenTestTags.TITLE).assertIsDisplayed()
   }
 }

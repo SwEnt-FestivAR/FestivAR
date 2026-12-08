@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.theme
 
 import androidx.compose.material3.ColorScheme
@@ -9,8 +10,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -187,5 +190,20 @@ class ThemeTest {
   @Test
   fun theme_usesTheAppTypography() {
     assertSame(AppTypography, renderTheme(darkTheme = false).second)
+  }
+
+  /**
+   * Breaks if the dark theme is no longer read as dark, which gives it the light map style and the
+   * light pin and priority colours.
+   */
+  @Test
+  fun colorScheme_ofTheDarkTheme_isDark() {
+    assertTrue(renderTheme(darkTheme = true).first.isDark())
+  }
+
+  /** Breaks if the light theme is read as dark. */
+  @Test
+  fun colorScheme_ofTheLightTheme_isNotDark() {
+    assertFalse(renderTheme(darkTheme = false).first.isDark())
   }
 }

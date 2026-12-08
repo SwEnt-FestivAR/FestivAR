@@ -68,7 +68,7 @@ The `ui/components/people` package holds the components that show users: the rou
 - A full-width `LazyColumn` with 24dp of padding at the start, end and bottom. It shows, in order:
   - An optional title block (only if `title` or `subtitle` is not null): `title` in `headlineSmall`, and `subtitle` in `bodyMedium` and `onSurfaceVariant` 4dp under it.
   - The users, split into categories by `categorize`. Each category with a name starts with a header, a `SectionLabel` ([[Layout components]]) with the text "name, count" (shown in capitals, e.g. "ORGANIZER, 1").
-  - One row per user: a 48dp `Avatar`, the name `"${user.name} ${user.surname}".trim()` in `titleMedium` on one line with ellipsis, the optional supporting text under it in `bodyMedium` on one line with ellipsis, the tags at the end 4dp apart, and a `Hairline` under the row.
+  - One row per user: a 48dp `Avatar`, the name line `displayName(user)` (by default `defaultUserListName`: name and surname, trimmed) in `titleMedium` on one line with ellipsis, the optional supporting text under it in `bodyMedium` on one line with ellipsis, the tags at the end 4dp apart, and a `Hairline` under the row.
 - A row is clickable only when `onUserClick` is not null.
 - Tags: `tags(user)` returns a list of `UserTag`. Each is drawn as a 24dp high pill with 8dp of horizontal padding and `labelMedium` text on one line. A colour left as `Color.Unspecified` falls back to `secondaryContainer` (container) or `onSecondaryContainer` (content). A user with more than `MAX_TAGS_PER_USER` (3) tags makes the row throw an `IllegalArgumentException` (`require`), with the message "A user can have at most 3 tags, but <uid> has <n>.".
 - Lazy item keys are `"title"`, `"header_<category>"` and `"user_<uid>"`. The same `uid` appearing twice in `users` would therefore produce a duplicate key.
@@ -80,12 +80,13 @@ The `ui/components/people` package holds the components that show users: the rou
   - `subtitle: String? = null`: the line below the title.
   - `categoryOf: ((User) -> String?)? = null`: gives the category of a user. `null` means no categories at all.
   - `uncategorizedLabel: String = stringResource(R.string.user_list_uncategorized)`: the name of the last category, for users whose category is `null`. The default is "Unknown".
+  - `displayName: (User) -> String = ::defaultUserListName`: the name line of a user, e.g. "Léa Martin (you)". By default their name and surname, trimmed; `defaultUserListName(user)` is public.
   - `supportingText: (User) -> String? = { null }`: the line below a user's name.
   - `tags: (User) -> List<UserTag> = { emptyList() }`: the tags at the end of a user's row.
   - `onUserClick: ((User) -> Unit)? = null`: called when a row is tapped.
 - `UserTag` is a data class: `label: String`, `containerColor: Color = Color.Unspecified`, `contentColor: Color = Color.Unspecified`.
 - Test tags: `UserListTestTags`: `LIST = "userList"` on the `LazyColumn`, `TITLE = "userListTitle"`, `SUBTITLE = "userListSubtitle"`, `header(category) = "userListHeader_$category"` on each category header, `row(uid) = "userListRow_$uid"` on each user row.
-- Used in: no screen calls `UserList` directly; it is only called by `UserListBottomSheet`. `UserTag` is built in `ui/event/details/RoleDisplay.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
+- Used in: `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]) and `UserListBottomSheet`. `UserTag` is built in `ui/event/details/RoleDisplay.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
 ### categorize
 
@@ -103,7 +104,7 @@ The `ui/components/people` package holds the components that show users: the rou
   - `onDismissRequest: () -> Unit`: called when the user closes the sheet.
   - `modifier: Modifier = Modifier`: applied to the sheet (not to the list).
   - `sheetState: SheetState = rememberModalBottomSheetState()`: the state of the sheet, to open or close it from the caller.
-  - `listState`, `title`, `subtitle`, `categoryOf`, `uncategorizedLabel`, `supportingText`, `tags`, `onUserClick`: the same types, defaults and meaning as in `UserList`, passed through unchanged.
+  - `listState`, `title`, `subtitle`, `categoryOf`, `uncategorizedLabel`, `displayName`, `supportingText`, `tags`, `onUserClick`: the same types, defaults and meaning as in `UserList`, passed through unchanged.
 - Test tags: none of its own; the list inside carries `UserListTestTags`.
 - Used in: `ui/event/details/EventDetailsMembers.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
@@ -111,7 +112,7 @@ The `ui/components/people` package holds the components that show users: the rou
 
 - `app/src/main/java/com/android/festivar/ui/components/people/Avatar.kt`: `AvatarTestTags`, `initials`, `Avatar`, the private `AvatarFallback`, two previews.
 - `app/src/main/java/com/android/festivar/ui/components/people/PeopleCard.kt`: `PeopleCardTestTags`, `PeopleCard`, `PeopleRow`, `PeopleStack`, `peopleCount`.
-- `app/src/main/java/com/android/festivar/ui/components/people/UserList.kt`: `MAX_TAGS_PER_USER`, `UserListTestTags`, `UserTag`, `UserCategory`, `categorize`, `UserList`, `UserListBottomSheet`, the private `UserListTitle`, `UserListHeader`, `UserRow`, `UserTagPill`.
+- `app/src/main/java/com/android/festivar/ui/components/people/UserList.kt`: `MAX_TAGS_PER_USER`, `UserListTestTags`, `UserTag`, `UserCategory`, `categorize`, `defaultUserListName`, `UserList`, `UserListBottomSheet`, the private `UserListTitle`, `UserListHeader`, `UserRow`, `UserTagPill`.
 
 ## Related
 

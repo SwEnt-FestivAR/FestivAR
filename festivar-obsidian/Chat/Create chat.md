@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, chat]
 area: Chat
 ---
@@ -22,7 +23,7 @@ On this screen a user creates a named chat inside one event and chooses which ev
    - Under the card, the hint is shown while nobody else is selected. Once at least one other member is selected, the selected members (including the current user) are listed with avatar, full name and role label, separated by dividers.
    - The full name is `name` and `surname` joined by a space, or the user's `email` if both are blank.
 8. **Submit.** The "Create chat" button is enabled only when `canCreate` is true: the event is loaded, the user is authorized, the name is valid, the current user is one of the event's members, at least one other member is selected, every selected id is an event member other than the current user, and nothing is loading, being created or already created.
-9. While the chat is being created the button shows a spinner, and the name field, the members card and the back arrow are disabled.
+9. While the chat is being created the button shows a spinner in the content colour of the button, and the name field, the members card and the back arrow are disabled.
 10. **Result.** On success `isCreated` becomes `true` and the screen calls `onChatCreated()`, which pops back to the overview; the overview fetches again on resume and shows the new chat. On failure the message "Unable to create the chat." (`create_chat_error_save_failed`) is shown above the button and the form becomes editable again. Any edit of the name or of the selection clears the error message.
 
 No offline handling is implemented on this screen.

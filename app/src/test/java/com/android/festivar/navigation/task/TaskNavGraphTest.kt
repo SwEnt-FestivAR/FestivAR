@@ -21,6 +21,9 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.task.TasksRepositoryProvider
@@ -28,6 +31,9 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.TaskOrigin
+import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.details.FakeAudioRepository
 import com.android.festivar.ui.task.details.FakeVoicePlayer
@@ -228,6 +234,174 @@ class TaskNavGraphTest {
     }
   }
 
+  // The details of a task of "event-1", opened as [userId], who is a member of the event.
+  private fun openDetailsOf(task: Task, userId: String): NavHostController {
+    runBlocking { repository.addTask(task) }
+    val user =
+        mockk<FirebaseUser> {
+          every { uid } returns userId
+          every { displayName } returns "Member"
+          every { email } returns "member@festivar.ch"
+        }
+    val owner = User("owner-1", joinedEvents = listOf("event-1"))
+    val member = User("member-1", joinedEvents = listOf("event-1"))
+    val start = ZonedDateTime.now().plusDays(1)
+    val event =
+        Event(
+                eventId = "event-1",
+                ownerId = owner.uid,
+                title = "Summer festival",
+                members = listOf(owner),
+                startDate = start,
+                endDate = start.plusDays(2),
+            )
+            // A visitor cannot see tasks: the member is staff, who can
+            .addMember(member)
+            .let { it.copy(roles = it.roles + (member.uid to Role.STAFF)) }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository = FakeAuthRepository(currentUser = user),
+            tasksRepository = repository,
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = UsersRepositoryLocal(listOf(owner, member)),
+        )
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.taskDetails(task.taskId)) {
+          taskGraph(navController, dataRepository)
+        }
+      }
+    }
+    return navController
+  }
+
+  private fun waitForTaskMapRoute(navController: NavHostController) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route ==
+          "${AppScreens.TaskMap.name}/{taskId}"
+    }
+  }
+
+  private fun waitForTaskDetailsRoute(navController: NavHostController) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route ==
+          "${AppScreens.TaskDetails.name}/{taskId}?from={from}"
+    }
+  }
+
+  private fun locatedTask(location: Location?) =
+      Task(
+          taskId = "task-1",
+          eventId = "event-1",
+          title = "Run power",
+          ownerId = "owner-1",
+          location = location,
+      )
+
+  private fun tapTheMapOfTheCard() {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+      composeTestRule
+          .onAllNodesWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+  }
+
+  /**
+   * Breaks if tapping the map card of a task with a location does not open the full map of that
+   * task, or if its back button does not return to the details of the task.
+   */
+  @Test
+  fun mapCard_opensTheFullMapAndBackReturnsToTheDetails() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "owner-1")
+
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+
+    assertEquals("task-1", navController.currentBackStackEntry?.arguments?.getString("taskId"))
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    waitForTaskDetailsRoute(navController)
+  }
+
+  /** Breaks if double tapping the back button of the full map also leaves the task details. */
+  @Test
+  fun taskMapRoute_doubleTapBackPopsOnlyOnce() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "owner-1")
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.advanceTimeBy(100L)
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.autoAdvance = true
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "${AppScreens.TaskDetails.name}/{taskId}?from={from}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+  }
+
+  /** Breaks if a member who is not the owner of the task cannot open the full map. */
+  @Test
+  fun mapCard_opensTheFullMapForAMemberWhoIsNotTheOwner() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "member-1")
+
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+  }
+
+  /**
+   * Breaks if the map route of a task without a location shows a map of nowhere, or leaves without
+   * a word instead of explaining, and keeps the user from going back to the details.
+   */
+  @Test
+  fun taskMapRoute_withoutLocationExplainsAndBackReturnsToTheDetails() {
+    val navController = openDetailsOf(locatedTask(null), "owner-1")
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.taskMap("task-1")) }
+    waitForTaskMapRoute(navController)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(MapStateScreenTestTags.ERROR)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).performClick()
+
+    waitForTaskDetailsRoute(navController)
+  }
+
   /** Breaks if the details route does not give its screen the services of the voice note. */
   @Test
   fun taskDetailsRoute_givesTheVoiceNoteItsServices() {
@@ -367,6 +541,29 @@ class TaskNavGraphTest {
         TaskOrigin.MY_TASKS.name,
         navController.currentBackStackEntry?.arguments?.getString("from"),
     )
+  }
+
+  /** Breaks if a signed-out task details route does not use its navigator to reach login. */
+  @Test
+  fun taskDetailsRoute_withNobodySignedIn_sendsTheUserToLogin() {
+    val authRepository = FakeAuthRepository(currentUser = null)
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = "start") {
+          composable("start") {}
+          composable(AppScreens.Login.name) {}
+          taskGraph(navController, dataRepository(authRepository))
+        }
+      }
+    }
+
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.taskDetails("task-1")) }
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertTrue(navController.previousBackStackEntry == null)
   }
 
   /**

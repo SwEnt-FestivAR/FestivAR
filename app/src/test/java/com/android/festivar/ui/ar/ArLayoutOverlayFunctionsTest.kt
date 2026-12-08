@@ -3,10 +3,12 @@ package com.android.festivar.ui.ar
 
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PLACED_OBJECT_NAME_MAX_LENGTH
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ArLayoutOverlayFunctionsTest {
@@ -57,5 +59,31 @@ class ArLayoutOverlayFunctionsTest {
         )
 
     assertEquals(listOf(PlacedObjectKind.STAGE, PlacedObjectKind.TENT), kindsWithObjects(objects))
+  }
+
+  /** Breaks if a name of only spaces is accepted, which the object would refuse when built. */
+  @Test
+  fun aBlankNameIsRefused() {
+    assertNull(objectNameToAdd("   "))
+  }
+
+  /** Breaks if the spaces around a name are stored with it. */
+  @Test
+  fun aNameIsTrimmed() {
+    assertEquals("Bar 2", objectNameToAdd("  Bar 2 "))
+  }
+
+  /** Breaks if a name longer than an object may have is accepted. */
+  @Test
+  fun aNameTooLongIsRefused() {
+    assertNull(objectNameToAdd("a".repeat(PLACED_OBJECT_NAME_MAX_LENGTH + 1)))
+  }
+
+  /** Breaks if a name of exactly the longest length is refused. */
+  @Test
+  fun aNameOfTheLongestLengthIsAccepted() {
+    val name = "a".repeat(PLACED_OBJECT_NAME_MAX_LENGTH)
+
+    assertEquals(name, objectNameToAdd(name))
   }
 }

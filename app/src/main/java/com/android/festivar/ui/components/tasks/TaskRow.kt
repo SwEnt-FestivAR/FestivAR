@@ -18,9 +18,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 /**
- * One task in a list: pennant bullet, title, where and what is needed, the time first on the right,
- * then a "1 of 2" progress. The caller decides every word; the pin's state is also spoken, so a
- * screen reader tells a done, mine or taken row from an open one.
+ * One task in a list: the pin of the task as a bullet, title, where and what is needed, the time
+ * first on the right, then a "1 of 2" progress. The caller decides every word; the pin's state is
+ * also spoken, so a screen reader tells a done, mine or taken row from an open one.
  *
  * @param subtitle what the row says under the title; hidden when empty.
  * @param time the start, already formatted; hidden when empty.
@@ -40,7 +40,7 @@ fun TaskRow(
       modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
       verticalAlignment = Alignment.Top,
   ) {
-    PennantIcon(
+    TaskPin(
         kind = pinKind,
         size = 20.dp,
         contentDescription = stringResource(pinKind.description),
