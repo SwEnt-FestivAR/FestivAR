@@ -1,4 +1,5 @@
 ---
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
@@ -10,7 +11,7 @@ The list of every task of one event. A member whose role has `Permission.CAN_SEE
 ## Behaviour
 
 1. The screen is opened from the event details with the id of the event.
-2. On every `ON_RESUME`, including the first, the screen calls `refresh()`. So a task created on the next screen appears when the user comes back.
+2. On every `ON_RESUME`, including the first, the screen calls `refresh()`. So a task created on the next screen appears when the user comes back from the details of the new task, which open right after the save.
 3. While the first load runs and no section is shown, a spinner is displayed.
 4. If the load proves that the user may not see the tasks, `permissions.canSeeTasks` becomes false and the screen calls `onBack` at once. No error is shown and the tasks are not fetched.
 5. If the load fails, the previous sections and permissions stay and an error line appears under the chips with the compact shared `RetryButton` (tag `RetryButtonTestTags.BUTTON`). The text is the message of the exception (`e.message ?: e.toString()`), not a string resource.
