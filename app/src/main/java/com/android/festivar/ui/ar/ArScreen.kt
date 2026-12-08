@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.background
@@ -277,8 +278,9 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLa
     ) {
       if (state.showsHint && state.phase == ArPhase.SCANNING) {
         ArScanningHint(Modifier.align(Alignment.Center).padding(horizontal = 24.dp))
+      } else if (state.showsHint) {
+        ArLayoutOverlay(state, actions)
       }
-      ArLayoutOverlay(state, actions)
     }
     if (state.showsHint) ArSheet(phase = state.phase)
   }
