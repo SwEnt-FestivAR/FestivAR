@@ -53,7 +53,8 @@ data class CreateTaskUiState(
     // True while the task is being saved. It keeps a second tap on "Create task" from saving the
     // task twice (see canCreate).
     val isSaving: Boolean = false,
-    val isCreated: Boolean = false,
+    // The id of the task once it is saved, or null. The screen then leaves for the details of it.
+    val createdTaskId: String? = null,
     // The time zone of the picked dates and times; the device's one by default.
     val zone: ZoneId = ZoneId.systemDefault(),
     // Whether days that are over can be picked and an end in the past is accepted, as when editing
@@ -118,6 +119,10 @@ data class CreateTaskUiState(
             priority != Priority.NONE ||
             maxAssign != MIN_MAX_ASSIGN ||
             estimatedMinutes.isNotEmpty()
+
+  /** Whether the task is saved: a created form takes no change and cannot be created again. */
+  val isCreated: Boolean
+    get() = createdTaskId != null
 
   /** Whether going back must ask first: a created task has nothing left to lose. */
   val needsDiscardConfirmation: Boolean
@@ -329,7 +334,7 @@ private constructor(
               canCreateTaskIn(event, userId).also { if (it) dataRepository.addTask(task) }
             }
         _uiState.update {
-          if (allowed) it.copy(isSaving = false, isCreated = true)
+          if (allowed) it.copy(isSaving = false, createdTaskId = task.taskId)
           else it.copy(isSaving = false, canActTask = false)
         }
       } catch (e: TimeoutCancellationException) {
@@ -379,7 +384,7 @@ private constructor(
           false
         }
     _uiState.update {
-      if (alreadySaved) it.copy(isSaving = false, isCreated = true)
+      if (alreadySaved) it.copy(isSaving = false, createdTaskId = task.taskId)
       else it.copy(isSaving = false, errorMsg = SAVE_FAILED_MESSAGE)
     }
   }

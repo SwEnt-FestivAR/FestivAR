@@ -75,17 +75,14 @@ fun NavGraphBuilder.taskGraph(
         requireNotNull(backStackEntry.arguments?.getString("eventId")) {
           "eventId argument is required"
         }
-    // Leaving the screen, whether the task was created or not, goes back to the task overview.
-    val leave: () -> Unit = {
-      if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
-    }
+    val navigator = CreateTaskNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // No key needed: the view model is scoped to this back stack entry, which has its own
       // eventId.
       CreateTaskScreen(
           viewModel = viewModel { CreateTaskViewModel(eventId, firebaseUser.uid, dataRepository) },
-          onBack = leave,
-          onTaskCreated = leave,
+          onBack = navigator.onBack,
+          onTaskCreated = navigator.onTaskCreated,
       )
     }
   }
