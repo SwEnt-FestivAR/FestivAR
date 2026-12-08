@@ -11,15 +11,13 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CreateTaskNavigatorTest {
-  private val formDestinationId = 42
   private val navController = mockk<NavHostController>(relaxed = true)
-  private val backStackEntry =
-      mockk<NavBackStackEntry> { every { destination.id } returns formDestinationId }
-  private val navigator = CreateTaskNavigator(navController, backStackEntry)
+  private val backStackEntry = mockk<NavBackStackEntry>()
+  private val navigator = CreateTaskNavigator(navController, backStackEntry, "event-1")
 
   /** Breaks if back does not pop the form while it is the current entry. */
   @Test
@@ -42,11 +40,12 @@ class CreateTaskNavigatorTest {
   }
 
   /**
-   * Breaks if a created task opens another route than its details, or leaves the form on the back
-   * stack, so back from the details returns to it.
+   * Breaks if a created task opens another route than its details, or does not pop up to the task
+   * overview of its event (or pops the overview too), so back from the details would not land on
+   * the overview.
    */
   @Test
-  fun taskCreatedOpensTheDetailsOfThatTaskAndDropsTheForm() {
+  fun taskCreatedOpensTheDetailsOnTopOfTheTaskOverview() {
     every { navController.currentBackStackEntry } returns backStackEntry
     val options = slot<NavOptionsBuilder.() -> Unit>()
 
@@ -54,8 +53,8 @@ class CreateTaskNavigatorTest {
 
     verify(exactly = 1) { navController.navigate(AppScreens.taskDetails("t1"), capture(options)) }
     val navOptions = navOptions(options.captured)
-    assertEquals(formDestinationId, navOptions.popUpToId)
-    assertTrue(navOptions.isPopUpToInclusive())
+    assertEquals(AppScreens.taskOverview("event-1"), navOptions.popUpToRoute)
+    assertFalse(navOptions.isPopUpToInclusive())
     verify(exactly = 0) { navController.popBackStack() }
   }
 

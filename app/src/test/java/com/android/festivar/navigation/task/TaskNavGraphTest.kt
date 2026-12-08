@@ -59,6 +59,7 @@ import org.junit.runner.RunWith
 class TaskNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  private val overviewRoute = "${AppScreens.TaskOverview.name}/{eventId}"
   private val detailsRoute = "${AppScreens.TaskDetails.name}/{taskId}?from={from}"
 
   private val repository = TasksRepositoryLocal()
@@ -179,18 +180,20 @@ class TaskNavGraphTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertDoesNotExist()
   }
 
-  // The [route] is opened on top of a "start" screen, to see where leaving goes back to.
+  // The [route] is opened on top of [start], a blank "start" screen by default, to see where
+  // leaving goes back to.
   private fun openOnTopOfStart(
       route: String,
       authRepository: AuthRepository,
       ownerTasks: List<String> = emptyList(),
       voiceNoteServices: () -> VoiceNoteServices? = { null },
+      start: String = "start",
   ): NavHostController {
     lateinit var navController: NavHostController
     composeTestRule.setContent {
       AppTheme {
         navController = rememberNavController()
-        NavHost(navController, startDestination = "start") {
+        NavHost(navController, startDestination = start) {
           composable("start") {}
           taskGraph(navController, dataRepository(authRepository, ownerTasks), voiceNoteServices)
         }
@@ -292,9 +295,27 @@ class TaskNavGraphTest {
     assertTrue(navController.previousBackStackEntry == null)
   }
 
-  // Creates a task on the form opened on top of "start", and waits for the details that open.
-  private fun createATaskAndWaitForItsDetails(): NavHostController {
-    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
+  // The form opened from the real task overview of the event, as Add task does: [overview, form].
+  private fun openCreateTaskFromTheOverview(): NavHostController {
+    val navController =
+        openOnTopOfStart(
+            AppScreens.createTask("event-1"),
+            signedInAs("owner-1"),
+            start = AppScreens.taskOverview("event-1"),
+        )
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    return navController
+  }
+
+  // Creates a task on the form opened from the overview, and waits for the details that open.
+  private fun createATaskAndWaitForItsDetails(
+      navController: NavHostController = openCreateTaskFromTheOverview()
+  ): NavHostController {
     composeTestRule
         .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
         .performTextInput("Run power to stage")
@@ -329,32 +350,63 @@ class TaskNavGraphTest {
         .assertTextEquals("Run power to stage")
   }
 
-  /**
-   * Breaks if the form stays on the back stack under the details of the task it created, so the
-   * arrow or the system back returns to it.
-   */
-  @Test
-  fun createTaskRoute_backFromTheDetailsOfTheNewTask_skipsTheForm() {
-    val navController = createATaskAndWaitForItsDetails()
+  // Checks that the entry under the details is the task overview, and that going back lands on it
+  // with no form left, whatever [goBack] does.
+  private fun assertBackFromTheDetailsLandsOnTheOverview(
+      navController: NavHostController,
+      goBack: () -> Unit,
+  ) {
+    assertEquals(overviewRoute, navController.previousBackStackEntry?.destination?.route)
 
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
+    goBack()
     composeTestRule.waitForIdle()
 
-    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
-    assertTrue(navController.previousBackStackEntry == null)
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
   }
 
-  /** Breaks if the system back from the details of a new task returns to the form. */
+  /**
+   * Breaks if back from the details of a new task returns to the form, or does not land on the task
+   * overview.
+   */
   @Test
-  fun createTaskRoute_systemBackFromTheDetailsOfTheNewTask_skipsTheForm() {
+  fun createTaskRoute_backFromTheDetailsOfTheNewTask_landsOnTheOverviewNotTheForm() {
     val navController = createATaskAndWaitForItsDetails()
 
-    Espresso.pressBack()
-    composeTestRule.waitForIdle()
+    assertBackFromTheDetailsLandsOnTheOverview(navController) {
+      composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
+    }
+  }
 
-    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+  /**
+   * Breaks if the system back from the details of a new task returns to the form, or does not land
+   * on the task overview.
+   */
+  @Test
+  fun createTaskRoute_systemBackFromTheDetailsOfTheNewTask_landsOnTheOverviewNotTheForm() {
+    val navController = createATaskAndWaitForItsDetails()
+
+    assertBackFromTheDetailsLandsOnTheOverview(navController) { Espresso.pressBack() }
+  }
+
+  /**
+   * Breaks if a form opened twice by a double tap on Add task leaves a copy of it under the details
+   * of the new task, so back from the details returns to an empty form.
+   */
+  @Test
+  fun createTaskRoute_aFormOpenedTwiceLeavesNoFormUnderTheNewTask() {
+    val navController = openCreateTaskFromTheOverview()
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.previousBackStackEntry?.destination?.route ==
+          "${AppScreens.CreateTask.name}/{eventId}"
+    }
+
+    createATaskAndWaitForItsDetails(navController)
+
+    assertBackFromTheDetailsLandsOnTheOverview(navController) {
+      composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
+    }
   }
 
   // Opens the edit of task "t1", owned by the signed-in "owner-1", once its form is loaded.
