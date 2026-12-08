@@ -94,6 +94,13 @@ private val TitleHorizontalPadding = 8.dp
 internal fun mapPinAnchor(pinWidth: Float, totalWidth: Float): Offset =
     Offset(MapPinAnchor.x * pinWidth / totalWidth, MapPinAnchor.y)
 
+/** The anchor of the marker of [TitledMapPinImage], which keeps the ring on the location. */
+@Composable
+internal fun titledMapPinAnchor(kind: MapPinKind, title: String): Offset {
+  val totalWidth = kind.size - TitleOverlap + titlePillWidth(title)
+  return mapPinAnchor(kind.size.value, totalWidth.value)
+}
+
 /** The image of the pin of this [kind], as designed in Figma. It is not placed on a map. */
 @Composable
 fun MapPinImage(kind: MapPinKind, modifier: Modifier = Modifier) {
@@ -171,12 +178,7 @@ internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
  */
 @Composable
 fun MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null) {
-  val anchor =
-      if (title == null) MapPinAnchor
-      else {
-        val totalWidth = kind.size - TitleOverlap + titlePillWidth(title)
-        mapPinAnchor(kind.size.value, totalWidth.value)
-      }
+  val anchor = if (title == null) MapPinAnchor else titledMapPinAnchor(kind, title)
   MarkerComposable(
       title.orEmpty(),
       state = rememberUpdatedMarkerState(location.toLatLng()),
