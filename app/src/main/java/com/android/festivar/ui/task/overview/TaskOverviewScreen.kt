@@ -199,8 +199,7 @@ fun TaskOverviewContent(
       val timeFormat = rememberTimeFormat()
       RefreshableStateList(
           isLoading = state.isLoading,
-          // Shown sections prove there are tasks, even before the counts say so
-          hasNoItems = state.sections.isEmpty() && (state.counts[OverviewFilter.ALL] ?: 0) == 0,
+          hasNoItems = state.hasNoTasks,
           errorMessage = state.errorMsg?.let { stringResource(it) },
           onRefresh = onRefresh,
           filterEmptyState =
@@ -209,6 +208,8 @@ fun TaskOverviewContent(
               } else null,
           emptyState = { EmptyLine(emptyMessage, Modifier.testTag(emptyTag)) },
           modifier = Modifier.weight(1f),
+          // A new list state for each chip, so that switching chip starts back at the top
+          listKey = state.filter,
           itemSpacing = TouchingRowsSpacing,
       ) {
         state.sections.forEach { section ->
