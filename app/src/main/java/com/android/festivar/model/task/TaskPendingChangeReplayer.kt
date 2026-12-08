@@ -40,10 +40,10 @@ class TaskPendingChangeReplayer(private val db: FirebaseFirestore) : PendingChan
   ): ReplayResult {
     return try {
       db.runTransaction { transaction ->
-            val stored = transaction.get(document)
-            val server = stored.data
+            // A task that no longer exists has no data.
+            val server = transaction.get(document).data
             when {
-              !stored.exists() || server == null -> ReplayResult.Refused("The task was deleted.")
+              server == null -> ReplayResult.Refused("The task was deleted.")
               sameValues(server.filterKeys { it in change.data.keys }, change.data) ->
                   ReplayResult.Applied
               !sameValues(server, change.baseData) ->
@@ -57,8 +57,12 @@ class TaskPendingChangeReplayer(private val db: FirebaseFirestore) : PendingChan
           .await()
     } catch (e: FirebaseFirestoreException) {
       // A server out of reach is tried again later; any other failure never goes through.
-      if (e.code in RETRIED_CODES) throw e
-      ReplayResult.Refused("The task could not be written: ${e.code}.")
+      when (e.code) {
+        FirebaseFirestoreException.Code.UNAVAILABLE,
+        FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+        FirebaseFirestoreException.Code.ABORTED -> throw e
+        else -> ReplayResult.Refused("The task could not be written: ${e.code}.")
+      }
     }
   }
 
@@ -74,15 +78,6 @@ class TaskPendingChangeReplayer(private val db: FirebaseFirestore) : PendingChan
       if (e is CancellationException) throw e
       Log.w(TAG, "The task ${document.id} could not be read back after it was written", e)
     }
-  }
-
-  private companion object {
-    val RETRIED_CODES =
-        setOf(
-            FirebaseFirestoreException.Code.UNAVAILABLE,
-            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
-            FirebaseFirestoreException.Code.ABORTED,
-        )
   }
 }
 
