@@ -26,7 +26,7 @@ The `ui/components/dialogs` package holds the dialogs shared by the screens. The
   - `dismissModifier: Modifier = Modifier`: applied to the dismiss button, e.g. for a test tag.
   - `destructive: Boolean = true`: whether the confirm label is drawn in the error colour (true) or in `primary` (false). The dismiss label does not depend on it.
 - Test tags: none of its own. Callers tag the dialog and its buttons through the three modifiers.
-- Used in: `ui/authentication/login/LoginScreen.kt` ([[Authentication]]); `ui/event/create/CreateEventScreen.kt`, `ui/event/details/EventDetailsMembers.kt`, `ui/event/details/EventDetailsScreen.kt`, `ui/event/edit/EditEventScreen.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]); `ui/voicenote/VoiceNoteSection.kt` ([[Voice notes and audio]]).
+- Used in: `ui/authentication/login/LoginScreen.kt` ([[Authentication]]); `ui/chat/details/ChatDetailsScreen.kt` ([[Chat]]); `ui/event/create/CreateEventScreen.kt`, `ui/event/details/EventDetailsMembers.kt`, `ui/event/details/EventDetailsScreen.kt`, `ui/event/edit/EditEventScreen.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]); `ui/voicenote/VoiceNoteSection.kt` ([[Voice notes and audio]]).
 
 ## FestivarDiscardDialog
 

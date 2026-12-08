@@ -89,6 +89,8 @@
     <string name="join_event_lookup_failed">Could not look the code up. Try again.</string>
     <string name="join_event_join_failed">Could not join the event. Try again.</string>
     <string name="join_event_open_failed">Could not open the event. Try again.</string>
+    <string name="join_event_gone">This event no longer exists.</string>
+    <string name="join_event_looking_up">Looking the code up</string>
     <string name="join_event_several">Several events share this code. Pick yours.</string>
     <string name="join_event_join">Join as a volunteer</string>
     <string name="join_event_open">Open event</string>

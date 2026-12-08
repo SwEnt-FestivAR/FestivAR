@@ -12,6 +12,7 @@ Every event has a general chat, created with the event, and any number of named 
 - [[My chats]]: the events of the user that have a chat they can see, each with the last message, opened from the My chats tab.
 - [[Chats overview]]: the list of an event's chats ("Everyone" and "Your chats"), with the last message of each and the "New chat" button.
 - [[Create chat]]: the form to name a chat and choose its members among the event's members.
+- [[Chat details]]: the name and members of one chat, with the menu to edit or delete it (no route yet).
 - [[Chat conversation]]: the message list of one chat, grouped by day, with the input bar to send text.
 - [[Chat image attachments]]: picking, uploading, sending and displaying an image in a conversation.
 - [[Chat model]]: `Chat`, `ChatMessage`, `MessageContent`, `ChatRepository` and its implementations, and the `ImageStorage` used for images.
@@ -40,7 +41,7 @@ All four are declared in `chatGraph` (`app/src/main/java/com/android/festivar/na
 ## Not in the code
 
 - Voice messages are modelled (`MessageContent.Voice`) but no chat screen records, sends or plays one. See [[Voice notes and audio]].
-- There is no screen to rename a chat, change its members, delete a chat or delete a message, although `ChatRepository` has the methods.
+- There is no screen to rename a chat, change its members or delete a message, although `ChatRepository` has the methods. [[Chat details]] can delete a chat and shows its members, but has no route yet, and its "Edit chat" item gives the chat id to a callback with no edit screen behind it.
 - There are no unread counts and no notifications.
 
 ## Related
