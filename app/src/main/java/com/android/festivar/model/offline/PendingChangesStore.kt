@@ -60,11 +60,28 @@ class PendingChangesStore(
   }
 
   /**
-   * Forgets [change], once it is sent or refused. If a later change was merged into it in the
-   * meantime, it stays, so that this later change is not lost: it is sent the next time.
+   * Forgets [change], once it is refused. If a later change was merged into it in the meantime, it
+   * stays, so that this later change is not lost: it is sent the next time.
    */
   suspend fun remove(change: PendingChange) = mutex.withLock {
     save(_changes.value.filterNot { it == change })
+  }
+
+  /**
+   * Forgets [change], once it is written. If a later change was merged into it in the meantime, it
+   * stays, and is now an edit of the data just written: so it is not taken for an edit of someone
+   * else, and a document created offline is not created again.
+   */
+  suspend fun markApplied(change: PendingChange) = mutex.withLock {
+    save(
+        _changes.value.mapNotNull {
+          when {
+            it == change -> null
+            it.id == change.id -> it.copy(kind = PendingChangeKind.EDIT, baseData = change.data)
+            else -> it
+          }
+        }
+    )
   }
 
   /**

@@ -70,10 +70,13 @@ class PendingChangesSync(
             Log.w(TAG, "The change ${change.id} could not be sent, the sync stops", e)
             return
           }
-      store.remove(change)
-      if (result is ReplayResult.Refused) {
-        Log.w(TAG, "The change ${change.id} was refused: ${result.reason}")
-        _refused.emit(RefusedChange(change, result.reason))
+      when (result) {
+        ReplayResult.Applied -> store.markApplied(change)
+        is ReplayResult.Refused -> {
+          store.remove(change)
+          Log.w(TAG, "The change ${change.id} was refused: ${result.reason}")
+          _refused.emit(RefusedChange(change, result.reason))
+        }
       }
     }
   }
