@@ -12,11 +12,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.authentication.InvalidCredentialsException
+import com.android.festivar.model.authentication.NoNetworkException
 import com.android.festivar.model.datarepository.DataRepository
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
-import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,9 +151,8 @@ class LoginViewModel(
   @StringRes
   private fun Throwable.errorMessage(): Int =
       when (this) {
-        is FirebaseAuthInvalidCredentialsException -> R.string.auth_wrong_password
-        is FirebaseAuthInvalidUserException -> R.string.auth_unknown_account
-        is FirebaseNetworkException -> R.string.auth_no_network
+        is InvalidCredentialsException -> R.string.auth_wrong_password
+        is NoNetworkException -> R.string.auth_no_network
         else ->
             when (message) {
               SIGN_IN_CANCELLED -> R.string.auth_signin_cancelled

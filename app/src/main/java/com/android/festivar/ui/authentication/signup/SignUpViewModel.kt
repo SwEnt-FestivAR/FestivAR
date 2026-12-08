@@ -6,13 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.authentication.EmailAlreadyUsedException
+import com.android.festivar.model.authentication.NoNetworkException
+import com.android.festivar.model.authentication.WeakPasswordException
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.ui.authentication.checkPassword
 import com.android.festivar.ui.authentication.isEmailValid
 import com.android.festivar.ui.authentication.isPasswordValid
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
-import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,9 +88,9 @@ class SignUpViewModel(private val dataRepository: DataRepository) : ViewModel() 
   @StringRes
   private fun Throwable.signUpErrorMessage(): Int =
       when (this) {
-        is FirebaseAuthUserCollisionException -> R.string.auth_email_already_used
-        is FirebaseAuthWeakPasswordException -> R.string.auth_weak_password
-        is FirebaseNetworkException -> R.string.auth_no_network
+        is EmailAlreadyUsedException -> R.string.auth_email_already_used
+        is WeakPasswordException -> R.string.auth_weak_password
+        is NoNetworkException -> R.string.auth_no_network
         else -> R.string.auth_signup_failed
       }
 }
