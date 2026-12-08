@@ -201,7 +201,7 @@ fun TaskOverviewContent(
           isLoading = state.isLoading,
           // Shown sections prove there are tasks, even before the counts say so
           hasNoItems = state.sections.isEmpty() && (state.counts[OverviewFilter.ALL] ?: 0) == 0,
-          errorMessage = state.errorMsg,
+          errorMessage = state.errorMsg?.let { stringResource(it) },
           onRefresh = onRefresh,
           filterEmptyState =
               if (state.sections.isEmpty()) {

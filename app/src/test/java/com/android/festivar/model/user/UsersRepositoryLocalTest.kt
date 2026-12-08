@@ -32,13 +32,19 @@ class UsersRepositoryLocalTest {
   }
 
   /** Breaks if a repository built without users does not start empty. */
-  @Test fun startsEmptyByDefault() = runTest { assertTrue(repository.getAllUsers().isEmpty()) }
+  @Test
+  fun startsEmptyByDefault() {
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.getUser(sara.uid) }
+    }
+  }
 
-  /** Breaks if the initial users are not all stored, in their order. */
+  /** Breaks if the initial users are not all stored. */
   @Test
   fun startsWithInitialUsers() = runTest {
     repository = UsersRepositoryLocal(listOf(sara, alex))
-    assertEquals(listOf(sara, alex), repository.getAllUsers())
+    assertEquals(sara, repository.getUser(sara.uid))
+    assertEquals(alex, repository.getUser(alex.uid))
   }
 
   /** Breaks if initial users with a duplicated uid are accepted. */
@@ -49,12 +55,11 @@ class UsersRepositoryLocalTest {
     }
   }
 
-  /** Breaks if an added user is not returned by getUser and getAllUsers. */
+  /** Breaks if an added user is not returned by getUser. */
   @Test
-  fun addUser_thenGetUserAndGetAllUsersReturnIt() = runTest {
+  fun addUser_thenGetUserReturnsIt() = runTest {
     repository.addUser(sara)
     assertEquals(sara, repository.getUser(sara.uid))
-    assertEquals(listOf(sara), repository.getAllUsers())
   }
 
   /** Breaks if a user whose uid is already stored can be added again, or replaces the first one. */
@@ -64,16 +69,7 @@ class UsersRepositoryLocalTest {
     assertThrows(IllegalArgumentException::class.java) {
       runBlocking { repository.addUser(sara.copy(name = "Other")) }
     }
-    assertEquals(listOf(sara), repository.getAllUsers())
-  }
-
-  /** Breaks if the list returned by getAllUsers changes when a user is added later. */
-  @Test
-  fun getAllUsers_returnsACopy() = runTest {
-    repository.addUser(sara)
-    val users = repository.getAllUsers()
-    repository.addUser(alex)
-    assertEquals(listOf(sara), users)
+    assertEquals(sara, repository.getUser(sara.uid))
   }
 
   /** Breaks if getUser returns another user than the one with the given uid. */
@@ -106,14 +102,13 @@ class UsersRepositoryLocalTest {
     }
   }
 
-  /** Breaks if editUser does not replace the stored user or adds a second one. */
+  /** Breaks if editUser does not replace the stored user. */
   @Test
   fun editUser_replacesUser() = runTest {
     repository.addUser(sara)
     val edited = sara.copy(name = "Sara Keller")
     repository.editUser(sara.uid, edited)
     assertEquals(edited, repository.getUser(sara.uid))
-    assertEquals(1, repository.getAllUsers().size)
   }
 
   /** Breaks if editUser accepts a new value with another uid, overwriting another user. */
@@ -124,7 +119,8 @@ class UsersRepositoryLocalTest {
     assertThrows(IllegalArgumentException::class.java) {
       runBlocking { repository.editUser(sara.uid, alex.copy(name = "Changed")) }
     }
-    assertEquals(listOf(sara, alex), repository.getAllUsers())
+    assertEquals(sara, repository.getUser(sara.uid))
+    assertEquals(alex, repository.getUser(alex.uid))
   }
 
   /** Breaks if editUser does not throw NoSuchElementException for an unknown uid. */
@@ -140,7 +136,10 @@ class UsersRepositoryLocalTest {
   fun deleteUser_removesUser() = runTest {
     repository = UsersRepositoryLocal(listOf(sara, alex))
     repository.deleteUser(sara.uid)
-    assertEquals(listOf(alex), repository.getAllUsers())
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.getUser(sara.uid) }
+    }
+    assertEquals(alex, repository.getUser(alex.uid))
   }
 
   /** Breaks if deleteUser does not throw NoSuchElementException for an unknown uid. */

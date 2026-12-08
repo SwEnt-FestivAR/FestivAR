@@ -18,7 +18,6 @@
     <string name="details_mark_done_confirm">Mark done</string>
     <string name="details_mark_done_leave_undone">Leave undone</string>
     <string name="details_dismiss">Dismiss</string>
-    <string name="details_retry">Retry</string>
     <string name="details_location">Location: %s</string>
     <string name="details_time_range">%1$s to %2$s</string>
     <string name="details_on_this_task">On this task</string>

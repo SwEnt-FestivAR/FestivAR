@@ -35,10 +35,6 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
     return UUID.randomUUID().toString()
   }
 
-  override suspend fun getAllEvents(): List<Event> {
-    return eventCollection.get().await().documents.map { documentToEvent(it) }
-  }
-
   override suspend fun getEvent(eventId: String): Event {
     val document = eventCollection.document(eventId).get().await()
     if (!document.exists()) {

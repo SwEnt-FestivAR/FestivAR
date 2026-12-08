@@ -32,6 +32,8 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.joinCodeOf
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
@@ -385,7 +387,7 @@ class EndToEndTest {
       // The organizer is the first member of the event they created
       asTheUser(ORGANIZER_EMAIL) { uid ->
         val created =
-            EventRepositoryFirebase(Firebase.firestore).getAllEvents().single {
+            EventRepositoryFirebase(Firebase.firestore).getEventsForUser(uid).single {
               it.title == CREATED_EVENT_TITLE
             }
         assertTrue("The creator is not a member", created.members.any { it.uid == uid })
@@ -787,6 +789,8 @@ class EndToEndTest {
       FirebaseEmulatorSetup.configure()
       // Another test class may have left a fake users repository or a signed in user behind
       UsersRepositoryProvider.reset()
+      // The journeys type in a location: no real search, which would need the network
+      LocationRepositoryProvider.repository = LocationRepository { emptyList() }
       Firebase.auth.signOut()
 
       // Clean up any potential leftover test accounts or events from previous runs
@@ -874,6 +878,7 @@ class EndToEndTest {
     @JvmStatic
     @AfterClass
     fun cleanUp() {
+      LocationRepositoryProvider.reset()
       // Tasks and events go first, so nothing is left pointing at a deleted member
       asAnonymousUser {
         val events = EventRepositoryFirebase(Firebase.firestore)
@@ -883,10 +888,13 @@ class EndToEndTest {
         }
         logged("delete the seeded event") { events.deleteEvent(event.eventId) }
         logged("delete the created event") {
-          events
-              .getAllEvents()
-              .filter { it.title == CREATED_EVENT_TITLE }
-              .forEach { events.deleteEvent(it.eventId) }
+          Firebase.firestore
+              .collection("events")
+              .whereEqualTo("title", CREATED_EVENT_TITLE)
+              .get()
+              .await()
+              .documents
+              .forEach { events.deleteEvent(it.id) }
         }
       }
       // An Auth account can only be deleted by itself, so each member signs in once more
