@@ -60,10 +60,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
     }
   }
   composable(route = AppScreens.CreateEvent.name) { backStackEntry ->
-    val navigator = CreateEventNavigator(navController)
-    val leave: () -> Unit = {
-      if (navController.currentBackStackEntry == backStackEntry) navigator.onBack()
-    }
+    val navigator = CreateEventNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       CreateEventScreen(
           viewModel =
@@ -76,10 +73,8 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
                     },
                 )
               },
-          onBack = leave,
-          onCreated = { eventId ->
-            if (navController.currentBackStackEntry == backStackEntry) navigator.onCreated(eventId)
-          },
+          onBack = navigator.onBack,
+          onCreated = navigator.onCreated,
       )
     }
   }
