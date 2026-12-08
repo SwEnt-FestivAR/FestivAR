@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
 object SignUpScreenTestTags {
@@ -87,67 +88,71 @@ fun SignUpScreen(
   }
 
   LaunchedEffect(uiState.isAuthenticated) { if (uiState.isAuthenticated) onSignUpSuccess() }
-  Scaffold(
-      modifier = modifier,
-      bottomBar = { SignUpFooter(onSignInClick) },
-      snackbarHost = {
-        SnackbarHost(
-            hostState = snackBarHostState,
-        ) { data ->
-          NoticeSnackbar(
-              message = data.visuals.message,
-              actionLabel = stringResource(R.string.signup_snackbar_ok),
-              onAction = { data.dismiss() },
-              modifier = Modifier.testTag(SignUpScreenTestTags.ERROR_MESSAGE),
-          )
-        }
-      },
-  ) { paddingValues ->
-    Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .background(color = MaterialTheme.colorScheme.background)
-                .padding(paddingValues)
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.Start,
-    ) {
-      SignUpTopBar(onBackClick)
-      Spacer(modifier = Modifier.height(16.dp))
-      SignUpHeader()
-      Spacer(modifier = Modifier.height(24.dp))
-      SignUpFields(
-          email = uiState.email,
-          onEmailChange = { viewModel.updateEmail(it) },
-          password = uiState.password,
-          onPasswordChange = { viewModel.updatePassword(it) },
-          confirmPassword = uiState.confirmPassword,
-          onConfirmPasswordChange = { viewModel.updateConfirmPassword(it) },
-          isPasswordVisible = isPasswordVisible,
-          onPasswordVisibilityChange = { isPasswordVisible = !isPasswordVisible },
-          onSubmit = { if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password) },
-      )
-      Spacer(modifier = Modifier.height(20.dp))
-      SignUpButton(
-          enabled = uiState.canSubmit,
-          isLoading = uiState.isLoading,
-          onClick = { viewModel.signUp(uiState.email, uiState.password) },
-      )
-      Spacer(modifier = Modifier.height(24.dp))
-      SignUpTerms()
-      Spacer(modifier = Modifier.height(32.dp))
+  val enabled = !uiState.isLoading
+  FormBackHandling(isSaving = { uiState.isLoading }, onBack = onBackClick) { requestBack ->
+    Scaffold(
+        modifier = modifier,
+        bottomBar = { SignUpFooter(onSignInClick, enabled) },
+        snackbarHost = {
+          SnackbarHost(
+              hostState = snackBarHostState,
+          ) { data ->
+            NoticeSnackbar(
+                message = data.visuals.message,
+                actionLabel = stringResource(R.string.signup_snackbar_ok),
+                onAction = { data.dismiss() },
+                modifier = Modifier.testTag(SignUpScreenTestTags.ERROR_MESSAGE),
+            )
+          }
+        },
+    ) { paddingValues ->
+      Column(
+          modifier =
+              Modifier.fillMaxSize()
+                  .background(color = MaterialTheme.colorScheme.background)
+                  .padding(paddingValues)
+                  .padding(horizontal = 24.dp)
+                  .verticalScroll(rememberScrollState()),
+          horizontalAlignment = Alignment.Start,
+      ) {
+        SignUpTopBar(requestBack, enabled)
+        Spacer(modifier = Modifier.height(16.dp))
+        SignUpHeader()
+        Spacer(modifier = Modifier.height(24.dp))
+        SignUpFields(
+            email = uiState.email,
+            onEmailChange = { viewModel.updateEmail(it) },
+            password = uiState.password,
+            onPasswordChange = { viewModel.updatePassword(it) },
+            confirmPassword = uiState.confirmPassword,
+            onConfirmPasswordChange = { viewModel.updateConfirmPassword(it) },
+            isPasswordVisible = isPasswordVisible,
+            onPasswordVisibilityChange = { isPasswordVisible = !isPasswordVisible },
+            onSubmit = { if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password) },
+            enabled = enabled,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        SignUpButton(
+            enabled = uiState.canSubmit,
+            isLoading = uiState.isLoading,
+            onClick = { viewModel.signUp(uiState.email, uiState.password) },
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        SignUpTerms()
+        Spacer(modifier = Modifier.height(32.dp))
+      }
     }
   }
 }
 
 @Composable
-private fun SignUpTopBar(onBackClick: () -> Unit) {
+private fun SignUpTopBar(onBackClick: () -> Unit, enabled: Boolean) {
   Row(
       modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    IconButton(onClick = onBackClick) {
+    IconButton(onClick = onBackClick, enabled = enabled) {
       Icon(
           imageVector = Icons.AutoMirrored.Filled.ArrowBack,
           contentDescription = stringResource(R.string.signup_back),
@@ -186,6 +191,7 @@ private fun SignUpFields(
     isPasswordVisible: Boolean,
     onPasswordVisibilityChange: () -> Unit,
     onSubmit: () -> Unit,
+    enabled: Boolean,
 ) {
   Column {
     SignUpEmailField(
@@ -194,6 +200,7 @@ private fun SignUpFields(
         label = stringResource(R.string.signup_email),
         tag = SignUpScreenTestTags.EMAIL_FIELD,
         keyboardType = KeyboardType.Email,
+        enabled = enabled,
     )
     Spacer(modifier = Modifier.height(12.dp))
     PasswordTextField(
@@ -204,6 +211,7 @@ private fun SignUpFields(
         isPasswordVisible = isPasswordVisible,
         onPasswordVisibilityChange = onPasswordVisibilityChange,
         imeAction = ImeAction.Next,
+        enabled = enabled,
     )
     Spacer(modifier = Modifier.height(12.dp))
     PasswordTextField(
@@ -217,6 +225,7 @@ private fun SignUpFields(
         hidePasswordDescription = stringResource(R.string.signup_hide_confirmation_password),
         imeAction = ImeAction.Done,
         onImeAction = onSubmit,
+        enabled = enabled,
     )
     Text(
         text = stringResource(R.string.signup_password_hint),
@@ -244,6 +253,7 @@ private fun SignUpEmailField(
     tag: String,
     keyboardType: KeyboardType = KeyboardType.Email,
     imeAction: ImeAction = ImeAction.Next,
+    enabled: Boolean = true,
 ) {
   FestivarTextField(
       value = value,
@@ -251,6 +261,7 @@ private fun SignUpEmailField(
       label = label,
       maxLength = CREDENTIAL_MAX_LENGTH,
       modifier = Modifier.testTag(tag),
+      enabled = enabled,
       keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
   )
 }
@@ -267,6 +278,7 @@ private fun PasswordTextField(
     hidePasswordDescription: String = stringResource(R.string.signup_hide_password),
     imeAction: ImeAction = ImeAction.Next,
     onImeAction: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
   FestivarTextField(
       value = value,
@@ -274,6 +286,7 @@ private fun PasswordTextField(
       label = label,
       maxLength = CREDENTIAL_MAX_LENGTH,
       modifier = Modifier.testTag(tag),
+      enabled = enabled,
       visualTransformation =
           if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
       keyboardOptions =
@@ -284,7 +297,7 @@ private fun PasswordTextField(
       trailingIcon =
           onPasswordVisibilityChange?.let { onToggle ->
             {
-              IconButton(onClick = onToggle) {
+              IconButton(onClick = onToggle, enabled = enabled) {
                 Icon(
                     imageVector =
                         if (isPasswordVisible) Icons.Default.Visibility
@@ -337,7 +350,7 @@ private fun SignUpTerms() {
 }
 
 @Composable
-private fun SignUpFooter(onSignInClick: () -> Unit) {
+private fun SignUpFooter(onSignInClick: () -> Unit, enabled: Boolean) {
   Row(
       modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
       horizontalArrangement = Arrangement.Center,
@@ -351,6 +364,7 @@ private fun SignUpFooter(onSignInClick: () -> Unit) {
     Spacer(modifier = Modifier.width(4.dp))
     TextButton(
         onClick = onSignInClick,
+        enabled = enabled,
         modifier = Modifier.testTag(SignUpScreenTestTags.LOGIN_NOW_BUTTON),
     ) {
       Text(
