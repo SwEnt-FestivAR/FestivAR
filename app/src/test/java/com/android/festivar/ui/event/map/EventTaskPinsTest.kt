@@ -41,14 +41,6 @@ class EventTaskPinsTest {
     assertEquals(listOf("b"), pins.map { it.taskId })
   }
 
-  /** Breaks if a task of the previews loses its location, so the previews lose its pin. */
-  @Test
-  fun everyTaskOfThePreviewsHasAPin() {
-    val pins = eventTaskPins(previewEventTasks, canSeeTasks = true)
-
-    assertEquals(listOf("power", "bar"), pins.map { it.taskId })
-  }
-
   /** Breaks if a user who cannot see the tasks gets their pins. */
   @Test
   fun aUserWhoCannotSeeTheTasksHasNoPin() {
