@@ -81,7 +81,7 @@ Public members:
 - `deleteTask(onDeleted)`.
 - `clearError()`.
 
-`saveIf` reserves the screen with `startSaving` (an atomic `getAndUpdate` that sets `isUpdating`, so two taps cannot both start), optionally re-checks the latest permissions, runs the save, then calls `finishSaving` with the saved task and the permissions recomputed from the latest event. If the event cannot be read after the save, the saved task is shown with the previous permissions. `onCleared()` calls `voiceNote.release()`.
+`saveIf` reserves the screen with `startSaving` (an atomic `getAndUpdate` that sets `isUpdating`, so two taps cannot both start), optionally re-checks the latest permissions and detects stale task changes (comparing core task properties while ignoring assignees' task assignments), runs the save, then calls `finishSaving` with the saved task and the permissions recomputed from the latest event. If the task changed since load, completion is aborted and `R.string.task_details_task_changed` is shown with the updated task; if deleted, the screen leaves. If the event cannot be read after the save, the saved task is shown with the previous permissions. `onCleared()` calls `voiceNote.release()`.
 
 A comment in the code notes that `editTask` overwrites the whole task, so two users acting at once can lose a change (issue 186).
 

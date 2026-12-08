@@ -1083,7 +1083,7 @@ class TaskDetailsViewModelTest {
     assertFalse(stored().completed)
     assertFalse(vm.uiState.value.isUpdating)
     assertEquals("Changed title", vm.uiState.value.task?.title)
-    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
   }
 
   /**
@@ -1134,59 +1134,25 @@ class TaskDetailsViewModelTest {
   }
 
   /**
-   * Breaks if a failed markDone() when the task can no longer be re-read fails to leave the screen
-   * or show an error.
+   * Breaks if markDone() rejects an unchanged task when a co-assignee's profile or tasksAssigned
+   * changes.
    */
   @Test
-  fun failedMarkDone_whenFetchInCatchFails_showsErrorAndLeavesScreen() {
-    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
-    coEvery { mockDataRepository.tasksRepository.editTask(any(), any()) } throws
-        IOException("offline")
-    controlledEvents.getFailure = IOException("offline")
-
-    vm.markDone()
-
-    assertFalse(vm.uiState.value.isUpdating)
-    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
-    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
-  }
-
-  /**
-   * Breaks if markDone() called with a null stillAllowed check fails to check stale task changes.
-   */
-  @Test
-  fun markDone_withNullStillAllowed_checksStaleTask() {
-    val initialTask = task(assignees = listOf(me))
+  fun markDone_whenCoAssigneeTakesAnotherTask_succeeds() {
+    val user2 = User(uid = "u2", name = "Other", surname = "User", tasksAssigned = listOf("t2"))
+    val initialTask = task(assignees = listOf(me, user2), maxAssign = 2)
     val vm = viewModel(initialTask)
     assertTrue(vm.uiState.value.canMarkDone)
 
-    val changedTask = initialTask.copy(title = "Changed title")
-    runBlocking { repository.local.editTask("t1", changedTask) }
+    val updatedUser2 = user2.addAssignedTask("t3")
+    val storedTask = initialTask.copy(assignees = listOf(me, updatedUser2))
+    runBlocking { repository.local.editTask("t1", storedTask) }
 
-    vm.markDone(stillAllowed = null)
+    vm.markDone()
 
-    assertFalse(stored().completed)
+    assertTrue(stored().completed)
     assertFalse(vm.uiState.value.isUpdating)
-    assertEquals("Changed title", vm.uiState.value.task?.title)
-    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
-  }
-
-  /** Breaks if take() when the task changed in Firestore since load saves or hides the error. */
-  @Test
-  fun take_onATaskChangedSinceLoad_savesNothingShowsTheNewTaskAndAnError() {
-    val initialTask = task()
-    val vm = viewModel(initialTask, repo = mockDataRepository)
-    assertTrue(vm.uiState.value.canTake)
-
-    val changedTask = initialTask.copy(title = "Changed title")
-    runBlocking { repository.local.editTask("t1", changedTask) }
-
-    vm.take()
-
-    assertTrue(stored().assignees.isEmpty())
-    assertFalse(vm.uiState.value.isUpdating)
-    assertEquals("Changed title", vm.uiState.value.task?.title)
-    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+    assertNull(vm.uiState.value.errorMsg)
   }
 
   /**

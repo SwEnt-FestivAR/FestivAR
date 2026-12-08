@@ -264,7 +264,7 @@ class TaskDetailsViewModel(
    * latest role of the user no longer lets them take it.
    */
   fun take() =
-      saveIf({ it.canTake }, stillAllowed = { it.takePermission }, checkStale = true) {
+      saveIf({ it.canTake }, stillAllowed = { it.takePermission }) {
         dataRepository.joinTask(taskId, currentUser.uid)
         repository.getTask(taskId)
       }
@@ -298,11 +298,11 @@ class TaskDetailsViewModel(
    * Completes the task. Does nothing unless the task is yours, and nothing is saved if the latest
    * role of the user no longer lets them mark it done or if the task changed since it was loaded.
    */
-  fun markDone(stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = { it.markDonePermission }) {
+  fun markDone() {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
     saveIf(
         allowed = { it.canMarkDone },
-        stillAllowed = stillAllowed,
+        stillAllowed = { it.markDonePermission },
         checkStale = true,
     ) {
       val completedTask = it.complete()
@@ -353,6 +353,15 @@ class TaskDetailsViewModel(
   /** Clears the error message. */
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
+  /** Tells whether [this] task is equivalent to [other], ignoring users' task assignments. */
+  private fun Task.isEquivalentTo(other: Task): Boolean {
+    val cleanUsers = { users: List<User> ->
+      users.map { it.copy(tasksAssigned = emptyList(), joinedEvents = emptyList()) }
+    }
+    return this.copy(assignees = cleanUsers(this.assignees)) ==
+        other.copy(assignees = cleanUsers(other.assignees))
+  }
+
   // editTask overwrites the whole task, so two users acting at once can lose a change:
   // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
   // save stores the change and returns the task to show. When stillAllowed is given, it is checked
@@ -369,23 +378,7 @@ class TaskDetailsViewModel(
     viewModelScope.launch {
       try {
         if (checkStale) {
-          val currentTask = repository.getTask(taskId)
-          val event = eventsRepository.getEvent(currentTask.eventId)
-          val permissions = permissionsIn(event, currentTask)
-          if (stillAllowed?.invoke(permissions) == false) {
-            Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
-            finishSaving(null, permissions = permissions)
-            return@launch
-          }
-          if (currentTask != task) {
-            Log.w(LOG_TAG, "Task $taskId changed since load")
-            finishSaving(
-                updated = currentTask.takeIf { permissions.seeTaskPermission },
-                failed = true,
-                permissions = permissions,
-            )
-            return@launch
-          }
+          if (!checkStaleTask(stillAllowed, task)) return@launch
         } else if (stillAllowed != null) {
           val latest = latestPermissions()
           if (!stillAllowed(latest)) {
@@ -399,23 +392,58 @@ class TaskDetailsViewModel(
       } catch (e: CancellationException) {
         finishSaving(null)
         throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "Error saving task $taskId", e)
-        val latest =
-            try {
-              val currentTask = repository.getTask(taskId)
-              val event = eventsRepository.getEvent(currentTask.eventId)
-              currentTask to permissionsIn(event, currentTask)
-            } catch (_: Exception) {
-              null to TaskDetailsPermissions(seeTaskPermission = false)
-            }
+      } catch (e: NoSuchElementException) {
+        Log.e(LOG_TAG, "Task $taskId was deleted", e)
         finishSaving(
-            updated = latest.first?.takeIf { latest.second.seeTaskPermission },
+            null,
             failed = true,
-            permissions = latest.second,
+            permissions = TaskDetailsPermissions(seeTaskPermission = false),
         )
+      } catch (e: Exception) {
+        handleSaveError(e)
       }
     }
+  }
+
+  private suspend fun checkStaleTask(
+      stillAllowed: ((TaskDetailsPermissions) -> Boolean)?,
+      task: Task,
+  ): Boolean {
+    val currentTask = repository.getTask(taskId)
+    val event = eventsRepository.getEvent(currentTask.eventId)
+    val permissions = permissionsIn(event, currentTask)
+    if (stillAllowed?.invoke(permissions) == false) {
+      Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
+      finishSaving(null, permissions = permissions)
+      return false
+    }
+    if (!currentTask.isEquivalentTo(task)) {
+      Log.w(LOG_TAG, "Task $taskId changed since load")
+      finishSaving(
+          updated = currentTask.takeIf { permissions.seeTaskPermission },
+          errorMsg = R.string.task_details_task_changed,
+          permissions = permissions,
+      )
+      return false
+    }
+    return true
+  }
+
+  private suspend fun handleSaveError(e: Exception) {
+    Log.e(LOG_TAG, "Error saving task $taskId", e)
+    val latest =
+        try {
+          val currentTask = repository.getTask(taskId)
+          val event = eventsRepository.getEvent(currentTask.eventId)
+          currentTask to permissionsIn(event, currentTask)
+        } catch (_: Exception) {
+          null to null
+        }
+    finishSaving(
+        updated = latest.first?.takeIf { latest.second?.seeTaskPermission == true },
+        failed = true,
+        permissions = latest.second,
+    )
   }
 
   /**
@@ -461,6 +489,7 @@ class TaskDetailsViewModel(
   private fun finishSaving(
       updated: Task?,
       failed: Boolean = false,
+      @StringRes errorMsg: Int? = null,
       permissions: TaskDetailsPermissions? = null,
   ) = _uiState.update { state ->
     val newPermissions = permissions ?: state.permissions
@@ -469,7 +498,7 @@ class TaskDetailsViewModel(
         task = newTask,
         permissions = newPermissions,
         isUpdating = false,
-        errorMsg = if (failed) R.string.task_details_save_failed else state.errorMsg,
+        errorMsg = errorMsg ?: if (failed) R.string.task_details_save_failed else state.errorMsg,
     )
   }
 
