@@ -41,6 +41,12 @@ class BottomBarStateTest {
     assertNull(bottomBarStateFor("${AppScreens.EventMap.name}/{eventId}", null))
   }
 
+  /** Breaks if the full-screen task map shows the bottom bar, as the event map does not. */
+  @Test
+  fun theTaskMapShowsNoBottomBar() {
+    assertNull(bottomBarStateFor("${AppScreens.TaskMap.name}/{taskId}", null))
+  }
+
   /** Breaks if the task board of an event stops nesting the Events tab under the tasks disc. */
   @Test
   fun theTaskOverviewNestsEventsUnderTheTaskBoard() {
