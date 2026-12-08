@@ -12,7 +12,6 @@
     <string name="action_open_settings">Open settings</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_close">Close</string>
-    <string name="action_continue">Continue</string>
     <string name="action_continue_anyway">Continue anyway</string>
     <!-- User list -->
     <string name="user_list_uncategorized">Unknown</string>
@@ -110,4 +109,7 @@
     <!-- The days of an event, then its location, e.g. "Fri 16 Oct · Parc de Vidy" -->
     <string name="event_dates_location" translatable="false">%1$s · %2$s</string>
     <string name="chat_image_content_description" translatable="false">Chat image</string>
+    <string name="offline_banner">You are offline</string>
+    <string name="offline_delete_disabled">Delete needs a connection, so that everyone knows at once.</string>
+    <string name="offline_needs_server">Needs a connection.</string>
 </resources>

@@ -19,10 +19,6 @@ class UsersRepositoryFirebase(
     return userCollection.document().id
   }
 
-  override suspend fun getAllUsers(): List<User> {
-    return userCollection.get().await().documents.map(::documentToUser)
-  }
-
   override suspend fun getUser(uId: String): User {
     val document = userCollection.document(uId).get().await()
     if (!document.exists()) {

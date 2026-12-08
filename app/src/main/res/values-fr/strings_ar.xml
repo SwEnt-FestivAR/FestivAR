@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="ar_back">Retour</string>
     <string name="ar_checking">Vérification de la RA sur ce téléphone</string>
@@ -30,4 +31,36 @@
     <string name="ar_sheet_found_body">Touchez le sol à l\'endroit où placer le repère.</string>
     <string name="ar_sheet_placed_title">Repère placé</string>
     <string name="ar_sheet_placed_body">Touchez à nouveau le sol pour le déplacer.</string>
+    <string name="ar_kind_stage">Scène</string>
+    <string name="ar_kind_tent">Tente</string>
+    <string name="ar_kind_table">Table</string>
+    <string name="ar_kind_bar">Bar</string>
+    <string name="ar_kind_barrier">Barrière</string>
+    <string name="ar_kind_other">Autre</string>
+    <string name="ar_layout_loading">Chargement des objets</string>
+    <string name="ar_layout_empty">Aucun objet pour l’instant.</string>
+    <string name="ar_layout_empty_editor">Placez le repère pour ajouter le premier objet.</string>
+    <string name="ar_layout_empty_editor_ready">Vous pouvez ajouter le premier objet.</string>
+    <string name="ar_layout_objects_unavailable">Les objets n’ont pas pu être chargés.</string>
+    <string name="ar_layout_write_failed">L’enregistrement a échoué. Réessayez.</string>
+    <string name="ar_layout_added">Objet ajouté.</string>
+    <string name="ar_layout_deleted">Objet supprimé.</string>
+    <string name="ar_layout_heading_unknown">La direction n’a pas pu être lue. Tournez le plan à la main.</string>
+    <string name="ar_layout_turn_left">Tourner le plan vers la gauche</string>
+    <string name="ar_layout_turn_right">Tourner le plan vers la droite</string>
+    <string name="ar_layout_realign">Réaligner</string>
+    <string name="ar_layout_cancel">Annuler</string>
+    <string name="ar_layout_add">Ajouter</string>
+    <string name="ar_layout_add_title">Ajouter un objet</string>
+    <string name="ar_layout_add_name">Nom</string>
+    <string name="ar_layout_add_name_blank">Donnez un nom à l’objet.</string>
+    <string name="ar_layout_adding_hint">Touchez le sol là où il va.</string>
+    <string name="ar_layout_delete">Supprimer</string>
+    <string name="ar_layout_delete_title">Supprimer %1$s ?</string>
+    <string name="ar_layout_delete_body">Il est retiré pour tout le monde dans cet événement.</string>
+    <string name="ar_layout_size">%1$s × %2$s m</string>
+    <string name="ar_anchor_title">Vous vous tenez à</string>
+    <string name="ar_anchor_origin">Lieu de l’événement</string>
+    <string name="ar_anchor_hint_origin">Placez-vous là où l’événement est épinglé sur la carte, puis touchez le sol à vos pieds.</string>
+    <string name="ar_anchor_hint_object">Placez-vous à %1$s, aussi près que possible de son centre, puis touchez le sol à vos pieds.</string>
 </resources>

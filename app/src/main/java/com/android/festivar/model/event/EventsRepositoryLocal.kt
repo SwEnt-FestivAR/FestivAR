@@ -23,10 +23,6 @@ class EventsRepositoryLocal(initialEvents: List<Event> = emptyList()) : EventsRe
     return UUID.randomUUID().toString()
   }
 
-  override suspend fun getAllEvents(): List<Event> {
-    return events.toList()
-  }
-
   override suspend fun getEvent(eventId: String): Event {
     return events.find { it.eventId == eventId }
         ?: throw NoSuchElementException("EventsRepositoryLocal: Event $eventId not found")
