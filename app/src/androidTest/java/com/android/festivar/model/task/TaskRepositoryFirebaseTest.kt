@@ -614,6 +614,67 @@ class TaskRepositoryFirebaseTest {
     assertTrue(store.changes.value.isEmpty())
   }
 
+  /** Breaks if a task edited offline is read back offline as it was before the edit. */
+  @Test
+  fun getTask_offline_showsTheEditMadeOffline() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val offline = offlineRepository(PendingChangesStore())
+    val edited = task.copy(title = "Edited offline", completed = true)
+
+    val read = whileOffline {
+      offline.editTask(task.taskId, edited)
+      offline.getTask(task.taskId)
+    }
+
+    assertEquals(edited, read)
+  }
+
+  /**
+   * Breaks if the tasks of an event read offline do not show the edit made offline, or show it on
+   * another task of the event.
+   */
+  @Test
+  fun getAllTasks_offline_showsTheEditMadeOfflineOnItsTaskOnly() = runBlocking {
+    // An event of its own, so that no task cached by another test is listed with it.
+    task = task.copy(eventId = "event-${UUID.randomUUID()}")
+    val other = newTask().copy(eventId = task.eventId, title = "Other task")
+    repository.addTask(task)
+    repository.addTask(other)
+    try {
+      repository.getAllTasks(task.eventId)
+      val offline = offlineRepository(PendingChangesStore())
+      val edited = task.copy(title = "Edited offline")
+
+      val read = whileOffline {
+        offline.editTask(task.taskId, edited)
+        offline.getAllTasks(task.eventId)
+      }
+
+      assertEquals(setOf(edited, other), read.toSet())
+    } finally {
+      Firebase.firestore.collection(TASK_COLLECTION_PATH).document(other.taskId).delete().await()
+    }
+  }
+
+  /**
+   * Breaks if, once online again, a task is read as the server has it while its edit made offline
+   * is not sent yet.
+   */
+  @Test
+  fun getTask_online_showsTheEditStillWaiting() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val store = PendingChangesStore()
+    val edited = task.copy(title = "Edited offline")
+    whileOffline { offlineRepository(store).editTask(task.taskId, edited) }
+    val online =
+        TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { true })
+
+    assertEquals(edited, online.getTask(task.taskId))
+    assertEquals(task, repository.getTask(task.taskId))
+  }
+
   private fun voiceNote() =
       VoiceNote(
           id = "note-1",
