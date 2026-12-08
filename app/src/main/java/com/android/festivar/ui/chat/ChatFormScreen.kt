@@ -31,7 +31,7 @@ internal fun <S : ChatFormUiState> ChatFormScreen(
     canSubmit: (S) -> Boolean,
     errorMessage: (S) -> Int?,
     showRetry: (S) -> Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
   val state by uiState.collectAsState()
   val currentOnSaved by rememberUpdatedState(onSaved)
