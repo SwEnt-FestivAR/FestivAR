@@ -21,7 +21,7 @@ The event details screen is the page of one event. Every member sees its title, 
   3. Subtitle: the event days, then " · " and the location name when there is a location.
   4. Description, when not blank.
   5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
-  6. Join code row: the label "JOIN CODE", the code from `joinCodeOf(event)`, and a share button ("Share the join code"). The code is selectable so it can be copied. The share button opens the Android share sheet with the text "Join my event on FestivAR with the code <code>", so the member picks the app to send it with (WhatsApp, mail, SMS...). Every member sees the button.
+  6. Join code row: the label "JOIN CODE", the code from `joinCodeOf(event)`, and a share button ("Share the join code"). The code is selectable so it can be copied. The share button opens the Android share sheet with the text "Join this event on FestivAR with the code <code>", so the member picks the app to send it with (WhatsApp, mail, SMS...). Every member sees the button.
   7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
   8. Map card centred on the event location with the event pin, only when the event has a location. The card is not clickable.
   9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.

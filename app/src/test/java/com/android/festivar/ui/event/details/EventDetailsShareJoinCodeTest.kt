@@ -95,7 +95,7 @@ class EventDetailsShareJoinCodeTest {
     assertNotNull(opened)
     assertEquals(Intent.ACTION_CHOOSER, opened.action)
     assertEquals(
-        "Join my event on FestivAR with the code ${joinCodeOf(event)}",
+        "Join this event on FestivAR with the code ${joinCodeOf(event)}",
         sentIntentOf(opened).getStringExtra(Intent.EXTRA_TEXT),
     )
   }
