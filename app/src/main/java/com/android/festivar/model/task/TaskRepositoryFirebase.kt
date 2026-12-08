@@ -107,23 +107,30 @@ class TaskRepositoryFirebase(
 
   private suspend fun documentToTask(document: DocumentSnapshot): Task {
     check(document.exists()) { "Task '${document.id}' does not exist." }
+    return dataToTask(document.id, document.data.orEmpty())
+  }
 
+  /**
+   * Rebuilds task [id] from its stored [data], the fields of its document. A change waiting to be
+   * sent holds the same fields, so it is read the same way.
+   */
+  private suspend fun dataToTask(id: String, data: Map<String, Any?>): Task {
     val ass =
-        (document.get("assignees") as? List<*>).orEmpty().map { value ->
+        (data["assignees"] as? List<*>).orEmpty().map { value ->
           val userId =
               value as? String ?: throw IllegalArgumentException("Invalid member data: $value")
           userRepo.getUser(userId)
         }
 
     val takenAt =
-        (document.get("takenAt") as? Map<*, *>).orEmpty().entries.associate { (uid, time) ->
+        (data["takenAt"] as? Map<*, *>).orEmpty().entries.associate { (uid, time) ->
           require(uid is String && time is String) { "Invalid takenAt data: $uid=$time" }
           uid to ZonedDateTime.parse(time)
         }
 
     // A task without a pin has no spot field.
     val spot =
-        (document.get("spot") as? Map<*, *>)?.let {
+        (data["spot"] as? Map<*, *>)?.let {
           TaskSpot(
               structureId = it["structureId"] as? String,
               x = (it["x"] as? Number)?.toDouble(),
@@ -132,24 +139,24 @@ class TaskRepositoryFirebase(
         }
 
     return Task(
-        taskId = document.getString("taskId") ?: document.id,
-        eventId = document.getString("eventId").required("eventId", document.id),
-        title = document.getString("title").required("title", document.id),
-        description = document.getString("description") ?: "",
-        startTime = document.getString("startTime")?.let(ZonedDateTime::parse),
-        endTime = document.getString("endTime")?.let(ZonedDateTime::parse),
-        estimatedTime = document.getLong("estimatedTime")?.let(Duration::ofNanos),
-        location = readStoredLocation(document.get("location"), "task ${document.id}"),
-        priority = document.getString("priority")?.let(Priority::valueOf) ?: Priority.NONE,
-        maxAssign = document.getLong("maxAssign")?.toInt() ?: 1,
+        taskId = data["taskId"] as? String ?: id,
+        eventId = (data["eventId"] as? String).required("eventId", id),
+        title = (data["title"] as? String).required("title", id),
+        description = data["description"] as? String ?: "",
+        startTime = (data["startTime"] as? String)?.let(ZonedDateTime::parse),
+        endTime = (data["endTime"] as? String)?.let(ZonedDateTime::parse),
+        estimatedTime = (data["estimatedTime"] as? Number)?.toLong()?.let(Duration::ofNanos),
+        location = readStoredLocation(data["location"], "task $id"),
+        priority = (data["priority"] as? String)?.let(Priority::valueOf) ?: Priority.NONE,
+        maxAssign = (data["maxAssign"] as? Number)?.toInt() ?: 1,
         assignees = ass,
         takenAt = takenAt,
         spot = spot,
-        completed = document.getBoolean("completed") ?: false,
+        completed = data["completed"] as? Boolean ?: false,
         // Tasks saved before owners existed have no ownerId. They are deleted from Firestore, so a
         // missing one is an error, not a case to handle.
-        ownerId = document.getString("ownerId").required("ownerId", document.id),
-        voiceNote = document.get("voiceNote")?.let { readVoiceNote(it, document.id) },
+        ownerId = (data["ownerId"] as? String).required("ownerId", id),
+        voiceNote = data["voiceNote"]?.let { readVoiceNote(it, id) },
     )
   }
 
