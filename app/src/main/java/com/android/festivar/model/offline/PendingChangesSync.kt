@@ -1,0 +1,80 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.android.festivar.model.offline
+
+import android.util.Log
+import com.android.festivar.model.connectivity.ConnectivityRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+
+private const val TAG = "PendingChangesSync"
+
+/**
+ * A change that was not written on reconnect.
+ *
+ * @param change the change, as it was kept.
+ * @param reason why it was not written.
+ */
+data class RefusedChange(val change: PendingChange, val reason: String)
+
+/**
+ * Sends the changes made offline each time the app is online: when the connection comes back while
+ * the app is open, and when the app starts online.
+ *
+ * The changes are sent in the order they were made. When the server cannot be reached, the sync
+ * stops there, so that the next changes are not sent before it: they are all sent again the next
+ * time the app is online.
+ *
+ * @param store the changes still waiting.
+ * @param connectivity says when the app is online.
+ * @param replayers sends the changes of each collection.
+ * @param scope where the sync runs, as long as the app does.
+ */
+class PendingChangesSync(
+    private val store: PendingChangesStore,
+    private val connectivity: ConnectivityRepository,
+    replayers: List<PendingChangeReplayer>,
+    private val scope: CoroutineScope,
+) {
+  private val replayers = replayers.associateBy { it.collection }
+
+  private val _refused = MutableSharedFlow<RefusedChange>(extraBufferCapacity = 64)
+
+  /**
+   * The changes not written, as the sync runs. Offline mode: sync status (#1295) tells the user.
+   */
+  val refused: SharedFlow<RefusedChange> = _refused.asSharedFlow()
+
+  /** Starts sending the changes each time the app is online, at once if it already is. */
+  fun start(): Job = scope.launch { connectivity.isOnline.filter { it }.collect { replayAll() } }
+
+  /** Sends the changes waiting, in order, until the server cannot be reached. */
+  private suspend fun replayAll() {
+    for (change in store.changes.value) {
+      val replayer = replayers[change.collection]
+      if (replayer == null) {
+        // A collection nothing sends yet: its changes wait, and do not hold back the others.
+        Log.e(TAG, "No replayer for the collection '${change.collection}'")
+        continue
+      }
+      val result =
+          try {
+            replayer.replay(change)
+          } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "The change ${change.id} could not be sent, the sync stops", e)
+            return
+          }
+      store.remove(change.id)
+      if (result is ReplayResult.Refused) {
+        Log.w(TAG, "The change ${change.id} was refused: ${result.reason}")
+        _refused.emit(RefusedChange(change, result.reason))
+      }
+    }
+  }
+}
