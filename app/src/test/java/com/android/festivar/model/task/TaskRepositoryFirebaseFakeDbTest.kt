@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
@@ -18,6 +19,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -51,7 +53,8 @@ class TaskRepositoryFirebaseFakeDbTest {
 
   @Before
   fun setUp() {
-    ConnectivityRepositoryProvider.reset()
+    // The reads ask the shared connectivity whether to read the cache only: online here.
+    ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
     every { db.collection(TASK_COLLECTION_PATH) } returns tasks
     every { db.runTransaction(any<Transaction.Function<Any?>>()) } answers
         {
@@ -61,6 +64,11 @@ class TaskRepositoryFirebaseFakeDbTest {
             Tasks.forException(e)
           }
         }
+  }
+
+  @After
+  fun tearDown() {
+    ConnectivityRepositoryProvider.reset()
   }
 
   /** The document of task [id], holding [data], or no task if it is null. */
@@ -167,6 +175,7 @@ class TaskRepositoryFirebaseFakeDbTest {
     val result = mockk<QuerySnapshot>(relaxed = true)
     every { tasks.whereEqualTo("eventId", "e1") } returns query
     every { query.get() } returns Tasks.forResult(result)
+    every { query.get(any<Source>()) } returns Tasks.forResult(result)
     every { result.documents } returns listOf(documentHolds("t1", null))
 
     assertThrows<IllegalStateException> { repository().getAllTasks("e1") }
