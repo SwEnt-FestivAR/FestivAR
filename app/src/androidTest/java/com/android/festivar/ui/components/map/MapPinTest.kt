@@ -4,8 +4,10 @@ package com.android.festivar.ui.components.map
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -39,6 +41,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MapPinTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  private val titledPinTag = "titled_pin"
 
   /** Breaks if the map without any pin (S6) fails to display. */
   @Test
@@ -126,6 +130,32 @@ class MapPinTest {
     }
 
     assertTitleAtTheRightOfThePin()
+  }
+
+  /**
+   * Breaks if the anchor of a titled marker is not on the ring of the pin it draws, for example
+   * when the image changes width and the anchor does not follow.
+   */
+  @Test
+  fun titledPin_hasItsRingOnTheAnchorOfItsMarker() {
+    val title = "Set up the bar by the main stage"
+    var anchor = Offset.Zero
+    composeTestRule.setContent {
+      AppTheme {
+        anchor = titledMapPinAnchor(MapPinKind.TASK, title)
+        TitledMapPinImage(MapPinKind.TASK, title, Modifier.testTag(titledPinTag))
+      }
+    }
+
+    val image = composeTestRule.onNodeWithTag(titledPinTag, useUnmergedTree = true)
+    val pin = composeTestRule.onNodeWithTag(MapPinKind.TASK.testTag, useUnmergedTree = true)
+    val imageNode = image.fetchSemanticsNode()
+    val pinNode = pin.fetchSemanticsNode()
+    val ringX =
+        pinNode.positionInRoot.x - imageNode.positionInRoot.x + MapPinAnchor.x * pinNode.size.width
+
+    // A little over a pixel: the widths are rounded to whole pixels when they are laid out
+    assertEquals(ringX, anchor.x * imageNode.size.width, 1.5f)
   }
 
   /** Checks that the title on screen starts in the right half of the pin, or further. */
