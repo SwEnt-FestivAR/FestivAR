@@ -1,0 +1,89 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.task.map
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.android.festivar.R
+import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.ui.components.map.FullScreenMap
+import com.android.festivar.ui.components.map.MapErrorScreen
+import com.android.festivar.ui.components.map.MapLoadingScreen
+import com.android.festivar.ui.components.map.MapPin
+import com.android.festivar.ui.task.details.taskMapPin
+import com.android.festivar.ui.theme.AppTheme
+
+/**
+ * The full-screen map of a task, loaded by [viewModel] each time it comes back to the foreground.
+ * It shows a spinner while the task loads, and an explanation with a retry if there is no location
+ * to show, so the user never sees a map of nowhere nor a blank screen. It never leaves by itself.
+ *
+ * @param viewModel gives the location of the task.
+ * @param onBack called when the user taps the back button.
+ */
+@Composable
+fun TaskMapScreen(
+    viewModel: TaskMapViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val state by viewModel.uiState.collectAsState()
+  // Reloads each time the screen comes back, like the Task Details screen.
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.fetchLocation() }
+  TaskMapContent(state, onBack, onRetry = viewModel::fetchLocation, modifier = modifier)
+}
+
+/**
+ * The stateless full-screen map of a task. It shows, according to [state]:
+ * - while the task loads, a spinner under a back button and the title of the screen;
+ * - once it has loaded with a location, the map centred on it with the pin of the task, the same
+ *   one as on the map card of the Task Details screen;
+ * - once it has loaded with none, or failed to load, a message and a button to try again.
+ *
+ * @param state what to show.
+ * @param onBack Called when the user taps the back button, whatever is shown.
+ * @param onRetry Called when the user taps the retry button of the error.
+ */
+@Composable
+internal fun TaskMapContent(
+    state: TaskMapUIState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val location = state.location
+  when {
+    state.isLoading -> MapLoadingScreen(stringResource(R.string.task_map_title), onBack, modifier)
+    location != null -> {
+      val pin = taskMapPin(location)
+      FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) { MapPin(pin.position, pin.kind) }
+    }
+    else ->
+        MapErrorScreen(
+            title = stringResource(R.string.task_map_title),
+            message = stringResource(R.string.map_error),
+            hint = stringResource(R.string.map_error_hint),
+            onBack = onBack,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+internal fun TaskMapPreview() {
+  AppTheme {
+    TaskMapContent(
+        TaskMapUIState(isLoading = false, location = EPFL_LOCATION),
+        onBack = {},
+        onRetry = {},
+    )
+  }
+}

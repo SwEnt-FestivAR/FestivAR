@@ -1,12 +1,16 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 package com.android.festivar.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+/** The lime of the brand, for a mark drawn over the camera, where no theme surface is behind it. */
+val brandLime = Color(0xFFD9FF3D)
+
 // Light
-val primaryLight = Color(0xFFD9FF3D)
-val onPrimaryLight = Color(0xFF17180F)
+val primaryLight = Color(0xFF17180F)
+val onPrimaryLight = Color(0xFFD9FF3D)
 val primaryContainerLight = Color(0xFFECFFB3)
 val onPrimaryContainerLight = Color(0xFF4A6600)
 val secondaryLight = Color(0xFF5B5E4F)
@@ -285,3 +289,11 @@ val priorityHighContainerDark = Color(0xFF3A2210)
 val onPriorityHighContainerDark = Color(0xFFFF9F57)
 val priorityUrgentContainerDark = Color(0xFF3A1A17)
 val onPriorityUrgentContainerDark = Color(0xFFFF7A6E)
+
+// Task pin chips: the bright background of a taken and of a done pin, light then dark, and the ink
+// of the mark on them, the same in both themes. pinTakenContainerDark is the amber of tertiaryDark.
+val pinTakenContainerLight = Color(0xFFFFAA1F)
+val pinDoneContainerLight = Color(0xFF2FC46B)
+val pinTakenContainerDark = Color(0xFFFFB955)
+val pinDoneContainerDark = Color(0xFF4ADE80)
+val onPinContainer = Color(0xFF17180F)

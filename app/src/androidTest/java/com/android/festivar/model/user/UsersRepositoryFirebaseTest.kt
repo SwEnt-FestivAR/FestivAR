@@ -1,8 +1,11 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.user
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -223,6 +226,36 @@ class UsersRepositoryFirebaseTest {
 
     assertEquals(1, results.count { it.isSuccess })
     assertTrue(results.single { it.isFailure }.exceptionOrNull() is NoSuchElementException)
+  }
+
+  /** Breaks if a user read online cannot be read again offline. */
+  @Test
+  fun getUser_offline_returnsTheUserReadBefore() = runBlocking {
+    repository.addUser(user)
+    repository.getUser(user.uid)
+
+    assertEquals(user, whileOffline { repository.getUser(user.uid) })
+  }
+
+  /** Breaks if a user never read fails offline with another error than not cached. */
+  @Test
+  fun getUser_offline_throwsNotCachedForAUserNeverRead() = runBlocking {
+    whileOffline { assertThrows<NotCachedException> { repository.getUser(user.uid) } }
+  }
+
+  /** Breaks if users read online cannot be read again offline. */
+  @Test
+  fun getListUsers_offline_returnsTheUsersReadBefore() = runBlocking {
+    repository.addUser(user)
+    repository.getListUsers(listOf(user.uid))
+
+    assertEquals(listOf(user), whileOffline { repository.getListUsers(listOf(user.uid)) })
+  }
+
+  /** Breaks if users never read are said not to exist offline instead of not cached. */
+  @Test
+  fun getListUsers_offline_throwsNotCachedForUsersNeverRead() = runBlocking {
+    whileOffline { assertThrows<NotCachedException> { repository.getListUsers(listOf(user.uid)) } }
   }
 
   private suspend inline fun <reified T : Throwable> assertThrows(

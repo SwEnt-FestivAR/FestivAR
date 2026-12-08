@@ -59,10 +59,14 @@
     <string name="create_task_error_save_failed">Impossible de créer la tâche.</string>
     <!-- Chat create/edit form -->
     <string name="create_chat_title">Créer un chat</string>
+    <string name="edit_chat_title">Modifier le chat</string>
     <string name="chat_form_back">Retour</string>
     <string name="create_chat_button">Créer le chat</string>
+    <string name="edit_chat_button">Enregistrer les modifications</string>
     <string name="create_chat_description">Créez un chat pour votre équipe, comme Bar ou Scène.</string>
+    <string name="edit_chat_description">Modifiez le nom et les membres de ce chat.</string>
     <string name="create_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
+    <string name="edit_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
     <string name="chat_form_name_label">Nom du chat</string>
     <string name="chat_form_members">Membres</string>
     <string name="chat_form_loading_members">Chargement des membres de l’événement</string>
@@ -87,6 +91,8 @@
     <string name="join_event_lookup_failed">Impossible de rechercher le code. Réessayez.</string>
     <string name="join_event_join_failed">Impossible de rejoindre l’événement. Réessayez.</string>
     <string name="join_event_open_failed">Impossible d’ouvrir l’événement. Réessayez.</string>
+    <string name="join_event_gone">Cet événement n’existe plus.</string>
+    <string name="join_event_looking_up">Recherche du code</string>
     <string name="join_event_several">Plusieurs événements partagent ce code. Choisissez le vôtre.</string>
     <string name="join_event_join">Rejoindre comme bénévole</string>
     <string name="join_event_open">Ouvrir l’événement</string>
@@ -104,8 +110,12 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Événements</string>
     <string name="nav_my_tasks">Mes tâches</string>
+    <string name="nav_my_chats">Discussions</string>
     <string name="nav_profile">Profil</string>
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
     <string name="nav_task_details">Détails de la tâche</string>
+    <string name="offline_banner">Vous êtes hors ligne</string>
+    <string name="offline_delete_disabled">La suppression demande une connexion, pour que tout le monde le sache tout de suite.</string>
+    <string name="offline_needs_server">Demande une connexion.</string>
 </resources>
