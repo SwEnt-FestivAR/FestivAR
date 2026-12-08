@@ -169,8 +169,9 @@ class TaskRepositoryFirebase(
   }
 
   private suspend fun documentToTask(document: DocumentSnapshot): Task {
-    check(document.exists()) { "Task '${document.id}' does not exist." }
-    return dataToTask(document.id, document.data.orEmpty())
+    // A document that does not exist has no data.
+    val data = checkNotNull(document.data) { "Task '${document.id}' does not exist." }
+    return dataToTask(document.id, data)
   }
 
   /**
