@@ -505,6 +505,21 @@ class ProfileScreenTest {
     saveButton().assertIsNotEnabled()
   }
 
+  /** Breaks if a successful save does not show the Saved label, or editing again does not reset it. */
+  @Test
+  fun successfulSaveShowsSavedLabelAndResetsOnEdit() {
+    val viewModel = setProfile()
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sami")
+    saveButton().performClick()
+
+    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.isSaved }
+    composeTestRule.onNodeWithText(string(R.string.profile_saved)).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sam")
+    composeTestRule.onNodeWithText(string(R.string.profile_save)).assertIsDisplayed()
+  }
+
   /** Breaks if a failed save stops showing its error in the snackbar. */
   @Test
   fun failedSaveShowsTheError() {
