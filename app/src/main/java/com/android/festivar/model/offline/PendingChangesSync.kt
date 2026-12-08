@@ -6,10 +6,11 @@ import com.android.festivar.model.connectivity.ConnectivityRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG = "PendingChangesSync"
@@ -43,12 +44,19 @@ class PendingChangesSync(
 ) {
   private val replayers = replayers.associateBy { it.collection }
 
-  private val _refused = MutableSharedFlow<RefusedChange>(extraBufferCapacity = 64)
+  private val _refused = MutableStateFlow<List<RefusedChange>>(emptyList())
 
   /**
-   * The changes not written, as the sync runs. Offline mode: sync status (#1295) tells the user.
+   * The changes not written, until they are forgotten with [forgetRefused]. They are kept, so that
+   * a change refused before anyone reads them is not lost. Offline mode: sync status (#1295) tells
+   * the user.
    */
-  val refused: SharedFlow<RefusedChange> = _refused.asSharedFlow()
+  val refused: StateFlow<List<RefusedChange>> = _refused.asStateFlow()
+
+  /** Forgets [change], once the user was told it was not written. */
+  fun forgetRefused(change: RefusedChange) {
+    _refused.update { it - change }
+  }
 
   /** Starts sending the changes each time the app is online, at once if it already is. */
   fun start(): Job = scope.launch { connectivity.isOnline.filter { it }.collect { replayAll() } }
@@ -75,7 +83,7 @@ class PendingChangesSync(
         is ReplayResult.Refused -> {
           store.remove(change)
           Log.w(TAG, "The change ${change.id} was refused: ${result.reason}")
-          _refused.emit(RefusedChange(change, result.reason))
+          _refused.update { it + RefusedChange(change, result.reason) }
         }
       }
     }
