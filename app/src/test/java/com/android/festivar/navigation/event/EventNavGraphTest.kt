@@ -26,6 +26,7 @@ import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
@@ -56,11 +57,13 @@ import io.mockk.every
 import io.mockk.mockk
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -541,6 +544,48 @@ class EventNavGraphTest {
   }
 
   /**
+   * Breaks if the guard on the current entry is removed, so a save that ends once another screen is
+   * on top of the form opens the event details over that screen.
+   */
+  @Test
+  fun createEventRoute_aSaveThatEndsAfterTheFormWasLeftOpensNoDetails() {
+    val gate = CompletableDeferred<Unit>()
+    val dataRepository =
+        signedUpRepository(isAnonymous = false, eventsRepository = GatedEventsRepository(gate))
+    val navController = openCreateEventRoute(isAnonymous = false, dataRepository = dataRepository)
+    saveTheForm(navController)
+    val viewModel =
+        ViewModelProvider(
+            checkNotNull(navController.currentBackStackEntry),
+            viewModelFactory {
+              initializer<CreateEventViewModel> { error("not built by the route") }
+            },
+        )[CreateEventViewModel::class.java]
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.runOnUiThread { navController.navigate(AppScreens.JoinEvent.name) }
+    gate.complete(Unit)
+    composeTestRule.mainClock.advanceTimeUntil(timeoutMillis = 300) {
+      viewModel.uiState.value.createdEventId != null
+    }
+    repeat(5) { composeTestRule.mainClock.advanceTimeByFrame() }
+    // The save has ended while the form is not the current entry, and the leaving form is still
+    // composed, so its effect ran and reached the guard.
+    assertNotNull(viewModel.uiState.value.createdEventId)
+    assertEquals(AppScreens.JoinEvent.name, navController.currentBackStackEntry?.destination?.route)
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertExists()
+    composeTestRule.mainClock.autoAdvance = true
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.JoinEvent.name, navController.currentBackStackEntry?.destination?.route)
+    assertEquals(
+        AppScreens.CreateEvent.name,
+        navController.previousBackStackEntry?.destination?.route,
+    )
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertDoesNotExist()
+  }
+
+  /**
    * Breaks if the chat route does not show the chat screen, or its back button does not return to
    * the events overview.
    */
@@ -584,7 +629,10 @@ class EventNavGraphTest {
     }
   }
 
-  private fun signedUpRepository(isAnonymous: Boolean): DataRepositoryLocal {
+  private fun signedUpRepository(
+      isAnonymous: Boolean,
+      eventsRepository: EventsRepository = EventsRepositoryLocal(),
+  ): DataRepositoryLocal {
     val uid = "user-1"
     val firebaseUser =
         mockk<FirebaseUser> {
@@ -593,8 +641,15 @@ class EventNavGraphTest {
         }
     return DataRepositoryLocal(
         authRepository = FakeAuthRepository(currentUser = firebaseUser),
+        eventsRepository = eventsRepository,
         usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
     )
+  }
+
+  /** An events repository whose save waits until [gate] is opened. */
+  private class GatedEventsRepository(val gate: CompletableDeferred<Unit>) :
+      EventsRepository by EventsRepositoryLocal() {
+    override suspend fun addEvent(event: Event) = gate.await()
   }
 
   /**
