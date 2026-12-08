@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -184,11 +185,13 @@ private fun ArCamera(
                   onAnchorPlaced(headingOf(it.pose, frame.camera.pose, currentHeading))
                 }
             GroundTap.ADD_OBJECT ->
-                anchor?.let {
-                  // The hit seen from the anchor: x to its right, z behind it.
-                  val local = it.pose.inverse().compose(hit.hitPose)
-                  onGroundTapped(local.tx().toDouble(), local.tz().toDouble())
-                }
+                anchor
+                    ?.takeIf { it.trackingState == TrackingState.TRACKING }
+                    ?.let {
+                      // The hit seen from the anchor: x to its right, z behind it.
+                      val local = it.pose.inverse().compose(hit.hitPose)
+                      onGroundTapped(local.tx().toDouble(), local.tz().toDouble())
+                    }
             GroundTap.NONE -> Unit
           }
         }
@@ -236,6 +239,7 @@ private fun ArCamera(
               )
               TextNode(
                   text = placement.name,
+                  fontSize = remember(placement.name) { objectLabelFontSize(placement.name) },
                   position = Position(x = x, y = height + LABEL_GAP_METERS, z = z),
                   cameraPositionProvider = { cameraNode.worldPosition },
                   apply = { name = placement.objectId },
