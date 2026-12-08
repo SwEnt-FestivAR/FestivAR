@@ -33,7 +33,8 @@ fun isEmailValid(email: String): Boolean {
  * Checks if the provided password is valid.
  *
  * @param password The password to check.
- * @return A null resource ID if the password is valid, otherwise a string resource error message ID.
+ * @return A null resource ID if the password is valid, otherwise a string resource error message
+ *   ID.
  */
 @StringRes
 fun checkPassword(password: String): Int? {

@@ -50,7 +50,9 @@ class SignUpViewModelTest {
     Assert.assertNull(state.errorMsg)
   }
 
-  /** Breaks if a failed sign-up with an unmapped exception does not fall back to auth_signup_failed. */
+  /**
+   * Breaks if a failed sign-up with an unmapped exception does not fall back to auth_signup_failed.
+   */
   @Test
   fun signUp_setsErrorWhenRepositoryFails() {
     val failure = IllegalStateException("Account already exists")
@@ -114,8 +116,8 @@ class SignUpViewModelTest {
   }
 
   /**
-   * Breaks if WeakPasswordException does not map to auth_weak_password when thrown by
-   * the repository.
+   * Breaks if WeakPasswordException does not map to auth_weak_password when thrown by the
+   * repository.
    */
   @Test
   fun signUp_setsWeakPasswordErrorWhenThrownByRepository() {
@@ -143,16 +145,17 @@ class SignUpViewModelTest {
   /** Breaks if NoNetworkException does not map to auth_no_network. */
   @Test
   fun signUp_setsNoNetworkError() {
-    authRepository.signUpBehavior = { _, _ ->
-      Result.failure(NoNetworkException("network error"))
-    }
+    authRepository.signUpBehavior = { _, _ -> Result.failure(NoNetworkException("network error")) }
     val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
     viewModel.signUp("user@example.com", "validpassword")
     val state = awaitState(viewModel) { it.errorMsg != null }
     Assert.assertEquals(R.string.auth_no_network, state.errorMsg)
   }
 
-  /** Breaks if field updates stop propagating or canSubmit accepts mismatched or invalid credentials. */
+  /**
+   * Breaks if field updates stop propagating or canSubmit accepts mismatched or invalid
+   * credentials.
+   */
   @Test
   fun fieldsAndUpdateStatesWorkCorrectly() {
     val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
