@@ -524,6 +524,23 @@ class EventDetailsViewModelTest {
   }
 
   /**
+   * Breaks if a reload that finds the event was deleted elsewhere keeps the old event, its actions
+   * and a loading error instead of only [EventDetailsUIState.isDeleted], which makes the screen
+   * leave.
+   */
+  @Test
+  fun aReloadFindingTheEventDeletedElsewhereOnlySetsIsDeleted() = runTest {
+    val stored = EventsRepositoryLocal(listOf(rolesEvent))
+    val viewModel = loadedViewModel(owner.uid, stored)
+    stored.deleteEvent(rolesEvent.eventId)
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(EventDetailsUIState(isDeleted = true), viewModel.uiState.value)
+  }
+
+  /**
    * Breaks if a reload still running when a change of role, the deletion or a newer reload starts
    * is not cancelled, still writes its late event or its loading error over their result, or keeps
    * the loading indicator on after a change of role or a deletion stopped it.

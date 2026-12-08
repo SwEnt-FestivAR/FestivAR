@@ -140,7 +140,8 @@ class EventDetailsActions(
  * @param onMapClicked called when the map card is clicked, to open the full-screen map.
  * @param onEditClicked called when the organizer picks "Edit event" in the menu.
  * @param modifier modifier applied to the event content.
- * @param onEventDeleted called once the event is deleted, to leave the screen.
+ * @param onEventDeleted called once the event is deleted, from this screen or elsewhere, to leave
+ *   the screen.
  * @param onKicked called once a reload finds that the current user is no longer a member of the
  *   event (e.g. they were kicked), to leave the screen.
  * @param onArClicked called with the title of the event when the "AR view" row is clicked.

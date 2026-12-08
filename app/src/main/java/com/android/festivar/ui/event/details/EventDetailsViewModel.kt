@@ -82,7 +82,8 @@ data class EventDetailsPermissions(
  * @property isUpdating true while a change of role or a kick is being saved, so a second tap does
  *   nothing.
  * @property isDeleting true while the event is being deleted, so a second tap does nothing.
- * @property isDeleted true once the event is deleted; the screen then leaves.
+ * @property isDeleted true once the event is deleted, from this screen or, as a load finds, from
+ *   elsewhere (e.g. another phone); the screen then leaves.
  * @property isKicked true once a load finds that the current user is no longer a member of the
  *   event (e.g. they were kicked); the screen then leaves.
  * @property errorMsg the string resource of the latest failed change or deletion, or null. The
@@ -116,9 +117,10 @@ data class EventDetailsUIState(
  * Loading starts when the screen calls [fetchEvent], each time it comes back to the foreground or
  * the user reloads it. A reload keeps the event shown until its result. A failed reload keeps it
  * too and sets [EventDetailsUIState.hasLoadError] so the screen can show an error. A reload that
- * finds the current user is no longer a member sets [EventDetailsUIState.isKicked] so the screen
- * leaves. A load still running when a newer load, a change of role, a kick or the deletion starts
- * is cancelled and never reaches the state. Its organizer can also delete the event with
+ * finds the current user is no longer a member sets [EventDetailsUIState.isKicked], and one that
+ * finds the event no longer exists sets [EventDetailsUIState.isDeleted], so the screen leaves. A
+ * load still running when a newer load, a change of role, a kick or the deletion starts is
+ * cancelled and never reaches the state. Its organizer can also delete the event with
  * [deleteEvent].
  *
  * @param dataRepository repository giving access to the events repository used to retrieve the
@@ -147,8 +149,9 @@ class EventDetailsViewModel(
    * event already shown stays until the result; only the error of a failed change or deletion is
    * cleared at the start. If the current user is no longer a member of the event (e.g. they were
    * kicked), the state only has [EventDetailsUIState.isKicked] set, with no event, permissions or
-   * error. A failure keeps the event and its permissions and sets
-   * [EventDetailsUIState.hasLoadError], cleared by the next successful load. It cancels the
+   * error. If the event no longer exists (e.g. it was deleted on another phone), the state only has
+   * [EventDetailsUIState.isDeleted] set. Any other failure keeps the event and its permissions and
+   * sets [EventDetailsUIState.hasLoadError], cleared by the next successful load. It cancels the
    * previous load so an older result never overwrites a newer one, and a cancelled load changes
    * nothing, not even with an error. Does nothing while a change is being saved or the event is
    * being deleted.
@@ -177,6 +180,10 @@ class EventDetailsViewModel(
         }
       } catch (e: CancellationException) {
         throw e
+      } catch (_: NoSuchElementException) {
+        // Deleted elsewhere: nothing is left to show or to retry, so the screen leaves.
+        ensureActive()
+        _uiState.update { EventDetailsUIState(isDeleted = true) }
       } catch (_: Exception) {
         // A cancelled load must not report its error either.
         ensureActive()
