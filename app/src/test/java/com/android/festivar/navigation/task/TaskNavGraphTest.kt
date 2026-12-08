@@ -543,6 +543,29 @@ class TaskNavGraphTest {
     )
   }
 
+  /** Breaks if a signed-out task details route does not use its navigator to reach login. */
+  @Test
+  fun taskDetailsRoute_withNobodySignedIn_sendsTheUserToLogin() {
+    val authRepository = FakeAuthRepository(currentUser = null)
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = "start") {
+          composable("start") {}
+          composable(AppScreens.Login.name) {}
+          taskGraph(navController, dataRepository(authRepository))
+        }
+      }
+    }
+
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.taskDetails("task-1")) }
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertTrue(navController.previousBackStackEntry == null)
+  }
+
   /**
    * Breaks if back from an unchanged edit form does not return to the previous screen, or saves the
    * task.
