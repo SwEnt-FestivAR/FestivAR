@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -202,6 +204,14 @@ class ArLayoutOverlayTest {
   @Test
   fun noAddButtonBeforeTheAnchor() {
     setContent(anchoring.copy(canEditLayout = true))
+
+    node(ArLayoutTestTags.ADD).assertDoesNotExist()
+  }
+
+  /** Breaks if "Add" is offered while an editor is placing the anchor again. */
+  @Test
+  fun noAddButtonWhileRealigning() {
+    setContent(placed.copy(canEditLayout = true, realigning = true))
 
     node(ArLayoutTestTags.ADD).assertDoesNotExist()
   }
@@ -424,11 +434,19 @@ class ArLayoutOverlayTest {
     node(ArLayoutTestTags.EMPTY_EDITOR).assertDoesNotExist()
   }
 
-  /** Breaks if a user who may edit is not told they can add the first object. */
+  /** Breaks if the empty hint does not follow anchor placement and realignment. */
   @Test
-  fun anEditorIsToldTheyCanAddTheFirstObject() {
-    setContent(anchoring.copy(objects = emptyList(), canEditLayout = true))
+  fun theEmptyEditorHintFollowsAnchorPlacement() {
+    val state = mutableStateOf(anchoring.copy(objects = emptyList(), canEditLayout = true))
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state.value, actions) } }
 
+    node(ArLayoutTestTags.EMPTY_EDITOR).assertTextEquals(text(R.string.ar_layout_empty_editor))
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(phase = ArPhase.ANCHOR_PLACED) }
+    node(ArLayoutTestTags.EMPTY_EDITOR)
+        .assertTextEquals(text(R.string.ar_layout_empty_editor_ready))
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(realigning = true) }
     node(ArLayoutTestTags.EMPTY_EDITOR).assertTextEquals(text(R.string.ar_layout_empty_editor))
   }
 
