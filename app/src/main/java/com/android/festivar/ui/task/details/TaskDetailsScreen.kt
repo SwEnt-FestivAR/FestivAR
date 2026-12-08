@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -420,6 +421,13 @@ private fun SubtitleText(text: String, tag: String) {
   )
 }
 
+/**
+ * The side padding of the two buttons that share the bottom row. Material's 24dp leaves too little
+ * room on a narrow phone: the label wraps and its second line is cut by the button. 8dp is what the
+ * longest label, the French "Rendre la tâche", needs at 320dp.
+ */
+private val PairedButtonPadding = PaddingValues(horizontal = 8.dp)
+
 /** The buttons at the bottom: only the actions the current status allows. */
 @Composable
 private fun Actions(
@@ -446,24 +454,30 @@ private fun Actions(
           shape = MaterialTheme.shapes.medium,
           colors =
               ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+          contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON),
       ) {
         Text(
             stringResource(R.string.details_give_back),
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
       }
       Button(
           onClick = onMarkDone,
           enabled = state.canMarkDone,
           shape = MaterialTheme.shapes.medium,
+          contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON),
       ) {
-        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(24.dp))
+        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(
             stringResource(R.string.details_mark_done),
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = 10.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
         )
       }
     }
@@ -482,10 +496,6 @@ private fun ErrorLine(message: String, onDismiss: () -> Unit) {
     )
     TextButton(
         onClick = onDismiss,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.ERROR_ACTION),
     ) {
       Text(stringResource(R.string.details_dismiss))

@@ -73,11 +73,12 @@ enum class NavigationTab(@StringRes val label: Int, @DrawableRes val icon: Int) 
 
 /**
  * Screens reached from a tab, shown nested in the [BottomNavigationBar]: the tab icon greys out and
- * a lime disc with the sub-screen icon sits on top of it. My chats and Profile have no sub-screen.
+ * a primary disc with the sub-screen icon sits on top of it. My chats and Profile have no
+ * sub-screen.
  *
  * @property label The string resource of the screen name, read by accessibility services after the
  *   tab name.
- * @property icon The drawable of the icon on the lime disc.
+ * @property icon The drawable of the icon on the primary disc.
  */
 enum class NavigationSubScreen(@StringRes val label: Int, @DrawableRes val icon: Int) {
   /** The details of an event, under Events. */
@@ -91,11 +92,11 @@ enum class NavigationSubScreen(@StringRes val label: Int, @DrawableRes val icon:
 private val BarShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
 /**
- * Bottom bar of the design, on the screens of the four tabs: the [selectedTab] has an ink icon on a
- * lime pill and a bold label, the other ones are muted. On a sub-screen ([subScreen] set) the
- * selected tab keeps its bold label, its icon greys out and slides left, and a lime disc with the
- * sub-screen icon sits on top. Tapping a tab always reports it, so the caller decides whether to
- * open the tab or to go back to its start.
+ * Bottom bar of the design, on the screens of the four tabs: the [selectedTab] has an `onPrimary`
+ * icon on a primary pill and a bold label, the other ones are muted. On a sub-screen ([subScreen]
+ * set) the selected tab keeps its bold label, its icon greys out and slides left, and a primary
+ * disc with the sub-screen icon sits on top. Tapping a tab always reports it, so the caller decides
+ * whether to open the tab or to go back to its start.
  *
  * @param selectedTab The tab of the screen currently shown.
  * @param onTabSelected Called with the tab the user tapped.
@@ -181,7 +182,7 @@ private fun BarItem(
   }
 }
 
-/** The tab icon, on a lime pill when the tab is selected. */
+/** The tab icon, on a primary pill when the tab is selected. */
 @Composable
 private fun RootIcon(tab: NavigationTab, selected: Boolean) {
   Box(
@@ -204,7 +205,7 @@ private fun RootIcon(tab: NavigationTab, selected: Boolean) {
   }
 }
 
-/** The greyed tab icon with the lime sub-screen disc overlapping its right side. */
+/** The greyed tab icon with the primary sub-screen disc overlapping its right side. */
 @Composable
 private fun NestedIcons(tab: NavigationTab, subScreen: NavigationSubScreen) {
   val discShadow = MaterialTheme.colorScheme.scrim.copy(alpha = DiscShadowAlpha)
