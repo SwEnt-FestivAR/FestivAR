@@ -63,7 +63,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 
 | Component | Purpose | Note |
 |---|---|---|
-| `BottomNavigationBar` | The app's bottom bar with three tabs and a nested sub-screen icon | [[Layout components]] |
+| `BottomNavigationBar` | The app's bottom bar with four tabs and a nested sub-screen icon | [[Layout components]] |
 | `NavigationTab`, `NavigationSubScreen` | Enums of the tabs and of the sub-screens shown in the bar | [[Layout components]] |
 | `FixedBottomBar` | Bar pinned above the system navigation bar, holding stacked content | [[Layout components]] |
 | `EditDeleteMenu`, `DeleteMenuItem` | "More actions" button with an edit item and an optional red delete item | [[Layout components]] |

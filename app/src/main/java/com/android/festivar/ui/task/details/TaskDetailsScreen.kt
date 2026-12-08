@@ -126,6 +126,7 @@ object TaskDetailsScreenTestTags {
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
  * @param onEdit Called with the task id when a user who may edit it taps the edit button.
+ * @param onMapClicked Called with the task id when the map card is tapped, to open the full map.
  * @param onTaskDeleted Called after the task is deleted successfully.
  */
 @Composable
@@ -133,6 +134,7 @@ fun TaskDetailsScreen(
     viewModel: TaskDetailsViewModel,
     onBack: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onMapClicked: (String) -> Unit = {},
     onTaskDeleted: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -155,6 +157,7 @@ fun TaskDetailsScreen(
       onRefresh = viewModel::load,
       onDismissError = viewModel::clearError,
       onEdit = onEdit,
+      onMapClicked = onMapClicked,
   )
 }
 
@@ -178,6 +181,7 @@ fun TaskDetailsContent(
     onRefresh: () -> Unit = {},
     onDismissError: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onMapClicked: (String) -> Unit = {},
     onDeleteTask: () -> Unit = {},
     voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
     voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
@@ -255,7 +259,7 @@ fun TaskDetailsContent(
           state.errorMsg?.let { ErrorLine(stringResource(it), onDismissError) }
           Body(task, status) { showPeople = true }
           VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
-          task.location?.let { TaskMapCard(it.position, it.name) }
+          task.location?.let { TaskMapCard(it.position, it.name, { onMapClicked(task.taskId) }) }
         }
       }
     }
