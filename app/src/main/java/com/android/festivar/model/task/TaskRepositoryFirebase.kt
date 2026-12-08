@@ -3,8 +3,14 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangeKind
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.PendingChangesStoreProvider
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
 import com.google.firebase.firestore.DocumentSnapshot
@@ -17,8 +23,21 @@ import kotlinx.coroutines.tasks.await
 
 const val TASK_COLLECTION_PATH = "tasks"
 
+/**
+ * The tasks stored in Firestore.
+ *
+ * Offline, an edit is kept in the pending changes instead of being written, and sent on reconnect.
+ *
+ * @param db the Firestore instance of the tasks.
+ * @param pendingChanges gives the store of the changes made offline; the one of the app by default.
+ * @param isOnline tells whether the app is online; the connectivity of the app by default.
+ */
 class TaskRepositoryFirebase(
     private val db: FirebaseFirestore,
+    private val pendingChanges: () -> PendingChangesStore = { PendingChangesStoreProvider.store },
+    private val isOnline: () -> Boolean = {
+      ConnectivityRepositoryProvider.repository.isOnline.value
+    },
 ) : TasksRepository {
 
   private val userRepo by lazy { UsersRepositoryFirebase(db) }
@@ -60,6 +79,12 @@ class TaskRepositoryFirebase(
       newValue: Task,
   ) {
     require(taskId == newValue.taskId) { "The edited Task must keep its existing taskId." }
+    // While an edit of the task waits, the next one waits behind it, so that they are sent in
+    // order.
+    if (!isOnline() || pendingChanges().isWaiting(TASK_COLLECTION_PATH, taskId)) {
+      keepEdit(taskId, newValue)
+      return
+    }
     val document = taskCollection.document(taskId)
     db.runTransaction { transaction ->
           if (!transaction.get(document).exists()) {
@@ -69,6 +94,31 @@ class TaskRepositoryFirebase(
           transaction.update(document, toFirestoreData(newValue))
         }
         .await()
+  }
+
+  /**
+   * Keeps the edit of task [taskId] until it is sent, with the task as the phone has it, so that it
+   * is sent only if no one changed the task since. Returns once it is kept, without the server.
+   *
+   * @throws NoSuchElementException if the task does not exist.
+   * @throws NotCachedException if the app is offline and the task was never loaded.
+   */
+  private suspend fun keepEdit(taskId: String, newValue: Task) {
+    val stored = taskCollection.document(taskId).getOrThrowIfNotCached()
+    if (!stored.exists()) throw NoSuchElementException("Task '$taskId' does not exist.")
+    pendingChanges()
+        .add(
+            PendingChange(
+                id = UUID.randomUUID().toString(),
+                collection = TASK_COLLECTION_PATH,
+                documentId = taskId,
+                kind = PendingChangeKind.EDIT,
+                data = toFirestoreData(newValue),
+                // Not used when an edit of the task already waits: the store keeps the base of
+                // that one, the task as the phone had it before the first edit.
+                baseData = stored.data,
+            )
+        )
   }
 
   override suspend fun deleteTask(taskId: String) {
