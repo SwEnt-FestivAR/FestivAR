@@ -33,6 +33,7 @@ enum class AppScreens {
   ChatsOverview,
   Chat,
   CreateChat,
+  MyChats,
   Ar;
 
   companion object {
