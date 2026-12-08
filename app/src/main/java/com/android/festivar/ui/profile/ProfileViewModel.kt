@@ -213,9 +213,7 @@ class ProfileViewModel(
         val matchesSnapshot =
             currentState.name.trim() == newUser.name &&
                 currentState.surname.trim() == newUser.surname
-        _uiState.update {
-          it.copy(user = newUser, isSaving = false, isSaved = matchesSnapshot)
-        }
+        _uiState.update { it.copy(user = newUser, isSaving = false, isSaved = matchesSnapshot) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {

@@ -505,7 +505,9 @@ class ProfileScreenTest {
     saveButton().assertIsNotEnabled()
   }
 
-  /** Breaks if a successful save does not show the Saved label, or editing again does not reset it. */
+  /**
+   * Breaks if a successful save does not show the Saved label, or editing again does not reset it.
+   */
   @Test
   fun successfulSaveShowsSavedLabelAndResetsOnEdit() {
     val viewModel = setProfile()
