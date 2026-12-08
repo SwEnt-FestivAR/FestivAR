@@ -8,13 +8,17 @@
     android:viewportHeight="40"
     >
   <group
-      android:scaleX="0.8684211"
-      android:scaleY="0.8684211"
-      android:translateX="2.1491227"
-      android:translateY="2.3099415"
+      android:scaleX="0.66"
+      android:scaleY="0.66"
+      android:translateX="6.70349"
+      android:translateY="6.69417"
       >
-    <!-- The literal ink is on purpose: a colour with a night value would turn the launcher icon
-         lime on the off-white background in dark mode. -->
+    <!-- The burst is ink in both modes, on the lime ic_launcher_background. The burst is scaled to
+         0.66 and centred on the hub of its rays (the centre of their inner tips, (20.146, 20.160) in
+         the path's units) and not on its bounding box, because the rays are not equally long and
+         the bounding-box centre looks off-centre; its farthest point is at 76% of the radius of the
+         66dp safe zone. The literal ink is on purpose: a colour with a night value would turn the
+         burst lime on the lime tile. -->
     <path
         android:pathData="@string/logo_burst_path"
         android:fillColor="#17180F"
