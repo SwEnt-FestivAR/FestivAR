@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.ui.components.RetryButtonTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,7 +42,9 @@ class ChatDetailsPreviewsTest {
   fun loadErrorPreview_showsTheErrorWithRetry() {
     composeTestRule.setContent { ChatDetailsLoadErrorPreview() }
 
-    composeTestRule.onNodeWithTag(tags.ERROR_MESSAGE).assertTextEquals("Failed to load chat.")
+    composeTestRule
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
+        .assertTextEquals("Failed to load chat.")
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed()
   }
 }
