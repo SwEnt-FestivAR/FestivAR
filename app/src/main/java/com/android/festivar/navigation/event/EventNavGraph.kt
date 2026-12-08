@@ -77,7 +77,9 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
                 )
               },
           onBack = leave,
-          onCreated = leave,
+          onCreated = { eventId ->
+            if (navController.currentBackStackEntry == backStackEntry) navigator.onCreated(eventId)
+          },
       )
     }
   }

@@ -139,7 +139,7 @@ class CreateEventActions(
 /**
  * A screen for creating events.
  *
- * @param onCreated Called once the event is saved, so the caller can leave the screen.
+ * @param onCreated Called once the event is saved, with its id, so the caller can open it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,13 +147,13 @@ fun CreateEventScreen(
     modifier: Modifier = Modifier,
     viewModel: CreateEventViewModel = viewModel(),
     onBack: () -> Unit = {},
-    onCreated: () -> Unit = {},
+    onCreated: (eventId: String) -> Unit = {},
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val locationSuggestions by viewModel.locationSuggestions.collectAsState()
   LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
-  LaunchedEffect(uiState.createdEventId) { if (uiState.createdEventId != null) onCreated() }
+  LaunchedEffect(uiState.createdEventId) { uiState.createdEventId?.let(onCreated) }
   BackHandler(onBack = viewModel::requestDiscard)
   LaunchedEffect(uiState.canCreateEvent) { if (!uiState.canCreateEvent) onBack() }
 
