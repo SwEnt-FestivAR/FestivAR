@@ -74,8 +74,9 @@ Around that:
 - `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]])
 - `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]])
 - `ui/event/overview/EventsOverviewScreen.kt` ([[Events]])
+- `ui/task/overview/TaskOverviewScreen.kt` ([[Tasks overview]])
 
-All three also import `EmptyState` from [[State components]].
+The announcement feed, the chats overview and the events overview use `EmptyState` from [[State components]] as their empty state; the task overview uses its own centred line.
 
 ## Files
 
