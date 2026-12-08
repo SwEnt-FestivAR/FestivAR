@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
@@ -108,7 +109,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 
 | Component | Purpose | Note |
 |---|---|---|
-| `ui/components/map` (`FestivarMap.kt`, `FormLocationSearch.kt`, `FullScreenMap.kt`, `LocationSearch.kt`, `LocationSearchField.kt`, `LocationSearchPreviews.kt`, `LocationSuggestions.kt`, `MapCard.kt`, `MapPin.kt`) | Map and location search components, documented in another area | [[Map and AR]] |
+| `ui/components/map` (`FestivarMap.kt`, `FormLocationSearch.kt`, `FullScreenMap.kt`, `LocationSearch.kt`, `LocationSearchField.kt`, `LocationSearchPreviews.kt`, `LocationSuggestions.kt`, `MapCard.kt`, `MapPin.kt`, `MapSheet.kt`) | Map and location search components, documented in another area | [[Map and AR]] |
 
 ## Test tag objects
 
