@@ -2,17 +2,29 @@
 package com.android.festivar.ui.components.map
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,13 +88,72 @@ class MapPinTest {
     composeTestRule.onNodeWithTag(MapPinKind.TASK.testTag).assertIsDisplayed()
   }
 
+  /** Breaks if the title of a pin is not shown beside the pin, or is cut although it fits. */
+  @Test
+  fun titledPin_showsThePinAndItsShortTitle() {
+    composeTestRule.setContent { AppTheme { TitledMapPinImage(MapPinKind.TASK, "Bar") } }
+
+    composeTestRule.onNodeWithTag(MapPinKind.TASK.testTag).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapPinTestTags.TITLE).assertTextEquals("Bar")
+    assertFalse(titleLayout().isLineEllipsized(0))
+    assertTitleAtTheRightOfThePin()
+  }
+
+  /** Breaks if a long title wraps on a second line, or is cut without an ellipsis. */
+  @Test
+  fun titledPin_cutsALongTitleOnOneLine() {
+    val title = "Set up the bar by the main stage before the doors open"
+    composeTestRule.setContent { AppTheme { TitledMapPinImage(MapPinKind.TASK, title) } }
+
+    val layout = titleLayout()
+
+    assertEquals(1, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(0))
+  }
+
+  /**
+   * Breaks if a right-to-left language puts the title at the left of the pin: the marker would then
+   * be anchored away from the location.
+   */
+  @Test
+  fun titledPin_keepsItsTitleAtTheRightInARightToLeftLayout() {
+    composeTestRule.setContent {
+      AppTheme {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+          TitledMapPinImage(MapPinKind.TASK, "Bar")
+        }
+      }
+    }
+
+    assertTitleAtTheRightOfThePin()
+  }
+
+  /** Checks that the title on screen starts in the right half of the pin, or further. */
+  private fun assertTitleAtTheRightOfThePin() {
+    val pin = composeTestRule.onNodeWithTag(MapPinKind.TASK.testTag).getUnclippedBoundsInRoot()
+    val title = composeTestRule.onNodeWithTag(MapPinTestTags.TITLE).getUnclippedBoundsInRoot()
+    assertTrue(title.left > pin.left + (pin.right - pin.left) / 2)
+  }
+
+  /** The layout of the title of the pin on screen. */
+  private fun titleLayout(): TextLayoutResult {
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeTestRule.onNodeWithTag(MapPinTestTags.TITLE).performSemanticsAction(
+        SemanticsActions.GetTextLayoutResult
+    ) {
+      it(layouts)
+    }
+    return layouts.single()
+  }
+
   /** Breaks if the preview of the two pins fails to compose, or does not draw both of them. */
   @Test
   fun pinImagesPreview_showsBothPins() {
     composeTestRule.setContent { MapPinImagePreview() }
 
     composeTestRule.onNodeWithTag(MapPinKind.EVENT.testTag).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapPinKind.TASK.testTag).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(MapPinKind.TASK.testTag).assertCountEquals(2)
+    composeTestRule.onNodeWithTag(MapPinTestTags.TITLE).assertIsDisplayed()
   }
 
   /** Breaks if the preview of the map with its pins fails to compose or to display. */
