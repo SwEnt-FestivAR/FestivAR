@@ -143,6 +143,28 @@ class CreateChatViewModelTest {
     assertFalse(vm.uiState.value.needsDiscardConfirmation)
   }
 
+  /**
+   * Breaks if discard confirmation remains enabled after creation or misses name-only and
+   * member-only draft changes.
+   */
+  @Test
+  fun discardConfirmationCoversCreatedAndDirtyBranches() {
+    val clean = CreateChatUiState()
+    assertFalse(clean.needsDiscardConfirmation)
+
+    assertTrue(clean.copy(form = ChatFormState(name = "Bar crew")).needsDiscardConfirmation)
+    assertTrue(clean.copy(selectedMemberIds = listOf(member.uid)).needsDiscardConfirmation)
+    assertFalse(
+        clean
+            .copy(
+                form = ChatFormState(name = "Bar crew"),
+                selectedMemberIds = listOf(member.uid),
+                isCreated = true,
+            )
+            .needsDiscardConfirmation
+    )
+  }
+
   /** Breaks if an event member without CAN_CREATE_CHAT is allowed to load the create form. */
   @Test
   fun loadDeniesMembersWithoutChatCreationPermission() {
