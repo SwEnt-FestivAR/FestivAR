@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.ui.task.details
 
 import androidx.lifecycle.ViewModelStore
@@ -15,6 +16,7 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
@@ -23,6 +25,7 @@ import java.io.IOException
 import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -735,6 +738,39 @@ class TaskDetailsViewModelVoiceNoteTest {
     val vm = viewModel(task(), volunteer)
 
     assertEquals("", vm.uiState.value.ownerName)
+  }
+
+  /**
+   * Breaks if a CancellationException when reading the owner name sets a load error instead of
+   * propagating cancellation.
+   */
+  @Test
+  fun ownerNameOf_cancellationExceptionDoesNotSetError() {
+    val cancelledUsers =
+        object : UsersRepository by users {
+          override suspend fun getUser(uId: String): User {
+            throw CancellationException("cancelled")
+          }
+        }
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = repository,
+            eventsRepository = events,
+            usersRepository = cancelledUsers,
+        )
+    runBlocking { repository.local.addTask(task(note)) }
+    val vm =
+        TaskDetailsViewModel(
+            taskId = "t1",
+            currentUser = volunteer,
+            dataRepository = dataRepo,
+            voiceNoteServices = services,
+        )
+    vm.load()
+
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.hasLoadError)
   }
 
   // Callbacks and release

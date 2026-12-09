@@ -650,6 +650,22 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
+  /**
+   * Breaks if a CancellationException while reading the latest task during a save error converts
+   * into a save error instead of propagating cancellation.
+   */
+  @Test
+  fun saveError_whenLatestTaskReadIsCancelled_propagatesCancellation() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    repository.editFailure = IOException("failed")
+    repository.getFailure = CancellationException("cancelled")
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
   /** Breaks if the task can be deleted while it loads. */
   @Test
   fun deleteTask_whileLoadingDoesNothing() {
