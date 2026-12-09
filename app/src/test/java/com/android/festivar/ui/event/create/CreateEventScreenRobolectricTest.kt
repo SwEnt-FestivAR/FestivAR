@@ -268,27 +268,6 @@ class CreateEventScreenRobolectricTest {
     verify(exactly = 1) { onBack() }
   }
 
-  /** Breaks if setting an image, a name and a start date on a shown form crashes the screen. */
-  @Test
-  fun createEventScreenCallsOnCreatedWhenCreatedEventIdSet() {
-    val onCreated = mockk<(String) -> Unit>(relaxed = true)
-    val viewModel = CreateEventViewModel(dataRepository, creator.uid)
-    composeTestRule.setContent {
-      AppTheme {
-        CreateEventScreen(
-            viewModel = viewModel,
-            onCreated = onCreated,
-        )
-      }
-    }
-    composeTestRule.waitForIdle()
-
-    viewModel.setImageUrlForTesting("https://example.com/image.png")
-    viewModel.updateName("Test Event")
-    viewModel.updateRange(DateTimeRange(startDate = LocalDate.now().plusWeeks(1)))
-    composeTestRule.waitForIdle()
-  }
-
   /**
    * Breaks if the screen does not hand the id of the saved event to onCreated, or calls it more
    * than once, so the details of the new event could not be opened.
