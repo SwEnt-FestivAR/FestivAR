@@ -287,7 +287,7 @@ private fun headingOf(anchorPose: Pose, cameraPose: Pose, cameraHeading: Double?
  * no reason, and the hint of the screen already says to move the phone.
  */
 private fun Camera.trackingProblem(): ArTrackingProblem? =
-    if (trackingState == TrackingState.TRACKING) null
+    if (trackingState != TrackingState.PAUSED) null
     else
         when (trackingFailureReason) {
           TrackingFailureReason.EXCESSIVE_MOTION -> ArTrackingProblem.MOVING_TOO_FAST
@@ -295,8 +295,7 @@ private fun Camera.trackingProblem(): ArTrackingProblem? =
           TrackingFailureReason.INSUFFICIENT_FEATURES -> ArTrackingProblem.TOO_FEW_DETAILS
           TrackingFailureReason.CAMERA_UNAVAILABLE -> ArTrackingProblem.CAMERA_BUSY
           TrackingFailureReason.BAD_STATE -> ArTrackingProblem.OTHER
-          TrackingFailureReason.NONE,
-          null -> null
+          TrackingFailureReason.NONE -> null
         }
 
 private fun Plane.isTrackedGround() =

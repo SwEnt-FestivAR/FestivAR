@@ -277,6 +277,11 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLa
             .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
     ) {
       if (state.showsHint && state.phase == ArPhase.SCANNING) {
+        state.trackingProblem?.let { problem ->
+          Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            ArTrackingNotice(problem)
+          }
+        }
         ArScanningHint(Modifier.align(Alignment.Center).padding(horizontal = 24.dp))
       } else if (state.showsHint) {
         ArLayoutOverlay(state, actions)

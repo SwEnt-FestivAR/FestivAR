@@ -246,13 +246,7 @@ private fun ArLayoutTop(
         }
       }
     }
-    state.trackingProblem?.let { problem ->
-      ArNotice(
-          Icons.Outlined.WarningAmber,
-          stringResource(problem.messageRes()),
-          ArLayoutTestTags.TRACKING_PROBLEM,
-      )
-    }
+    state.trackingProblem?.let { ArTrackingNotice(it) }
     if (!state.objectsLoaded) ArLoading()
     if (state.objectsLoaded && state.objects.isEmpty() && !state.objectsUnavailable) {
       ArNotice(
@@ -321,6 +315,16 @@ private fun ArLoading() {
             },
     )
   }
+}
+
+/** Explains how to recover when ARCore loses tracking. */
+@Composable
+internal fun ArTrackingNotice(problem: ArTrackingProblem) {
+  ArNotice(
+      Icons.Outlined.WarningAmber,
+      stringResource(problem.messageRes()),
+      ArLayoutTestTags.TRACKING_PROBLEM,
+  )
 }
 
 /** One line on an opaque pill, with [icon] before [text], tagged [tag] and read out when shown. */
