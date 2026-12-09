@@ -447,15 +447,17 @@ class TaskDetailsViewModel(
 
   /**
    * Shows [latest], which changed so that the action no longer applies (e.g. done or full), with
-   * the permissions of the user on it, and says that it changed. Nothing is saved.
+   * the permissions of the user on it, and says that it changed, unless the user may no longer see
+   * it. Nothing is saved.
    */
   private suspend fun showChangedTask(latest: Task) {
     Log.w(LOG_TAG, "Task $taskId changed meanwhile")
     val permissions = latestPermissionsOrNull(latest)
     _uiState.update {
+      val shownPermissions = permissions ?: it.permissions
       it.copy(
-          task = latest,
-          permissions = permissions ?: it.permissions,
+          task = latest.takeIf { shownPermissions.seeTaskPermission },
+          permissions = shownPermissions,
           isUpdating = false,
           errorMsg = R.string.task_details_task_changed,
       )
