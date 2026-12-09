@@ -1,12 +1,17 @@
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.chat
 
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
+import androidx.navigation.navOptions
 import com.android.festivar.navigation.AppScreens
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatDetailsNavigatorTest {
@@ -37,11 +42,13 @@ class ChatDetailsNavigatorTest {
   /** Breaks if picking edit chat does not navigate to the edit chat route while current. */
   @Test
   fun editChatClickNavigatesWhenAtCurrentEntry() {
+    val options = slot<NavOptionsBuilder.() -> Unit>()
     every { navController.currentBackStackEntry } returns backStackEntry
 
     navigator.onEditChat("chat-1")
 
-    verify { navController.navigate(AppScreens.editChat("chat-1")) { launchSingleTop = true } }
+    verify { navController.navigate(AppScreens.editChat("chat-1"), capture(options)) }
+    assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
   }
 
   /** Breaks if a tap during exit transition opens another edit chat route. */
