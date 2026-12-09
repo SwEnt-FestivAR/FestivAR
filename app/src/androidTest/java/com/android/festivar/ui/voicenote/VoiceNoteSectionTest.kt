@@ -421,6 +421,8 @@ class VoiceNoteSectionTest {
     assertTrue(drawnPixels(loud, card) > drawnPixels(flat, card))
   }
 
+  // The same check, with 40 loud bars next to a note without bars, is in
+  // ChatMessageRowRobolectricTest (test): the two test source sets cannot share it.
   /** How many pixels of [pixels] are not the [card] behind the waveform. */
   private fun drawnPixels(pixels: PixelMap, card: Color) =
       (0 until pixels.width).sumOf { x -> (0 until pixels.height).count { pixels[x, it] != card } }

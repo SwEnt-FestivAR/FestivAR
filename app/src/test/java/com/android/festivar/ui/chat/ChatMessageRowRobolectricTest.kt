@@ -298,6 +298,8 @@ class ChatMessageRowRobolectricTest {
               )
       )
 
+  // The same check, with 40 loud bars next to a note without bars, is in VoiceNoteSectionTest
+  // (androidTest): the two test source sets cannot share it.
   /** How many pixels of [pixels] are not the [background] behind the waveform. */
   private fun drawnPixels(pixels: PixelMap, background: Color) =
       (0 until pixels.width).sumOf { x ->
