@@ -44,7 +44,7 @@ The tag pill of the user list (`UserTagPill` in [[People components]]) draws the
   - `modifier: Modifier = Modifier`: applied to the button, before the test tag.
   - `compact: Boolean = false`: draws a smaller button, 32dp high with 12dp of horizontal padding instead of the default content padding. The colours, 12dp corners, text and test tag stay the same and it keeps the minimum touch target. Use it for a Retry beside an error message on one line; keep the default under a message.
 - Test tags: `RetryButtonTestTags.BUTTON = "retryButton"`, set on the button itself. `RefreshableListTestTags.RETRY` in [[Refreshable state list]] is an alias of this value.
-- Used in: `ui/announcement/edit/EditAnnouncementScreen.kt` ([[Announcements]]), `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]) and inside `RefreshableStateList` ([[Refreshable state list]]), which puts the default button in its error state and the compact one in its inline error. Default button also on the profile screen, Edit task, Edit event and the chat form. Compact button also on the chat screen.
+- Used in: `ui/announcement/edit/EditAnnouncementScreen.kt` ([[Announcements]]) and inside `RefreshableStateList` ([[Refreshable state list]]), which puts the default button in its error state and the compact one in its inline error. Default button also on the profile screen, Edit task, Edit event and the chat form. Compact button also on the chat screen.
 
 ## Files
 

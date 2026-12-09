@@ -1,4 +1,5 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -47,6 +48,9 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
@@ -133,6 +137,17 @@ class ChatScreenRobolectricTest {
               ),
           members = listOf("u1", "u2"),
       )
+  private val event =
+      Event(
+          eventId = "e1",
+          ownerId = "u1",
+          title = "Festival",
+          members = listOf(userCamille, userVous),
+          roles = mapOf("u1" to Role.OWNER, "u2" to Role.STAFF),
+          startDate = sampleChat.messages.first().sentAt.minusDays(1),
+          endDate = sampleChat.messages.first().sentAt.plusDays(1),
+          chatIds = listOf("c1"),
+      )
 
   private fun chatWithMessages(count: Int) =
       sampleChat.copy(
@@ -180,6 +195,55 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
+  }
+
+  /** Breaks if delete controls appear for incoming messages or fail to target own messages. */
+  @Test
+  fun deleteControlAppearsOnlyForOwnMessages() {
+    val deletedMessageIds = mutableListOf<String>()
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            onDeleteMessage = deletedMessageIds::add,
+        )
+      }
+    }
+
+    composeTestRule.onAllNodesWithTag(ChatMessageTestTags.DELETE).assertCountEquals(1)
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.DELETE).performClick()
+    assertEquals(listOf("m2"), deletedMessageIds)
+  }
+
+  /** Breaks if Back silently discards an unsent draft instead of confirming the loss. */
+  @Test
+  fun backConfirmsBeforeDiscardingUnsentDraft() {
+    var backCalled = false
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            onBack = { backCalled = true },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Keep this")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule
+        .onNodeWithText("Leave this chat and lose your unsent message?")
+        .assertIsDisplayed()
+    assertEquals(false, backCalled)
+
+    composeTestRule.onNodeWithText("Stay").performClick()
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .assertTextEquals("Keep this", "9/1000")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithText("Leave").performClick()
+    assertTrue(backCalled)
   }
 
   /** Breaks if the screen fails to display a loading indicator when loading without data. */
@@ -409,10 +473,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
 
     composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
 
@@ -447,10 +512,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
     var backClicked = false
 
     composeTestRule.setContent {
@@ -475,10 +541,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
 
     composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
 
@@ -511,10 +578,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = failingRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
 
     composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
 
@@ -559,7 +627,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("Hello from unknown").assertIsDisplayed()
   }
 
-  /** Breaks if typing text into input bar when canSend is false enables the send button. */
+  /** Breaks if a non-member can send a message to the chat. */
   @Test
   fun typingMessageWhenCanSendIsFalseKeepsSendButtonDisabled() {
     composeTestRule.setContent {
@@ -570,10 +638,6 @@ class ChatScreenRobolectricTest {
         )
       }
     }
-
-    composeTestRule
-        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
-        .performTextInput("Cannot send this")
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
@@ -591,6 +655,7 @@ class ChatScreenRobolectricTest {
                 ChatUiState(
                     chat = sampleChat,
                     isLoading = false,
+                    isMember = true,
                     errorMsg = R.string.chat_load_failed,
                 ),
             currentUserId = "u2",
@@ -652,6 +717,7 @@ class ChatScreenRobolectricTest {
                 isLoading = false,
                 isMember = true,
                 errorMsg = R.string.chat_send_failed,
+                retryImageSend = true,
             )
         )
     val imageDrafts = mutableListOf<Pair<Uri, String>>()
@@ -682,10 +748,17 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Keep caption")
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).assertTextEquals("Keep caption")
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .assertTextEquals("Keep caption", "12/1000")
 
     composeTestRule.runOnIdle {
-      state.value = state.value.copy(isSending = false, errorMsg = R.string.chat_send_failed)
+      state.value =
+          state.value.copy(
+              isSending = false,
+              errorMsg = R.string.chat_send_failed,
+              retryImageSend = true,
+          )
     }
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.waitForIdle()
@@ -777,11 +850,12 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
             imageStorage = imageStorage,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
 
     composeTestRule.setContent {
       CompositionLocalProvider(
@@ -970,11 +1044,13 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
     val viewModel =
         ChatViewModel(
+            "e1",
             "c1",
             dataRepo,
             "u2",
@@ -1117,11 +1193,13 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
     val viewModel =
         ChatViewModel(
+            "e1",
             "c1",
             dataRepo,
             "u2",
@@ -1233,10 +1311,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
     var backClicked = false
     var photoPickerLaunched = false
 
@@ -1274,10 +1353,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
 
     composeTestRule.setContent {
       AppTheme {

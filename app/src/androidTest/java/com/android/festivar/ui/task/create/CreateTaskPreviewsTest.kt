@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.ui.task.TaskFormTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ class CreateTaskPreviewsTest {
 
   private fun checkPeopleNeededIs(value: Int) {
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD)
+        .onNodeWithTag(TaskFormTags.MAX_ASSIGN_FIELD)
         .performScrollTo()
         .assertIsDisplayed()
         .assert(
@@ -42,12 +43,12 @@ class CreateTaskPreviewsTest {
     composeTestRule.setContent { CreateTaskEmptyPreview() }
 
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.PRIORITY_SELECTOR)
+        .onNodeWithTag(TaskFormTags.PRIORITY_SELECTOR)
         .performScrollTo()
         .assertIsDisplayed()
     checkPeopleNeededIs(1)
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_DECREASE_BUTTON)
+        .onNodeWithTag(TaskFormTags.MAX_ASSIGN_DECREASE_BUTTON)
         .performScrollTo()
         .assertIsNotEnabled()
   }
@@ -67,12 +68,9 @@ class CreateTaskPreviewsTest {
   fun errorsPreview_showsTheTwoErrors() {
     composeTestRule.setContent { CreateTaskErrorsPreview() }
 
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_ERROR).performScrollTo().assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_ERROR)
-        .performScrollTo()
-        .assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR)
+        .onNodeWithTag(TaskFormTags.ESTIMATED_TIME_ERROR)
         .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals(string(R.string.field_error_invalid_estimated_time))
@@ -83,8 +81,8 @@ class CreateTaskPreviewsTest {
   fun discardDialogPreview_showsTheDialog() {
     composeTestRule.setContent { CreateTaskDiscardDialogPreview() }
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.KEEP_EDITING_BUTTON).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.KEEP_EDITING_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_BUTTON).assertIsDisplayed()
   }
 }

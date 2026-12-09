@@ -45,7 +45,6 @@ class ChatDetailsViewModelTest {
   private val stored = listOf(me, owner, teamLead, alice, bob, zed)
 
   private val bar = chat(BAR, ME, "alice")
-  private val loadFailed = R.string.chat_details_load_failed
   private val deleteFailed = R.string.chat_details_delete_failed
 
   @Before
@@ -135,7 +134,8 @@ class ChatDetailsViewModelTest {
 
   /**
    * Breaks if a role gets the permissions of another, if a user outside the event or outside the
-   * chat, or a visitor, gets the chat, its members, an error, or makes a user fetch.
+   * chat, or a visitor, gets the chat, its members, an error or a load error, or makes a user
+   * fetch.
    */
   @Test
   fun eachRoleGetsItsPermissions() = runTest {
@@ -159,6 +159,7 @@ class ChatDetailsViewModelTest {
       assertEquals(label, canSee, state.members.isNotEmpty())
       assertEquals(label, canSee, users.calls > 0)
       assertNull(label, state.errorMsg)
+      assertFalse(label, state.hasLoadError)
       assertFalse(label, state.isLoading)
     }
   }
@@ -166,7 +167,8 @@ class ChatDetailsViewModelTest {
   /**
    * Breaks if a failing chat, event or user fetch (not a missing user) or a missing chat repository
    * is not a load error (a crash, or members shown without names), if a failed reload loses the
-   * chat, or if a successful retry keeps the error.
+   * chat, if a failed load is reported as a deletion error (errorMsg), if a reload in progress
+   * drops the load error or the chat, or if a successful retry keeps the load error.
    */
   @Test
   fun aFailedLoadShowsTheErrorAndARetryRecovers() = runTest {
@@ -183,11 +185,16 @@ class ChatDetailsViewModelTest {
       setFailure(IllegalStateException("offline"))
       viewModel.load()
 
-      assertEquals(shown.copy(errorMsg = loadFailed), viewModel.uiState.value)
+      assertEquals(shown.copy(hasLoadError = true), viewModel.uiState.value)
 
       setFailure(null)
     }
+    chats.gate = CompletableDeferred()
     viewModel.load()
+
+    assertEquals(shown.copy(isLoading = true, hasLoadError = true), viewModel.uiState.value)
+
+    chats.gate?.complete(Unit)
 
     assertEquals(shown, viewModel.uiState.value)
 
@@ -195,7 +202,7 @@ class ChatDetailsViewModelTest {
     withoutChats.load()
 
     assertEquals(
-        ChatDetailsUIState(isLoading = false, errorMsg = loadFailed),
+        ChatDetailsUIState(isLoading = false, hasLoadError = true),
         withoutChats.uiState.value,
     )
   }
@@ -254,8 +261,8 @@ class ChatDetailsViewModelTest {
 
   /**
    * Breaks if a second load or delete runs during a load or a deletion (a double tap, a resume), if
-   * a load runs once the chat is deleted, or if a retry keeps the old error or does not show as
-   * loading.
+   * a load runs once the chat is deleted, or if a retry after a failed load does not show as
+   * loading while it keeps the load error.
    */
   @Test
   fun nothingRunsTwice() = runTest {
@@ -269,7 +276,7 @@ class ChatDetailsViewModelTest {
     loadingModel.load()
 
     assertEquals(2, loading.getCalls)
-    assertEquals(ChatDetailsUIState(), loadingModel.uiState.value)
+    assertEquals(ChatDetailsUIState(hasLoadError = true), loadingModel.uiState.value)
 
     val deleting = FakeChatRepository(listOf(bar))
     val deletingModel = loadedViewModel(deleting)
@@ -289,7 +296,7 @@ class ChatDetailsViewModelTest {
   }
 
   /**
-   * Breaks if a CancellationException of the chat fetch shows the load error or blocks the next
+   * Breaks if a CancellationException of the chat fetch is shown as a load error or blocks the next
    * load, or if a cancelled deletion stays "deleting" or shows the deletion error.
    */
   @Test
@@ -300,7 +307,7 @@ class ChatDetailsViewModelTest {
 
     viewModel.load()
 
-    assertNull(viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.hasLoadError)
 
     chats.failure = null
     viewModel.load()
