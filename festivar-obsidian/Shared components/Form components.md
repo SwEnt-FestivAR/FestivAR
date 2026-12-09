@@ -28,10 +28,10 @@ The `ui/components/forms` package holds the inputs of the forms: the outlined te
   - `trailingIcon: (@Composable () -> Unit)? = null`: content at the end of the field.
   - `maxLength: Int = DEFAULT_MAX_LENGTH`: maximum number of characters.
   - `showCounter: Boolean = false`: whether the counter is shown.
-- Length constants in the same file: `DEFAULT_MAX_LENGTH = 80` (a title or a name), `LONG_TEXT_MAX_LENGTH = 500` (a description), `CREDENTIAL_MAX_LENGTH = 320` (an email or a password), `NO_MAX_LENGTH = Int.MAX_VALUE` (no limit; the KDoc says not to show the counter for such a field).
+- Length constants in the same file: `DEFAULT_MAX_LENGTH = 80` (a title or a name), `LONG_TEXT_MAX_LENGTH = 500` (a description), `CREDENTIAL_MAX_LENGTH = 320` (an email or a password).
 - Test tags: `FestivarTextFieldTestTags.COUNTER = "festivarTextFieldCounter"` on the counter text. The field itself has no tag of its own.
 - Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/authentication/forgotpassword/ForgotPasswordScreen.kt`, `ui/authentication/login/LoginScreen.kt`, `ui/authentication/signup/SignUpScreen.kt` ([[Authentication]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/components/map/LocationSearchField.kt` ([[Map and AR]]); `ui/event/EventFields.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]).
-- Constants used outside: `LONG_TEXT_MAX_LENGTH` in `AnnouncementFormUi.kt`, `EventFields.kt`, `CreateTaskScreen.kt`; `CREDENTIAL_MAX_LENGTH` in the three authentication screens; `NO_MAX_LENGTH` in `ui/components/map/LocationSearchField.kt`.
+- Constants used outside: `LONG_TEXT_MAX_LENGTH` in `AnnouncementFormUi.kt`, `EventFields.kt`, `CreateTaskScreen.kt`; `CREDENTIAL_MAX_LENGTH` in the three authentication screens; `ui/components/map/LocationSearchField.kt` passes its own `LOCATION_FIELD_MAX_LENGTH` (1000).
 
 ### limitEdit
 

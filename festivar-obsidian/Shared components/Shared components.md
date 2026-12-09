@@ -50,7 +50,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | Component | Purpose | Note |
 |---|---|---|
 | `FestivarTextField` | Outlined text field with a length limit and an optional counter | [[Form components]] |
-| `DEFAULT_MAX_LENGTH`, `LONG_TEXT_MAX_LENGTH`, `CREDENTIAL_MAX_LENGTH`, `NO_MAX_LENGTH` | Length limits of `FestivarTextField` (80, 500, 320, none) | [[Form components]] |
+| `DEFAULT_MAX_LENGTH`, `LONG_TEXT_MAX_LENGTH`, `CREDENTIAL_MAX_LENGTH` | Length limits of `FestivarTextField` (80, 500, 320) | [[Form components]] |
 | `limitEdit` | Internal function that cuts an edit to the length limit | [[Form components]] |
 | `FestivarPickerField` | Read-only field that calls back on tap, to open a picker | [[Form components]] |
 | `FestivarFieldError` | Error line shown under a field | [[Form components]] |
