@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, map-and-ar]
 area: Map and AR
 ---
@@ -26,7 +27,7 @@ Limit in the current code: no production form saves a location with coordinates 
 
 `app/src/main/java/com/android/festivar/ui/components/map/FestivarMap.kt`
 - `FestivarMap(cameraCenter: GeoPosition, modifier, gesturesEnabled: Boolean = false, content: @Composable () -> Unit = {})`: a `GoogleMap` (maps-compose) with test tag `FestivarMapTestTags.MAP` (`"festivar_map"`). It draws nothing by itself; markers and polygons are passed as `content`. It takes the size of its modifier.
-- Helpers (internal): `ColorScheme.isDark()`, `mapPropertiesFor(darkTheme, context)`, `mapUiSettingsFor(gesturesEnabled)`, `rememberFestivarCameraState(cameraCenter)` (builds the camera target from the center and zoom 16).
+- Helpers (internal): `mapPropertiesFor(darkTheme, context)`, `mapUiSettingsFor(gesturesEnabled)`, `rememberFestivarCameraState(cameraCenter)` (builds the camera target from the center and zoom 16). `mapPropertiesFor` gets its `darkTheme` from `ColorScheme.isDark()`, which is defined in `ui/theme/Theme.kt` (see [[Theme]]).
 - State held: the `CameraPositionState`; `MapProperties` remembered per `darkTheme`; `MapUiSettings` remembered per `gesturesEnabled`.
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapCard.kt`

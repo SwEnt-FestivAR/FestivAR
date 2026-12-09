@@ -1,4 +1,7 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.user
+
+import com.android.festivar.model.firestore.NotCachedException
 
 /** Represents a repository that manages [User] items. */
 interface UsersRepository {
@@ -15,6 +18,7 @@ interface UsersRepository {
    * @param uId The unique identifier of the [User] item to retrieve.
    * @return The [User] item with the specified identifier.
    * @throws NoSuchElementException if the [User] item is not found.
+   * @throws NotCachedException if the app is offline and the [User] item was never loaded.
    */
   suspend fun getUser(uId: String): User
 
@@ -25,6 +29,7 @@ interface UsersRepository {
    * @param uIds The list of unique identifier of the [User] we want to get.
    * @return The list of requested users.
    * @throws NoSuchElementException if one [User] item is not found.
+   * @throws NotCachedException if the app is offline and one [User] item was never loaded.
    */
   suspend fun getListUsers(uIds: List<String>): List<User>
 

@@ -71,7 +71,7 @@ class EventDetailsViewModelTest {
     assertEquals(event, viewModel.uiState.value.event)
   }
 
-  /** Breaks if a failed fetch does not show the fetch error. */
+  /** Breaks if a repository failure does not report a load error, or keeps loading. */
   @Test
   fun fetchEventReportsErrorWhenRepositoryFails() = runTest {
     val viewModel =
@@ -91,12 +91,13 @@ class EventDetailsViewModelTest {
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.event)
-    assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
+    assertTrue(viewModel.uiState.value.hasLoadError)
+    assertFalse(viewModel.uiState.value.isLoading)
   }
 
-  /** Breaks if a failed reload leaves the previous event shown. */
+  /** Breaks if a failed reload drops the event shown, or reports no load error. */
   @Test
-  fun failedRefetchClearsPreviouslyLoadedEvent() = runTest {
+  fun failedRefetchKeepsTheEventAndReportsTheError() = runTest {
     var shouldFail = false
     val event = testEvent("event-1")
     val repository =
@@ -114,8 +115,8 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertNull(viewModel.uiState.value.event)
-    assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
+    assertEquals(event, viewModel.uiState.value.event)
+    assertTrue(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if a successful reload keeps the error of the failed one. */
@@ -134,14 +135,14 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
 
     advanceUntilIdle()
-    assertEquals(R.string.event_details_fetch_error, viewModel.uiState.value.errorMsg)
+    assertTrue(viewModel.uiState.value.hasLoadError)
 
     shouldFail = false
     viewModel.fetchEvent()
     advanceUntilIdle()
 
     assertEquals(event, viewModel.uiState.value.event)
-    assertNull(viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if a cancelled fetch shows the fetch error. */
@@ -163,7 +164,7 @@ class EventDetailsViewModelTest {
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.event)
-    assertNull(viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if the owner of the event cannot edit it, so they never get the menu. */
@@ -201,9 +202,9 @@ class EventDetailsViewModelTest {
     assertEquals(EventDetailsUIState(isKicked = true), viewModel.uiState.value)
   }
 
-  /** Breaks if a failed reload keeps the owner's rights over an event that is not shown. */
+  /** Breaks if a failed reload takes the owner's rights away from the event still shown. */
   @Test
-  fun failedRefetchRemovesThePermissions() = runTest {
+  fun failedRefetchKeepsThePermissions() = runTest {
     var shouldFail = false
     val event = testEvent("event-1")
     val repository =
@@ -220,7 +221,7 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertFalse(viewModel.uiState.value.permissions.canEditEvent)
+    assertTrue(viewModel.uiState.value.permissions.canEditEvent)
   }
 
   // ******************************* Roles and members ******************************* //
@@ -290,6 +291,34 @@ class EventDetailsViewModelTest {
     assertEquals("Renamed", saved.title)
     assertEquals(Role.TEAM_LEAD, saved.roleOf(visitor.uid))
     assertEquals(saved, viewModel.uiState.value.event)
+  }
+
+  /**
+   * Breaks if a saved change of role keeps the error of a failed reload above the event it saved.
+   */
+  @Test
+  fun aSavedChangeOfRoleClearsTheErrorOfAFailedReload() = runTest {
+    val stored = EventsRepositoryLocal(listOf(rolesEvent))
+    var shouldFail = false
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            if (shouldFail) throw IllegalStateException("fetch failed")
+            return stored.getEvent(eventId)
+          }
+        }
+    val viewModel = loadedViewModel(owner.uid, repository)
+    shouldFail = true
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.hasLoadError)
+    shouldFail = false
+
+    viewModel.changeRole(visitor.uid, Role.TEAM_LEAD)
+    advanceUntilIdle()
+
+    assertEquals(Role.TEAM_LEAD, viewModel.uiState.value.event?.roleOf(visitor.uid))
+    assertFalse(viewModel.uiState.value.hasLoadError)
   }
 
   /** Breaks if a kicked member stays in the event, or the screen still offers actions on them. */
@@ -487,6 +516,7 @@ class EventDetailsViewModelTest {
     viewModel.fetchEvent()
     advanceUntilIdle()
     assertEquals(rolesEvent, viewModel.uiState.value.event)
+    assertTrue(viewModel.uiState.value.isLoading)
     gate.complete(Unit)
     advanceUntilIdle()
 
@@ -494,8 +524,26 @@ class EventDetailsViewModelTest {
   }
 
   /**
+   * Breaks if a reload that finds the event was deleted elsewhere keeps the old event, its actions
+   * and a loading error instead of only [EventDetailsUIState.isDeleted], which makes the screen
+   * leave.
+   */
+  @Test
+  fun aReloadFindingTheEventDeletedElsewhereOnlySetsIsDeleted() = runTest {
+    val stored = EventsRepositoryLocal(listOf(rolesEvent))
+    val viewModel = loadedViewModel(owner.uid, stored)
+    stored.deleteEvent(rolesEvent.eventId)
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(EventDetailsUIState(isDeleted = true), viewModel.uiState.value)
+  }
+
+  /**
    * Breaks if a reload still running when a change of role, the deletion or a newer reload starts
-   * is not cancelled, or still writes its late event or its loading error over their result.
+   * is not cancelled, still writes its late event or its loading error over their result, or keeps
+   * the loading indicator on after a change of role or a deletion stopped it.
    */
   @Test
   fun aReloadOvertakenByAChangeADeletionOrANewerReloadNeverReachesTheState() = runTest {
@@ -508,11 +556,13 @@ class EventDetailsViewModelTest {
         }
     assertEquals(Role.TEAM_LEAD, roleBefore.event?.roleOf(visitor.uid))
     assertEquals("change of role", roleBefore, roleAfter)
+    assertFalse("change of role", roleAfter.isLoading)
 
     val (deleteBefore, deleteAfter) =
         statesAroundALateReload(staleFailure) { viewModel, _ -> viewModel.deleteEvent() }
     assertTrue(deleteBefore.isDeleted)
     assertEquals("deletion", deleteBefore, deleteAfter)
+    assertFalse("deletion", deleteAfter.isLoading)
 
     val (reloadBefore, reloadAfter) =
         statesAroundALateReload(staleEvent) { viewModel, stored ->

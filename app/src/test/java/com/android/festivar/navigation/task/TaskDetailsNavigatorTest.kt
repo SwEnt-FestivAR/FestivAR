@@ -10,6 +10,7 @@ import com.android.festivar.navigation.AppScreens
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +34,19 @@ class TaskDetailsNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /** Breaks if signing out from task details does not open login and clear the whole back stack. */
+  @Test
+  fun signedOutNavigatesToLoginAndClearsTheBackStack() {
+    val options = slot<NavOptionsBuilder.() -> Unit>()
+
+    navigator.onSignedOut()
+
+    verify { navController.navigate(AppScreens.Login.name, capture(options)) }
+    val navOptions = navOptions(options.captured)
+    assertEquals(navController.graph.id, navOptions.popUpToId)
+    assertTrue(navOptions.isPopUpToInclusive())
+  }
+
   /** Breaks if edit opens another route, or the navigation drops launchSingleTop. */
   @Test
   fun editOpensTheEditTaskRouteSingleTop() {
@@ -41,6 +55,19 @@ class TaskDetailsNavigatorTest {
     navigator.onEdit("t1")
 
     verify { navController.navigate(AppScreens.editTask("t1"), capture(options)) }
+    assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
+  }
+
+  /**
+   * Breaks if the map card opens a screen other than the map of that task, or can open it twice.
+   */
+  @Test
+  fun mapOpensTheTaskMapRouteSingleTop() {
+    val options = slot<NavOptionsBuilder.() -> Unit>()
+
+    navigator.onMapClicked("t1")
+
+    verify { navController.navigate(AppScreens.taskMap("t1"), capture(options)) }
     assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
   }
 }

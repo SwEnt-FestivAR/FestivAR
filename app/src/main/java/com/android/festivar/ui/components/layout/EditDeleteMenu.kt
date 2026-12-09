@@ -1,7 +1,9 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -20,6 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 
 /**
  * The red delete item of an [EditDeleteMenu].
@@ -34,12 +40,18 @@ class DeleteMenuItem(val label: String, val testTag: String, val onClick: () -> 
  * A "more actions" button that opens a Material 3 dropdown with an edit item and, when [delete] is
  * given, a red delete item. Picking an item closes the menu, then calls its callback.
  *
+ * While the app is offline ([LocalIsOnline]), the delete item is greyed out, does nothing and says
+ * why: the others would not know yet that the item is deleted. While [enabled] is false, the button
+ * stays in place but is greyed out and an open menu is closed.
+ *
  * @param moreActionsDescription accessibility label of the "more actions" button.
  * @param moreActionsTag test tag of the "more actions" button.
  * @param editLabel text of the edit item.
  * @param editTag test tag of the edit item.
  * @param onEdit called when the edit item is picked.
  * @param delete the delete item, or null for a menu that cannot delete.
+ * @param enabled false while the menu must not be used, e.g. while its screen loads or saves: the
+ *   button stays in place, greyed out, and an open menu is closed.
  */
 @Composable
 fun EditDeleteMenu(
@@ -49,10 +61,18 @@ fun EditDeleteMenu(
     editTag: String,
     onEdit: () -> Unit,
     delete: DeleteMenuItem? = null,
+    enabled: Boolean = true,
 ) {
-  var expanded by remember { mutableStateOf(false) }
+  // Keyed on [enabled]: a menu that was open when the button got disabled is closed, and stays
+  // closed when the button is enabled again.
+  var expanded by remember(enabled) { mutableStateOf(false) }
+  val isOnline = LocalIsOnline.current
   Box {
-    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(moreActionsTag)) {
+    IconButton(
+        onClick = { expanded = true },
+        modifier = Modifier.testTag(moreActionsTag),
+        enabled = enabled,
+    ) {
       Icon(Icons.Filled.MoreVert, contentDescription = moreActionsDescription)
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -67,18 +87,26 @@ fun EditDeleteMenu(
       )
       if (delete != null) {
         DropdownMenuItem(
-            text = { Text(delete.label, color = MaterialTheme.colorScheme.error) },
+            // No color is forced on the text and the icon: the item colors grey them out when the
+            // item is disabled.
+            text = {
+              Column {
+                Text(delete.label)
+                if (!isOnline) {
+                  Text(
+                      stringResource(OfflineReason.DELETE.message),
+                      Modifier.testTag(OfflineTestTags.reason(OfflineReason.DELETE)),
+                      style = MaterialTheme.typography.bodySmall,
+                  )
+                }
+              }
+            },
+            enabled = isOnline,
             onClick = {
               expanded = false
               delete.onClick()
             },
-            leadingIcon = {
-              Icon(
-                  Icons.Filled.Delete,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.error,
-              )
-            },
+            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
             colors =
                 MenuDefaults.itemColors(
                     textColor = MaterialTheme.colorScheme.error,

@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
@@ -16,6 +17,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | `StatusPill` | 24dp pill showing a status label in one of six styles | [[Status pill and retry button]] |
 | `PillStyle` | Enum of the six pill looks (`OUTLINED`, `LIME`, `INK`, `MUTED`, `AMBER`, `ERROR`) | [[Status pill and retry button]] |
 | `RetryButton` | Filled "Retry" button for a failed load | [[Status pill and retry button]] |
+| `Wordmark` | The "FestivAR" wordmark: "Festiv", then "AR" on a rounded box | [[Wordmark]] |
 
 ### `datetime`
 
@@ -48,7 +50,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | Component | Purpose | Note |
 |---|---|---|
 | `FestivarTextField` | Outlined text field with a length limit and an optional counter | [[Form components]] |
-| `DEFAULT_MAX_LENGTH`, `LONG_TEXT_MAX_LENGTH`, `CREDENTIAL_MAX_LENGTH`, `NO_MAX_LENGTH` | Length limits of `FestivarTextField` (80, 500, 320, none) | [[Form components]] |
+| `DEFAULT_MAX_LENGTH`, `LONG_TEXT_MAX_LENGTH`, `CREDENTIAL_MAX_LENGTH` | Length limits of `FestivarTextField` (80, 500, 320) | [[Form components]] |
 | `limitEdit` | Internal function that cuts an edit to the length limit | [[Form components]] |
 | `FestivarPickerField` | Read-only field that calls back on tap, to open a picker | [[Form components]] |
 | `FestivarFieldError` | Error line shown under a field | [[Form components]] |
@@ -56,12 +58,14 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | `FestivarFieldWithError` | A field with the message of its `FieldError` under it | [[Form components]] |
 | `FestivarStepper` | Number between a minus and a plus button, optionally typeable | [[Form components]] |
 | `FestivarChipSelector`, `OptionLabelRes` | Titled single-choice row of chips for an enum | [[Form components]] |
+| `FormBackHandling`, `FormDiscard`, `DiscardDialogTags`, `FormDiscardDialog` | Back handling of a form: nothing while it saves, a discard dialog when something would be lost | [[Form back handling]] |
+| `SavingBackHandler` | Blocks system back only while a save runs, for a screen with no back of its own | [[Form back handling]] |
 
 ### `layout`
 
 | Component | Purpose | Note |
 |---|---|---|
-| `BottomNavigationBar` | The app's bottom bar with three tabs and a nested sub-screen icon | [[Layout components]] |
+| `BottomNavigationBar` | The app's bottom bar with four tabs and a nested sub-screen icon | [[Layout components]] |
 | `NavigationTab`, `NavigationSubScreen` | Enums of the tabs and of the sub-screens shown in the bar | [[Layout components]] |
 | `FixedBottomBar` | Bar pinned above the system navigation bar, holding stacked content | [[Layout components]] |
 | `EditDeleteMenu`, `DeleteMenuItem` | "More actions" button with an edit item and an optional red delete item | [[Layout components]] |
@@ -81,6 +85,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | `PeopleStack` | Two overlapping avatars and a "+N" circle | [[People components]] |
 | `peopleCount` | "1 person" / "N people" plural | [[People components]] |
 | `UserList` | Scrollable list of users with optional categories, texts and tags | [[People components]] |
+| `defaultUserListName` | Public function: the name and surname of a user, the default name line of `UserList` | [[People components]] |
 | `UserListBottomSheet` | `UserList` in a modal bottom sheet | [[People components]] |
 | `UserTag`, `MAX_TAGS_PER_USER` | A tag pill of a user row, and the limit of three per user | [[People components]] |
 | `categorize`, `UserCategory` | Internal function and class that split the users of `UserList` into categories | [[People components]] |
@@ -100,9 +105,9 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 
 | Component | Purpose | Note |
 |---|---|---|
-| `TaskRow` | One task in a list: pennant, title, subtitle, time and progress | [[Task components]] |
-| `PennantIcon` | The pennant icon, tinted by `PinKind` | [[Task components]] |
-| `PinKind` | Enum `STRUCTURE`, `MINE`, `TAKEN`, `DONE` holding a spoken description; `PennantIcon` picks the colour from it | [[Task components]] |
+| `TaskRow` | One task in a list: pin, title, subtitle, time and progress | [[Task components]] |
+| `TaskPin` | The pin of a task, by `PinKind`: a bare pennant, or a pennant or check mark on a chip (mine, taken, done) | [[Task components]] |
+| `PinKind` | Enum `STRUCTURE`, `MINE`, `TAKEN`, `DONE` holding a spoken description; `TaskPin` picks the drawing and colours from it | [[Task components]] |
 
 ### `map`
 

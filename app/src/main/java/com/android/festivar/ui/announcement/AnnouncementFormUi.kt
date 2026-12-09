@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
 import androidx.activity.compose.BackHandler
@@ -40,13 +41,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_TITLE_MAX_LENGTH
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
-import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 
 /**
  * The texts that differ between the forms built on [AnnouncementFormContent].
@@ -254,6 +256,7 @@ fun AnnouncementFormContent(
             onValueChange = actions.onTitleChange,
             label = stringResource(R.string.announcement_form_field_title),
             enabled = isEditable,
+            maxLength = ANNOUNCEMENT_TITLE_MAX_LENGTH,
             isError = form.titleError != null,
             modifier = Modifier.testTag(tags.titleField),
         )
@@ -265,7 +268,7 @@ fun AnnouncementFormContent(
             label = stringResource(R.string.announcement_form_field_description),
             enabled = isEditable,
             singleLine = false,
-            maxLength = LONG_TEXT_MAX_LENGTH,
+            maxLength = ANNOUNCEMENT_CONTENT_MAX_LENGTH,
             showCounter = true,
             isError = form.contentError != null,
             modifier = Modifier.heightIn(min = 96.dp).testTag(tags.descriptionField),

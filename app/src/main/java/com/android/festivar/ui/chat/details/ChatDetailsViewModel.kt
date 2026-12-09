@@ -65,7 +65,10 @@ data class ChatDetailsMember(
  * @property isLoading true while a load runs, and before the first one.
  * @property isDeleting true while the chat is being deleted, so a second tap does nothing.
  * @property isDeleted true once the chat is deleted; the screen then leaves.
- * @property errorMsg the string resource of the latest failure, or null.
+ * @property errorMsg the string resource of the failed deletion, or null. A failed load sets
+ *   [hasLoadError] instead.
+ * @property hasLoadError true when the latest load failed, until a load succeeds. The chat already
+ *   loaded is kept.
  */
 data class ChatDetailsUIState(
     val chat: Chat? = null,
@@ -76,6 +79,7 @@ data class ChatDetailsUIState(
     val isDeleting: Boolean = false,
     val isDeleted: Boolean = false,
     @StringRes val errorMsg: Int? = null,
+    val hasLoadError: Boolean = false,
 ) {
   /** Whether the chat is the General chat of its event, whose id is the id of the event. */
   val isGeneralChat: Boolean
@@ -109,7 +113,8 @@ class ChatDetailsViewModel(
   /**
    * Loads the chat, its event, the permissions and the members. A user who may not see the chat
    * gets no chat and no members. A failure keeps what is shown and sets
-   * [ChatDetailsUIState.errorMsg]. Does nothing while a load runs or a deletion has started.
+   * [ChatDetailsUIState.hasLoadError], which a success clears. Does nothing while a load runs or a
+   * deletion has started.
    */
   fun load() {
     if (loadJob?.isActive == true || _uiState.value.isDeleting) return
@@ -128,13 +133,14 @@ class ChatDetailsViewModel(
               members = members,
               permissions = permissions,
               isLoading = false,
+              hasLoadError = false,
           )
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading chat $chatId", e)
-        _uiState.update { it.copy(isLoading = false, errorMsg = R.string.chat_details_load_failed) }
+        _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
       }
     }
   }

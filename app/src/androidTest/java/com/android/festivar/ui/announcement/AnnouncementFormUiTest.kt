@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
 import androidx.activity.ComponentActivity
@@ -17,8 +18,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.android.festivar.R
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.forms.checkTheOnlyCounterIsUnder
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -214,7 +215,8 @@ class AnnouncementFormUiTest {
 
   /**
    * Breaks if the content ignores the given labels or tags, if the counter leaves the description,
-   * if an input reaches the wrong callback, or if `canSubmit` does not enable the button.
+   * if an input reaches the wrong callback, if `canSubmit` does not enable the button, or if the
+   * description field's limit is not the model's content limit (500).
    */
   @Test
   fun showsTheGivenTextsAndTagsAndReportsEveryInput() {
@@ -238,7 +240,10 @@ class AnnouncementFormUiTest {
     )
 
     node(tags.title).assertTextEquals(string(R.string.edit_task))
-    composeTestRule.checkTheOnlyCounterIsUnder(tags.descriptionField, "0/$LONG_TEXT_MAX_LENGTH")
+    composeTestRule.checkTheOnlyCounterIsUnder(
+        tags.descriptionField,
+        "0/$ANNOUNCEMENT_CONTENT_MAX_LENGTH",
+    )
     node(tags.titleField).performTextInput("T")
     node(tags.descriptionField).performTextInput("C")
     node(tags.priorityChip(AnnouncementPriority.URGENT)).performClick()

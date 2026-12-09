@@ -11,6 +11,7 @@ import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryFirebase
+import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TaskRepositoryFirebase
@@ -60,6 +61,7 @@ class DataRepositoryFirebaseTest {
   private val t3 = "t3-$runId"
 
   private val start = ZonedDateTime.parse("2026-07-01T14:00:00+02:00")
+  private val pendingChanges = PendingChangesStore()
 
   private val usersRepository = UsersRepositoryFirebase(Firebase.firestore)
   private val tasksRepository = TaskRepositoryFirebase(Firebase.firestore)
@@ -141,7 +143,9 @@ class DataRepositoryFirebaseTest {
   // ********************************* Helpers ********************************* //
 
   // The repositories are built here rather than taken from the providers, which other instrumented
-  // tests replace. The authentication is not used by any operation.
+  // tests replace. The authentication is not used by any operation. The app is pinned online with
+  // a store of its own, so that the operations write at once whatever the connectivity of the
+  // device and the actions other tests left waiting.
   private fun repositoryWith(users: UsersRepository) =
       DataRepositoryFirebase(
           mockk<AuthRepository>(),
@@ -149,6 +153,8 @@ class DataRepositoryFirebaseTest {
           eventsRepository,
           users,
           placedObjectsRepository = placedObjectsRepository,
+          pendingChangesStore = { pendingChanges },
+          online = { true },
       )
 
   /** Everything this test stored, as ids, so it can be compared before and after an operation. */

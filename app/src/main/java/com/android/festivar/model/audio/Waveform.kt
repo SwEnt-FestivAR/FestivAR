@@ -19,17 +19,20 @@ internal const val MAX_AMPLITUDE = Short.MAX_VALUE.toInt()
 internal fun toWaveformBars(amplitudes: List<Int>): List<Float> {
   if (amplitudes.isEmpty()) return emptyList()
 
-  return List(WAVEFORM_BAR_COUNT) { bar ->
-    val loudest = readingsOfBar(bar, amplitudes).max()
-    // The clamp is needed: a device may report 32768, and a bar above 1 would make VoiceNote refuse
-    // the note after its audio is uploaded, losing it.
-    (loudest.toFloat() / MAX_AMPLITUDE).coerceIn(0f, 1f)
-  }
+  // The clamp is needed: a device may report 32768, and a bar above 1 would make VoiceNote refuse
+  // the note after its audio is uploaded, losing it.
+  return amplitudes
+      .map { (it.toFloat() / MAX_AMPLITUDE).coerceIn(0f, 1f) }
+      .resampledTo(WAVEFORM_BAR_COUNT)
 }
 
-/** The readings that the bar number [bar] summarises: its share of [amplitudes], at least one. */
-private fun readingsOfBar(bar: Int, amplitudes: List<Int>): List<Int> {
-  val from = bar * amplitudes.size / WAVEFORM_BAR_COUNT
-  val to = maxOf(from + 1, (bar + 1) * amplitudes.size / WAVEFORM_BAR_COUNT)
-  return amplitudes.subList(from, to)
-}
+/**
+ * Exactly [count] values: each one is the loudest of its share of the list, so a short loud sound
+ * stays visible. With fewer values than [count], neighbours repeat a value. The list must not be
+ * empty, unless [count] is 0.
+ */
+internal fun List<Float>.resampledTo(count: Int): List<Float> =
+    List(count) { index ->
+      val from = index * size / count
+      subList(from, maxOf(from + 1, (index + 1) * size / count)).max()
+    }

@@ -72,10 +72,13 @@ Around that:
 ### Where it is used
 
 - `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]])
+- `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]): its page is one item sized with `fillParentMaxSize`, because the page holds a `UserList` that scrolls itself.
 - `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]])
+- `ui/event/details/EventDetailsScreen.kt` ([[Event details]]), with `page`
 - `ui/event/overview/EventsOverviewScreen.kt` ([[Events]])
+- `ui/task/overview/TaskOverviewScreen.kt` ([[Tasks overview]])
 
-All three also import `EmptyState` from [[State components]].
+The announcement feed, the chats overview and the events overview use `EmptyState` from [[State components]] as their empty state; the task overview uses its own centred line. Chat details has no empty state, and Event details shows a single page, so it gives none.
 
 ## Files
 
