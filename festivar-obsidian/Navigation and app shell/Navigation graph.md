@@ -1,4 +1,5 @@
 ---
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
@@ -10,13 +11,13 @@ The app uses Navigation Compose with string routes. There is one `NavHost`, in t
 
 ## `AppScreens`
 
-`AppScreens` is an enum with 22 entries: `Login`, `ForgotPassword`, `SignUp`, `TaskOverview`, `EventsOverview`, `Profile`, `JoinEvent`, `EventDetails`, `EditEvent`, `CreateEvent`, `CreateTask`, `CreateAnnouncement`, `AnnouncementDetails`, `EditAnnouncement`, `AnnouncementFeed`, `TaskDetails`, `EditTask`, `MyTasks`, `ChatsOverview`, `Chat`, `CreateChat`, `Ar`.
+`AppScreens` is an enum with 23 entries: `Login`, `ForgotPassword`, `SignUp`, `TaskOverview`, `EventsOverview`, `Profile`, `JoinEvent`, `EventDetails`, `EditEvent`, `CreateEvent`, `CreateTask`, `CreateAnnouncement`, `AnnouncementDetails`, `EditAnnouncement`, `AnnouncementFeed`, `TaskDetails`, `EditTask`, `MyTasks`, `ChatsOverview`, `Chat`, `CreateChat`, `MyChats`, `Ar`.
 
 - A route without arguments is the entry's `name` (for example `"Login"`).
 - A route with arguments is built by a function of the companion object, for example `AppScreens.eventDetails(eventId)` returns `"EventDetails/$eventId"`. The route pattern with placeholders is written again in the feature graph (`"${AppScreens.EventDetails.name}/{eventId}"`).
 - `AppScreens.taskDetails(taskId, from = TaskOrigin.EVENT)` returns `"TaskDetails/$taskId?from=${from.name}"`. `TaskOrigin` (`EVENT`, `MY_TASKS`) says where the details were opened from and is read only by the bottom bar (see [[Bottom bar]]).
 - `AppScreens.ar(eventId, title)` returns `"Ar/$eventId?title=<encoded title>"`. The title is encoded with `URLEncoder.encode(title, "UTF-8")` and each `+` is replaced by `%20`.
-- The comment above the enum says that screens without a real implementation show a placeholder in the graph. This is no longer true: all 22 entries have a destination with a real screen.
+- The comment above the enum says that screens without a real implementation show a placeholder in the graph. This is no longer true: all 23 entries have a destination with a real screen.
 
 ## How the graphs are registered
 
@@ -34,12 +35,12 @@ NavHost(navController, startDestination, Modifier.padding(padding)) {
 Each function lives in `navigation/<feature>/<Feature>NavGraph.kt`. `taskGraph` declares its third parameter as `voiceNoteServices: () -> VoiceNoteServices? = { null }`; `FestivAR` always passes its own factory. Inside a destination the pattern is mostly the same:
 
 1. Read and validate the route arguments from `backStackEntry.arguments`.
-2. Create the `*Navigator` for the screen. `CreateTask`, `EditTask`, `CreateAnnouncement` and `Chat` have no navigator class: their callbacks are lambdas written in the graph.
+2. Create the `*Navigator` for the screen. `EditTask`, `CreateAnnouncement` and `Chat` have no navigator class: their callbacks are lambdas written in the graph.
 3. Wrap the screen in `RequireSignedIn(navController, dataRepository) { firebaseUser -> ... }` (not in `authGraph`); see [[App startup]].
 4. Create the ViewModel with `viewModel { SomeViewModel(..., dataRepository) }`, passing the `DataRepository` and the `firebaseUser.uid`. This is the only way ViewModels receive the [[Data repository]]. The three ViewModels of `authGraph` receive only the `DataRepository`, and the `Ar` destination creates no ViewModel and passes no `DataRepository` to `ArRoute`. `EventsOverviewViewModel` and `CreateEventViewModel` also receive `isAnonymous = { dataRepository.authRepository.currentUser?.isAnonymous == true }`.
 5. Call the screen composable with the ViewModel and the navigator's callbacks.
 
-ViewModels are scoped to their back stack entry. Some destinations also pass a `key` that contains the user id (`EventDetails`, `TaskOverview`, `TaskDetails`, `MyTasks`, `AnnouncementDetails`, `CreateChat`), so that a different signed-in user gets a new ViewModel.
+ViewModels are scoped to their back stack entry. Some destinations also pass a `key` that contains the user id (`EventDetails`, `TaskOverview`, `TaskDetails`, `MyTasks`, `MyChats`, `AnnouncementDetails`, `CreateChat`), so that a different signed-in user gets a new ViewModel.
 
 No destination declares a deep link.
 
@@ -60,16 +61,17 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `Ar/{eventId}?title={title}` | `eventId`; `title`, default `""` | `ArRoute` (no ViewModel created in the graph) | `eventGraph` | yes | `EventDetailsNavigator.onArClicked` |
 | `TaskOverview/{eventId}` | `eventId` | `TaskOverviewScreen` (`TaskOverviewViewModel`) | `taskGraph` | yes | `EventDetailsNavigator.onTasksButtonClicked` |
 | `CreateTask/{eventId}` | `eventId` | `CreateTaskScreen` (`CreateTaskViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onAddTask` |
-| `TaskDetails/{taskId}?from={from}` | `taskId`; `from`, default `TaskOrigin.EVENT.name` | `TaskDetailsScreen` (`TaskDetailsViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onOpenTask` (default `from`); `MyTasksNavigator.onOpenTask` (`from=MY_TASKS`) |
+| `TaskDetails/{taskId}?from={from}` | `taskId`; `from`, default `TaskOrigin.EVENT.name` | `TaskDetailsScreen` (`TaskDetailsViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onOpenTask` (default `from`); `CreateTaskNavigator.onTaskCreated` (default `from`); `MyTasksNavigator.onOpenTask` (`from=MY_TASKS`) |
 | `EditTask/{taskId}` | `taskId` | `EditTaskScreen` (`EditTaskViewModel`) | `taskGraph` | yes | `TaskDetailsNavigator.onEdit` |
 | `MyTasks` | none | `MyTasksScreen` (`MyTasksViewModel`) | `taskGraph` | yes | My tasks tab (`BottomBarNavigator`) |
 | `AnnouncementFeed/{eventId}` | `eventId` | `AnnouncementFeedScreen` (`AnnouncementFeedViewModel`) | `announcementGraph` | yes | `EventDetailsNavigator.onAnnouncementsClicked` |
 | `CreateAnnouncement/{eventId}` | `eventId` | `CreateAnnouncementScreen` (`CreateAnnouncementViewModel`) | `announcementGraph` | yes | `AnnouncementFeedNavigator.onAddAnnouncement` |
 | `AnnouncementDetails/{eventId}/{announcementId}` | `eventId`, `announcementId` | `AnnouncementDetailsScreen` (`AnnouncementDetailsViewModel`) | `announcementGraph` | yes | `AnnouncementFeedNavigator.onSelectAnnouncement` |
 | `EditAnnouncement/{eventId}/{announcementId}` | `eventId`, `announcementId` | `EditAnnouncementScreen` (`EditAnnouncementViewModel`) | `announcementGraph` | yes | `AnnouncementDetailsNavigator.onEdit` |
-| `ChatsOverview/{eventId}` | `eventId` | `ChatsOverviewScreen` (`ChatsOverviewViewModel`) | `chatGraph` | yes | `EventDetailsNavigator.onChatsClicked` |
+| `ChatsOverview/{eventId}` | `eventId` | `ChatsOverviewScreen` (`ChatsOverviewViewModel`) | `chatGraph` | yes | `EventDetailsNavigator.onChatsClicked`; `MyChatsNavigator.onSelectEvent` |
 | `Chat/{chatId}` | `chatId` | `ChatScreen` (`ChatViewModel`) | `chatGraph` | yes | `ChatsOverviewNavigator.onSelectChat` |
 | `CreateChat/{eventId}` | `eventId` | `CreateChatScreen` (`CreateChatViewModel`) | `chatGraph` | yes | `ChatsOverviewNavigator.onCreateChat` |
+| `MyChats` | none | `MyChatsScreen` (`MyChatsViewModel`) | `chatGraph` | yes | My chats tab (`BottomBarNavigator`) |
 | `Profile` | none | `ProfileScreen` (`ProfileViewModel`) | `profileGraph` | yes | Profile tab (`BottomBarNavigator`) |
 
 `SettingsActivity` is not a route: `ProfileNavigator.onSettingsClick` starts it with an `Intent`.
@@ -101,9 +103,10 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `EventDetailsNavigator` | `onEventDeleted`, `onKicked` | `popBackStack("EventsOverview", inclusive = false)`. |
 | `EditEventNavigator` | `onBack`, `onSaved` | `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. |
 | `JoinEventNavigator` | `onOpenEvent` | Navigates to the event details with `popUpTo("JoinEvent") { inclusive = true }`, so back from the event skips the join screen. |
-| `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateTask`, `CreateAnnouncement` and `Chat`. |
-| `AnnouncementFeedNavigator` | `onAddAnnouncement`, `onSelectAnnouncement` | Navigate only while the feed is the current entry. |
+| `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateAnnouncement` and `Chat`. |
+| `CreateTaskNavigator` | `onBack`, `onTaskCreated(taskId)` | `onBack`: guarded as above, `popBackStack(AppScreens.taskOverview(eventId), inclusive = false)`, so back from a form opened twice also lands on the overview. `onTaskCreated`: guarded the same way, navigates to `AppScreens.taskDetails(taskId)` with `popUpTo(AppScreens.taskOverview(eventId))` (not inclusive), so back from the details returns to the task overview and no form is left. |
 | `ChatsOverviewNavigator` | `onCreateChat`, `onSelectChat` | Navigate only while the overview is the current entry. |
+| `MyChatsNavigator` | `onSelectEvent(eventId)` | Navigates to `AppScreens.chatsOverview(eventId)` only while My chats is the current entry. |
 | `TaskOverviewNavigator`, `TaskDetailsNavigator`, `AnnouncementDetailsNavigator`, `ProfileNavigator`, `JoinEventNavigator` | `onBack` (`onTaskDeleted`) | Plain `popBackStack()`, without the guard. `EditTask` also uses a plain `popBackStack()` for `onBack` and `onSaved`. |
 | `TaskDetailsNavigator`, `AnnouncementDetailsNavigator` | `onEdit` | Navigate with `launchSingleTop = true`, so a double tap opens the edit screen once. |
 | `ProfileNavigator` | `onSignedOut` | Navigates to `Login` and clears the whole back stack. |
@@ -120,9 +123,9 @@ The `TaskDetails` destination builds the `User` it gives to `TaskDetailsViewMode
 - `app/src/main/java/com/android/festivar/navigation/RequireSignedIn.kt`
 - `app/src/main/java/com/android/festivar/navigation/authentication/AuthNavGraph.kt`, `LoginNavigator.kt`, `SignUpNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/event/EventNavGraph.kt`, `EventsOverviewNavigator.kt`, `EventDetailsNavigator.kt`, `CreateEventNavigator.kt`, `EditEventNavigator.kt`, `JoinEventNavigator.kt`, `ArNavigator.kt`
-- `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`, `TaskOverviewNavigator.kt`, `TaskDetailsNavigator.kt`, `MyTasksNavigator.kt`
+- `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`, `CreateTaskNavigator.kt`, `TaskOverviewNavigator.kt`, `TaskDetailsNavigator.kt`, `MyTasksNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/announcement/AnnouncementNavGraph.kt`, `AnnouncementFeedNavigator.kt`, `AnnouncementDetailsNavigator.kt`, `EditAnnouncementNavigator.kt`
-- `app/src/main/java/com/android/festivar/navigation/chat/ChatNavGraph.kt`, `ChatsOverviewNavigator.kt`, `CreateChatNavigator.kt`
+- `app/src/main/java/com/android/festivar/navigation/chat/ChatNavGraph.kt`, `ChatsOverviewNavigator.kt`, `CreateChatNavigator.kt`, `MyChatsNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/profile/ProfileNavGraph.kt`, `ProfileNavigator.kt`
 - `app/src/main/java/com/android/festivar/MainActivity.kt`
 

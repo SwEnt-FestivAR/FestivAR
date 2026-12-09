@@ -5,12 +5,21 @@
 // Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.ui.task.details
 
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -23,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
@@ -36,6 +47,8 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.textFitsOnOneLine
+import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -43,7 +56,9 @@ import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.android.festivar.ui.voicenote.previewNote
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,6 +118,19 @@ class TaskDetailsContentTest {
           hasLoadError = hasLoadError,
       )
 
+  /** Draws [content] with the strings of [locale], or of the device when it is null. */
+  @Composable
+  private fun InLocale(locale: Locale?, content: @Composable () -> Unit) {
+    if (locale == null) return content()
+    val context = LocalContext.current
+    val configuration = Configuration(LocalConfiguration.current).apply { setLocale(locale) }
+    CompositionLocalProvider(
+        LocalContext provides context.createConfigurationContext(configuration),
+        LocalConfiguration provides configuration,
+        content = content,
+    )
+  }
+
   private fun show(
       state: TaskDetailsUiState,
       onTake: () -> Unit = {},
@@ -117,22 +145,30 @@ class TaskDetailsContentTest {
       onDeleteTask: () -> Unit = {},
       voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
       voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
+      width: Dp? = null,
+      locale: Locale? = null,
   ) = composeTestRule.setContent {
-    TaskDetailsContent(
-        state,
-        onBack = onBack,
-        onTake = onTake,
-        onGiveBack = onGiveBack,
-        onMarkDone = onMarkDone,
-        onConfirmMarkDone = onConfirmMarkDone,
-        onDismissMarkDone = onDismissMarkDone,
-        onRefresh = onRefresh,
-        onDismissError = onDismissError,
-        onEdit = onEdit,
-        onDeleteTask = onDeleteTask,
-        voiceNote = voiceNote,
-        voiceNoteCallbacks = voiceNoteCallbacks,
-    )
+    InLocale(locale) {
+      AppTheme {
+        Box(if (width != null) Modifier.width(width) else Modifier) {
+          TaskDetailsContent(
+              state,
+              onBack = onBack,
+              onTake = onTake,
+              onGiveBack = onGiveBack,
+              onMarkDone = onMarkDone,
+              onConfirmMarkDone = onConfirmMarkDone,
+              onDismissMarkDone = onDismissMarkDone,
+              onRefresh = onRefresh,
+              onDismissError = onDismissError,
+              onEdit = onEdit,
+              onDeleteTask = onDeleteTask,
+              voiceNote = voiceNote,
+              voiceNoteCallbacks = voiceNoteCallbacks,
+          )
+        }
+      }
+    }
   }
 
   /** Breaks if the screen loses the task's title, badge, time, place or description. */
@@ -385,6 +421,38 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
     assertEquals(1, dismissed)
   }
+
+  /** Asserts that the two action buttons show [giveBack] and [markDone] whole, at 320dp wide. */
+  private fun assertActionLabelsFit(locale: Locale, giveBack: String, markDone: String) {
+    show(state(), width = 320.dp, locale = locale)
+    listOf(
+            TaskDetailsScreenTestTags.GIVE_BACK_BUTTON to giveBack,
+            TaskDetailsScreenTestTags.MARK_DONE_BUTTON to markDone,
+        )
+        .forEach { (tag, label) ->
+          val text = hasText(label) and hasAnyAncestor(hasTestTag(tag))
+          assertTrue(
+              label,
+              composeTestRule.onNode(text, useUnmergedTree = true).textFitsOnOneLine(),
+          )
+        }
+  }
+
+  /**
+   * Breaks if the label of Give it back or of Mark done wraps or is cut on a narrow phone: the
+   * button has one line of height, so a second line cannot be read.
+   */
+  @Test
+  fun actionLabelsFitOnOneLine_onANarrowPhone() =
+      assertActionLabelsFit(Locale.ENGLISH, "Give it back", "Mark done")
+
+  /**
+   * Breaks if the French labels of the two action buttons, the longer ones, wrap or are cut on a
+   * narrow phone.
+   */
+  @Test
+  fun frenchActionLabelsFitOnOneLine_onANarrowPhone() =
+      assertActionLabelsFit(Locale.FRENCH, "Rendre la tâche", "Terminée")
 
   /** Breaks if the back button does not call onBack once. */
   @Test

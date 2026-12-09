@@ -1,12 +1,17 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.credentials.CredentialManager
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
@@ -37,6 +42,41 @@ class FestivARTest {
         .onNodeWithTag(LoginScreenTestTags.CREATE_ACC_BUTTON)
         .performScrollTo()
         .performClick()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.CREATE_ACC_TITLE).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if losing the connection, or a redraw of the app root, takes the user away from the
+   * screen they are on.
+   */
+  @Test
+  fun theUserStaysOnTheirScreenWhenTheConnectionOrTheRootChanges() {
+    val connectivity = ConnectivityRepositoryLocal()
+    val credentialManager = mockk<CredentialManager>(relaxed = true)
+    val dataRepository =
+        DataRepositoryFirebase(authRepository = FakeAuthRepository(currentUser = null))
+    var redraws by mutableIntStateOf(0)
+    composeTestRule.setContent {
+      redraws.let {}
+      FestivAR(
+          credentialManager = credentialManager,
+          dataRepository = dataRepository,
+          voiceNoteServices = { null },
+          connectivity = connectivity,
+      )
+    }
+    composeTestRule
+        .onNodeWithTag(LoginScreenTestTags.CREATE_ACC_BUTTON)
+        .performScrollTo()
+        .performClick()
+
+    // One at a time: the connection redraws FestivAR alone, the root redraws its caller.
+    connectivity.setOnline(false)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.CREATE_ACC_TITLE).assertIsDisplayed()
+
+    redraws++
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(SignUpScreenTestTags.CREATE_ACC_TITLE).assertIsDisplayed()
   }
 }

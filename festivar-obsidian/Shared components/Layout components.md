@@ -20,7 +20,7 @@ The `ui/components/layout` package holds the pieces that structure a screen rath
   - `onTabSelected: (NavigationTab) -> Unit`: called with the tab the user tapped.
   - `modifier: Modifier = Modifier`: applied to the bar.
   - `subScreen: NavigationSubScreen? = null`: the sub-screen of `selectedTab` currently shown, or `null` on the start screen of the tab.
-- Test tags: `BottomNavigationBarTestTags`: `BOTTOM_NAVIGATION_BAR = "bottomNavigationBar"` on the bar; `getTestTagForTab(tab) = "navigationTab${tab.name}"` on each item (`navigationTabEVENTS`, `navigationTabMY_TASKS`, `navigationTabPROFILE`); `getTestTagForSubScreen(subScreen) = "navigationSubScreen${subScreen.name}"` on the sub-screen disc.
+- Test tags: `BottomNavigationBarTestTags`: `BOTTOM_NAVIGATION_BAR = "bottomNavigationBar"` on the bar; `getTestTagForTab(tab) = "navigationTab${tab.name}"` on each item (`navigationTabEVENTS`, `navigationTabMY_TASKS`, `navigationTabMY_CHATS`, `navigationTabPROFILE`); `getTestTagForSubScreen(subScreen) = "navigationSubScreen${subScreen.name}"` on the sub-screen disc.
 - Used in: `MainActivity.kt`, as the `bottomBar` of the app's `Scaffold`, shown only when the bar state is not null ([[Navigation and app shell]]).
 
 ### NavigationTab
@@ -31,13 +31,14 @@ Enum of the top-level destinations: `label` is a string resource and `icon` a dr
 |---|---|---|
 | `EVENTS` | "Events" (`R.string.nav_events`) | `R.drawable.ic_event` |
 | `MY_TASKS` | "My tasks" (`R.string.nav_my_tasks`) | `R.drawable.ic_pennant` |
+| `MY_CHATS` | "My chats" (`R.string.nav_my_chats`) | `R.drawable.ic_forum` |
 | `PROFILE` | "Profile" (`R.string.nav_profile`) | `R.drawable.ic_person` |
 
 Used in: `navigation/BottomBarNavigator.kt` and `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
 
 ### NavigationSubScreen
 
-Enum of the screens reached from a tab that the bar shows as nested. `label` is read by accessibility services after the tab name; `icon` is drawn on the disc. The KDoc states that Profile has no sub-screen.
+Enum of the screens reached from a tab that the bar shows as nested. `label` is read by accessibility services after the tab name; `icon` is drawn on the disc. The KDoc states that My chats and Profile have no sub-screen.
 
 | Value | Label | Icon | KDoc |
 |---|---|---|---|
@@ -71,7 +72,7 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
   - `delete: DeleteMenuItem? = null`: the delete item, or `null` for a menu that cannot delete.
 - `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `onClick: () -> Unit`.
 - Test tags: none of its own. All three tags are given by the caller (`moreActionsTag`, `editTag`, `delete.testTag`). The component takes no `modifier`.
-- Used in: `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
+- Used in: `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]); `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
 ## SectionLabel
 

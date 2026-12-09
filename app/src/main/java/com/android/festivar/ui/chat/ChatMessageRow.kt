@@ -1,4 +1,5 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import androidx.compose.foundation.background
@@ -12,7 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,9 +38,11 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNotePlayer
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
+import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
@@ -47,6 +53,7 @@ object ChatMessageTestTags {
   const val MESSAGE_IMAGE_FAILURE = "chatMessageImageFailure"
   const val AUTHOR_TIME = "chatMessageAuthorTime"
   const val AVATAR = "chatMessageAvatar"
+  const val DELETE = "chatMessageDelete"
 }
 
 /**
@@ -57,7 +64,12 @@ object ChatMessageTestTags {
  * @param authorUser The [User] object of the author (used for avatar rendering).
  * @param isCurrentUser Whether the message was sent by the current user.
  * @param formattedTime The formatted timestamp string (e.g., "13:58").
+ * @param onDelete Invoked when the current user deletes their own message.
  * @param modifier The [Modifier] applied to this component.
+ * @param isPlaying Whether the voice message plays now.
+ * @param onTogglePlay Plays the voice message, or pauses/resumes it.
+ * @param position How far the voice message was played, or `null` if it is neither playing nor
+ *   paused.
  */
 @Composable
 @OptIn(ExperimentalGlideComposeApi::class)
@@ -68,10 +80,14 @@ fun ChatMessageRow(
     isCurrentUser: Boolean,
     formattedTime: String,
     modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    isPlaying: Boolean = false,
+    onTogglePlay: () -> Unit = {},
+    position: Duration? = null,
 ) {
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
   val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
-  if (textContent.isBlank() && imageUrl == null) return
+  val voiceContent = (message.content as? MessageContent.Voice)
 
   val bubbleColor =
       if (isCurrentUser) {
@@ -111,10 +127,14 @@ fun ChatMessageRow(
           formattedTime = formattedTime,
           text = textContent,
           imageUrl = imageUrl,
+          voiceContent = voiceContent,
           bubbleColor = bubbleColor,
           textColor = textColor,
           shape = shape,
           isCurrentUser = false,
+          isPlaying = isPlaying,
+          onTogglePlay = onTogglePlay,
+          position = position,
       )
     } else {
       MessageContentColumn(
@@ -122,11 +142,27 @@ fun ChatMessageRow(
           formattedTime = formattedTime,
           text = textContent,
           imageUrl = imageUrl,
+          voiceContent = voiceContent,
           bubbleColor = bubbleColor,
           textColor = textColor,
           shape = shape,
           isCurrentUser = true,
+          isPlaying = isPlaying,
+          onTogglePlay = onTogglePlay,
+          position = position,
       )
+      if (onDelete != null) {
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.testTag(ChatMessageTestTags.DELETE),
+        ) {
+          Icon(
+              imageVector = Icons.Default.Delete,
+              contentDescription = stringResource(R.string.chat_delete_message),
+              tint = MaterialTheme.colorScheme.error,
+          )
+        }
+      }
       if (authorUser != null) {
         Spacer(Modifier.width(8.dp))
         Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
@@ -162,10 +198,14 @@ private fun MessageContentColumn(
     formattedTime: String,
     text: String,
     imageUrl: String?,
+    voiceContent: MessageContent.Voice?,
     bubbleColor: Color,
     textColor: Color,
     shape: RoundedCornerShape,
     isCurrentUser: Boolean,
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
+    position: Duration?,
 ) {
   val isPreview = LocalInspectionMode.current
   Column(
@@ -222,6 +262,19 @@ private fun MessageContentColumn(
                 modifier = Modifier.testTag(ChatMessageTestTags.MESSAGE_TEXT),
             )
           }
+        }
+      } else if (voiceContent != null) {
+        Box(
+            modifier = Modifier.width(220.dp).padding(8.dp),
+        ) {
+          VoiceNotePlayer(
+              duration = voiceContent.voiceNote.duration,
+              isPlaying = isPlaying,
+              onTogglePlay = onTogglePlay,
+              modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
+              waveform = voiceContent.voiceNote.waveform,
+              position = position,
+          )
         }
       } else {
         Text(

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
@@ -75,10 +77,11 @@ fun SignUpScreen(
   val snackBarHostState = remember { SnackbarHostState() }
 
   val uiState by viewModel.uiState.collectAsState()
+  val errorMessage = uiState.errorMsg?.let { stringResource(it) }
 
-  LaunchedEffect(uiState.errorMsg) {
-    uiState.errorMsg?.let { error ->
-      snackBarHostState.showSnackbar(error)
+  LaunchedEffect(errorMessage) {
+    errorMessage?.let { message ->
+      snackBarHostState.showSnackbar(message)
       viewModel.clearError()
     }
   }
@@ -122,6 +125,7 @@ fun SignUpScreen(
           onConfirmPasswordChange = { viewModel.updateConfirmPassword(it) },
           isPasswordVisible = isPasswordVisible,
           onPasswordVisibilityChange = { isPasswordVisible = !isPasswordVisible },
+          onSubmit = { if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password) },
       )
       Spacer(modifier = Modifier.height(20.dp))
       SignUpButton(
@@ -181,6 +185,7 @@ private fun SignUpFields(
     onConfirmPasswordChange: (String) -> Unit,
     isPasswordVisible: Boolean,
     onPasswordVisibilityChange: () -> Unit,
+    onSubmit: () -> Unit,
 ) {
   Column {
     SignUpEmailField(
@@ -211,6 +216,7 @@ private fun SignUpFields(
         showPasswordDescription = stringResource(R.string.signup_show_confirmation_password),
         hidePasswordDescription = stringResource(R.string.signup_hide_confirmation_password),
         imeAction = ImeAction.Done,
+        onImeAction = onSubmit,
     )
     Text(
         text = stringResource(R.string.signup_password_hint),
@@ -260,6 +266,7 @@ private fun PasswordTextField(
     showPasswordDescription: String = stringResource(R.string.signup_show_password),
     hidePasswordDescription: String = stringResource(R.string.signup_hide_password),
     imeAction: ImeAction = ImeAction.Next,
+    onImeAction: (() -> Unit)? = null,
 ) {
   FestivarTextField(
       value = value,
@@ -271,6 +278,9 @@ private fun PasswordTextField(
           if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
       keyboardOptions =
           KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+      keyboardActions =
+          if (onImeAction != null) KeyboardActions(onDone = { onImeAction() })
+          else KeyboardActions.Default,
       trailingIcon =
           onPasswordVisibilityChange?.let { onToggle ->
             {
@@ -346,7 +356,7 @@ private fun SignUpFooter(onSignInClick: () -> Unit) {
       Text(
           text = stringResource(R.string.signup_sign_in),
           style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onPrimaryContainer,
+          textDecoration = TextDecoration.Underline,
       )
     }
   }

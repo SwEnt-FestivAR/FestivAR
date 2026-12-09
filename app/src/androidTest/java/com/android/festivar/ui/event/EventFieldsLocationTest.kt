@@ -28,17 +28,6 @@ import org.junit.runner.RunWith
 class EventFieldsLocationTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  private val fieldTags =
-      EventFieldsTestTags(
-          name = "name",
-          dates = "dates",
-          startTime = "startTime",
-          endTime = "endTime",
-          location = "location",
-          notes = "notes",
-          nameError = "nameError",
-          timesError = "timesError",
-      )
   private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
 
   private val typed = mutableListOf<String>()
@@ -59,7 +48,6 @@ class EventFieldsLocationTest {
             location = "",
             notes = "",
             allowPast = false,
-            testTags = fieldTags,
             onNameChange = {},
             onRangeChange = {},
             onLocationChange = { typed += it },
@@ -73,7 +61,6 @@ class EventFieldsLocationTest {
   private fun show(
       suggestions: LocationSearchState,
       enabled: Boolean = true,
-      tags: LocationSearchTags = LocationSearchTags(),
   ) {
     composeTestRule.setContent {
       AppTheme {
@@ -86,14 +73,12 @@ class EventFieldsLocationTest {
             notes = "",
             allowPast = false,
             enabled = enabled,
-            testTags = fieldTags,
             onNameChange = {},
             onRangeChange = {},
             onLocationChange = { typed += it },
             onNotesChange = {},
             locationSuggestions = suggestions,
             onLocationSelect = { selected += it },
-            locationSuggestionTags = tags,
             onLocationFocusLost = { focusLost++ },
         )
       }
@@ -101,7 +86,7 @@ class EventFieldsLocationTest {
   }
 
   private fun focusLocation() {
-    composeTestRule.onNodeWithTag(fieldTags.location).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performClick()
   }
 
   /** Breaks if a form that passes no search shows places or stops reporting the typed text. */
@@ -110,7 +95,7 @@ class EventFieldsLocationTest {
     showWithoutSearch()
 
     focusLocation()
-    composeTestRule.onNodeWithTag(fieldTags.location).performTextInput("Stage")
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("Stage")
 
     assertEquals(listOf("Stage"), typed)
     composeTestRule.onAllNodesWithTag(LocationSearchTags().list).assertCountEquals(0)
@@ -143,7 +128,7 @@ class EventFieldsLocationTest {
     show(LocationSearchState.Idle)
 
     focusLocation()
-    composeTestRule.onNodeWithTag(fieldTags.location).performTextInput("Vid")
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("Vid")
 
     assertEquals(listOf("Vid"), typed)
   }
@@ -156,7 +141,7 @@ class EventFieldsLocationTest {
     show(LocationSearchState.Idle)
 
     focusLocation()
-    composeTestRule.onNodeWithTag(fieldTags.name).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performClick()
 
     assertEquals(1, focusLost)
   }
@@ -166,7 +151,7 @@ class EventFieldsLocationTest {
   fun whenDisabled_theLocationIsDisabled() {
     show(LocationSearchState.Idle, enabled = false)
 
-    composeTestRule.onNodeWithTag(fieldTags.location).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertIsNotEnabled()
   }
 
   /** Breaks if the location is disabled while the form is enabled. */
@@ -174,19 +159,17 @@ class EventFieldsLocationTest {
   fun whenEnabled_theLocationIsEnabled() {
     show(LocationSearchState.Idle)
 
-    composeTestRule.onNodeWithTag(fieldTags.location).assertIsEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertIsEnabled()
   }
 
-  /** Breaks if the tags given for the menu do not reach it. */
+  /** Breaks if the suggested places do not carry the result tag of the event forms. */
   @Test
-  fun theGivenTags_reachTheMenu() {
-    val tags = LocationSearchTags(list = "locationList", result = "locationResult")
-    show(LocationSearchState.Results(listOf(vidy)), tags = tags)
+  fun theSuggestedPlaces_carryTheEventFormTag() {
+    show(LocationSearchState.Results(listOf(vidy)))
 
     focusLocation()
 
-    composeTestRule.onNodeWithTag("locationList").assertIsDisplayed()
-    composeTestRule.onAllNodesWithTag("locationResult").assertCountEquals(1)
-    composeTestRule.onAllNodesWithTag(LocationSearchTags().list).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(EventFormTestTags.LOCATION_RESULT).assertCountEquals(1)
+    composeTestRule.onAllNodesWithTag(LocationSearchTags().result).assertCountEquals(0)
   }
 }

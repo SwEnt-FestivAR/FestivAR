@@ -28,10 +28,12 @@ enum class AppScreens {
   AnnouncementFeed,
   TaskDetails,
   EditTask,
+  TaskMap,
   MyTasks,
   ChatsOverview,
   Chat,
   CreateChat,
+  MyChats,
   Ar;
 
   companion object {
@@ -50,6 +52,8 @@ enum class AppScreens {
 
     fun editTask(taskId: String) = "${EditTask.name}/$taskId"
 
+    fun taskMap(taskId: String) = "${TaskMap.name}/$taskId"
+
     fun createAnnouncement(eventId: String) = "${CreateAnnouncement.name}/$eventId"
 
     fun announcementDetails(eventId: String, announcementId: String) =
@@ -62,7 +66,7 @@ enum class AppScreens {
 
     fun chatsOverview(eventId: String) = "${ChatsOverview.name}/$eventId"
 
-    fun chat(chatId: String) = "${Chat.name}/$chatId"
+    fun chat(eventId: String, chatId: String) = "${Chat.name}/$eventId/$chatId"
 
     fun createChat(eventId: String) = "${CreateChat.name}/$eventId"
 

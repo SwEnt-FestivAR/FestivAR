@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -125,6 +126,7 @@ object TaskDetailsScreenTestTags {
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
  * @param onEdit Called with the task id when a user who may edit it taps the edit button.
+ * @param onMapClicked Called with the task id when the map card is tapped, to open the full map.
  * @param onTaskDeleted Called after the task is deleted successfully.
  */
 @Composable
@@ -132,6 +134,7 @@ fun TaskDetailsScreen(
     viewModel: TaskDetailsViewModel,
     onBack: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onMapClicked: (String) -> Unit = {},
     onTaskDeleted: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -154,6 +157,7 @@ fun TaskDetailsScreen(
       onRefresh = viewModel::load,
       onDismissError = viewModel::clearError,
       onEdit = onEdit,
+      onMapClicked = onMapClicked,
   )
 }
 
@@ -177,6 +181,7 @@ fun TaskDetailsContent(
     onRefresh: () -> Unit = {},
     onDismissError: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onMapClicked: (String) -> Unit = {},
     onDeleteTask: () -> Unit = {},
     voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
     voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
@@ -254,7 +259,7 @@ fun TaskDetailsContent(
           state.errorMsg?.let { ErrorLine(stringResource(it), onDismissError) }
           Body(task, status) { showPeople = true }
           VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
-          task.location?.let { TaskMapCard(it.position, it.name) }
+          task.location?.let { TaskMapCard(it.position, it.name, { onMapClicked(task.taskId) }) }
         }
       }
     }
@@ -420,6 +425,13 @@ private fun SubtitleText(text: String, tag: String) {
   )
 }
 
+/**
+ * The side padding of the two buttons that share the bottom row. Material's 24dp leaves too little
+ * room on a narrow phone: the label wraps and its second line is cut by the button. 8dp is what the
+ * longest label, the French "Rendre la tâche", needs at 320dp.
+ */
+private val PairedButtonPadding = PaddingValues(horizontal = 8.dp)
+
 /** The buttons at the bottom: only the actions the current status allows. */
 @Composable
 private fun Actions(
@@ -446,24 +458,30 @@ private fun Actions(
           shape = MaterialTheme.shapes.medium,
           colors =
               ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+          contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON),
       ) {
         Text(
             stringResource(R.string.details_give_back),
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
       }
       Button(
           onClick = onMarkDone,
           enabled = state.canMarkDone,
           shape = MaterialTheme.shapes.medium,
+          contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON),
       ) {
-        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(24.dp))
+        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(
             stringResource(R.string.details_mark_done),
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = 10.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
         )
       }
     }
@@ -482,10 +500,6 @@ private fun ErrorLine(message: String, onDismiss: () -> Unit) {
     )
     TextButton(
         onClick = onDismiss,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.ERROR_ACTION),
     ) {
       Text(stringResource(R.string.details_dismiss))
@@ -643,5 +657,16 @@ internal fun TaskDetailsLoadErrorPreview() {
 @Composable
 internal fun TaskDetailsSaveErrorPreview() {
   val state = previewState(TaskStatus.YOURS).copy(errorMsg = R.string.task_details_save_failed)
+  AppTheme { TaskDetailsContent(state) }
+}
+
+/**
+ * The task changed meanwhile: its latest version is shown, here taken by someone else, and the
+ * error offers Dismiss.
+ */
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+internal fun TaskDetailsTaskChangedPreview() {
+  val state = previewState(TaskStatus.TAKEN).copy(errorMsg = R.string.task_details_task_changed)
   AppTheme { TaskDetailsContent(state) }
 }

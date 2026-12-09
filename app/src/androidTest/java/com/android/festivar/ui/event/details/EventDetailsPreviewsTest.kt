@@ -11,9 +11,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +56,11 @@ class EventDetailsPreviewsTest {
     composeTestRule.setContent { EventDetailsScreenPreview() }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.MEMBERS_CARD).assertIsDisplayed()
+    // The card sits at the bottom of the screen: scroll to it, as small screens hide it
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.MEMBERS_CARD)
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText("12 members").assertIsDisplayed()
   }
 
@@ -103,7 +109,7 @@ class EventDetailsPreviewsTest {
             .targetContext
             .getString(R.string.event_details_fetch_error)
     composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR)
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
         .assertTextEquals(errorMessage)
     assertTrue(

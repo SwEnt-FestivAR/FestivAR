@@ -4,6 +4,7 @@ package com.android.festivar.ui.task.details
 
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.audio.VoicePlayer
+import java.time.Duration
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -19,6 +20,10 @@ internal class VoiceNotePlayback(
   /** What the player is doing. */
   val state: StateFlow<PlayerState>
     get() = player.state
+
+  /** How far into the note the player is. */
+  val position: StateFlow<Duration>
+    get() = player.position
 
   /**
    * Plays or resumes the voice note, or pauses it if it is playing. Does nothing if no note exists.

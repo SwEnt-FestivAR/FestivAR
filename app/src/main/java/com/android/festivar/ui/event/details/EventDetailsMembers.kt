@@ -112,6 +112,9 @@ private fun MemberActions(
   when {
     pendingRole != null -> {
       val newRole = pendingRole!!
+      val message =
+          if (!newRole.canHoldTasks) R.string.event_details_change_role_confirm_message_loses_tasks
+          else R.string.event_details_change_role_confirm_message
       FestivarConfirmDialog(
           title =
               stringResource(
@@ -119,8 +122,7 @@ private fun MemberActions(
                   member.name.ifEmpty { name },
                   stringResource(newRole.labelRes()),
               ),
-          message =
-              stringResource(R.string.event_details_change_role_confirm_message, name, event.title),
+          message = stringResource(message, name, event.title),
           confirmText = stringResource(R.string.event_details_change_role),
           dismissText = stringResource(R.string.action_cancel),
           onConfirm = {
