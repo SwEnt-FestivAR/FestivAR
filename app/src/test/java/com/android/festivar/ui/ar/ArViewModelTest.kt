@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import com.android.festivar.model.ar.HeadingSource
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -862,18 +864,39 @@ class ArViewModelTest {
 
   /**
    * Opens the screen of the owner of the event, stored at [location], or not stored at all when
-   * [stored] is false. The declination is 3 at Lausanne and 10 anywhere else.
+   * [stored] is false. The read waits for [readReady] when supplied, and the declination is 3 at
+   * Lausanne and 10 anywhere else.
    */
-  private fun showAt(location: Location?, stored: Boolean = true) {
+  private fun showAt(
+      location: Location?,
+      stored: Boolean = true,
+      readReady: CompletableDeferred<Unit>? = null,
+  ): Job {
     runBlocking {
       if (stored) events.editEvent(EVENT, eventWith(roles).copy(location = location))
       else events.deleteEvent(EVENT)
     }
+    val eventRepository =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event {
+            readReady?.await()
+            return events.getEvent(eventId)
+          }
+        }
     viewModel =
-        ArViewModel(EVENT, OWNER, data(), compass) { position ->
+        ArViewModel(
+            EVENT,
+            OWNER,
+            DataRepositoryLocal(
+                mockk<AuthRepository>(),
+                eventsRepository = eventRepository,
+                placedObjectsRepository = objects,
+            ),
+            compass,
+        ) { position ->
           if (position == lausanne) LAUSANNE_DECLINATION else 10.0
         }
-    screen.launch { viewModel.uiState.collect {} }
+    return screen.launch { viewModel.uiState.collect {} }
   }
 
   /**
@@ -888,6 +911,50 @@ class ArViewModelTest {
     placeAnchor(358.0)
 
     assertEquals(1.0, state.anchorHeadingDegrees!!, DELTA)
+  }
+
+  /**
+   * Breaks if a late event read leaves the anchor magnetic, a later read applies both declinations,
+   * or either read changes the user's manual turn.
+   */
+  @Test
+  fun eventReadsCorrectAnAlreadyPlacedAnchorByOnlyTheDeclinationChange() {
+    val readReady = CompletableDeferred<Unit>()
+    val firstVisit = showAt(Location("Lausanne", lausanne), readReady = readReady)
+    placeAnchor(358.0)
+    viewModel.onHeadingNudged(5.0)
+
+    assertEquals(358.0, state.anchorHeadingDegrees!!, DELTA)
+    readReady.complete(Unit)
+    assertEquals(1.0, state.anchorHeadingDegrees!!, DELTA)
+    assertEquals(6.0, state.effectiveHeadingDegrees, DELTA)
+
+    firstVisit.cancel()
+    runBlocking {
+      events.editEvent(
+          EVENT,
+          eventWith(roles).copy(location = Location("Bern", GeoPosition(46.95, 7.44))),
+      )
+    }
+    screen.launch { viewModel.uiState.collect {} }
+
+    assertEquals(8.0, state.anchorHeadingDegrees!!, DELTA)
+    assertEquals(13.0, state.effectiveHeadingDegrees, DELTA)
+  }
+
+  /** Breaks if a late event read supplies a compass heading to an anchor placed without one. */
+  @Test
+  fun aLateDeclinationKeepsAnUnknownAnchorHeading() {
+    val readReady = CompletableDeferred<Unit>()
+    showAt(Location("Lausanne", lausanne), readReady = readReady)
+    placeAnchor()
+    viewModel.onHeadingNudged(5.0)
+
+    readReady.complete(Unit)
+
+    assertTrue(state.canEditLayout)
+    assertNull(state.anchorHeadingDegrees)
+    assertEquals(5.0, state.effectiveHeadingDegrees, DELTA)
   }
 
   /** Breaks if an anchor placed without a compass gets a heading from the declination alone. */
