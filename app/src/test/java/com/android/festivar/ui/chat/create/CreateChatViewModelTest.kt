@@ -124,6 +124,25 @@ class CreateChatViewModelTest {
     assertFalse(state.canCreate)
   }
 
+  /** Breaks if create-chat discard confirmation ignores or misreads changes to the draft. */
+  @Test
+  fun discardConfirmationTracksCreateDraft() {
+    val vm = viewModel()
+    vm.load()
+    idle()
+
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+    vm.updateName("Bar crew")
+    assertTrue(vm.uiState.value.needsDiscardConfirmation)
+    vm.updateName("")
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+
+    vm.toggleMember(member.uid)
+    assertTrue(vm.uiState.value.needsDiscardConfirmation)
+    vm.toggleMember(member.uid)
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+  }
+
   /** Breaks if an event member without CAN_CREATE_CHAT is allowed to load the create form. */
   @Test
   fun loadDeniesMembersWithoutChatCreationPermission() {

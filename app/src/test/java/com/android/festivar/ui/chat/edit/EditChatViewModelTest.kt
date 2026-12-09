@@ -152,6 +152,27 @@ class EditChatViewModelTest {
     assertNull(state.errorMsg)
   }
 
+  /**
+   * Breaks if edit-chat discard confirmation ignores changes or treats restored values as dirty.
+   */
+  @Test
+  fun discardConfirmationTracksChangesFromOriginalChat() {
+    val vm = viewModel()
+    vm.load()
+    idle()
+
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+    vm.updateName("Stage crew")
+    assertTrue(vm.uiState.value.needsDiscardConfirmation)
+    vm.updateName(originalChat.name)
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+
+    vm.toggleMember(member.uid)
+    assertTrue(vm.uiState.value.needsDiscardConfirmation)
+    vm.toggleMember(member.uid)
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+  }
+
   /** Breaks if repeated loads replace a populated chat or read it more than once. */
   @Test
   fun loadRunsOnlyOnceAfterSuccess() {

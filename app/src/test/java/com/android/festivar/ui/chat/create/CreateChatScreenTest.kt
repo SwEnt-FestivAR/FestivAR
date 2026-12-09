@@ -1,10 +1,12 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat.create
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +26,7 @@ import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.io.IOException
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +90,44 @@ class CreateChatScreenTest {
     composeTestRule.onNodeWithText(event.title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).assertIsNotEnabled()
+  }
+
+  /** Breaks if back asks to discard an untouched create-chat form. */
+  @Test
+  fun backFromUntouchedFormLeavesWithoutConfirmation() {
+    var backCount = 0
+    composeTestRule.setContent { AppTheme { CreateChatScreen(viewModel(), { backCount++ }, {}) } }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onAllNodesWithTag(ChatFormTestTags.DISCARD_DIALOG).assertCountEquals(0)
+    assertEquals(1, backCount)
+  }
+
+  /** Breaks if changed create-chat values cannot be kept or discarded after back. */
+  @Test
+  fun backFromChangedFormAsksBeforeLeaving() {
+    var backCount = 0
+    composeTestRule.setContent { AppTheme { CreateChatScreen(viewModel(), { backCount++ }, {}) } }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).performTextInput("Bar crew")
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.onAllNodesWithTag(ChatFormTestTags.DISCARD_DIALOG).assertCountEquals(0)
+    assertEquals(0, backCount)
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertTrue(backCount == 1)
   }
 
   /**
