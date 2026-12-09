@@ -6,6 +6,7 @@ import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.user.USER_COLLECTION_PATH
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
@@ -83,6 +84,39 @@ class TaskRepositoryFirebaseFakeDbTest {
     every { tasks.document(id) } returns reference
     every { transaction.get(reference) } returns snapshot
     return snapshot
+  }
+
+  /** A user [uid] stored with no other field, for the users a task reads. */
+  private fun userExists(uid: String) {
+    val users = mockk<CollectionReference>(relaxed = true)
+    val reference = mockk<DocumentReference>(relaxed = true)
+    val snapshot = mockk<DocumentSnapshot>(relaxed = true)
+    every { snapshot.id } returns uid
+    every { snapshot.exists() } returns true
+    every { snapshot.getString(any()) } returns null
+    every { snapshot.get(any<String>()) } returns null
+    every { reference.get() } returns Tasks.forResult(snapshot)
+    every { reference.get(any<Source>()) } returns Tasks.forResult(snapshot)
+    every { users.document(uid) } returns reference
+    every { db.collection(USER_COLLECTION_PATH) } returns users
+  }
+
+  /** The query of the tasks of event [eventId] lists [documents]. */
+  private fun eventLists(eventId: String, documents: List<DocumentSnapshot>) {
+    val query = mockk<Query>(relaxed = true)
+    val result = mockk<QuerySnapshot>(relaxed = true)
+    every { tasks.whereEqualTo("eventId", eventId) } returns query
+    every { query.get() } returns Tasks.forResult(result)
+    every { query.get(any<Source>()) } returns Tasks.forResult(result)
+    every { result.documents } returns documents
+  }
+
+  /** The creation of [created], kept offline by its owner. */
+  private suspend fun keepCreation(created: Task) {
+    store.add(
+        TaskAction(TaskActionType.CREATE, created.taskId, created.ownerId, created.toStoredData())
+            .toPendingChange()
+    )
   }
 
   private fun repository(online: Boolean = true) =
@@ -166,6 +200,111 @@ class TaskRepositoryFirebaseFakeDbTest {
         )
     )
     assertEquals(task.copy(title = "Mine"), repository().getTask("t1"))
+  }
+
+  /**
+   * Breaks if the actions still waiting on a task are not shown on it offline, if an action on
+   * another task is, or if they are shown online, where a write would send them before they are.
+   */
+  @Test
+  fun getTask_showsTheWaitingActionsOfThisTask() = runTest {
+    documentHolds("t1", stored + ("maxAssign" to 2L))
+    userExists("user-2")
+    store.add(TaskAction(TaskActionType.TAKE, "t1", "user-2").toPendingChange())
+    store.add(TaskAction(TaskActionType.MARK_DONE, "t1", "user-2").toPendingChange())
+    store.add(TaskAction(TaskActionType.TAKE, "t2", "user-3").toPendingChange())
+
+    val read = repository(online = false).getTask("t1")
+
+    assertEquals(listOf("user-2"), read.assignees.map { it.uid })
+    assertTrue(read.completed)
+    assertEquals(task.copy(maxAssign = 2), repository(online = true).getTask("t1"))
+  }
+
+  /**
+   * Breaks if a task is read with the assignees or the completion of an edit waiting for it, which
+   * an edit does not send, instead of the ones stored.
+   */
+  @Test
+  fun getTask_takesTheActionFieldsFromTheStoredTaskNotTheEdit() = runTest {
+    documentHolds("t1", stored)
+    store.add(
+        PendingChange(
+            "c1",
+            TASK_COLLECTION_PATH,
+            "t1",
+            PendingChangeKind.EDIT,
+            stored + mapOf("title" to "Mine", "completed" to true),
+        )
+    )
+
+    assertEquals(task.copy(title = "Mine"), repository().getTask("t1"))
+  }
+
+  /**
+   * Breaks if a task created offline cannot be read before it is sent, offline or online, where its
+   * screen may still be open.
+   */
+  @Test
+  fun getTask_ofATaskCreatedOffline_isReadFromItsCreation() = runTest {
+    val created = task.copy(taskId = "t2", title = "Created offline")
+    keepCreation(created)
+
+    assertEquals(created, repository(online = false).getTask("t2"))
+    assertEquals(created, repository(online = true).getTask("t2"))
+  }
+
+  /**
+   * Breaks if the tasks of an event read offline miss a task created offline in it, list one of
+   * another event, or list twice a task already stored; or if they list it online, where quitting
+   * the event would write it in the event before it exists.
+   */
+  @Test
+  fun getAllTasks_listsTheTasksCreatedOfflineInTheEvent() = runTest {
+    eventLists("e1", listOf(documentHolds("t1", stored)))
+    val created = task.copy(taskId = "t2", title = "Created offline")
+    keepCreation(created)
+    keepCreation(task.copy(taskId = "t3", eventId = "e2"))
+    keepCreation(task)
+
+    assertEquals(listOf(task, created), repository(online = false).getAllTasks("e1"))
+    assertEquals(listOf(task), repository(online = true).getAllTasks("e1"))
+  }
+
+  /**
+   * Breaks if an edit of a task created offline is written before the task exists on the server, or
+   * is kept without the task as it is created.
+   */
+  @Test
+  fun editTask_ofATaskCreatedOffline_waitsBehindItsCreation() = runTest {
+    val created = task.copy(taskId = "t2", title = "Created offline")
+    keepCreation(created)
+
+    repository(online = true).editTask("t2", created.copy(title = "Edited"))
+
+    val kept = store.changes.value.last()
+    assertEquals(PendingChangeKind.EDIT, kept.kind)
+    assertEquals("Edited", kept.data["title"])
+    assertEquals(created.toStoredData(), kept.baseData)
+    verify(exactly = 0) { transaction.update(any<DocumentReference>(), any<Map<String, Any?>>()) }
+  }
+
+  /**
+   * Breaks if an edit made online while an action on its task waits is written at once, sending the
+   * assignees of the action before the action itself.
+   */
+  @Test
+  fun editTask_online_whileAnActionWaits_waitsBehindIt() = runTest {
+    documentHolds("t1", stored)
+    store.add(TaskAction(TaskActionType.TAKE, "t1", "user-2").toPendingChange())
+
+    repository(online = true).editTask("t1", task.copy(title = "Edited"))
+
+    val kept = store.changes.value.last()
+    assertEquals(PendingChangeKind.EDIT, kept.kind)
+    assertEquals("Edited", kept.data["title"])
+    assertEquals(stored, kept.baseData)
+    verify(exactly = 0) { transaction.update(any<DocumentReference>(), any<Map<String, Any?>>()) }
   }
 
   /** Breaks if a listed task with no data is read as an empty task instead of failing. */
