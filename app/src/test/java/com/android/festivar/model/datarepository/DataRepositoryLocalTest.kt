@@ -1171,6 +1171,43 @@ class DataRepositoryLocalTest {
     assertRollsBackWhenTaskEditFails { quitTask("t1", "bob") }
   }
 
+  // ********************************* markTaskDone ********************************* //
+
+  /**
+   * Breaks if marking a task done writes back the task as the caller had it instead of the latest
+   * one, or does not complete it.
+   */
+  @Test
+  fun markTaskDone_completesTheLatestTask() = runTest {
+    tasksRepository.editTask("t1", t1.copy(description = "Changed by someone else"))
+
+    dataRepository.markTaskDone("t1", "bob")
+
+    assertEquals(
+        t1.copy(description = "Changed by someone else", completed = true),
+        tasksRepository.getTask("t1"),
+    )
+  }
+
+  /** Breaks if a task already done is written again. */
+  @Test
+  fun markTaskDone_doesNotWriteATaskAlreadyDone() = runTest {
+    val tasks = mockk<TasksRepository>()
+    coEvery { tasks.getTask("t1") } returns t1.copy(completed = true)
+
+    repositoryWith(tasks = tasks).markTaskDone("t1", "bob")
+
+    coVerify(exactly = 0) { tasks.editTask(any(), any()) }
+  }
+
+  /** Breaks if marking a task that does not exist does not throw. */
+  @Test
+  fun markTaskDone_ofAMissingTask_throws() = runTest {
+    assertFailsWithoutChanges(NoSuchElementException::class.java) {
+      dataRepository.markTaskDone("missing", "bob")
+    }
+  }
+
   // ********************************* Rollback ********************************* //
 
   /**
