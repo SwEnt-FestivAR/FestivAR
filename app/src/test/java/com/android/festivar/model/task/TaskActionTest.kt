@@ -1,12 +1,14 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
+import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
 import java.io.File
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -113,5 +115,27 @@ class TaskActionTest {
     for (it in invalid) {
       assertThrows(IllegalArgumentException::class.java) { TaskAction.fromPendingChange(it) }
     }
+  }
+
+  /** Breaks if an action is not seen as waiting on its task, or is seen on another task. */
+  @Test
+  fun isActionWaitingOn_seesOnlyTheActionsOfTheTask() = runTest {
+    val store = PendingChangesStore()
+    store.add(
+        PendingChange(
+            id = "c1",
+            collection = TASK_COLLECTION_PATH,
+            documentId = "t3",
+            kind = PendingChangeKind.EDIT,
+            data = mapOf("taskId" to "t3"),
+        )
+    )
+    assertFalse(store.isActionWaitingOn("t3"))
+
+    store.add(take.toPendingChange())
+
+    assertTrue(store.isActionWaitingOn("t1"))
+    assertFalse(store.isActionWaitingOn("t2"))
+    assertFalse(store.isActionWaitingOn("t3"))
   }
 }
