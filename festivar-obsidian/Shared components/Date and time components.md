@@ -19,7 +19,7 @@ Data class for the start and end picked in a form. Every part may be unset.
 
 The same file defines the defaults used when a date has no explicit time: `START_OF_DAY = LocalTime.MIDNIGHT` and `END_OF_DAY = LocalTime.of(23, 59)`.
 
-Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/create/CreateEventScreen.kt`, `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventScreen.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]); `ui/task/TaskFormEditing.kt`, `ui/task/create/CreateTaskScreen.kt`, `ui/task/create/CreateTaskViewModel.kt`, `ui/task/edit/EditTaskScreen.kt`, `ui/task/edit/EditTaskViewModel.kt` ([[Tasks]]). `START_OF_DAY` and `END_OF_DAY` are also used in `ui/event/EventFormHelpers.kt`, `CreateTaskViewModel.kt` and `EditTaskViewModel.kt`.
+Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/create/CreateEventScreen.kt`, `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventScreen.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]); `ui/task/TaskFields.kt`, `ui/task/TaskFormHelpers.kt`, `ui/task/edit/EditTaskViewModel.kt` ([[Tasks]]). `START_OF_DAY` and `END_OF_DAY` are also used in `ui/event/EventFormHelpers.kt`, `CreateTaskViewModel.kt` and `EditTaskViewModel.kt`.
 
 ## endDateError
 
@@ -37,7 +37,7 @@ Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/cr
   - `endZone: ZoneId = zone`: the zone of the end.
   - `allowPast: Boolean = false`: turns the `OUTDATED` check off, for screens that edit an item that may already have ended.
 - `FieldError` and its messages ("Ends before it starts", "Ends in the past") are described in [[Form components]].
-- Used in: `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]) and `ui/task/create/CreateTaskViewModel.kt` ([[Tasks]]).
+- Used in: `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]) and `ui/task/TaskFormHelpers.kt` ([[Tasks]]).
 
 ## FestivarDatesAndTimes
 
@@ -60,7 +60,7 @@ Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/cr
   - `today: LocalDate = LocalDate.now()`: passed to the date picker, the first day that can be chosen unless `allowPast`.
   - `tags: DatesAndTimesFieldTags = DatesAndTimesFieldTags()`: the test tags of the fields.
 - Test tags: `DatesAndTimesTestTags` holds the defaults: `DATES_FIELD = "datesAndTimesDatesField"`, `START_TIME_FIELD = "datesAndTimesStartTimeField"`, `END_TIME_FIELD = "datesAndTimesEndTimeField"`, `TIMES_ERROR = "datesAndTimesTimesError"`. The data class `DatesAndTimesFieldTags(dates, startTime, endTime, timesError)` carries the four tags and defaults to those values; a screen passes its own so that its tests can tell several instances apart.
-- Used in: `ui/event/EventFields.kt` ([[Events]]) and `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]). Both pass their own `DatesAndTimesFieldTags`.
+- Used in: `ui/event/EventFields.kt` ([[Events]]) and `ui/task/TaskFields.kt` ([[Tasks]]). Both pass their own `DatesAndTimesFieldTags`.
 
 ## FestivarDateRangePickerDialog
 
