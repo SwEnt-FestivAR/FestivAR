@@ -2,6 +2,7 @@
 package com.android.festivar.model.event
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.datarepository.DataRepository
@@ -84,6 +85,7 @@ class MemberActionReplayerTest {
 
   @Before
   fun setUp() = runBlocking {
+    FirebaseEmulatorSetup.configure()
     Firebase.auth.signInAnonymously().await()
     online.value = true
     server.usersRepository.addUser(User(alice, joinedEvents = listOf(e1)))
