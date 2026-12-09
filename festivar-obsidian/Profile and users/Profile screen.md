@@ -57,9 +57,9 @@ The "Save changes" spinner is shown during this operation too, because both use 
 
 File `app/src/main/java/com/android/festivar/ui/profile/ProfileScreen.kt`.
 
-- `ProfileScreen(profileViewModel, onBack, onSignedOut, onSignOutStarted, onSettingsClick, credentialManager, launchPhotoPicker)`: the stateful entry point. `onSignOutStarted` is called just before the user's own sign-out starts (the Sign out button, or "Continue anyway" for a guest), so the route knows that this sign-out is expected. `credentialManager` and `launchPhotoPicker` are optional replacements for the real Credential Manager and the real picker launcher. It collects `uiState`, and holds locally: a `SnackbarHostState`, the picker launcher, the `SheetState` of the bottom sheet and the remembered `CredentialManager`. Whether a dialog is visible is not local state; it is `ProfileUIState.activeDialog`.
-  - `FormBackHandling(isSaving = { uiState.value.isSaving }, onBack = onBack)` wraps the screen without a discard dialog: the back arrow calls its `requestBack`.
-  - `Scaffold` with a `TopAppBar`: title "Profile" (`profile_title`), back arrow as navigation icon, settings gear as action.
+- `ProfileScreen(profileViewModel, onSignedOut, onSignOutStarted, onSettingsClick, credentialManager, launchPhotoPicker)`: the stateful entry point. `onSignOutStarted` is called just before the user's own sign-out starts (the Sign out button, or "Continue anyway" for a guest), so the route knows that this sign-out is expected. `credentialManager` and `launchPhotoPicker` are optional replacements for the real Credential Manager and the real picker launcher. It collects `uiState`, and holds locally: a `SnackbarHostState`, the picker launcher, the `SheetState` of the bottom sheet and the remembered `CredentialManager`. Whether a dialog is visible is not local state; it is `ProfileUIState.activeDialog`.
+  - `SavingBackHandler(isSaving)` blocks system back while a save runs.
+  - `Scaffold` with a `TopAppBar`: title "Profile" (`profile_title`), settings gear as action, no navigation icon.
   - Body: `ProfileScreenContent`.
   - Over the scaffold, depending on `activeDialog`: `UpgradeBottomSheet`, the `FestivarConfirmDialog` sign-out warning, or (when `null`) `ProfileErrorSnackbar`.
   - `LaunchedEffect(errorMsg)` shows the snackbar; `LaunchedEffect(signedOut)` calls `onSignedOut`.
