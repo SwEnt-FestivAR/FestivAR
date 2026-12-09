@@ -84,12 +84,26 @@ data class CreateTaskUiState(
 
   /**
    * The error shown under the estimated time field, or `null`. It is optional, so empty is fine,
-   * but a duration of zero minutes is not.
+   * but a duration of zero minutes is not, and neither is one above [MAX_ESTIMATED_MINUTES].
    */
   val estimatedTimeError: FieldError?
+    get() {
+      if (estimatedMinutes.isEmpty()) return null
+      val minutes = estimatedMinutes.toIntOrNull() ?: 0
+      return when {
+        minutes < 1 -> FieldError.INVALID_ESTIMATED_TIME
+        minutes > MAX_ESTIMATED_MINUTES -> FieldError.TOO_LONG_ESTIMATED_TIME
+        else -> null
+      }
+    }
+
+  /**
+   * The error shown under the people needed, or `null`. The form itself keeps the number within
+   * [MIN_MAX_ASSIGN] and [MAX_MAX_ASSIGN]; a task loaded for editing may hold another one.
+   */
+  val maxAssignError: FieldError?
     get() =
-        if (estimatedMinutes.isEmpty() || (estimatedMinutes.toIntOrNull() ?: 0) >= 1) null
-        else FieldError.INVALID_ESTIMATED_TIME
+        if (maxAssign in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN) null else FieldError.PEOPLE_OUT_OF_RANGE
 
   /**
    * Whether the user changed anything in the form, so that leaving it would lose something. Keep it
@@ -119,15 +133,19 @@ data class CreateTaskUiState(
 
   /** Whether it has a title and no field error; [canCreate] adds the saving and created flags. */
   internal val isValid: Boolean
-    get() = title.isNotBlank() && endDateError == null && estimatedTimeError == null
+    get() =
+        title.isNotBlank() &&
+            endDateError == null &&
+            estimatedTimeError == null &&
+            maxAssignError == null
 
   /**
    * Builds the [Task] described by this form.
    *
    * @param ownerId The uid of the user creating the task, who becomes its owner.
    * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
-   *   before the start, or already in the past) or a wrong estimated time, or if [ownerId] is
-   *   blank.
+   *   before the start, or already in the past), a wrong estimated time or a number of people out
+   *   of range, or if [ownerId] is blank.
    */
   fun toTask(taskId: String, eventId: String, ownerId: String): Task {
     require(isValid) { "The form is not valid." }
@@ -151,8 +169,31 @@ data class CreateTaskUiState(
 /** The most digits of the estimated time: 9 digits is always below `Int.MAX_VALUE`. */
 internal const val MAX_ESTIMATED_DIGITS = 9
 
+/**
+ * The longest estimated time, in minutes: about 69 days. Without a limit the time could leave the
+ * range of the nanoseconds it is stored in, and the save failed with no reason given.
+ *
+ * The number is also written in the text `field_error_too_long_estimated_time`, in English and in
+ * French: change the three together.
+ */
+const val MAX_ESTIMATED_MINUTES = 99_999
+
 /** The fewest people a task can need, and the number of people a new task starts with. */
 const val MIN_MAX_ASSIGN = 1
+
+/**
+ * The number of people of a form whose field is empty or holds a number out of range. It is below
+ * [MIN_MAX_ASSIGN], so the form reports it as an error and cannot be saved.
+ */
+const val NO_PEOPLE = MIN_MAX_ASSIGN - 1
+
+/**
+ * The most people a task can need. Without a limit the number could leave the range of `Int`.
+ *
+ * The number is also written in the text `field_error_people_out_of_range`, in English and in
+ * French: change the three together.
+ */
+const val MAX_MAX_ASSIGN = 999
 
 private const val TAG = "CreateTaskViewModel"
 
@@ -175,11 +216,9 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
  * again at each tap on "Create task", since the role may change or the member be kicked meanwhile.
  *
  * @param eventId The event the created task belongs to. It cannot be blank.
- * @param currentUserId Gives the uid of the signed-in user, who becomes the owner of the task and
- *   whose role in the event decides whether they can create it. It is asked when the screen opens
- *   and again when the user taps "Create task", so a sign-out or an account change in between is
- *   taken into account. A task always has an owner when it is created: a blank uid saves nothing
- *   and shows the save error.
+ * @param userId The uid of the signed-in user, who becomes the owner of the task and whose role in
+ *   the event decides whether they can create it. The signed-in gate closes the screen on sign-out,
+ *   so it stays the same for the life of the view model.
  * @param dataRepository Saves the task and keeps its event and its owner in sync with it. The tests
  *   give an in-memory one.
  * @param saveTimeoutMs How long a save may last before it is reported as failed, so that the form
@@ -191,7 +230,7 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
 class CreateTaskViewModel
 private constructor(
     private val eventId: String,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val dataRepository: DataRepository,
     private val saveTimeoutMs: Long,
     zone: ZoneId,
@@ -200,11 +239,11 @@ private constructor(
 
   constructor(
       eventId: String,
-      currentUserId: () -> String,
+      userId: String,
       dataRepository: DataRepository,
       saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
       zone: ZoneId = ZoneId.systemDefault(),
-  ) : this(eventId, currentUserId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
+  ) : this(eventId, userId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
 
   // Gives the new task id, and reads or edits the task after a failed save (see onSaveFailed).
   private val tasksRepository: TasksRepository = dataRepository.tasksRepository
@@ -238,7 +277,7 @@ private constructor(
     viewModelScope.launch {
       try {
         val event = withTimeout(saveTimeoutMs) { dataRepository.eventsRepository.getEvent(eventId) }
-        val allowed = canCreateTaskIn(event, currentUserId())
+        val allowed = canCreateTaskIn(event, userId)
         // A refused user gets no message: the screen goes back to the previous one.
         _uiState.update { it.copy(canActTask = allowed) }
       } catch (e: TimeoutCancellationException) {
@@ -273,20 +312,12 @@ private constructor(
   fun createTask() {
     val form = _uiState.value
     if (!form.canCreate) return
-    val ownerId = currentUserId()
-    if (ownerId.isBlank()) {
-      // Nobody is signed in: a task without an owner could not be managed, so save nothing and
-      // show the save error.
-      Log.e(TAG, "createTask called without a signed-in user")
-      _uiState.update { it.copy(errorMsg = SAVE_FAILED_MESSAGE) }
-      return
-    }
     // The task is built from the copy of the form taken above, so typing during the save does not
     // change what is saved. It is built outside the try: the form was just checked, so a failure
     // here is a bug and must not be shown to the user as a failed save.
     val taskId = pendingTaskId ?: tasksRepository.getNewUid()
     pendingTaskId = taskId
-    val task = form.toTask(taskId, eventId, ownerId)
+    val task = form.toTask(taskId, eventId, userId)
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
       try {
@@ -295,7 +326,7 @@ private constructor(
         val allowed =
             withTimeout(saveTimeoutMs) {
               val event = dataRepository.eventsRepository.getEvent(eventId)
-              canCreateTaskIn(event, ownerId).also { if (it) dataRepository.addTask(task) }
+              canCreateTaskIn(event, userId).also { if (it) dataRepository.addTask(task) }
             }
         _uiState.update {
           if (allowed) it.copy(isSaving = false, isCreated = true)

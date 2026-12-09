@@ -18,11 +18,13 @@
 
 
 ## Pitch
-Our app proposes itself as a centralized event maker and manager, allowing to prepare the spaces.
-The main organizers will have the ability to access a map of the location and place elements on it.
-This will allow the association's volunteers to know where every table, marquees and every other structure
-should be placed. Moreover, it allows to schedule events, to dispatch roles between all the volunteers
-and to assign them tasks. A true event manager. As a secondary feature, some parts can be viewable through an AR simulation.
+FestivAR is an Android app to prepare and run an event with a team of volunteers.
+
+An organizer creates an event and shares its six character code. Volunteers join with the code, and each member has one role in the event. With the right role, members create tasks, take them and mark them done, publish announcements, talk in chats with text and images, and attach a voice note to a task. The location of an event or of a task is shown on a map. An AR view finds the ground through the camera and places an anchor on it.
+
+Not in the app yet: placing the structures of a site (tables, marquees) on the map, and seeing them in AR. The forms search a place by name, and saving the place that was picked is not merged yet. All of it is work of Sprint 9 and Sprint 10.
+
+The app is in English and in French, with a light and a dark theme.
 
 
 ---
@@ -36,25 +38,37 @@ and to assign them tasks. A true event manager. As a secondary feature, some par
 ---
 
 ## Split-app model
-We intend to use Firebase cloud service, allowing to handle the management of different accounts containing each user's schedules. The map and information on the event will also be stored with Firebase. This will make each user able to see changes in real time.
+The app has no server of its own. It uses three Firebase services and two map services.
+
+- **Firebase Authentication**: the accounts.
+- **Cloud Firestore**: the users, events, tasks, announcements and chats.
+- **Firebase Storage**: the voice notes and the images (event image, profile picture, chat images).
+- **Google Maps SDK**: the map tiles.
+- **OpenStreetMap Nominatim**: the search of a place by name, in the location field of the forms.
+
+A screen reads its data when it opens and when the user refreshes it. Nothing is pushed to the phone: a change made by another member shows at the next refresh.
 
 ---
 
 ## Multi-user support
-The multi-user support will be supported by Firebase and using google accounts. This will give each user different permissions to modify or just see the event's layout depending on their given role in the association.
+A user signs in with a Google account, with an email and a password, or as a guest. A guest can join events but cannot create one.
+
+Every member of an event has one role there: visitor, staff, team lead, staff manager, admin or owner. Each role has the rights of the roles below it. A visitor reads the announcements, staff see and take tasks, a team lead creates tasks and announcements, a staff manager edits the event and changes roles, an admin removes members, and the owner can delete the event. The same user can be owner of one event and visitor of another.
+
+The roles are checked in the app. The Firestore rules do not check them yet (#949).
 
 ---
 
 ## Sensor use
-The camera will be used for the AR preview and navigation in the event.
-The GPS will be used to have better precision in the AR and to access a map of the event.
-The gyroscope will be used for the AR.
+- **Camera**: the AR view, through ARCore. The app asks for the camera only when AR is opened, and it installs on a phone without ARCore, minus the AR.
+- **Microphone**: recording the voice note of a task.
+
+The app asks for no location permission today, so it does not read the GPS. ARCore uses the motion sensors of the phone for its tracking; our code reads none of them itself.
 
 ---
 
 ## Offline mode
-In offline mode, the app will display cached tasks and schedules for the organizers and let them access the event's map. The AR layout will also be cached.
-The app will also be able to load the event from a local file.
+The app is built for use with a connection today. The offline mode (reading what was loaded before, making changes that are sent when the connection is back, and showing that the phone is offline) is the user story #1016, in progress. This section will say what works offline once it is merged.
 
 ---
 
@@ -63,6 +77,64 @@ The app will also be able to load the event from a local file.
 - [M1 version](https://www.figma.com/design/FR2FGrLHh8KjltNRZPUfCq/FestivAR?version-id=2410647110045029222&node-id=0-1&p=f&viewport=901%2C205%2C0.05&t=StTiqlcjbYU5XPci-0): the "Userflow" section of the Screens page is the current app. Its prototype starts at Splash.
 - [M2 version](https://www.figma.com/design/FR2FGrLHh8KjltNRZPUfCq/FestivAR?version-id=2421086117746163275&node-id=0-1&p=f&viewport=576%2C45%2C0.04&t=cSqpt8L7O71D6z51-0): the "Userflow" section of the Screens page is the current app. Its prototype starts at Splash.
 - [Whole file](https://www.figma.com/design/FR2FGrLHh8KjltNRZPUfCq/FestivAR?node-id=0-1&t=S9wukb6rD7mKojF4-1)
+
+---
+
+## Prerequisites & Installation
+
+To get a fresh clone of FestivAR up and running, ensure you have installed:
+
+1. **Android Studio** (latest stable version) with:
+   - **JDK 21** (Temurin or Android Studio bundled JDK).
+   - **Android SDK** (API level 34).
+   - An **Android Virtual Device (AVD)** system image (API 34 Google APIs x86_64).
+2. **Node.js & Firebase CLI** (required for running Firebase emulators during instrumented tests):
+   ```bash
+   npm install -g firebase-tools
+   ```
+
+### Setup Steps from a Fresh Clone
+
+1. Clone the repository and navigate to the project directory:
+   ```bash
+   git clone https://github.com/SwEnt-FestivAR/FestivAR.git
+   cd FestivAR
+   ```
+2. Configure your Google Maps API key in `local.properties` as detailed in the [Maps API key](#maps-api-key) section below.
+3. Open the project in Android Studio, let Gradle sync complete, and launch an emulator (API 34).
+4. Run the app in Android Studio or build it via Gradle:
+   ```bash
+   ./gradlew assembleDebug
+   ```
+
+---
+
+## Building, Testing & Quality Checks
+
+The project uses Gradle for building, formatting, linting, and testing (matching the CI configuration in [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+
+- **Code Formatting Check**:
+  ```bash
+  ./gradlew ktfmtCheck
+  ```
+- **Unit Checks & Lint (All unit tests and static analysis)**:
+  ```bash
+  ./gradlew check
+  ```
+- **Instrumented Tests with Firebase Emulators**:
+  1. Verify the emulator ports configured in [firebase.json](firebase.json) (Auth: `9099`, Firestore: `8080`, Storage: `9199`).
+  2. Start the Firebase emulators:
+     ```bash
+     firebase emulators:start --only auth,firestore,storage
+     ```
+  3. Run the connected instrumented tests on your running emulator:
+     ```bash
+     ./gradlew connectedDebugAndroidTest
+     ```
+- **Generate Coverage Report**:
+  ```bash
+  ./gradlew jacocoTestReport
+  ```
 
 ---
 

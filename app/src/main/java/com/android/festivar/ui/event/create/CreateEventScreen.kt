@@ -61,10 +61,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.components.map.LocationSearchTags
 import com.android.festivar.ui.event.EventFields
 import com.android.festivar.ui.event.EventFieldsTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -85,6 +88,10 @@ object CreateEventScreenTestTags {
   const val START_TIME_FIELD = "startTimeField"
   const val END_TIME_FIELD = "endTimeField"
   const val LOCATION_FIELD = "locationField"
+  const val LOCATION_RESULT = "locationResult"
+  const val LOCATION_ATTRIBUTION = "locationAttribution"
+  const val LOCATION_NO_RESULT = "locationNoResult"
+  const val LOCATION_ERROR = "locationError"
   const val DESCRIPTION_FIELD = "descriptionField"
   const val NAME_ERROR = "nameError"
   const val END_DATE_ERROR = "endDateError"
@@ -107,6 +114,13 @@ private val createEventFieldTags =
         notes = CreateEventScreenTestTags.DESCRIPTION_FIELD,
         nameError = CreateEventScreenTestTags.NAME_ERROR,
         timesError = CreateEventScreenTestTags.END_DATE_ERROR,
+        locationSuggestions =
+            LocationSearchTags(
+                result = CreateEventScreenTestTags.LOCATION_RESULT,
+                attribution = CreateEventScreenTestTags.LOCATION_ATTRIBUTION,
+                noResult = CreateEventScreenTestTags.LOCATION_NO_RESULT,
+                error = CreateEventScreenTestTags.LOCATION_ERROR,
+            ),
     )
 
 /** What the user can do on the Create event screen. Lets [CreateEventContent] stay stateless. */
@@ -115,6 +129,8 @@ class CreateEventActions(
     val onNameChange: (String) -> Unit = {},
     val onRangeChange: (DateTimeRange) -> Unit = {},
     val onLocationChange: (String) -> Unit = {},
+    val onLocationSelect: (Location) -> Unit = {},
+    val onLocationFocusLost: () -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onDeleteImageClick: () -> Unit = {},
@@ -135,6 +151,7 @@ fun CreateEventScreen(
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val locationSuggestions by viewModel.locationSuggestions.collectAsState()
   LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
   LaunchedEffect(uiState.createdEventId) { if (uiState.createdEventId != null) onCreated() }
   BackHandler(onBack = viewModel::requestDiscard)
@@ -149,12 +166,15 @@ fun CreateEventScreen(
 
   CreateEventContent(
       state = uiState,
+      locationSuggestions = locationSuggestions,
       actions =
           CreateEventActions(
               onBack = viewModel::requestDiscard,
               onNameChange = viewModel::updateName,
               onRangeChange = viewModel::updateRange,
               onLocationChange = viewModel::updateLocation,
+              onLocationSelect = viewModel::selectLocation,
+              onLocationFocusLost = viewModel::onLocationFocusLost,
               onNotesChange = viewModel::updateNotes,
               onCreate = viewModel::createEvent,
               onDeleteImageClick = viewModel::requestDeleteImage,
@@ -195,13 +215,17 @@ enum class IconsType {
   LOAD,
 }
 
-/** Stateless Create event screen: draws [state] and reports user input through [actions]. */
+/**
+ * Stateless Create event screen: draws [state] and [locationSuggestions] (the places listed under
+ * the location) and reports user input through [actions].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateEventContent(
     state: CreateEventUIState,
     actions: CreateEventActions,
     modifier: Modifier = Modifier,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
     launchPicker: ((String) -> Unit) = {},
 ) {
   Scaffold(
@@ -248,7 +272,7 @@ fun CreateEventContent(
           nameError = state.nameError,
           range = state.range,
           timesError = state.endDateError,
-          location = state.location,
+          location = state.query,
           notes = state.notes,
           allowPast = false,
           enabled = !state.isSaving,
@@ -257,6 +281,9 @@ fun CreateEventContent(
           onRangeChange = actions.onRangeChange,
           onLocationChange = actions.onLocationChange,
           onNotesChange = actions.onNotesChange,
+          locationSuggestions = locationSuggestions,
+          onLocationSelect = actions.onLocationSelect,
+          onLocationFocusLost = actions.onLocationFocusLost,
       )
     }
   }
@@ -368,14 +395,14 @@ fun ImagePlaceholderPicker(
         IconsType.CAM -> {
           Icon(
               imageVector = Icons.Outlined.CameraAlt,
-              contentDescription = "Camera icon",
+              contentDescription = null,
               modifier = Modifier.fillMaxWidth(1f).padding(20.dp),
           )
         }
         IconsType.WARNING -> {
           Icon(
               imageVector = Icons.Outlined.Warning,
-              contentDescription = "Warning icon",
+              contentDescription = null,
               modifier = Modifier.fillMaxWidth(1f).padding(20.dp),
           )
         }

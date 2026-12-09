@@ -7,7 +7,7 @@ area: Data repository
 
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 
-The `DataRepository` interface implements eleven public `suspend` methods that change several repositories in one call, so that events, tasks, users and chats stay consistent with each other (for example, a member of an event always lists that event in `User.joinedEvents`). They are default methods of the interface, shared by `DataRepositoryFirebase` and `DataRepositoryLocal`. Each one reads first, computes every new value, then writes step by step and undoes the completed writes if a later one fails.
+The `DataRepository` interface implements twelve public `suspend` methods that change several repositories in one call, so that events, tasks, users and chats stay consistent with each other (for example, a member of an event always lists that event in `User.joinedEvents`). They are default methods of the interface, shared by `DataRepositoryFirebase` and `DataRepositoryLocal`. Each one reads first, computes every new value, then writes step by step and undoes the completed writes if a later one fails.
 
 ## The two phases
 
@@ -46,12 +46,17 @@ Every operation follows the same structure:
 | `createChat(chat)` | the event `chat.eventId` | `chatRepository.addChat`; `editEvent` with `event.addChatId(chat.chatId)` | `CreateChatViewModel` |
 | `deleteChat(chatId)` | the chat; its event | `chatRepository.deleteChat`; `editEvent` with `event.removeChatId(chatId)` | no caller in `app/src/main` |
 | `joinEvent(eventId, userId)` | the event; the user | `editEvent` with `event.addMember(newUser)`; `editUser` with `user.addJoinedEvent(eventId)` | `JoinEventViewModel` (2 call sites) |
-| `quitEvent(eventId, userId)` | the event; the user; all tasks of the event | `editEvent`; `editTask` for each task that changed; `editUser` | only through `kickMember` |
+| `quitEvent(eventId, userId)` | the event; the user; all tasks of the event | `editEvent`; `editTask` for each task that changed; `editUser` (the last two through `editTasksAndUser`) | only through `kickMember` |
 | `kickMember(eventId, actorId, userId)` | the event | calls `quitEvent(eventId, userId)` after the permission check | `EventDetailsViewModel` |
+| `changeRole(eventId, actorId, userId, newRole)` | the event; if `newRole` loses the task permissions, the user and all tasks of the event | `editEvent` with `event.setRole(...)`; if `newRole` loses the task permissions, also `editTask` for each task that changed and `editUser` (through `editTasksAndUser`) | `EventDetailsViewModel` |
 | `joinTask(taskId, userId)` | the task; the user; the task's event | `editEvent`; `editTask`; `editUser` (through `changeAssignment`) | `TaskDetailsViewModel` |
 | `quitTask(taskId, userId)` | the task; the user; the task's event | `editEvent`; `editTask`; `editUser` (through `changeAssignment`) | `TaskDetailsViewModel` |
 
-Two private helpers do the repeated writes: `editUsers(users, newUsers, undoProcess)` writes each new user and registers its undo, and `changeAssignment(event, newEvent, task, newTask, user, newUser)` writes event, task and user for `joinTask` and `quitTask` with its own undo list.
+Three private helpers do the repeated writes:
+
+- `editUsers(users, newUsers, undoProcess)` writes each new user and registers its undo.
+- `editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)` writes each task that differs from its current version, then the user (always, even when unchanged), and registers each undo. It has no `try` of its own: the caller writes the event first and runs `rollback`. Used by `quitEvent` and `changeRole`.
+- `changeAssignment(event, newEvent, task, newTask, user, newUser)` writes event, task and user for `joinTask` and `quitTask` with its own undo list.
 
 ## Details and rules per operation
 
@@ -90,6 +95,16 @@ Two private helpers do the repeated writes: `editUsers(users, newUsers, undoProc
 ### `kickMember`
 - Reads the event and checks `event.canKick(actorId, userId)` before any write; otherwise `IllegalArgumentException("This member cannot kick this user.")`. The KDoc says the actor's role must have the permission to kick and be strictly above the role of the kicked member, and that the Firestore rules check it again on the server. They do not yet: `firestore.rules` lets any signed-in user write any document, so `Event.canKick` is only checked in the app (#949).
 - Then it calls `quitEvent`, which reads the event a second time.
+
+### `changeRole`
+- Reads the event and calls `event.setRole(actorId, userId, newRole)` before any write. `setRole` requires `canSetRole`, otherwise `IllegalArgumentException("This member cannot give this role to this user.")`. Like `canKick`, this is only checked in the app (#949).
+- If `newRole` has both `CAN_SEE_TASK` and `CAN_TAKE_TASK` (a promotion, or a change between staff roles), only the event is written, with the new role. No task or user is read or written.
+- If `newRole` lacks one of them (today only `VISITOR`; both are checked in case the roles change), it then reads the user and `tasksRepository.getAllTasks(eventId)`, and:
+  - removes the user from the assignees of every task that lists them, in `tasksRepository` and in the event (`event.copy(tasks = newTasks)`, as in `quitEvent`);
+  - removes from the user's `tasksAssigned` only the tasks they were assigned to. A task they own without being assigned stays listed, but My Tasks does not show it, since it only shows the tasks the user is assigned to;
+  - never changes `Task.ownerId`.
+- Writes the event, then the tasks and the user through `editTasksAndUser`. A failed write undoes the earlier ones, including the role change, with `rollback`.
+- Unlike `quitEvent`, the member stays in the event and keeps the event in `joinedEvents`.
 
 ### `joinTask` and `quitTask`
 - `joinTask` calls `task.addAssignee(user)`. It throws `IllegalStateException` if the task is completed or full and `IllegalArgumentException` if the user is already assigned. If the user already lists the task (for example its owner), `tasksAssigned` is left unchanged. It does not check that the user is a member of the event.

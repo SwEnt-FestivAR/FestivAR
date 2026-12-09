@@ -34,6 +34,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNotePlayer
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
@@ -68,10 +69,12 @@ fun ChatMessageRow(
     isCurrentUser: Boolean,
     formattedTime: String,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
+    onTogglePlay: () -> Unit = {},
 ) {
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
   val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
-  if (textContent.isBlank() && imageUrl == null) return
+  val voiceContent = (message.content as? MessageContent.Voice)
 
   val bubbleColor =
       if (isCurrentUser) {
@@ -111,10 +114,13 @@ fun ChatMessageRow(
           formattedTime = formattedTime,
           text = textContent,
           imageUrl = imageUrl,
+          voiceContent = voiceContent,
           bubbleColor = bubbleColor,
           textColor = textColor,
           shape = shape,
           isCurrentUser = false,
+          isPlaying = isPlaying,
+          onTogglePlay = onTogglePlay,
       )
     } else {
       MessageContentColumn(
@@ -122,10 +128,13 @@ fun ChatMessageRow(
           formattedTime = formattedTime,
           text = textContent,
           imageUrl = imageUrl,
+          voiceContent = voiceContent,
           bubbleColor = bubbleColor,
           textColor = textColor,
           shape = shape,
           isCurrentUser = true,
+          isPlaying = isPlaying,
+          onTogglePlay = onTogglePlay,
       )
       if (authorUser != null) {
         Spacer(Modifier.width(8.dp))
@@ -162,10 +171,13 @@ private fun MessageContentColumn(
     formattedTime: String,
     text: String,
     imageUrl: String?,
+    voiceContent: MessageContent.Voice?,
     bubbleColor: Color,
     textColor: Color,
     shape: RoundedCornerShape,
     isCurrentUser: Boolean,
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
 ) {
   val isPreview = LocalInspectionMode.current
   Column(
@@ -222,6 +234,17 @@ private fun MessageContentColumn(
                 modifier = Modifier.testTag(ChatMessageTestTags.MESSAGE_TEXT),
             )
           }
+        }
+      } else if (voiceContent != null) {
+        Box(
+            modifier = Modifier.width(220.dp).padding(8.dp),
+        ) {
+          VoiceNotePlayer(
+              duration = voiceContent.voiceNote.duration,
+              isPlaying = isPlaying,
+              onTogglePlay = onTogglePlay,
+              modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
+          )
         }
       } else {
         Text(

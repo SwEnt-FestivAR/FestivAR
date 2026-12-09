@@ -319,7 +319,7 @@ private fun calendarColors(): DatePickerColors {
   )
 }
 
-/** The lime button that saves the days, or no dates while no day is chosen. */
+/** The primary button that saves the days, or no dates while no day is chosen. */
 @Composable
 private fun DateRangeSaveButton(onClick: () -> Unit) {
   val scheme = MaterialTheme.colorScheme

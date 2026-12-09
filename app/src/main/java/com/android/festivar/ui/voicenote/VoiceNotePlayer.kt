@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Duration
 
@@ -78,7 +79,7 @@ private val waveform =
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
 @Composable
-internal fun VoiceNotePlayer(
+fun VoiceNotePlayer(
     duration: Duration,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
@@ -110,11 +111,18 @@ internal fun VoiceNotePlayer(
   }
 }
 
-/** The trash of the owner, 40dp like the play button, to put at the end of the player. */
+/**
+ * The trash of the owner, 40dp like the play button, to put at the end of the player.
+ *
+ * While the app is offline ([LocalIsOnline]), it is greyed out and does nothing, as the other
+ * deletes: the audio file could not be deleted, and the others would not know yet. There is no room
+ * to say why under it.
+ */
 @Composable
 internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   IconButton(
       onClick = onClick,
+      enabled = LocalIsOnline.current,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_DELETE),
   ) {
     Icon(
@@ -124,17 +132,20 @@ internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   }
 }
 
-/** The lime round button that plays, pauses or resumes the note. */
+/** The primary round button that plays, pauses or resumes the note. */
 @Composable
 private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit) {
   FilledIconButton(
       onClick = onClick,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
       enabled = enabled,
-      // A player with nothing to play yet keeps the lime button of the design (the "send confirm"
-      // frame), it is only not pressable.
+      // A player with nothing to play yet keeps the primary button of the design (the "send
+      // confirm" frame), it is only not pressable. The enabled colours are named too: left out,
+      // Material draws the icon in the content colour around the button instead of `onPrimary`.
       colors =
           IconButtonDefaults.filledIconButtonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
               disabledContainerColor = MaterialTheme.colorScheme.primary,
               disabledContentColor = MaterialTheme.colorScheme.onPrimary,
           ),
