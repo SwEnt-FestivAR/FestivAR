@@ -44,7 +44,7 @@ import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 
 /** The type of file the image picker of the event forms lets the user choose. */
-const val EVENT_IMAGE_MIME_TYPE = "image/*"
+internal const val EVENT_IMAGE_MIME_TYPE = "image/*"
 
 /** The space above the image area of an event form. */
 private val ImageAreaTopPadding = 5.dp
@@ -80,7 +80,7 @@ private val DeleteButtonSize = 64.dp
 private val DeleteIconSize = 42.dp
 
 /** What the image placeholder shows above its text. */
-enum class IconsType {
+internal enum class IconsType {
   CAM,
   WARNING,
   LOAD,
@@ -94,7 +94,7 @@ enum class IconsType {
  * @param text The text under the icon.
  */
 @Composable
-fun ImagePlaceholderPicker(
+internal fun ImagePlaceholderPicker(
     modifier: Modifier = Modifier,
     icon: IconsType,
     text: String,
@@ -182,7 +182,7 @@ fun ImagePlaceholderPicker(
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
-fun ImageViewer(
+internal fun ImageViewer(
     url: String,
     modifier: Modifier = Modifier,
     isSaving: Boolean = false,
