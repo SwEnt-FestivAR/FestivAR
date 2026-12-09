@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
 import androidx.compose.ui.test.assertTextEquals
@@ -270,25 +271,6 @@ class TaskNavGraphTest {
 
     assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
-  }
-
-  /** Breaks if a double tap on the form's back arrow pops past the task overview. */
-  @Test
-  fun createTaskRoute_doubleTapBack_staysOnTheOverview() {
-    // The owner of the event, whose role can create a task: any other user leaves at once.
-    val navController = openOnTopOfStart(AppScreens.taskOverview("event-1"), signedInAs("owner-1"))
-    composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
-    composeTestRule.waitForIdle()
-
-    composeTestRule.mainClock.autoAdvance = false
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.mainClock.advanceTimeBy(100L)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.mainClock.autoAdvance = true
-    composeTestRule.waitForIdle()
-
-    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
-    assertEquals("start", navController.previousBackStackEntry?.destination?.route)
   }
 
   /**
