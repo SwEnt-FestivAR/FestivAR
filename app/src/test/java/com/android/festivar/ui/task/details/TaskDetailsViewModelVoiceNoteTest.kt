@@ -625,6 +625,53 @@ class TaskDetailsViewModelVoiceNoteTest {
     assertTrue(player.played.isEmpty())
   }
 
+  // Position
+
+  /** Breaks if the section does not follow the position of the player while the note plays. */
+  @Test
+  fun position_followsThePlayerWhileTheNotePlays() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+
+    player.seekTo(Duration.ofSeconds(2))
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+  }
+
+  /** Breaks if the section loses the position when the note is paused. */
+  @Test
+  fun position_isKeptWhileTheNoteIsPaused() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    player.seekTo(Duration.ofSeconds(2))
+
+    vm.voiceNote.togglePlay()
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+  }
+
+  /** Breaks if the section keeps showing a position after the note stops. */
+  @Test
+  fun position_isGoneWhenTheNoteStops() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    player.seekTo(Duration.ofSeconds(2))
+
+    player.stop()
+
+    assertNull(vm.section.playedPosition)
+    assertEquals(Duration.ZERO, vm.section.position)
+  }
+
+  /** Breaks if a read-only section, which has no player, shows a position. */
+  @Test
+  fun position_isZeroWithoutServices() {
+    val vm = viewModel(task(note), withServices = false)
+
+    assertEquals(Duration.ZERO, vm.section.position)
+    assertNull(vm.section.playedPosition)
+  }
+
   /** Breaks if Retry after a failed playback does not play the note again. */
   @Test
   fun retryAfterAPlaybackFailure_playsTheNoteAgain() {

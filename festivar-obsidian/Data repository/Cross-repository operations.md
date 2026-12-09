@@ -5,13 +5,15 @@ area: Data repository
 ---
 # Cross-repository operations
 
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+
 The `DataRepository` interface implements twelve public `suspend` methods that change several repositories in one call, so that events, tasks, users and chats stay consistent with each other (for example, a member of an event always lists that event in `User.joinedEvents`). They are default methods of the interface, shared by `DataRepositoryFirebase` and `DataRepositoryLocal`. Each one reads first, computes every new value, then writes step by step and undoes the completed writes if a later one fails.
 
 ## The two phases
 
 Every operation follows the same structure:
 
-1. **Read and compute.** It reads the current objects from the repositories and builds every new version with the model's own functions (`event.addTask`, `user.addJoinedEvent`, `task.addAssignee`, ...). A rule broken at this point (an unknown id, a full task, a user who is already a member) throws before anything is written.
+1. **Read and compute.** It reads the current objects from the repositories and builds every new version with the model's own functions (`event.addTask`, `user.addJoinedEvent`, `task.addAssignee`, ...). A rule broken at this point (an unknown id, a full or completed task, a user who is already a member) throws before anything is written.
 2. **Write with an undo list.** It creates `val undoProcess = ArrayDeque<suspend () -> Unit>()`. After each successful write it adds, at the front, a lambda that restores the previous state. If a write throws an `Exception`, the `catch` block calls `rollback(undoProcess, e)` and then rethrows `e`.
 
 ### `rollback`
@@ -105,7 +107,7 @@ Three private helpers do the repeated writes:
 - Unlike `quitEvent`, the member stays in the event and keeps the event in `joinedEvents`.
 
 ### `joinTask` and `quitTask`
-- `joinTask` calls `task.addAssignee(user)`. It throws `IllegalStateException` if the task is full and `IllegalArgumentException` if the user is already assigned. If the user already lists the task (for example its owner), `tasksAssigned` is left unchanged. It does not check that the user is a member of the event.
+- `joinTask` calls `task.addAssignee(user)`. It throws `IllegalStateException` if the task is completed or full and `IllegalArgumentException` if the user is already assigned. If the user already lists the task (for example its owner), `tasksAssigned` is left unchanged. It does not check that the user is a member of the event.
 - `quitTask` removes the user from the assignees and the task from `tasksAssigned`, even if the user is the task's owner. It throws `IllegalArgumentException` if the user is not assigned or does not list the task.
 - Both replace the task inside `event.tasks` with the new version (`event.tasks.map { if (it.taskId == taskId) newTask else it }`), so the `Event` in memory and `EventsRepositoryLocal` hold the new version of the task. In Firestore there is no copy to update: the event document stores only the ids of its tasks (`"tasks" to event.tasks.map { it.taskId }` in `EventRepositoryFirebase`), and each task is read again from `tasks`.
 

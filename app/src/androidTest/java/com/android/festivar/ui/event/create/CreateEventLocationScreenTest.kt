@@ -19,6 +19,7 @@ import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.event.EventFormTestTags
 import io.mockk.mockk
 import java.io.IOException
 import org.junit.Rule
@@ -43,7 +44,7 @@ class CreateEventLocationScreenTest {
     val viewModel =
         CreateEventViewModel(DataRepositoryLocal(mockk()), locationRepository = { search(it) })
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD).performTextInput("vidy")
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("vidy")
   }
 
   private fun waitForTag(tag: String) {
@@ -59,13 +60,11 @@ class CreateEventLocationScreenTest {
   fun typing_listsThePlacesFound() {
     typeLocation { listOf(parc, plage) }
 
-    waitForTag(CreateEventScreenTestTags.LOCATION_RESULT)
-    composeTestRule
-        .onAllNodesWithTag(CreateEventScreenTestTags.LOCATION_RESULT)
-        .assertCountEquals(2)
+    waitForTag(EventFormTestTags.LOCATION_RESULT)
+    composeTestRule.onAllNodesWithTag(EventFormTestTags.LOCATION_RESULT).assertCountEquals(2)
     composeTestRule.onNodeWithText(parc.name).assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_ATTRIBUTION)
+        .onNodeWithTag(EventFormTestTags.LOCATION_ATTRIBUTION)
         .assertTextContains(string(R.string.location_search_attribution))
   }
 
@@ -73,16 +72,12 @@ class CreateEventLocationScreenTest {
   @Test
   fun choosingAPlace_fillsTheLocationAndClosesTheList() {
     typeLocation { listOf(parc, plage) }
-    waitForTag(CreateEventScreenTestTags.LOCATION_RESULT)
+    waitForTag(EventFormTestTags.LOCATION_RESULT)
 
     composeTestRule.onNodeWithText(plage.name).performClick()
 
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-        .assertTextContains(plage.name)
-    composeTestRule
-        .onAllNodesWithTag(CreateEventScreenTestTags.LOCATION_RESULT)
-        .assertCountEquals(0)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertTextContains(plage.name)
+    composeTestRule.onAllNodesWithTag(EventFormTestTags.LOCATION_RESULT).assertCountEquals(0)
   }
 
   /**
@@ -91,36 +86,32 @@ class CreateEventLocationScreenTest {
   @Test
   fun losingTheFocus_blanksATextWithoutAChosenPlace() {
     typeLocation { listOf(parc, plage) }
-    waitForTag(CreateEventScreenTestTags.LOCATION_RESULT)
+    waitForTag(EventFormTestTags.LOCATION_RESULT)
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performClick()
 
     composeTestRule.waitUntil(WAIT_MILLIS) {
       composeTestRule
-          .onAllNodesWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.LOCATION_FIELD)
           .fetchSemanticsNodes()
           .singleOrNull()
           ?.config
           ?.getOrNull(SemanticsProperties.EditableText)
           ?.text == ""
     }
-    composeTestRule
-        .onAllNodesWithTag(CreateEventScreenTestTags.LOCATION_RESULT)
-        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(EventFormTestTags.LOCATION_RESULT).assertCountEquals(0)
   }
 
   /** Breaks if the place the user chose is blanked when the field loses focus. */
   @Test
   fun losingTheFocus_keepsTheChosenPlace() {
     typeLocation { listOf(parc, plage) }
-    waitForTag(CreateEventScreenTestTags.LOCATION_RESULT)
+    waitForTag(EventFormTestTags.LOCATION_RESULT)
     composeTestRule.onNodeWithText(plage.name).performClick()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performClick()
 
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-        .assertTextContains(plage.name)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertTextContains(plage.name)
   }
 
   /** Breaks if the "No place found" message is not shown when the search finds nothing. */
@@ -128,7 +119,7 @@ class CreateEventLocationScreenTest {
   fun noPlaceFound_showsTheMessage() {
     typeLocation { emptyList() }
 
-    waitForTag(CreateEventScreenTestTags.LOCATION_NO_RESULT)
+    waitForTag(EventFormTestTags.LOCATION_NO_RESULT)
     composeTestRule
         .onNodeWithText(string(R.string.location_search_no_result_title))
         .assertIsDisplayed()
@@ -139,7 +130,7 @@ class CreateEventLocationScreenTest {
   fun searchFailing_showsTheErrorMessage() {
     typeLocation { throw IOException("offline") }
 
-    waitForTag(CreateEventScreenTestTags.LOCATION_ERROR)
+    waitForTag(EventFormTestTags.LOCATION_ERROR)
     composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertIsDisplayed()
   }
 

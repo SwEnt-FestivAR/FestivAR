@@ -12,8 +12,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
@@ -88,8 +91,10 @@ class SignUpScreenTest {
   /** Breaks if a sign-up error is not shown in the snackbar, or OK does not clear it. */
   @Test
   fun signUpAuthError_isDisplayedInSnackbar() {
-    val errorMessage = "The email address is already in use."
-    authRepository.signUpErrorMessage = errorMessage
+    val errorMessage =
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.auth_signup_failed)
     composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
 
     composeTestRule
@@ -253,6 +258,42 @@ class SignUpScreenTest {
     composeTestRule.runOnIdle {
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.email.length)
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.password.length)
+    }
+  }
+
+  /** Breaks if pressing Done on the keyboard submits an invalid sign-up form. */
+  @Test
+  fun keyboardDoneActionDoesNotSignUpWhenCanSubmitIsFalse() {
+    composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput("password123")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("different")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD).performImeAction()
+
+    composeTestRule.runOnIdle { assertEquals(0, authRepository.signUpCallCount) }
+  }
+
+  /** Breaks if pressing Done on the keyboard does not submit a valid sign-up form. */
+  @Test
+  fun keyboardDoneActionSignsUpWhenCanSubmitIsTrue() {
+    composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput("password123")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("password123")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD).performImeAction()
+
+    composeTestRule.runOnIdle {
+      assertEquals("user@example.com" to "password123", authRepository.lastSignUpCredentials)
     }
   }
 }

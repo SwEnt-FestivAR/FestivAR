@@ -206,7 +206,8 @@ interface DataRepository {
    * event keeps the deleted task in [User.tasksAssigned].
    *
    * @param eventId The identifier of the [Event] to delete.
-   * @throws NoSuchElementException If the event, one of its tasks or a member does not exist.
+   * @throws NoSuchElementException If the event does not exist.
+   * @throws IllegalStateException If the event lists a task or a member that does not exist.
    * @throws IllegalArgumentException If a member does not list the event in [User.joinedEvents].
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
@@ -367,8 +368,8 @@ interface DataRepository {
   }
 
   /**
-   * Removes a [User] from the members of an [Event] and from the assignees of each of its [Task]s,
-   * then removes the event from the user's [User.joinedEvents] and its tasks from
+   * Removes a [User] from the members of an [Event], its [Chat]s and the assignees of each of its
+   * [Task]s, then removes the event from the user's [User.joinedEvents] and its tasks from
    * [User.tasksAssigned].
    *
    * The user stays the owner of the tasks they created: [Task.ownerId] is not changed, but these
@@ -388,6 +389,7 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     val user = usersRepository.getUser(userId)
     val tasks = tasksRepository.getAllTasks(eventId)
+    val chats = chatRepository?.getChatsForEvent(eventId)?.filter { userId in it.members }.orEmpty()
 
     // Compute the new versions that have to be stored.
     val newTasks = tasks.map {
@@ -413,6 +415,13 @@ interface DataRepository {
       undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
 
       editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
+
+      chatRepository?.let { repository ->
+        for (chat in chats) {
+          repository.removeMember(chat.chatId, userId)
+          undoProcess.addFirst { repository.addMember(chat.chatId, userId) }
+        }
+      }
     } catch (e: Exception) {
       rollback(undoProcess, e)
       throw e
@@ -514,7 +523,7 @@ interface DataRepository {
    * @param taskId The identifier of the [Task] to join.
    * @param userId The [User.uid] of the user joining it.
    * @throws NoSuchElementException If the task, its event or the user does not exist.
-   * @throws IllegalStateException If the task is already full.
+   * @throws IllegalStateException If the task is completed or already full.
    * @throws IllegalArgumentException If the user is already assigned to the task.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
@@ -565,6 +574,22 @@ interface DataRepository {
 
     // Store the changes.
     changeAssignment(event, newEvent, task, newTask, user, newUser)
+  }
+
+  /**
+   * Marks a [Task] done on its latest stored version, so that only [Task.completed] changes and
+   * what others changed in the meantime is kept. A task already done is not written again.
+   *
+   * This function does not check that the user may mark the task done: the caller is responsible
+   * for it.
+   *
+   * @param taskId The identifier of the [Task] to mark done.
+   * @param userId The [User.uid] of the user marking it done.
+   * @throws NoSuchElementException If the task does not exist.
+   */
+  suspend fun markTaskDone(taskId: String, userId: String) {
+    val task = tasksRepository.getTask(taskId)
+    if (!task.completed) tasksRepository.editTask(taskId, task.complete())
   }
 
   /**

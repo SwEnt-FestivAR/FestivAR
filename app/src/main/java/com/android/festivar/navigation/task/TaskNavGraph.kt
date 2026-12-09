@@ -89,17 +89,14 @@ fun NavGraphBuilder.taskGraph(
         requireNotNull(backStackEntry.arguments?.getString("eventId")) {
           "eventId argument is required"
         }
-    // Leaving the screen, whether the task was created or not, goes back to the task overview.
-    val leave: () -> Unit = {
-      if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
-    }
+    val navigator = CreateTaskNavigator(navController, backStackEntry, eventId)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // No key needed: the view model is scoped to this back stack entry, which has its own
       // eventId.
       CreateTaskScreen(
           viewModel = viewModel { CreateTaskViewModel(eventId, firebaseUser.uid, dataRepository) },
-          onBack = leave,
-          onTaskCreated = leave,
+          onBack = navigator.onBack,
+          onTaskCreated = navigator.onTaskCreated,
       )
     }
   }
@@ -115,9 +112,13 @@ fun NavGraphBuilder.taskGraph(
               },
           ),
   ) { backStackEntry ->
-    val taskId = backStackEntry.arguments?.getString("taskId") ?: ""
     val navigator = TaskDetailsNavigator(navController)
-    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+    RequireSignedIn(
+        navController,
+        dataRepository,
+        onSignedOut = navigator.onSignedOut,
+    ) { firebaseUser ->
+      val taskId = requireTaskDetailsId(backStackEntry.arguments?.getString("taskId"))
       val currentUser =
           remember(firebaseUser) {
             User(
@@ -186,4 +187,10 @@ fun NavGraphBuilder.taskGraph(
       )
     }
   }
+}
+
+internal fun requireTaskDetailsId(taskId: String?): String {
+  val requiredTaskId = requireNotNull(taskId) { "taskId argument is required" }
+  require(requiredTaskId.isNotBlank()) { "taskId must not be blank" }
+  return requiredTaskId
 }

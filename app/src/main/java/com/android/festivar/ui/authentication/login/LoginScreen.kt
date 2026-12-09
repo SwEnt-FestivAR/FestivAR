@@ -104,21 +104,22 @@ fun LoginScreen(
   val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsState()
   val snackbarHostState = remember { SnackbarHostState() }
+  val errorMessage = uiState.errorMsg?.let { stringResource(it) }
   var confirmAnonPopup by rememberSaveable { mutableStateOf(false) }
   val unexpectedSignOutMessage = stringResource(R.string.login_unexpected_sign_out)
   LaunchedEffect(uiState.isSignedIn) { if (uiState.isSignedIn) onSignedIn() }
+  LaunchedEffect(errorMessage) {
+    errorMessage?.let { message ->
+      snackbarHostState.showSnackbar(message)
+      viewModel.clearError()
+    }
+  }
   // Keyed on Unit, not on unexpectedSignOut: forgetting the flag below must not cancel the
   // snackbar being shown.
   LaunchedEffect(Unit) {
     if (unexpectedSignOut) {
       onUnexpectedSignOutShown()
       snackbarHostState.showSnackbar(unexpectedSignOutMessage)
-    }
-  }
-  LaunchedEffect(uiState.errorMsg) {
-    uiState.errorMsg?.let { error ->
-      snackbarHostState.showSnackbar(error)
-      viewModel.clearError()
     }
   }
 

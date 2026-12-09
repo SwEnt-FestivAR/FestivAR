@@ -37,7 +37,7 @@ class ChatDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(tags.MORE_BUTTON).assertDoesNotExist()
   }
 
-  /** Breaks if the load error preview is not in the error state. */
+  /** Breaks if hasLoadError stops rendering the load-failure message or the Retry button. */
   @Test
   fun loadErrorPreview_showsTheErrorWithRetry() {
     composeTestRule.setContent { ChatDetailsLoadErrorPreview() }
