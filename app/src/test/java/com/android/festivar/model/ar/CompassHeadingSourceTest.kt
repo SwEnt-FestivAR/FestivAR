@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.model.ar
 
 import android.content.Context
@@ -52,12 +53,18 @@ class CompassHeadingSourceTest {
       }
 
   /** Sends a rotation vector event with the quaternion [x], [y], [z], [w] to the listeners. */
-  private fun send(x: Double, y: Double, z: Double, w: Double) {
-    val event = ShadowSensorManager.createSensorEvent(4, Sensor.TYPE_ROTATION_VECTOR)
+  private fun send(x: Double, y: Double, z: Double, w: Double, headingError: Float? = null) {
+    val event =
+        ShadowSensorManager.createSensorEvent(
+            if (headingError == null) 4 else 5,
+            Sensor.TYPE_ROTATION_VECTOR,
+        )
+    event.accuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH
     event.values[0] = x.toFloat()
     event.values[1] = y.toFloat()
     event.values[2] = z.toFloat()
     event.values[3] = w.toFloat()
+    if (headingError != null) event.values[4] = headingError
     shadowOf(manager).sendSensorEventToListeners(event)
   }
 
@@ -149,6 +156,19 @@ class CompassHeadingSourceTest {
     job.cancel()
   }
 
+  /** Breaks if an invalid accuracy estimate makes the source drop an otherwise valid heading. */
+  @Test
+  fun anInvalidAccuracyEstimateDoesNotDropTheHeading() = runTest {
+    val headings = mutableListOf<Double>()
+    val job = collect(headings)
+
+    send(halfRootTwo, 0.0, 0.0, halfRootTwo, headingError = Float.NaN)
+    runCurrent()
+
+    assertHeading(0.0, headings.single())
+    job.cancel()
+  }
+
   /** Breaks if the source emits raw samples instead of smoothing each one into the last. */
   @Test
   fun laterSamplesAreSmoothed() = runTest {
@@ -182,30 +202,37 @@ class CompassHeadingSourceTest {
   }
 
   /**
-   * Breaks if an unreliable or low accuracy compass is called reliable, or a medium or high one is
-   * not: the user would be asked to calibrate a good compass, or trust a bad one.
+   * Breaks if the source uses Android's high status instead of the estimated heading error, repeats
+   * the same confidence, or interprets missing estimates as a bad reading.
    */
   @Test
-  fun theAccuracyOfTheSensorTellsWhetherTheCompassIsReliable() = runTest {
+  fun theEstimatedHeadingErrorTellsWhetherTheCompassIsReliable() = runTest {
     val reliable = mutableListOf<Boolean>()
     val job =
         launch(UnconfinedTestDispatcher(testScheduler)) {
           CompassHeadingSource(context).reliable.toList(reliable)
         }
-    val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-    val listener = shadowOf(manager).listeners.single()
 
-    listOf(
-            SensorManager.SENSOR_STATUS_UNRELIABLE,
-            SensorManager.SENSOR_STATUS_ACCURACY_LOW,
-            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM,
+    fun sendEstimate(radians: Float) = send(halfRootTwo, 0.0, 0.0, halfRootTwo, radians)
+
+    sendUprightFacingNorth()
+    sendEstimate(-1f)
+    sendEstimate(Float.NaN)
+    runCurrent()
+    assertTrue(reliable.isEmpty())
+
+    sendEstimate(Math.toRadians(25.0).toFloat())
+    shadowOf(manager)
+        .listeners
+        .single()
+        .onAccuracyChanged(
+            manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR),
             SensorManager.SENSOR_STATUS_ACCURACY_HIGH,
         )
-        .forEach { listener.onAccuracyChanged(sensor, it) }
-    sendUprightFacingNorth()
+    listOf(20.0, 15.0, 25.0).forEach { sendEstimate(Math.toRadians(it).toFloat()) }
     runCurrent()
 
-    assertEquals(listOf(false, false, true, true), reliable)
+    assertEquals(listOf(false, true, false), reliable)
     job.cancel()
     runCurrent()
     assertTrue(shadowOf(manager).listeners.isEmpty())
