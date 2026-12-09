@@ -22,9 +22,7 @@ class CreateEventNavigator(
    * not close the screen that is now on top of the form.
    */
   val onBack: () -> Unit = {
-    if (navController.currentBackStackEntry == backStackEntry) {
-      navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false)
-    }
+    whileCurrent { navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false) }
   }
 
   /**
@@ -32,10 +30,15 @@ class CreateEventNavigator(
    * nothing when the form is no longer the current entry.
    */
   val onCreated: (eventId: String) -> Unit = { eventId ->
-    if (navController.currentBackStackEntry == backStackEntry) {
+    whileCurrent {
       navController.navigate(AppScreens.eventDetails(eventId)) {
         popUpTo(AppScreens.EventsOverview.name)
       }
     }
+  }
+
+  /** Runs [action] only while the form is the current entry. */
+  private fun whileCurrent(action: () -> Unit) {
+    if (navController.currentBackStackEntry == backStackEntry) action()
   }
 }
