@@ -231,7 +231,7 @@ class EditTaskViewModelTest {
     assertTrue(state.canEdit)
     assertEquals("Run power to stage", form.title)
     assertEquals("Blue crate", form.description)
-    assertEquals("Stage", form.location)
+    assertEquals("Stage", form.query)
     assertEquals(day, form.range.startDate)
     assertEquals(LocalTime.of(9, 0), form.range.startTime)
     assertEquals(day, form.range.endDate)
@@ -846,7 +846,7 @@ class EditTaskViewModelTest {
   fun theFormShowsTheNameOfTheLocation() {
     viewModel.load()
 
-    assertEquals("Stage", viewModel.uiState.value.form.location)
+    assertEquals("Stage", viewModel.uiState.value.form.query)
   }
 
   private val pier = Location("Pier", GeoPosition(46.51, 6.62))
@@ -908,7 +908,7 @@ class EditTaskViewModelTest {
 
     viewModel.updateLocation("Stage ")
 
-    assertEquals(seeded.location, viewModel.uiState.value.form.place)
+    assertEquals(seeded.location, viewModel.uiState.value.form.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
@@ -919,8 +919,8 @@ class EditTaskViewModelTest {
 
     viewModel.onLocationFocusLost()
 
-    assertEquals("Stage", viewModel.uiState.value.form.location)
-    assertEquals(seeded.location, viewModel.uiState.value.form.place)
+    assertEquals("Stage", viewModel.uiState.value.form.query)
+    assertEquals(seeded.location, viewModel.uiState.value.form.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
@@ -1114,7 +1114,7 @@ class EditTaskUiStateTest {
           form = TaskFormState(title = "Run", zone = zone),
           isLoading = false,
       )
-  private val edited = untouched.copy(form = untouched.form.copy(location = "Stage"))
+  private val edited = untouched.copy(form = untouched.form.copy(query = "Stage"))
 
   /** Breaks if a fresh state cannot edit, so the screen leaves before the task is loaded. */
   @Test
