@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.model.ar
 
 import android.content.Context
@@ -11,6 +12,7 @@ import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Tells which compass direction the phone faces. */
@@ -37,6 +39,12 @@ private const val ROTATION_MATRIX_SIZE = 9
 /** The number of angles `SensorManager.getOrientation` gives: azimuth, pitch and roll. */
 private const val ORIENTATION_ANGLES = 3
 
+/** The fifth rotation vector value is an optional heading error in radians. */
+private const val HEADING_ERROR_INDEX = 4
+
+/** Above 15 degrees, ask the user to calibrate the compass before aligning the layout. */
+private val maximumReliableHeadingError = Math.toRadians(15.0).toFloat()
+
 /**
  * The [HeadingSource] of a real phone, over its rotation vector sensor, which needs no permission.
  * The heading is magnetic: it is not corrected for the declination of the place, which
@@ -55,11 +63,10 @@ class CompassHeadingSource(context: Context) : HeadingSource {
     var heading: Double? = null
     object : SensorEventListener {
       override fun onSensorChanged(event: SensorEvent) {
-        // Nothing promises a sensor only gives finite values, and one that is not would throw in
-        // the conversion, on the thread of the listener. The sample is dropped.
-        if (event.values.any { !it.isFinite() }) return
-        val smoothed =
-            smoothHeading(heading, backCameraHeading(event.values), DEFAULT_HEADING_WEIGHT)
+        val vector = event.values
+        // Check the quaternion inputs independently of the optional heading error estimate.
+        if ((0 until minOf(vector.size, HEADING_ERROR_INDEX)).any { !vector[it].isFinite() }) return
+        val smoothed = smoothHeading(heading, backCameraHeading(vector), DEFAULT_HEADING_WEIGHT)
         heading = smoothed
         scope.trySend(smoothed)
       }
@@ -68,16 +75,21 @@ class CompassHeadingSource(context: Context) : HeadingSource {
     }
   }
 
-  /** Unreliable and low accuracy are not reliable; medium and high are. */
-  override val reliable: Flow<Boolean> = rotationVector { scope ->
-    object : SensorEventListener {
-      override fun onSensorChanged(event: SensorEvent) = Unit
+  /** Whether the latest available heading error is within the calibration threshold. */
+  override val reliable: Flow<Boolean> =
+      rotationVector<Boolean> { scope ->
+            object : SensorEventListener {
+              override fun onSensorChanged(event: SensorEvent) {
+                // Android supplies a generic high status for rotation vectors. Read their estimate.
+                val error = event.values.getOrNull(HEADING_ERROR_INDEX) ?: return
+                if (!error.isFinite() || error < 0f) return
+                scope.trySend(error <= maximumReliableHeadingError)
+              }
 
-      override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
-        scope.trySend(accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM)
-      }
-    }
-  }
+              override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+            }
+          }
+          .distinctUntilChanged()
 
   /**
    * What the [listener] built for each collector sends while it listens to the rotation vector
