@@ -390,7 +390,8 @@ class TaskDetailsViewModel(
    * Reads the latest stored task once and checks that the action still applies on it. If the task
    * was deleted, the screen leaves. If [stillStatus] is given and the task no longer has that
    * badge, it is shown with a message saying that it changed. If [stillAllowed] is given and the
-   * latest role of the user no longer allows the action, the latest permissions are shown.
+   * latest role of the user no longer allows the action, the latest task is shown with the latest
+   * permissions, unless the user may no longer see it.
    *
    * @param stillStatus the badge the action needs, or null to not check it.
    * @param stillAllowed what the latest permissions must allow, or null to not check them.
@@ -412,7 +413,13 @@ class TaskDetailsViewModel(
     val latestPermissions = latestPermissions(latestTask)
     if (stillAllowed(latestPermissions)) return true
     Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
-    finishSaving(null, permissions = latestPermissions)
+    _uiState.update {
+      it.copy(
+          task = latestTask.takeIf { latestPermissions.seeTaskPermission },
+          permissions = latestPermissions,
+          isUpdating = false,
+      )
+    }
     return false
   }
 
