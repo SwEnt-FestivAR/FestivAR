@@ -196,10 +196,10 @@ class ForgotPasswordScreenTest {
   fun whileSending_backDoesNothing() {
     startARequest()
 
-    composeTestRule.runOnUiThread { systemBack.onBackPressed() }
+    // runOnIdle: the running state must be on screen before back is pressed.
+    composeTestRule.runOnIdle { systemBack.onBackPressed() }
 
-    composeTestRule.waitForIdle()
-    assertEquals(0, backCount)
+    composeTestRule.runOnIdle { assertEquals(0, backCount) }
   }
 
   /** Breaks if the field, Return to login or back stay blocked once a request has failed. */

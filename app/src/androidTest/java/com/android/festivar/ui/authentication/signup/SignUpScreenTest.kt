@@ -349,10 +349,10 @@ class SignUpScreenTest {
   fun whileSigningUp_backDoesNothing() {
     startASignUp()
 
-    composeTestRule.runOnUiThread { systemBack.onBackPressed() }
+    // runOnIdle: the running state must be on screen before back is pressed.
+    composeTestRule.runOnIdle { systemBack.onBackPressed() }
 
-    composeTestRule.waitForIdle()
-    assertEquals(0, backCount)
+    composeTestRule.runOnIdle { assertEquals(0, backCount) }
   }
 
   /** Breaks if the fields, the actions or back stay blocked once a sign-up has failed. */
