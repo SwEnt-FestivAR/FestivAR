@@ -366,9 +366,10 @@ class TaskDetailsViewModel(
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
   /** Tells whether [this] task is equivalent to [other], ignoring assignee profile details. */
-  private fun Task.isEquivalentTo(other: Task): Boolean =
-      this.copy(assignees = emptyList()) == other.copy(assignees = emptyList()) &&
-          this.assignees.map { it.uid } == other.assignees.map { it.uid }
+  private fun Task.isEquivalentTo(other: Task): Boolean {
+    val clean = { t: Task -> t.copy(assignees = t.assignees.map { User(it.uid) }) }
+    return clean(this) == clean(other)
+  }
 
   // editTask overwrites the whole task, so two users acting at once can lose a change:
   // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
