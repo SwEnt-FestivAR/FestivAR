@@ -8,6 +8,8 @@ import android.annotation.SuppressLint
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -423,6 +425,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("AR view")
   }
@@ -573,11 +576,9 @@ class EventDetailsScreenTest {
     assertTrue(label.right <= code.left)
   }
 
-  /**
-   * Breaks if the join code row, or anything in it, can be clicked, for instance a share button.
-   */
+  /** Breaks if the join code row, or anything in it other than the share button, can be clicked. */
   @Test
-  fun joinCodeIsPlainText() {
+  fun joinCodeRowOnlyClickIsTheShareButton() {
     setContent(eventSameMonth)
 
     composeTestRule
@@ -590,7 +591,43 @@ class EventDetailsScreenTest {
                 hasAnyAncestor(hasTestTag(EventDetailsScreenTestTags.JOIN_CODE_ROW)),
             useUnmergedTree = true,
         )
-        .assertCountEquals(0)
+        .assertCountEquals(1)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .assert(hasClickAction())
+  }
+
+  /** Breaks if the organizer does not see the share button of the join code. */
+  @Test
+  fun organizerSeesTheShareButton() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if a volunteer (a visitor) does not see the share button of the join code. */
+  @Test
+  fun volunteerSeesTheShareButton() {
+    val volunteer = User(uid = "volunteer", name = "Vera V.")
+    setContent(eventSameMonth.addMember(volunteer), volunteer.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if a screen reader cannot say what the share button of the join code does. */
+  @Test
+  fun shareButtonHasAContentDescription() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON)
+        .assertContentDescriptionEquals(string(R.string.event_details_share_join_code))
   }
 
   /** Breaks if a screen reader no longer reads the join code row as its label then its code. */
