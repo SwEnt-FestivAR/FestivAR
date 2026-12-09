@@ -38,6 +38,7 @@ import com.android.festivar.ui.voicenote.VoiceNotePlayer
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
+import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
@@ -59,6 +60,10 @@ object ChatMessageTestTags {
  * @param isCurrentUser Whether the message was sent by the current user.
  * @param formattedTime The formatted timestamp string (e.g., "13:58").
  * @param modifier The [Modifier] applied to this component.
+ * @param isPlaying Whether the voice message plays now.
+ * @param onTogglePlay Plays the voice message, or pauses/resumes it.
+ * @param position How far the voice message was played, or `null` if it is neither playing nor
+ *   paused.
  */
 @Composable
 @OptIn(ExperimentalGlideComposeApi::class)
@@ -71,6 +76,7 @@ fun ChatMessageRow(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
     onTogglePlay: () -> Unit = {},
+    position: Duration? = null,
 ) {
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
   val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
@@ -121,6 +127,7 @@ fun ChatMessageRow(
           isCurrentUser = false,
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
+          position = position,
       )
     } else {
       MessageContentColumn(
@@ -135,6 +142,7 @@ fun ChatMessageRow(
           isCurrentUser = true,
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
+          position = position,
       )
       if (authorUser != null) {
         Spacer(Modifier.width(8.dp))
@@ -178,6 +186,7 @@ private fun MessageContentColumn(
     isCurrentUser: Boolean,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
+    position: Duration?,
 ) {
   val isPreview = LocalInspectionMode.current
   Column(
@@ -245,6 +254,7 @@ private fun MessageContentColumn(
               onTogglePlay = onTogglePlay,
               modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
               waveform = voiceContent.voiceNote.waveform,
+              position = position,
           )
         }
       } else {
