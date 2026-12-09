@@ -217,7 +217,9 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithTag("chatMessageVoicePlayer").assertIsDisplayed()
   }
 
-  /** Breaks if the player of a voice message does not draw the bars of its note, but a flat line. */
+  /**
+   * Breaks if the player of a voice message does not draw the bars of its note, but a flat line.
+   */
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE) // Draws the waveform, so that it can be captured.
   fun voiceMessageDrawsTheBarsOfItsNote() {
