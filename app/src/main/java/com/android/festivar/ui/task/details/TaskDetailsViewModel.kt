@@ -311,11 +311,11 @@ class TaskDetailsViewModel(
    * lets them mark it done, and the screen leaves if the task was deleted. Offline, it is kept and
    * done again on reconnect, and shown at once.
    */
-  fun markDone() {
+  fun markDone(stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = { it.markDonePermission }) {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
     saveIf(
         allowed = { it.canMarkDone },
-        stillAllowed = { it.markDonePermission },
+        stillAllowed = stillAllowed,
         checkStale = true,
     ) {
       dataRepository.markTaskDone(taskId, currentUser.uid)

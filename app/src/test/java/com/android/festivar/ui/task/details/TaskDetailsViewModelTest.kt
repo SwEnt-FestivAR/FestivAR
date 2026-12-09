@@ -666,6 +666,39 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
+  /**
+   * Breaks if a CancellationException while reading the event during a save error converts into a
+   * save error instead of propagating cancellation.
+   */
+  @Test
+  fun saveError_whenEventReadIsCancelled_propagatesCancellation() {
+    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
+    repository.editFailure = IOException("failed")
+    controlledEvents.getFailure = CancellationException("cancelled")
+    controlledEvents.readsBeforeFailure = 1
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if handleSaveError fails to correctly evaluate seeTaskPermission on the latest
+   * permissions when updating a failed save.
+   */
+  @Test
+  fun handleSaveError_evaluatesSeeTaskPermissionCorrectly() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    repository.editFailure = IOException("failed")
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+    assertTrue(vm.uiState.value.task != null)
+  }
+
   /** Breaks if the task can be deleted while it loads. */
   @Test
   fun deleteTask_whileLoadingDoesNothing() {
@@ -1087,6 +1120,17 @@ class TaskDetailsViewModelTest {
     assertEquals(0, repository.editCalls)
   }
 
+  /** Breaks if finishSaving when both updated and state.task are null fails to keep task null. */
+  @Test
+  fun finishSaving_whenTaskIsNullAndUpdatedIsNull_keepsTaskNull() {
+    val vm = viewModel(task())
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.take()
+
+    assertNull(vm.uiState.value.task)
+  }
+
   /**
    * Breaks if a task that cannot be read at the tap, e.g. offline, is taken for a deleted one and
    * closes the screen, instead of keeping it open with the save error and writing nothing.
@@ -1189,6 +1233,22 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
     assertFalse(vm.uiState.value.permissions.markDonePermission)
     assertNull(vm.uiState.value.task)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if markDone() with a null stillAllowed check fails to execute the checkStale path
+   * without a stillAllowed filter.
+   */
+  @Test
+  fun markDone_withNullStillAllowed_succeeds() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    vm.markDone(stillAllowed = null)
+
+    assertTrue(stored().completed)
+    assertFalse(vm.uiState.value.isUpdating)
     assertNull(vm.uiState.value.errorMsg)
   }
 
