@@ -41,6 +41,32 @@ import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FieldError
 
+/** The test tags of the task forms, the same on the create and the edit screen. */
+object TaskFormTags {
+  const val BACK_BUTTON = "createTaskBackButton"
+  const val TITLE = "createTaskTitle"
+  const val TITLE_FIELD = "createTaskTitleField"
+  const val DESCRIPTION_FIELD = "createTaskDescriptionField"
+  const val LOCATION_FIELD = "createTaskLocationField"
+  const val DATES_FIELD = "createTaskDatesField"
+  const val START_TIME_FIELD = "createTaskStartTimeField"
+  const val END_TIME_FIELD = "createTaskEndTimeField"
+  const val PRIORITY_SELECTOR = "createTaskPrioritySelector"
+  const val MAX_ASSIGN_FIELD = "createTaskMaxAssignField"
+  const val MAX_ASSIGN_DECREASE_BUTTON = "createTaskMaxAssignDecreaseButton"
+  const val MAX_ASSIGN_INCREASE_BUTTON = "createTaskMaxAssignIncreaseButton"
+  const val MAX_ASSIGN_ERROR = "createTaskMaxAssignError"
+  const val ESTIMATED_TIME_FIELD = "createTaskEstimatedTimeField"
+  const val ESTIMATED_TIME_ERROR = "createTaskEstimatedTimeError"
+  const val TITLE_ERROR = "createTaskTitleError"
+  const val END_DATE_ERROR = "createTaskEndDateError"
+  const val SAVE_ERROR = "createTaskSaveError"
+  const val SUBMIT_BUTTON = "createTaskCreateButton"
+  const val DISCARD_DIALOG = "createTaskDiscardDialog"
+  const val KEEP_EDITING_BUTTON = "createTaskKeepEditingButton"
+  const val DISCARD_BUTTON = "createTaskDiscardButton"
+}
+
 /** What the user can do on a task form. Lets [TaskFormContent] stay stateless. */
 class TaskFormActions(
     val onBack: () -> Unit = {},
