@@ -367,8 +367,8 @@ interface DataRepository {
   }
 
   /**
-   * Removes a [User] from the members of an [Event] and from the assignees of each of its [Task]s,
-   * then removes the event from the user's [User.joinedEvents] and its tasks from
+   * Removes a [User] from the members of an [Event], its [Chat]s and the assignees of each of its
+   * [Task]s, then removes the event from the user's [User.joinedEvents] and its tasks from
    * [User.tasksAssigned].
    *
    * The user stays the owner of the tasks they created: [Task.ownerId] is not changed, but these
@@ -388,6 +388,7 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     val user = usersRepository.getUser(userId)
     val tasks = tasksRepository.getAllTasks(eventId)
+    val chats = chatRepository?.getChatsForEvent(eventId)?.filter { userId in it.members }.orEmpty()
 
     // Compute the new versions that have to be stored.
     val newTasks = tasks.map {
@@ -413,6 +414,13 @@ interface DataRepository {
       undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
 
       editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
+
+      chatRepository?.let { repository ->
+        for (chat in chats) {
+          repository.removeMember(chat.chatId, userId)
+          undoProcess.addFirst { repository.addMember(chat.chatId, userId) }
+        }
+      }
     } catch (e: Exception) {
       rollback(undoProcess, e)
       throw e

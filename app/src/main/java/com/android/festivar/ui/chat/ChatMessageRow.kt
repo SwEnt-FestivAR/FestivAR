@@ -1,4 +1,5 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import androidx.compose.foundation.background
@@ -12,7 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +52,7 @@ object ChatMessageTestTags {
   const val MESSAGE_IMAGE_FAILURE = "chatMessageImageFailure"
   const val AUTHOR_TIME = "chatMessageAuthorTime"
   const val AVATAR = "chatMessageAvatar"
+  const val DELETE = "chatMessageDelete"
 }
 
 /**
@@ -58,6 +63,7 @@ object ChatMessageTestTags {
  * @param authorUser The [User] object of the author (used for avatar rendering).
  * @param isCurrentUser Whether the message was sent by the current user.
  * @param formattedTime The formatted timestamp string (e.g., "13:58").
+ * @param onDelete Invoked when the current user deletes their own message.
  * @param modifier The [Modifier] applied to this component.
  */
 @Composable
@@ -69,6 +75,7 @@ fun ChatMessageRow(
     isCurrentUser: Boolean,
     formattedTime: String,
     modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
     isPlaying: Boolean = false,
     onTogglePlay: () -> Unit = {},
 ) {
@@ -136,6 +143,18 @@ fun ChatMessageRow(
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
       )
+      if (onDelete != null) {
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.testTag(ChatMessageTestTags.DELETE),
+        ) {
+          Icon(
+              imageVector = Icons.Default.Delete,
+              contentDescription = stringResource(R.string.chat_delete_message),
+              tint = MaterialTheme.colorScheme.error,
+          )
+        }
+      }
       if (authorUser != null) {
         Spacer(Modifier.width(8.dp))
         Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))

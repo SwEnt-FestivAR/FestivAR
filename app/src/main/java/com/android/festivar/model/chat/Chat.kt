@@ -7,6 +7,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
 
 const val CHAT_NAME_MAX_LENGTH = 80
+const val CHAT_MESSAGE_MAX_LENGTH = 1000
 const val DEFAULT_CHAT_NAME = "General"
 
 /**
