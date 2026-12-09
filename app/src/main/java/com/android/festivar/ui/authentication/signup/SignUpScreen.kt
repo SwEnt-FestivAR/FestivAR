@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.signup
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,7 +51,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.authentication.isEmailValid
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
+import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
@@ -60,8 +64,11 @@ object SignUpScreenTestTags {
   const val PASS_FIELD = "passField"
   const val PASS_CONFIRM_FIELD = "passConfirmField"
   const val PASSWORD_MISMATCH_ERROR = "passwordMismatchError"
+  const val EMAIL_ERROR = "emailError"
   const val SIGNUP_BUTTON = "signUpButton"
   const val LOGIN_NOW_BUTTON = "loginNowButton"
+  const val DISCARD_CONFIRM_BUTTON = "discardSignUpConfirmButton"
+  const val DISCARD_CANCEL_BUTTON = "discardSignUpCancelButton"
 }
 
 @Composable
@@ -73,9 +80,27 @@ fun SignUpScreen(
     onSignUpSuccess: () -> Unit = {},
 ) {
   var isPasswordVisible by remember { mutableStateOf(false) }
+  var showDiscardConfirmation by remember { mutableStateOf(false) }
+  var pendingExit by remember { mutableStateOf<(() -> Unit)?>(null) }
   val snackBarHostState = remember { SnackbarHostState() }
 
   val uiState by viewModel.uiState.collectAsState()
+  val hasDraft =
+      uiState.email.isNotEmpty() ||
+          uiState.password.isNotEmpty() ||
+          uiState.confirmPassword.isNotEmpty()
+  fun requestExit(onExit: () -> Unit) {
+    if (hasDraft) {
+      pendingExit = onExit
+      showDiscardConfirmation = true
+    } else {
+      onExit()
+    }
+  }
+  val requestBack = { requestExit(onBackClick) }
+  val requestSignIn = { requestExit(onSignInClick) }
+
+  BackHandler(enabled = !showDiscardConfirmation, onBack = requestBack)
 
   LaunchedEffect(uiState.errorMsg) {
     uiState.errorMsg?.let { error ->
@@ -85,9 +110,42 @@ fun SignUpScreen(
   }
 
   LaunchedEffect(uiState.isAuthenticated) { if (uiState.isAuthenticated) onSignUpSuccess() }
+  if (showDiscardConfirmation) {
+    AlertDialog(
+        onDismissRequest = {
+          showDiscardConfirmation = false
+          pendingExit = null
+        },
+        title = { Text(stringResource(R.string.signup_discard_title)) },
+        text = { Text(stringResource(R.string.signup_discard_message)) },
+        confirmButton = {
+          TextButton(
+              onClick = {
+                showDiscardConfirmation = false
+                pendingExit?.invoke()
+                pendingExit = null
+              },
+              modifier = Modifier.testTag(SignUpScreenTestTags.DISCARD_CONFIRM_BUTTON),
+          ) {
+            Text(stringResource(R.string.signup_discard_confirm))
+          }
+        },
+        dismissButton = {
+          TextButton(
+              onClick = {
+                showDiscardConfirmation = false
+                pendingExit = null
+              },
+              modifier = Modifier.testTag(SignUpScreenTestTags.DISCARD_CANCEL_BUTTON),
+          ) {
+            Text(stringResource(R.string.signup_discard_cancel))
+          }
+        },
+    )
+  }
   Scaffold(
       modifier = modifier,
-      bottomBar = { SignUpFooter(onSignInClick) },
+      bottomBar = { SignUpFooter(requestSignIn) },
       snackbarHost = {
         SnackbarHost(
             hostState = snackBarHostState,
@@ -110,7 +168,7 @@ fun SignUpScreen(
                 .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.Start,
     ) {
-      SignUpTopBar(onBackClick)
+      SignUpTopBar(requestBack)
       Spacer(modifier = Modifier.height(16.dp))
       SignUpHeader()
       Spacer(modifier = Modifier.height(24.dp))
@@ -191,6 +249,12 @@ private fun SignUpFields(
         tag = SignUpScreenTestTags.EMAIL_FIELD,
         keyboardType = KeyboardType.Email,
     )
+    if (email.isNotEmpty() && !isEmailValid(email.trim())) {
+      FestivarFieldError(
+          message = stringResource(R.string.signup_email_invalid),
+          modifier = Modifier.testTag(SignUpScreenTestTags.EMAIL_ERROR),
+      )
+    }
     Spacer(modifier = Modifier.height(12.dp))
     PasswordTextField(
         value = password,

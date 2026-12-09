@@ -4,10 +4,15 @@
     <string name="signup_title">Créer un compte</string>
     <string name="signup_description">Votre organisateur vous ajoute à un événement par code une fois inscrit.</string>
 
+    <string name="signup_email_invalid">Saisissez une adresse e-mail valide.</string>
     <string name="signup_password">Mot de passe</string>
     <string name="signup_confirm_password">Confirmer le mot de passe</string>
     <string name="signup_passwords_do_not_match">Les mots de passe ne correspondent pas</string>
     <string name="signup_password_hint">8 caractères ou plus.</string>
+    <string name="signup_discard_title">Abandonner les informations d’inscription ?</string>
+    <string name="signup_discard_message">Votre e-mail et votre mot de passe seront effacés si vous quittez cet écran.</string>
+    <string name="signup_discard_confirm">Abandonner</string>
+    <string name="signup_discard_cancel">Continuer la saisie</string>
     <string name="signup_hide_password">Masquer le mot de passe</string>
     <string name="signup_show_password">Afficher le mot de passe</string>
     <string name="signup_hide_confirmation_password">Masquer la confirmation du mot de passe</string>
