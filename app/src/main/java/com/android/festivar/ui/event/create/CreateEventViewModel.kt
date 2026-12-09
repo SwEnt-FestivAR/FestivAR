@@ -73,7 +73,7 @@ data class CreateEventUIState(
   override fun withImageFields(
       imageUrl: String?,
       isSaving: Boolean,
-      errorMsg: Int?,
+      @StringRes errorMsg: Int?,
       showDeleteImageConfirmation: Boolean,
   ) =
       copy(

@@ -21,7 +21,7 @@ interface EventImageState<S : EventImageState<S>> {
   val isSaving: Boolean
 
   /** Resource id of the form error message, or null without one. */
-  val errorMsg: Int?
+  @get:StringRes val errorMsg: Int?
 
   /** True when the delete image confirmation dialog should be shown. */
   val showDeleteImageConfirmation: Boolean
