@@ -77,6 +77,8 @@
     <string name="edit_chat_description">Update the chat name and members.</string>
     <string name="create_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
     <string name="edit_chat_member_hint">You are included automatically. Choose at least one other event member.</string>
+    <string name="create_chat_discard_title">Discard this chat?</string>
+    <string name="edit_chat_discard_title">Discard your changes?</string>
     <string name="chat_form_name_label">Chat name</string>
     <string name="chat_form_members">Members</string>
     <string name="chat_form_loading_members">Loading event members</string>

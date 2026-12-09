@@ -44,6 +44,7 @@ private fun editChatLabels() =
         R.string.edit_chat_button,
         R.string.edit_chat_description,
         R.string.edit_chat_member_hint,
+        R.string.edit_chat_discard_title,
     )
 
 @Preview(name = "Edit chat", showBackground = true, heightDp = 800)
