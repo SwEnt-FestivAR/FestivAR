@@ -55,6 +55,7 @@ import com.android.festivar.ui.chat.mychats.MyChatsScreenTestTags
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
@@ -424,11 +425,11 @@ class MainActivityNavigationTest {
 
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule
-          .onAllNodesWithTag(EventDetailsScreenTestTags.FETCH_ERROR)
+          .onAllNodesWithTag(RefreshableListTestTags.ERROR_MESSAGE)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
   }
 
   /** Breaks if back from the task overview pops another entry than the overview itself. */

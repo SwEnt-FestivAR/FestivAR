@@ -304,6 +304,45 @@ class EventRepositoryFirebaseTest {
     )
   }
 
+  /**
+   * Breaks if an event listing a task that does not exist is reported as a missing event: only the
+   * event itself missing may throw NoSuchElementException, since Event details leaves the screen on
+   * it.
+   */
+  @Test
+  fun getEvent_withAMissingTaskThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /** Breaks if an event listing a member that does not exist is reported as a missing event. */
+  @Test
+  fun getEvent_withAMissingMemberThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = listOf("user-1", "missing-user-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /**
+   * Breaks if an event without a members field, whose owner has no document, is reported as a
+   * missing event: the owner is read in place of the members.
+   */
+  @Test
+  fun getEvent_withAMissingOwnerAndNoMembersThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = null, ownerId = "missing-owner-${UUID.randomUUID()}")
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /** Breaks if the events of a user report a damaged event differently from getEvent. */
+  @Test
+  fun getEventsForUser_withAMissingTaskThrowsIllegalState() = runBlocking {
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEventsForUser("user-1") }
+  }
+
   /** Breaks if the location of an event is not saved with its coordinates and read back. */
   @Test
   fun location_isSavedAndReadBack() = runBlocking {
@@ -686,6 +725,29 @@ class EventRepositoryFirebaseTest {
   }
 
   private fun eventDocument() = Firebase.firestore.collection("events").document(event.eventId)
+
+  /**
+   * Stores the event with ids, which no document backs, as its tasks, members or owner. A null
+   * [members] leaves the field out, so the owner is read in its place.
+   */
+  private suspend fun storeEventListing(
+      tasks: List<String> = emptyList(),
+      members: List<String>? = listOf("user-1"),
+      ownerId: String = event.ownerId,
+  ) {
+    eventDocument()
+        .set(
+            mapOf(
+                "eventId" to event.eventId,
+                "ownerId" to ownerId,
+                "title" to event.title,
+                "tasks" to tasks,
+                "startDate" to event.startDate.toString(),
+                "endDate" to event.endDate.toString(),
+            ) + if (members == null) emptyMap() else mapOf("members" to members)
+        )
+        .await()
+  }
 
   /** Writes the event document by hand, with the given raw `announcements` and `roles` fields. */
   private suspend fun writeEventDocument(
