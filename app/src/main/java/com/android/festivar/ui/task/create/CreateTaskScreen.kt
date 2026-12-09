@@ -92,7 +92,7 @@ private val previewForm =
     TaskFormState(
         title = "Run power to stage",
         description = "Extension reel is in the blue crate by the van.",
-        location = "Stage, north corner",
+        query = "Stage, north corner",
         range =
             DateTimeRange(
                 LocalDate.of(2037, 10, 17),

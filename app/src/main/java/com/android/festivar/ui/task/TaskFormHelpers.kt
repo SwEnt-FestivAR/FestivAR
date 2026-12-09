@@ -27,9 +27,9 @@ import java.time.ZonedDateTime
 data class TaskFormState(
     val title: String = "",
     val description: String = "",
-    val location: String = "",
-    // The place with a position that [location] names, or null for a text without one.
-    val place: Location? = null,
+    val query: String = "",
+    // The place with a position that [query] names, or null for a text without one.
+    val selectedPlace: Location? = null,
     val range: DateTimeRange = DateTimeRange(),
     val priority: Priority = Priority.NONE,
     // How many people the task needs. A stepper changes it, so it is never below MIN_MAX_ASSIGN.
@@ -91,7 +91,7 @@ data class TaskFormState(
     get() =
         title.isNotEmpty() ||
             description.isNotEmpty() ||
-            location.isNotEmpty() ||
+            query.isNotEmpty() ||
             range != DateTimeRange() ||
             priority != Priority.NONE ||
             maxAssign != MIN_MAX_ASSIGN ||
@@ -121,7 +121,7 @@ data class TaskFormState(
         eventId = eventId,
         title = title.trim(),
         description = description.trim(),
-        location = place,
+        location = selectedPlace,
         startTime = startDateTime,
         endTime = endDateTime,
         estimatedTime = estimatedMinutes.toIntOrNull()?.let { Duration.ofMinutes(it.toLong()) },
@@ -173,8 +173,8 @@ abstract class TaskFormViewModel(locationRepository: LocationRepository) :
   /** Applies [change] to the form of the screen, or ignores it once the form takes no change. */
   protected abstract fun edit(change: (TaskFormState) -> TaskFormState)
 
-  override fun setLocation(text: String, place: Location?) = edit {
-    it.copy(location = text, place = place)
+  override fun setLocation(query: String, selectedPlace: Location?) = edit {
+    it.copy(query = query, selectedPlace = selectedPlace)
   }
 
   /** Sets the title and marks it as edited, so that an empty title is reported. */
