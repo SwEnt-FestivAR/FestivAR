@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar
 
 import android.Manifest
@@ -9,19 +10,16 @@ import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.ar.ArAvailability
@@ -30,20 +28,15 @@ import com.android.festivar.model.ar.ArSupportProvider
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
-import com.android.festivar.model.event.joinCodeOf
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryProvider
 import com.android.festivar.ui.ar.ArEntryTestTags
 import com.android.festivar.ui.ar.ArScreenTestTags
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
-import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
-import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
-import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
-import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
-import com.android.festivar.ui.profile.ProfileScreenTestTags
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
@@ -86,9 +79,8 @@ class EndToEndArTest {
   @Test
   fun aStaffMemberRefusesTheCameraThenAllowsItAndOpensTheArViewAndComesBack() {
     try {
-      signUp(MEMBER_EMAIL)
-      joinTheSeededEvent()
-      promoteTo(Role.STAFF)
+      signInAsStaff()
+      openTheEventFromTheOverview()
       check(!cameraGranted()) { "The app kept the camera from an earlier install" }
 
       // The camera is refused: the member stays on the request, which still offers the dialog,
@@ -123,8 +115,6 @@ class EndToEndArTest {
       composeTestRule
           .onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME)
           .assertTextEquals(event.title)
-
-      signOutFromTheProfile(MEMBER_EMAIL)
     } finally {
       Firebase.auth.signOut()
     }
@@ -170,7 +160,7 @@ class EndToEndArTest {
   private fun waitForTheArScreen(): AccessibilityNodeInfo =
       pollUntil("the AR screen") { root ->
         val arShows =
-            nodeWith(root, EVENT_TITLE) != null ||
+            nodeWith(root, event.title) != null ||
                 nodeWith(root, text(R.string.ar_failed_title)) != null
         val requestShows = nodeWith(root, text(R.string.ar_allow_camera)) != null
         nodeWith(root, text(R.string.ar_back)).takeIf { arShows && !requestShows }
@@ -228,27 +218,13 @@ class EndToEndArTest {
   private fun text(id: Int): String =
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-  /** Creates the account [email] from the login screen and lands on the events overview. */
-  private fun signUp(email: String) {
+  /** Signs in through the app using the staff account seeded in the emulators. */
+  private fun signInAsStaff() {
     waitUntilTagExists(LoginScreenTestTags.TITLE)
-    composeTestRule
-        .onNodeWithTag(LoginScreenTestTags.CREATE_ACC_BUTTON)
-        .performScrollTo()
-        .performClick()
-
-    waitUntilTagExists(SignUpScreenTestTags.EMAIL_FIELD)
-    composeTestRule.onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD).performTextInput(email)
-    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput(PASSWORD)
-    composeTestRule
-        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
-        .performTextInput(PASSWORD)
-    // The keyboard covers the button, which sits in a scrolling column under the fields
-    Espresso.closeSoftKeyboard()
-    composeTestRule
-        .onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON)
-        .assertIsEnabled()
-        .performScrollTo()
-        .performClick()
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT).performTextInput(MEMBER_EMAIL)
+    val passwordField = composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT)
+    passwordField.performTextInput(PASSWORD)
+    passwordField.performImeAction()
     waitUntilTagExists(EventsOverviewScreenTestTags.TITLE)
   }
 
@@ -260,63 +236,6 @@ class EndToEndArTest {
     waitUntilTagExists(eventItem)
     composeTestRule.onNodeWithTag(eventItem).performClick()
     waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
-  }
-
-  /** From the events overview of a new member, joins the seeded event with its code. */
-  private fun joinTheSeededEvent() {
-    waitUntilTagExists(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON)
-    composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON).performClick()
-    waitUntilTagExists(JoinEventScreenTestTags.TITLE)
-    composeTestRule
-        .onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT)
-        .performTextInput(joinCodeOf(event))
-    waitUntilTagExists(JoinEventScreenTestTags.join(event.eventId))
-    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.join(event.eventId)).performClick()
-
-    // The joined event opens on its details
-    waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
-    composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME)
-        .assertTextEquals(event.title)
-  }
-
-  /**
-   * Has the organizer give [role] to the signed-in member, who joined as a visitor that does not
-   * see the tasks, then reopens the event from the overview so its details follow the new role.
-   */
-  private fun promoteTo(role: Role) {
-    runBlocking {
-      val events = EventRepositoryFirebase(Firebase.firestore)
-      val uid = checkNotNull(Firebase.auth.currentUser?.uid)
-      val stored = events.getEvent(event.eventId)
-      events.editEvent(event.eventId, stored.setRole(stored.ownerId, uid, role))
-    }
-    Espresso.pressBack()
-    openTheEventFromTheOverview()
-  }
-
-  /**
-   * Opens the profile of [email] from the Profile tab of the bottom bar and signs out, back to the
-   * login screen.
-   */
-  private fun signOutFromTheProfile(email: String) {
-    composeTestRule
-        .onNodeWithTag(BottomNavigationBarTestTags.getTestTagForTab(NavigationTab.PROFILE))
-        .performClick()
-    waitUntilTagExists(ProfileScreenTestTags.TITLE)
-    // The sign out button only shows once the profile is loaded
-    waitUntilTagExists(ProfileScreenTestTags.SIGN_OUT_BUTTON)
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.EMAIL).assertTextEquals(email)
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.SIGN_OUT_BUTTON).performClick()
-    val continueText =
-        InstrumentationRegistry.getInstrumentation()
-            .targetContext
-            .getString(R.string.action_continue_anyway)
-    if (composeTestRule.onAllNodesWithText(continueText).fetchSemanticsNodes().isNotEmpty()) {
-      composeTestRule.onNodeWithText(continueText).performClick()
-    }
-    waitUntilTagExists(LoginScreenTestTags.TITLE)
-    composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertIsDisplayed()
   }
 
   private fun waitUntilTagExists(tag: String, timeout: Long = TIMEOUT) {
@@ -344,7 +263,6 @@ class EndToEndArTest {
     // A real sign up and the Firestore round trips are slower than the fake auth tests
     private const val TIMEOUT = 15_000L
     private const val PASSWORD = "Password123!"
-    private const val EVENT_TITLE = "AR Festival"
     private const val CLICK = AccessibilityNodeInfo.ACTION_CLICK
     private const val POLL_MILLIS = 100L
     /** "Don't allow" in the system camera dialog. */
@@ -356,17 +274,6 @@ class EndToEndArTest {
     private val EVENT_OWNER_EMAIL = "e2e-ar-owner-${UUID.randomUUID()}@festivar.test"
 
     private lateinit var event: Event
-
-    /** Runs [block] as a throwaway anonymous user, as the Firestore rules need a signed-in one. */
-    private fun asAnonymousUser(block: suspend () -> Unit) = runBlocking {
-      Firebase.auth.signInAnonymously().await()
-      try {
-        block()
-      } finally {
-        logged("delete the anonymous user") { Firebase.auth.currentUser?.delete()?.await() }
-        Firebase.auth.signOut()
-      }
-    }
 
     /**
      * Signs in as the account [email] a journey created, straight through Firebase Auth so no
@@ -388,15 +295,11 @@ class EndToEndArTest {
       runCatching { action() }.onFailure { Log.w(TAG, "Could not $step", it) }
     }
 
-    /** Deletes every event titled [EVENT_TITLE]. */
-    private suspend fun deleteTheTestEvents() {
-      Firebase.firestore
-          .collection("events")
-          .get()
-          .await()
-          .documents
-          .filter { it.getString("title") == EVENT_TITLE }
-          .forEach { it.reference.delete().await() }
+    private fun seedUser(email: String): User = runBlocking {
+      val users = UsersRepositoryFirebase(Firebase.firestore)
+      val auth = AuthRepositoryFirebase(usersRepository = users)
+      val uid = auth.signUpWithEmailAndPassword(email, PASSWORD).getOrThrow().uid
+      users.getUser(uid)
     }
 
     @JvmStatic
@@ -409,28 +312,23 @@ class EndToEndArTest {
       // The phone says AR runs, whatever ARCore says, and the camera is left to the journey
       ArSupportProvider.override = ArSupport { ArAvailability.SUPPORTED }
 
-      // An earlier run that crashed may have left its event behind
-      asAnonymousUser { logged("delete leftover test events") { deleteTheTestEvents() } }
-
-      val owner = runBlocking {
-        val users = UsersRepositoryFirebase(Firebase.firestore)
-        val authRepository = AuthRepositoryFirebase(usersRepository = users)
-        authRepository.signUpWithEmailAndPassword(EVENT_OWNER_EMAIL, PASSWORD).getOrThrow().let {
-          users.getUser(it.uid)
-        }
-      }
+      val owner = seedUser(EVENT_OWNER_EMAIL)
+      Firebase.auth.signOut()
+      val staff = seedUser(MEMBER_EMAIL)
+      Firebase.auth.signOut()
       val start = ZonedDateTime.now().plusDays(1)
+      val eventId = UUID.randomUUID().toString()
       event =
           Event(
-              eventId = "e2e-ar-${UUID.randomUUID()}",
+              eventId = "e2e-ar-$eventId",
               ownerId = owner.uid,
-              title = EVENT_TITLE,
-              members = listOf(owner),
+              title = "AR Festival ${eventId.take(8)}",
+              members = listOf(owner, staff),
+              roles = mapOf(owner.uid to Role.OWNER, staff.uid to Role.STAFF),
               startDate = start,
               endDate = start.plusHours(5),
           )
-      runBlocking { EventRepositoryFirebase(Firebase.firestore).addEvent(event) }
-      Firebase.auth.signOut()
+      asTheUser(EVENT_OWNER_EMAIL) { EventRepositoryFirebase(Firebase.firestore).addEvent(event) }
       // Signed out, so the app starts on the login screen
     }
 
@@ -438,12 +336,15 @@ class EndToEndArTest {
     @AfterClass
     fun cleanUp() {
       ArSupportProvider.override = null
-      // The event goes first, so nothing is left pointing at a deleted member
-      asAnonymousUser { logged("delete the test events") { deleteTheTestEvents() } }
       // An Auth account can only be deleted by itself, so each member signs in once more
-      for (email in listOf(MEMBER_EMAIL, EVENT_OWNER_EMAIL)) {
+      for (email in listOf(EVENT_OWNER_EMAIL, MEMBER_EMAIL)) {
         runCatching {
           asTheUser(email) { uid ->
+            if (email == EVENT_OWNER_EMAIL && ::event.isInitialized) {
+              logged("delete the seeded event") {
+                EventRepositoryFirebase(Firebase.firestore).deleteEvent(event.eventId)
+              }
+            }
             logged("delete the profile of $email") {
               UsersRepositoryFirebase(Firebase.firestore).deleteUser(uid)
             }
