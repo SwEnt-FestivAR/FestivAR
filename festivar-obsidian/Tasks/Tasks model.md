@@ -7,6 +7,8 @@ area: Tasks
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Tasks model
 
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+
 The data layer of the Tasks area: the `Task` data class and its helpers, the `TasksRepository` interface, its Firestore and in-memory implementations, and the provider that hands out the repository. Operations that touch a task together with its event and its users (create, delete, take, give back) are not here: they are in `DataRepository`, see [[Data repository]].
 
 ## Data classes
@@ -48,7 +50,7 @@ Methods:
 - `attachVoiceNote(note)`: returns a copy holding `note`. Throws `IllegalStateException` if the task already has a voice note.
 - `removeVoiceNote()`: returns a copy without the note. Throws `IllegalStateException` if there is none. It does not delete the audio file.
 - `complete()`: returns a copy with `completed = true`.
-- `addAssignee(user, at = ZonedDateTime.now())`: returns a copy with `user` appended to `assignees` and `user.uid to at` added to `takenAt`. Throws `IllegalStateException` if the task is full, `IllegalArgumentException` if the user is already assigned.
+- `addAssignee(user, at = ZonedDateTime.now())`: returns a copy with `user` appended to `assignees` and `user.uid to at` added to `takenAt`. Throws `IllegalStateException` if the task is completed or full, `IllegalArgumentException` if the user is already assigned.
 - `removeAssignee(userId)`: returns a copy without that assignee and without their `takenAt` entry. Throws `IllegalArgumentException` if the user is not assigned.
 
 None of these methods checks permissions. The caller does.

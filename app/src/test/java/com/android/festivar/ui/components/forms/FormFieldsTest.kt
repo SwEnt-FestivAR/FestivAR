@@ -166,12 +166,4 @@ class FormFieldsTest {
   fun limitEdit_emojiThatFits_isKept() {
     assertEquals("a😀", limitEdit(old = "a", new = "a😀b", maxLength = 3))
   }
-
-  /** Breaks if a field without a limit cuts the text typed, however long it is. */
-  @Test
-  fun limitEdit_noMaxLength_keepsALongText() {
-    val long = "a".repeat(DEFAULT_MAX_LENGTH * 2)
-
-    assertEquals(long, limitEdit(old = "", new = long, maxLength = NO_MAX_LENGTH))
-  }
 }

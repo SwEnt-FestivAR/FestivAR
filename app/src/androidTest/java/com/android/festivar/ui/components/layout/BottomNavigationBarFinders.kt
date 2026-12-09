@@ -10,7 +10,7 @@ fun ComposeTestRule.tab(tab: NavigationTab): SemanticsNodeInteraction =
     onNodeWithTag(BottomNavigationBarTestTags.getTestTagForTab(tab))
 
 /**
- * The lime disc of [subScreen], inside the merged tab item, so it is found in the unmerged tree.
+ * The primary disc of [subScreen], inside the merged tab item, so it is found in the unmerged tree.
  */
 fun ComposeTestRule.subScreen(subScreen: NavigationSubScreen): SemanticsNodeInteraction =
     onNodeWithTag(

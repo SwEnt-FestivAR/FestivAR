@@ -102,8 +102,8 @@ State is exposed as `uiState: StateFlow<AnnouncementFeedUIState>`.
 - The destination is wrapped in `RequireSignedIn`, which opens the login when nobody is signed in (see [[Authentication]]). The ViewModel is created with `viewModel { ... }`, scoped to the back stack entry.
 - `AnnouncementFeedNavigator(navController, backStackEntry)`:
   - `onBack`: pops the back stack only if the feed is the current entry, so a second tap during the exit transition does nothing.
-  - `onAddAnnouncement(eventId)`: navigates to `AppScreens.createAnnouncement(eventId)`.
-  - `onSelectAnnouncement(eventId, announcementId)`: navigates to `AppScreens.announcementDetails(eventId, announcementId)`.
+  - `onAddAnnouncement(eventId)`: navigates to `AppScreens.createAnnouncement(eventId)`, only while the feed is the current entry, so two taps handled before the next frame open one screen.
+  - `onSelectAnnouncement(eventId, announcementId)`: navigates to `AppScreens.announcementDetails(eventId, announcementId)`, only while the feed is the current entry.
 
 ## Files
 

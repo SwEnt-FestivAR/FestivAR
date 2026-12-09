@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
@@ -87,8 +88,8 @@ Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/cr
 ## FestivarTimePickerDialog
 
 - A Material `AlertDialog` whose content is a Material 3 `TimePicker` on a 24-hour clock (`is24Hour = true`). It opens on `initial`, or on 09:00 when `initial` is `null`.
-- Buttons: "OK" (`R.string.action_ok`) calls `onConfirm(LocalTime.of(state.hour, state.minute))`; "Cancel" (`R.string.action_cancel`) and a tap outside call `onDismiss`. Both buttons are the internal `DialogButton` from [[Dialogs]].
-- The clock hand and selector use `onPrimaryContainer` and the selected number uses `surfaceBright`, instead of Material's `primary`.
+- Buttons: "OK" (`R.string.action_ok`) calls `onConfirm(LocalTime.of(state.hour, state.minute))`; "Cancel" (`R.string.action_cancel`) and a tap outside call `onDismiss`. Both buttons are the internal `DialogButton` from [[Dialogs]]. The "OK" label is drawn in `primary` and the "Cancel" label in `onSurfaceVariant`.
+- The clock keeps Material's colours: the hand, centre dot and selector are drawn in `primary` and the selected number in `onPrimary`.
 - Parameters:
   - `initial: LocalTime?`: the time selected when the dialog opens, `null` for 09:00.
   - `onConfirm: (LocalTime) -> Unit`: called with the chosen time.

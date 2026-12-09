@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.bottombar
 
 import com.android.festivar.navigation.AppScreens
@@ -41,6 +42,12 @@ class BottomBarStateTest {
     assertNull(bottomBarStateFor("${AppScreens.EventMap.name}/{eventId}", null))
   }
 
+  /** Breaks if the full-screen task map shows the bottom bar, as the event map does not. */
+  @Test
+  fun theTaskMapShowsNoBottomBar() {
+    assertNull(bottomBarStateFor("${AppScreens.TaskMap.name}/{taskId}", null))
+  }
+
   /** Breaks if the task board of an event stops nesting the Events tab under the tasks disc. */
   @Test
   fun theTaskOverviewNestsEventsUnderTheTaskBoard() {
@@ -75,6 +82,24 @@ class BottomBarStateTest {
         BottomBarState(NavigationTab.EVENTS, NavigationSubScreen.TASK_DETAILS),
         bottomBarStateFor(taskDetailsRoute, null),
     )
+  }
+
+  /** Breaks if the My chats destination loses its bar or selects another tab. */
+  @Test
+  fun myChatsSelectsMyChats() {
+    assertEquals(
+        BottomBarState(NavigationTab.MY_CHATS),
+        bottomBarStateFor(AppScreens.MyChats.name, null),
+    )
+  }
+
+  /**
+   * Breaks if the chats overview, opened from My chats or from an event, shows the bar the design
+   * leaves out.
+   */
+  @Test
+  fun theChatsOverviewHasNoBar() {
+    assertNull(bottomBarStateFor("${AppScreens.ChatsOverview.name}/{eventId}", null))
   }
 
   /** Breaks if the My tasks destination does not select its own tab. */

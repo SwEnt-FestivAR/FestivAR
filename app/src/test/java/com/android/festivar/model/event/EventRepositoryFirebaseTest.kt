@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.event
 
+import com.android.festivar.model.firestore.NotCachedException
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
@@ -16,8 +17,9 @@ import org.junit.Test
 
 class EventRepositoryFirebaseTest {
   /**
-   * Breaks if a storage failure or a cancellation while one event is read is swallowed like a
-   * malformed document, so the overview shows fewer events and no error.
+   * Breaks if a storage failure, a read offline of what was never cached or a cancellation while
+   * one event is read is swallowed like a malformed document, so the overview shows fewer events
+   * and no error.
    */
   @Test
   fun getEventsForUser_rethrowsAStorageFailureAndACancellation() {
@@ -29,9 +31,11 @@ class EventRepositoryFirebaseTest {
     every { document.get("members") } returns listOf("u1")
     val snapshot = mockk<QuerySnapshot>()
     every { snapshot.documents } returns listOf(document)
+    every { snapshot.isEmpty } returns false
     val failures =
         listOf(
-            FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE),
+            FirebaseFirestoreException("refused", FirebaseFirestoreException.Code.INTERNAL),
+            NotCachedException("not cached"),
             CancellationException("canceled"),
         )
     for (failure in failures) {

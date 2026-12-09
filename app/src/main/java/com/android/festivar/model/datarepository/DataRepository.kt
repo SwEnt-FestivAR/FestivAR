@@ -8,10 +8,17 @@ import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canKick
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.task.TASK_COLLECTION_PATH
 import com.android.festivar.model.task.Task
+import com.android.festivar.model.task.TaskAction
+import com.android.festivar.model.task.TaskActionType
 import com.android.festivar.model.task.TasksRepository
+import com.android.festivar.model.task.isActionWaitingOn
+import com.android.festivar.model.task.toStoredData
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import kotlinx.coroutines.NonCancellable
@@ -32,6 +39,10 @@ import kotlinx.coroutines.withContext
  * someone else in the meantime can be overwritten. If an undo fails too, the data stays
  * inconsistent and a [DataInconsistencyException] is thrown.
  *
+ * Offline, taking a task, giving it back, marking it done and creating it read the data the phone
+ * has and check it the same way, then keep the action in [pendingChanges] instead of writing it: it
+ * is done again on the latest data of the server on reconnect.
+ *
  * @property authRepository The repository handling the authentication.
  * @property tasksRepository The repository storing the [Task]s.
  * @property eventsRepository The repository storing the [Event]s.
@@ -49,6 +60,45 @@ interface DataRepository {
   val chatRepository: ChatRepository?
   val imageStorage: ImageStorage
   val placedObjectsRepository: PlacedObjectsRepository?
+
+  /** Where the actions made offline are kept until they are sent; null to always write at once. */
+  val pendingChanges: PendingChangesStore?
+
+  /** Whether the app is online, so that the actions are written at once. */
+  fun isOnline(): Boolean
+
+  /**
+   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action or
+   * an edit of the same task still waits: so that the changes of a task are sent in the order they
+   * were made, and the action is not written in part while the task waits behind an edit.
+   *
+   * @return true if the action was kept, and must not be written now.
+   */
+  private suspend fun keptForLater(action: TaskAction): Boolean {
+    val store = pendingChanges ?: return false
+    val waits =
+        store.isActionWaitingOn(action.taskId) ||
+            store.isWaiting(TASK_COLLECTION_PATH, action.taskId)
+    if (isOnline() && !waits) return false
+    store.add(action.toPendingChange())
+    return true
+  }
+
+  /**
+   * Checks that no change of the tasks [old] and [new] tell apart is still waiting to be sent: such
+   * a task waits behind it, and an edit does not send its assignees, so they would not be written.
+   *
+   * @throws IllegalStateException if a change of one of them still waits. Nothing is written then.
+   */
+  private fun checkNoChangeWaits(old: List<Task>, new: List<Task>) {
+    val store = pendingChanges ?: return
+    val changed = old.zip(new).filter { (before, after) -> before != after }.map { it.first.taskId }
+    check(
+        changed.none { store.isActionWaitingOn(it) || store.isWaiting(TASK_COLLECTION_PATH, it) }
+    ) {
+      "A change of a task of this event is still being sent."
+    }
+  }
 
   /**
    * Runs every undo, even if some fail, without being canceled by the calling coroutine.
@@ -74,6 +124,8 @@ interface DataRepository {
    * This function does not check that the owner and the assignees are members of the [Event]: the
    * caller is responsible for it.
    *
+   * Offline, it is kept and done again on reconnect (see [pendingChanges]).
+   *
    * @param task The new [Task]. Its [Task.eventId] must be an existing [Event].
    * @throws NoSuchElementException If the event, the owner or an assignee does not exist.
    * @throws IllegalArgumentException If the task already exists or is already in the event, or if
@@ -89,6 +141,9 @@ interface DataRepository {
     // Compute the new versions that have to be stored.
     val newEvent = event.addTask(task)
     val newUsers = users.map { it.addAssignedTask(task.taskId) }
+
+    val creation = TaskAction(TaskActionType.CREATE, task.taskId, task.ownerId, task.toStoredData())
+    if (keptForLater(creation)) return
 
     // Store the changes.
     val undoProcess = ArrayDeque<suspend () -> Unit>()
@@ -205,7 +260,8 @@ interface DataRepository {
    * event keeps the deleted task in [User.tasksAssigned].
    *
    * @param eventId The identifier of the [Event] to delete.
-   * @throws NoSuchElementException If the event, one of its tasks or a member does not exist.
+   * @throws NoSuchElementException If the event does not exist.
+   * @throws IllegalStateException If the event lists a task or a member that does not exist.
    * @throws IllegalArgumentException If a member does not list the event in [User.joinedEvents].
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
@@ -366,8 +422,8 @@ interface DataRepository {
   }
 
   /**
-   * Removes a [User] from the members of an [Event] and from the assignees of each of its [Task]s,
-   * then removes the event from the user's [User.joinedEvents] and its tasks from
+   * Removes a [User] from the members of an [Event], its [Chat]s and the assignees of each of its
+   * [Task]s, then removes the event from the user's [User.joinedEvents] and its tasks from
    * [User.tasksAssigned].
    *
    * The user stays the owner of the tasks they created: [Task.ownerId] is not changed, but these
@@ -379,6 +435,8 @@ interface DataRepository {
    * @param userId The [User.uid] of the user quitting it.
    * @throws NoSuchElementException If the event or the user does not exist.
    * @throws IllegalArgumentException If the user is not a member of the event or is its owner.
+   * @throws IllegalStateException If a change of a task the user is assigned to is still waiting to
+   *   be sent. Nothing is written then.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun quitEvent(eventId: String, userId: String) {
@@ -387,6 +445,7 @@ interface DataRepository {
     val event = eventsRepository.getEvent(eventId)
     val user = usersRepository.getUser(userId)
     val tasks = tasksRepository.getAllTasks(eventId)
+    val chats = chatRepository?.getChatsForEvent(eventId)?.filter { userId in it.members }.orEmpty()
 
     // Compute the new versions that have to be stored.
     val newTasks = tasks.map {
@@ -396,6 +455,7 @@ interface DataRepository {
         it
       }
     }
+    checkNoChangeWaits(tasks, newTasks)
     val newEvent = event.copy(tasks = newTasks).removeMember(userId)
     var newUser = user.removeJoinedEvent(eventId)
     for (task in tasks) {
@@ -411,15 +471,14 @@ interface DataRepository {
       eventsRepository.editEvent(eventId, newEvent)
       undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
 
-      for ((old, new) in tasks.zip(newTasks)) {
-        if (old != new) {
-          tasksRepository.editTask(new.taskId, new)
-          undoProcess.addFirst { tasksRepository.editTask(old.taskId, old) }
+      editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
+
+      chatRepository?.let { repository ->
+        for (chat in chats) {
+          repository.removeMember(chat.chatId, userId)
+          undoProcess.addFirst { repository.addMember(chat.chatId, userId) }
         }
       }
-
-      usersRepository.editUser(userId, newUser)
-      undoProcess.addFirst { usersRepository.editUser(userId, user) }
     } catch (e: Exception) {
       rollback(undoProcess, e)
       throw e
@@ -441,12 +500,78 @@ interface DataRepository {
    * @throws NoSuchElementException If the event or the user does not exist.
    * @throws IllegalArgumentException If [actorId] or [userId] is not a member of the event, or if
    *   [actorId] is not allowed to kick [userId]. Nothing is written then.
+   * @throws IllegalStateException If a change of a task the user is assigned to is still waiting to
+   *   be sent. Nothing is written then.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun kickMember(eventId: String, actorId: String, userId: String) {
     val event = eventsRepository.getEvent(eventId)
     require(event.canKick(actorId, userId)) { "This member cannot kick this user." }
     quitEvent(eventId, userId)
+  }
+
+  /**
+   * Gives [newRole] to the member [userId] of an [Event].
+   *
+   * If [newRole] cannot hold tasks ([Role.canHoldTasks]), the member is also removed from the
+   * assignees of every [Task] of the event, in [tasksRepository] and in [Event.tasks], and the
+   * tasks they were assigned to are removed from their [User.tasksAssigned]. The tasks they own
+   * without being assigned stay listed, and [Task.ownerId] is never changed. Otherwise only
+   * [Event.roles] is written.
+   *
+   * The [Event.tasks] of the stored event are replaced by the tasks stored in [tasksRepository].
+   *
+   * @param eventId The identifier of the [Event].
+   * @param actorId The [User.uid] of the member who changes the role.
+   * @param userId The [User.uid] of the member whose role is changed.
+   * @param newRole The [Role] that [userId] gets.
+   * @throws NoSuchElementException If the event or the user does not exist.
+   * @throws IllegalArgumentException If [actorId] or [userId] is not a member of the event, or if
+   *   [actorId] is not allowed to give [newRole] to [userId]. Nothing is written then.
+   * @throws IllegalStateException If a change of a task the user is assigned to is still waiting to
+   *   be sent. Nothing is written then.
+   * @throws DataInconsistencyException If a write failed and could not be fully undone.
+   */
+  suspend fun changeRole(eventId: String, actorId: String, userId: String, newRole: Role) {
+
+    // Get the event and check the permission before any write.
+    val event = eventsRepository.getEvent(eventId)
+    val eventWithRole = event.setRole(actorId, userId, newRole)
+
+    if (newRole.canHoldTasks) {
+      eventsRepository.editEvent(eventId, eventWithRole)
+      return
+    }
+
+    // Get the necessary objects.
+    val user = usersRepository.getUser(userId)
+    val tasks = tasksRepository.getAllTasks(eventId)
+
+    // Compute the new versions that have to be stored.
+    val newTasks = tasks.map { task ->
+      if (task.assignees.any { it.uid == userId }) task.removeAssignee(userId) else task
+    }
+    checkNoChangeWaits(tasks, newTasks)
+    val newEvent = eventWithRole.copy(tasks = newTasks)
+    var newUser = user
+    for ((old, new) in tasks.zip(newTasks)) {
+      if (old != new && newUser.tasksAssigned.contains(old.taskId)) {
+        newUser = newUser.removeAssignedTask(old.taskId)
+      }
+    }
+
+    // Store the changes.
+    val undoProcess = ArrayDeque<suspend () -> Unit>()
+    try {
+
+      eventsRepository.editEvent(eventId, newEvent)
+      undoProcess.addFirst { eventsRepository.editEvent(eventId, event) }
+
+      editTasksAndUser(tasks, newTasks, user, newUser, undoProcess)
+    } catch (e: Exception) {
+      rollback(undoProcess, e)
+      throw e
+    }
   }
 
   /**
@@ -457,10 +582,12 @@ interface DataRepository {
    * This function does not check that the user is a member of the [Event] the [Task] belongs to:
    * the caller is responsible for it.
    *
+   * Offline, it is kept and done again on reconnect (see [pendingChanges]).
+   *
    * @param taskId The identifier of the [Task] to join.
    * @param userId The [User.uid] of the user joining it.
    * @throws NoSuchElementException If the task, its event or the user does not exist.
-   * @throws IllegalStateException If the task is already full.
+   * @throws IllegalStateException If the task is completed or already full.
    * @throws IllegalArgumentException If the user is already assigned to the task.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
@@ -482,6 +609,8 @@ interface DataRepository {
 
     val newEvent = event.copy(tasks = event.tasks.map { if (it.taskId == taskId) newTask else it })
 
+    if (keptForLater(TaskAction(TaskActionType.TAKE, taskId, userId))) return
+
     // Store the changes.
     changeAssignment(event, newEvent, task, newTask, user, newUser)
   }
@@ -489,6 +618,8 @@ interface DataRepository {
   /**
    * Removes a [User] from the assignees of a [Task], in the task and in its [Event], and the task
    * from the user's [User.tasksAssigned], even if the user is its owner.
+   *
+   * Offline, it is kept and done again on reconnect (see [pendingChanges]).
    *
    * @param taskId The identifier of the [Task] to quit.
    * @param userId The [User.uid] of the user quitting it.
@@ -509,8 +640,28 @@ interface DataRepository {
     val newUser = user.removeAssignedTask(taskId)
     val newEvent = event.copy(tasks = event.tasks.map { if (it.taskId == taskId) newTask else it })
 
+    if (keptForLater(TaskAction(TaskActionType.GIVE_BACK, taskId, userId))) return
+
     // Store the changes.
     changeAssignment(event, newEvent, task, newTask, user, newUser)
+  }
+
+  /**
+   * Marks a [Task] done on its latest stored version, so that only [Task.completed] changes and
+   * what others changed in the meantime is kept. A task already done is not written again. Offline,
+   * it is kept and done again on reconnect (see [pendingChanges]).
+   *
+   * This function does not check that the user may mark the task done: the caller is responsible
+   * for it.
+   *
+   * @param taskId The identifier of the [Task] to mark done.
+   * @param userId The [User.uid] of the user marking it done.
+   * @throws NoSuchElementException If the task does not exist.
+   */
+  suspend fun markTaskDone(taskId: String, userId: String) {
+    val task = tasksRepository.getTask(taskId)
+    if (keptForLater(TaskAction(TaskActionType.MARK_DONE, taskId, userId))) return
+    if (!task.completed) tasksRepository.editTask(taskId, task.complete())
   }
 
   /**
@@ -548,6 +699,35 @@ interface DataRepository {
       rollback(undoProcess, e)
       throw e
     }
+  }
+
+  /**
+   * Stores the new version of each [Task] that changed, then the new version of a [User], and
+   * remembers how to undo each write, in the same way as the other writes of an operation.
+   *
+   * @param tasks The current versions of the tasks, read before any write.
+   * @param newTasks The new versions of the tasks, in the same order as [tasks]. A task equal to
+   *   its current version is not written.
+   * @param user The current version of the user, read before any write.
+   * @param newUser The new version of the user.
+   * @param undoProcess The undos of the operation, to which the undo of each write is added.
+   */
+  private suspend fun editTasksAndUser(
+      tasks: List<Task>,
+      newTasks: List<Task>,
+      user: User,
+      newUser: User,
+      undoProcess: ArrayDeque<suspend () -> Unit>,
+  ) {
+    for ((old, new) in tasks.zip(newTasks)) {
+      if (old != new) {
+        tasksRepository.editTask(new.taskId, new)
+        undoProcess.addFirst { tasksRepository.editTask(old.taskId, old) }
+      }
+    }
+
+    usersRepository.editUser(user.uid, newUser)
+    undoProcess.addFirst { usersRepository.editUser(user.uid, user) }
   }
 
   /**

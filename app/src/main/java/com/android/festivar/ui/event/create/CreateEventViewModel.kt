@@ -21,6 +21,7 @@ import com.android.festivar.ui.components.datetime.endDateError
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.EventImageState
 import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
 import com.android.festivar.ui.event.computeEndDateTime
 import com.android.festivar.ui.event.computeStartDateTime
@@ -58,18 +59,31 @@ data class CreateEventUIState(
     /** The place to save for [query], `null` for a text without a position. */
     val selectedPlace: Location? = null,
     val notes: String = "",
-    val isSaving: Boolean = false,
+    override val isSaving: Boolean = false,
     val createdEventId: String? = null,
     val showDiscardConfirmation: Boolean = false,
     val isDiscarded: Boolean = false,
-    val showDeleteImageConfirmation: Boolean = false,
+    override val showDeleteImageConfirmation: Boolean = false,
     val canCreateEvent: Boolean = true,
     val zone: ZoneId = ZoneId.systemDefault(),
-    @StringRes val errorMsg: Int? = null,
-    val imageUrl: String? = null,
-) {
-  val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
+    @StringRes override val errorMsg: Int? = null,
+    override val imageUrl: String? = null,
+) : EventImageState<CreateEventUIState> {
+  override val defersImageDeletion: Boolean
+    get() = false
+
+  override fun withImageFields(
+      imageUrl: String?,
+      isSaving: Boolean,
+      @StringRes errorMsg: Int?,
+      showDeleteImageConfirmation: Boolean,
+  ) =
+      copy(
+          imageUrl = imageUrl,
+          isSaving = isSaving,
+          errorMsg = errorMsg,
+          showDeleteImageConfirmation = showDeleteImageConfirmation,
+      )
 
   val startDateTime: ZonedDateTime?
     get() = computeStartDateTime(range.startDate, range.startTime, zone)

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="ar_back">Back</string>
     <string name="ar_checking">Checking whether this phone can show AR</string>
@@ -27,9 +28,9 @@
     <string name="ar_sheet_scanning_title">Looking for the ground</string>
     <string name="ar_sheet_scanning_body">Point the camera at the ground and move the phone slowly from side to side.</string>
     <string name="ar_sheet_found_title">Ground found</string>
-    <string name="ar_sheet_found_body">Tap the ground where the anchor should go.</string>
+    <string name="ar_sheet_found_body">Tap the ground at your feet.</string>
     <string name="ar_sheet_placed_title">Anchor placed</string>
-    <string name="ar_sheet_placed_body">Tap the ground again to move it.</string>
+    <string name="ar_sheet_placed_body">The layout is drawn around you. Realign places the anchor again.</string>
     <string name="ar_kind_stage">Stage</string>
     <string name="ar_kind_tent">Tent</string>
     <string name="ar_kind_table">Table</string>
@@ -38,12 +39,25 @@
     <string name="ar_kind_other">Other</string>
     <string name="ar_layout_loading">Loading the objects</string>
     <string name="ar_layout_empty">No objects yet.</string>
+    <string name="ar_layout_empty_editor">Place the anchor to add the first object.</string>
+    <string name="ar_layout_empty_editor_ready">You can add the first object.</string>
     <string name="ar_layout_objects_unavailable">The objects could not be loaded.</string>
+    <string name="ar_layout_write_failed">That could not be saved. Try again.</string>
+    <string name="ar_layout_added">Object added.</string>
+    <string name="ar_layout_deleted">Object deleted.</string>
     <string name="ar_layout_heading_unknown">The direction could not be read. Turn the layout by hand.</string>
     <string name="ar_layout_turn_left">Turn the layout left</string>
     <string name="ar_layout_turn_right">Turn the layout right</string>
     <string name="ar_layout_realign">Realign</string>
     <string name="ar_layout_cancel">Cancel</string>
+    <string name="ar_layout_add">Add</string>
+    <string name="ar_layout_add_title">Add an object</string>
+    <string name="ar_layout_add_name">Name</string>
+    <string name="ar_layout_add_name_blank">Give the object a name.</string>
+    <string name="ar_layout_adding_hint">Tap the ground where it goes.</string>
+    <string name="ar_layout_delete">Delete</string>
+    <string name="ar_layout_delete_title">Delete %1$s?</string>
+    <string name="ar_layout_delete_body">It is removed for everyone at this event.</string>
     <string name="ar_layout_size">%1$s × %2$s m</string>
     <string name="ar_anchor_title">You are standing at</string>
     <string name="ar_anchor_origin">Event location</string>

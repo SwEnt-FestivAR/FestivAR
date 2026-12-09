@@ -25,8 +25,8 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.task.create.CreateTaskUiState
-import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
+import com.android.festivar.ui.task.MAX_MAX_ASSIGN
+import com.android.festivar.ui.task.TaskFormState
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -1036,7 +1036,7 @@ class EditTaskUiStateTest {
   private val untouched =
       EditTaskUiState(
           task = bare,
-          form = CreateTaskUiState(title = "Run", zone = zone),
+          form = TaskFormState(title = "Run", zone = zone),
           isLoading = false,
       )
   private val edited = untouched.copy(form = untouched.form.copy(location = "Stage"))

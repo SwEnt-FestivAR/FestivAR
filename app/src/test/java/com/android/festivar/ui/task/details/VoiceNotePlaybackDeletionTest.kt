@@ -117,6 +117,17 @@ class VoiceNotePlaybackDeletionTest {
     assertEquals(PlayerState.Idle, subject.state.value)
   }
 
+  /** Breaks if the playback does not give the position of the player. */
+  @Test
+  fun playback_positionFollowsThePlayer() {
+    val subject = VoiceNotePlayback(player) { note.audioUrl }
+    subject.toggle()
+
+    player.seekTo(Duration.ofSeconds(3))
+
+    assertEquals(Duration.ofSeconds(3), subject.position.value)
+  }
+
   /** Breaks if releasing playback does not release the player. */
   @Test
   fun playback_releaseReleasesThePlayer() {
@@ -220,7 +231,10 @@ class VoiceNotePlaybackDeletionTest {
     assertTrue(storage.deletions.isEmpty())
   }
 
-  /** Breaks if callbacks expose recording or deletion controls without services. */
+  /**
+   * Breaks if a controller without services lets its user manage the note, opens the delete
+   * confirmation, or no longer forwards the microphone request when recording starts.
+   */
   @Test
   fun controller_exposesReadOnlyStateWithoutServices() {
     val controller = VoiceNoteController(scope, host, null)

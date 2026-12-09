@@ -3,7 +3,9 @@ package com.android.festivar.model.map.placedobject
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
@@ -170,6 +172,27 @@ class PlacedObjectsRepositoryFirebaseTest {
       emissions.awaitList(emptyList())
     } finally {
       job.cancel()
+    }
+  }
+
+  /** Breaks if the objects of an event read online cannot be read again offline. */
+  @Test
+  fun getObjects_offline_returnsTheObjectsReadBefore() = runBlocking {
+    repository.addObject(stage)
+    repository.getObjects(eventId)
+
+    assertEquals(listOf(stage), whileOffline { repository.getObjects(eventId) })
+  }
+
+  /** Breaks if the objects of an event never read are shown offline as an empty site. */
+  @Test
+  fun getObjects_offline_throwsNotCachedForAnEventNeverRead() {
+    runBlocking {
+      whileOffline {
+        assertThrows(NotCachedException::class.java) {
+          runBlocking { repository.getObjects(otherEventId) }
+        }
+      }
     }
   }
 

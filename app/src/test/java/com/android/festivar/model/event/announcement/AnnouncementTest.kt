@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.event.announcement
 
 import java.time.ZoneId
@@ -15,14 +16,14 @@ class AnnouncementTest {
   // Messages of the `init` block of Announcement, in the order in which the rules are checked.
   private val announcementIdMessage = "The announcementId cannot be empty."
   private val titleMessage = "The title cannot be empty."
+  private val titleLimitMessage = "The title cannot exceed 80 characters."
   private val authorIdMessage = "The authorId cannot be empty."
+  private val contentLimitMessage = "The content cannot exceed 500 characters."
   private val blankLinkMessage = "A link cannot be empty."
   private val duplicateLinkMessage = "A link is duplicated."
 
   // Messages of the functions of Announcement.
   private val editTimeMessage = "The modification cannot be before the previous one."
-  private val linkAlreadyExistsMessage = "The link already exists."
-  private val linkNotPresentMessage = "This link is not present in this Announcement."
 
   private val updatedAt = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich"))
 
@@ -34,7 +35,6 @@ class AnnouncementTest {
 
   private val link1 = "https://example.com/1"
   private val link2 = "https://example.com/2"
-  private val link3 = "https://example.com/3"
 
   /** Builds an announcement with valid default values, so that only the given fields matter. */
   private fun announcement(
@@ -107,6 +107,35 @@ class AnnouncementTest {
     assertInvalid(titleMessage) { announcement(title = " \t\n") }
   }
 
+  /**
+   * Breaks if a title over 80 or a content over 500 characters can be built, read from storage or
+   * set by an edit, or if a text exactly at its limit is refused.
+   */
+  @Test
+  fun aTextOverItsLimitIsRefusedHoweverItArrivesAndOneAtTheLimitIsAccepted() {
+    val maxTitle = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH)
+    val maxContent = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH)
+    val overTitle = maxTitle + "t"
+    val overContent = maxContent + "c"
+    val valid = announcementWith()
+
+    val atTheLimit = announcement(title = maxTitle).copy(content = maxContent)
+    assertEquals(atTheLimit, Announcement.fromMap(atTheLimit.toMap()))
+    assertEquals(maxTitle, valid.editTitle(maxTitle, later).title)
+    assertEquals(maxContent, valid.editContent(maxContent, later).content)
+
+    assertInvalid(titleLimitMessage) { announcement(title = overTitle) }
+    assertInvalid(contentLimitMessage) { valid.copy(content = overContent) }
+    assertInvalid(titleLimitMessage) {
+      Announcement.fromMap(valid.toMap() + ("title" to overTitle))
+    }
+    assertInvalid(contentLimitMessage) {
+      Announcement.fromMap(valid.toMap() + ("content" to overContent))
+    }
+    assertInvalid(titleLimitMessage) { valid.editTitle(overTitle, later) }
+    assertInvalid(contentLimitMessage) { valid.editContent(overContent, later) }
+  }
+
   /** Breaks if an announcement with an empty or blank authorId is accepted. */
   @Test
   fun aBlankAuthorIdIsRefused() {
@@ -130,15 +159,12 @@ class AnnouncementTest {
   // Time of the modification, the same rule for every edit function
   // ---------------------------------------------------------------------------------------- //
 
-  /** The six edit functions, called on [announcementWith] with valid values at a given time. */
+  /** The three edit functions, called on [announcementWith] with valid values at a given time. */
   private val edits: List<(ZonedDateTime) -> Announcement> =
       listOf(
           { at -> announcementWith().editTitle("New title", at) },
           { at -> announcementWith().editContent("New", at) },
           { at -> announcementWith().editPriority(AnnouncementPriority.INFO, at) },
-          { at -> announcementWith().addLink(link3, at) },
-          { at -> announcementWith().removeLink(link1, at) },
-          { at -> announcementWith().editLinks(listOf(link3), at) },
       )
 
   /** Breaks if an edit function accepts a time before updatedAt, even by one nanosecond. */
@@ -163,7 +189,7 @@ class AnnouncementTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // editTitle, editContent, editPriority and editLinks
+  // editTitle, editContent and editPriority
   // ---------------------------------------------------------------------------------------- //
 
   /** Breaks if editTitle changes another field than the title and updatedAt, or the original. */
@@ -214,109 +240,6 @@ class AnnouncementTest {
     assertEquals(AnnouncementPriority.URGENT, announcement.priority)
   }
 
-  /**
-   * Breaks if editLinks changes another field than the links and updatedAt, or refuses an empty
-   * list.
-   */
-  @Test
-  fun editLinksReplacesOnlyTheLinksAndUpdatedAt() {
-    val announcement = announcementWith()
-
-    assertEquals(
-        announcement.copy(links = listOf(link3), updatedAt = later),
-        announcement.editLinks(listOf(link3), later),
-    )
-    assertTrue(announcement.editLinks(emptyList(), later).links.isEmpty())
-  }
-
-  /** Breaks if editLinks accepts a list with a blank or a duplicated link. */
-  @Test
-  fun editLinksRefusesABlankOrDuplicatedLink() {
-    val announcement = announcementWith()
-
-    assertInvalid(blankLinkMessage) { announcement.editLinks(listOf(link1, ""), later) }
-    assertInvalid(duplicateLinkMessage) { announcement.editLinks(listOf(link1, link1), later) }
-  }
-
-  // ---------------------------------------------------------------------------------------- //
-  // addLink and removeLink
-  // ---------------------------------------------------------------------------------------- //
-
-  /**
-   * Breaks if addLink does not add the link at the end and update updatedAt, or changes the
-   * original.
-   */
-  @Test
-  fun addLinkAddsTheLinkAtTheEnd() {
-    val announcement = announcementWith(links = listOf(link1, link2))
-
-    val result = announcement.addLink(link3, later)
-
-    assertEquals(announcement.copy(links = listOf(link1, link2, link3), updatedAt = later), result)
-    assertEquals(listOf(link1, link2), announcement.links)
-  }
-
-  /** Breaks if addLink fails on an announcement without any link. */
-  @Test
-  fun addLinkWorksOnAnAnnouncementWithoutAnyLink() {
-    assertEquals(listOf(link1), announcementWith(links = emptyList()).addLink(link1, later).links)
-  }
-
-  /** Breaks if addLink accepts a blank link. */
-  @Test
-  fun addLinkRefusesABlankLink() {
-    assertInvalid(blankLinkMessage) { announcementWith().addLink(" ", later) }
-  }
-
-  /** Breaks if addLink accepts a link already in the announcement. */
-  @Test
-  fun addLinkRefusesALinkAlreadyInTheAnnouncement() {
-    assertInvalid(linkAlreadyExistsMessage) {
-      announcementWith(links = listOf(link1)).addLink(link1, later)
-    }
-  }
-
-  /** Breaks if removeLink removes another link, changes the order of the others or the original. */
-  @Test
-  fun removeLinkRemovesOnlyTheGivenLink() {
-    val announcement = announcementWith(links = listOf(link1, link2, link3))
-
-    val result = announcement.removeLink(link2, later)
-
-    assertEquals(announcement.copy(links = listOf(link1, link3), updatedAt = later), result)
-    assertEquals(listOf(link1, link2, link3), announcement.links)
-  }
-
-  /** Breaks if removing the last link does not leave the announcement without any link. */
-  @Test
-  fun removingTheLastLinkGivesAnAnnouncementWithoutAnyLink() {
-    assertTrue(announcementWith(links = listOf(link1)).removeLink(link1, later).links.isEmpty())
-  }
-
-  /** Breaks if removeLink accepts a link that is not in the announcement. */
-  @Test
-  fun removeLinkRefusesALinkNotInTheAnnouncement() {
-    assertInvalid(linkNotPresentMessage) {
-      announcementWith(links = listOf(link1)).removeLink(link2, later)
-    }
-  }
-
-  // ---------------------------------------------------------------------------------------- //
-  // togglePin
-  // ---------------------------------------------------------------------------------------- //
-
-  /** Breaks if togglePin does not pin then unpin, or changes another field such as updatedAt. */
-  @Test
-  fun togglePinPinsThenUnpinsAndKeepsUpdatedAt() {
-    val announcement = announcementWith()
-
-    val pinned = announcement.togglePin()
-
-    assertEquals(announcement.copy(pinned = true), pinned)
-    assertEquals(announcement, pinned.togglePin())
-    assertFalse(announcement.pinned)
-  }
-
   // ---------------------------------------------------------------------------------------- //
   // toMap / fromMap, the format stored in Firestore
   // ---------------------------------------------------------------------------------------- //
@@ -327,7 +250,7 @@ class AnnouncementTest {
    */
   @Test
   fun toMapKeepsEveryFieldAndFromMapReadsItBack() {
-    val full = announcementWith().togglePin()
+    val full = announcementWith().copy(pinned = true)
 
     assertEquals(
         mapOf(
@@ -349,7 +272,7 @@ class AnnouncementTest {
   @Test
   fun fromMapGivesTheDefaultsToAnAbsentOrNullOptionalField() {
     val optional = listOf("content", "links", "pinned")
-    val stored = announcementWith().togglePin().toMap()
+    val stored = announcementWith().copy(pinned = true).toMap()
     val expected = announcementWith(links = emptyList()).copy(content = "")
 
     assertEquals(expected, Announcement.fromMap(stored - optional.toSet()))
