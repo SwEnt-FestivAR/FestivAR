@@ -13,6 +13,8 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.authentication.InvalidCredentialsException
+import com.android.festivar.model.authentication.NoNetworkException
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.coEvery
@@ -78,7 +80,7 @@ class LoginViewModelTest {
   fun signInWithEmptyCredentialsShowsErrorWithoutCallingRepository() {
     viewModel.signIn()
 
-    assertEquals("Enter your email address and password", viewModel.uiState.value.errorMsg)
+    assertEquals(R.string.auth_enter_credentials, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 0) { authRepository.signInWithEmailAndPassword(any(), any()) }
   }
@@ -100,7 +102,7 @@ class LoginViewModelTest {
 
     viewModel.signIn()
 
-    assertEquals("Enter your email address and password", viewModel.uiState.value.errorMsg)
+    assertEquals(R.string.auth_enter_credentials, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 0) { authRepository.signInWithEmailAndPassword(any(), any()) }
   }
@@ -119,7 +121,7 @@ class LoginViewModelTest {
     assertFalse(viewModel.uiState.value.isSignedIn)
     assertFalse(viewModel.uiState.value.isLoading)
     assertEquals(
-        "Unable to sign in. Check your details and try again.",
+        R.string.auth_signin_failed,
         viewModel.uiState.value.errorMsg,
     )
   }
@@ -175,7 +177,7 @@ class LoginViewModelTest {
     assertFalse(viewModel.uiState.value.isSignedIn)
     assertFalse(viewModel.uiState.value.isLoading)
     assertEquals(
-        "Unable to sign in. Check your details and try again.",
+        R.string.auth_signin_failed,
         viewModel.uiState.value.errorMsg,
     )
   }
@@ -194,7 +196,7 @@ class LoginViewModelTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(
-        "Unable to sign in. Check your details and try again.",
+        R.string.auth_signin_failed,
         viewModel.uiState.value.errorMsg,
     )
     assertFalse(viewModel.uiState.value.isLoading)
@@ -242,7 +244,7 @@ class LoginViewModelTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(
-        "Unable to sign in. Check your details and try again.",
+        R.string.auth_signin_failed,
         viewModel.uiState.value.errorMsg,
     )
     assertFalse(viewModel.uiState.value.isLoading)
@@ -264,7 +266,7 @@ class LoginViewModelTest {
     viewModel.signInWithGoogle(context, credentialManager)
     shadowOf(Looper.getMainLooper()).idle()
 
-    assertEquals("Sign-in cancelled", viewModel.uiState.value.errorMsg)
+    assertEquals(R.string.auth_signin_cancelled, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 0) { authRepository.signInWithGoogle(any()) }
   }
@@ -282,7 +284,7 @@ class LoginViewModelTest {
     viewModel.signInWithGoogle(context, credentialManager)
     shadowOf(Looper.getMainLooper()).idle()
 
-    assertEquals("Failed to get credentials", viewModel.uiState.value.errorMsg)
+    assertEquals(R.string.auth_failed_credentials, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 0) { authRepository.signInWithGoogle(any()) }
   }
@@ -302,7 +304,7 @@ class LoginViewModelTest {
     viewModel.signInWithGoogle(context, credentialManager)
     shadowOf(Looper.getMainLooper()).idle()
 
-    assertEquals("No credentials available", viewModel.uiState.value.errorMsg)
+    assertEquals(R.string.auth_no_credentials, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 0) { authRepository.signInWithGoogle(any()) }
   }
@@ -330,5 +332,68 @@ class LoginViewModelTest {
     assertTrue(viewModel.uiState.value.isSignedIn)
     assertFalse(viewModel.uiState.value.isLoading)
     coVerify(exactly = 1) { authRepository.signInWithGoogle(credential) }
+  }
+
+  /** Breaks if InvalidCredentialsException does not map to auth_wrong_password. */
+  @Test
+  fun invalidCredentialsExceptionShowsWrongPasswordError() {
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } returns
+        Result.failure(InvalidCredentialsException("error", null))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertEquals(R.string.auth_wrong_password, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if NoNetworkException does not map to auth_no_network. */
+  @Test
+  fun noNetworkExceptionShowsNoNetworkError() {
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } returns
+        Result.failure(NoNetworkException("network error"))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertEquals(R.string.auth_no_network, viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if anonymousAuth while loading calls repository twice. */
+  @Test
+  fun anonymousAuthWhileLoadingDoesNotCallRepositoryTwice() {
+    val result = CompletableDeferred<Result<FirebaseUser>>()
+    coEvery { authRepository.signInAnonymous() } coAnswers { result.await() }
+
+    viewModel.anonymousAuth()
+    viewModel.anonymousAuth()
+    result.complete(Result.success(mockk()))
+    shadowOf(Looper.getMainLooper()).idle()
+
+    coVerify(exactly = 1) { authRepository.signInAnonymous() }
+  }
+
+  /** Breaks if signIn while loading calls repository twice. */
+  @Test
+  fun signInWhileLoadingDoesNotCallRepositoryTwice() {
+    val result = CompletableDeferred<Result<FirebaseUser>>()
+    coEvery { authRepository.signInWithEmailAndPassword("user@example.com", "secret") } coAnswers
+        {
+          result.await()
+        }
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("secret")
+
+    viewModel.signIn()
+    viewModel.signIn()
+    result.complete(Result.success(mockk()))
+    shadowOf(Looper.getMainLooper()).idle()
+
+    coVerify(exactly = 1) {
+      authRepository.signInWithEmailAndPassword("user@example.com", "secret")
+    }
   }
 }
