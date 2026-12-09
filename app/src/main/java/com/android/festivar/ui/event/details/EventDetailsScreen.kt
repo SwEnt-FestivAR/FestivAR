@@ -4,6 +4,7 @@ package com.android.festivar.ui.event.details
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Button
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -90,6 +93,7 @@ object EventDetailsScreenTestTags {
   const val OPEN_TASKS_STAT = "openTasksStat"
   const val JOIN_CODE_ROW = "joinCodeRow"
   const val JOIN_CODE_VALUE = "joinCodeValue"
+  const val JOIN_CODE_SHARE_BUTTON = "joinCodeShareButton"
   const val STATUS_CHIP = "statusChip"
   const val SUBTITLE = "eventSubtitle"
   const val DESCRIPTION = "eventDescription"
@@ -462,18 +466,22 @@ private fun EventLinkRow(
 }
 
 /**
- * The event's join code as plain text on one line with its label, in capitals as in Figma. Everyone
- * in the event sees it, so the row has no share action. The code is selectable so it can be copied,
- * and the row is one node for screen readers, which read the label then the code.
+ * The event's join code on one line with its label, in capitals as in Figma, and a share button
+ * that opens the Android share sheet with a short text holding the code, so a member can send it by
+ * WhatsApp, mail or any other app. The code is selectable so it can be copied, and the label and
+ * the code are one node for screen readers, which read the label then the code.
  *
- * @param code the join code to show.
+ * @param code the join code to show and share.
  */
 @Composable
 private fun JoinCodeRow(code: String) {
+  val context = LocalContext.current
+  val shareText = stringResource(R.string.event_details_share_join_code_text, code)
   Row(
       modifier =
           Modifier.fillMaxWidth()
-              .padding(vertical = 12.dp)
+              // The 48dp share button sets the height: 2dp keeps the row as tall as before it
+              .padding(vertical = 2.dp)
               .semantics(mergeDescendants = true) {}
               .testTag(EventDetailsScreenTestTags.JOIN_CODE_ROW),
       verticalAlignment = Alignment.CenterVertically,
@@ -495,7 +503,33 @@ private fun JoinCodeRow(code: String) {
           softWrap = false,
       )
     }
+    IconButton(
+        onClick = { context.startActivity(shareJoinCodeIntent(shareText)) },
+        modifier = Modifier.testTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON),
+    ) {
+      Icon(
+          imageVector = Icons.Outlined.Share,
+          contentDescription = stringResource(R.string.event_details_share_join_code),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
   }
+}
+
+/**
+ * The share sheet for the join code: a chooser around a plain text [Intent.ACTION_SEND], so the
+ * user picks the app that sends it.
+ *
+ * @param text the text to share, which holds the join code.
+ * @return the chooser intent to start.
+ */
+internal fun shareJoinCodeIntent(text: String): Intent {
+  val send =
+      Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+      }
+  return Intent.createChooser(send, null)
 }
 
 /**

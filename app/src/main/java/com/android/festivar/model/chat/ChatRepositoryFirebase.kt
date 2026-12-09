@@ -6,6 +6,7 @@ import android.util.Log
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.util.UUID
 import kotlinx.coroutines.tasks.await
 
@@ -108,8 +109,18 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
         .await()
   }
 
-  override suspend fun addMessage(chatId: String, message: ChatMessage) =
+  override suspend fun addMessage(chatId: String, message: ChatMessage) {
+    try {
       updateChat(chatId) { it.addMessage(message) }
+    } catch (e: FirebaseFirestoreException) {
+      if (e.code == FirebaseFirestoreException.Code.INVALID_ARGUMENT) {
+        // Messages share one document; Firestore caps it at 1 MiB. Keep the draft and explain that
+        // users need a new chat instead of silently dropping older messages.
+        throw ChatDocumentFullException(e)
+      }
+      throw e
+    }
+  }
 
   override suspend fun deleteMessage(chatId: String, messageId: String) =
       updateChat(chatId) { it.deleteMessage(messageId) }

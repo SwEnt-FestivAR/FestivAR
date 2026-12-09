@@ -9,10 +9,10 @@ The chat details screen shows one chat: a header with its name and its event, th
 
 ## Behaviour
 
-1. Nothing is fetched when the ViewModel is created. The screen calls `load()` on every `ON_RESUME`, so the chat is fetched when the screen opens and again each time the user comes back to it (for example after editing the chat). `load()` does nothing while a load runs or a deletion has started.
-2. **Loading.** The initial state has `isLoading = true` and no chat: the body is a centred spinner (`LOADING`).
+1. Nothing is fetched when the ViewModel is created. The screen calls `load()` on every `ON_RESUME`, so the chat is fetched when the screen opens and again each time the user comes back to it (for example after editing the chat). It is also fetched when the user swipes the screen down (`onRefresh`). `load()` does nothing while a load runs or a deletion has started.
+2. **Loading.** The initial state has `isLoading = true` and no chat: the body is the loading state of `RefreshableStateList` (`RefreshableListTestTags.LOADING`). A reload over a shown chat keeps the chat and shows only the pull indicator.
 3. **Top bar.** A back arrow, then the title "Chat details" (`chat_details_title`) on one line with an ellipsis, in every state (loading, error, loaded).
-4. **Header.** Once the chat is loaded, a fixed header (not scrolled with the list) sits above the members: a 72dp `surfaceContainerHigh` circle with the `ic_groups` icon at 32dp, the chat name centred (`titleLarge`, `CHAT_NAME`), and the title of the event centred under it (`bodyMedium`, `onSurfaceVariant`, `EVENT_NAME`). There is no header before the first load succeeds, nor on the load error screen; a reload keeps it.
+4. **Header.** Once the chat is loaded, a fixed header (not scrolled with the list) sits above the members: a 72dp `surfaceContainerHigh` circle with the `ic_groups` icon at 32dp, the chat name centred (`titleLarge`, `CHAT_NAME`), and the title of the event centred under it (`bodyMedium`, `onSurfaceVariant`, `EVENT_NAME`). There is no header before the first load succeeds, nor on the load error state; a reload keeps it.
 5. **Members.** Below the header, the body shows the member count ("1 member" / "N members", the plural `join_event_members`, in `titleSmall`), then the shared `UserList` with one row per member. The name line of the signed-in user is "`<name>` (you)" (`chat_details_member_you`, through the `displayName` of `UserList`); under each name is only the role label of the member in the event (`Role.labelRes()`). A member who is no longer in the event has no role, so only the name is shown.
    - The members of the General chat (the chat whose id is the event id) are the members of the event whose role has `Permission.CAN_SEE_CHAT`, because the General chat has no stored members. The members of another chat are `chat.members`.
    - Order: highest role first, then members with a name before members without one, then by name and surname ignoring case.
@@ -23,22 +23,22 @@ The chat details screen shows one chat: a header with its name and its event, th
    - `deleteChat()` does nothing unless `canDelete` (a right, and no deletion running or done). It sets `isDeleting`, calls `DataRepository.deleteChat(chatId)` (which deletes the chat and unlinks it from its event, undoing the first write if the second fails), then sets `isDeleted`. `isDeleting` stays `true` after a success because the screen is left for good.
    - On success the screen calls `onChatDeleted()` (a `LaunchedEffect` on `isDeleted`, with the latest callback).
    - On failure `isDeleting` is reset, the chat stays shown and "Unable to delete the chat. Please try again." (`chat_details_delete_failed`) appears in a `NoticeSnackbar` with a "Dismiss" action, which calls `clearError()`.
-9. **Load error.** A failed load sets "Failed to load chat." (`chat_details_load_failed`). With no chat shown, it fills the body in the error colour with the shared `RetryButton`, which calls `load()`. With a chat already shown, the chat stays and the message is a `NoticeSnackbar` with "Dismiss". The error is cleared at the start of the next load.
+9. **Load error.** A failed load sets `hasLoadError`, which stays until a load succeeds (also while the next load runs). With no chat shown, `RefreshableStateList` shows its error state with "Failed to load chat." (`chat_details_load_failed`) and "Retry", which calls `onRefresh`. With a chat already shown, the chat stays and the error line with "Retry" is above it. The `NoticeSnackbar` with "Dismiss" is only for a failed deletion.
 10. **Losing access.** Each successful load recomputes the permissions. A user may see the chat only if they are in `event.roles`, their role has `CAN_SEE_CHAT`, and the chat is the General chat or they are in `chat.members`. When `canSeeChat` becomes `false`, the state holds no chat and no members and a `LaunchedEffect` calls `onBack()` once. `canSeeChat` starts at `true`, so the screen is not left before the first load or after a failed one.
 11. The back arrow calls `onBack`.
 
-There is no real-time listener: the screen changes only on resume or retry.
+There is no real-time listener: the screen changes only on resume, swipe down or retry.
 
 ## Screen
 
 File `app/src/main/java/com/android/festivar/ui/chat/details/ChatDetailsScreen.kt`.
 
 - `ChatDetailsScreen(viewModel, onBack, onEditChat, onChatDeleted, modifier)`: collects `viewModel.uiState`, calls `load()` in a `LifecycleEventEffect(ON_RESUME)`, runs the two `LaunchedEffect`s (`isDeleted` and `canSeeChat`) and renders `ChatDetailsContent`.
-- `ChatDetailsContent(uiState, modifier, onBack, onEditChat, onDeleteChat, onRetry, onErrorShown)`: stateless apart from the saved delete-dialog flag. A `Scaffold` with a `TopAppBar` (back `IconButton` on a `surfaceContainerHigh` container, "Chat details" title, menu), a snackbar host showing `NoticeSnackbar` when a chat is shown and `errorMsg` is set, and the body (header and members, load error or spinner).
+- `ChatDetailsContent(uiState, modifier, onBack, onEditChat, onDeleteChat, onRefresh, onErrorShown)`: stateless apart from the saved delete-dialog flag. A `Scaffold` with a `TopAppBar` (back `IconButton` on a `surfaceContainerHigh` container, "Chat details" title, menu), a snackbar host showing `NoticeSnackbar` when a chat is shown and `errorMsg` is set, and the body, a `RefreshableStateList` (pull to refresh, spinner, load error) whose only item is the page (header and members), sized with `fillParentMaxSize` because `UserList` scrolls itself.
 - Private composable `ChatHeader(name, eventTitle)`: the icon circle, the chat name and the event title.
 - Private composable `Members(members, modifier)`: the count and the `UserList` with `displayName` (the signed-in member gets "(you)", via `defaultUserListName`) and `supportingText` (the role labels).
-- Shared components used: `UserList`, `EditDeleteMenu` / `DeleteMenuItem`, `FestivarConfirmDialog`, `NoticeSnackbar`, `RetryButton`. See [[Shared components]].
-- Test tags: `ChatDetailsScreenTestTags` (`BACK_BUTTON`, `TITLE`, `CHAT_NAME`, `EVENT_NAME`, `MORE_BUTTON`, `EDIT_CHAT`, `DELETE_CHAT`, `MEMBER_COUNT`, `LOADING`, `ERROR_MESSAGE`, `DELETE_DIALOG`, `DELETE_CONFIRM_BUTTON`, `DELETE_DISMISS_BUTTON`, `ACTION_ERROR`, `ACTION_ERROR_DISMISS`).
+- Shared components used: `UserList`, `EditDeleteMenu` / `DeleteMenuItem`, `FestivarConfirmDialog`, `NoticeSnackbar`, `RefreshableStateList` (it brings the `RetryButton`). See [[Shared components]].
+- Test tags: `ChatDetailsScreenTestTags` (`BACK_BUTTON`, `TITLE`, `CHAT_NAME`, `EVENT_NAME`, `MORE_BUTTON`, `EDIT_CHAT`, `DELETE_CHAT`, `MEMBER_COUNT`, `DELETE_DIALOG`, `DELETE_CONFIRM_BUTTON`, `DELETE_DISMISS_BUTTON`, `ACTION_ERROR`, `ACTION_ERROR_DISMISS`). The loading, error and retry states are found with `RefreshableListTestTags`.
 - Previews: `ChatDetailsOrganizerPreview`, `ChatDetailsVolunteerPreview`, `ChatDetailsLoadErrorPreview`.
 - Strings: `app/src/main/res/values/strings_chat_details.xml` and its French counterpart.
 
@@ -56,7 +56,8 @@ File `app/src/main/java/com/android/festivar/ui/chat/details/ChatDetailsScreen.k
 | `permissions: ChatDetailsPermissions` | Updated by each successful load. |
 | `isLoading: Boolean = true` | A load runs, or none has run yet. |
 | `isDeleting`, `isDeleted: Boolean = false` | A deletion runs; the chat is deleted. |
-| `errorMsg: Int? = null` | String resource of the latest failure. |
+| `errorMsg: Int? = null` | String resource of the failed deletion only; a load never sets it. |
+| `hasLoadError: Boolean = false` | The latest load failed; stays until a load succeeds. |
 | `isGeneralChat` (computed) | `chat.chatId == chat.eventId`. |
 | `canDelete` (computed) | A chat, `permissions.canDeleteChat`, not deleting, not deleted. |
 
@@ -64,7 +65,7 @@ File `app/src/main/java/com/android/festivar/ui/chat/details/ChatDetailsScreen.k
 
 Public functions: `load()`, `deleteChat()`, `clearError()`.
 
-`load()`: sets `isLoading = true` and clears the error, then in `viewModelScope` gets the chat, then its event (`chat.eventId`), computes the permissions, fetches the members only if the user may see the chat (users in parallel), and updates the state. Any exception except a `CancellationException` is logged and sets `isLoading = false` and `chat_details_load_failed`; what was shown is kept.
+`load()`: sets `isLoading = true` and clears `errorMsg`, then in `viewModelScope` gets the chat, then its event (`chat.eventId`), computes the permissions, fetches the members only if the user may see the chat (users in parallel), and updates the state. A success also sets `hasLoadError = false`. Any exception except a `CancellationException` is logged and sets `isLoading = false` and `hasLoadError = true`; `errorMsg` is not set and what was shown is kept.
 
 ## Model
 
@@ -90,4 +91,5 @@ The screen has no route and no navigator yet: nothing in `chatGraph` or `AppScre
 - [[Events]]
 - [[Profile and users]]
 - [[Shared components]]
+- [[Refreshable state list]]
 - [[Data repository]]

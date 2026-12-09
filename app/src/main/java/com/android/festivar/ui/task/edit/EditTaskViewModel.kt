@@ -153,7 +153,7 @@ private fun CreateTaskUiState.normalised(): CreateTaskUiState =
         titleEdited = false,
         allowPast = true,
         isSaving = false,
-        isCreated = false,
+        createdTaskId = null,
         errorMsg = null,
     )
 
