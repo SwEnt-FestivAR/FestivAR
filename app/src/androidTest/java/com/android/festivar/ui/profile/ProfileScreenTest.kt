@@ -139,6 +139,8 @@ class ProfileScreenTest {
     )
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sami")
     saveButton().performClick()
+    // Back is only blocked once the screen has recomposed with the running save.
+    composeTestRule.waitForIdle()
   }
 
   /** A users repository whose fetch never ends, so the profile stays loading. */
