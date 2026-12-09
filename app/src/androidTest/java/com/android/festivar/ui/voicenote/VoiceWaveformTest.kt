@@ -28,9 +28,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * How the waveform is drawn, at a density of 1 so that a dp is a pixel: the bar number i starts at x
- * = i * [STEP]. The sizes are read from [BAR_WIDTH], [BAR_GAP] and [MAX_BAR_HEIGHT], so that a change
- * of the look does not break the tests.
+ * How the waveform is drawn, at a density of 1 so that a dp is a pixel: the bar number i starts at
+ * x = i * [STEP]. The sizes are read from [BAR_WIDTH], [BAR_GAP] and [MAX_BAR_HEIGHT], so that a
+ * change of the look does not break the tests.
  */
 @RunWith(AndroidJUnit4::class)
 class VoiceWaveformTest {
@@ -160,7 +160,9 @@ class VoiceWaveformTest {
     val BAR_PX = BAR_WIDTH.value.toInt()
     /** The room of a bar: the bar and the gap after it. */
     val STEP = (BAR_WIDTH + BAR_GAP).value.toInt()
-    /** A loud bar is as high as the waveform; one pixel is left for the antialiasing of its ends. */
+    /**
+     * A loud bar is as high as the waveform; one pixel is left for the antialiasing of its ends.
+     */
     val FULL_HEIGHT = MAX_BAR_HEIGHT.value.toInt() - 1
     /** A silent bar is a dot as high as a bar is wide; two pixels are left for the antialiasing. */
     val DOT_HEIGHT = BAR_PX + 2
