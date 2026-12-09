@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar
 
 import android.util.Log
@@ -55,6 +56,7 @@ import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
@@ -116,12 +118,12 @@ class EndToEndTest {
    * Breaks if a new member, on the real app and the Firebase emulators, cannot walk the whole
    * journey: sign up and land on the empty events overview with its Join button, type the join code
    * of the seeded event and join it, land on its details with its title, open its tasks as a team
-   * lead, add a task through the create form and find it listed, open it and take it so that Give
-   * back shows, go back through the overview and the details to the events and find the event under
-   * the upcoming chip, sign out from the profile, sign back in through the login form and find the
-   * event again. It also breaks if the join or the task are not stored: the event does not list the
-   * member, the member does not list the event, or the task does not belong to the event with the
-   * member on it.
+   * lead, add a task through the create form, land on the details of the new task and take it so
+   * that Give back shows, go back to the overview and find the taken task under the Mine chip, go
+   * back through the details to the events and find the event under the upcoming chip, sign out
+   * from the profile, sign back in through the login form and find the event again. It also breaks
+   * if the join or the task are not stored: the event does not list the member, the member does not
+   * list the event, or the task does not belong to the event with the member on it.
    */
   @Test
   fun aNewMemberSignsUpJoinsAnEventByItsCodeAddsATaskTakesItAndSignsOut() {
@@ -146,7 +148,7 @@ class EndToEndTest {
           .assertTextEquals(event.title)
       promoteTo(Role.TEAM_LEAD)
 
-      // Its tasks: none yet, so the member adds one, saves it and finds it listed
+      // Its tasks: none yet, so the member adds one and saving opens its details
       composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).performClick()
       waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
       composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
@@ -160,20 +162,20 @@ class EndToEndTest {
           .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
           .assertIsEnabled()
           .performClick()
-      waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
-      waitUntilTextExists(TASK_TITLE)
 
-      // The task opens on its details, and taking it offers to give it back
-      composeTestRule.onNodeWithText(TASK_TITLE).performClick()
+      // The new task is already open on its details, and taking it offers to give it back
       waitUntilTagExists(TaskDetailsScreenTestTags.TAKE_BUTTON)
       composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).performClick()
       waitUntilTagExists(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON)
 
-      // Back through the overview and the details to the events, where the event is now listed
-      // under the upcoming chip; the keyboard is closed first, or back would only dismiss it
+      // Back to the overview: the taken task is full, so it left the Open chip and is found under
+      // Mine. Then back through the details to the events, where the event is now listed under the
+      // upcoming chip; the keyboard is closed first, or back would only dismiss it
       Espresso.closeSoftKeyboard()
       Espresso.pressBack()
       waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
+      composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.CHIP_MINE).performClick()
+      waitUntilTextExists(TASK_TITLE)
       Espresso.pressBack()
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       Espresso.pressBack()
@@ -640,7 +642,8 @@ class EndToEndTest {
   }
 
   /**
-   * From the board, adds the task [title] through the create form and waits for it to be listed.
+   * From the board, adds the task [title] through the create form, goes back from the details it
+   * opens and waits for the task to be listed on the board.
    */
   private fun addTaskFromTheBoard(title: String) {
     // The button shows once the board has read the role of the member in the event
@@ -654,6 +657,11 @@ class EndToEndTest {
         .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
         .assertIsEnabled()
         .performClick()
+    // Saving opens the details of the new task
+    waitUntil("the details of the task \"$title\"", TIMEOUT) {
+      composeTestRule.taskDetailsShow(title)
+    }
+    Espresso.pressBack()
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
     waitUntilTextExists(title)
   }

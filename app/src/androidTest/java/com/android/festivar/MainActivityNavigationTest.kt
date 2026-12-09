@@ -4,12 +4,11 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -65,6 +64,7 @@ import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.edit.EditTaskScreenTestTags
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
@@ -549,11 +549,11 @@ class MainActivityNavigationTest {
   }
 
   /**
-   * Breaks if Add task does not open Create task, or the saved task is not listed on return to the
-   * overview.
+   * Breaks if Add task does not open Create task, if saving does not open the details of the new
+   * task, or if back from them returns to the form instead of an overview listing the task.
    */
   @Test
-  fun addTaskOnTheOverviewOpensCreateTaskAndTheNewTaskShowsOnReturn() {
+  fun addTaskOnTheOverviewOpensCreateTaskThenTheNewTaskDetailsAndTheOverviewListsIt() {
     val tasks = TasksRepositoryLocal()
     TasksRepositoryProvider.repository = tasks
     // The create screen saves through the data repository, which also adds the task to its event
@@ -592,9 +592,15 @@ class MainActivityNavigationTest {
         .performTextInput("Hang the banner")
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
 
-    // The create screen pops itself once saved, and the overview reloads on return. The local
-    // repository numbers its ids from 0, so the first saved task is row "0"; the row tag is used
-    // because the title also sits in the create screen's field while that screen leaves.
+    // Saving opens the details of the new task and drops the form
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.taskDetailsShow("Hang the banner")
+    }
+    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+
+    // Back from the details returns to the overview, which reloads on resume. The local
+    // repository numbers its ids from 0, so the first saved task is row "0".
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
     waitUntilTagExists(TaskOverviewScreenTestTags.row("0"))
     composeTestRule
@@ -911,9 +917,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE).fetchSemanticsNodes().any {
-        it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Hang the banner"
-      }
+      composeTestRule.taskDetailsShow("Hang the banner")
     }
     composeTestRule
         .onNodeWithTag(TaskDetailsScreenTestTags.TITLE)
