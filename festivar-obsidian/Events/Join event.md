@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
@@ -20,22 +21,22 @@ The join screen lets any signed-in user, anonymous accounts included, become a m
 - Each card has one button:
   - "Join as a volunteer" when the user is not a member of that event;
   - "Open event" when they already are, with the line "You are already in this event." above it.
-- Tapping the button calls `join(eventId)`. All buttons and the code field are disabled while it runs. The event and the stored user are read again, then:
+- Tapping the button calls `join(eventId)`. While it runs, the code field, the six code cells and every card button are disabled, and back, from the top bar arrow and from the system, does nothing (see [[Form back handling]]). The event and the stored user are read again, then:
   - not a member, event not in `joinedEvents`: `dataRepository.joinEvent(eventId, userId)`;
   - a member, but the event is missing from the user's `joinedEvents`: only the user is repaired with `usersRepository.editUser(userId, user.addJoinedEvent(eventId))`;
   - not a member, but the user's `joinedEvents` lists the event: the stale entry is removed, then `dataRepository.joinEvent` is called;
   - a member on both sides: nothing is written.
 - On success the screen navigates to the details of the event and the join screen is removed from the back stack. `onEventOpened()` then clears `joinedEventId` so a recomposition does not navigate twice.
-- On failure: "Could not join the event. Try again.", or "Could not open the event. Try again." when the card said the user was already a member. The code field gets the focus and the keyboard back so the user can retry.
+- On failure: "Could not join the event. Try again.", or "Could not open the event. Try again." when the card said the user was already a member. Everything is enabled again, the code field gets the focus and the keyboard back so the user can retry, and back leaves as usual.
 - An event whose id has fewer than six letters and digits has a shorter code and cannot be matched by this form (documented on `JOIN_CODE_LENGTH`).
 
 ## Screen
 
 File `ui/event/join/JoinEventScreen.kt`.
 
-- `JoinEventScreen(viewModel, onBack, onOpenEvent)`: collects `uiState` with `collectAsStateWithLifecycle`; a `LaunchedEffect(uiState.joinedEventId)` calls `onOpenEvent(id)` then `viewModel.onEventOpened()`; draws `JoinEventContent` with `requestFocusOnEntry = true`.
+- `JoinEventScreen(viewModel, onBack, onOpenEvent)`: collects `uiState` with `collectAsStateWithLifecycle`; a `LaunchedEffect(uiState.joinedEventId)` calls `onOpenEvent(id)` then `viewModel.onEventOpened()`; draws `JoinEventContent` with `requestFocusOnEntry = true`, inside a `FormBackHandling` (no discard dialog) that ignores back while `isJoining` and otherwise calls `onBack`. The back arrow of the content calls its `requestBack`.
 - `JoinEventContent(state, onBack, onCode, onJoin, requestFocusOnEntry = false)`: stateless. A `Scaffold` with a `TopAppBar` holding only the back arrow, then a scrollable column: title, subtitle, the code box, the "several" line, the cards, the "not found" line, the error line.
-  - The code box is an invisible `BasicTextField` (`alpha(0f)`, capital letters, ASCII keyboard, no autocorrect) stretched over a row of six bordered boxes. The box at index `code.length` has a thicker, darker border. Accessibility labels: the field is "Join code", the row reads "Code is empty" or "Code so far: <code>", each cell is "Code character <n>".
+  - The code box is an invisible `BasicTextField` (`alpha(0f)`, capital letters, ASCII keyboard, no autocorrect) stretched over a row of six bordered boxes. The box at index `code.length` has a thicker, darker border. Accessibility labels: the field is "Join code", the row reads "Code is empty" or "Code so far: <code>", each cell is "Code character <n>". The cells are clickable only while no join runs.
   - State held in the composable: a `FocusRequester` and two `LaunchedEffect`s (focus on entry, focus and keyboard after a failed join).
 - `FoundCard(found, enabled, onJoin)` (private): the result card.
 - It uses `formatDate` and `formatTime` from `ui/components/datetime`; no other shared component.
@@ -94,3 +95,4 @@ Functions:
 - [[Events overview]], [[Event details]], [[Event roles]]
 - [[Events model]]
 - [[Data repository]], [[Profile and users]]
+- [[Form back handling]]
