@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.map
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,6 +14,7 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Task
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
@@ -160,5 +162,25 @@ class EventMapScreenTest {
     gate.complete(Unit)
     waitUntil { isOnScreen(FestivarMapTestTags.MAP) }
     assertEquals(0, backCalls)
+  }
+
+  /** Breaks if tapping a chip does not reach the ViewModel, so the selection never changes. */
+  @Test
+  fun tappingAChipSelectsIt() {
+    val location = Location("EPFL", GeoPosition(46.52, 6.56))
+    val task =
+        Task(
+            taskId = "task-1",
+            eventId = "event-1",
+            title = "Bar",
+            location = location,
+            ownerId = "owner",
+        )
+    show(EventsRepositoryLocal(listOf(event(location).copy(tasks = listOf(task)))))
+    waitUntil { isOnScreen(EventMapTestTags.CHIP_MINE) }
+
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_MINE).performClick()
+
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_MINE).assertIsSelected()
   }
 }
