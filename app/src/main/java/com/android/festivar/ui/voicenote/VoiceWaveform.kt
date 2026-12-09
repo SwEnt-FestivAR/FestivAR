@@ -18,9 +18,9 @@ import com.android.festivar.model.audio.WAVEFORM_BAR_COUNT
 import com.android.festivar.model.audio.resampledTo
 import com.android.festivar.ui.theme.AppTheme
 
-private val BAR_WIDTH = 3.dp
-private val BAR_GAP = 3.dp
-private val MAX_BAR_HEIGHT = 22.dp
+internal val BAR_WIDTH = 3.dp
+internal val BAR_GAP = 3.dp
+internal val MAX_BAR_HEIGHT = 22.dp
 
 /**
  * The waveform of a voice note: as many bars as the width allows, centred vertically.
