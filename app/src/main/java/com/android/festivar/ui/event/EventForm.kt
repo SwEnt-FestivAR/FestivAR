@@ -5,32 +5,18 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.forms.FormBarTags
+import com.android.festivar.ui.components.forms.FormSaveBar
+import com.android.festivar.ui.components.forms.FormSaveBarStyle
+import com.android.festivar.ui.components.forms.FormTopBar
+import com.android.festivar.ui.components.forms.formColumn
 
 /** The space between the edges of the screen and the fields or the button of an event form. */
 private val EventFormEdgePadding = 12.dp
@@ -43,12 +29,6 @@ private val EventFormButtonHeight = 48.dp
 
 /** The corner radius of the button of an event form. */
 private val EventFormButtonCornerRadius = 8.dp
-
-/** The size of the spinner shown in the button while the form is saved. */
-private val EventFormSavingSpinnerSize = 16.dp
-
-/** The width of the line of that spinner. */
-private val EventFormSavingSpinnerStroke = 2.dp
 
 /** The test tags of the event forms, the same on the create and the edit screen. */
 object EventFormTestTags {
@@ -94,29 +74,37 @@ data class EventFormLabels(
     @param:StringRes val submit: Int,
 )
 
+/** The tags of the bars of the event forms. */
+private val eventFormBarTags =
+    FormBarTags(
+        title = EventFormTestTags.TITLE,
+        backButton = EventFormTestTags.BACK_BUTTON,
+        submitButton = EventFormTestTags.SUBMIT_BUTTON,
+        saveError = EventFormTestTags.SAVE_ERROR,
+        savingIndicator = EventFormTestTags.SAVING_INDICATOR,
+    )
+
+/** The save button of the event forms. */
+private val eventFormSaveBarStyle =
+    FormSaveBarStyle(
+        height = EventFormButtonHeight,
+        cornerRadius = EventFormButtonCornerRadius,
+        horizontalPadding = EventFormEdgePadding,
+        verticalPadding = EventFormButtonVerticalPadding,
+        colors = {
+          ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
+              disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+              disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        },
+    )
+
 /** The top bar of the event forms: the back button and the title of [labels]. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EventFormTopBar(labels: EventFormLabels, onBack: () -> Unit) {
-  TopAppBar(
-      title = {
-        Text(
-            text = stringResource(labels.title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.testTag(EventFormTestTags.TITLE),
-        )
-      },
-      navigationIcon = {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(EventFormTestTags.BACK_BUTTON)) {
-          Icon(
-              imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = stringResource(labels.back),
-          )
-        }
-      },
-      colors =
-          TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-  )
+  FormTopBar(labels.title, labels.back, eventFormBarTags, onBack)
 }
 
 /**
@@ -135,57 +123,22 @@ internal fun EventFormSaveBar(
     @StringRes errorMsg: Int?,
     onSubmit: () -> Unit,
 ) {
-  Column {
-    errorMsg?.let {
-      FestivarFieldError(
-          message = stringResource(it),
-          modifier = Modifier.testTag(EventFormTestTags.SAVE_ERROR),
-      )
-    }
-    Button(
-        onClick = onSubmit,
-        enabled = canSubmit,
-        modifier =
-            Modifier.fillMaxWidth()
-                .padding(
-                    horizontal = EventFormEdgePadding,
-                    vertical = EventFormButtonVerticalPadding,
-                )
-                .height(EventFormButtonHeight)
-                .testTag(EventFormTestTags.SUBMIT_BUTTON),
-        shape = RoundedCornerShape(EventFormButtonCornerRadius),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-    ) {
-      if (isSaving) {
-        CircularProgressIndicator(
-            modifier =
-                Modifier.size(EventFormSavingSpinnerSize)
-                    .testTag(EventFormTestTags.SAVING_INDICATOR),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            strokeWidth = EventFormSavingSpinnerStroke,
-        )
-      } else {
-        Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
-      }
-    }
-  }
+  FormSaveBar(
+      submit = labels.submit,
+      canSubmit = canSubmit,
+      errorMsg = errorMsg,
+      tags = eventFormBarTags,
+      style = eventFormSaveBarStyle,
+      onSubmit = onSubmit,
+      isSaving = isSaving,
+  )
 }
 
 /** The scrolling column that holds the fields of the event forms, below their top bar. */
 @Composable
 internal fun EventFormColumn(padding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
   Column(
-      modifier =
-          Modifier.fillMaxSize()
-              .padding(padding)
-              .verticalScroll(rememberScrollState())
-              .padding(horizontal = EventFormEdgePadding),
+      modifier = Modifier.formColumn(padding, PaddingValues(horizontal = EventFormEdgePadding)),
       content = content,
   )
 }
