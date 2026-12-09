@@ -226,6 +226,18 @@ class TaskOverviewViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  /** Breaks if a search showing nothing makes the event look as if it had no task, or back. */
+  @Test
+  fun hasNoTasksIgnoresTheSearchAndHoldsForAnEventWithoutTasks() {
+    val viewModel = overview()
+
+    viewModel.setQuery("zzz")
+
+    assertTrue(viewModel.uiState.value.sections.isEmpty())
+    assertFalse(viewModel.uiState.value.hasNoTasks)
+    assertTrue(overview(repo = TasksRepositoryLocal()).uiState.value.hasNoTasks)
+  }
+
   /** Breaks if the ViewModel shows a task of another event. */
   @Test
   fun onlyThisEventsTasksAppear() {

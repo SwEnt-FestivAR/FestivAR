@@ -34,6 +34,7 @@ import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
+import com.android.festivar.model.offline.PendingChangesSyncProvider
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.BottomBarNavigator
 import com.android.festivar.navigation.announcement.announcementGraph
@@ -48,6 +49,7 @@ import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.settings.applySavedSettings
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
+import com.google.firebase.FirebaseApp
 
 class MainActivity : AppCompatActivity() {
 
@@ -58,6 +60,11 @@ class MainActivity : AppCompatActivity() {
     applySavedSettings(this)
     // Starts following the network before any screen reads whether the app is online.
     ConnectivityRepositoryProvider.init(this)
+    // Sends the changes made offline each time the app is online. Firebase is not started in the
+    // unit tests, which run without its configuration.
+    if (FirebaseApp.getApps(this).isNotEmpty()) {
+      PendingChangesSyncProvider.start(ConnectivityRepositoryProvider.repository)
+    }
     // Source - https://stackoverflow.com/q/73598309
     // Posted by Alix Blaine
     // Retrieved 2026-11-05, License - CC BY-SA 4.0

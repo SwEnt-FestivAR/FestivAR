@@ -45,6 +45,7 @@ import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
@@ -253,7 +254,7 @@ class EventNavGraphTest {
     composeTestRule.runOnIdle { navController.navigate(AppScreens.editEvent(eventId)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(EditEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
@@ -262,12 +263,12 @@ class EventNavGraphTest {
         eventId,
         navController.currentBackStackEntry?.arguments?.getString("eventId"),
     )
-    val nameField = composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD)
+    val nameField = composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD)
     assertEquals(
         event.title,
         nameField.fetchSemanticsNode().config[SemanticsProperties.EditableText].text,
     )
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       navController.currentBackStackEntry?.destination?.route ==
           "${AppScreens.EventDetails.name}/{eventId}"
@@ -413,16 +414,14 @@ class EventNavGraphTest {
     composeTestRule.runOnIdle { navController.navigate(AppScreens.editEvent(eventId)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(EditEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performTextClearance()
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.NAME_FIELD)
-        .performTextInput("Updated festival")
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextClearance()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Updated festival")
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       navController.currentBackStackEntry?.destination?.route ==
           "${AppScreens.EventDetails.name}/{eventId}"
@@ -440,7 +439,7 @@ class EventNavGraphTest {
       navController.currentBackStackEntry?.destination?.route == AppScreens.EventsOverview.name
     }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SCREEN).assertDoesNotExist()
   }
 
   /** Breaks if the create event route sends a signed-up account back to the overview. */
@@ -450,7 +449,7 @@ class EventNavGraphTest {
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }

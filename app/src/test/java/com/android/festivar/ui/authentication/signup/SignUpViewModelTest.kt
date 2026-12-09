@@ -1,9 +1,13 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-// Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.ui.authentication.signup
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.R
+import com.android.festivar.model.authentication.EmailAlreadyUsedException
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.authentication.NoNetworkException
+import com.android.festivar.model.authentication.WeakPasswordException
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
@@ -15,9 +19,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(AndroidJUnit4::class)
 class SignUpViewModelTest {
   private val authRepository = FakeAuthRepository()
 
@@ -47,7 +50,9 @@ class SignUpViewModelTest {
     Assert.assertNull(state.errorMsg)
   }
 
-  /** Breaks if a failed sign-up does not show the repository's message or still signs in. */
+  /**
+   * Breaks if a failed sign-up with an unmapped exception does not fall back to auth_signup_failed.
+   */
   @Test
   fun signUp_setsErrorWhenRepositoryFails() {
     val failure = IllegalStateException("Account already exists")
@@ -58,7 +63,7 @@ class SignUpViewModelTest {
     val state = awaitState(viewModel) { it.errorMsg != null }
 
     Assert.assertFalse(state.isLoading)
-    Assert.assertEquals("Account already exists", state.errorMsg)
+    Assert.assertEquals(R.string.auth_signup_failed, state.errorMsg)
     Assert.assertFalse(state.isAuthenticated)
   }
 
@@ -101,63 +106,70 @@ class SignUpViewModelTest {
     awaitState(viewModel) { it.errorMsg != null }
   }
 
-  /** Breaks if updateEmail does not update the email in uiState. */
+  /** Breaks if signUp allows weak passwords without setting weak password error. */
   @Test
-  fun updateEmail_updatesEmailInState() {
-    val vm = SignUpViewModel(DataRepositoryLocal(authRepository))
-    vm.updateEmail("test@example.com")
-    Assert.assertEquals("test@example.com", vm.uiState.value.email)
+  fun signUp_showsErrorOnWeakPassword() {
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "short")
+    Assert.assertEquals(R.string.auth_weak_password, viewModel.uiState.value.errorMsg)
+    Assert.assertEquals(0, authRepository.signUpCallCount)
   }
 
-  /** Breaks if updatePassword does not update the password in uiState. */
+  /**
+   * Breaks if WeakPasswordException does not map to auth_weak_password when thrown by the
+   * repository.
+   */
   @Test
-  fun updatePassword_updatesPasswordInState() {
-    val vm = SignUpViewModel(DataRepositoryLocal(authRepository))
-    vm.updatePassword("password123")
-    Assert.assertEquals("password123", vm.uiState.value.password)
+  fun signUp_setsWeakPasswordErrorWhenThrownByRepository() {
+    authRepository.signUpBehavior = { _, _ ->
+      Result.failure(WeakPasswordException("errorCode", null))
+    }
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "validpassword")
+    val state = awaitState(viewModel) { it.errorMsg != null }
+    Assert.assertEquals(R.string.auth_weak_password, state.errorMsg)
   }
 
-  /** Breaks if updateConfirmPassword does not update confirmPassword in uiState. */
+  /** Breaks if EmailAlreadyUsedException does not map to auth_email_already_used. */
   @Test
-  fun updateConfirmPassword_updatesConfirmPasswordInState() {
-    val vm = SignUpViewModel(DataRepositoryLocal(authRepository))
-    vm.updateConfirmPassword("password123")
-    Assert.assertEquals("password123", vm.uiState.value.confirmPassword)
+  fun signUp_setsEmailAlreadyUsedError() {
+    authRepository.signUpBehavior = { _, _ ->
+      Result.failure(EmailAlreadyUsedException("error", null))
+    }
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "validpassword")
+    val state = awaitState(viewModel) { it.errorMsg != null }
+    Assert.assertEquals(R.string.auth_email_already_used, state.errorMsg)
   }
 
-  /** Breaks if canSubmit logic is incorrect when fields are invalid or valid. */
+  /** Breaks if NoNetworkException does not map to auth_no_network. */
   @Test
-  fun canSubmit_evaluatesConditionsCorrectly() {
-    val state =
-        SignUpUIState(
-            email = "user@example.com",
-            password = "password123",
-            confirmPassword = "password123",
-            isLoading = false,
-        )
-    Assert.assertTrue(state.canSubmit)
-
-    val invalidState = state.copy(password = "short")
-    Assert.assertFalse(invalidState.canSubmit)
+  fun signUp_setsNoNetworkError() {
+    authRepository.signUpBehavior = { _, _ -> Result.failure(NoNetworkException("network error")) }
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.signUp("user@example.com", "validpassword")
+    val state = awaitState(viewModel) { it.errorMsg != null }
+    Assert.assertEquals(R.string.auth_no_network, state.errorMsg)
   }
 
-  /** Breaks if signUp with weak password does not set errorMsg via checkPassword. */
+  /**
+   * Breaks if field updates stop propagating or canSubmit accepts mismatched or invalid
+   * credentials.
+   */
   @Test
-  fun signUp_withWeakPasswordSetsErrorMsg() {
-    val vm = SignUpViewModel(DataRepositoryLocal(authRepository))
-    vm.signUp("user@example.com", "123")
-    Assert.assertFalse(vm.uiState.value.isLoading)
-    Assert.assertNotNull(vm.uiState.value.errorMsg)
-  }
+  fun fieldsAndUpdateStatesWorkCorrectly() {
+    val viewModel = SignUpViewModel(DataRepositoryLocal(authRepository))
+    viewModel.updateEmail("user@example.com")
+    viewModel.updatePassword("validpassword")
+    viewModel.updateConfirmPassword("validpassword")
 
-  /** Breaks if signUp failure with null message does not fall back to default error message. */
-  @Test
-  fun signUp_failureWithNullMessageUsesFallbackError() {
-    authRepository.signUpBehavior = { _, _ -> Result.failure(RuntimeException()) }
-    val vm = SignUpViewModel(DataRepositoryLocal(authRepository))
-    vm.signUp("user@example.com", "password123")
-    val state = awaitState(vm) { it.errorMsg != null }
-    Assert.assertEquals("Unable to sign up.", state.errorMsg)
+    Assert.assertEquals("user@example.com", viewModel.uiState.value.email)
+    Assert.assertEquals("validpassword", viewModel.uiState.value.password)
+    Assert.assertEquals("validpassword", viewModel.uiState.value.confirmPassword)
+    Assert.assertTrue(viewModel.uiState.value.canSubmit)
+
+    viewModel.updateConfirmPassword("different")
+    Assert.assertFalse(viewModel.uiState.value.canSubmit)
   }
 
   private fun awaitState(
