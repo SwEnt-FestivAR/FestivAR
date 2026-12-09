@@ -3,6 +3,7 @@ package com.android.festivar.model.task
 
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
+import com.android.festivar.model.offline.PendingChangesStore
 import java.util.UUID
 
 /** The collection of the pending changes that hold a [TaskAction]. It is not a Firestore one. */
@@ -91,3 +92,7 @@ data class TaskAction(
     }
   }
 }
+
+/** Whether an action on the task [taskId] still waits to be sent. */
+fun PendingChangesStore.isActionWaitingOn(taskId: String): Boolean =
+    changes.value.any { it.collection == TASK_ACTIONS_COLLECTION && it.data["taskId"] == taskId }
