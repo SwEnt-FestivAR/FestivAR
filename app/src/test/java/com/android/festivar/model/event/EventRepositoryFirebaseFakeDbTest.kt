@@ -1,0 +1,117 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.android.festivar.model.event
+
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.user.USER_COLLECTION_PATH
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * [EventRepositoryFirebase] with a fake Firestore whose answers are ready at once, for the actions
+ * on members waiting offline. The instrumented tests check the rest with the Firebase emulator.
+ *
+ * Under Robolectric, since the store turns the changes into JSON with the `org.json` of Android.
+ *
+ * `e1` is stored owned by alice, with bob as staff and no task.
+ */
+@RunWith(RobolectricTestRunner::class)
+class EventRepositoryFirebaseFakeDbTest {
+  private val db = mockk<FirebaseFirestore>(relaxed = true)
+  private val events = mockk<CollectionReference>(relaxed = true)
+  private val users = mockk<CollectionReference>(relaxed = true)
+  private val store = PendingChangesStore()
+
+  @Before
+  fun setUp() {
+    // The reads ask the shared connectivity whether to read the cache only: online here.
+    ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
+    every { db.collection("events") } returns events
+    every { db.collection(USER_COLLECTION_PATH) } returns users
+    eventIsStored()
+    userExists("alice")
+    userExists("bob")
+  }
+
+  @After
+  fun tearDown() {
+    ConnectivityRepositoryProvider.reset()
+  }
+
+  /** Stores `e1`: any field not given here reads as absent. */
+  private fun eventIsStored() {
+    val fields =
+        mapOf<String, Any?>(
+            "eventId" to "e1",
+            "ownerId" to "alice",
+            "title" to "Summer festival",
+            "members" to listOf("alice", "bob"),
+            "roles" to mapOf("alice" to "OWNER", "bob" to "STAFF"),
+            "tasks" to emptyList<String>(),
+            "startDate" to "2026-07-01T14:00+02:00",
+            "endDate" to "2026-07-02T00:00+02:00",
+        )
+    val snapshot = mockk<DocumentSnapshot>(relaxed = true)
+    every { snapshot.id } returns "e1"
+    every { snapshot.exists() } returns true
+    every { snapshot.getString(any()) } answers { fields[firstArg()] as? String }
+    every { snapshot.get(any<String>()) } answers { fields[firstArg()] }
+    every { snapshot.getBoolean(any()) } returns null
+    stores(events, "e1", snapshot)
+  }
+
+  /** A user [uid] stored with no other field, for the members an event reads. */
+  private fun userExists(uid: String) {
+    val snapshot = mockk<DocumentSnapshot>(relaxed = true)
+    every { snapshot.id } returns uid
+    every { snapshot.exists() } returns true
+    every { snapshot.getString(any()) } returns null
+    every { snapshot.get(any<String>()) } returns null
+    stores(users, uid, snapshot)
+  }
+
+  private fun stores(collection: CollectionReference, id: String, snapshot: DocumentSnapshot) {
+    val reference = mockk<DocumentReference>(relaxed = true)
+    every { reference.get() } returns Tasks.forResult(snapshot)
+    every { reference.get(any<Source>()) } returns Tasks.forResult(snapshot)
+    every { collection.document(id) } returns reference
+  }
+
+  private fun repository(online: Boolean) =
+      EventRepositoryFirebase(db, pendingChanges = { store }, isOnline = { online })
+
+  /**
+   * Breaks if a kick or a change of role still waiting is not shown on the event read offline, or
+   * is shown online, where a write would send the event with it before the action is sent.
+   */
+  @Test
+  fun getEvent_showsTheWaitingMemberActionsOfflineOnly() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    assertEquals(mapOf("alice" to Role.OWNER, "bob" to Role.STAFF), stored.roles)
+
+    store.add(
+        MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.TEAM_LEAD)
+            .toPendingChange()
+    )
+    assertEquals(Role.TEAM_LEAD, repository(online = false).getEvent("e1").roles["bob"])
+
+    store.add(MemberAction(MemberActionType.KICK, "e1", "alice", "bob").toPendingChange())
+    assertEquals(stored.removeMember("bob"), repository(online = false).getEvent("e1"))
+    assertEquals(stored, repository(online = true).getEvent("e1"))
+  }
+}

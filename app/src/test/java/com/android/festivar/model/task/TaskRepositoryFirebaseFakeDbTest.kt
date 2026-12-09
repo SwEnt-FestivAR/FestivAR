@@ -3,6 +3,8 @@ package com.android.festivar.model.task
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.event.MemberAction
+import com.android.festivar.model.event.MemberActionType
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
@@ -219,6 +221,23 @@ class TaskRepositoryFirebaseFakeDbTest {
     assertEquals(listOf("user-2"), read.assignees.map { it.uid })
     assertTrue(read.completed)
     assertEquals(task.copy(maxAssign = 2), repository(online = true).getTask("t1"))
+  }
+
+  /**
+   * Breaks if a member kicked out of the event of a task while offline is still shown on it
+   * offline, or is no longer shown online, where a write would send the task without them first.
+   */
+  @Test
+  fun getTask_showsTheWaitingKickOfAnAssigneeOfflineOnly() = runTest {
+    documentHolds("t1", stored + ("maxAssign" to 2L) + ("assignees" to listOf("user-2")))
+    userExists("user-2")
+    store.add(MemberAction(MemberActionType.KICK, "e1", "owner-1", "user-2").toPendingChange())
+
+    assertEquals(emptyList<String>(), repository(online = false).getTask("t1").assignees)
+    assertEquals(
+        listOf("user-2"),
+        repository(online = true).getTask("t1").assignees.map { it.uid },
+    )
   }
 
   /**
