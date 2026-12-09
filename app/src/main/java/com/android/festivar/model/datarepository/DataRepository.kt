@@ -206,7 +206,8 @@ interface DataRepository {
    * event keeps the deleted task in [User.tasksAssigned].
    *
    * @param eventId The identifier of the [Event] to delete.
-   * @throws NoSuchElementException If the event, one of its tasks or a member does not exist.
+   * @throws NoSuchElementException If the event does not exist.
+   * @throws IllegalStateException If the event lists a task or a member that does not exist.
    * @throws IllegalArgumentException If a member does not list the event in [User.joinedEvents].
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
