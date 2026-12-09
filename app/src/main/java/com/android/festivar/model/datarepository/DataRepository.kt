@@ -61,12 +61,11 @@ interface DataRepository {
   val imageStorage: ImageStorage
   val placedObjectsRepository: PlacedObjectsRepository?
 
-  /** Where the actions made offline are kept until they are sent; none by default. */
+  /** Where the actions made offline are kept until they are sent; null to always write at once. */
   val pendingChanges: PendingChangesStore?
-    get() = null
 
-  /** Whether the app is online, so that the actions are written at once; always by default. */
-  fun isOnline(): Boolean = true
+  /** Whether the app is online, so that the actions are written at once. */
+  fun isOnline(): Boolean
 
   /**
    * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action or

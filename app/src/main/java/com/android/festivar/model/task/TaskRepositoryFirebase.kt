@@ -65,14 +65,14 @@ class TaskRepositoryFirebase(
     val storedIds = stored.map { it.taskId }.toSet()
     val created =
         waitingCreations()
-            .filter { it.task?.get("eventId") == eventId && it.taskId !in storedIds }
-            .map { readWithWaitingChanges(it.taskId, checkNotNull(it.task)) }
+            .filter { (id, fields) -> fields["eventId"] == eventId && id !in storedIds }
+            .map { (id, fields) -> readWithWaitingChanges(id, fields) }
     return stored + created
   }
 
   override suspend fun getTask(taskId: String): Task {
-    waitingCreation(taskId)?.let {
-      return readWithWaitingChanges(taskId, checkNotNull(it.task))
+    waitingCreations()[taskId]?.let {
+      return readWithWaitingChanges(taskId, it)
     }
     val document = taskCollection.document(taskId).getOrThrowIfNotCached()
     if (!document.exists()) {
@@ -81,13 +81,16 @@ class TaskRepositoryFirebase(
     return documentToTask(document)
   }
 
-  /** The creations of tasks still waiting, in the order they were made. */
-  private fun waitingCreations(): List<TaskAction> =
-      pendingChanges().waitingTaskActions().filter { it.type == TaskActionType.CREATE }
-
-  /** The creation of task [taskId] still waiting, or null if there is none. */
-  private fun waitingCreation(taskId: String): TaskAction? =
-      waitingCreations().lastOrNull { it.taskId == taskId }
+  /**
+   * The stored fields of the tasks created offline and still waiting, by task, in the order they
+   * were made. Only a creation holds the fields of its task.
+   */
+  private fun waitingCreations(): Map<String, Map<String, Any?>> = buildMap {
+    for (action in pendingChanges().waitingTaskActions()) {
+      val fields = action.task ?: continue
+      put(action.taskId, fields)
+    }
+  }
 
   /**
    * Task [id] stored with [stored], as the edit still waiting for it leaves it, and offline the
@@ -156,7 +159,7 @@ class TaskRepositoryFirebase(
    */
   private suspend fun keepEdit(taskId: String, newValue: Task) {
     val base =
-        waitingCreation(taskId)?.task
+        waitingCreations()[taskId]
             ?: taskCollection.document(taskId).getOrThrowIfNotCached().let { stored ->
               if (!stored.exists()) throw NoSuchElementException("Task '$taskId' does not exist.")
               stored.data

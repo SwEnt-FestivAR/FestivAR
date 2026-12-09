@@ -57,12 +57,8 @@ suspend fun Task.withTaskActions(
 fun User.withTaskActions(actions: List<TaskAction>): User {
   var tasks = tasksAssigned
   for (action in actions) {
-    val concerned =
-        when (action.type) {
-          TaskActionType.CREATE -> action.userId == uid || uid in assigneesOf(action)
-          else -> action.userId == uid
-        }
-    if (!concerned) continue
+    // A creation also concerns its assignees; the other actions hold no task, so no assignees.
+    if (action.userId != uid && uid !in assigneesOf(action)) continue
     tasks =
         when (action.type) {
           TaskActionType.TAKE,
@@ -74,6 +70,6 @@ fun User.withTaskActions(actions: List<TaskAction>): User {
   return if (tasks == tasksAssigned) this else copy(tasksAssigned = tasks)
 }
 
-/** The uids of the users assigned to the task created by [action]. */
+/** The uids of the users assigned to the task created by [action]; none for another action. */
 private fun assigneesOf(action: TaskAction): List<String> =
     (action.task?.get("assignees") as? List<*>).orEmpty().filterIsInstance<String>()
