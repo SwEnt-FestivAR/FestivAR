@@ -525,7 +525,8 @@ private fun ChatMessagesList(
         val isPaused =
             (voiceNoteState.player as? PlayerState.Paused)?.audioUrl ==
                 voiceContent?.voiceNote?.audioUrl
-        val position = voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
+        val position =
+            voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
         ChatMessageRow(
             message = message,
