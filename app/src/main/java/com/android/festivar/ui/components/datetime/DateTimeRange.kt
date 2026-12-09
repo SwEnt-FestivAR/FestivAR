@@ -27,6 +27,6 @@ val END_OF_DAY: LocalTime = LocalTime.of(23, 59)
  * and the picker opens on its own default.
  */
 fun DateTimeRange.endTimePickerInitial(): LocalTime? {
-  val endsOnAnotherDay = startDate != null && endDate != null && endDate != startDate
+  val endsOnAnotherDay = endDate != null && endDate != startDate
   return endTime ?: startTime.takeUnless { endsOnAnotherDay }
 }
