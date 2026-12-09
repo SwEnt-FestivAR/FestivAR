@@ -43,14 +43,22 @@ class FormBackHandlingTest {
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
 
-  private fun setHandling(withDialog: Boolean = true) {
+  private fun setHandling(withDialog: Boolean = true, withOwnMessage: Boolean = true) {
     val discard =
-        FormDiscard(
-            needsConfirmation = { needsConfirmation },
-            title = R.string.edit_task_discard_title,
-            tags = tags,
-            message = R.string.edit_task_error_save_failed,
-        )
+        if (withOwnMessage) {
+          FormDiscard(
+              needsConfirmation = { needsConfirmation },
+              title = R.string.edit_task_discard_title,
+              tags = tags,
+              message = R.string.edit_task_error_save_failed,
+          )
+        } else {
+          FormDiscard(
+              needsConfirmation = { needsConfirmation },
+              title = R.string.edit_task_discard_title,
+              tags = tags,
+          )
+        }
     composeTestRule.setContent {
       AppTheme {
         FormBackHandling(
@@ -172,5 +180,16 @@ class FormBackHandlingTest {
     pressSystemBack()
     assertEquals(2, backCount)
     node(tags.dialog).assertDoesNotExist()
+  }
+
+  /** Breaks if a dialog given no message of its own does not say that what was typed is lost. */
+  @Test
+  fun aDialogWithoutAMessageSaysWhatWasTypedIsLost() {
+    needsConfirmation = true
+    setHandling(withOwnMessage = false)
+
+    node(backButton).performClick()
+
+    composeTestRule.onNodeWithText(string(R.string.discard_message)).assertIsDisplayed()
   }
 }
