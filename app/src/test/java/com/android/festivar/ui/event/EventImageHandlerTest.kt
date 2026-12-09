@@ -21,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -146,6 +147,34 @@ class EventImageHandlerTest {
    */
   @Test
   fun updateImageUploadsAndUpdatesCreateState() = runTest {
+    coEvery { imageStorage.delete("https://example.com/old.png") } returns Unit
+
+    val state = replaceOldImageWithNewOne()
+
+    assertEquals("https://example.com/new.png", state.imageUrl)
+    assertFalse(state.isSaving)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if a failed delete of the replaced image shows the image error or drops or deletes the
+   * new image that was added.
+   */
+  @Test
+  fun oldImageDeleteFailureKeepsTheNewImageWithoutError() = runTest {
+    coEvery { imageStorage.delete("https://example.com/old.png") } throws IOException("offline")
+
+    val state = replaceOldImageWithNewOne()
+
+    assertEquals("https://example.com/new.png", state.imageUrl)
+    assertNull(state.errorMsg)
+    assertFalse(state.isSaving)
+    coVerify { imageStorage.delete("https://example.com/old.png") }
+    coVerify(exactly = 0) { imageStorage.delete("https://example.com/new.png") }
+  }
+
+  /** Replaces the old image of a create form with an upload that returns the new one. */
+  private fun TestScope.replaceOldImageWithNewOne(): CreateEventUIState {
     val cacheDir = File(requireNotNull(System.getProperty("java.io.tmpdir")))
     val uri = mockk<Uri>()
     val resolver = mockk<ContentResolver>()
@@ -157,7 +186,6 @@ class EventImageHandlerTest {
     every { resolver.openInputStream(uri) } returns
         ByteArrayInputStream("image bytes".toByteArray())
     coEvery { imageStorage.upload(any(), "events") } returns "https://example.com/new.png"
-    coEvery { imageStorage.delete("https://example.com/old.png") } returns Unit
     var state = CreateEventUIState(imageUrl = "https://example.com/old.png")
 
     imageHandler.updateImage(uri, resolver, cacheDir, state, this, 1) { update ->
@@ -165,9 +193,7 @@ class EventImageHandlerTest {
     }
 
     advanceUntilIdle()
-    assertEquals("https://example.com/new.png", state.imageUrl)
-    assertFalse(state.isSaving)
-    assertNull(state.errorMsg)
+    return state
   }
 
   /**
