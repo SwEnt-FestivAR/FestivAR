@@ -56,7 +56,10 @@ internal fun VoiceNotePlayer(
     position: Duration? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-  val progress = if (position == null) 0f else position.toMillis().toFloat() / duration.toMillis()
+  // The duration is timed by the recorder and the position read by the player from the file, which
+  // can be a bit longer: the time never goes past the end of the note.
+  val played = position?.coerceAtMost(duration)
+  val progress = if (played == null) 0f else played.toMillis().toFloat() / duration.toMillis()
   Row(
       modifier
           .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
@@ -72,7 +75,7 @@ internal fun VoiceNotePlayer(
     PlayButton(isPlaying, enabled, onTogglePlay)
     VoiceWaveform(waveform, Modifier.weight(1f), progress)
     Text(
-        formatVoiceDuration(position ?: duration),
+        formatVoiceDuration(played ?: duration),
         // Digits of the same width, so that the waveform keeps its width while the time counts.
         style =
             MaterialTheme.typography.bodySmall.copy(
