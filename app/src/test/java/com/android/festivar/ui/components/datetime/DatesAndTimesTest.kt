@@ -292,6 +292,32 @@ class DatesAndTimesTest {
     assertEquals(LocalTime.of(14, 35), range.endTime)
   }
 
+  /**
+   * Breaks if the End time picker opens on the start time when the end day is not the start day.
+   */
+  @Test
+  fun theEndTimeDoesNotOpenOnTheStartTimeWhenTheEndIsOnAnotherDay() {
+    show(
+        DateTimeRange(
+            startDate = saturday,
+            startTime = LocalTime.of(14, 35),
+            endDate = saturday.plusDays(1),
+        )
+    )
+    composeTestRule.onNodeWithTag(tags.endTime).performClick()
+    composeTestRule.onNodeWithText("OK").performClick()
+    assertEquals(LocalTime.of(9, 0), range.endTime)
+  }
+
+  /** Breaks if the End time picker stops opening on the start time when the end is the same day. */
+  @Test
+  fun theEndTimeOpensOnTheStartTimeWhenTheEndIsOnTheStartDay() {
+    show(DateTimeRange(saturday, LocalTime.of(14, 35), saturday))
+    composeTestRule.onNodeWithTag(tags.endTime).performClick()
+    composeTestRule.onNodeWithText("OK").performClick()
+    assertEquals(LocalTime.of(14, 35), range.endTime)
+  }
+
   /** Breaks if days already past are kept selected when the screen does not allow past days. */
   @Test
   fun pastDaysOpenEmptyWhenTheyAreNotAllowed() {

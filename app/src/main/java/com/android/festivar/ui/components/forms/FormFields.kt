@@ -47,12 +47,6 @@ const val LONG_TEXT_MAX_LENGTH = 500
  */
 const val CREDENTIAL_MAX_LENGTH = 320
 
-/**
- * [FestivarTextField] `maxLength` of a field that has no limit, e.g. a place name, which comes from
- * a search and can be long. Do not show the counter of such a field.
- */
-const val NO_MAX_LENGTH = Int.MAX_VALUE
-
 /** Test tags of [FestivarTextField]. */
 object FestivarTextFieldTestTags {
   /** The "length/maxLength" counter under the field, shown when `showCounter` is true. */
@@ -95,7 +89,6 @@ internal fun limitEdit(old: String, new: String, maxLength: Int): String {
  * @param trailingIcon Content at the end of the field, e.g. a show/hide password button.
  * @param maxLength Maximum number of characters. Text typed or pasted past it is cut off, see
  *   [limitEdit]. A longer text the field already holds is kept, and the field shows as invalid.
- *   Pass [NO_MAX_LENGTH] for a field without a limit.
  * @param showCounter Whether to show a "length/maxLength" counter under the field.
  */
 @Composable

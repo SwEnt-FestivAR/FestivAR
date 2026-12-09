@@ -1,6 +1,9 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_TITLE_MAX_LENGTH
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.forms.FieldError
@@ -85,6 +88,20 @@ class AnnouncementFormTest {
     assertTrue(filled.isValid)
     assertFalse(filled.copy(title = " ").isValid)
     assertFalse(filled.copy(content = " ").isValid)
+  }
+
+  /**
+   * Breaks if a form the model would refuse counts as valid, so Save is offered and can only fail,
+   * or if the spaces that saving removes are counted.
+   */
+  @Test
+  fun isValidRefusesATextOverTheModelLimitOnceTrimmed() {
+    val filled = AnnouncementFormState(title = "Gates open", content = "At 16:00.")
+    val maxTitle = "t".repeat(ANNOUNCEMENT_TITLE_MAX_LENGTH)
+
+    assertFalse(filled.copy(title = maxTitle + "t").isValid)
+    assertFalse(filled.copy(content = "c".repeat(ANNOUNCEMENT_CONTENT_MAX_LENGTH + 1)).isValid)
+    assertTrue(filled.copy(title = "  $maxTitle \n").isValid)
   }
 
   /**

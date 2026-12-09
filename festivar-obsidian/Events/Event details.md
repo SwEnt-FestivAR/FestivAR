@@ -1,19 +1,22 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
 # Event details
 
-The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count and "See tasks" button (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
+The event details screen is the page of one event. Every member sees its title, status, dates, location, description, join code with its share button, and the links to its announcements and AR view. What else is shown depends on the member's role: the task count, the "See tasks" button and the task pins of the map card (`CAN_SEE_TASK`), the "Chats" row (`CAN_SEE_CHAT`), the members list (`CAN_SEE_MEMBERS`), the "Edit event" menu (`CAN_EDIT_EVENT`), "Delete event" (`CAN_DELETE_EVENT`, owner only), and changing a member's role or kicking a member (see [[Event roles]]). A user who is not a member of the event is sent back to the overview.
 
 ## Behaviour
 
 - Reached by tapping a card on [[Events overview]], or after joining or opening an event on [[Join event]], or right after creating an event on [[Create event]].
-- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), so changes made on other screens or by other people show up when coming back.
-  - Until the first load ends the body is empty: there is no loading indicator.
-  - A reload keeps the event shown until its result arrives.
-  - If the load fails, the event is cleared and the centred text "Something wrong happened while fetching the event. Please try again" is shown. There is no retry button; the next resume loads again.
+- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), and when the user swipes the page down, so changes made on other screens or by other people show up.
+  - Until the first load ends, a progress indicator is shown in the middle of the screen.
+  - A reload keeps the event shown, with the swipe indicator at the top, until its result arrives.
+  - If the first load fails, the error "Something wrong happened while fetching the event. Please try again" is shown in the middle with "Retry".
+  - If a reload fails, the event and its actions stay, with the same error and "Retry" above them. The error goes away at the next successful load, or when a change of role or a kick is saved.
+  - If the event no longer exists (for example it was deleted on another phone), the state is reset to `isDeleted = true` and the screen calls `onEventDeleted`, which returns to the overview. An event that exists but lists a task or a member without a document is damaged, not deleted: its load fails like any other.
   - If the loaded event does not list the current user in `roles` (for example they were kicked), the state is reset to `isKicked = true` and the screen calls `onKicked`, which returns to the overview.
 - Content, top to bottom:
   1. Top bar: a back arrow and, if the user can edit the event and no deletion is running, a "More event actions" menu with "Edit event" and, if the user can delete it and nothing is being updated or deleted, "Delete event".
@@ -21,9 +24,9 @@ The event details screen is the page of one event. Every member sees its title, 
   3. Subtitle: the event days, then " · " and the location name when there is a location.
   4. Description, when not blank.
   5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
-  6. Join code row: the label "JOIN CODE" and the code from `joinCodeOf(event)`. The code is selectable so it can be copied. There is no share action.
+  6. Join code row: the label "JOIN CODE", the code from `joinCodeOf(event)`, and a share button ("Share the join code"). The code is selectable so it can be copied. The share button opens the Android share sheet with the text "Join this event on FestivAR with the code <code>", so the member picks the app to send it with (WhatsApp, mail, SMS...). Every member sees the button.
   7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
-  8. Map card centred on the event location with the event pin, only when the event has a location. The card is not clickable.
+  8. Map card centred on the event location with the event pin, only when the event has a location. With `CAN_SEE_TASK` it also shows a pin, without title, for each task that has a location. Tapping the card opens the full-screen map of the event.
   9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.
 - Deleting: "Delete event" opens the dialog "Delete <title>?" / "Its tasks, structures and team go with it. This cannot be undone." with "Delete" and "Keep it". Confirming calls `deleteEvent()`. On success the screen calls `onEventDeleted` and returns to the overview. On failure the event stays and a snackbar shows "Unable to delete the event. Please try again.".
 - Members:
@@ -41,13 +44,14 @@ The event details screen is the page of one event. Every member sees its title, 
 Files in `ui/event/details/`.
 
 - `EventDetailsScreen(viewModel, onBack, onTasksButtonClicked, onAnnouncementsClicked, onChatsClicked, onEditClicked, modifier, onEventDeleted, onKicked, onArClicked: (title: String) -> Unit)` in `EventDetailsScreen.kt`: collects `uiState`, fetches on `ON_RESUME`, and calls the latest `onEventDeleted` / `onKicked` (through `rememberUpdatedState`) when `isDeleted` / `isKicked` become true. It builds `EventDetailsActions` and draws the private `EventDetailsContent`.
-- `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`.
-- `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: `EventInfo` when an event is loaded, else the fetch error text. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
+- `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`, `onRefresh`.
+- `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: a `RefreshableStateList` (see [[Refreshable state list]]) given `isLoading`, `hasNoItems = event == null`, the fetch error when `hasLoadError`, `onRefresh` and the page padding, which shows `EventInfo` as its only item with `page(event)`. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
 - `EventInfo`, `OpenTasksStat`, `JoinCodeRow`, `EventLinks`, `EventLinkRow` (private) draw the sections above.
+- `shareJoinCodeIntent(text)` (internal): a chooser around a plain text `Intent.ACTION_SEND` holding `text`. `JoinCodeRow` starts it with `LocalContext.current`; the ViewModel takes no part in sharing.
 - `MembersEntry(event, state, actions, startOpen = false)` in `EventDetailsMembers.kt`: the `PeopleRow`, the `UserListBottomSheet`, and the private `MemberActions`, which switches between `MemberDialog`, `OptionPickerDialog` and two `FestivarConfirmDialog`s. State held with `rememberSaveable`: `showMembers`, `selectedId`, and per member `pickingRole`, `pendingRole`, `confirmingKick`.
 - `EventMembers.kt`: `Event.membersByRole()` sorts members by descending `Role.ordinal`; `Event.tasksOf(userId)` counts the tasks whose `assignees` contain the user.
 - `RoleDisplay.kt`: `Role.labelRes()`, `Role.categoryRes()`, `Role.pillStyle()` (owner `INK`; admin and staff manager `LIME`; team lead `MUTED`; staff and visitor `OUTLINED`), `RoleBadge(role)` and `roleTag(role)` for the list rows.
-- `EventLocationCard.kt`: `EventLocationCard(location: GeoPosition)` draws a `MapCard` of height `DetailMapCardHeight` with one `MapPin` of kind `MapPinKind.EVENT`; `eventMapPin(location)` builds the pin data, an internal `EventMapPin(kind, position)`.
+- `EventLocationCard.kt`: `EventLocationCard(location, taskPins, onClick)` draws a clickable `MapCard` of height `DetailMapCardHeight` with one `MapPin` of kind `MapPinKind.EVENT` and the task pins built by `eventTaskPins` (`ui/event/map`); `eventMapPin(location)` builds the event pin data, an internal `EventMapPin(kind, position)`.
 - Shared components: `StatusPill`, `PillStyle` (`ui/components`); `formatEventDateAndLocation` (`ui/components/datetime`); `FestivarConfirmDialog`, `MemberDialog`, `MemberDialogAction`, `OptionPickerDialog` (`ui/components/dialogs`); `EditDeleteMenu`, `DeleteMenuItem`, `Hairline` (`ui/components/layout`); `NoticeSnackbar` (`ui/components/states`); `PeopleRow`, `UserListBottomSheet`, `UserTag` (`ui/components/people`); `MapCard`, `MapPin`, `MapPinKind` (`ui/components/map`).
 - Test tags: `EventDetailsScreenTestTags`.
 
@@ -61,12 +65,14 @@ Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId
 
 | Field | Meaning |
 |---|---|
-| `event: Event?` | The loaded event, `null` until a load succeeds or after a failed load. |
+| `event: Event?` | The loaded event, `null` until a load succeeds. A failed reload keeps it. |
 | `permissions: EventDetailsPermissions` | What the current user can do; everything false or empty until loaded. |
 | `isUpdating` | A role change or a kick is being saved. |
-| `errorMsg: Int?` | String resource of the latest failure. Without an event it is the load error; with one it is an action error. |
+| `errorMsg: Int?` | String resource of the latest failed change or deletion. |
+| `isLoading` | The event is being loaded or reloaded. |
+| `hasLoadError` | The latest load failed. Cleared by a successful load or a saved change. |
 | `isDeleting` | The deletion is running. Stays true after a success. |
-| `isDeleted` | The event was deleted; the screen leaves. |
+| `isDeleted` | The event was deleted, here or elsewhere as a load found; the screen leaves. |
 | `isKicked` | A load found the user is no longer a member; the screen leaves. |
 | `canDelete` (computed) | `permissions.canDeleteEvent && !isUpdating && !isDeleting`. |
 
@@ -76,12 +82,12 @@ Constructor: `dataRepository: DataRepository`, `eventId: String`, `currentUserId
 
 Functions:
 
-- `fetchEvent()`: does nothing while updating or deleting. Cancels the previous load, clears `errorMsg`, calls `eventsRepository.getEvent(eventId)`, then `ensureActive()`. Sets `isKicked` or the event with its permissions. A failure (after another `ensureActive()`) clears the event and permissions and sets `R.string.event_details_fetch_error`.
+- `fetchEvent()`: does nothing while updating or deleting. Cancels the previous load, sets `isLoading`, clears `errorMsg`, calls `eventsRepository.getEvent(eventId)`, then `ensureActive()`. Sets `isKicked`, or the event with its permissions and no `hasLoadError`. A `NoSuchElementException`, which `getEvent` throws only for the event itself, resets the state to `isDeleted = true`; a listed task or member without a document gives an `IllegalStateException`, handled as any other failure. Any other failure (after another `ensureActive()`) keeps the event and permissions and sets `hasLoadError`.
 - `deleteEvent()`: atomically sets `isDeleting` if `canDelete` (`getAndUpdate`), cancels the load in progress, then calls `dataRepository.deleteEvent(eventId)`. Success sets `isDeleted`. A failure resets `isDeleting` and sets `R.string.event_details_delete_error`.
 - `changeRole(userId, newRole)`: calls `dataRepository.changeRole(eventId, currentUserId, userId, newRole)`, then reads the event again. Error message: `R.string.event_details_change_role_failed`.
 - `kickMember(userId)`: calls `dataRepository.kickMember(eventId, currentUserId, userId)`, then reads the event again. Error message: `R.string.event_details_kick_failed`.
 - `clearError()`: sets `errorMsg = null`.
-- Private `save(failedMsg, applyAndResult)`: shared by the two changes. Requires a loaded event and no running change or deletion, cancels the load in progress, sets `isUpdating`, then shows the returned event with recomputed permissions or the error. The cancelled load is not restarted.
+- Private `save(failedMsg, applyAndResult)`: shared by the two changes. Requires a loaded event and no running change or deletion, cancels the load in progress, sets `isUpdating` and turns `isLoading` off, then shows the returned event with recomputed permissions and no `hasLoadError`, or the error. The cancelled load is not restarted.
 
 All work runs in `viewModelScope`; the state is a `MutableStateFlow`.
 
@@ -89,7 +95,7 @@ All work runs in `viewModelScope`; the state is a `MutableStateFlow`.
 
 - `Event` fields read: `title`, `closed`, `description`, `location`, `tasks` (`completed`, `assignees`), `members`, `roles`, `eventId`. Functions: `roleOf`, `canAct`, `setRole`, and the extensions `canSetRole`, `canKick`. See [[Events model]] and [[Event roles]].
 - `EventsRepository.getEvent`.
-- `DataRepository.deleteEvent(eventId)`: deletes the event and all its tasks, deletes the chats listed in `chatIds` when a chat repository is configured (a chat that does not exist is skipped), then removes the event from `User.joinedEvents` of each member and its tasks from their `User.tasksAssigned`. Throws `NoSuchElementException`, `IllegalArgumentException` or `DataInconsistencyException`.
+- `DataRepository.deleteEvent(eventId)`: deletes the event and all its tasks, deletes the chats listed in `chatIds` when a chat repository is configured (a chat that does not exist is skipped), then removes the event from `User.joinedEvents` of each member and its tasks from their `User.tasksAssigned`. Throws `NoSuchElementException` (the event does not exist), `IllegalStateException` (it lists a task or a member that does not exist), `IllegalArgumentException` or `DataInconsistencyException`.
 - `DataRepository.changeRole(eventId, actorId, userId, newRole)`: checks `Event.canSetRole` (through `Event.setRole`) before any write. If `newRole` lacks `CAN_SEE_TASK` or `CAN_TAKE_TASK` (a demotion to `VISITOR`), it also removes the member from the assignees of every task of the event and those tasks from their `User.tasksAssigned`; tasks they own stay theirs. Otherwise only the role is written.
 - `DataRepository.kickMember(eventId, actorId, userId)`: checks `Event.canKick` before any write, then does the same cleanup as `quitEvent`: it removes the member from the event (members and roles) and from the assignees of each of its tasks, and the event and its tasks from the user. Its KDoc says the Firestore rules check the permission again on the server. They do not yet: `firestore.rules` lets any signed-in user write any document, so `Event.canKick` is only checked in the app (#949).
 - See [[Data repository]].

@@ -50,6 +50,7 @@ class UserListTest {
       title: String? = null,
       subtitle: String? = null,
       categoryOf: ((User) -> String?)? = null,
+      displayName: (User) -> String = ::defaultUserListName,
       supportingText: (User) -> String? = { null },
       tags: (User) -> List<UserTag> = { emptyList() },
       onUserClick: ((User) -> Unit)? = null,
@@ -61,6 +62,7 @@ class UserListTest {
             title = title,
             subtitle = subtitle,
             categoryOf = categoryOf,
+            displayName = displayName,
             supportingText = supportingText,
             tags = tags,
             onUserClick = onUserClick,
@@ -103,16 +105,22 @@ class UserListTest {
     composeTestRule.onNodeWithTag(UserListTestTags.row(lea.uid)).assertHasNoClickAction()
   }
 
-  /** Breaks if a user's supporting text or one of their tags, up to the maximum, is not shown. */
+  /**
+   * Breaks if `displayName` is ignored or applied to every user, or a user's supporting text or one
+   * of their tags, up to the maximum, is not shown.
+   */
   @Test
-  fun showsTheSupportingTextAndTagsOfEachUser() {
+  fun showsTheNameSupportingTextAndTagsOfEachUser() {
     setList(
+        displayName = { if (it == lea) "Léa Martin (you)" else defaultUserListName(it) },
         supportingText = { if (it == lea) "Volunteer · 1 task" else null },
         tags = {
           if (it == sami) List(MAX_TAGS_PER_USER) { i -> UserTag("Tag $i") } else emptyList()
         },
     )
 
+    composeTestRule.onNodeWithText("Léa Martin (you)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sami Kabbaj").assertIsDisplayed()
     composeTestRule.onNodeWithText("Volunteer · 1 task").assertIsDisplayed()
     repeat(MAX_TAGS_PER_USER) { composeTestRule.onNodeWithText("Tag $it").assertIsDisplayed() }
   }
@@ -196,6 +204,7 @@ class UserListTest {
             subtitle = "3 members",
             categoryOf = ::categoryOf,
             uncategorizedLabel = "Others",
+            displayName = { if (it == sara) "Sara (you)" else defaultUserListName(it) },
             supportingText = { if (it == lea) "Volunteer · 1 task" else null },
             tags = { if (it == sami) listOf(UserTag("Organizer")) else emptyList() },
         )
@@ -203,6 +212,7 @@ class UserListTest {
     }
 
     composeTestRule.onNodeWithTag("sheet").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sara (you)").assertIsDisplayed()
     composeTestRule.onNodeWithText("Members").assertIsDisplayed()
     composeTestRule.onNodeWithText("3 members").assertIsDisplayed()
     composeTestRule.onNodeWithText("ORGANIZER, 1").assertIsDisplayed()

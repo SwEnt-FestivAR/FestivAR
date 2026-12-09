@@ -213,6 +213,25 @@ class JoinEventScreenTest {
     composeTestRule.onAllNodes(hasTagPrefix(JoinEventScreenTestTags.join(""))).assertCountEquals(0)
   }
 
+  /** Breaks if a code being looked up shows nothing, or the mark is not named for TalkBack. */
+  @Test
+  fun aCodeBeingLookedUpShowsANamedProgressMark() {
+    content(JoinEventUIState(code = "VIDY26", isLookingUp = true))
+
+    composeTestRule
+        .onNodeWithTag(JoinEventScreenTestTags.LOOKING_UP)
+        .assertIsDisplayed()
+        .assertContentDescriptionEquals(string(R.string.join_event_looking_up))
+  }
+
+  /** Breaks if the progress mark stays once the events of the code are shown. */
+  @Test
+  fun aFoundEventShowsNoProgressMark() {
+    content(JoinEventUIState(code = "VIDY26", matches = listOf(found)))
+
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.LOOKING_UP).assertDoesNotExist()
+  }
+
   /** Breaks if Join can be tapped while a join is running. */
   @Test
   fun joinIsDisabledWhileTheJoinIsRunning() {

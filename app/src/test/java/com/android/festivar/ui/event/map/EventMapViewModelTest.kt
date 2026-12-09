@@ -6,8 +6,11 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Task
+import com.android.festivar.model.user.User
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +34,7 @@ import org.junit.Test
 class EventMapViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val position = GeoPosition(46.52, 6.56)
+  private val task = Task(taskId = "task-1", eventId = "event-1", title = "Bar", ownerId = "owner")
 
   @Before
   fun setUp() {
@@ -52,14 +56,27 @@ class EventMapViewModelTest {
           location = location,
       )
 
-  private fun viewModelWith(eventsRepository: EventsRepository) =
+  /** The event with one task, and a visitor beside its owner. */
+  private fun eventWithATask() =
+      event(Location("EPFL", position))
+          .copy(
+              members = listOf(User("owner"), User("visitor")),
+              roles = mapOf("owner" to Role.OWNER, "visitor" to Role.VISITOR),
+              tasks = listOf(task),
+          )
+
+  private fun viewModelWith(eventsRepository: EventsRepository, userId: String = "owner") =
       EventMapViewModel(
           DataRepositoryLocal(
               authRepository = FakeAuthRepository(),
               eventsRepository = eventsRepository,
           ),
           "event-1",
+          userId,
       )
+
+  /** The state of a loaded event without any task, as seen by its owner. */
+  private fun shown() = EventMapUIState(isLoading = false, location = position, canSeeTasks = true)
 
   /** Breaks if the map takes the position of anything but the event it was asked for. */
   @Test
@@ -68,10 +85,10 @@ class EventMapViewModelTest {
     val viewModel =
         viewModelWith(EventsRepositoryLocal(listOf(event(Location("EPFL", position)), other)))
 
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertEquals(EventMapUIState(isLoading = false, location = position), viewModel.uiState.value)
+    assertEquals(shown(), viewModel.uiState.value)
   }
 
   /**
@@ -91,7 +108,7 @@ class EventMapViewModelTest {
             }
         )
 
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
     assertTrue(viewModel.uiState.value.isLoading)
 
@@ -106,10 +123,10 @@ class EventMapViewModelTest {
   fun anEventWithoutLocationHasNothingToShow() = runTest {
     val viewModel = viewModelWith(EventsRepositoryLocal(listOf(event(null))))
 
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertEquals(EventMapUIState(isLoading = false, location = null), viewModel.uiState.value)
+    assertEquals(EventMapUIState(isLoading = false, canSeeTasks = true), viewModel.uiState.value)
   }
 
   /** Breaks if a failing load keeps the screen loading forever, or crashes the ViewModel. */
@@ -124,7 +141,7 @@ class EventMapViewModelTest {
             }
         )
 
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isLoading)
@@ -155,12 +172,12 @@ class EventMapViewModelTest {
               }
             }
         )
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
     assertEquals(position, viewModel.uiState.value.location)
 
     failing = true
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
     assertEquals(position, viewModel.uiState.value.location)
@@ -179,11 +196,11 @@ class EventMapViewModelTest {
                   if (gone) event(null) else local.getEvent(eventId)
             }
         )
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
     gone = true
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.location)
@@ -205,18 +222,18 @@ class EventMapViewModelTest {
               }
             }
         )
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
     assertEquals(EventMapUIState(isLoading = false, location = null), viewModel.uiState.value)
 
     failing = false
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
     assertTrue(viewModel.uiState.value.isLoading)
 
     gate.complete(Unit)
     advanceUntilIdle()
-    assertEquals(EventMapUIState(isLoading = false, location = position), viewModel.uiState.value)
+    assertEquals(shown(), viewModel.uiState.value)
   }
 
   /** Breaks if a reload replaces the map being shown with a spinner until it answers. */
@@ -234,13 +251,13 @@ class EventMapViewModelTest {
               }
             }
         )
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
 
-    assertEquals(EventMapUIState(isLoading = false, location = position), viewModel.uiState.value)
+    assertEquals(shown(), viewModel.uiState.value)
   }
 
   /** Breaks if a slow older load, finishing last, overwrites the result of the newer one. */
@@ -261,9 +278,9 @@ class EventMapViewModelTest {
               }
             }
         )
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
     first.complete(Unit)
     advanceUntilIdle()
@@ -292,13 +309,77 @@ class EventMapViewModelTest {
               }
             }
         )
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
-    viewModel.fetchLocation()
+    viewModel.fetchEvent()
     advanceUntilIdle()
     first.complete(Unit)
     advanceUntilIdle()
 
     assertEquals(position, viewModel.uiState.value.location)
+  }
+
+  /** Breaks if the tasks of the event are not given to a user who can see them. */
+  @Test
+  fun theTasksOfTheEventAreGivenToAUserWhoCanSeeThem() = runTest {
+    val viewModel = viewModelWith(EventsRepositoryLocal(listOf(eventWithATask())))
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(listOf(task), viewModel.uiState.value.tasks)
+    assertTrue(viewModel.uiState.value.canSeeTasks)
+  }
+
+  /** Breaks if a visitor, whose role has no such permission, is said to see the tasks. */
+  @Test
+  fun aVisitorCannotSeeTheTasks() = runTest {
+    val viewModel = viewModelWith(EventsRepositoryLocal(listOf(eventWithATask())), "visitor")
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.canSeeTasks)
+    assertEquals(position, viewModel.uiState.value.location)
+  }
+
+  /**
+   * Breaks if a user who is not a member of the event sees its tasks, or loses the map: they have
+   * no role to read.
+   */
+  @Test
+  fun someoneWhoIsNotAMemberCannotSeeTheTasks() = runTest {
+    val viewModel = viewModelWith(EventsRepositoryLocal(listOf(eventWithATask())), "stranger")
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.canSeeTasks)
+    assertEquals(position, viewModel.uiState.value.location)
+  }
+
+  /** Breaks if a failed reload removes the tasks already on the map. */
+  @Test
+  fun aFailedReloadKeepsTheTasks() = runTest {
+    val local = EventsRepositoryLocal(listOf(eventWithATask()))
+    var failing = false
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event {
+                if (failing) throw IllegalStateException("offline")
+                return local.getEvent(eventId)
+              }
+            }
+        )
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    failing = true
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(listOf(task), viewModel.uiState.value.tasks)
+    assertTrue(viewModel.uiState.value.canSeeTasks)
   }
 }

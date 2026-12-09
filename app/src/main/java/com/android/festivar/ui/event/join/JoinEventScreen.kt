@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +66,7 @@ object JoinEventScreenTestTags {
   const val TITLE = "joinEventTitle"
   const val CODE_INPUT = "joinEventCodeInput"
   const val SEVERAL = "joinEventSeveral"
+  const val LOOKING_UP = "joinEventLookingUp"
   const val NOT_FOUND = "joinEventNotFound"
   const val ERROR_MESSAGE = "joinEventError"
 
@@ -232,6 +234,17 @@ fun JoinEventContent(
         }
       }
       Spacer(Modifier.height(16.dp))
+      if (state.isLookingUp) {
+        val lookingUp = stringResource(R.string.join_event_looking_up)
+        CircularProgressIndicator(
+            modifier =
+                Modifier.align(Alignment.CenterHorizontally)
+                    .semantics { contentDescription = lookingUp }
+                    .testTag(JoinEventScreenTestTags.LOOKING_UP),
+            // The default colour is the lime of the theme, which does not show on the surface.
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
       if (state.matches.size > 1) {
         Text(
             stringResource(R.string.join_event_several),

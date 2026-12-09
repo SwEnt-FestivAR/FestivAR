@@ -23,7 +23,7 @@ Behaviour, Screen, ViewModel, Model, Navigation, Files. Model and component note
 - [[Events]]: events overview, create, edit, details, join, roles.
 - [[Announcements]]: announcement feed, create, edit, details.
 - [[Tasks]]: tasks overview, my tasks, create, edit, details.
-- [[Chat]]: chats overview, create chat, conversation, image attachments.
+- [[Chat]]: my chats, chats overview, create chat, chat details, conversation, image attachments.
 - [[Map and AR]]: map cards on event and task details, location search, geometry, AR view.
 - [[Voice notes and audio]]: recording, playback and storage of the voice note on a task.
 - [[Profile and users]]: profile, settings, the stored `User`.

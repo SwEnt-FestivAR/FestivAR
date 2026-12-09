@@ -22,6 +22,10 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.event.EventFormTestTags
+import com.android.festivar.ui.event.IconsType
+import com.android.festivar.ui.event.ImagePlaceholderPicker
+import com.android.festivar.ui.event.ImageViewer
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
 import io.mockk.verify
@@ -78,9 +82,9 @@ class CreateEventScreenRobolectricTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.TITLE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsDisplayed()
   }
 
   /** Breaks if a form with an image does not show the button to delete it. */
@@ -91,7 +95,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON).assertIsDisplayed()
   }
 
   /** Breaks if a form that is saving does not show the saving indicator. */
@@ -107,7 +111,7 @@ class CreateEventScreenRobolectricTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SAVING_INDICATOR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVING_INDICATOR).assertIsDisplayed()
   }
 
   /** Breaks if delete image confirmation dialog does not appear when requested. */
@@ -119,9 +123,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
     composeTestRule.waitForIdle()
 
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG).assertIsDisplayed()
   }
 
   /** Breaks if discard confirmation dialog does not appear when discard is requested. */
@@ -133,7 +135,7 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
   }
 
   /** Breaks if tapping the image button does not open the photo picker for images exactly once. */
@@ -146,7 +148,7 @@ class CreateEventScreenRobolectricTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.IMAGE_SELECT_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).performClick()
     verify(exactly = 1) { launchPhotoPicker("image/*") }
   }
 
@@ -155,7 +157,7 @@ class CreateEventScreenRobolectricTest {
   fun createEventScreenPreviewRendersSuccessfully() {
     composeTestRule.setContent { CreateEventScreenPreview() }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.TITLE).assertIsDisplayed()
   }
 
   /** Breaks if save error line is not displayed when errorMsg is present. */
@@ -170,7 +172,7 @@ class CreateEventScreenRobolectricTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SAVE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVE_ERROR).assertIsDisplayed()
   }
 
   /** Breaks if the image placeholder with the warning icon crashes when it is drawn. */
@@ -187,7 +189,10 @@ class CreateEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if the image placeholder with the load icon crashes when it is drawn. */
+  /**
+   * Breaks if the placeholder of an image that loads shows no spinner, or tags it with another tag
+   * than the image loading one.
+   */
   @Test
   fun imagePlaceholderPickerDisplaysLoadIcon() {
     composeTestRule.setContent {
@@ -198,7 +203,8 @@ class CreateEventScreenRobolectricTest {
         )
       }
     }
-    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_LOADING).assertIsDisplayed()
   }
 
   /** Breaks if a default handler of CreateEventActions crashes when it is called. */
@@ -233,7 +239,7 @@ class CreateEventScreenRobolectricTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.IMAGE_SELECT_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).performClick()
     registry.dispatchGetContentResult(Uri.parse("content://dummy/photo.jpg"))
     composeTestRule.waitForIdle()
   }
@@ -340,8 +346,7 @@ class CreateEventScreenRobolectricTest {
       AppTheme {
         ImageViewer(
             url = "https://example.com/image.png",
-            uiState =
-                CreateEventUIState(isSaving = true, imageUrl = "https://example.com/image.png"),
+            isSaving = true,
         )
       }
     }
@@ -359,28 +364,24 @@ class CreateEventScreenRobolectricTest {
     viewModel.requestDeleteImage()
     composeTestRule.setContent { AppTheme { CreateEventScreen(viewModel = viewModel) } }
     composeTestRule.waitForIdle()
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON)
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     viewModel.setImageUrlForTesting("https://example.com/image.png")
     viewModel.requestDeleteImage()
     composeTestRule.waitForIdle()
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON)
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     viewModel.updateName("Festival")
     viewModel.requestDiscard()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     viewModel.requestDiscard()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
   }
 }

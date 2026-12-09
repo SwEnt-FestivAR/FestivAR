@@ -111,9 +111,12 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
   ) { backStackEntry ->
     val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
     val navigator = EventMapNavigator(navController)
-    RequireSignedIn(navController, dataRepository) {
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      // Keyed by user: what the map shows depends on their role in the event
       EventMapScreen(
-          viewModel(key = eventId) { EventMapViewModel(dataRepository, eventId) },
+          viewModel(key = "$eventId:${firebaseUser.uid}") {
+            EventMapViewModel(dataRepository, eventId, firebaseUser.uid)
+          },
           onBack = navigator.onBack,
       )
     }

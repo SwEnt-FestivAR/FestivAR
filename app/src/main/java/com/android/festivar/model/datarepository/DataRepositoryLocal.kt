@@ -11,6 +11,7 @@ import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.ImageStorageLocal
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.UsersRepository
@@ -30,6 +31,8 @@ import com.android.festivar.model.user.UsersRepositoryLocal
  * @param chatRepository The repository storing the chats.
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
+ * @param pendingChanges where the actions made offline are kept; none by default.
+ * @param online tells whether the app is online; always by default.
  */
 class DataRepositoryLocal(
     override val authRepository: AuthRepository,
@@ -39,4 +42,8 @@ class DataRepositoryLocal(
     override val chatRepository: ChatRepository? = ChatRepositoryLocal(),
     override val imageStorage: ImageStorage = ImageStorageLocal(),
     override val placedObjectsRepository: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
-) : DataRepository
+    override val pendingChanges: PendingChangesStore? = null,
+    private val online: () -> Boolean = { true },
+) : DataRepository {
+  override fun isOnline(): Boolean = online()
+}

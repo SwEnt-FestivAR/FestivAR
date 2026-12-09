@@ -36,13 +36,11 @@ The create event screen is a form that creates a new event with the signed-in us
 
 File `ui/event/create/CreateEventScreen.kt`.
 
-- `CreateEventScreen(modifier, viewModel, onBack, onCreated: (eventId: String) -> Unit, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; three `LaunchedEffect`s call `onBack` on `isDiscarded`, `onCreated` with `createdEventId` once it is not null, and `onBack` when `canCreateEvent` is false; a `BackHandler` calls `requestDiscard`. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent`, the `FestivarDiscardDialog` and the `FestivarConfirmDialog` for the image deletion.
-- `CreateEventContent(state, actions: CreateEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` with `CreateEventTopBar` (title "Create event", back arrow), `CreateEventSaveBar` as bottom bar (error line with `FestivarFieldError`, then the button), and a scrollable column with `ImageViewer` or `ImagePlaceholderPicker` followed by `EventFields`.
+- `CreateEventScreen(modifier, viewModel, onBack, onCreated: (eventId: String) -> Unit, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; three `LaunchedEffect`s call `onBack` on `isDiscarded`, `onCreated` with `createdEventId` once it is not null, and `onBack` when `canCreateEvent` is false; a `BackHandler` calls `requestDiscard`. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent`, the `FestivarDiscardDialog` and the `EventFormDeleteImageDialog`.
+- `CreateEventContent(state, actions: CreateEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` tagged `createEventScreen` with the shared `EventFormTopBar` (title "Create event", back arrow), `EventFormSaveBar` as bottom bar, and an `EventFormColumn` with `EventFormImage` followed by `EventFields`.
 - `CreateEventActions`: `onBack`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onCreate`, `onDeleteImageClick`. `CreateEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
-- `ImagePlaceholderPicker(modifier, icon: IconsType, text, enabled, onEditImageClick, savingIndicatorTestTag)`: the dashed card; `IconsType` is `CAM`, `WARNING` or `LOAD`.
-- `ImageViewer(url, modifier, isSaving, hasImage, onEditImageClick, onDeleteImageClick, imagePreviewTestTag, deleteImageButtonTestTag)`: a `GlideImage` in a clickable card plus the delete `IconButton`. A second overload takes a `CreateEventUIState`.
-- Shared components: `FestivarDiscardDialog`, `FestivarConfirmDialog` (`ui/components/dialogs`), `FestivarFieldError` (`ui/components/forms`), and those used by `EventFields`.
-- Test tags: `CreateEventScreenTestTags`.
+- Shared components: the form layout, image area and dialog of [[Event form and image handling]], `FestivarDiscardDialog` (`ui/components/dialogs`), and those used by `EventFields`.
+- Test tags: `EventFormTestTags`, shared with [[Edit event]]; `CreateEventScreenTestTags.SCREEN` for the screen itself.
 
 ## ViewModel
 

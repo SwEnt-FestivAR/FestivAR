@@ -46,6 +46,7 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.create.CreateEventViewModel
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
@@ -256,7 +257,7 @@ class EventNavGraphTest {
     composeTestRule.runOnIdle { navController.navigate(AppScreens.editEvent(eventId)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(EditEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
@@ -265,12 +266,12 @@ class EventNavGraphTest {
         eventId,
         navController.currentBackStackEntry?.arguments?.getString("eventId"),
     )
-    val nameField = composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD)
+    val nameField = composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD)
     assertEquals(
         event.title,
         nameField.fetchSemanticsNode().config[SemanticsProperties.EditableText].text,
     )
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       navController.currentBackStackEntry?.destination?.route ==
           "${AppScreens.EventDetails.name}/{eventId}"
@@ -416,16 +417,14 @@ class EventNavGraphTest {
     composeTestRule.runOnIdle { navController.navigate(AppScreens.editEvent(eventId)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(EditEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performTextClearance()
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.NAME_FIELD)
-        .performTextInput("Updated festival")
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextClearance()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Updated festival")
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       navController.currentBackStackEntry?.destination?.route ==
           "${AppScreens.EventDetails.name}/{eventId}"
@@ -443,7 +442,7 @@ class EventNavGraphTest {
       navController.currentBackStackEntry?.destination?.route == AppScreens.EventsOverview.name
     }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SCREEN).assertDoesNotExist()
   }
 
   /** Breaks if the create event route sends a signed-up account back to the overview. */
@@ -453,7 +452,7 @@ class EventNavGraphTest {
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
@@ -510,7 +509,7 @@ class EventNavGraphTest {
       navController.currentBackStackEntry?.destination?.route == AppScreens.EventsOverview.name
     }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertDoesNotExist()
   }
 
   /**
@@ -522,7 +521,7 @@ class EventNavGraphTest {
     val navController = openCreateEventRoute(isAnonymous = false)
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
@@ -549,6 +548,16 @@ class EventNavGraphTest {
     val uid = "user-1"
     val chatId = "chat-1"
     val chat = Chat(chatId = chatId, eventId = "event-1", members = listOf(uid))
+    val startDate = ZonedDateTime.parse("2026-01-01T10:00:00Z")
+    val event =
+        Event(
+            eventId = "event-1",
+            ownerId = uid,
+            title = "Festival",
+            startDate = startDate,
+            endDate = startDate.plusHours(1),
+            chatIds = listOf(chatId),
+        )
     val firebaseUser =
         mockk<FirebaseUser> {
           every { this@mockk.uid } returns uid
@@ -557,6 +566,7 @@ class EventNavGraphTest {
     val dataRepository =
         DataRepositoryLocal(
             authRepository = FakeAuthRepository(currentUser = firebaseUser),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
             chatRepository = ChatRepositoryLocal(listOf(chat)),
         )
@@ -571,7 +581,7 @@ class EventNavGraphTest {
         }
       }
     }
-    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat(chatId)) }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat("event-1", chatId)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
           .onAllNodesWithTag(ChatScreenTestTags.SCREEN)
@@ -623,7 +633,7 @@ class EventNavGraphTest {
   private fun saveTheForm(navController: NavHostController) {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .onAllNodesWithTag(EventFormTestTags.NAME_FIELD)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
@@ -645,7 +655,7 @@ class EventNavGraphTest {
           )
       )
     }
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
   }
 
   private fun locatedEvent(eventId: String, ownerId: String, location: Location?) =
