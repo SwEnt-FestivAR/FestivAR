@@ -82,6 +82,7 @@ fun FormBackHandling(
       ?.let {
         FormDiscardDialog(
             discard = it,
+            // No save check: the dialog is modal and opens only when no save runs.
             onConfirm = {
               askToDiscard = false
               onBack()
