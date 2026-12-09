@@ -19,6 +19,8 @@ Data class for the start and end picked in a form. Every part may be unset.
 
 The same file defines the defaults used when a date has no explicit time: `START_OF_DAY = LocalTime.MIDNIGHT` and `END_OF_DAY = LocalTime.of(23, 59)`.
 
+`DateTimeRange.startAt(zone)` and `endAt(zone)` give the start and the end as a `ZonedDateTime` in `zone`: the picked time, or `START_OF_DAY` / `END_OF_DAY` for a date without one, and `null` when the date is missing. The event forms, `TaskFormState` and `endDateError` all use them.
+
 Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/create/CreateEventScreen.kt`, `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventScreen.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]); `ui/task/TaskFormEditing.kt`, `ui/task/create/CreateTaskScreen.kt`, `ui/task/create/CreateTaskViewModel.kt`, `ui/task/edit/EditTaskScreen.kt`, `ui/task/edit/EditTaskViewModel.kt` ([[Tasks]]). `START_OF_DAY` and `END_OF_DAY` are also used in `ui/event/EventFormHelpers.kt`, `CreateTaskViewModel.kt` and `EditTaskViewModel.kt`.
 
 ## endDateError
