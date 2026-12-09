@@ -35,11 +35,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationSearchState
 
 /** The test tags of the task forms, the same on the create and the edit screen. */
 object TaskFormTags {
@@ -48,6 +50,10 @@ object TaskFormTags {
   const val TITLE_FIELD = "taskFormTitleField"
   const val DESCRIPTION_FIELD = "taskFormDescriptionField"
   const val LOCATION_FIELD = "taskFormLocationField"
+  const val LOCATION_RESULT = "taskFormLocationResult"
+  const val LOCATION_ATTRIBUTION = "taskFormLocationAttribution"
+  const val LOCATION_NO_RESULT = "taskFormLocationNoResult"
+  const val LOCATION_ERROR = "taskFormLocationError"
   const val DATES_FIELD = "taskFormDatesField"
   const val START_TIME_FIELD = "taskFormStartTimeField"
   const val END_TIME_FIELD = "taskFormEndTimeField"
@@ -73,6 +79,8 @@ class TaskFormActions(
     val onTitleChange: (String) -> Unit = {},
     val onDescriptionChange: (String) -> Unit = {},
     val onLocationChange: (String) -> Unit = {},
+    val onLocationSelect: (Location) -> Unit = {},
+    val onLocationFocusLost: () -> Unit = {},
     val onPriorityChange: (Priority) -> Unit = {},
     val onMaxAssignDecrease: () -> Unit = {},
     val onMaxAssignIncrease: () -> Unit = {},
@@ -92,6 +100,8 @@ class TaskFormActions(
  * @param isSaving Whether the fields are disabled for a running save.
  * @param errorMsg The string resource of the error shown above the button, or null for none.
  * @param maxAssignError The error shown under the people needed, or null for none.
+ * @param locationSuggestions What the location field lists below the text;
+ *   [LocationSearchState.Idle] lists nothing.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +114,7 @@ fun TaskFormContent(
     isSaving: Boolean = false,
     @StringRes errorMsg: Int? = null,
     maxAssignError: FieldError? = null,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
 ) {
   Scaffold(
       modifier = modifier,
@@ -144,6 +155,7 @@ fun TaskFormContent(
         actions = actions,
         enabled = !isSaving,
         maxAssignError = maxAssignError,
+        locationSuggestions = locationSuggestions,
         modifier =
             Modifier.fillMaxSize()
                 .padding(padding)
@@ -153,23 +165,25 @@ fun TaskFormContent(
   }
 }
 
-/** The actions of a task form whose fields are set through [editor]. */
+/** The actions of a task form whose fields are set through [viewModel]. */
 fun taskFormActions(
-    editor: TaskFormEditor,
+    viewModel: TaskFormViewModel,
     onBack: () -> Unit,
     onSubmit: () -> Unit,
 ): TaskFormActions =
     TaskFormActions(
         onBack = onBack,
-        onTitleChange = editor::updateTitle,
-        onDescriptionChange = editor::updateDescription,
-        onLocationChange = editor::updateLocation,
-        onPriorityChange = editor::updatePriority,
-        onMaxAssignDecrease = editor::decrementMaxAssign,
-        onMaxAssignIncrease = editor::incrementMaxAssign,
-        onMaxAssignChange = editor::updateMaxAssign,
-        onEstimatedMinutesChange = editor::updateEstimatedMinutes,
-        onRangeChange = editor::updateRange,
+        onTitleChange = viewModel::updateTitle,
+        onDescriptionChange = viewModel::updateDescription,
+        onLocationChange = viewModel::updateLocation,
+        onLocationSelect = viewModel::selectLocation,
+        onLocationFocusLost = viewModel::onLocationFocusLost,
+        onPriorityChange = viewModel::updatePriority,
+        onMaxAssignDecrease = viewModel::decrementMaxAssign,
+        onMaxAssignIncrease = viewModel::incrementMaxAssign,
+        onMaxAssignChange = viewModel::updateMaxAssign,
+        onEstimatedMinutesChange = viewModel::updateEstimatedMinutes,
+        onRangeChange = viewModel::updateRange,
         onSubmit = onSubmit,
     )
 
