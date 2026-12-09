@@ -571,9 +571,3 @@ internal fun EventsOverviewContentPreview() {
 internal fun EventsOverviewEmptyPreview() {
   AppTheme { EventsOverviewContent(uiState = EventsOverviewUIState()) }
 }
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 915)
-@Composable
-internal fun EventsOverviewAnonymousPreview() {
-  AppTheme { EventsOverviewContent(uiState = EventsOverviewUIState(canCreateEvent = false)) }
-}
