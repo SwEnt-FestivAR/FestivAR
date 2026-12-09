@@ -123,8 +123,8 @@ private fun Task.toForm(zone: ZoneId): TaskFormState {
   return TaskFormState(
       title = title,
       description = description,
-      location = location?.name.orEmpty(),
-      place = location,
+      query = location?.name.orEmpty(),
+      selectedPlace = location,
       range =
           DateTimeRange(
               start?.toLocalDate(),
@@ -146,7 +146,7 @@ private fun TaskFormState.normalised(): TaskFormState =
     copy(
         title = title.trim(),
         description = description.trim(),
-        location = location.trim(),
+        query = query.trim(),
         titleEdited = false,
         allowPast = true,
     )
