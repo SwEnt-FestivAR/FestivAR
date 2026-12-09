@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -74,6 +76,28 @@ private val RING_CENTER = Offset(13.3333f, 26.6667f)
  * it, so the ring is on the location and the pin does not hang below it.
  */
 internal val MapPinAnchor = Offset(RING_CENTER.x / DRAWABLE_SIDE, RING_CENTER.y / DRAWABLE_SIDE)
+
+/**
+ * What the drawables cover, their shadows included, in their units. It follows the drawings of
+ * `ic_map_pin_event.xml` and `ic_map_pin_task.xml`: change them together.
+ */
+private val DRAWING = Rect(left = 6.8f, top = 3f, right = 26.6f, bottom = 31.1f)
+
+/**
+ * The room that the drawing of a pin takes on the screen, in dp. A pin keeps this size at every
+ * zoom.
+ */
+internal data class PinFootprint(val width: Double, val height: Double)
+
+/** The size of the drawing of a pin of this kind. */
+internal val MapPinKind.footprint: PinFootprint
+  get() {
+    val scale = size.value / DRAWABLE_SIDE
+    return PinFootprint(
+        width = (DRAWING.width * scale).toDouble(),
+        height = (DRAWING.height * scale).toDouble(),
+    )
+  }
 
 /**
  * How far the title starts before the end of the square of its pin: the pennant leaves the right of
@@ -165,6 +189,17 @@ private fun titlePillWidth(title: String): Dp {
   }
 }
 
+/**
+ * The image that [MapPin] puts on the map: the pin of this [kind], with its [title] at its right
+ * when there is one. It is not placed on a map.
+ */
+@Composable
+internal fun MapPinContent(kind: MapPinKind, title: String?, modifier: Modifier = Modifier) {
+  // The modifier gets a node of its own so that a group of pins can have its test tag: the image
+  // already has the tag of its kind, and a node keeps only one test tag
+  Box(modifier) { if (title == null) MapPinImage(kind) else TitledMapPinImage(kind, title) }
+}
+
 /** The position of this location on the map, with the latitude first. */
 internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
 
@@ -175,9 +210,21 @@ internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
  *
  * The [kind] of a pin must not change: the marker draws it once, and draws it again only when the
  * [title] changes.
+ *
+ * @param location Where the pin stands on the map, in latitude and longitude.
+ * @param kind What the pin marks, an event or a task, which gives its drawing and its size.
+ * @param modifier Applied around the image of the marker, to tag it. Changing it alone does not
+ *   draw the marker again.
+ * @param title Text shown at the right of the pin, also read by screen readers, or null for a pin
+ *   alone.
  */
 @Composable
-fun MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null) {
+fun MapPin(
+    location: GeoPosition,
+    kind: MapPinKind,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+) {
   val anchor = if (title == null) MapPinAnchor else titledMapPinAnchor(kind, title)
   MarkerComposable(
       title.orEmpty(),
@@ -185,8 +232,10 @@ fun MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null) {
       anchor = anchor,
       // The title is only pixels in the image of the marker: screen readers get it from here
       contentDescription = title.orEmpty(),
+      // The task pins and their titles stay above the event pin, which would hide them
+      zIndex = if (kind == MapPinKind.TASK) 1f else 0f,
   ) {
-    if (title == null) MapPinImage(kind) else TitledMapPinImage(kind, title)
+    MapPinContent(kind, title, modifier)
   }
 }
 
@@ -215,7 +264,7 @@ internal fun MapPinPreview() {
   AppTheme {
     FestivarMap(event, Modifier.fillMaxSize()) {
       MapPin(event, MapPinKind.EVENT)
-      MapPin(task, MapPinKind.TASK, "Run power to stage")
+      MapPin(task, MapPinKind.TASK, title = "Run power to stage")
     }
   }
 }

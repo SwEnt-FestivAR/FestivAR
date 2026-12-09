@@ -43,7 +43,8 @@ fun EventMapScreen(
  * The stateless full-screen map of an event. It shows, according to [state]:
  * - while the event loads, a spinner under a back button and the title of the screen;
  * - once it has loaded with a location, the map centred on it with the pin of the event and the
- *   titled pins of its tasks, the same pins as on the map card of the Event Details screen;
+ *   pins of its tasks: a task alone has its title, and tasks whose pins would overlap are one pin
+ *   labelled with their count;
  * - once it has loaded with none, or failed to load, a message and a button to try again.
  *
  * @param state what to show.
@@ -63,7 +64,11 @@ internal fun EventMapContent(
     location != null -> {
       val pin = eventMapPin(location)
       FullScreenMap(pin.position, onBack, modifier.fillMaxSize()) {
-        EventTaskPinMarkers(eventTaskPins(state.tasks, state.canSeeTasks), showTitles = true)
+        EventTaskPinMarkers(
+            eventTaskPins(state.tasks, state.canSeeTasks),
+            event = pin.position,
+            showTitles = true,
+        )
         MapPin(pin.position, pin.kind)
       }
     }
