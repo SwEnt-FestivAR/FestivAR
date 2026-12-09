@@ -3,18 +3,32 @@ package com.android.festivar.ui.components.map
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
@@ -28,6 +42,7 @@ import com.google.maps.android.compose.rememberUpdatedMarkerState
 object MapPinTestTags {
   const val EVENT = "map_pin_event"
   const val TASK = "map_pin_task"
+  const val TITLE = "map_pin_title"
 }
 
 /**
@@ -60,6 +75,32 @@ private val RING_CENTER = Offset(13.3333f, 26.6667f)
  */
 internal val MapPinAnchor = Offset(RING_CENTER.x / DRAWABLE_SIDE, RING_CENTER.y / DRAWABLE_SIDE)
 
+/**
+ * How far the title starts before the end of the square of its pin: the pennant leaves the right of
+ * the square empty, so the title would otherwise look detached.
+ */
+private val TitleOverlap = 8.dp
+
+/** Widest a title pill can be, as in Figma: a longer title is cut with an ellipsis. */
+private val TitleMaxWidth = 120.dp
+
+/** Space between the sides of the title pill and its text. */
+private val TitleHorizontalPadding = 8.dp
+
+/**
+ * The anchor of a marker whose pin, [pinWidth] wide, is at the left of an image [totalWidth] wide:
+ * the ring stays on the location whatever is drawn at the right of the pin.
+ */
+internal fun mapPinAnchor(pinWidth: Float, totalWidth: Float): Offset =
+    Offset(MapPinAnchor.x * pinWidth / totalWidth, MapPinAnchor.y)
+
+/** The anchor of the marker of [TitledMapPinImage], which keeps the ring on the location. */
+@Composable
+internal fun titledMapPinAnchor(kind: MapPinKind, title: String): Offset {
+  val totalWidth = kind.size - TitleOverlap + titlePillWidth(title)
+  return mapPinAnchor(kind.size.value, totalWidth.value)
+}
+
 /** The image of the pin of this [kind], as designed in Figma. It is not placed on a map. */
 @Composable
 fun MapPinImage(kind: MapPinKind, modifier: Modifier = Modifier) {
@@ -70,27 +111,86 @@ fun MapPinImage(kind: MapPinKind, modifier: Modifier = Modifier) {
   )
 }
 
+/**
+ * The pin of this [kind] with its [title] at its right, on one line. It is as high as the pin, and
+ * is not placed on a map.
+ */
+@Composable
+internal fun TitledMapPinImage(kind: MapPinKind, title: String, modifier: Modifier = Modifier) {
+  // Left to right in every language: the anchor of the marker expects the pin on the left
+  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    Row(
+        modifier = modifier.height(kind.size),
+        horizontalArrangement = Arrangement.spacedBy(-TitleOverlap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      MapPinImage(kind)
+      Text(
+          text = title,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          color = MaterialTheme.colorScheme.onSurface,
+          style = MaterialTheme.typography.labelMedium,
+          modifier =
+              Modifier.width(titlePillWidth(title))
+                  .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                  .padding(horizontal = TitleHorizontalPadding, vertical = 2.dp)
+                  .testTag(MapPinTestTags.TITLE),
+      )
+    }
+  }
+}
+
+/**
+ * Width of the pill of [title]: the width of its text and of its padding, up to [TitleMaxWidth]. It
+ * is measured before the pill is drawn, because the anchor of a marker needs it.
+ */
+@Composable
+private fun titlePillWidth(title: String): Dp {
+  val measurer = rememberTextMeasurer()
+  val style = MaterialTheme.typography.labelMedium
+  return with(LocalDensity.current) {
+    val padding = TitleHorizontalPadding * 2
+    val maxTextWidth = (TitleMaxWidth - padding).roundToPx()
+    val text =
+        measurer.measure(
+            text = title,
+            style = style,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+            constraints = Constraints(maxWidth = maxTextWidth),
+        )
+    // One more pixel, so that rounding never cuts a title that fits
+    (text.size.width + 1).toDp() + padding
+  }
+}
+
 /** The position of this location on the map, with the latitude first. */
 internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
 
 /**
  * A marker with the pin of the given [kind] on [location], to be put in the content of a
- * `FestivarMap`. The ring at the foot of the pin is on the location.
+ * `FestivarMap`. The ring at the foot of the pin is on the location. With a [title], the title is
+ * shown at the right of the pin.
  *
- * The [kind] of a pin must not change: the marker draws it once, and does not draw it again when
- * the kind changes.
+ * The [kind] of a pin must not change: the marker draws it once, and draws it again only when the
+ * [title] changes.
  */
 @Composable
-fun MapPin(location: GeoPosition, kind: MapPinKind) {
+fun MapPin(location: GeoPosition, kind: MapPinKind, title: String? = null) {
+  val anchor = if (title == null) MapPinAnchor else titledMapPinAnchor(kind, title)
   MarkerComposable(
+      title.orEmpty(),
       state = rememberUpdatedMarkerState(location.toLatLng()),
-      anchor = MapPinAnchor,
+      anchor = anchor,
+      // The title is only pixels in the image of the marker: screen readers get it from here
+      contentDescription = title.orEmpty(),
   ) {
-    MapPinImage(kind)
+    if (title == null) MapPinImage(kind) else TitledMapPinImage(kind, title)
   }
 }
 
-/** Preview of the two pins, side by side. */
+/** Preview of the two pins, side by side, and of a task pin with its title. */
 @Preview(showBackground = true)
 @Composable
 internal fun MapPinImagePreview() {
@@ -98,6 +198,7 @@ internal fun MapPinImagePreview() {
     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       MapPinImage(MapPinKind.EVENT)
       MapPinImage(MapPinKind.TASK)
+      TitledMapPinImage(MapPinKind.TASK, "Set up the bar by the main stage")
     }
   }
 }
@@ -114,7 +215,7 @@ internal fun MapPinPreview() {
   AppTheme {
     FestivarMap(event, Modifier.fillMaxSize()) {
       MapPin(event, MapPinKind.EVENT)
-      MapPin(task, MapPinKind.TASK)
+      MapPin(task, MapPinKind.TASK, "Run power to stage")
     }
   }
 }
