@@ -5,20 +5,20 @@ package com.android.festivar.ui.task.edit
 
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.canEditTask
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.task.TaskFormEditing
-import com.android.festivar.ui.task.TaskFormEditor
 import com.android.festivar.ui.task.TaskFormState
+import com.android.festivar.ui.task.TaskFormViewModel
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -105,10 +105,6 @@ data class EditTaskUiState(
             // since the load can be lost: https://github.com/SwEnt-FestivAR/FestivAR/issues/186
             assignees = original.assignees,
             takenAt = original.takenAt,
-            // Only an untouched place keeps its coordinates; a typed one has none.
-            // The search of the place (#709) replaces this.
-            location =
-                original.location.takeIf { form.location.trim() == it?.name?.trim().orEmpty() },
             spot = original.spot,
             completed = original.completed,
             voiceNote = original.voiceNote,
@@ -128,6 +124,7 @@ private fun Task.toForm(zone: ZoneId): TaskFormState {
       title = title,
       description = description,
       location = location?.name.orEmpty(),
+      place = location,
       range =
           DateTimeRange(
               start?.toLocalDate(),
@@ -174,24 +171,16 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  *   read of the event that checks the role first, then the write, and after a failed write the read
  *   of the task that checks whether it was stored.
  * @param zone The time zone the form shows the times in. The device's one by default.
+ * @param locationRepository Where the places suggested for the location are searched.
  */
-class EditTaskViewModel
-private constructor(
+class EditTaskViewModel(
     private val taskId: String,
     private val userId: String,
     private val dataRepository: DataRepository,
-    private val saveTimeoutMs: Long,
-    private val zone: ZoneId,
-    private val formEditing: TaskFormEditing,
-) : ViewModel(), TaskFormEditor by formEditing {
-
-  constructor(
-      taskId: String,
-      userId: String,
-      dataRepository: DataRepository,
-      saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
-      zone: ZoneId = ZoneId.systemDefault(),
-  ) : this(taskId, userId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
+    private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
+) : TaskFormViewModel(locationRepository) {
 
   private val repository: TasksRepository = dataRepository.tasksRepository
 
@@ -218,8 +207,11 @@ private constructor(
       try {
         val task = repository.getTask(taskId)
         val event = eventsRepository.getEvent(task.eventId)
+        val allowed = event.allowsEditing(task)
+        // Before the form is filled, so that the first edit already knows the stored place.
+        if (allowed) seedLocation(task.location)
         _uiState.update {
-          if (event.allowsEditing(task)) {
+          if (allowed) {
             it.copy(task = task, form = task.toForm(zone), isLoading = false, errorMsg = null)
           } else {
             it.copy(canEdit = false, isLoading = false, errorMsg = null)
@@ -239,14 +231,12 @@ private constructor(
   }
 
   // A finished form ignores every change, since the screen leaves on save.
-  private fun edit(change: (TaskFormState) -> TaskFormState) = _uiState.update {
+  override fun edit(change: (TaskFormState) -> TaskFormState) = _uiState.update {
     if (it.task == null || it.isSaved) it else it.copy(form = change(it.form))
   }
 
   init {
     require(taskId.isNotBlank()) { "taskId must not be blank" }
-    // The form setters come from TaskFormEditing and follow the same guard as the fields.
-    formEditing.applyEdit = ::edit
   }
 
   /** Clears the error message. */

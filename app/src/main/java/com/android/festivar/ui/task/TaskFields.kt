@@ -14,7 +14,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
-import com.android.festivar.model.map.Location
 import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DatesAndTimesFieldTags
 import com.android.festivar.ui.components.datetime.FestivarDatesAndTimes
@@ -28,6 +27,15 @@ import com.android.festivar.ui.components.map.LocationSearchField
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
 
+/** The test tags of the places suggested for the location. */
+internal val taskLocationTags =
+    LocationSearchTags(
+        result = TaskFormTags.LOCATION_RESULT,
+        attribution = TaskFormTags.LOCATION_ATTRIBUTION,
+        noResult = TaskFormTags.LOCATION_NO_RESULT,
+        error = TaskFormTags.LOCATION_ERROR,
+    )
+
 /**
  * The fields shared by the task forms: title, description, location, dates and times, priority,
  * people needed and estimated time, one below the other. The test tags are those of [TaskFormTags]
@@ -40,9 +48,7 @@ import com.android.festivar.ui.components.map.LocationSearchTags
  * @param modifier Applied to the column of the fields.
  * @param locationSuggestions What the location field lists below the text;
  *   [LocationSearchState.Idle] lists nothing.
- * @param onLocationSelect Called with the place the user taps in that list.
  * @param locationSuggestionTags The test tags of that list.
- * @param onLocationFocusLost Called when the location field loses the focus.
  */
 @Composable
 internal fun TaskFields(
@@ -52,9 +58,7 @@ internal fun TaskFields(
     maxAssignError: FieldError? = null,
     enabled: Boolean = true,
     locationSuggestions: LocationSearchState = LocationSearchState.Idle,
-    onLocationSelect: (Location) -> Unit = {},
-    locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
-    onLocationFocusLost: () -> Unit = {},
+    locationSuggestionTags: LocationSearchTags = taskLocationTags,
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
     FestivarFieldWithError(state.titleError, TaskFormTags.TITLE_ERROR) {
@@ -81,12 +85,12 @@ internal fun TaskFields(
         query = state.location,
         state = locationSuggestions,
         onQueryChange = actions.onLocationChange,
-        onSelect = onLocationSelect,
+        onSelect = actions.onLocationSelect,
         label = stringResource(R.string.create_task_field_location),
         modifier = Modifier.testTag(TaskFormTags.LOCATION_FIELD),
         enabled = enabled,
         tags = locationSuggestionTags,
-        onFocusLost = onLocationFocusLost,
+        onFocusLost = actions.onLocationFocusLost,
     )
     FestivarDatesAndTimes(
         range = state.range,
