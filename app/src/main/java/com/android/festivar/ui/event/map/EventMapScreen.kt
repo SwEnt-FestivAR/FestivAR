@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -16,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.FullScreenMap
 import com.android.festivar.ui.components.map.MapErrorScreen
 import com.android.festivar.ui.components.map.MapLoadingScreen
@@ -114,17 +118,30 @@ internal fun EventMapUIState.taskPins(): List<EventTaskPin> =
 @Preview(showBackground = true)
 @Composable
 internal fun EventMapPreview() {
+  // One task of each kind, so that every chip keeps different pins: "power" is open, "lights" is
+  // full and the user's, and "bar" is completed.
+  val me = User(uid = "me")
+  val tasks = previewEventTasks.map { task ->
+    when (task.taskId) {
+      "lights" -> task.copy(assignees = listOf(me))
+      "bar" -> task.copy(completed = true)
+      else -> task
+    }
+  }
+  var filter by remember { mutableStateOf(EventMapFilter.ALL) }
   AppTheme {
     EventMapContent(
         EventMapUIState(
             isLoading = false,
             location = EPFL_LOCATION,
-            tasks = previewEventTasks,
+            tasks = tasks,
             canSeeTasks = true,
+            myTaskIds = setOf("lights"),
+            filter = filter,
         ),
         onBack = {},
         onRetry = {},
-        onSelectFilter = {},
+        onSelectFilter = { filter = it },
     )
   }
 }
