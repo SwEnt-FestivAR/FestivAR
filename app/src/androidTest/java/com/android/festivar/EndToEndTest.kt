@@ -54,7 +54,7 @@ import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
 import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
@@ -152,16 +152,11 @@ class EndToEndTest {
       composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).performClick()
       waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
       composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
-      waitUntilTagExists(CreateTaskScreenTestTags.TITLE_FIELD)
-      composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-          .performTextInput(TASK_TITLE)
+      waitUntilTagExists(TaskFormTags.TITLE_FIELD)
+      composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput(TASK_TITLE)
       // The create button sits in the bottom bar, outside the scrolling form
       Espresso.closeSoftKeyboard()
-      composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
-          .assertIsEnabled()
-          .performClick()
+      composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
 
       // The new task is already open on its details, and taking it offers to give it back
       waitUntilTagExists(TaskDetailsScreenTestTags.TAKE_BUTTON)
@@ -649,14 +644,11 @@ class EndToEndTest {
     // The button shows once the board has read the role of the member in the event
     waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
-    waitUntilTagExists(CreateTaskScreenTestTags.TITLE_FIELD)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).performTextInput(title)
+    waitUntilTagExists(TaskFormTags.TITLE_FIELD)
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput(title)
     // The create button sits in the bottom bar, outside the scrolling form
     Espresso.closeSoftKeyboard()
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
-        .assertIsEnabled()
-        .performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
     // Saving opens the details of the new task
     waitUntil("the details of the task \"$title\"", TIMEOUT) {
       composeTestRule.taskDetailsShow(title)

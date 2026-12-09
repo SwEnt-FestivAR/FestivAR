@@ -36,7 +36,7 @@ import com.android.festivar.navigation.TaskOrigin
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.FakeAudioRepository
 import com.android.festivar.ui.task.details.FakeVoicePlayer
 import com.android.festivar.ui.task.details.FakeVoiceRecorder
@@ -118,10 +118,8 @@ class TaskNavGraphTest {
         }
       }
     }
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Run power to stage")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Run power to stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
   }
 
   /** Breaks if creating a task from the route does not assign the signed-in user as its owner. */
@@ -155,7 +153,7 @@ class TaskNavGraphTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
     assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
   }
 
@@ -178,16 +176,14 @@ class TaskNavGraphTest {
         }
       }
     }
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Run power to stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Run power to stage")
 
     composeTestRule.runOnUiThread { authRepository.setCurrentUser(null) }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
     assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertDoesNotExist()
   }
 
   // The [route] is opened on top of [start], a blank "start" screen by default, to see where
@@ -443,11 +439,11 @@ class TaskNavGraphTest {
   fun createTaskRoute_backButton_returnsToTheTaskOverview() {
     val navController = openCreateTaskFromTheOverview()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
   }
 
   /**
@@ -458,11 +454,11 @@ class TaskNavGraphTest {
   fun createTaskRoute_backFromAFormOpenedTwice_landsOnTheOverview() {
     val navController = openCreateTaskTwiceFromTheOverview()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
   }
 
   // The form opened twice, as a double tap on Add task does: [overview, form, form].
@@ -485,10 +481,7 @@ class TaskNavGraphTest {
             start = AppScreens.taskOverview("event-1"),
         )
     composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
-      composeTestRule
-          .onAllNodesWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-          .fetchSemanticsNodes()
-          .isNotEmpty()
+      composeTestRule.onAllNodesWithTag(TaskFormTags.TITLE_FIELD).fetchSemanticsNodes().isNotEmpty()
     }
     return navController
   }
@@ -497,10 +490,8 @@ class TaskNavGraphTest {
   private fun createATaskAndWaitForItsDetails(
       navController: NavHostController = openCreateTaskFromTheOverview()
   ): NavHostController {
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Run power to stage")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Run power to stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       navController.currentBackStackEntry?.destination?.route == detailsRoute
     }
@@ -543,7 +534,7 @@ class TaskNavGraphTest {
     composeTestRule.waitForIdle()
 
     assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
   }
 
   /**
@@ -590,10 +581,7 @@ class TaskNavGraphTest {
     runBlocking { repository.addTask(Task("t1", "event-1", "Old title", ownerId = "owner-1")) }
     val navController = openOnTopOfStart(AppScreens.editTask("t1"), signedInAs("owner-1"))
     composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
-      composeTestRule
-          .onAllNodesWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-          .fetchSemanticsNodes()
-          .isNotEmpty()
+      composeTestRule.onAllNodesWithTag(TaskFormTags.TITLE_FIELD).fetchSemanticsNodes().isNotEmpty()
     }
     return navController
   }
@@ -606,10 +594,8 @@ class TaskNavGraphTest {
   fun editTaskRoute_afterTheEditIsSaved_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()
 
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextReplacement("New title")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextReplacement("New title")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       navController.currentBackStackEntry?.destination?.route == "start"
     }
@@ -682,7 +668,7 @@ class TaskNavGraphTest {
   fun editTaskRoute_back_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertEquals("start", navController.currentBackStackEntry?.destination?.route)
