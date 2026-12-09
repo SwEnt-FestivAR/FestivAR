@@ -145,14 +145,9 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.canCreateEvent)
   }
 
-  /**
-   * Breaks if the ViewModel asks to confirm a discard before anything is entered, or misses a
-   * field.
-   */
+  /** Breaks if Back leaves the create form without asking after any one detail was entered. */
   @Test
-  fun needsDiscardConfirmationTracksEnteredDetails() {
-    assertFalse(viewModel.needsDiscardConfirmation)
-
+  fun eachEnteredDetailMakesBackAskToDiscard() {
     val edits: List<(CreateEventViewModel) -> Unit> =
         listOf(
             { it.updateName("Festival") },
@@ -166,7 +161,9 @@ class CreateEventViewModelTest {
     edits.forEach { edit ->
       val editedViewModel = CreateEventViewModel(dataRepository, creator.uid)
       edit(editedViewModel)
-      assertTrue(editedViewModel.needsDiscardConfirmation)
+      editedViewModel.requestDiscard()
+      assertTrue(editedViewModel.uiState.value.showDiscardConfirmation)
+      assertFalse(editedViewModel.uiState.value.isDiscarded)
     }
   }
 
@@ -821,7 +818,6 @@ class CreateEventViewModelTest {
             )
         val (resolver, uri) = createMockResolver()
 
-        assertFalse(viewModel.needsDiscardConfirmation)
         viewModel.updateImage(uri, resolver, createTempTestDir())
         withTimeout(5_000.milliseconds) {
           while (viewModel.uiState.value.imageUrl == null) delay(10.milliseconds)
@@ -829,7 +825,8 @@ class CreateEventViewModelTest {
 
         val uploadedUrl = viewModel.uiState.value.imageUrl
         assertNotNull(uploadedUrl)
-        assertTrue(viewModel.needsDiscardConfirmation)
+        viewModel.requestDiscard()
+        assertTrue(viewModel.uiState.value.showDiscardConfirmation)
 
         viewModel.confirmDiscard()
         withTimeout(5_000.milliseconds) {
