@@ -73,7 +73,6 @@ Computed: `hasImage`, `startDateTime`, `endDateTime`, `nameError`, `endDateError
 Functions (besides those inherited, see [[Event form and image handling]]):
 
 - `uiState: StateFlow<CreateEventUIState>`.
-- `needsDiscardConfirmation`: true when nothing is created, nothing is saving and the form has changes.
 - `requestDiscard()`, `cancelDiscard()`, `confirmDiscard()`: the discard flow above. `confirmDiscard` launches the image deletion on `ioDispatcher` and logs a failure.
 - `createEvent()`: the save described above, in `viewModelScope` with `withTimeout`. `TimeoutCancellationException` and other exceptions go to `onSaveFailed`; other cancellations are rethrown.
 - `onCleared()`: the fallback image cleanup.

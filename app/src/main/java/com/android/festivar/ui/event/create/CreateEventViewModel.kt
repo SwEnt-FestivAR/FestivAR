@@ -158,11 +158,6 @@ class CreateEventViewModel(
   override val imageHandler = EventImageHandler(imageStorage, ioDispatcher, imageUploadTimeoutMs)
   override val imageSaveErrorResId = R.string.create_event_error_image_failed
 
-  /** Whether leaving the form would discard any entered event details. */
-  val needsDiscardConfirmation: Boolean
-    get() =
-        currentState.createdEventId == null && !currentState.isSaving && hasChanges(currentState)
-
   override fun clearError(state: CreateEventUIState) = state.copy(errorMsg = null)
 
   override fun updateNameState(state: CreateEventUIState, newName: String) =
