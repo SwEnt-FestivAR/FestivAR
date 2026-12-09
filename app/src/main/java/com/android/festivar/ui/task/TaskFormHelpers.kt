@@ -106,7 +106,8 @@ data class TaskFormState(
    * @param ownerId The uid of the user creating the task, who becomes its owner.
    * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
    *   before the start, or already in the past), a wrong estimated time or a number of people out
-   *   of range, or if [ownerId] is blank.
+   *   of range. It is thrown by this function. The `init` block of [Task] throws the same exception
+   *   if [ownerId] is blank, once the form is known to be valid.
    */
   fun toTask(taskId: String, eventId: String, ownerId: String): Task {
     require(isValid) { "The form is not valid." }
