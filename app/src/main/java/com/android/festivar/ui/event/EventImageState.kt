@@ -15,6 +15,7 @@ interface EventImageState<S : EventImageState<S>> {
 
   /** Whether the form has an image. */
   val hasImage: Boolean
+    get() = !imageUrl.isNullOrEmpty()
 
   /** True while the form is busy saving, which also covers an image upload. */
   val isSaving: Boolean

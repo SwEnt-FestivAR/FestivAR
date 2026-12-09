@@ -67,9 +67,6 @@ data class CreateEventUIState(
     @StringRes override val errorMsg: Int? = null,
     override val imageUrl: String? = null,
 ) : EventImageState<CreateEventUIState> {
-  override val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
-
   override val defersImageDeletion: Boolean
     get() = false
 

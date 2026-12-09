@@ -93,9 +93,6 @@ data class EditEventUIState(
     /** URL of the event image, or null when there is none. */
     override val imageUrl: String? = null,
 ) : EventImageState<EditEventUIState> {
-  override val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
-
   override val defersImageDeletion: Boolean
     get() = true
 
