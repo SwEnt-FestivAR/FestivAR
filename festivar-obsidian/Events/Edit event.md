@@ -19,7 +19,7 @@ The edit event screen changes the title, dates and times, location and notes of 
   - If the current user is not a member or their role lacks `CAN_EDIT_EVENT`: `canEditEvent` becomes false and the screen calls `onBack()`.
   - Otherwise the form is filled from the event: name = `title`, range = the local dates and times of `startDate` and `endDate`, location text (`query`) = `location?.name` or empty, `selectedPlace` = `location`, notes = `description`, image URL = `imageUrl` (or `null` when empty). The start and end zones are taken from the stored date-times.
 - The form shows the shared fields of [[Event form and image handling]]. Past days can be picked (`allowPast = true`) and "Ends in the past" is never shown, so an event that has ended can still be saved. "Ends before it starts" still applies.
-- The screen draws no image area: `EditEventContent` contains only `EventFields`. The ViewModel has the image state and functions (`imageUrl`, `showDeleteImageConfirmation`, `updateImage`, `requestDeleteImage`, ...), but the edit screen does not call them and shows no image dialog.
+- The image area is the one of [[Create event]], except that a removed or replaced image stays in storage, because the stored event still points to it.
 - The "Save changes" button is enabled when the form is valid, differs from the loaded event (`hasChanges`), and nothing is loading, saving or already saved (`canSave`). While saving it shows a spinner. The fields are not disabled during the save (`enabled` is not passed to `EventFields`).
 - Tapping "Save changes":
   1. The latest stored event is read again (15 second timeout). If the user can no longer edit it, nothing is written, `canEditEvent` becomes false and the screen leaves.
@@ -34,10 +34,10 @@ The edit event screen changes the title, dates and times, location and notes of 
 File `ui/event/edit/EditEventScreen.kt`.
 
 - `EditEventScreen(eventId, viewModel, onBack, onSaved, modifier)`: collects `uiState`; `LaunchedEffect(eventId)` fetches the event; other effects call `onBack` on `isDiscarded`, `onSaved` on `savedEventId != null`, and `onBack` when `canEditEvent` is false; a `BackHandler` calls `requestDiscard`.
-- `EditEventContent(state, actions: EditEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` tagged `editEventScreen` with `EditEventTopBar` (title "Edit event", back arrow), `EditEventSaveBar` as bottom bar (only when an event is loaded), and a body that is the form, the spinner or the fetch error. It also draws the `FestivarDiscardDialog`.
-- `EditEventActions`: `onBack`, `onRetry`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onSave`, `onCancelDiscard`, `onConfirmDiscard`. `EditEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
-- Shared components: `EventFields`, `FestivarDiscardDialog`, `FestivarFieldError`.
-- Test tags: `EditEventScreenTestTags`.
+- `EditEventContent(state, actions: EditEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` tagged `editEventScreen` with the shared `EventFormTopBar` (title "Edit event", back arrow), `EventFormSaveBar` as bottom bar (only when an event is loaded), and a body that is the form (`EventFormImage`, then `EventFields`), the spinner or the fetch error. It also draws the `FestivarDiscardDialog` and the `EventFormDeleteImageDialog`.
+- `EditEventActions`: `onBack`, `onRetry`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onSave`, `onCancelDiscard`, `onConfirmDiscard`, `onDeleteImageClick`, `onCancelDeleteImage`, `onConfirmDeleteImage`. `EditEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
+- Shared components: the form layout, image area and dialog of [[Event form and image handling]], `EventFields`, `FestivarDiscardDialog`.
+- Test tags: `EventFormTestTags`, shared with [[Create event]]; `EditEventScreenTestTags` for `SCREEN`, `LOADING` and `FETCH_ERROR`.
 
 ## ViewModel
 
@@ -61,7 +61,7 @@ Constructor: `dataRepository: DataRepository`, `userId: String`, `saveTimeoutMs:
 | `errorFetchMsg: Int?` | String resource of the load error. |
 | `zone`, `endZone` | Zones of the start and end date-times, from the loaded event. |
 | `errorMsg: Int?` | String resource of the save error. |
-| `imageUrl: String?`, `showDeleteImageConfirmation` | Image state, not shown by the screen. |
+| `imageUrl: String?`, `showDeleteImageConfirmation` | Image state. |
 
 Computed: `hasImage`, `startDateTime`, `endDateTime`, `nameError`, `endDateError` (past allowed), `isValid`, `hasChanges` (name, range, location text without its end spaces, `selectedPlace`, notes or image URL differ from the event), `canSave`. `toEvent()` copies the draft onto the loaded event. `load(event)` (internal) fills the form from an event and resets every transient flag.
 

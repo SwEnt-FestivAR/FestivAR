@@ -515,7 +515,7 @@ interface DataRepository {
    * @param taskId The identifier of the [Task] to join.
    * @param userId The [User.uid] of the user joining it.
    * @throws NoSuchElementException If the task, its event or the user does not exist.
-   * @throws IllegalStateException If the task is already full.
+   * @throws IllegalStateException If the task is completed or already full.
    * @throws IllegalArgumentException If the user is already assigned to the task.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */

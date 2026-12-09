@@ -1,9 +1,13 @@
 // Co-authored-by: Copilot App
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -97,5 +101,27 @@ class TaskDetailsPreviewsTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the task-changed preview does not show the task as Taken without Take, or shows
+   * another message than the task changed one, or not with Dismiss.
+   */
+  @Test
+  fun taskChangedPreview_showsTheLatestTaskAndDismissError() {
+    composeTestRule.setContent { TaskDetailsTaskChangedPreview() }
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE)
+        .onChild()
+        .assertTextContains("Taken")
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE)
+        .assertTextEquals("The task changed meanwhile. Here is its latest version.")
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION)
+        .assertTextContains("Dismiss")
   }
 }

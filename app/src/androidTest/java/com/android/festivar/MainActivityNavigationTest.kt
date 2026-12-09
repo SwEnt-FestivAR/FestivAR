@@ -57,6 +57,7 @@ import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.edit.EditEventScreenTestTags
@@ -338,9 +339,9 @@ class MainActivityNavigationTest {
     // The new user has no events, so the "Create" button of the empty state shows once loaded
     waitUntilTagExists(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SCREEN).assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     waitUntilTagExists(EventsOverviewScreenTestTags.TITLE)
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.TITLE).assertIsDisplayed()
   }
@@ -353,12 +354,12 @@ class MainActivityNavigationTest {
 
     waitUntilTagExists(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
     composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SCREEN).assertIsDisplayed()
 
     composeTestRule.mainClock.autoAdvance = false
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.mainClock.advanceTimeBy(100L)
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.mainClock.autoAdvance = true
 
     waitUntilTagExists(EventsOverviewScreenTestTags.TITLE)
@@ -487,7 +488,7 @@ class MainActivityNavigationTest {
       waitUntilTagExists(EditEventScreenTestTags.SCREEN)
       composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertDoesNotExist()
 
-      composeTestRule.onNodeWithTag(EditEventScreenTestTags.BACK_BUTTON).performClick()
+      composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
 
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       composeTestRule
@@ -617,7 +618,7 @@ class MainActivityNavigationTest {
       )
     }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SCREEN).assertIsDisplayed()
   }
 
   /** Breaks if the Create event route is shown to a signed-out user instead of the login screen. */
