@@ -58,6 +58,8 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | `FestivarFieldWithError` | A field with the message of its `FieldError` under it | [[Form components]] |
 | `FestivarStepper` | Number between a minus and a plus button, optionally typeable | [[Form components]] |
 | `FestivarChipSelector`, `OptionLabelRes` | Titled single-choice row of chips for an enum | [[Form components]] |
+| `FormBackHandling`, `FormDiscard`, `DiscardDialogTags`, `FormDiscardDialog` | Back handling of a form: nothing while it saves, a discard dialog when something would be lost | [[Form back handling]] |
+| `SavingBackHandler` | Blocks system back only while a save runs, for a screen with no back of its own | [[Form back handling]] |
 
 ### `layout`
 
