@@ -73,18 +73,25 @@ fun MapPinImage(kind: MapPinKind, modifier: Modifier = Modifier) {
 /** The position of this location on the map, with the latitude first. */
 internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
 
+/** The position on the map as a [GeoPosition]. */
+internal fun LatLng.toGeoPosition(): GeoPosition = GeoPosition(latitude, longitude)
+
 /**
  * A marker with the pin of the given [kind] on [location], to be put in the content of a
  * `FestivarMap`. The ring at the foot of the pin is on the location.
  *
  * The [kind] of a pin must not change: the marker draws it once, and does not draw it again when
  * the kind changes.
+ *
+ * @param centersOnTap Whether a tap on the pin moves the camera to it, as Google Maps does.
  */
 @Composable
-fun MapPin(location: GeoPosition, kind: MapPinKind) {
+fun MapPin(location: GeoPosition, kind: MapPinKind, centersOnTap: Boolean = true) {
   MarkerComposable(
       state = rememberUpdatedMarkerState(location.toLatLng()),
       anchor = MapPinAnchor,
+      // A consumed tap does not move the camera.
+      onClick = { !centersOnTap },
   ) {
     MapPinImage(kind)
   }
