@@ -63,7 +63,8 @@ object PendingChangesSyncProvider {
     val server =
         DataRepositoryFirebase(
             tasksRepository = tasks,
-            eventsRepository = EventRepositoryFirebase(db),
+            eventsRepository =
+                EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
             usersRepository =
                 UsersRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
             pendingChangesStore = { none },
