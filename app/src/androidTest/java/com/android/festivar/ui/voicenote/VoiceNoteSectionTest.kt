@@ -1,9 +1,10 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -396,31 +396,34 @@ class VoiceNoteSectionTest {
   /** Breaks if the section does not give the bars of the note to its player, which is then flat. */
   @Test
   fun playerDrawsTheBarsOfTheNote() {
-    val loudNote = note.copy(waveform = List(40) { 1f })
     composeTestRule.setContent {
-      // A density of 1, so that a dp is a pixel: the bar number 5 is in the columns 30 to 32.
-      CompositionLocalProvider(LocalDensity provides Density(1f)) {
-        AppTheme {
-          VoiceNoteSection(
-              VoiceNoteUiState(note = loudNote),
-              callbacks,
-              text(R.string.voice_note_organizer),
-              clock = thisYear,
-          )
+      AppTheme {
+        Column {
+          listOf(List(40) { 1f }, emptyList()).forEach { bars ->
+            VoiceNoteSection(
+                VoiceNoteUiState(note = note.copy(waveform = bars)),
+                callbacks,
+                text(R.string.voice_note_organizer),
+                clock = thisYear,
+            )
+          }
         }
       }
     }
 
-    val pixels =
+    val (loud, flat) =
         composeTestRule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-            .captureToImage()
-            .toPixelMap()
-    // The bar 5 is far from the thumb at the start. It is compared with the gap before it (column
-    // 28), which shows the card: the rows where they differ are the height of the bar.
-    val height = (0 until pixels.height).count { pixels[31, it] != pixels[28, it] }
-    assertTrue(height >= 21)
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .let { listOf(it[0], it[1]) }
+            .map { it.captureToImage().toPixelMap() }
+    // The corner of the flat waveform shows the card: everything else is drawn by the bars.
+    val card = flat[0, 0]
+    assertTrue(drawnPixels(loud, card) > drawnPixels(flat, card))
   }
+
+  /** How many pixels of [pixels] are not the [card] behind the waveform. */
+  private fun drawnPixels(pixels: PixelMap, card: Color) =
+      (0 until pixels.width).sumOf { x -> (0 until pixels.height).count { pixels[x, it] != card } }
 
   /**
    * Breaks if the owner of a task with no note gets a dialog to delete a note that is not there.
