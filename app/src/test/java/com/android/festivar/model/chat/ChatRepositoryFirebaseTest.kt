@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import com.google.android.gms.tasks.Tasks
@@ -79,17 +80,34 @@ class ChatRepositoryFirebaseTest {
   @Test
   fun documentToChat_rejectsMissingEventId() {
     val chatId = "chat-1"
-    val document =
-        mockk<DocumentSnapshot> {
-          every { exists() } returns true
-          every { id } returns chatId
-          every { getString("eventId") } returns null
-        }
+    val document = mockk<DocumentSnapshot>()
+    every { document.exists() } returns true
+    every { document.id } returns chatId
+    every { document.get("eventId") } returns null
     val invocationError =
         assertThrows(InvocationTargetException::class.java) {
           converter.invoke(repository, document)
         }
     assertEquals(IllegalArgumentException::class.java, invocationError.cause!!::class.java)
+  }
+
+  /**
+   * Breaks if a chat whose eventId is not a string escapes as another error than
+   * IllegalArgumentException, which the chat lists skip.
+   */
+  @Test
+  fun documentToChat_rejectsNonStringEventId() {
+    val chatId = "chat-1"
+    val document = mockk<DocumentSnapshot>()
+    every { document.exists() } returns true
+    every { document.id } returns chatId
+    every { document.get("eventId") } returns 42L
+    val invocationError =
+        assertThrows(InvocationTargetException::class.java) {
+          converter.invoke(repository, document)
+        }
+    assertEquals(IllegalArgumentException::class.java, invocationError.cause!!::class.java)
+    assertTrue(invocationError.cause!!.message!!.contains(chatId))
   }
 
   /** Breaks if getAllChats fails to return the list of chats from Firestore. */
@@ -106,7 +124,7 @@ class ChatRepositoryFirebaseTest {
     every { collectionRef.get() } returns Tasks.forResult(querySnapshot)
     every { docSnap.exists() } returns true
     every { docSnap.id } returns "c1"
-    every { docSnap.getString("eventId") } returns "e1"
+    every { docSnap.get("eventId") } returns "e1"
     every { docSnap.get("name") } returns "General"
     every { docSnap.get("members") } returns listOf("u1")
     every { docSnap.get("messages") } returns emptyList<Any>()
@@ -125,7 +143,7 @@ class ChatRepositoryFirebaseTest {
     every { documentRef.get() } returns Tasks.forResult(docSnap)
     every { docSnap.exists() } returns true
     every { docSnap.id } returns "c1"
-    every { docSnap.getString("eventId") } returns "e1"
+    every { docSnap.get("eventId") } returns "e1"
     every { docSnap.get("name") } returns "General"
     every { docSnap.get("members") } returns listOf("u1")
     every { docSnap.get("messages") } returns emptyList<Any>()
