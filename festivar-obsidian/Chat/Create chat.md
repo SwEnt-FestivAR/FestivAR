@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, chat]
 area: Chat
 ---
@@ -12,7 +13,7 @@ On this screen a user creates a named chat inside one event and chooses which ev
 1. The screen is opened with the "New chat" button of [[Chats overview]].
 2. On first composition the screen calls `load()`, which fetches the event. While it loads, the "Members" card shows "Loading event members" with a small spinner and cannot be opened. The name field is already usable.
 3. **Not authorized.** If the user is not in `event.roles` or cannot `CAN_CREATE_CHAT`, `isAuthorized` becomes `false` and the screen calls `onBack()`. No message is shown; the form stays drawn without an event (the "Members" card still reads "Loading event members") until the screen is left. The same check runs again when the user submits.
-4. **Load error.** If the event cannot be loaded, the message "Unable to load event members." (`create_chat_error_load_failed`) is shown above the submit button and a "Retry" button (`action_retry`) is shown in the form. Retry calls `load()` again; the typed name is kept. The members card stays disabled because there is no event, and its second line reads "Members unavailable". Editing the name clears `errorMsg` (`applyEdit`), which also removes the message and the "Retry" button (`showRetry` needs the load error) and puts the card back to "Loading event members" with its spinner, although no load is running.
+4. **Load error.** If the event cannot be loaded, the message "Unable to load event members." (`create_chat_error_load_failed`) is shown above the submit button and the shared `RetryButton` (`action_retry`, tag `RetryButtonTestTags.BUTTON`) is shown in the form. Retry calls `load()` again; the typed name is kept. The members card stays disabled because there is no event, and its second line reads "Members unavailable". Editing the name clears `errorMsg` (`applyEdit`), which also removes the message and the "Retry" button (`showRetry` needs the load error) and puts the card back to "Loading event members" with its spinner, although no load is running.
 5. **Loaded.** The form shows, from top to bottom: the event title and its date and location line, the text "Make a chat for your crew, like Bar or Stage.", the "Chat name" field, the "Members" card, then either the member hint or the list of selected members.
 6. **Name.** The field accepts at most `CHAT_NAME_MAX_LENGTH` = 80 characters; text typed or pasted past the limit is cut off by `FestivarTextField`. The value saved is the trimmed name. Errors appear only after the user has edited the field:
    - trimmed name empty: "Give the chat a name" (`field_error_empty_chat_name`);
@@ -22,7 +23,7 @@ On this screen a user creates a named chat inside one event and chooses which ev
    - Under the card, the hint is shown while nobody else is selected. Once at least one other member is selected, the selected members (including the current user) are listed with avatar, full name and role label, separated by dividers.
    - The full name is `name` and `surname` joined by a space, or the user's `email` if both are blank.
 8. **Submit.** The "Create chat" button is enabled only when `canCreate` is true: the event is loaded, the user is authorized, the name is valid, the current user is one of the event's members, at least one other member is selected, every selected id is an event member other than the current user, and nothing is loading, being created or already created.
-9. While the chat is being created the button shows a spinner, and the name field, the members card and the back arrow are disabled.
+9. While the chat is being created the button shows a spinner in the content colour of the button, and the name field, the members card and the back arrow are disabled.
 10. **Result.** On success `isCreated` becomes `true` and the screen calls `onChatCreated()`, which pops back to the overview; the overview fetches again on resume and shows the new chat. On failure the message "Unable to create the chat." (`create_chat_error_save_failed`) is shown above the button and the form becomes editable again. Any edit of the name or of the selection clears the error message.
 
 No offline handling is implemented on this screen.
@@ -37,7 +38,7 @@ No offline handling is implemented on this screen.
   - Private composables: `ChatMemberSummary(user, event)`, `ChatMemberSelectionSheet(...)` (a `ModalBottomSheet` with `skipPartiallyExpanded = true`, at most 640dp high), `ChatMemberChoice(user, event, selected, enabled, onClick)`.
 - `ChatFormLabels(title, submit, description, memberHint)` carries the string resources that differ between form uses. The create screen passes `create_chat_title` ("Create chat"), `create_chat_button` ("Create chat"), `create_chat_description`, `create_chat_member_hint`.
 - Shared components used: `FestivarTextField`, `FestivarFieldWithError`, `FestivarFieldError`, `Avatar`, `formatEventDateAndLocation`, and `Role.labelRes()` from `ui/event/details`. See [[Shared components]].
-- Test tags: `ChatFormTestTags` (`BACK_BUTTON`, `TITLE`, `NAME_FIELD`, `NAME_ERROR`, `MEMBERS_PICKER`, `MEMBER_SHEET`, `MEMBER_COUNT`, `MEMBER_ROW_PREFIX` + uid, `RETRY_LOAD`, `SAVE_ERROR`, `SUBMIT`).
+- Test tags: `ChatFormTestTags` (`BACK_BUTTON`, `TITLE`, `NAME_FIELD`, `NAME_ERROR`, `MEMBERS_PICKER`, `MEMBER_SHEET`, `MEMBER_COUNT`, `MEMBER_ROW_PREFIX` + uid, `SAVE_ERROR`, `SUBMIT`).
 - Previews: `CreateChatScreenPreview`, `ChatFormContentPreview`.
 
 ## ViewModel

@@ -31,7 +31,7 @@ class MapPinTest {
   /** Breaks if the map without any pin (S6) fails to display. */
   @Test
   fun map_withNoPin_isDisplayed() {
-    composeTestRule.setContent { AppTheme { FestivarMap(emptyList(), Modifier.fillMaxSize()) } }
+    composeTestRule.setContent { AppTheme { FestivarMap(EPFL_LOCATION, Modifier.fillMaxSize()) } }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
   }
@@ -56,7 +56,7 @@ class MapPinTest {
   private fun showMapWithPin(kind: MapPinKind) {
     val location = EPFL_LOCATION
     composeTestRule.setContent {
-      AppTheme { FestivarMap(listOf(location), Modifier.fillMaxSize()) { MapPin(location, kind) } }
+      AppTheme { FestivarMap(location, Modifier.fillMaxSize()) { MapPin(location, kind) } }
     }
   }
 

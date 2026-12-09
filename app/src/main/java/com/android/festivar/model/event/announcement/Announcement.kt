@@ -86,39 +86,6 @@ data class Announcement(
   }
 
   /**
-   * Adds a new link to the [Announcement] by returning a version of `this` with [link] added to the
-   * [links] list.
-   *
-   * @param link The link that is going to be added to `this`, to be added to [links] list.
-   * @param at The time at which the last modification was done.
-   * @return The [Announcement] but with [link] added to it and updated [updatedAt].
-   * @throws IllegalArgumentException if the given [link] is blank or if it is a duplicate or if
-   *   [at] strictly before [updatedAt].
-   */
-  fun addLink(link: String, at: ZonedDateTime): Announcement {
-    require(link.isNotBlank()) { "A link cannot be empty." }
-    require(!links.contains(link)) { "The link already exists." }
-    requireValidEditTime(at)
-    return copy(links = links + link, updatedAt = at)
-  }
-
-  /**
-   * Removes a link from the [links] by returning a version of `this` with [link] removed from the
-   * [links] list.
-   *
-   * @param link The link that is going to be removed from `this`, from [links] list.
-   * @param at The time at which the last modification was done.
-   * @return The [Announcement] but with [link] removed from it and updated [updatedAt].
-   * @throws IllegalArgumentException If [link] is not present in the [Announcement] or if [at]
-   *   strictly before [updatedAt].
-   */
-  fun removeLink(link: String, at: ZonedDateTime): Announcement {
-    require(links.any { it == link }) { "This link is not present in this Announcement." }
-    requireValidEditTime(at)
-    return copy(links = links - link, updatedAt = at)
-  }
-
-  /**
    * Returns a new version of `this` but with the [priority] changed with the given parameter, so an
    * edited version.
    *
@@ -131,33 +98,6 @@ data class Announcement(
   fun editPriority(newPriority: AnnouncementPriority, at: ZonedDateTime): Announcement {
     requireValidEditTime(at)
     return copy(priority = newPriority, updatedAt = at)
-  }
-
-  /**
-   * Returns a new version of `this` but with the [links] changed with the given parameter, so an
-   * edited version.
-   *
-   * @param newLinks The new [links] for the edited [Announcement].
-   * @param at The time at which the last modification was done.
-   * @return The [Announcement] but with [links] replaced by [newLinks] and updated [updatedAt].
-   * @throws IllegalArgumentException If the given links are invalid or that there is duplicates or
-   *   if [at] strictly before [updatedAt].
-   */
-  fun editLinks(newLinks: List<String>, at: ZonedDateTime): Announcement {
-    require(newLinks.none { it.isBlank() }) { "A link cannot be empty." }
-    require(newLinks.distinct().size == newLinks.size) { "A link is duplicated." }
-    requireValidEditTime(at)
-    return copy(links = newLinks, updatedAt = at)
-  }
-
-  /**
-   * Returns a new version of `this` but with the [pinned] updated to the opposite of its previous
-   * state. Pinning doesn't change [updatedAt].
-   *
-   * @return The [Announcement] but with [pinned] inversed.
-   */
-  fun togglePin(): Announcement {
-    return copy(pinned = !pinned)
   }
 
   /**

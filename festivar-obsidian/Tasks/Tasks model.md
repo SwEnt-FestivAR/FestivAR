@@ -3,7 +3,11 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
 ---
+
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Tasks model
+
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 
 The data layer of the Tasks area: the `Task` data class and its helpers, the `TasksRepository` interface, its Firestore and in-memory implementations, and the provider that hands out the repository. Operations that touch a task together with its event and its users (create, delete, take, give back) are not here: they are in `DataRepository`, see [[Data repository]].
 
@@ -27,7 +31,7 @@ An immutable data class. Every change returns a new `Task`.
 | `maxAssign` | `Int` | `1` | Maximum number of assignees. |
 | `assignees` | `List<User>` | empty | Users who took the task. |
 | `takenAt` | `Map<String, ZonedDateTime>` | empty | When each assignee took the task, keyed by `User.uid`. |
-| `spot` | `TaskSpot?` | `null` | Pin on the venue plan, or null. |
+| `spot` | `TaskSpot?` | `null` | Pin on the site plan, or null. |
 | `completed` | `Boolean` | `false` | Whether the task is done. |
 | `voiceNote` | `VoiceNote?` | `null` | The single voice note of the task. |
 | `ownerId` | `String` | required | `User.uid` of the creator. It is never transferred. |
@@ -46,7 +50,7 @@ Methods:
 - `attachVoiceNote(note)`: returns a copy holding `note`. Throws `IllegalStateException` if the task already has a voice note.
 - `removeVoiceNote()`: returns a copy without the note. Throws `IllegalStateException` if there is none. It does not delete the audio file.
 - `complete()`: returns a copy with `completed = true`.
-- `addAssignee(user, at = ZonedDateTime.now())`: returns a copy with `user` appended to `assignees` and `user.uid to at` added to `takenAt`. Throws `IllegalStateException` if the task is full, `IllegalArgumentException` if the user is already assigned.
+- `addAssignee(user, at = ZonedDateTime.now())`: returns a copy with `user` appended to `assignees` and `user.uid to at` added to `takenAt`. Throws `IllegalStateException` if the task is completed or full, `IllegalArgumentException` if the user is already assigned.
 - `removeAssignee(userId)`: returns a copy without that assignee and without their `takenAt` entry. Throws `IllegalArgumentException` if the user is not assigned.
 
 None of these methods checks permissions. The caller does.
@@ -57,7 +61,7 @@ Enum: `NONE`, `LOW`, `MEDIUM`, `HIGH`, `URGENT`.
 
 ### `TaskSpot` (`model/task/TaskSpot.kt`)
 
-`data class TaskSpot(structureId: String? = null, x: Double? = null, y: Double? = null)`. It is either a structure (`structureId` set, not blank) or a free point (`x` metres east and `y` metres south of the venue centre), never both and never neither; the `init` block enforces it. Factories: `TaskSpot.onStructure(structureId)` and `TaskSpot.at(x, y)`.
+`data class TaskSpot(structureId: String? = null, x: Double? = null, y: Double? = null)`. It is either a structure (`structureId` set, not blank) or a free point (`x` metres east and `y` metres south of the site centre), never both and never neither; the `init` block enforces it. Factories: `TaskSpot.onStructure(structureId)` and `TaskSpot.at(x, y)`.
 
 No screen of the Tasks area sets `spot`. The Edit task form only carries the stored value over.
 

@@ -9,6 +9,8 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryProvider
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.ImageStorageFirebase
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryProvider
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryProvider
 import com.android.festivar.model.user.UsersRepository
@@ -26,6 +28,7 @@ import com.google.firebase.storage.storage
  * @param eventsRepository The repository storing the events.
  * @param usersRepository The repository storing the users.
  * @param imageStorage The storage for uploaded images.
+ * @param placedObjectsRepository The repository storing the objects placed on the sites.
  */
 class DataRepositoryFirebase(
     override val authRepository: AuthRepository = AuthRepositoryFirebase(),
@@ -34,6 +37,8 @@ class DataRepositoryFirebase(
     override val usersRepository: UsersRepository = UsersRepositoryProvider.repository,
     override val chatRepository: ChatRepository? = ChatRepositoryProvider.repository,
     imageStorage: ImageStorage? = null,
+    override val placedObjectsRepository: PlacedObjectsRepository? =
+        PlacedObjectsRepositoryProvider.repository,
 ) : DataRepository {
   private val configuredImageStorage = imageStorage
 

@@ -465,6 +465,7 @@ class TaskTest {
   // **************************************************************************************//
 
   private val taskFullMessage = "The task is full."
+  private val taskCompletedMessage = "The task is completed."
   private val alreadyAssignedMessage = "This user is already assigned to the task."
   private val notAssignedMessage = "This user is not assigned to the task."
 
@@ -564,6 +565,17 @@ class TaskTest {
       }
       assertEquals(users(maxAssign), task.assignees) // The task is not modified.
     }
+  }
+
+  /** Breaks if a user can be added to a completed task, or the task changes. */
+  @Test
+  fun addAssignee_fails_whenTaskIsCompleted() {
+    val task = taskWith(maxAssign = 2).complete()
+
+    assertThrowsWithMessage(IllegalStateException::class.java, taskCompletedMessage) {
+      task.addAssignee(outsider)
+    }
+    assertTrue(task.assignees.isEmpty()) // The task is not modified.
   }
 
   /**
@@ -735,7 +747,7 @@ class TaskTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // spot: where the task sits on the venue plan
+  // spot: where the task sits on the site plan
   // ---------------------------------------------------------------------------------------- //
 
   /** Breaks if a task gets a spot by default, so every task would show on the map. */

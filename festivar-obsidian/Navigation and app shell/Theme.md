@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
 area: Navigation and app shell
 ---
@@ -34,8 +35,8 @@ Main roles of the two schemes in use:
 
 | Role | Light | Dark |
 |---|---|---|
-| `primary` | `0xFFD9FF3D` (lime) | `0xFFD9FF3D` |
-| `onPrimary` | `0xFF17180F` (ink) | `0xFF17180F` |
+| `primary` | `0xFF17180F` (ink) | `0xFFD9FF3D` (lime) |
+| `onPrimary` | `0xFFD9FF3D` (lime) | `0xFF17180F` (ink) |
 | `primaryContainer` / `onPrimaryContainer` | `0xFFECFFB3` / `0xFF4A6600` | `0xFF2A3310` / `0xFFD9FF3D` |
 | `secondary` / `onSecondary` | `0xFF5B5E4F` / `0xFFFFFFFF` | `0xFFC2C6B4` / `0xFF17180F` |
 | `secondaryContainer` / `onSecondaryContainer` | `0xFF17180F` / `0xFFFBFBF7` | `0xFFF2F4EC` / `0xFF121410` |
@@ -52,6 +53,13 @@ Main roles of the two schemes in use:
 | `surfaceContainerLowest` to `surfaceContainerHighest` | `0xFFFFFFFF`, `0xFFF7F8F2`, `0xFFF1F3EA`, `0xFFEBEEE2`, `0xFFE1E4D6` | `0xFF0C0E0A`, `0xFF171A14`, `0xFF1B1E18`, `0xFF242822`, `0xFF2E3329` |
 
 Both schemes also set `surfaceTint`, `surfaceDim` and `surfaceBright`.
+
+Lime always sits on ink: in the light scheme `primary` is ink and `onPrimary` is lime, so a primary button is an ink button with lime content and the lime never lies on the off-white surface. The one exception is the burst of the logo, which is lime in both themes by decision (start screen and Sign in). The dark scheme keeps lime as `primary`. `Color.kt` also has `brandLime` (`0xFFD9FF3D`), a constant outside the schemes for a mark drawn over the camera, where no theme surface is behind it (the AR marker).
+
+Some colours live outside the schemes and follow the theme through `ColorScheme` extension properties (`if (isDark()) …Dark else …Light`; `ColorScheme.isDark()` is defined in `Theme.kt`, internal: a scheme is dark when the luminance of its background is under 0.5), with their constants in `Color.kt`:
+
+- The task priority pills: `ui/theme/PriorityColors.kt` (`priorityLowContainer`, `onPriorityLowContainer`, and the same for medium, high and urgent).
+- The task pin chips: `ui/theme/PinColors.kt`. `pinTakenContainer` is `0xFFFFAA1F` in light and `0xFFFFB955` in dark, `pinDoneContainer` is `0xFF2FC46B` in light and `0xFF4ADE80` in dark. The mark on both chips is the fixed `onPinContainer` (`0xFF17180F`, ink), a plain constant because it does not depend on the theme. See [[Task components]].
 
 ### Defined but not used
 
@@ -97,19 +105,27 @@ Three numeral styles have no Material slot and are top-level values: `NumeralLar
 `res/values/themes.xml` and `res/values-night/themes.xml` define three styles with the same names in both files:
 
 - `Theme.AppTheme` (application theme): `Theme.AppCompat.Light.NoActionBar` or `Theme.AppCompat.NoActionBar`. It sets the window background, status bar and navigation bar to `@color/background_light` or `@color/background_dark`, and light or dark system bar icons.
-- `Theme.App.Starting` (`MainActivity`): parent `Theme.SplashScreen`, with the same background colour, `@drawable/splash_icon` as icon and `Theme.AppTheme` as `postSplashScreenTheme`.
+- `Theme.App.Starting` (`MainActivity`): parent `Theme.SplashScreen`, with the same background colour, as icon `@drawable/splash_icon` in `values` and `@drawable/splash_icon_night` in `values-night`, and `Theme.AppTheme` as `postSplashScreenTheme`.
 - `Theme.App.Settings` (`SettingsActivity`): like `Theme.AppTheme` plus `colorPrimary`, `colorAccent` and the text colours from the `settings_*` colours.
 
-`res/values/colors.xml` says in comments that `background_light`, `background_dark`, `splash_ink` and `splash_accent` are copies of `backgroundLight`, `backgroundDark`, `onBackgroundLight` and `onPrimaryContainerLight` from `Color.kt` (and of the dark ones in `values-night`), because the system draws the splash before Compose starts. The copies are kept in sync by hand.
+`res/values/colors.xml` holds colours that copy `Color.kt`, because the system draws the splash before Compose starts. The copies are kept in sync by hand:
+
+- `background_light` and `background_dark` copy `backgroundLight` and `backgroundDark`.
+- The logo colours exist only in `values`; none has a night value. `logo_burst` is the burst, lime (`brandLime`) in both modes. The wordmark has a `_light` and a `_dark` colour each: `splash_festiv_*` ("Festiv") copies `onBackgroundLight` and `onBackgroundDark`, `splash_ar_box_*` (the box behind "AR") copies `primaryLight` and `primaryDark`, `splash_ar_*` (the letters "AR") copies `onPrimaryLight` and `onPrimaryDark`. `splash_icon` takes the `_light` colours and `splash_icon_night` the `_dark` ones, and `Theme.App.Starting` names the drawable like it names the background. The drawing is chosen by the theme, not by night colours, so the icon and the background cannot disagree when the system is in dark mode and the app is set to light. See [[App startup]] for where they are drawn.
+- `settings_primary_light` copies `primaryLight` (ink), so the category titles of the settings screen are not lime on off-white. The other `settings_*` colours are the text colours of `Theme.App.Settings`; the `_dark` ones live only in `values`, which `values-night/themes.xml` reads.
+
+`splash_accent` no longer exists. `ic_launcher_background` (`values/ic_launcher_background.xml`, lime `#D9FF3D`) is the background of the launcher icon; `background_light` is not.
 
 ## Files
 
 - `app/src/main/java/com/android/festivar/ui/theme/Theme.kt`
 - `app/src/main/java/com/android/festivar/ui/theme/Color.kt`
+- `app/src/main/java/com/android/festivar/ui/theme/PriorityColors.kt`
+- `app/src/main/java/com/android/festivar/ui/theme/PinColors.kt`
 - `app/src/main/java/com/android/festivar/ui/theme/Type.kt`
 - `app/src/main/java/com/android/festivar/ui/settings/SettingsFragment.kt`
 - `app/src/main/res/values/themes.xml`, `app/src/main/res/values-night/themes.xml`
-- `app/src/main/res/values/colors.xml`, `app/src/main/res/values-night/colors.xml`
+- `app/src/main/res/values/colors.xml`, `app/src/main/res/values/ic_launcher_background.xml`
 - `app/src/main/res/font/bricolage_grotesque.ttf`, `app/src/main/res/font/figtree.ttf`
 
 ## Related

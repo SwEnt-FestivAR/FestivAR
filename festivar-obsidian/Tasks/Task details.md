@@ -5,6 +5,8 @@ area: Tasks
 ---
 # Task details
 
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+
 The page of one task. A member of the task's event whose role has `Permission.CAN_SEE_TASK` sees its status, time, place, description, the people on it, its voice note and a map of its location. Depending on their role they can take the task (`CAN_TAKE_TASK`), give it back, mark it done (an assignee with `CAN_MARK_TAKEN_TASK_DONE`), edit it (`Event.canEditTask`) and delete it (`Event.canDeleteTask`). A user who is not a member, or who may not see tasks, is sent back.
 
 ## Behaviour
@@ -27,13 +29,15 @@ The page of one task. A member of the task's event whose role has `Permission.CA
    - Yours: "Give it back" and "Mark done".
      - "Give it back" first asks "Give this task back?" with the message "Others will be able to take “<title>”. You can take it again if it is still free." and the buttons "Give it back" / "Keep it". On confirm it calls `DataRepository.quitTask`, then reads the task again.
      - "Mark done" (enabled only with the mark-done permission) asks "Mark this task as done?" with "Are you sure you want to mark “<title>” as done?" and the buttons "Mark done" / "Leave undone". On confirm it saves `task.complete()` with `TasksRepository.editTask`.
-   - Before taking or marking done, the latest task and event are read again. If the user's role no longer allows the action, nothing is saved and the new permissions are shown.
+   - Before taking, giving back or marking done, the latest stored task is read again, once. If it was deleted meanwhile, the screen leaves, without a message.
+   - Before taking or giving back, that task must still have the badge the action needs ("Open" to take, "Yours" to give back). Otherwise (for example it is now done or full, or the user was removed from it), nothing is saved, the latest task is shown with the user's permissions on it, and "The task changed meanwhile. Here is its latest version." appears with "Dismiss".
+   - Before taking or marking done, the latest event is also read. If the user's role no longer allows the action, nothing is saved and the new permissions are shown.
    - While a save or a load runs, the buttons are disabled, so a second tap does nothing.
 7. Top bar menu ("More task actions"), shown only when the user may edit the task and nothing is loading or saving:
    - "Edit task" opens [[Edit task]].
    - "Delete task", present only when the user may also delete it. It asks "Delete this task?" with "“<title>” will be removed and its volunteers told. This cannot be undone." and the buttons "Delete task" / "Keep it". On confirm the permissions are read again; if deletion is still allowed, `DataRepository.deleteTask` runs and the screen calls `onTaskDeleted`. The delete entry lives inside the edit menu, so a user who could delete but not edit would not see it.
    - No code in this flow notifies the volunteers, despite the dialog text.
-8. A failed take, give back, mark done, delete or voice note deletion shows "Unable to save the change." with "Dismiss". A failed send of a voice note does not: it is shown in the voice note section as a failed send (see [[Task voice note]]). A reload on resume clears a load error but keeps a save error.
+8. A failed take, give back, mark done, delete or voice note deletion shows "Unable to save the change." with "Dismiss". A task that changed meanwhile shows its own message instead (see 6). A failed send of a voice note does not: it is shown in the voice note section as a failed send (see [[Task voice note]]). A reload on resume clears a load error but keeps a save error.
 
 The code has no offline handling.
 
@@ -44,8 +48,8 @@ The code has no offline handling.
 - `TaskDetailsScreen(viewModel, onBack, onEdit, onTaskDeleted)`: collects `viewModel.uiState` and `viewModel.voiceNote.uiState`, builds the voice note callbacks with `rememberVoiceNoteCallbacks`, calls `load()` on resume, calls `onBack` when `permissions.seeTaskPermission` is false, and delegates to `TaskDetailsContent`.
 - `TaskDetailsContent(state, onBack, onTake, onGiveBack, onMarkDone, onConfirmMarkDone, onDismissMarkDone, onRetry, onDismissError, onEdit, onDeleteTask, voiceNote, voiceNoteCallbacks)`: stateless apart from three flags it holds itself: `showDeleteConfirmation` (`remember`), `showGiveBackConfirmation` and `showPeople` (`rememberSaveable`). The mark-done dialog is driven by `state.showMarkDoneConfirmation` instead.
 - Private composables: `Body`, `PeopleSheet`, `SubtitleText`, `Actions`, `ErrorLine`. `whenLine(task, rangeFormat)` (internal) builds the time line.
-- The file also holds eight internal previews: `TaskDetailsOpenPreview`, `TaskDetailsTakenPreview`, `TaskDetailsYoursPreview`, `TaskDetailsDonePreview`, `TaskDetailsVoiceNoteOwnerPreview`, `TaskDetailsVoiceNoteVolunteerPreview`, `TaskDetailsLoadErrorPreview` and `TaskDetailsSaveErrorPreview`.
-- `ui/task/details/TaskMapCard.kt`: `TaskMapCard(location: GeoPosition, address: String, modifier)` draws a `MapCard` 123 dp high with one `MapPin` of kind `MapPinKind.TASK`, and the address under it when not blank. The pin list comes from the internal `taskMapPins(location)`, which returns one `TaskMapPin(kind, position)`. The file has one preview, `TaskMapCardPreview`.
+- The file also holds nine internal previews: `TaskDetailsOpenPreview`, `TaskDetailsTakenPreview`, `TaskDetailsYoursPreview`, `TaskDetailsDonePreview`, `TaskDetailsVoiceNoteOwnerPreview`, `TaskDetailsVoiceNoteVolunteerPreview`, `TaskDetailsLoadErrorPreview`, `TaskDetailsSaveErrorPreview` and `TaskDetailsTaskChangedPreview`.
+- `ui/task/details/TaskMapCard.kt`: `TaskMapCard(location: GeoPosition, address: String, modifier)` draws a `MapCard` 123 dp high with one `MapPin` of kind `MapPinKind.TASK`, and the address under it when not blank. The pin comes from the internal `taskMapPin(location)`, which returns a `TaskMapPin(kind, position)`; its position is also the camera center of the map. The file has one preview, `TaskMapCardPreview`.
 
 Shared components used: `StatusPill` / `PillStyle`, `EditDeleteMenu` / `DeleteMenuItem`, `FixedBottomBar`, `SectionLabel`, `FestivarConfirmDialog`, `PeopleCard`, `UserListBottomSheet`, `UserTag`, `peopleCount`, `formatDate`, `formatTime`, `MapCard`, `MapPin` (see [[Shared components]] and [[Map and AR]]), and `VoiceNoteSection`, `VoiceNotePlaybackNotice`, `VoiceNoteRecordBar` from `ui/voicenote` (see [[Voice notes and audio]]).
 
@@ -81,7 +85,7 @@ Public members:
 - `deleteTask(onDeleted)`.
 - `clearError()`.
 
-`saveIf` reserves the screen with `startSaving` (an atomic `getAndUpdate` that sets `isUpdating`, so two taps cannot both start), optionally re-checks the latest permissions and detects stale task changes (comparing core task properties while ignoring assignees' task assignments), runs the save, then calls `finishSaving` with the saved task and the permissions recomputed from the latest event. If the task changed since load, completion is aborted and `R.string.task_details_task_changed` is shown with the updated task; if deleted, the screen leaves. If the event cannot be read after the save, the saved task is shown with the previous permissions. `onCleared()` calls `voiceNote.release()`.
+`saveIf` reserves the screen with `startSaving` (an atomic `getAndUpdate` that sets `isUpdating`, so two taps cannot both start). When given `stillStatus` (take, give back) or `stillAllowed` (take, mark done), it reads the latest task once: if it was deleted, it sets `task = null` and `seeTaskPermission = false` so the screen leaves; if its badge is not `stillStatus`, it shows it with `R.string.task_details_task_changed`; then it re-checks the latest permissions with `latestPermissions(task)`, which fails the action if the event cannot be read. It then runs the save and calls `finishSaving` with the saved task and the permissions from `latestPermissionsOrNull(saved)`. If the event cannot be read after the save, or when showing a task that changed, that task is shown with the previous permissions. `onCleared()` calls `voiceNote.release()`.
 
 A comment in the code notes that `editTask` overwrites the whole task, so two users acting at once can lose a change (issue 186).
 

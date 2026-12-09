@@ -2,6 +2,7 @@
 package com.android.festivar.ui.authentication.login
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -11,6 +12,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.authentication.InvalidCredentialsException
+import com.android.festivar.model.authentication.NoNetworkException
 import com.android.festivar.model.datarepository.DataRepository
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.firebase.auth.FirebaseUser
@@ -31,7 +34,7 @@ data class LoginUIState(
     val password: String = "",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
-    val errorMsg: String? = null,
+    @StringRes val errorMsg: Int? = null,
     val isSignedIn: Boolean = false,
 )
 
@@ -99,7 +102,7 @@ class LoginViewModel(
     val state = _uiState.value
     if (state.isLoading) return
     if (state.email.isBlank() || state.password.isBlank()) {
-      _uiState.update { it.copy(errorMsg = "Enter your email address and password") }
+      _uiState.update { it.copy(errorMsg = R.string.auth_enter_credentials) }
       return
     }
 
@@ -145,11 +148,17 @@ class LoginViewModel(
         Result.failure<Nothing>(exception)
       }
 
-  private fun Throwable.errorMessage(): String =
-      when (message) {
-        SIGN_IN_CANCELLED -> SIGN_IN_CANCELLED
-        NO_CREDENTIALS_AVAILABLE -> NO_CREDENTIALS_AVAILABLE
-        FAILED_TO_GET_CREDENTIALS -> FAILED_TO_GET_CREDENTIALS
-        else -> "Unable to sign in. Check your details and try again."
+  @StringRes
+  private fun Throwable.errorMessage(): Int =
+      when (this) {
+        is InvalidCredentialsException -> R.string.auth_wrong_password
+        is NoNetworkException -> R.string.auth_no_network
+        else ->
+            when (message) {
+              SIGN_IN_CANCELLED -> R.string.auth_signin_cancelled
+              NO_CREDENTIALS_AVAILABLE -> R.string.auth_no_credentials
+              FAILED_TO_GET_CREDENTIALS -> R.string.auth_failed_credentials
+              else -> R.string.auth_signin_failed
+            }
       }
 }

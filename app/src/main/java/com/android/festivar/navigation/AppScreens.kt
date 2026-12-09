@@ -19,6 +19,7 @@ enum class AppScreens {
   JoinEvent,
   EventDetails,
   EditEvent,
+  EventMap,
   CreateEvent,
   CreateTask,
   CreateAnnouncement,
@@ -27,16 +28,20 @@ enum class AppScreens {
   AnnouncementFeed,
   TaskDetails,
   EditTask,
+  TaskMap,
   MyTasks,
   ChatsOverview,
   Chat,
   CreateChat,
+  MyChats,
   Ar;
 
   companion object {
     fun eventDetails(eventId: String) = "${EventDetails.name}/$eventId"
 
     fun editEvent(eventId: String) = "${EditEvent.name}/$eventId"
+
+    fun eventMap(eventId: String) = "${EventMap.name}/$eventId"
 
     fun taskDetails(taskId: String, from: TaskOrigin = TaskOrigin.EVENT) =
         "${TaskDetails.name}/$taskId?from=${from.name}"
@@ -46,6 +51,8 @@ enum class AppScreens {
     fun createTask(eventId: String) = "${CreateTask.name}/$eventId"
 
     fun editTask(taskId: String) = "${EditTask.name}/$taskId"
+
+    fun taskMap(taskId: String) = "${TaskMap.name}/$taskId"
 
     fun createAnnouncement(eventId: String) = "${CreateAnnouncement.name}/$eventId"
 

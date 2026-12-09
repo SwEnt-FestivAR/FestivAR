@@ -112,7 +112,7 @@ internal fun MapPinPreview() {
   val event = EPFL_LOCATION
   val task = GeoPosition(event.latitude + 0.002, event.longitude + 0.003)
   AppTheme {
-    FestivarMap(listOf(event), Modifier.fillMaxSize()) {
+    FestivarMap(event, Modifier.fillMaxSize()) {
       MapPin(event, MapPinKind.EVENT)
       MapPin(task, MapPinKind.TASK)
     }

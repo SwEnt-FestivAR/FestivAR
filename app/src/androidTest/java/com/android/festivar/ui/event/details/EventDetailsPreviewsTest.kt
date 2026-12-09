@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
@@ -39,7 +40,7 @@ class EventDetailsPreviewsTest {
     composeTestRule.onNodeWithText("Fête de l'Asso 2026").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).assertIsDisplayed()
     composeTestRule
@@ -54,7 +55,11 @@ class EventDetailsPreviewsTest {
     composeTestRule.setContent { EventDetailsScreenPreview() }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.MEMBERS_CARD).assertIsDisplayed()
+    // The card sits at the bottom of the screen: scroll to it, as small screens hide it
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.MEMBERS_CARD)
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText("12 members").assertIsDisplayed()
   }
 

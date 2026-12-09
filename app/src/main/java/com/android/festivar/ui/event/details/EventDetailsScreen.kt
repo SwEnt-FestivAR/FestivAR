@@ -4,6 +4,7 @@ package com.android.festivar.ui.event.details
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Button
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +72,7 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.PillStyle
 import com.android.festivar.ui.components.StatusPill
-import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
+import com.android.festivar.ui.components.datetime.formatEventDateTimeAndLocation
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
@@ -88,6 +91,7 @@ object EventDetailsScreenTestTags {
   const val OPEN_TASKS_STAT = "openTasksStat"
   const val JOIN_CODE_ROW = "joinCodeRow"
   const val JOIN_CODE_VALUE = "joinCodeValue"
+  const val JOIN_CODE_SHARE_BUTTON = "joinCodeShareButton"
   const val STATUS_CHIP = "statusChip"
   const val SUBTITLE = "eventSubtitle"
   const val DESCRIPTION = "eventDescription"
@@ -114,6 +118,7 @@ class EventDetailsActions(
     val onTasksButtonClicked: () -> Unit = {},
     val onAnnouncementsClicked: () -> Unit = {},
     val onChatsClicked: () -> Unit = {},
+    val onMapClicked: () -> Unit = {},
     val onArClicked: () -> Unit = {},
     val onEditClicked: () -> Unit = {},
     val onDeleteEvent: () -> Unit = {},
@@ -133,6 +138,7 @@ class EventDetailsActions(
  * @param onTasksButtonClicked called when the "See tasks" button is clicked.
  * @param onAnnouncementsClicked called when the "Announcements" row is clicked.
  * @param onChatsClicked called when the "Chats" row is clicked.
+ * @param onMapClicked called when the map card is clicked, to open the full-screen map.
  * @param onEditClicked called when the organizer picks "Edit event" in the menu.
  * @param modifier modifier applied to the event content.
  * @param onEventDeleted called once the event is deleted, to leave the screen.
@@ -149,6 +155,7 @@ fun EventDetailsScreen(
     onChatsClicked: () -> Unit,
     onEditClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    onMapClicked: () -> Unit = {},
     onEventDeleted: () -> Unit = {},
     onKicked: () -> Unit = {},
     onArClicked: (title: String) -> Unit = {},
@@ -170,6 +177,7 @@ fun EventDetailsScreen(
               onTasksButtonClicked = onTasksButtonClicked,
               onAnnouncementsClicked = onAnnouncementsClicked,
               onChatsClicked = onChatsClicked,
+              onMapClicked = onMapClicked,
               onArClicked = { uiState.event?.let { onArClicked(it.title) } },
               onEditClicked = onEditClicked,
               onDeleteEvent = viewModel::deleteEvent,
@@ -310,7 +318,7 @@ private fun EventInfo(
         )
       }
       Text(
-          text = formatEventDateAndLocation(event),
+          text = formatEventDateTimeAndLocation(event),
           modifier = Modifier.testTag(EventDetailsScreenTestTags.SUBTITLE),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           style = MaterialTheme.typography.bodyMedium,
@@ -333,7 +341,7 @@ private fun EventInfo(
 
     EventLinks(event = event, state = state, actions = actions)
 
-    event.location?.let { EventLocationCard(it.position) }
+    event.location?.let { EventLocationCard(it.position, actions.onMapClicked) }
   }
 }
 
@@ -469,18 +477,22 @@ private fun EventLinkRow(
 }
 
 /**
- * The event's join code as plain text on one line with its label, in capitals as in Figma. Everyone
- * in the event sees it, so the row has no share action. The code is selectable so it can be copied,
- * and the row is one node for screen readers, which read the label then the code.
+ * The event's join code on one line with its label, in capitals as in Figma, and a share button
+ * that opens the Android share sheet with a short text holding the code, so a member can send it by
+ * WhatsApp, mail or any other app. The code is selectable so it can be copied, and the label and
+ * the code are one node for screen readers, which read the label then the code.
  *
- * @param code the join code to show.
+ * @param code the join code to show and share.
  */
 @Composable
 private fun JoinCodeRow(code: String) {
+  val context = LocalContext.current
+  val shareText = stringResource(R.string.event_details_share_join_code_text, code)
   Row(
       modifier =
           Modifier.fillMaxWidth()
-              .padding(vertical = 12.dp)
+              // The 48dp share button sets the height: 2dp keeps the row as tall as before it
+              .padding(vertical = 2.dp)
               .semantics(mergeDescendants = true) {}
               .testTag(EventDetailsScreenTestTags.JOIN_CODE_ROW),
       verticalAlignment = Alignment.CenterVertically,
@@ -502,7 +514,33 @@ private fun JoinCodeRow(code: String) {
           softWrap = false,
       )
     }
+    IconButton(
+        onClick = { context.startActivity(shareJoinCodeIntent(shareText)) },
+        modifier = Modifier.testTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON),
+    ) {
+      Icon(
+          imageVector = Icons.Outlined.Share,
+          contentDescription = stringResource(R.string.event_details_share_join_code),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
   }
+}
+
+/**
+ * The share sheet for the join code: a chooser around a plain text [Intent.ACTION_SEND], so the
+ * user picks the app that sends it.
+ *
+ * @param text the text to share, which holds the join code.
+ * @return the chooser intent to start.
+ */
+internal fun shareJoinCodeIntent(text: String): Intent {
+  val send =
+      Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+      }
+  return Intent.createChooser(send, null)
 }
 
 /**

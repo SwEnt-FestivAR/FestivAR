@@ -29,7 +29,7 @@ Three files in the production source set come from the course's project template
 ## Other leftovers in the shell
 
 - `ScreenName(name: String, modifier: Modifier)` at the bottom of `MainActivity.kt` shows the text "Hello $name!". Nothing in `app/src/main` calls it.
-- The comment above `enum class AppScreens` says that screens without a real implementation show a placeholder in the navigation graph. All 22 entries now have a real screen (see [[Navigation graph]]).
+- The comment above `enum class AppScreens` says that screens without a real implementation show a placeholder in the navigation graph. All 23 entries now have a real screen (see [[Navigation graph]]).
 - Unused theme definitions (contrast colour schemes, `ColorFamily`, `unspecified_scheme`, several colour constants) are listed in [[Theme]].
 - `DataRepositoryProvider` is defined but not used in `app/src/main` (see [[Data repository]]).
 - `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml` are the sample files of the template: they contain only comments and empty elements. The manifest refers to both (`fullBackupContent`, `dataExtractionRules`).

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +22,12 @@ import com.android.festivar.ui.components.map.PreviewPlace
 import com.android.festivar.ui.components.states.EmptyStatePreview
 import com.android.festivar.ui.components.states.InfoNotePreview
 import com.android.festivar.ui.components.states.NoticeSnackbarPreview
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.RefreshableStateListEmptyPreview
+import com.android.festivar.ui.components.states.RefreshableStateListErrorPreview
+import com.android.festivar.ui.components.states.RefreshableStateListFilterEmptyPreview
+import com.android.festivar.ui.components.states.RefreshableStateListItemsPreview
+import com.android.festivar.ui.components.states.RefreshableStateListLoadingPreview
 import com.android.festivar.ui.components.states.RefreshableStateListPreview
 import org.junit.Rule
 import org.junit.Test
@@ -105,8 +112,8 @@ class ComponentPreviewsTest {
   }
 
   /**
-   * Breaks if the suggestions preview does not render the credit under each of its two lists of
-   * places and both messages, which are checked to exist rather than to be displayed as the four
+   * Breaks if the suggestions preview does not render the credit under each of its three lists of
+   * places and both messages, which are checked to exist rather than to be displayed as the five
    * menus are taller than the small screen of the CI emulator.
    */
   @Test
@@ -115,7 +122,7 @@ class ComponentPreviewsTest {
 
     composeTestRule
         .onAllNodesWithText(string(R.string.location_search_attribution))
-        .assertCountEquals(2)
+        .assertCountEquals(3)
     composeTestRule.onNodeWithText(string(R.string.location_search_no_result_title)).assertExists()
     composeTestRule.onNodeWithText(string(R.string.location_search_error_title)).assertExists()
   }
@@ -129,6 +136,46 @@ class ComponentPreviewsTest {
         .onNodeWithText(string(R.string.notice_snackbar_sample_message))
         .assertIsDisplayed()
     composeTestRule.onNodeWithText(string(R.string.action_retry)).assertIsDisplayed()
+  }
+
+  /** Breaks if the list's loading preview crashes, or loses its spinner. */
+  @Test
+  fun refreshableStateListLoadingPreview_showsTheSpinner() {
+    composeTestRule.setContent { RefreshableStateListLoadingPreview() }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
+  }
+
+  /** Breaks if the list's error preview crashes, or loses its error state. */
+  @Test
+  fun refreshableStateListErrorPreview_showsTheErrorState() {
+    composeTestRule.setContent { RefreshableStateListErrorPreview() }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_STATE).assertIsDisplayed()
+  }
+
+  /** Breaks if the list's empty preview crashes, or loses its empty state. */
+  @Test
+  fun refreshableStateListEmptyPreview_showsTheEmptyState() {
+    composeTestRule.setContent { RefreshableStateListEmptyPreview() }
+
+    composeTestRule.onNodeWithText("No items yet").assertIsDisplayed()
+  }
+
+  /** Breaks if the list's filter empty preview crashes, or loses its message. */
+  @Test
+  fun refreshableStateListFilterEmptyPreview_showsTheFilterMessage() {
+    composeTestRule.setContent { RefreshableStateListFilterEmptyPreview() }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY).assertIsDisplayed()
+  }
+
+  /** Breaks if the list's items preview crashes, or loses its items. */
+  @Test
+  fun refreshableStateListItemsPreview_showsTheItems() {
+    composeTestRule.setContent { RefreshableStateListItemsPreview() }
+
+    composeTestRule.onNodeWithText("First item").assertIsDisplayed()
   }
 
   /** Breaks if the refreshable list preview crashes, or loses its items or the error above them. */

@@ -87,7 +87,9 @@ data class TaskDetailsPermissions(
  * @property isLoading true while the task is being loaded.
  * @property isUpdating true while an action is being saved, so a second tap does nothing. Actions
  *   are also disabled while [isLoading], so a reload cannot overwrite a saved change.
- * @property errorMsg the string resource of the last failure, or null.
+ * @property errorMsg the string resource of the last failed save or deletion, or null.
+ * @property hasLoadError true when the latest load failed. It stays until a load succeeds, and the
+ *   [task] already loaded is kept.
  * @property ownerName the name of the owner of [task], who is credited with its voice note. Blank
  *   when the current user is the owner, when the task has no voice note, or if it is unknown.
  * @property showMarkDoneConfirmation true while asking for confirmation before marking the task
@@ -101,8 +103,10 @@ data class TaskDetailsUiState(
     val isUpdating: Boolean = false,
     @StringRes val errorMsg: Int? = null,
     val ownerName: String = "",
+    val eventTitle: String = "",
     val showMarkDoneConfirmation: Boolean = false,
     val permissions: TaskDetailsPermissions = TaskDetailsPermissions(),
+    val hasLoadError: Boolean = false,
 ) {
   /** The badge of [task], computed from it so the two cannot differ; null while [task] is null. */
   val status: TaskStatus?
@@ -146,14 +150,17 @@ data class TaskDetailsUiState(
 /**
  * Holds the state of the Task details screen and applies its three actions: take the task, give it
  * back and mark it done. Each action saves its change through [dataRepository] and shows the task
- * only once saved. Taking and giving back read the task again, since the stored assignee is the
- * user's stored profile; marking done shows the completed task directly.
+ * only once saved. Each action first reads the latest stored task, and the screen leaves if it was
+ * deleted. Taking and giving back also check it: if it changed so that the action no longer
+ * applies, nothing is saved and its latest version is shown. They read the task again after saving,
+ * since the stored assignee is the user's stored profile; marking done shows the completed task
+ * directly.
  *
  * It also gives the voice note of the task ([voiceNote]): everybody can play it, and only a user
  * who may edit the task can record, send and delete it.
  *
  * Nothing loads until [load] is called: the screen calls it on every resume, the first one
- * included, so a load at construction would read the task twice on open.
+ * included, and when the user reloads, so a load at construction would read the task twice on open.
  *
  * @param taskId the task to show.
  * @param currentUser the signed-in user. The caller must pass it: this class does not check that
@@ -188,10 +195,11 @@ class TaskDetailsViewModel(
   private var loadJob: Job? = null
 
   /**
-   * Loads the task and its event, and the permissions of the current user in it; on failure the
-   * error is set and the version already shown, if any, stays shown with its permissions. A user
-   * who may not see the task is not given it. A successful load clears a load error but keeps a
-   * save error. Does nothing while an action is saving or another load is running.
+   * Loads the task and its event, and the permissions of the current user in it; on failure
+   * [TaskDetailsUiState.hasLoadError] is set and the version already shown, if any, stays shown
+   * with its permissions. A user who may not see the task is not given it. A successful load clears
+   * a load error but keeps a save error. Does nothing while an action is saving or another load is
+   * running.
    */
   fun load() {
     if (_uiState.value.isUpdating || loadJob?.isActive == true) return
@@ -202,22 +210,23 @@ class TaskDetailsViewModel(
         val event = eventsRepository.getEvent(task.eventId)
         val permissions = permissionsIn(event, task)
         val ownerName = if (permissions.seeTaskPermission) ownerNameOf(task) else ""
-        // Only a load error is cleared: a save error stays until the user dismisses it, even
+        // Only the load error is cleared: a save error stays until the user dismisses it, even
         // when the task reloads on resume.
         _uiState.update {
           it.copy(
               task = task.takeIf { permissions.seeTaskPermission },
               permissions = permissions,
               ownerName = ownerName,
+              eventTitle = event.title,
               isLoading = false,
-              errorMsg = it.errorMsg.takeUnless { e -> e == R.string.task_details_load_failed },
+              hasLoadError = false,
           )
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading task $taskId", e)
-        _uiState.update { it.copy(isLoading = false, errorMsg = R.string.task_details_load_failed) }
+        _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
       }
     }
   }
@@ -261,20 +270,22 @@ class TaskDetailsViewModel(
   /**
    * Adds the current user to the task's assignees, and the task to the user's [User.tasksAssigned]
    * and to its event. Does nothing unless [TaskDetailsUiState.canTake], and nothing is saved if the
-   * latest role of the user no longer lets them take it.
+   * latest stored task is no longer open or the latest role of the user no longer lets them take
+   * it.
    */
   fun take() =
-      saveIf({ it.canTake }, stillAllowed = { it.takePermission }) {
+      saveIf({ it.canTake }, stillAllowed = { it.takePermission }, stillStatus = TaskStatus.OPEN) {
         dataRepository.joinTask(taskId, currentUser.uid)
         repository.getTask(taskId)
       }
 
   /**
    * Removes the current user from the assignees, in the task and in its event, and the task from
-   * the user's [User.tasksAssigned]. Does nothing unless the task is yours.
+   * the user's [User.tasksAssigned]. Does nothing unless the task is yours, and nothing is saved if
+   * it is no longer yours in the latest stored task.
    */
   fun giveBack() =
-      saveIf({ it.canGiveBack }) {
+      saveIf({ it.canGiveBack }, stillStatus = TaskStatus.YOURS) {
         dataRepository.quitTask(taskId, currentUser.uid)
         repository.getTask(taskId)
       }
@@ -295,8 +306,8 @@ class TaskDetailsViewModel(
   }
 
   /**
-   * Completes the task. Does nothing unless the task is yours, and nothing is saved if the latest
-   * role of the user no longer lets them mark it done or if the task changed since it was loaded.
+   * Completes the task. Does nothing unless the task is yours, nothing is saved if the latest role
+   * of the user no longer lets them mark it done, and the screen leaves if the task was deleted.
    */
   fun markDone() {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
@@ -328,7 +339,7 @@ class TaskDetailsViewModel(
 
     viewModelScope.launch {
       try {
-        val latest = latestPermissions()
+        val latest = latestPermissions(repository.getTask(taskId))
         if (!latest.deletePermission) {
           Log.w(LOG_TAG, "The current user can no longer delete task $taskId")
           _uiState.update { it.copy(permissions = latest, isUpdating = false) }
@@ -350,7 +361,7 @@ class TaskDetailsViewModel(
     }
   }
 
-  /** Clears the error message. */
+  /** Clears the save error message. */
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
   /** Tells whether [this] task is equivalent to [other], ignoring users' task assignments. */
@@ -364,13 +375,14 @@ class TaskDetailsViewModel(
 
   // editTask overwrites the whole task, so two users acting at once can lose a change:
   // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
-  // save stores the change and returns the task to show. When stillAllowed is given, it is checked
-  // on the latest permissions before save: if it no longer holds, nothing is saved and the latest
-  // permissions are shown.
+  // save stores the change and returns the task to show. When stillStatus or stillAllowed is
+  // given, latestTaskAllows checks them on the latest stored task first: if the action no longer
+  // applies, nothing is saved.
   private fun saveIf(
       allowed: (TaskDetailsUiState) -> Boolean,
       stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = null,
       checkStale: Boolean = false,
+      stillStatus: TaskStatus? = null,
       save: suspend (Task) -> Task,
   ) {
     val task = startSaving(allowed) ?: return
@@ -379,16 +391,11 @@ class TaskDetailsViewModel(
       try {
         if (checkStale) {
           if (!checkStaleTask(stillAllowed, task)) return@launch
-        } else if (stillAllowed != null) {
-          val latest = latestPermissions()
-          if (!stillAllowed(latest)) {
-            Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
-            finishSaving(null, permissions = latest)
-            return@launch
-          }
-        }
+        } else if (!latestTaskAllows(stillStatus, stillAllowed)) return@launch
+
+        // Every check passed: save the change, then show the saved task with its permissions.
         val saved = save(task)
-        finishSaving(saved, permissions = permissionsAfterSave(saved))
+        finishSaving(saved, permissions = latestPermissionsOrNull(saved))
       } catch (e: CancellationException) {
         finishSaving(null)
         throw e
@@ -447,6 +454,84 @@ class TaskDetailsViewModel(
   }
 
   /**
+   * Reads the latest stored task once and checks that the action still applies on it. If the task
+   * was deleted, the screen leaves. If [stillStatus] is given and the task no longer has that
+   * badge, it is shown with a message saying that it changed. If [stillAllowed] is given and the
+   * latest role of the user no longer allows the action, the latest task is shown with the latest
+   * permissions, unless the user may no longer see it.
+   *
+   * @param stillStatus the badge the action needs, or null to not check it.
+   * @param stillAllowed what the latest permissions must allow, or null to not check them.
+   * @return true if the action may be saved; false if it was refused, the state already showing
+   *   why.
+   * @throws Exception If the task or its event cannot be read: the action then fails as a save.
+   */
+  private suspend fun latestTaskAllows(
+      stillStatus: TaskStatus?,
+      stillAllowed: ((TaskDetailsPermissions) -> Boolean)?,
+  ): Boolean {
+    if (stillStatus == null && stillAllowed == null) return true
+    val latestTask = readLatestTaskOrLeave() ?: return false
+    if (stillStatus != null && _uiState.value.copy(task = latestTask).status != stillStatus) {
+      showChangedTask(latestTask)
+      return false
+    }
+    if (stillAllowed == null) return true
+    val latestPermissions = latestPermissions(latestTask)
+    if (stillAllowed(latestPermissions)) return true
+    Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
+    _uiState.update {
+      it.copy(
+          task = latestTask.takeIf { latestPermissions.seeTaskPermission },
+          permissions = latestPermissions,
+          isUpdating = false,
+      )
+    }
+    return false
+  }
+
+  /**
+   * The task as it is stored now, or null if it was deleted meanwhile: it is then dropped and the
+   * right to see it taken away, so that the screen leaves.
+   *
+   * @throws Exception If the task cannot be read for another reason: the action then fails as a
+   *   save.
+   */
+  private suspend fun readLatestTaskOrLeave(): Task? =
+      try {
+        repository.getTask(taskId)
+      } catch (e: NoSuchElementException) {
+        Log.w(LOG_TAG, "Task $taskId was deleted meanwhile", e)
+        _uiState.update {
+          it.copy(
+              task = null,
+              permissions = TaskDetailsPermissions(seeTaskPermission = false),
+              isUpdating = false,
+          )
+        }
+        null
+      }
+
+  /**
+   * Shows [latest], which changed so that the action no longer applies (e.g. done or full), with
+   * the permissions of the user on it, and says that it changed, unless the user may no longer see
+   * it. Nothing is saved.
+   */
+  private suspend fun showChangedTask(latest: Task) {
+    Log.w(LOG_TAG, "Task $taskId changed meanwhile")
+    val permissions = latestPermissionsOrNull(latest)
+    _uiState.update {
+      val shownPermissions = permissions ?: it.permissions
+      it.copy(
+          task = latest.takeIf { shownPermissions.seeTaskPermission },
+          permissions = shownPermissions,
+          isUpdating = false,
+          errorMsg = R.string.task_details_task_changed,
+      )
+    }
+  }
+
+  /**
    * Marks the state as updating if [allowed] and a task is shown, and returns that task; null if
    * the action must not run. Checking and setting `isUpdating` is one step, so two taps cannot both
    * start a save.
@@ -460,25 +545,29 @@ class TaskDetailsViewModel(
   }
 
   /**
-   * The permissions of the current user on the latest stored task, in its latest stored event, read
-   * at the tap so that a role changed while the screen is open is applied before anything is
-   * written.
+   * The permissions of the current user on [task], in its latest stored event, read at the tap so
+   * that a role changed while the screen is open is applied before anything is written.
    *
-   * @throws Exception If the task or its event cannot be read: the action then fails as a save.
+   * @param task the latest stored task, already read again by the caller.
+   * @return the permissions of the current user on [task] in its latest event.
+   * @throws Exception If the event cannot be read: the action then fails as a save, since the role
+   *   cannot be checked.
    */
-  private suspend fun latestPermissions(): TaskDetailsPermissions {
-    val task = repository.getTask(taskId)
-    return permissionsIn(eventsRepository.getEvent(task.eventId), task)
-  }
+  private suspend fun latestPermissions(task: Task): TaskDetailsPermissions =
+      permissionsIn(eventsRepository.getEvent(task.eventId), task)
 
   /**
-   * The permissions of the current user on the [saved] task, in the latest stored event: taking the
-   * task, for one, allows marking it done. Null if the event cannot be read, so that the saved task
-   * is shown all the same with the permissions already shown.
+   * The [latestPermissions] on [task], or null if its event cannot be read. Used to show a task
+   * that is not written, or already written, so that a failed event read does not hide it: the
+   * permissions already shown are kept instead. Taking the task, for one, allows marking it done.
+   *
+   * @param task the task to show: just saved, or read again because it changed meanwhile.
+   * @return the permissions of the current user on [task] in its latest event, or null if that
+   *   event cannot be read.
    */
-  private suspend fun permissionsAfterSave(saved: Task): TaskDetailsPermissions? =
+  private suspend fun latestPermissionsOrNull(task: Task): TaskDetailsPermissions? =
       try {
-        permissionsIn(eventsRepository.getEvent(saved.eventId), saved)
+        latestPermissions(task)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
