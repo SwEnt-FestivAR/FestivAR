@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.lifecycle.ViewModel
@@ -120,8 +121,8 @@ data class ArObjectPlacement(
  * @property selectedObjectId the object the user selected, always one of [visibleObjects].
  * @property compassHeadingDegrees the latest heading of the camera given by the compass, `null`
  *   while the compass has given none.
- * @property anchorHeadingDegrees the compass heading the anchor faces, `null` when it is unknown:
- *   no anchor, or no compass when it was placed.
+ * @property anchorHeadingDegrees the direction the anchor faces from true north when the
+ *   declination is known, or the magnetic heading until then; `null` without a compass reading.
  * @property headingOffsetDegrees the turn the user added by hand to the layout, clockwise.
  * @property canEditLayout whether the user may add and delete objects. Editing the layout counts as
  *   editing the event.
@@ -143,6 +144,8 @@ data class ArObjectPlacement(
  * @property anchorPlanPosition where the placed anchor stands on the plan. It is taken from the
  *   reference when the anchor is placed and kept, so that a reference moved or deleted afterwards
  *   does not shift the whole layout under the user.
+ * @property declinationDegrees the correction already applied to the anchor heading, or to use for
+ *   the next anchor if there is none yet.
  */
 data class ArUiState(
     val phase: ArPhase = ArPhase.SCANNING,
@@ -164,6 +167,7 @@ data class ArUiState(
     val compassUnreliable: Boolean = false,
     val anchorReferenceId: String? = null,
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
+    internal val declinationDegrees: Double = 0.0,
 ) {
   /** Whether the hint of the [phase] is shown: not over the message of a failure. */
   val showsHint: Boolean
@@ -308,9 +312,6 @@ class ArViewModel(
   /** The add or delete under way, so that a second tap does not write twice. */
   private var write: Job? = null
 
-  /** The declination at the place of the event, added to the heading of each anchor placed. */
-  private var declination = 0.0
-
   init {
     viewModelScope.launch {
       _uiState.subscriptionCount
@@ -354,7 +355,9 @@ class ArViewModel(
         it.copy(
             phase = ArPhase.ANCHOR_PLACED,
             anchorHeadingDegrees =
-                anchorHeadingDegrees?.let { heading -> normalizeDegrees(heading + declination) },
+                anchorHeadingDegrees?.let { heading ->
+                  normalizeDegrees(heading + it.declinationDegrees)
+                },
             anchorPlanPosition = it.anchorReference?.position ?: PLAN_ORIGIN,
             headingOffsetDegrees =
                 if (it.anchorHeadingDegrees != null && anchorHeadingDegrees != null) {
@@ -543,8 +546,19 @@ class ArViewModel(
   private suspend fun loadEvent() {
     try {
       val event = dataRepository.eventsRepository.getEvent(eventId)
-      _uiState.update { it.copy(canEditLayout = mayEditLayout(event)) }
-      declination = event.location?.let { declinationDegrees(it.position) } ?: 0.0
+      val canEditLayout = mayEditLayout(event)
+      val newDeclination = event.location?.let { declinationDegrees(it.position) } ?: 0.0
+      _uiState.update { state ->
+        val correction = newDeclination - state.declinationDegrees
+        state.copy(
+            canEditLayout = canEditLayout,
+            anchorHeadingDegrees =
+                state.anchorHeadingDegrees?.let { heading ->
+                  normalizeDegrees(heading + correction)
+                },
+            declinationDegrees = newDeclination,
+        )
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
