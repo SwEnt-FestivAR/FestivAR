@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.event.overview
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -732,7 +733,9 @@ class EventsOverviewScreenTest {
   fun anonymousAccountSeesUpgradeHintWithNoEvents() {
     setContent(EventsOverviewUIState(canCreateEvent = false))
 
-    composeTestRule.onNodeWithText("Upgrade your account to create an event.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertIsDisplayed()
   }
 
   /** Breaks if an anonymous account with events gets no account-upgrade hint. */
@@ -740,7 +743,9 @@ class EventsOverviewScreenTest {
   fun anonymousAccountSeesUpgradeHintWithEvents() {
     setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent), canCreateEvent = false))
 
-    composeTestRule.onNodeWithText("Upgrade your account to create an event.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertIsDisplayed()
   }
 
   /** Breaks if an account user sees an unnecessary account-upgrade hint. */
@@ -748,7 +753,9 @@ class EventsOverviewScreenTest {
   fun accountUserDoesNotSeeUpgradeHint() {
     setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)))
 
-    composeTestRule.onNodeWithText("Upgrade your account to create an event.").assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertDoesNotExist()
   }
 
   /** Breaks if swiping down does not reload the events, or a failed reload drops them. */
