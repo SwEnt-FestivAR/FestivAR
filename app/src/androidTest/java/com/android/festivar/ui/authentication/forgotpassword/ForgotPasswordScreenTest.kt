@@ -127,6 +127,22 @@ class ForgotPasswordScreenTest {
     assertTrue(returnedToLogin)
   }
 
+  /** Breaks if the forgot-password back arrow is missing or does not return to login. */
+  @Test
+  fun backButtonInvokesReturnCallback() {
+    var returnedToLogin = false
+    composeTestRule.setContent {
+      ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = { returnedToLogin = true })
+    }
+
+    composeTestRule
+        .onNodeWithTag(ForgotPasswordScreenTestTags.BACK_BUTTON)
+        .assertIsDisplayed()
+        .performClick()
+
+    assertTrue(returnedToLogin)
+  }
+
   /**
    * Breaks if the email field keeps the default limit of 80 or loses its limit of
    * CREDENTIAL_MAX_LENGTH.

@@ -4,6 +4,7 @@ package com.android.festivar.ui.task.create
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.task.TaskFormTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -39,6 +40,6 @@ class CreateTaskWithoutPermissionTest : CreateTaskTest() {
     assertEquals(1, backCount)
     assertEquals(0, createdCount)
     assertTrue(savedTasks().isEmpty())
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_DIALOG).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertDoesNotExist()
   }
 }

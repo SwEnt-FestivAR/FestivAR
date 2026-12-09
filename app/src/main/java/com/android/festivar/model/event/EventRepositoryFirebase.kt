@@ -249,6 +249,19 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
     )
   }
 
+  /**
+   * Reads a task or a member the event [eventId] lists. One that no longer exists makes the event
+   * unreadable, so it is rethrown as an [IllegalStateException]: a [NoSuchElementException] means
+   * the event itself does not exist, and a caller that leaves a deleted event must not leave one
+   * that is only damaged.
+   */
+  private suspend fun <T> readStored(eventId: String, what: String, read: suspend () -> T): T =
+      try {
+        read()
+      } catch (e: NoSuchElementException) {
+        throw IllegalStateException("Event '$eventId' lists a $what that does not exist.", e)
+      }
+
   private suspend fun documentToEvent(document: DocumentSnapshot): Event {
     check(document.exists()) { "Event '${document.id}' does not exist." }
 
@@ -259,15 +272,15 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
         (document.get("tasks") as? List<*>).orEmpty().map { value ->
           val taskId =
               value as? String ?: throw IllegalArgumentException("Invalid task data: $value")
-          taskRepository.getTask(taskId)
+          readStored(document.id, "task $taskId") { taskRepository.getTask(taskId) }
         }
 
     val members =
         (document.get("members") as? List<*>)?.map { value ->
           val userId =
               value as? String ?: throw IllegalArgumentException("Invalid member data: $value")
-          userRepo.getUser(userId)
-        } ?: listOf(userRepo.getUser(ownerId))
+          readStored(document.id, "member $userId") { userRepo.getUser(userId) }
+        } ?: listOf(readStored(document.id, "owner $ownerId") { userRepo.getUser(ownerId) })
 
     return Event(
         eventId = document.getString("eventId") ?: document.id,

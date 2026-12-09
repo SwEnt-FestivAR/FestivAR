@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.announcement
 
 import androidx.navigation.NavBackStackEntry
@@ -20,11 +21,17 @@ class AnnouncementFeedNavigator(
     if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
   }
 
+  /** Opens announcement creation only while this feed is the current destination. */
   val onAddAnnouncement: (String) -> Unit = { eventId ->
-    navController.navigate(AppScreens.createAnnouncement(eventId))
+    if (navController.currentBackStackEntry == backStackEntry) {
+      navController.navigate(AppScreens.createAnnouncement(eventId))
+    }
   }
 
+  /** Opens an announcement only while this feed is the current destination. */
   val onSelectAnnouncement: (String, String) -> Unit = { eventId, announcementId ->
-    navController.navigate(AppScreens.announcementDetails(eventId, announcementId))
+    if (navController.currentBackStackEntry == backStackEntry) {
+      navController.navigate(AppScreens.announcementDetails(eventId, announcementId))
+    }
   }
 }

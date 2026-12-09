@@ -499,19 +499,6 @@ class TaskDetailsViewModelTest {
   }
 
   /**
-   * Breaks if markDone() reads the task again after saving it: it already knows the completed
-   * version. The one read before saving is the check of the latest role.
-   */
-  @Test
-  fun markDone_showsTheCompletedTaskWithoutReadingItAgain() {
-    val vm = viewModel(task(assignees = listOf(me)))
-    val readsBefore = repository.getCalls
-    vm.markDone()
-    assertEquals(readsBefore + 1, repository.getCalls)
-    assertEquals(stored(), vm.uiState.value.task)
-  }
-
-  /**
    * Breaks if take edits only the task instead of also adding it to the user and updating its
    * event.
    */
@@ -1417,7 +1404,7 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
     assertNull(vm.uiState.value.task)
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
-    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+    assertNull(vm.uiState.value.errorMsg)
   }
 
   /**

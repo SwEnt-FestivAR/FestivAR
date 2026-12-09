@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -108,7 +109,7 @@ class EventDetailsPreviewsTest {
             .targetContext
             .getString(R.string.event_details_fetch_error)
     composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR)
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
         .assertTextEquals(errorMessage)
     assertTrue(

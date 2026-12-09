@@ -11,7 +11,7 @@ The list of every task of one event. A member whose role has `Permission.CAN_SEE
 ## Behaviour
 
 1. The screen is opened from the event details with the id of the event.
-2. On every `ON_RESUME`, including the first, the screen calls `refresh()`. So a task created on the next screen appears when the user comes back.
+2. On every `ON_RESUME`, including the first, the screen calls `refresh()`. So a task created on the next screen appears when the user comes back from the details of the new task, which open right after the save.
 3. While a load runs and the event has no task, the list shows a centred spinner. The user can also reload by swiping the list down: a reload keeps the sections shown and only adds the pull-to-refresh indicator.
 4. If the load proves that the user may not see the tasks, `permissions.canSeeTasks` becomes false and the screen calls `onBack` at once. No error is shown and the tasks are not fetched.
 5. If the load fails, the previous sections and permissions stay. When the event has tasks, an error line with a compact Retry appears above the list; when it has none (for example a failed first load), the list shows a centred error with a Retry instead. Both Retry buttons and the swipe call `refresh()`. The text is the string resource `overview_load_failed`; the exception is only logged.

@@ -2,7 +2,12 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.user
 
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.PendingChangesStoreProvider
+import com.android.festivar.model.task.waitingTaskActions
+import com.android.festivar.model.task.withTaskActions
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
@@ -11,8 +16,23 @@ import kotlinx.coroutines.tasks.await
 const val USER_COLLECTION_PATH = "users"
 private const val FIRESTORE_IN_QUERY_LIMIT = 30
 
+/**
+ * The users stored in Firestore.
+ *
+ * Offline, a user is read as the task actions still waiting leave their tasks, so that a task
+ * taken, given back or created offline is listed at once. Online, the users are read as stored, so
+ * that a user written back never holds an action that is not sent yet.
+ *
+ * @param db the Firestore instance of the users.
+ * @param pendingChanges gives the store of the changes made offline; the one of the app by default.
+ * @param isOnline tells whether the app is online; the connectivity of the app by default.
+ */
 class UsersRepositoryFirebase(
     private val db: FirebaseFirestore,
+    private val pendingChanges: () -> PendingChangesStore = { PendingChangesStoreProvider.store },
+    private val isOnline: () -> Boolean = {
+      ConnectivityRepositoryProvider.repository.isOnline.value
+    },
 ) : UsersRepository {
   private val userCollection
     get() = db.collection(USER_COLLECTION_PATH)
@@ -26,8 +46,12 @@ class UsersRepositoryFirebase(
     if (!document.exists()) {
       throw NoSuchElementException("User '$uId' does not exist.")
     }
-    return documentToUser(document)
+    return withWaitingActions(documentToUser(document))
   }
+
+  /** [user] as the task actions still waiting leave it while the app is offline. */
+  private fun withWaitingActions(user: User): User =
+      if (isOnline()) user else user.withTaskActions(pendingChanges().waitingTaskActions())
 
   /**
    * The FIRESTORE_IN_QUERY_LIMIT just limits how many requests are sent at once, not how many
@@ -50,7 +74,9 @@ class UsersRepositoryFirebase(
             .associateBy(User::uid)
 
     return uIds.map { uid ->
-      usersByUid[uid] ?: throw NoSuchElementException("User '$uid' does not exist.")
+      withWaitingActions(
+          usersByUid[uid] ?: throw NoSuchElementException("User '$uid' does not exist.")
+      )
     }
   }
 

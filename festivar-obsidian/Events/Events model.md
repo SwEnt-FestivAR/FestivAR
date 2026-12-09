@@ -69,8 +69,8 @@ An `Event` is immutable. Every change returns a new `Event` that goes through `i
 |---|---|
 | `getNewUid(): String` | A new unique event id. |
 | `suspend getAllEvents(): List<Event>` | Every event. |
-| `suspend getEvent(eventId): Event` | The event; `NoSuchElementException` if not found. |
-| `suspend getEventsForUser(userId): List<Event>` | The events whose members contain the user. |
+| `suspend getEvent(eventId): Event` | The event; `NoSuchElementException` if not found; `IllegalStateException` if it lists a task or a member that does not exist. |
+| `suspend getEventsForUser(userId): List<Event>` | The events whose members contain the user; `IllegalStateException` if one lists a task or a member that does not exist. |
 | `suspend getEventsByJoinCode(code): List<Event>` | The events whose join code is `code` (uppercase letters and digits). Possibly empty or several. A stored event that cannot be read is left out, not thrown. |
 | `suspend addEvent(event)` | Adds the event; `IllegalArgumentException` if the id already exists. |
 | `suspend editEvent(eventId, newValue)` | Replaces the event; `IllegalArgumentException` if `newValue.eventId != eventId`; `NoSuchElementException` if not found. |
@@ -127,7 +127,7 @@ Methods:
 
 - `getNewUid()`: `UUID.randomUUID().toString()`.
 - `getAllEvents()`: reads the whole collection.
-- `getEvent(eventId)`: reads the document; `NoSuchElementException` if it does not exist.
+- `getEvent(eventId)`: reads the document; `NoSuchElementException` if it does not exist. A task, member or owner it lists that has no document is rethrown by `readStored` as `IllegalStateException`, so `NoSuchElementException` only ever means the event itself is missing (Event details leaves the screen on it).
 - `getEventsForUser(userId)`: `whereArrayContains("members", userId)`.
 - `getEventsByJoinCode(code)`: `whereEqualTo("joinCode", code)`; a document that fails to convert is logged and skipped; `CancellationException` is rethrown.
 - `addEvent`, `editEvent`, `deleteEvent`: each in a Firestore transaction that first checks whether the document exists. `addEvent` uses `set`, `editEvent` uses `update` with the full field map, `deleteEvent` uses `delete`. `editEvent` checks `eventId == newValue.eventId` with `require` before the transaction.
