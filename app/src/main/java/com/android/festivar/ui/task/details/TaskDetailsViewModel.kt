@@ -364,20 +364,17 @@ class TaskDetailsViewModel(
   /** Clears the save error message. */
   fun clearError() = _uiState.update { it.copy(errorMsg = null) }
 
-  /** Tells whether [this] task is equivalent to [other], ignoring users' task assignments. */
-  private fun Task.isEquivalentTo(other: Task): Boolean {
-    val cleanUsers = { users: List<User> ->
-      users.map { it.copy(tasksAssigned = emptyList(), joinedEvents = emptyList()) }
-    }
-    return this.copy(assignees = cleanUsers(this.assignees)) ==
-        other.copy(assignees = cleanUsers(other.assignees))
-  }
+  /** Tells whether [this] task is equivalent to [other], ignoring assignee profile details. */
+  private fun Task.isEquivalentTo(other: Task): Boolean =
+      this.copy(assignees = emptyList()) == other.copy(assignees = emptyList()) &&
+          this.assignees.map { it.uid } == other.assignees.map { it.uid }
 
   // editTask overwrites the whole task, so two users acting at once can lose a change:
   // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
-  // save stores the change and returns the task to show. When stillStatus or stillAllowed is
-  // given, latestTaskAllows checks them on the latest stored task first: if the action no longer
-  // applies, nothing is saved.
+  // save stores the change and returns the task to show. When checkStale is true, checkStaleTask
+  // compares the latest stored task to what was loaded and checks permissions first. Otherwise,
+  // when stillStatus or stillAllowed is given, latestTaskAllows checks them on the latest stored
+  // task first: if the action no longer applies, nothing is saved.
   private fun saveIf(
       allowed: (TaskDetailsUiState) -> Boolean,
       stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = null,
@@ -419,11 +416,6 @@ class TaskDetailsViewModel(
     val currentTask = repository.getTask(taskId)
     val event = eventsRepository.getEvent(currentTask.eventId)
     val permissions = permissionsIn(event, currentTask)
-    if (stillAllowed?.invoke(permissions) == false) {
-      Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
-      finishSaving(null, permissions = permissions)
-      return false
-    }
     if (!currentTask.isEquivalentTo(task)) {
       Log.w(LOG_TAG, "Task $taskId changed since load")
       finishSaving(
@@ -431,6 +423,11 @@ class TaskDetailsViewModel(
           errorMsg = R.string.task_details_task_changed,
           permissions = permissions,
       )
+      return false
+    }
+    if (stillAllowed?.invoke(permissions) == false) {
+      Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
+      finishSaving(null, permissions = permissions)
       return false
     }
     return true
@@ -443,6 +440,8 @@ class TaskDetailsViewModel(
           val currentTask = repository.getTask(taskId)
           val event = eventsRepository.getEvent(currentTask.eventId)
           currentTask to permissionsIn(event, currentTask)
+        } catch (e: CancellationException) {
+          throw e
         } catch (_: Exception) {
           null to null
         }

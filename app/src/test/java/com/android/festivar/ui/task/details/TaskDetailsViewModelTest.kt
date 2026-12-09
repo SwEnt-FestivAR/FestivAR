@@ -1117,7 +1117,7 @@ class TaskDetailsViewModelTest {
     assertEquals(0, repository.editCalls)
   }
 
-  /** Breaks if marking done a task deleted meanwhile keeps the screen open or shows an error. */
+  /** Breaks if marking done a task deleted meanwhile keeps the screen open or shows no error. */
   @Test
   fun markDone_onATaskDeletedMeanwhile_leavesTheScreen() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -1127,7 +1127,7 @@ class TaskDetailsViewModelTest {
 
     assertNull(vm.uiState.value.task)
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
-    assertNull(vm.uiState.value.errorMsg)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isUpdating)
     assertEquals(0, repository.editCalls)
   }
@@ -1326,7 +1326,25 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
     assertNull(vm.uiState.value.task)
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
-    assertNull(vm.uiState.value.errorMsg)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if markDone() on a task where the user was removed from assignees leaves the user as
+   * assignee or sets no error.
+   */
+  @Test
+  fun markDone_whenUserRemovedFromAssignees_showsTaskChangedErrorAndUpdatesTask() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    runBlocking { repository.local.editTask("t1", task(assignees = emptyList())) }
+
+    vm.markDone()
+
+    assertFalse(stored().completed)
+    assertFalse(vm.uiState.value.canMarkDone)
+    assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
   }
 
   /**
@@ -1342,6 +1360,24 @@ class TaskDetailsViewModelTest {
 
     val updatedUser2 = user2.addAssignedTask("t3")
     val storedTask = initialTask.copy(assignees = listOf(me, updatedUser2))
+    runBlocking { repository.local.editTask("t1", storedTask) }
+
+    vm.markDone()
+
+    assertTrue(stored().completed)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /** Breaks if markDone() fails when a co-assignee updates their profile name. */
+  @Test
+  fun markDone_whenCoAssigneeRenamesThemselves_succeeds() {
+    val initialTask = task(assignees = listOf(me, other), maxAssign = 2)
+    val vm = viewModel(initialTask)
+    assertTrue(vm.uiState.value.canMarkDone)
+
+    val updatedOther = other.copy(name = "New Name")
+    val storedTask = initialTask.copy(assignees = listOf(me, updatedOther))
     runBlocking { repository.local.editTask("t1", storedTask) }
 
     vm.markDone()
@@ -1381,6 +1417,21 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
     assertNull(vm.uiState.value.task)
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if a failed save whose re-read also fails closes the screen instead of showing the
+   * error.
+   */
+  @Test
+  fun failedMarkDone_whenTheTaskCannotBeReadEither_staysAndShowsTheSaveError() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    repository.getFailure = IOException("offline")
+
+    vm.markDone()
+
+    assertTrue(vm.uiState.value.permissions.seeTaskPermission)
     assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
   }
 }
