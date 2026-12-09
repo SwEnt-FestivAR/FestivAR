@@ -84,6 +84,32 @@ class TaskPendingChangeReplayerTest {
     verify(exactly = 1) { transaction.update(document, change.data) }
   }
 
+  /**
+   * Breaks if an edit is refused because an action changed the assignees or the completion of the
+   * task since, or writes back the ones the phone had, erasing that action.
+   */
+  @Test
+  fun replay_leavesTheFieldsOfTheActions() = runTest {
+    val actionFields =
+        mapOf(
+            "assignees" to listOf("user-1"),
+            "takenAt" to emptyMap<String, Any?>(),
+            "completed" to false,
+        )
+    val edit = change.copy(data = change.data + actionFields, baseData = base + actionFields)
+    serverHolds(
+        base +
+            mapOf(
+                "assignees" to listOf("user-1", "user-2"),
+                "takenAt" to mapOf("user-2" to "2026-07-01T10:00Z"),
+                "completed" to true,
+            )
+    )
+
+    assertEquals(ReplayResult.Applied, replayer().replay(edit))
+    verify(exactly = 1) { transaction.update(document, change.data) }
+  }
+
   /** Breaks if an edit the server already has is written again, or refused as a change. */
   @Test
   fun replay_editTheServerAlreadyHas_countsAsWrittenWithoutWriting() = runTest {
