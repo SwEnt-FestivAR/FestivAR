@@ -1,4 +1,5 @@
 ---
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
@@ -69,12 +70,12 @@ The form has no ViewModel of its own. Both ViewModels implement `TaskFormEditor`
 - `maxAssign: Int = MIN_MAX_ASSIGN`.
 - `estimatedMinutes: String = ""`: kept as typed.
 - `titleEdited: Boolean = false`.
-- `isSaving: Boolean = false`, `isCreated: Boolean = false`.
+- `isSaving: Boolean = false`, `createdTaskId: String? = null`: the id of the task once it is saved.
 - `zone: ZoneId = ZoneId.systemDefault()`.
 - `allowPast: Boolean = false`: whether past days can be picked and an end in the past is accepted.
 - `canActTask: Boolean = true`: false when the user's role cannot create a task.
 - `errorMsg: Int? = null`.
-- Derived: `startDateTime`, `endDateTime`, `titleError`, `endDateError`, `estimatedTimeError`, `hasChanges` (any field differs from its default), `needsDiscardConfirmation` (`hasChanges && !isCreated`), `isValid` (title not blank, no date error, no estimated time error), `canCreate` (`isValid && canActTask && !isSaving && !isCreated`).
+- Derived: `isCreated` (`createdTaskId != null`), `startDateTime`, `endDateTime`, `titleError`, `endDateError`, `estimatedTimeError`, `hasChanges` (any field differs from its default), `needsDiscardConfirmation` (`hasChanges && !isCreated`), `isValid` (title not blank, no date error, no estimated time error), `canCreate` (`isValid && canActTask && !isSaving && !isCreated`).
 - `toTask(taskId, eventId, ownerId): Task`: throws `IllegalArgumentException` if the form is not valid, or (from the `init` block of `Task`) if `ownerId` is blank.
 
 ## Model

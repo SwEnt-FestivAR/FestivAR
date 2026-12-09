@@ -306,15 +306,16 @@ class TaskDetailsViewModel(
   }
 
   /**
-   * Completes the task. Does nothing unless the task is yours, nothing is saved if the latest role
-   * of the user no longer lets them mark it done, and the screen leaves if the task was deleted.
+   * Completes the latest stored task, so that what others changed in the meantime is kept. Does
+   * nothing unless the task is yours, nothing is saved if the latest role of the user no longer
+   * lets them mark it done, and the screen leaves if the task was deleted. Offline, it is kept and
+   * done again on reconnect, and shown at once.
    */
   fun markDone() {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
     saveIf({ it.canMarkDone }, stillAllowed = { it.markDonePermission }) {
-      val completedTask = it.complete()
-      repository.editTask(taskId, completedTask)
-      completedTask
+      dataRepository.markTaskDone(taskId, currentUser.uid)
+      repository.getTask(taskId)
     }
   }
 

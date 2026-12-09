@@ -31,6 +31,13 @@ class SameValuesTest {
     assertFalse(sameValues(mapOf("spot" to mapOf("x" to 1L), "uids" to listOf("u1")), kept))
   }
 
+  /** Breaks if two lists of the same size count as the same while one of their items differs. */
+  @Test
+  fun listsDifferingInOneItemAreNotTheSame() {
+    assertFalse(sameValues(listOf("u1", 2L), listOf("u1", 3L)))
+    assertTrue(sameValues(listOf("u1", 2L), listOf("u1", 2.0)))
+  }
+
   /** Breaks if values of different kinds, or a value and null, count as the same. */
   @Test
   fun differentValuesAreNotTheSame() {

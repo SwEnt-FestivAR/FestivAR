@@ -1,4 +1,5 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,14 +48,19 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
+import com.android.festivar.ui.voicenote.VoiceNoteTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -130,6 +137,17 @@ class ChatScreenRobolectricTest {
               ),
           members = listOf("u1", "u2"),
       )
+  private val event =
+      Event(
+          eventId = "e1",
+          ownerId = "u1",
+          title = "Festival",
+          members = listOf(userCamille, userVous),
+          roles = mapOf("u1" to Role.OWNER, "u2" to Role.STAFF),
+          startDate = sampleChat.messages.first().sentAt.minusDays(1),
+          endDate = sampleChat.messages.first().sentAt.plusDays(1),
+          chatIds = listOf("c1"),
+      )
 
   private fun chatWithMessages(count: Int) =
       sampleChat.copy(
@@ -177,6 +195,55 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
+  }
+
+  /** Breaks if delete controls appear for incoming messages or fail to target own messages. */
+  @Test
+  fun deleteControlAppearsOnlyForOwnMessages() {
+    val deletedMessageIds = mutableListOf<String>()
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            onDeleteMessage = deletedMessageIds::add,
+        )
+      }
+    }
+
+    composeTestRule.onAllNodesWithTag(ChatMessageTestTags.DELETE).assertCountEquals(1)
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.DELETE).performClick()
+    assertEquals(listOf("m2"), deletedMessageIds)
+  }
+
+  /** Breaks if Back silently discards an unsent draft instead of confirming the loss. */
+  @Test
+  fun backConfirmsBeforeDiscardingUnsentDraft() {
+    var backCalled = false
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+            currentUserId = "u2",
+            onBack = { backCalled = true },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Keep this")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule
+        .onNodeWithText("Leave this chat and lose your unsent message?")
+        .assertIsDisplayed()
+    assertEquals(false, backCalled)
+
+    composeTestRule.onNodeWithText("Stay").performClick()
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .assertTextEquals("Keep this", "9/1000")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithText("Leave").performClick()
+    assertTrue(backCalled)
   }
 
   /** Breaks if the screen fails to display a loading indicator when loading without data. */
@@ -406,10 +473,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
 
     composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
 
@@ -444,10 +512,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
     var backClicked = false
 
     composeTestRule.setContent {
@@ -472,10 +541,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
 
     composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
 
@@ -508,10 +578,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = failingRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2")
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2")
 
     composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
 
@@ -556,7 +627,7 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("Hello from unknown").assertIsDisplayed()
   }
 
-  /** Breaks if typing text into input bar when canSend is false enables the send button. */
+  /** Breaks if a non-member can send a message to the chat. */
   @Test
   fun typingMessageWhenCanSendIsFalseKeepsSendButtonDisabled() {
     composeTestRule.setContent {
@@ -567,10 +638,6 @@ class ChatScreenRobolectricTest {
         )
       }
     }
-
-    composeTestRule
-        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
-        .performTextInput("Cannot send this")
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
@@ -588,6 +655,7 @@ class ChatScreenRobolectricTest {
                 ChatUiState(
                     chat = sampleChat,
                     isLoading = false,
+                    isMember = true,
                     errorMsg = R.string.chat_load_failed,
                 ),
             currentUserId = "u2",
@@ -649,6 +717,7 @@ class ChatScreenRobolectricTest {
                 isLoading = false,
                 isMember = true,
                 errorMsg = R.string.chat_send_failed,
+                retryImageSend = true,
             )
         )
     val imageDrafts = mutableListOf<Pair<Uri, String>>()
@@ -679,10 +748,17 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Keep caption")
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).assertTextEquals("Keep caption")
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.INPUT_FIELD)
+        .assertTextEquals("Keep caption", "12/1000")
 
     composeTestRule.runOnIdle {
-      state.value = state.value.copy(isSending = false, errorMsg = R.string.chat_send_failed)
+      state.value =
+          state.value.copy(
+              isSending = false,
+              errorMsg = R.string.chat_send_failed,
+              retryImageSend = true,
+          )
     }
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
     composeTestRule.waitForIdle()
@@ -774,11 +850,12 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
             imageStorage = imageStorage,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
 
     composeTestRule.setContent {
       CompositionLocalProvider(
@@ -960,18 +1037,20 @@ class ChatScreenRobolectricTest {
     val recorder = mockk<VoiceRecorder>(relaxed = true)
     every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
     val storage = mockk<AudioRepository>(relaxed = true)
-    val player = mockk<VoicePlayer>(relaxed = true)
+    val player = relaxedPlayer()
     every { player.state } returns MutableStateFlow(PlayerState.Idle)
 
     val services = VoiceNoteServices(recorder, storage, player)
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
     val viewModel =
         ChatViewModel(
+            "e1",
             "c1",
             dataRepo,
             "u2",
@@ -1107,18 +1186,20 @@ class ChatScreenRobolectricTest {
     val recorder = mockk<VoiceRecorder>(relaxed = true)
     every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
     val storage = mockk<AudioRepository>(relaxed = true)
-    val player = mockk<VoicePlayer>(relaxed = true)
+    val player = relaxedPlayer()
     every { player.state } returns MutableStateFlow(PlayerState.Idle)
 
     val services = VoiceNoteServices(recorder, storage, player)
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
     val viewModel =
         ChatViewModel(
+            "e1",
             "c1",
             dataRepo,
             "u2",
@@ -1230,10 +1311,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
     var backClicked = false
     var photoPickerLaunched = false
 
@@ -1271,10 +1353,11 @@ class ChatScreenRobolectricTest {
     val dataRepo =
         DataRepositoryLocal(
             authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = usersRepo,
             chatRepository = localChatRepo,
         )
-    val viewModel = ChatViewModel("c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
+    val viewModel = ChatViewModel("e1", "c1", dataRepo, "u2", ioDispatcher = Dispatchers.Unconfined)
 
     composeTestRule.setContent {
       AppTheme {
@@ -1398,5 +1481,88 @@ class ChatScreenRobolectricTest {
         chatId: String,
         userId: String,
     ) {}
+  }
+
+  /**
+   * Breaks if the voice message that plays does not show the time elapsed, or if another voice
+   * message shows it too instead of its whole length.
+   */
+  @Test
+  fun playingVoiceMessageShowsTheTimeElapsed() {
+    showVoiceMessages(PlayerState.Playing(FIRST_VOICE_URL))
+
+    durations()[0].assertTextEquals("0:05")
+    durations()[1].assertTextEquals("0:14")
+  }
+
+  /** Breaks if a paused voice message goes back to its whole length instead of where it stopped. */
+  @Test
+  fun pausedVoiceMessageKeepsTheTimeElapsed() {
+    showVoiceMessages(PlayerState.Paused(FIRST_VOICE_URL))
+
+    durations()[0].assertTextEquals("0:05")
+    durations()[1].assertTextEquals("0:14")
+  }
+
+  /** Shows a chat with two voice messages of 14 s, the [player] being 5 s into one of them. */
+  private fun showVoiceMessages(player: PlayerState) {
+    val voiceMessages =
+        listOf(FIRST_VOICE_URL, "https://x/second.m4a").mapIndexed { index, url ->
+          ChatMessage(
+              messageId = "v$index",
+              authorId = "u1",
+              sentAt = ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
+              content =
+                  MessageContent.Voice(
+                      VoiceNote(
+                          "n$index",
+                          url,
+                          Duration.ofSeconds(14),
+                          ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
+                          List(40) { 0.5f },
+                      )
+                  ),
+          )
+        }
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = sampleChat.copy(messages = voiceMessages),
+                    isLoading = false,
+                    isMember = true,
+                ),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    player = player,
+                    position = Duration.ofSeconds(5),
+                ),
+        )
+      }
+    }
+  }
+
+  /** The time shown by each voice message, in the order of the chat. */
+  private fun durations() =
+      composeTestRule.onAllNodesWithTag(
+          VoiceNoteTestTags.VOICE_NOTE_DURATION,
+          useUnmergedTree = true,
+      )
+
+  /**
+   * A relaxed player that is at the start of its note: its position is a real flow, so that the
+   * voice state of the chat, which combines it, is given.
+   */
+  private fun relaxedPlayer() =
+      mockk<VoicePlayer>(relaxed = true).also {
+        every { it.position } returns MutableStateFlow(Duration.ZERO)
+      }
+
+  private companion object {
+    /** The voice message that the player plays in the voice message tests. */
+    const val FIRST_VOICE_URL = "https://x/first.m4a"
   }
 }

@@ -1,7 +1,13 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.offline
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.task.TASK_ACTIONS_COLLECTION
+import com.android.festivar.model.task.TASK_COLLECTION_PATH
+import com.google.firebase.FirebaseApp
+import io.mockk.mockk
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -96,5 +102,21 @@ class PendingChangesSyncProviderTest {
 
     assertEquals(listOf(change), replayer.sent)
     assertTrue(store.changes.value.isEmpty())
+  }
+
+  /**
+   * Breaks if the sync of the app stops sending the task edits, or does not send the task actions.
+   */
+  @Test
+  fun theReplayersOfTheApp_sendTheTaskEditsAndActions() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
+
+    val replayers = PendingChangesSyncProvider.replayersOf(mockk(relaxed = true))
+
+    assertEquals(
+        listOf(TASK_COLLECTION_PATH, TASK_ACTIONS_COLLECTION),
+        replayers.map { it.collection },
+    )
   }
 }

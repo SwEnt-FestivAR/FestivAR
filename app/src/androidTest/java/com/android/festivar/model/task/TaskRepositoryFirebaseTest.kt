@@ -615,16 +615,19 @@ class TaskRepositoryFirebaseTest {
     assertTrue(store.changes.value.isEmpty())
   }
 
-  /** Breaks if a task edited offline is read back offline as it was before the edit. */
+  /**
+   * Breaks if a task edited offline is read back offline as it was before the edit, or with the
+   * completion of the edit, which only an action changes.
+   */
   @Test
   fun getTask_offline_showsTheEditMadeOffline() = runBlocking {
     repository.addTask(task)
     repository.getTask(task.taskId)
     val offline = offlineRepository(PendingChangesStore())
-    val edited = task.copy(title = "Edited offline", completed = true)
+    val edited = task.copy(title = "Edited offline")
 
     val read = whileOffline {
-      offline.editTask(task.taskId, edited)
+      offline.editTask(task.taskId, edited.copy(completed = true))
       offline.getTask(task.taskId)
     }
 
@@ -786,13 +789,7 @@ class TaskRepositoryFirebaseTest {
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
   }
 
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(task: Task): Map<String, Any?> {
-    val method =
-        TaskRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Task::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, task) as Map<String, Any?>
-  }
+  private fun invokeToFirestoreData(task: Task): Map<String, Any?> = task.toStoredData()
 
   private suspend fun invokeDocumentToTaskSuspend(document: DocumentSnapshot): Task {
     val method =

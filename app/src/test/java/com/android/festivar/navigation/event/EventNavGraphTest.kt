@@ -469,6 +469,16 @@ class EventNavGraphTest {
     val uid = "user-1"
     val chatId = "chat-1"
     val chat = Chat(chatId = chatId, eventId = "event-1", members = listOf(uid))
+    val startDate = ZonedDateTime.parse("2026-01-01T10:00:00Z")
+    val event =
+        Event(
+            eventId = "event-1",
+            ownerId = uid,
+            title = "Festival",
+            startDate = startDate,
+            endDate = startDate.plusHours(1),
+            chatIds = listOf(chatId),
+        )
     val firebaseUser =
         mockk<FirebaseUser> {
           every { this@mockk.uid } returns uid
@@ -477,6 +487,7 @@ class EventNavGraphTest {
     val dataRepository =
         DataRepositoryLocal(
             authRepository = FakeAuthRepository(currentUser = firebaseUser),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = UsersRepositoryLocal(listOf(User(uid = uid))),
             chatRepository = ChatRepositoryLocal(listOf(chat)),
         )
@@ -491,7 +502,7 @@ class EventNavGraphTest {
         }
       }
     }
-    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat(chatId)) }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat("event-1", chatId)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
           .onAllNodesWithTag(ChatScreenTestTags.SCREEN)

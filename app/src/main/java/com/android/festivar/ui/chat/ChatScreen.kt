@@ -1,4 +1,5 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -49,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +72,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.chat.CHAT_MESSAGE_MAX_LENGTH
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
@@ -89,6 +94,7 @@ import com.bumptech.glide.integration.compose.GlideImage
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
@@ -126,6 +132,12 @@ fun ChatScreen(
   val voiceNoteState by viewModel.voiceNoteUiState.collectAsStateWithLifecycle()
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadChat() }
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
+  LaunchedEffect(uiState.isChatUnavailable) {
+    if (uiState.isChatUnavailable) {
+      delay(1_500)
+      onBack()
+    }
+  }
 
   val context = LocalContext.current
   val computedTitle = uiState.chat?.name?.ifBlank { chatTitle } ?: chatTitle
@@ -157,6 +169,9 @@ fun ChatScreen(
       onTogglePlay = viewModel::togglePlay,
       onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
+      messageDraft = uiState.messageDraft,
+      onMessageDraftChange = viewModel::updateMessageDraft,
+      onDeleteMessage = viewModel::deleteMessage,
   )
 }
 
@@ -239,11 +254,54 @@ fun ChatContent(
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
+    messageDraft: String? = null,
+    onMessageDraftChange: ((String) -> Unit)? = null,
+    onDeleteMessage: (String) -> Unit = {},
     voiceNoteState: VoiceNoteUiState = VoiceNoteUiState(),
     voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
 ) {
-  var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-  var textInput by remember { mutableStateOf("") }
+  var selectedImageUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+  var localMessageDraft by remember { mutableStateOf("") }
+  val textInput = messageDraft ?: localMessageDraft
+  var showLeaveConfirmation by remember { mutableStateOf(false) }
+  fun updateMessageDraft(value: String) {
+    val limitedValue = value.take(CHAT_MESSAGE_MAX_LENGTH)
+    if (onMessageDraftChange != null) {
+      onMessageDraftChange(limitedValue)
+    } else {
+      localMessageDraft = limitedValue
+    }
+  }
+  fun requestBack() {
+    if (textInput.isNotBlank() || selectedImageUri != null) {
+      showLeaveConfirmation = true
+    } else {
+      onBack()
+    }
+  }
+  BackHandler(enabled = !state.isChatUnavailable) { requestBack() }
+  if (showLeaveConfirmation) {
+    AlertDialog(
+        onDismissRequest = { showLeaveConfirmation = false },
+        title = { Text(stringResource(R.string.chat_unsent_exit_title)) },
+        text = { Text(stringResource(R.string.chat_unsent_exit_message)) },
+        confirmButton = {
+          TextButton(
+              onClick = {
+                showLeaveConfirmation = false
+                onBack()
+              },
+          ) {
+            Text(stringResource(R.string.chat_unsent_discard))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { showLeaveConfirmation = false }) {
+            Text(stringResource(R.string.chat_unsent_stay))
+          }
+        },
+    )
+  }
   var pendingImageSend by remember { mutableStateOf(false) }
   var isVoiceRecordingMode by remember { mutableStateOf(false) }
 
@@ -264,7 +322,7 @@ fun ChatContent(
       pendingImageSend = false
       if (state.errorMsg == null) {
         selectedImageUri = null
-        textInput = ""
+        updateMessageDraft("")
       }
     }
   }
@@ -296,7 +354,7 @@ fun ChatContent(
             },
             navigationIcon = {
               FestivarBackButton(
-                  onBack = onBack,
+                  onBack = ::requestBack,
                   contentDescription = stringResource(R.string.chat_back),
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
               )
@@ -319,15 +377,14 @@ fun ChatContent(
               isSending = state.isSending,
               selectedImageUri = selectedImageUri,
               textInput = textInput,
-              onTextInputChange = { textInput = it },
+              onTextInputChange = ::updateMessageDraft,
               onSendMessage = { text ->
                 val imageUri = selectedImageUri
                 if (imageUri != null) {
                   pendingImageSend = true
-                  onSendImageMessage(imageUri, text)
+                  onSendImageMessage(imageUri, text.trim())
                 } else {
-                  onSendMessage(text)
-                  textInput = ""
+                  onSendMessage(text.trim())
                 }
               },
               onAttachImageClick = { launchPicker("image/*") },
@@ -348,12 +405,12 @@ fun ChatContent(
           onRetry = onRetry,
           setPendingImageSend = { pendingImageSend = it },
       )
-
       ChatBodyContent(
           state = state,
           voiceNoteState = voiceNoteState,
           currentUserId = currentUserId,
           clockToday = clockToday,
+          onDeleteMessage = onDeleteMessage,
           onTogglePlay = onTogglePlay,
       )
     }
@@ -395,10 +452,9 @@ private fun ChatErrorMessage(
       )
       RetryButton(
           onClick = {
-            val imageUri = selectedImageUri
-            if (imageUri != null) {
+            if (selectedImageUri != null) {
               setPendingImageSend(true)
-              onSendImageMessage(imageUri, textInput)
+              onSendImageMessage(selectedImageUri, textInput)
             } else {
               onRetry()
             }
@@ -415,6 +471,7 @@ private fun ChatBodyContent(
     voiceNoteState: VoiceNoteUiState,
     currentUserId: String,
     clockToday: LocalDate,
+    onDeleteMessage: (String) -> Unit,
     onTogglePlay: (String) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
@@ -448,6 +505,7 @@ private fun ChatBodyContent(
             currentUserId = currentUserId,
             authors = state.authors,
             clockToday = clockToday,
+            onDeleteMessage = onDeleteMessage,
             onTogglePlay = onTogglePlay,
         )
       }
@@ -462,6 +520,7 @@ private fun ChatMessagesList(
     currentUserId: String,
     authors: Map<String, User>,
     clockToday: LocalDate,
+    onDeleteMessage: (String) -> Unit,
     onTogglePlay: (String) -> Unit,
 ) {
   val listState = rememberLazyListState()
@@ -519,6 +578,12 @@ private fun ChatMessagesList(
         val isPlaying =
             (voiceNoteState.player as? PlayerState.Playing)?.audioUrl ==
                 voiceContent?.voiceNote?.audioUrl
+        // Only the voice message that plays or is paused shows how far it was played.
+        val isPaused =
+            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl ==
+                voiceContent?.voiceNote?.audioUrl
+        val position =
+            voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
         ChatMessageRow(
             message = message,
@@ -526,8 +591,10 @@ private fun ChatMessagesList(
             authorUser = authorUser,
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
+            onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
             isPlaying = isPlaying,
             onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            position = position,
         )
       }
     }
@@ -635,11 +702,21 @@ private fun ChatInputBar(
       Spacer(Modifier.width(4.dp))
       OutlinedTextField(
           value = textInput,
-          onValueChange = onTextInputChange,
+          onValueChange = { onTextInputChange(it.take(CHAT_MESSAGE_MAX_LENGTH)) },
+          enabled = canSend,
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
           shape = RoundedCornerShape(24.dp),
+          supportingText = {
+            Text(
+                stringResource(
+                    R.string.chat_input_character_count,
+                    textInput.length,
+                    CHAT_MESSAGE_MAX_LENGTH,
+                )
+            )
+          },
           colors =
               OutlinedTextFieldDefaults.colors(
                   unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,

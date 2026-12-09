@@ -687,7 +687,7 @@ private val PREVIEW_OBJECTS =
     )
 
 /** Actions that do nothing, for the previews. */
-private val PREVIEW_ACTIONS = ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+internal val PREVIEW_ACTIONS = ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
 /** Before the anchor: the user chooses that they stand at the stage. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)

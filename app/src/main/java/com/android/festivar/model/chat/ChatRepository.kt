@@ -2,7 +2,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
-import com.android.festivar.model.firestore.NotCachedException
+/** Firestore rejected a message because the chat document reached its size limit. */
+class ChatDocumentFullException(cause: Throwable) : Exception(cause)
 
 /** Represents a repository that manages conversations and their messages. */
 interface ChatRepository {

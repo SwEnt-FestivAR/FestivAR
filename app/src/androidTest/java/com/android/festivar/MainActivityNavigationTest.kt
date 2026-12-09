@@ -4,12 +4,11 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -56,6 +55,7 @@ import com.android.festivar.ui.chat.mychats.MyChatsScreenTestTags
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.create.CreateEventScreenTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
@@ -63,8 +63,9 @@ import com.android.festivar.ui.event.edit.EditEventScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.edit.EditTaskScreenTestTags
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
@@ -424,11 +425,11 @@ class MainActivityNavigationTest {
 
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule
-          .onAllNodesWithTag(EventDetailsScreenTestTags.FETCH_ERROR)
+          .onAllNodesWithTag(RefreshableListTestTags.ERROR_MESSAGE)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
   }
 
   /** Breaks if back from the task overview pops another entry than the overview itself. */
@@ -549,11 +550,11 @@ class MainActivityNavigationTest {
   }
 
   /**
-   * Breaks if Add task does not open Create task, or the saved task is not listed on return to the
-   * overview.
+   * Breaks if Add task does not open Create task, if saving does not open the details of the new
+   * task, or if back from them returns to the form instead of an overview listing the task.
    */
   @Test
-  fun addTaskOnTheOverviewOpensCreateTaskAndTheNewTaskShowsOnReturn() {
+  fun addTaskOnTheOverviewOpensCreateTaskThenTheNewTaskDetailsAndTheOverviewListsIt() {
     val tasks = TasksRepositoryLocal()
     TasksRepositoryProvider.repository = tasks
     // The create screen saves through the data repository, which also adds the task to its event
@@ -585,16 +586,20 @@ class MainActivityNavigationTest {
 
     waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
-    waitUntilTagExists(CreateTaskScreenTestTags.TITLE)
+    waitUntilTagExists(TaskFormTags.TITLE)
 
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Hang the banner")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Hang the banner")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
 
-    // The create screen pops itself once saved, and the overview reloads on return. The local
-    // repository numbers its ids from 0, so the first saved task is row "0"; the row tag is used
-    // because the title also sits in the create screen's field while that screen leaves.
+    // Saving opens the details of the new task and drops the form
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.taskDetailsShow("Hang the banner")
+    }
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
+
+    // Back from the details returns to the overview, which reloads on resume. The local
+    // repository numbers its ids from 0, so the first saved task is row "0".
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
     waitUntilTagExists(TaskOverviewScreenTestTags.row("0"))
     composeTestRule
@@ -650,7 +655,7 @@ class MainActivityNavigationTest {
       )
     }
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE).assertIsDisplayed()
   }
 
   /** Breaks if the Create announcement route does not show the Create announcement screen. */
@@ -895,7 +900,7 @@ class MainActivityNavigationTest {
   fun taskDetailsEditOpensTheEditScreenAndBackReturns() {
     openTheEditOfAnOwnedTaskFromItsDetails()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     waitUntilTagExists(TaskDetailsScreenTestTags.TITLE)
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertIsDisplayed()
   }
@@ -906,14 +911,12 @@ class MainActivityNavigationTest {
     openTheEditOfAnOwnedTaskFromItsDetails()
 
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
+        .onNodeWithTag(TaskFormTags.TITLE_FIELD)
         .performTextReplacement("Hang the banner")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE).fetchSemanticsNodes().any {
-        it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Hang the banner"
-      }
+      composeTestRule.taskDetailsShow("Hang the banner")
     }
     composeTestRule
         .onNodeWithTag(TaskDetailsScreenTestTags.TITLE)
@@ -954,7 +957,7 @@ class MainActivityNavigationTest {
     waitUntilTagExists(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.EDIT_MENU_ITEM).performClick()
-    waitUntilTagExists(CreateTaskScreenTestTags.TITLE_FIELD)
+    waitUntilTagExists(TaskFormTags.TITLE_FIELD)
     composeTestRule.onNodeWithTag(EditTaskScreenTestTags.SCREEN).assertIsDisplayed()
   }
 
@@ -1123,7 +1126,7 @@ class MainActivityNavigationTest {
     TasksRepositoryProvider.repository = TasksRepositoryLocal()
     setContentStartingOn(AppScreens.createTask("e1"))
 
-    waitUntilTagExists(CreateTaskScreenTestTags.TITLE)
+    waitUntilTagExists(TaskFormTags.TITLE)
     composeTestRule
         .onNodeWithTag(BottomNavigationBarTestTags.BOTTOM_NAVIGATION_BAR)
         .assertDoesNotExist()
