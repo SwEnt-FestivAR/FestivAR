@@ -42,7 +42,7 @@ fun NavGraphBuilder.announcementGraph(
             backStackEntry.arguments?.getString("eventId"),
             backStackEntry.arguments?.getString("announcementId"),
         )
-    val navigator = AnnouncementDetailsNavigator(navController)
+    val navigator = AnnouncementDetailsNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Keyed by user: the view model knows whether the user may edit, so another sign-in needs a
       // new one.
