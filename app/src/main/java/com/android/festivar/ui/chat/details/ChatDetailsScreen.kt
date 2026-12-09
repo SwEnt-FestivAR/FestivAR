@@ -52,6 +52,7 @@ import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.people.UserList
 import com.android.festivar.ui.components.people.defaultUserListName
+import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.event.details.labelRes
@@ -71,6 +72,7 @@ object ChatDetailsScreenTestTags {
   const val DELETE_DISMISS_BUTTON = "chatDetailsDeleteDismissButton"
   const val ACTION_ERROR = "chatDetailsActionError"
   const val ACTION_ERROR_DISMISS = "chatDetailsActionErrorDismiss"
+  const val GONE = "chatDetailsGone"
 }
 
 /**
@@ -80,6 +82,7 @@ object ChatDetailsScreenTestTags {
  * comes back to the front, e.g. after editing it, and when the user swipes the screen down.
  *
  * A user who may not see the chat leaves the screen, and so does everyone once the chat is deleted.
+ * A chat or event that no longer exists shows a "Chat not found" state instead, with no menu.
  *
  * @param viewModel The ViewModel providing the chat, its members and the user's permissions.
  * @param onBack Called when the user clicks on the back arrow, or when they may not see the chat.
@@ -117,7 +120,8 @@ fun ChatDetailsScreen(
 /**
  * Stateless content of the [ChatDetailsScreen], displaying the given [uiState]. The menu is shown
  * only if [ChatDetailsPermissions.canEditChat] of [uiState] is `true` and the chat is not being
- * deleted, and its delete item only if [ChatDetailsUIState.canDelete] is `true`.
+ * deleted, and its delete item only if [ChatDetailsUIState.canDelete] is `true`. When
+ * [ChatDetailsUIState.isGone] is `true`, the body is the "Chat not found" state.
  *
  * @param uiState The state to display.
  * @param modifier The [Modifier] applied to the screen.
@@ -214,6 +218,16 @@ fun ChatDetailsContent(
         modifier = Modifier.fillMaxSize().padding(padding),
         // The header and the member list bring their own padding
         contentPadding = PaddingValues(),
+        emptyState = {
+          if (uiState.isGone) {
+            EmptyState(
+                icon = R.drawable.ic_groups,
+                title = stringResource(R.string.chat_details_gone_title),
+                subtitle = stringResource(R.string.chat_details_gone_subtitle),
+                modifier = Modifier.testTag(ChatDetailsScreenTestTags.GONE),
+            )
+          }
+        },
     ) {
       // The list calls this only with a chat shown: the check is for the smart cast
       if (chat != null) {
@@ -246,7 +260,10 @@ fun ChatDetailsContent(
   }
 }
 
-/** The round chat icon, the [name] of the chat and the [eventTitle] of its event, centred. */
+/**
+ * The round chat icon, the [name] of the chat (two lines at most) and the [eventTitle] of its event
+ * (one line), centred, so that a very long name leaves room for the members.
+ */
 @Composable
 private fun ChatHeader(name: String, eventTitle: String) {
   Column(
@@ -272,6 +289,8 @@ private fun ChatHeader(name: String, eventTitle: String) {
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.testTag(ChatDetailsScreenTestTags.CHAT_NAME),
     )
     Spacer(Modifier.height(4.dp))
@@ -280,6 +299,8 @@ private fun ChatHeader(name: String, eventTitle: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.testTag(ChatDetailsScreenTestTags.EVENT_NAME),
     )
     // The member count adds 8dp of padding above itself

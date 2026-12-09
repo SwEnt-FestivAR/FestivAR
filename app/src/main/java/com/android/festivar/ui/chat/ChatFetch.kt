@@ -14,8 +14,9 @@ import kotlinx.coroutines.coroutineScope
 
 /**
  * Fetches the chats with these [ids] in parallel. A chat that is missing, e.g. one deleted while
- * still listed in its event, is left out instead of failing the fetch. Any other failure fails the
- * fetch.
+ * still listed in its event, or that cannot be read (an [IllegalArgumentException] of the
+ * repository, e.g. malformed data), is left out instead of failing the fetch. Any other failure
+ * fails the fetch.
  *
  * @param ids The unique identifiers of the chats to fetch.
  * @param eventId The identifier of the event listing the chats, for the log of a missing chat.
@@ -32,6 +33,9 @@ internal suspend fun ChatRepository.getChatsSkippingMissing(
             getChat(id)
           } catch (e: NoSuchElementException) {
             Log.w(logTag, "The chat $id of event $eventId is missing", e)
+            null
+          } catch (e: IllegalArgumentException) {
+            Log.w(logTag, "The chat $id of event $eventId cannot be read", e)
             null
           }
         }
