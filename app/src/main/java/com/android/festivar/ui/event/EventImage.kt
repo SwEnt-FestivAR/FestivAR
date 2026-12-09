@@ -92,6 +92,7 @@ internal enum class IconsType {
  *
  * @param icon What is shown above [text]: a camera, a warning or a spinner.
  * @param text The text under the icon.
+ * @param loadingTestTag The test tag of the spinner shown for [IconsType.LOAD].
  */
 @Composable
 internal fun ImagePlaceholderPicker(
@@ -100,6 +101,7 @@ internal fun ImagePlaceholderPicker(
     text: String,
     enabled: Boolean = true,
     onEditImageClick: () -> Unit = {},
+    loadingTestTag: String = EventFormTestTags.IMAGE_LOADING,
 ) {
   // Source - https://stackoverflow.com/a/67039676
   // Posted by Gabriele Mariotti, modified by community. See post 'Timeline' for change history
@@ -158,7 +160,7 @@ internal fun ImagePlaceholderPicker(
               modifier =
                   Modifier.padding(PlaceholderContentPadding)
                       .size(LoadingSpinnerSize)
-                      .testTag(EventFormTestTags.IMAGE_LOADING),
+                      .testTag(loadingTestTag),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               strokeWidth = LoadingSpinnerStroke,
           )
