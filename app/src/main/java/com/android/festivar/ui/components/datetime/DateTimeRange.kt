@@ -35,3 +35,14 @@ fun DateTimeRange.startAt(zone: ZoneId): ZonedDateTime? =
  */
 fun DateTimeRange.endAt(zone: ZoneId): ZonedDateTime? =
     endDate?.atTime(endTime ?: END_OF_DAY)?.atZone(zone)
+
+/**
+ * The time the End time picker opens on: the end time when there is one. Without it, the start time
+ * when the end is on the start day (or no end day is chosen yet), since the end is then close to
+ * it. When the end is on another day the start time says nothing about it, so the result is `null`
+ * and the picker opens on its own default.
+ */
+fun DateTimeRange.endTimePickerInitial(): LocalTime? {
+  val endsOnAnotherDay = endDate != null && endDate != startDate
+  return endTime ?: startTime.takeUnless { endsOnAnotherDay }
+}

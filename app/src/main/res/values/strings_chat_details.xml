@@ -2,6 +2,8 @@
 <resources>
     <string name="chat_details_load_failed">Failed to load chat.</string>
     <string name="chat_details_delete_failed">Unable to delete the chat. Please try again.</string>
+    <string name="chat_details_gone_title">Chat not found</string>
+    <string name="chat_details_gone_subtitle">This chat no longer exists. It may have been deleted.</string>
     <string name="chat_details_title">Chat details</string>
     <string name="chat_details_navigate_back">Back</string>
     <string name="chat_details_more_actions">More chat actions</string>

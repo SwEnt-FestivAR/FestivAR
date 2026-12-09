@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com> -->
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="chats_overview_load_failed">Failed to load chats.</string>
     <!-- Title of the overview, e.g. "Paléo's chats" -->
@@ -13,5 +14,7 @@
     <string name="chats_overview_your_chats">Your chats</string>
     <string name="chats_overview_no_team_chats">No team chats yet. Make one for a crew, like Bar or Stage.</string>
     <string name="chats_overview_empty_title">No chats yet</string>
+    <string name="chats_overview_gone_title">Event not found</string>
+    <string name="chats_overview_gone_subtitle">This event no longer exists. It may have been deleted.</string>
     <string name="chats_overview_create">New chat</string>
 </resources>
