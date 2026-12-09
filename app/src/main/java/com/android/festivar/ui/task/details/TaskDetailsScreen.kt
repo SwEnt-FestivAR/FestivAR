@@ -211,8 +211,10 @@ fun TaskDetailsContent(
               }
             },
             actions = {
+              // The menu is disabled while a load or a save runs, not removed: removing it gives
+              // its room to the event title, which is laid out again (issue 1266).
               state.task
-                  ?.takeIf { state.canEdit && !state.isLoading && !state.isUpdating }
+                  ?.takeIf { state.canEdit }
                   ?.let { task ->
                     EditDeleteMenu(
                         moreActionsDescription = stringResource(R.string.task_details_more_actions),
@@ -227,6 +229,7 @@ fun TaskDetailsContent(
                                     onClick = { showDeleteConfirmation = true },
                                 )
                                 .takeIf { state.canDelete },
+                        enabled = !state.isLoading && !state.isUpdating,
                     )
                   }
             },
