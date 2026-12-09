@@ -166,13 +166,13 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
       throw IllegalStateException("Chat '${document.id}' does not exist.")
     }
 
-    val eventId = document.getString("eventId")
+    val eventId = document.get("eventId") as? String
     if (eventId == null) {
       Log.e(
           TAG,
-          "Chat '${document.id}' has missing eventId",
+          "Chat '${document.id}' has a missing or invalid eventId",
       )
-      throw IllegalArgumentException("Chat '${document.id}' has missing eventId.")
+      throw IllegalArgumentException("Chat '${document.id}' has a missing or invalid eventId.")
     }
 
     val storedName = document.get("name")
