@@ -54,11 +54,13 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
+import com.android.festivar.ui.voicenote.VoiceNoteTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -1035,7 +1037,7 @@ class ChatScreenRobolectricTest {
     val recorder = mockk<VoiceRecorder>(relaxed = true)
     every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
     val storage = mockk<AudioRepository>(relaxed = true)
-    val player = mockk<VoicePlayer>(relaxed = true)
+    val player = relaxedPlayer()
     every { player.state } returns MutableStateFlow(PlayerState.Idle)
 
     val services = VoiceNoteServices(recorder, storage, player)
@@ -1184,7 +1186,7 @@ class ChatScreenRobolectricTest {
     val recorder = mockk<VoiceRecorder>(relaxed = true)
     every { recorder.state } returns MutableStateFlow(RecorderState.Idle)
     val storage = mockk<AudioRepository>(relaxed = true)
-    val player = mockk<VoicePlayer>(relaxed = true)
+    val player = relaxedPlayer()
     every { player.state } returns MutableStateFlow(PlayerState.Idle)
 
     val services = VoiceNoteServices(recorder, storage, player)
@@ -1479,5 +1481,88 @@ class ChatScreenRobolectricTest {
         chatId: String,
         userId: String,
     ) {}
+  }
+
+  /**
+   * Breaks if the voice message that plays does not show the time elapsed, or if another voice
+   * message shows it too instead of its whole length.
+   */
+  @Test
+  fun playingVoiceMessageShowsTheTimeElapsed() {
+    showVoiceMessages(PlayerState.Playing(FIRST_VOICE_URL))
+
+    durations()[0].assertTextEquals("0:05")
+    durations()[1].assertTextEquals("0:14")
+  }
+
+  /** Breaks if a paused voice message goes back to its whole length instead of where it stopped. */
+  @Test
+  fun pausedVoiceMessageKeepsTheTimeElapsed() {
+    showVoiceMessages(PlayerState.Paused(FIRST_VOICE_URL))
+
+    durations()[0].assertTextEquals("0:05")
+    durations()[1].assertTextEquals("0:14")
+  }
+
+  /** Shows a chat with two voice messages of 14 s, the [player] being 5 s into one of them. */
+  private fun showVoiceMessages(player: PlayerState) {
+    val voiceMessages =
+        listOf(FIRST_VOICE_URL, "https://x/second.m4a").mapIndexed { index, url ->
+          ChatMessage(
+              messageId = "v$index",
+              authorId = "u1",
+              sentAt = ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
+              content =
+                  MessageContent.Voice(
+                      VoiceNote(
+                          "n$index",
+                          url,
+                          Duration.ofSeconds(14),
+                          ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
+                          List(40) { 0.5f },
+                      )
+                  ),
+          )
+        }
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = sampleChat.copy(messages = voiceMessages),
+                    isLoading = false,
+                    isMember = true,
+                ),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    player = player,
+                    position = Duration.ofSeconds(5),
+                ),
+        )
+      }
+    }
+  }
+
+  /** The time shown by each voice message, in the order of the chat. */
+  private fun durations() =
+      composeTestRule.onAllNodesWithTag(
+          VoiceNoteTestTags.VOICE_NOTE_DURATION,
+          useUnmergedTree = true,
+      )
+
+  /**
+   * A relaxed player that is at the start of its note: its position is a real flow, so that the
+   * voice state of the chat, which combines it, is given.
+   */
+  private fun relaxedPlayer() =
+      mockk<VoicePlayer>(relaxed = true).also {
+        every { it.position } returns MutableStateFlow(Duration.ZERO)
+      }
+
+  private companion object {
+    /** The voice message that the player plays in the voice message tests. */
+    const val FIRST_VOICE_URL = "https://x/first.m4a"
   }
 }

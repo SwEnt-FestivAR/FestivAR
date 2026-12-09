@@ -37,6 +37,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Clock
+import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -165,6 +167,10 @@ class ChatViewModel(
                 micDenied = t2.first,
                 showDeleteConfirm = false,
             )
+          }
+          // How far the player is, so that the voice message that plays shows its progress.
+          .combine(voicePlayback?.position ?: flowOf(Duration.ZERO)) { uiState, position ->
+            uiState.copy(position = position)
           }
           .stateIn(viewModelScope, SharingStarted.Eagerly, VoiceNoteUiState())
 

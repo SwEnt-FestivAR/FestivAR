@@ -25,6 +25,14 @@ class VoiceNotePreviewsTest {
   private fun text(id: Int, vararg args: Any) =
       ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
 
+  /** Breaks if the waveform preview crashes or no longer draws the waveform. */
+  @Test
+  fun waveformPreview_drawsTheWaveform() {
+    composeTestRule.setContent { VoiceWaveformPreview() }
+
+    composeTestRule.waveform().assertIsDisplayed()
+  }
+
   /** Breaks if the owner preview no longer shows the note with its author line and the trash. */
   @Test
   fun ownerPreview_showsTheNoteWithTrash() {

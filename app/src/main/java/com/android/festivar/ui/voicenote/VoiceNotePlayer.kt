@@ -3,13 +3,9 @@ package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -33,48 +29,20 @@ import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Duration
 
-/** Heights (in dp) of the 25 bars of the static waveform of the design. */
-private val waveform =
-    listOf(
-        6,
-        12,
-        18,
-        10,
-        22,
-        14,
-        8,
-        16,
-        20,
-        9,
-        13,
-        17,
-        7,
-        11,
-        19,
-        12,
-        6,
-        15,
-        10,
-        8,
-        14,
-        18,
-        9,
-        12,
-        6,
-    )
-
 /**
  * A voice note as the design shows it: the play button, a waveform, the duration and, if there is
  * one, an action of the owner (the trash), all on the same rounded card.
  *
- * The duration and the waveform are fixed: they show the whole length of the note and do not count
- * down or fill while it plays.
+ * While the note plays or is paused, the bars already played are darker and the time elapsed
+ * replaces the duration.
  *
  * @param duration The length of the voice note.
  * @param isPlaying Whether it plays now, which changes the icon of the button.
  * @param onTogglePlay Plays the note, or pauses/resumes it.
  * @param enabled Whether the button can be pressed. It is not for a recording that is not uploaded
  *   yet, which has nothing to play.
+ * @param waveform The bars of the note, between 0 and 1. The waveform is flat without any.
+ * @param position How far the note was played, or `null` if it is neither playing nor paused.
  * @param trailing An action at the end of the card, `null` if there is none. The card is narrower
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
@@ -85,8 +53,14 @@ fun VoiceNotePlayer(
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    waveform: List<Float> = emptyList(),
+    position: Duration? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+  // The duration is timed by the recorder and the position read by the player from the file, which
+  // can be a bit longer: the time never goes past the end of the note.
+  val played = position?.coerceAtMost(duration)
+  val progress = if (played == null) 0f else played.toMillis().toFloat() / duration.toMillis()
   Row(
       modifier
           .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
@@ -100,10 +74,15 @@ fun VoiceNotePlayer(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     PlayButton(isPlaying, enabled, onTogglePlay)
-    Waveform(Modifier.weight(1f))
+    VoiceWaveform(waveform, Modifier.weight(1f), progress)
     Text(
-        formatVoiceDuration(duration),
-        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+        formatVoiceDuration(played ?: duration),
+        // Digits of the same width, so that the waveform keeps its width while the time counts.
+        style =
+            MaterialTheme.typography.bodySmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag(VoiceNoteTestTags.VOICE_NOTE_DURATION),
     )
@@ -155,24 +134,6 @@ private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit
         contentDescription =
             stringResource(if (isPlaying) R.string.voice_note_pause else R.string.voice_note_play),
     )
-  }
-}
-
-/**
- * A static waveform: the bars only decorate, they do not follow the audio. They stay at the start
- * of the free space, as in the design.
- */
-@Composable
-private fun Waveform(modifier: Modifier = Modifier) {
-  val color = MaterialTheme.colorScheme.onSurfaceVariant
-  Row(
-      modifier.height(22.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(3.dp),
-  ) {
-    waveform.forEach { height ->
-      Box(Modifier.width(3.dp).height(height.dp).background(color, RoundedCornerShape(2.dp)))
-    }
   }
 }
 
