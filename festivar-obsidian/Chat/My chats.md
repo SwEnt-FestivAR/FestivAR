@@ -17,7 +17,7 @@ The events of the signed-in user that have a chat they can see, each with the pr
 6. While loading with no row, a centred spinner is shown; a later refresh keeps the rows and shows the pull-to-refresh indicator.
 7. If the load fails, "Failed to load chats." (`my_chats_load_failed`) is shown, as a full error state with a retry button when no row is shown, or above the rows otherwise. The error stays until a fetch succeeds. A cancelled fetch never touches the state.
 8. If no event has a visible chat: the shared `EmptyState` with the `ic_forum` icon, "No chats yet" and "The chats of your events show up here, most recent first.".
-9. Tapping a row opens the [[Chats overview]] of that event, which shows no bottom bar; back returns here. A second tap during the transition does nothing.
+9. Tapping a row opens the [[Chats overview]] of that event, which shows no bottom bar; back returns here. A second tap during the transition does nothing. The row is a button for a screen reader (`Role.Button`, set by the shared `ChatRow`).
 
 There is no filter, no search, no unread badge and no notification. There is no real-time listener: the list changes only on resume, pull-to-refresh or retry.
 

@@ -1,6 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -18,7 +19,7 @@ The list of the announcements of one event. Every member of the event whose role
    - if at least one shown announcement is pinned, the section label "Pinned", then the pinned announcements, most recently updated first;
    - then the unpinned announcements grouped by the day of their `updatedAt`, most recent day first, most recently updated first inside a day. The label of a day is "Today · Sat 17 Oct", "Yesterday · Fri 16 Oct", or only the date ("Thu 15 Oct") for older days.
 6. Each row shows the priority pill ("Info" grey, "Warning" amber, "Urgent" red), the time (`HH:mm`), the title and, if it is not blank, the full content. A pinned row has no date header, so it shows a pin icon and the weekday before the time ("Fri 09:00"). Times and days are in the time zone of the device.
-7. Tapping a row opens [[Announcement details]].
+7. Tapping a row opens [[Announcement details]]. The row is a button for a screen reader (`Role.Button`).
 8. Tapping "Add announcement" opens [[Create announcement]].
 9. Pulling the list down, or tapping "Retry", fetches again.
 
