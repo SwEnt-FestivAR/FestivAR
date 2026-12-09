@@ -23,6 +23,8 @@ import com.android.festivar.ui.chat.mychats.MyChatsScreen
 import com.android.festivar.ui.chat.mychats.MyChatsViewModel
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
 import com.android.festivar.ui.chat.overview.ChatsOverviewViewModel
+import com.android.festivar.ui.chat.details.ChatDetailsScreen
+import com.android.festivar.ui.chat.details.ChatDetailsViewModel
 import com.android.festivar.ui.task.details.VoiceNoteServices
 
 /** The destinations of the chat feature. */
@@ -92,6 +94,32 @@ fun NavGraphBuilder.chatGraph(
               navController.popBackStack()
             }
           },
+          onOpenChatDetails = {
+            if (navController.currentBackStackEntry == backStackEntry) {
+              navController.navigate(AppScreens.chatDetails(chatId)) {
+                launchSingleTop = true
+              }
+            }
+          },
+      )
+    }
+  }
+
+  composable(
+      route = "${AppScreens.ChatDetails.name}/{chatId}",
+      arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val chatId = requireChatId(backStackEntry)
+    val navigator = ChatDetailsNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      ChatDetailsScreen(
+          viewModel =
+              viewModel(key = "$chatId:${firebaseUser.uid}") {
+                ChatDetailsViewModel(chatId, dataRepository, firebaseUser.uid)
+              },
+          onBack = navigator.onBack,
+          onEditChat = navigator.onEditChat,
+          onChatDeleted = navigator.onChatDeleted,
       )
     }
   }

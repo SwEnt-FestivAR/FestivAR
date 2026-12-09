@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,6 +107,7 @@ object ChatScreenTestTags {
   const val SEND_BUTTON = "chatScreenSendButton"
   const val ATTACH_IMAGE_BUTTON = "chatScreenAttachImageButton"
   const val EMPTY_CHAT = "chatScreenEmpty"
+  const val DETAILS_BUTTON = "chatScreenDetailsButton"
 
   fun dateHeader(dateString: String) = "chatScreenDateHeader:$dateString"
 }
@@ -124,6 +126,7 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     chatTitle: String = stringResource(R.string.chat_default_title),
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
@@ -161,6 +164,7 @@ fun ChatScreen(
       modifier = modifier,
       chatTitle = computedTitle,
       onBack = onBack,
+      onOpenChatDetails = onOpenChatDetails,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onSendImageMessage = { uri, text ->
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
@@ -247,6 +251,7 @@ fun ChatContent(
     modifier: Modifier = Modifier,
     chatTitle: String = stringResource(R.string.chat_default_title),
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
@@ -359,6 +364,17 @@ fun ChatContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.chat_back),
+                )
+              }
+            },
+            actions = {
+              IconButton(
+                  onClick = onOpenChatDetails,
+                  modifier = Modifier.testTag(ChatScreenTestTags.DETAILS_BUTTON),
+              ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.chat_details_title),
                 )
               }
             },

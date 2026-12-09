@@ -26,6 +26,8 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.ui.chat.ChatFormTestTags
+import com.android.festivar.ui.chat.ChatScreenTestTags
+import com.android.festivar.ui.chat.details.ChatDetailsScreenTestTags
 import com.android.festivar.ui.chat.mychats.MyChatsScreenTestTags
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -223,5 +225,39 @@ class ChatNavGraphTest {
       assertNull(navController.previousBackStackEntry)
     }
     composeTestRule.onNodeWithTag(MyChatsScreenTestTags.TITLE).assertIsDisplayed()
+  }
+
+  /** Breaks if clicking the details button on the chat screen does not open chat details and back does not return. */
+  @Test
+  fun chatScreenOpensChatDetailsAndBackReturns() {
+    val dataRepository = staffDataRepository()
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController = navController, startDestination = "start") {
+          composable("start") {}
+          chatGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chat(EVENT_ID, EVENT_ID)) }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SCREEN).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.DETAILS_BUTTON).assertIsDisplayed().performClick()
+
+    composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.TITLE).assertIsDisplayed()
+    assertEquals(
+        "${AppScreens.ChatDetails.name}/{chatId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+
+    composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "${AppScreens.Chat.name}/{eventId}/{chatId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
   }
 }
