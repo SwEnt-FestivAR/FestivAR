@@ -992,6 +992,24 @@ class TaskDetailsViewModelTest {
   }
 
   /**
+   * Breaks if a task that changed meanwhile is shown to a user whose latest role may no longer see
+   * it, instead of the screen leaving, or if anything is written.
+   */
+  @Test
+  fun take_onATaskFilledMeanwhileByAUserNowVisitor_leavesTheScreen() {
+    val vm = viewModel(task())
+    runBlocking { repository.local.editTask("t1", task(assignees = listOf(other))) }
+    setRole(me, Role.VISITOR)
+
+    vm.take()
+
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(listOf(other), stored().assignees)
+  }
+
+  /**
    * Breaks if a task that changed meanwhile is not shown when its event cannot be read: the
    * permissions already shown are kept instead.
    */
