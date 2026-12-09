@@ -7,6 +7,7 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
