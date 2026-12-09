@@ -125,19 +125,21 @@ class TaskFormViewModelTest {
   // Breaks if updateLocation writes another field or drops the text.
   @Test
   fun updateLocationChangesOnlyTheLocation() =
-      assertOnly({ it.copy(location = "Stage") }) { editing.updateLocation("Stage") }
+      assertOnly({ it.copy(query = "Stage") }) { editing.updateLocation("Stage") }
 
   /** Breaks if the chosen place does not reach the state, with its name as the text. */
   @Test
   fun selectLocationSetsTheTextAndThePlace() =
-      assertOnly({ it.copy(location = vidy.name, place = vidy) }) { editing.selectLocation(vidy) }
+      assertOnly({ it.copy(query = vidy.name, selectedPlace = vidy) }) {
+        editing.selectLocation(vidy)
+      }
 
   /** Breaks if typing over a chosen place keeps its position. */
   @Test
   fun typingForgetsThePlace() {
     editing.selectLocation(vidy)
 
-    assertOnly({ it.copy(location = "Parc", place = null) }) { editing.updateLocation("Parc") }
+    assertOnly({ it.copy(query = "Parc", selectedPlace = null) }) { editing.updateLocation("Parc") }
   }
 
   /** Breaks if leaving the field keeps a typed text that names no chosen place. */
@@ -147,8 +149,8 @@ class TaskFormViewModelTest {
 
     editing.onLocationFocusLost()
 
-    assertEquals("", state.value.location)
-    assertNull(state.value.place)
+    assertEquals("", state.value.query)
+    assertNull(state.value.selectedPlace)
   }
 
   /** Breaks if the stored place is not restored when its name is typed back. */
@@ -159,7 +161,7 @@ class TaskFormViewModelTest {
 
     editing.updateLocation(vidy.name)
 
-    assertEquals(vidy, state.value.place)
+    assertEquals(vidy, state.value.selectedPlace)
   }
 
   // Breaks if updatePriority writes another field or ignores the priority.
