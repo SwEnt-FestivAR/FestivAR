@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <!-- The two halves of the wordmark are a name, like app_name: not translated. -->
+    <string name="wordmark_festiv" translatable="false">Festiv</string>
+    <string name="wordmark_ar" translatable="false">AR</string>
+</resources>

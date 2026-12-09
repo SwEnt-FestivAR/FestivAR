@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,12 +33,12 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.task.DiscardTaskDialog
+import com.android.festivar.ui.task.TaskFormActions
 import com.android.festivar.ui.task.TaskFormBackHandling
+import com.android.festivar.ui.task.TaskFormContent
 import com.android.festivar.ui.task.TaskFormLabels
+import com.android.festivar.ui.task.TaskFormState
 import com.android.festivar.ui.task.TaskFormTopBar
-import com.android.festivar.ui.task.create.CreateTaskActions
-import com.android.festivar.ui.task.create.CreateTaskContent
-import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.task.taskFormActions
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -50,7 +49,7 @@ import java.time.ZonedDateTime
 /**
  * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error;
  * its retry is the shared [RetryButton], with its own tag. Everything else keeps its tag from
- * [com.android.festivar.ui.task.create.CreateTaskScreenTestTags], as the Figma legend says.
+ * [com.android.festivar.ui.task.TaskFormTags], as the Figma legend says.
  */
 object EditTaskScreenTestTags {
   const val SCREEN = "editTaskScreen"
@@ -99,18 +98,18 @@ fun EditTaskScreen(
 }
 
 /**
- * Stateless Edit task screen: the Create task form filled with the task once it is loaded, the load
- * error with a retry when a load failed, a sentence and a way out with no retry when the task
- * exists no more, and otherwise a spinner. A user who cannot edit the task never gets the form:
+ * Stateless Edit task screen: the task form filled with the task once it is loaded, the load error
+ * with a retry when a load failed, a sentence and a way out with no retry when the task exists no
+ * more, and otherwise a spinner. A user who cannot edit the task never gets the form:
  * [EditTaskScreen] leaves when [EditTaskUiState.canEdit] is false.
  *
- * @param actions The form's input; `onCreate` saves the edit.
+ * @param actions The form's input; `onSubmit` saves the edit.
  * @param onRetry Loads the task again after a failed load.
  */
 @Composable
 fun EditTaskContent(
     state: EditTaskUiState,
-    actions: CreateTaskActions,
+    actions: TaskFormActions,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -120,11 +119,12 @@ fun EditTaskContent(
       // First: a task deleted while its form is open leaves the form as well.
       state.isGone -> NoForm(actions.onBack) { Gone(actions.onBack) }
       state.task != null ->
-          CreateTaskContent(
-              state = state.form.copy(errorMsg = state.errorMsg),
+          TaskFormContent(
+              state = state.form,
               actions = actions,
               labels = TaskFormLabels(R.string.edit_task, R.string.edit_task_save),
               canSubmit = state.canSave,
+              errorMsg = state.errorMsg,
               maxAssignError = state.maxAssignError,
           )
       loadError != null && !state.isLoading ->
@@ -183,14 +183,7 @@ private fun Gone(onClose: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.testTag(EditTaskScreenTestTags.GONE),
     )
-    TextButton(
-        onClick = onClose,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
-        modifier = Modifier.testTag(EditTaskScreenTestTags.GONE_CLOSE),
-    ) {
+    TextButton(onClick = onClose, modifier = Modifier.testTag(EditTaskScreenTestTags.GONE_CLOSE)) {
       Text(stringResource(R.string.action_close))
     }
   }
@@ -215,7 +208,7 @@ private val previewTask =
     )
 
 private val previewForm =
-    CreateTaskUiState(
+    TaskFormState(
         title = previewTask.title,
         description = previewTask.description,
         location = previewTask.location?.name.orEmpty(),
@@ -235,7 +228,7 @@ private val previewLoaded = EditTaskUiState(task = previewTask, form = previewFo
 
 @Composable
 private fun EditTaskPreview(state: EditTaskUiState) {
-  AppTheme { EditTaskContent(state = state, actions = CreateTaskActions(), onRetry = {}) }
+  AppTheme { EditTaskContent(state = state, actions = TaskFormActions(), onRetry = {}) }
 }
 
 @Preview(showBackground = true, heightDp = 1000)
@@ -276,7 +269,7 @@ internal fun EditTaskDiscardDialogPreview() {
   AppTheme {
     EditTaskContent(
         state = previewLoaded.copy(form = previewForm.copy(title = "Run power to the stage")),
-        actions = CreateTaskActions(),
+        actions = TaskFormActions(),
         onRetry = {},
     )
     DiscardTaskDialog(onConfirm = {}, onDismiss = {}, title = R.string.edit_task_discard_title)

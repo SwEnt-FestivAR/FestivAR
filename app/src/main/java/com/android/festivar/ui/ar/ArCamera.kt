@@ -1,10 +1,10 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.ar
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.model.ar.anchorHeadingDegrees
+import com.android.festivar.ui.theme.brandLime
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
@@ -116,7 +117,7 @@ private fun ArCamera(
   val engine = rememberEngine()
   val materialLoader = rememberMaterialLoader(engine)
   val cameraNode = rememberARCameraNode(engine)
-  val markerColor = MaterialTheme.colorScheme.primary
+  val markerColor = brandLime
   val markerMaterial = remember(materialLoader) { materialLoader.createColorInstance(markerColor) }
   val boxMaterial =
       remember(materialLoader) {

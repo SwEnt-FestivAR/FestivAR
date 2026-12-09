@@ -25,7 +25,7 @@ What the component does when it is fully wired (a ViewModel owns a `LocationSear
 7. Tapping a place calls `select(location)`: the running search is cancelled, the text becomes the name of the place, `selected` holds the place, the state returns to `Idle` (menu closes).
 8. Losing the focus calls `onFocusLost`: when no place is chosen, the search is cancelled, the text is blanked and the state becomes `Idle`. A chosen place stays. So the field holds a chosen place or nothing.
 9. `retry()` searches again at once (no debounce) for the current text, only when the state is `Error`. No composable of this area draws a "Try again" button for it, and `retry()` has no production caller.
-10. The text has no length limit (`maxLength = NO_MAX_LENGTH`).
+10. Text typed or pasted is cut at `LOCATION_FIELD_MAX_LENGTH` = 1000 characters. A chosen place with a longer name is shown whole, is not drawn as invalid and cannot grow (a typed character is refused and the place stays chosen); it is saved with its whole name. `Location` has no length rule.
 11. The search needs the network (`android.permission.INTERNET`); offline it ends in `Error`. Requests are throttled to one per second by the repository (see [[Map and AR model]]).
 
 `FormLocationSearch` adds the rules for a form that edits stored data:
@@ -44,6 +44,7 @@ What happens in the app today:
 ## Screen
 
 `app/src/main/java/com/android/festivar/ui/components/map/LocationSearchField.kt`
+- Constant `LOCATION_FIELD_MAX_LENGTH = 1000`; the field passes `maxLength = maxOf(LOCATION_FIELD_MAX_LENGTH, query.length)`.
 - `LocationSearchField(query, state: LocationSearchState, onQueryChange, onSelect: (Location) -> Unit, label, modifier, enabled = true, tags: LocationSearchTags = LocationSearchTags(), onFocusLost = {})`.
 - Layout: an `ExposedDropdownMenuBox` holding a `FestivarTextField` (from [[Shared components]]) as the menu anchor (`ExposedDropdownMenuAnchorType.PrimaryEditable`) and an `ExposedDropdownMenu` tagged `tags.list`, with shape `MaterialTheme.shapes.medium` and colour `surfaceContainerLowest`. The menu places itself above the field when there is no room under it.
 - State held in the composable: `focused` (set from `onFocusChanged`; `onFocusLost()` is called on the change from focused to not focused).

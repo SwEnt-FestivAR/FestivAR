@@ -302,6 +302,27 @@ class AnnouncementNavGraphTest {
   }
 
   /**
+   * Breaks if two taps on "Add announcement" handled before the next frame stack two Create
+   * announcement screens, so publishing leaves the user on a second, empty form.
+   */
+  @Test
+  fun twoTapsOnAddInTheSameFrameOpenCreateAnnouncementOnce() {
+    openTheFeed()
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(FeedTags.ADD_ANNOUNCEMENT_FAB).performClick()
+    composeTestRule.onNodeWithTag(FeedTags.ADD_ANNOUNCEMENT_FAB).performClick()
+    composeTestRule.mainClock.autoAdvance = true
+
+    composeTestRule.onNodeWithTag(Tags.TITLE).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          "${AppScreens.AnnouncementFeed.name}/{eventId}",
+          navController.previousBackStackEntry?.destination?.route,
+      )
+    }
+  }
+
+  /**
    * Breaks if the feed's back arrow does not pop the feed, or pops again on a second tap during the
    * exit transition, which empties the back stack here and leaves a blank screen.
    */

@@ -5,6 +5,7 @@ package com.android.festivar.model.datarepository
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
@@ -23,6 +24,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.spyk
 import java.io.IOException
 import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
@@ -403,6 +405,22 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
   }
 
+  /**
+   * Breaks if an owner who also holds their task is written twice when it is deleted, once as an
+   * assignee and once as its owner, or keeps it in their tasks.
+   */
+  @Test
+  fun deleteTask_heldByItsOwner_removesItFromTheOwnerOnce() = runTest {
+    dataRepository.joinTask("t1", "alice")
+    val users = spyk(usersRepository)
+
+    repositoryWith(users = users).deleteTask("t1")
+
+    coVerify(exactly = 1) { users.editUser("alice", any()) }
+    assertUser("alice", listOf("e1"), emptyList())
+    assertUser("bob", listOf("e1", "e2"), listOf("t2"))
+  }
+
   /** Breaks if deleting a task that does not exist does not throw or changes any data. */
   @Test
   fun deleteTask_unknownTask_throwsAndChangesNothing() = runTest {
@@ -765,6 +783,41 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e2"), listOf("t2"))
     assertEquals(listOf("bob"), memberIds("e2"))
     assertAssignees("t2", listOf("bob"))
+  }
+
+  /** Breaks if leaving an event leaves the user in its private chat. */
+  @Test
+  fun quitEvent_removesUserFromEventChats() = runTest {
+    val chat = Chat("c1", "e1", members = listOf("alice", "bob"))
+    val chats = ChatRepositoryLocal(listOf(chat))
+    dataRepository = repositoryWith(chatRepository = chats)
+
+    dataRepository.quitEvent("e1", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("c1").members)
+  }
+
+  /** Breaks if kicked users remain in event chats or a failed quit fails to restore chat access. */
+  @Test
+  fun kickAndFailedQuitUpdateChatMembershipSafely() = runTest {
+    val chat = Chat("c1", "e1", members = listOf("alice", "bob"))
+    val chats = ChatRepositoryLocal(listOf(chat))
+    dataRepository = repositoryWith(chatRepository = chats)
+
+    dataRepository.kickMember("e1", "alice", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("c1").members)
+
+    dataRepository.joinEvent("e1", "bob")
+    chats.addMember("c1", "bob")
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", false),
+            chatRepository = chats,
+        )
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.quitEvent("e1", "bob") } }
+
+    assertEquals(listOf("alice", "bob"), chats.getChat("c1").members)
   }
 
   /** Breaks if a member assigned to no task changes the event's tasks when quitting it. */
@@ -1133,6 +1186,43 @@ class DataRepositoryLocalTest {
   fun quitTask_failingWrite_isUndone() = runTest {
     assertRollsBack("bob") { quitTask("t1", "bob") }
     assertRollsBackWhenTaskEditFails { quitTask("t1", "bob") }
+  }
+
+  // ********************************* markTaskDone ********************************* //
+
+  /**
+   * Breaks if marking a task done writes back the task as the caller had it instead of the latest
+   * one, or does not complete it.
+   */
+  @Test
+  fun markTaskDone_completesTheLatestTask() = runTest {
+    tasksRepository.editTask("t1", t1.copy(description = "Changed by someone else"))
+
+    dataRepository.markTaskDone("t1", "bob")
+
+    assertEquals(
+        t1.copy(description = "Changed by someone else", completed = true),
+        tasksRepository.getTask("t1"),
+    )
+  }
+
+  /** Breaks if a task already done is written again. */
+  @Test
+  fun markTaskDone_doesNotWriteATaskAlreadyDone() = runTest {
+    val tasks = mockk<TasksRepository>()
+    coEvery { tasks.getTask("t1") } returns t1.copy(completed = true)
+
+    repositoryWith(tasks = tasks).markTaskDone("t1", "bob")
+
+    coVerify(exactly = 0) { tasks.editTask(any(), any()) }
+  }
+
+  /** Breaks if marking a task that does not exist does not throw. */
+  @Test
+  fun markTaskDone_ofAMissingTask_throws() = runTest {
+    assertFailsWithoutChanges(NoSuchElementException::class.java) {
+      dataRepository.markTaskDone("missing", "bob")
+    }
   }
 
   // ********************************* Rollback ********************************* //

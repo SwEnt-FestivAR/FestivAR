@@ -28,35 +28,26 @@ import com.android.festivar.ui.components.map.LocationSearchField
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
 
-/**
- * Identifies the event fields and validation messages rendered by [EventFields].
- *
- * Each screen supplies tags unique to its own form. [locationSuggestions] are the tags of the
- * places listed under the location, left at their defaults by a form that suggests none.
- */
-data class EventFieldsTestTags(
-    val name: String,
-    val dates: String,
-    val startTime: String,
-    val endTime: String,
-    val location: String,
-    val notes: String,
-    val nameError: String,
-    val timesError: String,
-    val locationSuggestions: LocationSearchTags = LocationSearchTags(),
-)
+/** The test tags of the places suggested under the location of the event forms. */
+private val eventLocationSuggestionTags =
+    LocationSearchTags(
+        result = EventFormTestTags.LOCATION_RESULT,
+        attribution = EventFormTestTags.LOCATION_ATTRIBUTION,
+        noResult = EventFormTestTags.LOCATION_NO_RESULT,
+        error = EventFormTestTags.LOCATION_ERROR,
+    )
 
 /**
  * Renders the shared title, dates and times, location, and notes fields.
  *
- * The caller owns the form state, supplies screen-specific [testTags], and handles the callbacks.
- * [timesError] is shown under the times; [allowPast] lets the dates picker choose days that are
- * over, for the screen that edits an existing event.
+ * The caller owns the form state and handles the callbacks. The test tags are those of
+ * [EventFormTestTags], the same on both event forms. [timesError] is shown under the times;
+ * [allowPast] lets the dates picker choose days that are over, for the screen that edits an
+ * existing event.
  *
  * The location is a [LocationSearchField]: [location] is its text, [locationSuggestions] the list
  * under it, [onLocationSelect] the place the user taps and [onLocationFocusLost] called when the
- * location loses the focus, for the form to blank a text that names no chosen place. The test tags
- * of the list are [EventFieldsTestTags.locationSuggestions].
+ * location loses the focus, for the form to blank a text that names no chosen place.
  */
 @Composable
 fun EventFields(
@@ -68,7 +59,6 @@ fun EventFields(
     notes: String,
     allowPast: Boolean,
     enabled: Boolean = true,
-    testTags: EventFieldsTestTags,
     onNameChange: (String) -> Unit,
     onRangeChange: (DateTimeRange) -> Unit,
     onLocationChange: (String) -> Unit,
@@ -78,14 +68,14 @@ fun EventFields(
     onLocationFocusLost: () -> Unit = {},
 ) {
   Column {
-    FestivarFieldWithError(nameError, testTags.nameError) {
+    FestivarFieldWithError(nameError, EventFormTestTags.NAME_ERROR) {
       FestivarTextField(
           value = name,
           onValueChange = onNameChange,
           label = stringResource(R.string.create_event_field_name),
           enabled = enabled,
           isError = nameError != null,
-          modifier = Modifier.testTag(testTags.name),
+          modifier = Modifier.testTag(EventFormTestTags.NAME_FIELD),
       )
     }
     Spacer(modifier = Modifier.height(14.dp))
@@ -98,10 +88,10 @@ fun EventFields(
         allowPast = allowPast,
         tags =
             DatesAndTimesFieldTags(
-                dates = testTags.dates,
-                startTime = testTags.startTime,
-                endTime = testTags.endTime,
-                timesError = testTags.timesError,
+                dates = EventFormTestTags.DATES_FIELD,
+                startTime = EventFormTestTags.START_TIME_FIELD,
+                endTime = EventFormTestTags.END_TIME_FIELD,
+                timesError = EventFormTestTags.END_DATE_ERROR,
             ),
     )
     Spacer(modifier = Modifier.height(14.dp))
@@ -112,9 +102,9 @@ fun EventFields(
         onQueryChange = onLocationChange,
         onSelect = onLocationSelect,
         label = stringResource(R.string.create_event_field_location),
-        modifier = Modifier.testTag(testTags.location),
+        modifier = Modifier.testTag(EventFormTestTags.LOCATION_FIELD),
         enabled = enabled,
-        tags = testTags.locationSuggestions,
+        tags = eventLocationSuggestionTags,
         onFocusLost = onLocationFocusLost,
     )
     Spacer(modifier = Modifier.height(8.dp))
@@ -127,7 +117,7 @@ fun EventFields(
         maxLength = LONG_TEXT_MAX_LENGTH,
         showCounter = true,
         enabled = enabled,
-        modifier = Modifier.testTag(testTags.notes),
+        modifier = Modifier.testTag(EventFormTestTags.DESCRIPTION_FIELD),
     )
     Spacer(modifier = Modifier.height(14.dp))
   }

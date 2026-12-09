@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map.placedobject
 
+import com.android.festivar.model.firestore.NotCachedException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,6 +18,7 @@ interface PlacedObjectsRepository {
    *
    * @param eventId The unique identifier of the event.
    * @return The objects of that event only, empty if it has none.
+   * @throws NotCachedException if the app is offline and the list was never loaded.
    */
   suspend fun getObjects(eventId: String): List<PlacedObject>
 

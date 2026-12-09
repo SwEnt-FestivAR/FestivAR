@@ -8,10 +8,12 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
@@ -300,6 +302,45 @@ class EventRepositoryFirebaseTest {
         listOf(User("user-1"), User("user-2", "Alex", "Lee")),
         repository.getEvent(event.eventId).members,
     )
+  }
+
+  /**
+   * Breaks if an event listing a task that does not exist is reported as a missing event: only the
+   * event itself missing may throw NoSuchElementException, since Event details leaves the screen on
+   * it.
+   */
+  @Test
+  fun getEvent_withAMissingTaskThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /** Breaks if an event listing a member that does not exist is reported as a missing event. */
+  @Test
+  fun getEvent_withAMissingMemberThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = listOf("user-1", "missing-user-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /**
+   * Breaks if an event without a members field, whose owner has no document, is reported as a
+   * missing event: the owner is read in place of the members.
+   */
+  @Test
+  fun getEvent_withAMissingOwnerAndNoMembersThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = null, ownerId = "missing-owner-${UUID.randomUUID()}")
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /** Breaks if the events of a user report a damaged event differently from getEvent. */
+  @Test
+  fun getEventsForUser_withAMissingTaskThrowsIllegalState() = runBlocking {
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEventsForUser("user-1") }
   }
 
   /** Breaks if the location of an event is not saved with its coordinates and read back. */
@@ -685,6 +726,29 @@ class EventRepositoryFirebaseTest {
 
   private fun eventDocument() = Firebase.firestore.collection("events").document(event.eventId)
 
+  /**
+   * Stores the event with ids, which no document backs, as its tasks, members or owner. A null
+   * [members] leaves the field out, so the owner is read in its place.
+   */
+  private suspend fun storeEventListing(
+      tasks: List<String> = emptyList(),
+      members: List<String>? = listOf("user-1"),
+      ownerId: String = event.ownerId,
+  ) {
+    eventDocument()
+        .set(
+            mapOf(
+                "eventId" to event.eventId,
+                "ownerId" to ownerId,
+                "title" to event.title,
+                "tasks" to tasks,
+                "startDate" to event.startDate.toString(),
+                "endDate" to event.endDate.toString(),
+            ) + if (members == null) emptyMap() else mapOf("members" to members)
+        )
+        .await()
+  }
+
   /** Writes the event document by hand, with the given raw `announcements` and `roles` fields. */
   private suspend fun writeEventDocument(
       announcements: Any = emptyList<Any>(),
@@ -703,6 +767,54 @@ class EventRepositoryFirebaseTest {
             )
         )
         .await()
+  }
+
+  /** Breaks if an event read online, with its announcements, cannot be read again offline. */
+  @Test
+  fun getEvent_offline_returnsTheEventReadBefore() = runBlocking {
+    event = event.copy(announcements = listOf(announcement("a1")))
+    repository.addEvent(event)
+    repository.getEvent(event.eventId)
+
+    assertEquals(event, whileOffline { repository.getEvent(event.eventId) })
+  }
+
+  /** Breaks if an event never read fails offline with another error than not cached. */
+  @Test
+  fun getEvent_offline_throwsNotCachedForAnEventNeverRead() = runBlocking {
+    whileOffline { assertThrowsOfType<NotCachedException> { repository.getEvent(event.eventId) } }
+  }
+
+  /** Breaks if the events of a user read online are not listed again offline. */
+  @Test
+  fun getEventsForUser_offline_returnsTheEventsReadBefore() = runBlocking {
+    repository.addEvent(event)
+    repository.getEventsForUser("user-1")
+
+    // Other tests may have cached other events of user-1, so only this one is looked for.
+    assertTrue(whileOffline { repository.getEventsForUser("user-1") }.contains(event))
+  }
+
+  /** Breaks if the events of a user never read are shown offline as an empty list. */
+  @Test
+  fun getEventsForUser_offline_throwsNotCachedForAUserNeverRead() = runBlocking {
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        repository.getEventsForUser("user-${UUID.randomUUID()}")
+      }
+    }
+  }
+
+  /** Breaks if an event read online is lost from the disk cache when the app restarts. */
+  @Test
+  fun getEvent_offlineAfterARestart_returnsTheEventReadBefore() = runBlocking {
+    repository.addEvent(event)
+    repository.getEvent(event.eventId)
+
+    FirebaseEmulatorSetup.restartFirestore()
+    val restarted = EventRepositoryFirebase(Firebase.firestore)
+
+    assertEquals(event, whileOffline { restarted.getEvent(event.eventId) })
   }
 
   private suspend fun assertThrows(block: suspend () -> Unit) {
