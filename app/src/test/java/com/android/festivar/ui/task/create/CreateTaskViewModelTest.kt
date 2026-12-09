@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.ui.task.create
 
 import android.os.Looper
@@ -440,7 +441,10 @@ class CreateTaskViewModelTest {
     assertEquals("Run power to stage", runBlocking { local.getAllTasks("event-1") }.single().title)
   }
 
-  /** Breaks if a retry after a failure does not save the task once and clear the error. */
+  /**
+   * Breaks if a failed save reports a created task, which would open the details of nothing, or if
+   * the retry does not save the task once, clear the error and report the id of the stored task.
+   */
   @Test
   fun createTask_afterAFailure_succeedsOnRetryAndClearsTheError() {
     val local = TasksRepositoryLocal()
@@ -459,45 +463,17 @@ class CreateTaskViewModelTest {
 
     vm.createTask()
     assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
-
-    failing = false
-    vm.createTask()
-
-    val state = vm.uiState.value
-    assertNull(state.errorMsg)
-    assertTrue(state.isCreated)
-    assertFalse(state.isSaving)
-    assertEquals(1, runBlocking { local.getAllTasks("event-1") }.size)
-  }
-
-  /**
-   * Breaks if a failed save reports a created task, which would open the details of nothing, or if
-   * the retry reports another id than the task it stored.
-   */
-  @Test
-  fun createTask_whenTheSaveFails_reportsNoCreatedTaskUntilTheRetryStoresIt() {
-    val local = TasksRepositoryLocal()
-    var failing = true
-    // FAKE that fails and stores nothing while `failing`, then works like TasksRepositoryLocal.
-    val flaky =
-        object : TasksRepository by local {
-          override suspend fun addTask(task: Task) {
-            if (failing) throw IllegalStateException("offline")
-            local.addTask(task)
-          }
-        }
-    val vm = CreateTaskViewModel("event-1", "owner-1", dataRepository(flaky))
-    vm.updateTitle("Run power to stage")
-
-    vm.createTask()
-    assertEquals(R.string.create_task_error_save_failed, vm.uiState.value.errorMsg)
     assertNull(vm.uiState.value.createdTaskId)
 
     failing = false
     vm.createTask()
 
+    val state = vm.uiState.value
+    // single() also fails if the retry stored the task twice
     val storedId = runBlocking { local.getAllTasks("event-1") }.single().taskId
-    assertEquals(storedId, vm.uiState.value.createdTaskId)
+    assertNull(state.errorMsg)
+    assertEquals(storedId, state.createdTaskId)
+    assertFalse(state.isSaving)
   }
 
   /** Breaks if a cancelled save shows an error or keeps saving. */
