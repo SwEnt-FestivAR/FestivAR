@@ -211,7 +211,7 @@ private val previewForm =
     TaskFormState(
         title = previewTask.title,
         description = previewTask.description,
-        location = previewTask.location?.name.orEmpty(),
+        query = previewTask.location?.name.orEmpty(),
         range =
             DateTimeRange(
                 LocalDate.of(2037, 10, 17),

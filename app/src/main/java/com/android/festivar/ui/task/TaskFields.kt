@@ -112,7 +112,7 @@ internal fun TaskFields(
         modifier = Modifier.testTag(TaskFormTags.DESCRIPTION_FIELD),
     )
     LocationSearchField(
-        query = state.location,
+        query = state.query,
         state = locationSuggestions,
         onQueryChange = actions.onLocationChange,
         onSelect = actions.onLocationSelect,
