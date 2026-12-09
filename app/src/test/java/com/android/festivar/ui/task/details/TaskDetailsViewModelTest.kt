@@ -1090,7 +1090,10 @@ class TaskDetailsViewModelTest {
     assertNull(vm.uiState.value.errorMsg)
   }
 
-  /** Breaks if take() saves for a user whose latest role no longer lets them take the task. */
+  /**
+   * Breaks if take() saves for a user whose latest role no longer lets them take the task, or keeps
+   * the task shown once that role may no longer see it.
+   */
   @Test
   fun take_afterTheRoleWasLowered_savesNothingAndShowsTheNewPermissions() {
     val vm = viewModel(task())
@@ -1103,10 +1106,14 @@ class TaskDetailsViewModelTest {
     assertFalse(vm.uiState.value.isUpdating)
     assertFalse(vm.uiState.value.permissions.takePermission)
     assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.task)
     assertNull(vm.uiState.value.errorMsg)
   }
 
-  /** Breaks if markDone() completes for a user whose latest role no longer lets them. */
+  /**
+   * Breaks if markDone() completes for a user whose latest role no longer lets them, or keeps the
+   * task shown once that role may no longer see it.
+   */
   @Test
   fun markDone_afterTheRoleWasLowered_savesNothingAndShowsTheNewPermissions() {
     val vm = viewModel(task(assignees = listOf(me)))
@@ -1118,6 +1125,7 @@ class TaskDetailsViewModelTest {
     assertFalse(stored().completed)
     assertFalse(vm.uiState.value.isUpdating)
     assertFalse(vm.uiState.value.permissions.markDonePermission)
+    assertNull(vm.uiState.value.task)
     assertNull(vm.uiState.value.errorMsg)
   }
 
