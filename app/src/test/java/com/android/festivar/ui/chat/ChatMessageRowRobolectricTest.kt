@@ -189,7 +189,7 @@ class ChatMessageRowRobolectricTest {
 
   /** Breaks if a voice message, which the row cannot show, still draws a message row. */
   @Test
-  fun nonTextMessageReturnsEarlyWithoutDisplayingRow() {
+  fun voiceMessageDisplaysRowAndPlayerCorrectly() {
     composeTestRule.setContent {
       AppTheme {
         ChatMessageRow(
@@ -202,7 +202,8 @@ class ChatMessageRowRobolectricTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_ROW).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("chatMessageVoicePlayer").assertIsDisplayed()
   }
 
   /** Breaks if the incoming message preview no longer shows its author line and its text. */

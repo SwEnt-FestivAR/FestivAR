@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.mytasks
 
 import android.util.Log
@@ -95,7 +96,7 @@ data class EventFilterOption(
  *   [MyTasksViewModel.refresh] runs.
  * @property hasLoaded whether a load has ever succeeded, so the user's tasks were read at least
  *   once; until then nothing is known about them.
- * @property errorMsg the string resource of the snackbar when the last load failed:
+ * @property errorMsg the string resource of the error when the last load failed:
  *   [R.string.mytasks_load_failed] when no load ever succeeded, [R.string.mytasks_refresh_failed]
  *   when the last loaded tasks are still shown; null when it did not fail.
  */
@@ -238,7 +239,7 @@ class MyTasksViewModel(
     _uiState.update { derive(it.copy(query = query)) }
   }
 
-  /** Hides the error snackbar. */
+  /** Hides the error. */
   fun dismissError() {
     _uiState.update { it.copy(errorMsg = null) }
   }

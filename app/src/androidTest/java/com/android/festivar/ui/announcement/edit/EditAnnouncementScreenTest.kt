@@ -118,7 +118,7 @@ class EditAnnouncementScreenTest {
   private var savedCount = 0
 
   private fun viewModel(userId: String = OWNER_ID) =
-      EditAnnouncementViewModel(EVENT_ID, announcement.announcementId, { userId }, dataRepository)
+      EditAnnouncementViewModel(EVENT_ID, announcement.announcementId, userId, dataRepository)
 
   private fun showScreen(userId: String = OWNER_ID) {
     val viewModel = viewModel(userId)

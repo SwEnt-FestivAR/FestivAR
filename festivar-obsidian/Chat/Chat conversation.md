@@ -24,7 +24,7 @@ The conversation screen shows the messages of one chat, grouped by day, and lets
 7. **Updates.** After a successful load, the ViewModel polls the chat every 3 seconds while the screen is resumed and replaces the shown chat when it differs. Errors during polling are ignored silently. There is no Firestore listener.
 8. **Input bar.** At the bottom: an image button (`chat_attach_image`), a single-line text field with the placeholder "Type a message…" (`chat_input_placeholder`), and a send icon inside the field. The image button is enabled when `canSend` is true. The send icon is enabled when `canSend` is true and the text is not blank or an image is selected. There is no length limit on the text.
 9. **Sending text.** Tapping send calls `sendMessage(MessageContent.Text(text))` with the text as typed (not trimmed) and clears the field immediately. While the message is being sent, the image button and the send icon are disabled; the text field stays editable (it has no `enabled` parameter). On success the message is added to the list and the chat is fetched again from the repository.
-10. **Errors.** An error is shown as a red line at the top of the body with a "Retry" text button (`chat_retry`):
+10. **Errors.** An error is shown as a red line at the top of the body with the compact shared `RetryButton` ("Retry", `action_retry`):
     - load failure: "Could not load the chat. Try again." (`chat_load_failed`). If no chat was ever loaded, the body below the error is empty and sending is disabled. Retry loads again.
     - send failure: "Could not send the message. Try again." (`chat_send_failed`). The field was already cleared; Retry sends the failed content again (`retry()` uses `lastFailedMessage`).
     - With an image still selected in the input bar, Retry sends the image again instead: see [[Chat image attachments]].
@@ -42,7 +42,7 @@ File `app/src/main/java/com/android/festivar/ui/chat/ChatScreen.kt`.
 - Private composables: `ChatErrorMessage`, `ChatBodyContent` (spinner, empty text or list), `ChatMessagesList` (a `LazyColumn`; messages grouped with `groupBy { it.sentAt.toLocalDate() }`, keys `"date_$date"` and `messageId`), `ChatInputBar`.
 - `ChatMessageRow(message, authorName, authorUser, isCurrentUser, formattedTime, modifier)` in `ui/chat/ChatMessageRow.kt` draws one message, using the private `MessageContentColumn`. `ImageChatMessageRow` in the same file has the same parameters and only calls `ChatMessageRow`; it is used only by previews.
 - Shared components used: `Avatar` (`ui/components/people`), `formatDate` and `formatTime` (`ui/components/datetime`). See [[Shared components]]. Images are drawn with Glide's `GlideImage`.
-- Test tags: `ChatScreenTestTags` (`SCREEN`, `BACK_BUTTON`, `TITLE`, `LOADING`, `ERROR`, `RETRY`, `MESSAGE_LIST`, `INPUT_FIELD`, `SEND_BUTTON`, `ATTACH_IMAGE_BUTTON`, `EMPTY_CHAT`, `dateHeader(dateString)`) and `ChatMessageTestTags` (`MESSAGE_ROW`, `MESSAGE_TEXT`, `MESSAGE_IMAGE`, `MESSAGE_IMAGE_FAILURE`, `AUTHOR_TIME`, `AVATAR`).
+- Test tags: `ChatScreenTestTags` (`SCREEN`, `BACK_BUTTON`, `TITLE`, `LOADING`, `ERROR`, `MESSAGE_LIST`, `INPUT_FIELD`, `SEND_BUTTON`, `ATTACH_IMAGE_BUTTON`, `EMPTY_CHAT`, `dateHeader(dateString)`) and `ChatMessageTestTags` (`MESSAGE_ROW`, `MESSAGE_TEXT`, `MESSAGE_IMAGE`, `MESSAGE_IMAGE_FAILURE`, `AUTHOR_TIME`, `AVATAR`).
 - Previews: `ChatScreenPreview`, `IncomingMessagePreview`, `OutgoingMessagePreview`, `IncomingImageMessagePreview`, `OutgoingImageMessagePreview`.
 
 ## ViewModel

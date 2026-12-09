@@ -84,7 +84,7 @@ class VoiceNotePreviewsTest {
     composeTestRule.onNodeWithTag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertExists()
   }
 
-  /** Breaks if the sending preview no longer shows the greyed-out bar with the recording length. */
+  /** Breaks if the sending preview no longer shows the sending bar. */
   @Test
   fun sendingPreview_showsTheSendingBar() {
     composeTestRule.setContent { VoiceNoteSendingPreview() }

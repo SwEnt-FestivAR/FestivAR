@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
+import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
@@ -223,6 +224,18 @@ class TaskOverviewViewModelTest {
 
     assertEquals(1, counting.loads)
     assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  /** Breaks if a search showing nothing makes the event look as if it had no task, or back. */
+  @Test
+  fun hasNoTasksIgnoresTheSearchAndHoldsForAnEventWithoutTasks() {
+    val viewModel = overview()
+
+    viewModel.setQuery("zzz")
+
+    assertTrue(viewModel.uiState.value.sections.isEmpty())
+    assertFalse(viewModel.uiState.value.hasNoTasks)
+    assertTrue(overview(repo = TasksRepositoryLocal()).uiState.value.hasNoTasks)
   }
 
   /** Breaks if the ViewModel shows a task of another event. */
@@ -619,7 +632,10 @@ class TaskOverviewViewModelTest {
     assertFalse(litterRow.isFull)
   }
 
-  /** Breaks if a failed load drops the last sections, hides the message, or keeps loading. */
+  /**
+   * Breaks if a failed load drops the last sections, hides the message, shows the text of the
+   * exception instead of our sentence, or keeps loading.
+   */
   @Test
   fun aThrowingRepositoryKeepsTheLastSectionsAndSetsTheError() {
     val flaky = FlakyRepository(repository)
@@ -630,7 +646,7 @@ class TaskOverviewViewModelTest {
     viewModel.refresh()
 
     val state = viewModel.uiState.value
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(R.string.overview_load_failed, state.errorMsg)
     assertFalse(state.isLoading)
     assertEquals(before, state.sections)
   }
@@ -642,7 +658,7 @@ class TaskOverviewViewModelTest {
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(R.string.overview_load_failed, state.errorMsg)
     assertTrue(state.sections.isEmpty())
   }
 
@@ -697,7 +713,10 @@ class TaskOverviewViewModelTest {
     }
   }
 
-  /** Breaks if a failed delete hides the task or does not show its error. */
+  /**
+   * Breaks if a failed delete hides the task, does not show its error, or shows the text of the
+   * exception instead of our sentence.
+   */
   @Test
   fun aFailedDeleteKeepsTheTaskAndSetsTheError() {
     val failing =
@@ -711,7 +730,7 @@ class TaskOverviewViewModelTest {
     viewModel.deleteTask("power")
 
     assertTrue("power" in viewModel.uiState.value.visibleIds())
-    assertEquals("Delete failed", viewModel.uiState.value.errorMsg)
+    assertEquals(R.string.overview_delete_failed, viewModel.uiState.value.errorMsg)
   }
 
   /** Breaks if a manual refresh does not show it is loading, or drops the last rows meanwhile. */
@@ -857,7 +876,7 @@ class TaskOverviewViewModelTest {
         TaskOverviewPermissions(canSeeTasks = true, canCreateTask = true),
         state.permissions,
     )
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(R.string.overview_load_failed, state.errorMsg)
   }
 
   /**
@@ -882,7 +901,7 @@ class TaskOverviewViewModelTest {
         TaskOverviewViewModel(EVENT, me.uid, data, clock).also { it.refresh() }.uiState.value
 
     assertEquals(TaskOverviewPermissions(), state.permissions)
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(R.string.overview_load_failed, state.errorMsg)
     assertFalse(state.isLoading)
   }
 

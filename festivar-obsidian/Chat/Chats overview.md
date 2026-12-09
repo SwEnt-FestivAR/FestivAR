@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, chat]
 area: Chat
 ---
@@ -9,7 +10,7 @@ The chats overview lists the chats of one event: the general chat of the event u
 
 ## Behaviour
 
-1. The screen is opened from the "Chats" row of the event details screen (see [[Events]]). That row is shown only when the user has `CAN_SEE_CHAT`.
+1. The screen is opened from the "Chats" row of the event details screen (see [[Events]]), which is shown only when the user has `CAN_SEE_CHAT`, or from a row of [[My chats]]. Back returns to where it was opened from.
 2. Nothing is fetched when the ViewModel is created. The screen calls `refreshUIState()` on every `ON_RESUME`, so the list is fetched when the screen opens and again each time the user comes back to it (for example after creating a chat or leaving a conversation).
 3. **Loading.** The initial state has `isLoading = true`, so the first thing shown is a centred spinner. A later refresh keeps the current rows and shows the pull-to-refresh indicator instead. The spinner is shown again by any refresh that runs while there is no chat to show (`isLoading && hasNoItems` in `RefreshableStateList`).
 4. **Title.** The top bar shows "Chats" (`chats_overview_title_fallback`) until the event is loaded, then "`<event title>`'s chats" (`chats_overview_title`), on one line with an ellipsis.
@@ -33,7 +34,7 @@ File `app/src/main/java/com/android/festivar/ui/chat/overview/ChatsOverviewScree
 
 - `ChatsOverviewScreen(viewModel, onBack, onCreateChat, onSelectChat)`: collects `viewModel.uiState` with `collectAsState`, calls `viewModel.refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)`, calls `onBack()` when `uiState.permissions.canSeeChats` is `false`, and renders `ChatsOverviewContent`.
 - `ChatsOverviewContent(uiState, today = LocalDate.now(), onRefresh, onBack, onCreateChat, onSelectChat)`: stateless. A `Scaffold` with a `TopAppBar` (back `IconButton` on a `surfaceContainerHigh` container, title), a floating action button shown when `uiState.permissions.canCreateChat`, and the body.
-- Body: `RefreshableStateList` from `ui/components/states` with `isLoading = uiState.isLoading`, `hasNoItems = uiState.hasNoChats`, `hasNoShownItems = false` and an empty `filterEmptyMessage` (the screen has no filter), `errorMessage` from `uiState.errorMsg`, `onRefresh`, and `EmptyState` as the empty state. See [[Shared components]].
+- Body: `RefreshableStateList` from `ui/components/states` with `isLoading = uiState.isLoading`, `hasNoItems = uiState.hasNoChats`, `errorMessage` from `uiState.errorMsg`, `onRefresh`, and `EmptyState` as the empty state. The screen has no filter, so it gives no filter empty state. See [[Shared components]].
 - Private composables: `ChatRow(item, isGeneral, today, onClick)`, `ChatIcon(icon, containerColor, contentColor)`, `lastMessagePreview(item)`, `CreateChatButton(onClick)` (an `ExtendedFloatingActionButton` with `ic_add`, zero elevation and the shared `floatingShadow` modifier).
 - Shared components used: `RefreshableStateList`, `EmptyState`, `SectionLabel`, `floatingShadow`, and the formatters `formatTime`, `formatWeekday`, `formatDate`.
 - Internal helpers: `lastMessageTimeLabel(sentAt, today)` and `lastMessageSender(item, ownLabel)`.
@@ -96,7 +97,7 @@ Public function:
 
 - Route `"${AppScreens.ChatsOverview.name}/{eventId}"`, built with `AppScreens.chatsOverview(eventId)`. Argument `eventId` (string); a missing or blank value throws `IllegalArgumentException` (`requireEventId`, `requireNonBlankChatEventId`).
 - Declared in `chatGraph` (`navigation/chat/ChatNavGraph.kt`), wrapped in `RequireSignedIn`; the ViewModel receives `firebaseUser.uid` as `currentUserId`.
-- Reached from `EventDetailsNavigator.onChatsClicked`.
+- Reached from `EventDetailsNavigator.onChatsClicked` and from `MyChatsNavigator.onSelectEvent(eventId)` (a row of [[My chats]], navigating only while My chats is the current entry). The overview shows no bottom bar wherever it is opened from.
 - `ChatsOverviewNavigator(navController, backStackEntry)` gives the three callbacks. Each one acts only while the overview's own back stack entry is the current one, so a double tap or a tap during the exit transition does nothing: `onBack` pops the back stack, `onCreateChat(eventId)` navigates to `AppScreens.createChat(eventId)`, `onSelectChat(chatId)` navigates to `AppScreens.chat(chatId)`.
 
 ## Files

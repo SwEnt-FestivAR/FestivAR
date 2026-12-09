@@ -3,8 +3,7 @@ package com.android.festivar.model.ar
 
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.geometry.normalizeDegrees
-import kotlin.math.cos
-import kotlin.math.sin
+import com.android.festivar.model.map.geometry.rotateClockwise
 
 /*
  * From the plan of a site to AR, in plain Kotlin: no ARCore type appears here, so that it runs in a
@@ -46,14 +45,12 @@ fun toArPlacement(
     anchorPosition: LocalPosition,
     anchorHeadingDegrees: Double,
 ): ArPlacement {
-  val heading = Math.toRadians(normalizeDegrees(anchorHeadingDegrees))
-  val east = position.x - anchorPosition.x
-  val north = position.y - anchorPosition.y
-  val right = east * cos(heading) - north * sin(heading)
-  val forward = east * sin(heading) + north * cos(heading)
+  val fromAnchor = LocalPosition(position.x - anchorPosition.x, position.y - anchorPosition.y)
+  // Turned against the heading: x is then to the right of the anchor and y in front of it.
+  val turned = rotateClockwise(fromAnchor, -normalizeDegrees(anchorHeadingDegrees))
   return ArPlacement(
-      x = right,
-      z = -forward,
+      x = turned.x,
+      z = -turned.y,
       // Clockwise on the plan is counter-clockwise for ARCore, hence the heading minus the
       // rotation.
       yawDegrees = normalizeDegrees(anchorHeadingDegrees - rotationDegrees),
@@ -78,10 +75,8 @@ fun toPlanPosition(
     anchorPosition: LocalPosition,
     anchorHeadingDegrees: Double,
 ): LocalPosition {
-  val heading = Math.toRadians(normalizeDegrees(anchorHeadingDegrees))
+  // ARCore counts z towards the back of the anchor, so what is in front of it is at minus z.
   val forward = -z
-  return LocalPosition(
-      x = anchorPosition.x + x * cos(heading) + forward * sin(heading),
-      y = anchorPosition.y - x * sin(heading) + forward * cos(heading),
-  )
+  val turned = rotateClockwise(LocalPosition(x, forward), normalizeDegrees(anchorHeadingDegrees))
+  return LocalPosition(anchorPosition.x + turned.x, anchorPosition.y + turned.y)
 }

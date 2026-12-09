@@ -1,11 +1,13 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.Location
@@ -18,11 +20,12 @@ import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.android.festivar.ui.voicenote.previewNote
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The map card of the task details: where it is, that it is inert, and who sees it. */
+/** The map card of the task details: where it is, that it opens the full map, and who sees it. */
 @RunWith(AndroidJUnit4::class)
 class TaskDetailsMapTest {
   @get:Rule val composeTestRule = createComposeRule()
@@ -46,8 +49,11 @@ class TaskDetailsMapTest {
       state: TaskDetailsUiState,
       darkTheme: Boolean = false,
       voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
+      onMapClicked: (String) -> Unit = {},
   ) = composeTestRule.setContent {
-    AppTheme(darkTheme = darkTheme) { TaskDetailsContent(state, voiceNote = voiceNote) }
+    AppTheme(darkTheme = darkTheme) {
+      TaskDetailsContent(state, voiceNote = voiceNote, onMapClicked = onMapClicked)
+    }
   }
 
   private fun stateFor(user: User, task: Task = this.task) =
@@ -96,12 +102,52 @@ class TaskDetailsMapTest {
     composeTestRule.onNodeWithTag(TaskMapCardTestTags.ADDRESS).assertIsDisplayed()
   }
 
-  /** Breaks if the card gets a click action, so a tap on it does something. */
+  /** Breaks if the map of the card cannot be clicked, so there is no way to open the full map. */
   @Test
-  fun card_hasNoClickAction() {
+  fun card_isClickable() {
     show(stateFor(sami))
 
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasNoClickAction()
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertHasClickAction()
+  }
+
+  /** Breaks if the address under the map reacts to touches, as the map above it does. */
+  @Test
+  fun addressLine_hasNoClickAction() {
+    show(stateFor(sami))
+
+    composeTestRule
+        .onNodeWithTag(TaskMapCardTestTags.ADDRESS)
+        .performScrollTo()
+        .assertHasNoClickAction()
+  }
+
+  /** Breaks if a tap on the map does not call the map callback once, with the id of the task. */
+  @Test
+  fun tappingTheMap_callsOnMapClickedOnceWithTheTaskId() {
+    val opened = mutableListOf<String>()
+    show(stateFor(sami), onMapClicked = { opened += it })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(listOf(task.taskId), opened)
+  }
+
+  /** Breaks if a user who is neither the owner nor an assignee cannot open the full map. */
+  @Test
+  fun tappingTheMap_worksForSomeoneWhoDidNotTakeTheTask() {
+    var clicks = 0
+    show(stateFor(yasser, task.addAssignee(sami, task.startTime!!)), onMapClicked = { clicks++ })
+
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, clicks)
   }
 
   /**

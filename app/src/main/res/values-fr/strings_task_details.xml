@@ -18,7 +18,6 @@
     <string name="details_mark_done_confirm">Marquer comme terminée</string>
     <string name="details_mark_done_leave_undone">Laisser non terminée</string>
     <string name="details_dismiss">Fermer</string>
-    <string name="details_retry">Réessayer</string>
     <string name="details_location">Lieu : %s</string>
     <string name="details_time_range">De %1$s à %2$s</string>
     <string name="details_on_this_task">Sur cette tâche</string>

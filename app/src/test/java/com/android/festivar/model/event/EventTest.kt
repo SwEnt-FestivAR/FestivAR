@@ -49,7 +49,6 @@ class EventTest {
   private val ownerRoleMessage = "The owner must have the OWNER role."
   private val onlyOwnerMessage = "Only the owner can have the OWNER role."
   private val setRoleMessage = "This member cannot give this role to this user."
-  private val kickMessage = "This member cannot kick this user."
   private val transferMessage = "This member cannot transfer the ownership of the event."
   private val alreadyOwnerMessage = "This member already owns the event."
 
@@ -286,20 +285,8 @@ class EventTest {
   }
 
   // **************************************************************************************//
-  // close, addMember, removeMember, addTask and removeTask
+  // addMember, removeMember, addTask and removeTask
   // **************************************************************************************//
-
-  /** Breaks if close does not return a closed copy, changes another field or the original. */
-  @Test
-  fun close_returnsClosedCopy_andKeepsOtherFields() {
-    val event = eventWith(members = listOf(alice), tasks = listOf(task("t1")))
-
-    val closedEvent = event.close()
-
-    assertTrue(closedEvent.closed)
-    assertEquals(event.copy(closed = true), closedEvent)
-    assertFalse(event.closed)
-  }
 
   /**
    * Breaks if addMember does not add the user at the end with DEFAULT_ROLE, changes another field
@@ -512,7 +499,7 @@ class EventTest {
         eventWith(
             announcements = listOf(announcement("a1"), announcement("a2"), announcement("a3"))
         )
-    val edited = announcement("a2", title = "Stage B is closed").togglePin()
+    val edited = announcement("a2", title = "Stage B is closed").copy(pinned = true)
 
     val result = event.editAnnouncement(edited)
 
@@ -593,7 +580,7 @@ class EventTest {
   /** Breaks if a closed event is not past before it starts or ends. */
   @Test
   fun isPast_isTrue_whenClosed_evenBeforeTheEnd() {
-    val event = event(startDate = start, endDate = start.plusDays(2)).close()
+    val event = event(startDate = start, endDate = start.plusDays(2)).copy(closed = true)
 
     assertTrue(event.isPast(start.minusDays(1)))
     assertTrue(event.isPast(start.plusDays(1)))
@@ -723,37 +710,6 @@ class EventTest {
 
     assertInvalid(notMemberMessage) { event.setRole(outsider.uid, bob.uid, Role.VISITOR) }
     assertInvalid(notMemberMessage) { event.setRole(alice.uid, outsider.uid, Role.VISITOR) }
-  }
-
-  /** Breaks if kickMember does not remove the member and their role exactly like removeMember. */
-  @Test
-  fun kickMember_removesTheMemberAndTheirRole() {
-    val event = eventWithRoles(bob to Role.ADMIN, carla to Role.STAFF)
-
-    assertEquals(event.removeMember(carla.uid), event.kickMember(bob.uid, carla.uid))
-    assertEquals(event.removeMember(bob.uid), event.kickMember(alice.uid, bob.uid))
-  }
-
-  /**
-   * Breaks if kickMember accepts a member without the permission, or kicking a member they do not
-   * strictly dominate, themselves or the owner.
-   */
-  @Test
-  fun kickMember_fails_whenTheMemberIsNotAllowed() {
-    val dave = User("dave")
-    val event =
-        eventWithRoles(
-            bob to Role.ADMIN,
-            carla to Role.STAFF_MANAGER,
-            outsider to Role.ADMIN,
-            dave to Role.VISITOR,
-        )
-
-    // carla dominates dave, but can only manage the roles, not kick.
-    assertInvalid(kickMessage) { event.kickMember(carla.uid, dave.uid) }
-    assertInvalid(kickMessage) { event.kickMember(bob.uid, outsider.uid) }
-    assertInvalid(kickMessage) { event.kickMember(bob.uid, bob.uid) }
-    assertInvalid(kickMessage) { event.kickMember(bob.uid, alice.uid) }
   }
 
   /** Breaks if transferOwnership does more than making the new owner OWNER and the old ADMIN. */

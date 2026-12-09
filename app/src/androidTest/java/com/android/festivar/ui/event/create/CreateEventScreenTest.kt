@@ -33,6 +33,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
@@ -47,10 +49,12 @@ import io.mockk.verify
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,6 +68,17 @@ class CreateEventScreenTest {
   private lateinit var viewModel: CreateEventViewModel
   private var dataRepository = DataRepositoryLocal(mockk())
   private val DEFAULT_PICKED_TIME = LocalTime.of(9, 0)
+
+  /** The tests type in the location: no real search, which would need the network. */
+  @Before
+  fun noPlaceSearch() {
+    LocationRepositoryProvider.repository = LocationRepository { emptyList() }
+  }
+
+  @After
+  fun restorePlaceSearch() {
+    LocationRepositoryProvider.reset()
+  }
 
   private class GatedRepository(val gate: CompletableDeferred<Unit>) :
       EventsRepository by EventsRepositoryLocal() {
@@ -115,15 +130,14 @@ class CreateEventScreenTest {
   fun fieldsReceiveAndDisplayInput() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
+    // The location is left out: a text typed there without picking a place is cleared when the
+    // field loses the focus. CreateEventLocationScreenTest covers the location field.
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
     composeTestRule
         .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
         .performTextInput("Summer festival")
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-        .performTextInput("Main square")
     composeTestRule
         .onNodeWithTag(CreateEventScreenTestTags.DESCRIPTION_FIELD)
         .performTextInput("Bring the stage equipment")
@@ -132,7 +146,6 @@ class CreateEventScreenTest {
     // name off the top of a small screen. Hide it, as a user would to check the form.
     Espresso.closeSoftKeyboard()
     composeTestRule.onNodeWithText("Summer festival").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Main square").assertIsDisplayed()
     composeTestRule.onNodeWithText("Bring the stage equipment").assertIsDisplayed()
 
     composeTestRule.pickDays(CreateEventScreenTestTags.DATES_FIELD, startDate, endDate)

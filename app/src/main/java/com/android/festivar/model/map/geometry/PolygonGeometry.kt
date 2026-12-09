@@ -2,8 +2,6 @@
 package com.android.festivar.model.map.geometry
 
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 /*
  * Polygons and rectangles on the ground of a site. A polygon is a list of corners that is not
@@ -132,7 +130,6 @@ fun rectangleCorners(
   require(width.isFinite() && width > 0.0) { "The width must be finite and positive." }
   require(depth.isFinite() && depth > 0.0) { "The depth must be finite and positive." }
   require(rotationDegrees.isFinite()) { "The rotation must be finite." }
-  val angle = Math.toRadians(rotationDegrees)
   val halfWidth = width / 2
   val halfDepth = depth / 2
   return listOf(
@@ -142,11 +139,8 @@ fun rectangleCorners(
           LocalPosition(-halfWidth, -halfDepth),
       )
       .map { corner ->
-        // Clockwise seen from above: north goes to east for a quarter turn.
-        LocalPosition(
-            center.x + corner.x * cos(angle) + corner.y * sin(angle),
-            center.y - corner.x * sin(angle) + corner.y * cos(angle),
-        )
+        val turned = rotateClockwise(corner, rotationDegrees)
+        LocalPosition(center.x + turned.x, center.y + turned.y)
       }
 }
 
