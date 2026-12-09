@@ -786,13 +786,7 @@ class TaskRepositoryFirebaseTest {
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
   }
 
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(task: Task): Map<String, Any?> {
-    val method =
-        TaskRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Task::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, task) as Map<String, Any?>
-  }
+  private fun invokeToFirestoreData(task: Task): Map<String, Any?> = task.toStoredData()
 
   private suspend fun invokeDocumentToTaskSuspend(document: DocumentSnapshot): Task {
     val method =

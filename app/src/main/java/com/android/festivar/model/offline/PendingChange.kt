@@ -8,6 +8,12 @@ enum class PendingChangeKind {
 
   /** A change of a stored document: it is sent only if the document has not changed since. */
   EDIT,
+
+  /**
+   * An action, such as taking a task: on reconnect it is done again on the latest data of the
+   * server, only if it is still possible.
+   */
+  ACTION,
 }
 
 /**

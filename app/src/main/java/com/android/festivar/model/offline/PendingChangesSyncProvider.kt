@@ -2,8 +2,14 @@
 package com.android.festivar.model.offline
 
 import com.android.festivar.model.connectivity.ConnectivityRepository
+import com.android.festivar.model.datarepository.DataRepositoryFirebase
+import com.android.festivar.model.event.EventRepositoryFirebase
+import com.android.festivar.model.task.TaskActionReplayer
 import com.android.festivar.model.task.TaskPendingChangeReplayer
+import com.android.festivar.model.task.TaskRepositoryFirebase
+import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.Firebase
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +40,7 @@ object PendingChangesSyncProvider {
   fun start(
       connectivity: ConnectivityRepository,
       store: PendingChangesStore = PendingChangesStoreProvider.store,
-      replayers: () -> List<PendingChangeReplayer> = {
-        listOf(TaskPendingChangeReplayer(Firebase.firestore))
-      },
+      replayers: () -> List<PendingChangeReplayer> = { replayersOf(Firebase.firestore) },
       scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
   ): PendingChangesSync {
     started?.let {
@@ -46,6 +50,23 @@ object PendingChangesSyncProvider {
       it.start()
       started = it
     }
+  }
+
+  /**
+   * The replayers of the app on [db]: the task edits, and the task actions done on the server as it
+   * is. Their tasks repository has no edit waiting and is always online, so that a task is read as
+   * the server has it, and a task marked done is written at once.
+   */
+  internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
+    val none = PendingChangesStore()
+    val tasks = TaskRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
+    val server =
+        DataRepositoryFirebase(
+            tasksRepository = tasks,
+            eventsRepository = EventRepositoryFirebase(db),
+            usersRepository = UsersRepositoryFirebase(db),
+        )
+    return listOf(TaskPendingChangeReplayer(db), TaskActionReplayer(server, tasks::readStoredTask))
   }
 
   /** Forgets the sync, so that a test can start its own; the scope it ran in stops it. */

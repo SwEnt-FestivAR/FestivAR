@@ -82,7 +82,7 @@ class TaskRepositoryFirebase(
           require(!transaction.get(document).exists()) {
             "A Task with taskId '${task.taskId}' already exists."
           }
-          transaction.set(document, toFirestoreData(task))
+          transaction.set(document, task.toStoredData())
         }
         .await()
   }
@@ -104,7 +104,7 @@ class TaskRepositoryFirebase(
             throw NoSuchElementException("Task '$taskId' does not exist.")
           }
 
-          transaction.update(document, toFirestoreData(newValue))
+          transaction.update(document, newValue.toStoredData())
         }
         .await()
   }
@@ -126,7 +126,7 @@ class TaskRepositoryFirebase(
                 collection = TASK_COLLECTION_PATH,
                 documentId = taskId,
                 kind = PendingChangeKind.EDIT,
-                data = toFirestoreData(newValue),
+                data = newValue.toStoredData(),
                 // Not used when an edit of the task already waits: the store keeps the base of
                 // that one, the task as the phone had it before the first edit.
                 baseData = stored.data,
@@ -146,33 +146,15 @@ class TaskRepositoryFirebase(
         .await()
   }
 
-  private fun toFirestoreData(task: Task): Map<String, Any?> {
-    return mapOf(
-        "taskId" to task.taskId,
-        "eventId" to task.eventId,
-        "title" to task.title,
-        "description" to task.description,
-        "startTime" to task.startTime?.toString(),
-        "endTime" to task.endTime?.toString(),
-        "estimatedTime" to task.estimatedTime?.toNanos(),
-        "location" to task.location?.toMap(),
-        "priority" to task.priority.name,
-        "maxAssign" to task.maxAssign,
-        "assignees" to task.assignees.map { user -> user.uid },
-        "takenAt" to task.takenAt.mapValues { it.value.toString() },
-        "spot" to
-            task.spot?.let { mapOf("structureId" to it.structureId, "x" to it.x, "y" to it.y) },
-        "completed" to task.completed,
-        "ownerId" to task.ownerId,
-        "voiceNote" to task.voiceNote?.toMap(),
-    )
-  }
-
   private suspend fun documentToTask(document: DocumentSnapshot): Task {
     // A document that does not exist has no data.
     val data = checkNotNull(document.data) { "Task '${document.id}' does not exist." }
     return dataToTask(document.id, data)
   }
+
+  /** Task [id] rebuilt from its stored [fields], without the changes still waiting. */
+  internal suspend fun readStoredTask(id: String, fields: Map<String, Any?>): Task =
+      dataToTask(id, fields)
 
   /**
    * Rebuilds task [id] from its stored [data], the fields of its document. A change waiting to be
@@ -239,3 +221,27 @@ class TaskRepositoryFirebase(
     return this ?: error("Task '$documentId' has missing $field")
   }
 }
+
+/**
+ * The fields [this] task is stored with in Firestore. They hold only strings, numbers, booleans,
+ * lists and maps, so that they can also be kept in a pending change.
+ */
+internal fun Task.toStoredData(): Map<String, Any?> =
+    mapOf(
+        "taskId" to taskId,
+        "eventId" to eventId,
+        "title" to title,
+        "description" to description,
+        "startTime" to startTime?.toString(),
+        "endTime" to endTime?.toString(),
+        "estimatedTime" to estimatedTime?.toNanos(),
+        "location" to location?.toMap(),
+        "priority" to priority.name,
+        "maxAssign" to maxAssign,
+        "assignees" to assignees.map { user -> user.uid },
+        "takenAt" to takenAt.mapValues { it.value.toString() },
+        "spot" to spot?.let { mapOf("structureId" to it.structureId, "x" to it.x, "y" to it.y) },
+        "completed" to completed,
+        "ownerId" to ownerId,
+        "voiceNote" to voiceNote?.toMap(),
+    )
