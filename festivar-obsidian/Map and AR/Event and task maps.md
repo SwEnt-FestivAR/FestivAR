@@ -55,7 +55,7 @@ Callers outside this area (owned by other notes):
 
 ## ViewModel
 
-The shared composables are stateless and receive `GeoPosition` values. The full-screen map of an event has `EventMapViewModel(dataRepository, eventId, currentUserId)`: its state holds the location, the tasks, whether the user can see them, which are theirs and the selected chip (`EventMapFilter`), which survives a rotation and a reload. It reloads on each resume, and a failed reload keeps what is shown.
+The shared composables are stateless and receive `GeoPosition` values. The full-screen map of an event has `EventMapViewModel(dataRepository, eventId, currentUserId)`: its state holds the location, the tasks, whether the user can see them, which are theirs and the selected chip (`EventMapFilter`), which survives a configuration change and a reload. It reloads on each resume, and a failed reload keeps what is shown.
 
 ## Model
 
