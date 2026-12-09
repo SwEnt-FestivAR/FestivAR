@@ -161,13 +161,7 @@ class EventImageHandler(
       newImageUrl = upload(storedImage)
       updateState { setImageUrlState(it, newImageUrl, false, null) }
       if (!shouldDeferDeletion(currentState)) {
-        deleteOldImageIfNeeded(
-            oldImageUrl,
-            newImageUrl,
-            saveErrorResId,
-            updateState,
-            setImageUrlState,
-        )
+        deleteOldImageIfNeeded(oldImageUrl, newImageUrl)
       }
     } catch (e: CancellationException) {
       throw e
@@ -191,13 +185,11 @@ class EventImageHandler(
         ?: throw IOException("The image upload took longer than $limit ms.")
   }
 
-  private suspend fun <S> deleteOldImageIfNeeded(
-      oldImageUrl: String?,
-      newImageUrl: String,
-      @StringRes saveErrorResId: Int,
-      updateState: ((S) -> S) -> Unit,
-      setImageUrlState: (S, String?, Boolean, Int?) -> S,
-  ) {
+  /**
+   * Deletes [oldImageUrl] from storage once [newImageUrl] replaced it. A failure is only logged:
+   * the new image is already in the form.
+   */
+  private suspend fun deleteOldImageIfNeeded(oldImageUrl: String?, newImageUrl: String) {
     if (oldImageUrl.isNullOrBlank() || oldImageUrl == newImageUrl) return
     try {
       imageStorage.delete(oldImageUrl)
@@ -205,7 +197,6 @@ class EventImageHandler(
       throw e
     } catch (e: Exception) {
       Log.e(LOG_TAG, "Error deleting old event image", e)
-      updateState { setImageUrlState(it, newImageUrl, false, saveErrorResId) }
     }
   }
 

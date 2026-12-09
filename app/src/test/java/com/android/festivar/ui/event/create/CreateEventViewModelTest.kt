@@ -1221,39 +1221,14 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if a failed delete of the replaced image, or a failure once the new image is uploaded,
-   * does not show the image error, or leaves the new upload in the storage.
+   * Breaks if a failure once the new image is uploaded does not show the image error, or leaves the
+   * new upload in the storage.
    */
   @Test
   fun updateImageHandlesPostUploadErrors() {
     runBlocking {
       withMimeTypeMap {
-        val imageStorage = RecordingImageStorage()
-        dataRepository =
-            DataRepositoryLocal(
-                mockk(),
-                eventsRepository = eventsRepository,
-                usersRepository = usersRepository,
-                imageStorage = imageStorage,
-            )
-        viewModel =
-            CreateEventViewModel(
-                dataRepository,
-                creator.uid,
-                ioDispatcher = Dispatchers.Unconfined,
-            )
         val (resolver, uri) = createMockResolver()
-
-        viewModel.updateImage(uri, resolver, createTempTestDir())
-        withTimeout(5_000.milliseconds) {
-          while (viewModel.uiState.value.imageUrl == null) delay(10.milliseconds)
-        }
-        imageStorage.deleteError = RuntimeException("delete error")
-        viewModel.updateImage(uri, resolver, createTempTestDir())
-        withTimeout(5_000.milliseconds) {
-          while (viewModel.uiState.value.errorMsg == null) delay(10.milliseconds)
-        }
-        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
 
         val cleanupStorage = RecordingImageStorage()
         dataRepository =
