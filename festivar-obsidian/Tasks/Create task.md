@@ -31,7 +31,7 @@ The code has no offline handling beyond the 15-second timeout.
 
 `ui/task/create/CreateTaskScreen.kt`
 
-- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in `TaskFormBackHandling(needsConfirmation = state.needsDiscardConfirmation, isSaving = state.isSaving, dialogTitle = R.string.create_task_discard_title)` and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
+- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in `FormBackHandling(isSaving = { state.isSaving }, onBack = onBack, discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]) and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
 - The layout is `CreateTaskContent`, described in [[Task form]].
 - The file also holds four internal previews: `CreateTaskEmptyPreview`, `CreateTaskFilledPreview`, `CreateTaskErrorsPreview` and `CreateTaskDiscardDialogPreview`.
 
