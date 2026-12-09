@@ -7,7 +7,7 @@ area: Events
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Event form and image handling
 
-The create and edit event screens share one set of form fields, one abstract ViewModel, a few validation helpers and one image handler. This note describes that shared code. It is not a screen on its own: users meet it through [[Create event]] and [[Edit event]].
+The create and edit event screens share one set of form fields, their layout (top bar, save bar, scrolling column, image area), their test tags, one abstract ViewModel, a few validation helpers and one image handler. This note describes that shared code. It is not a screen on its own: users meet it through [[Create event]] and [[Edit event]].
 
 ## Behaviour
 
@@ -31,7 +31,7 @@ Image handling (`EventImageHandler`):
   - If the file is larger than 10 MB (`isProfilePictureTooLarge`, shared with the profile feature), the temporary file is deleted and the form shows `R.string.profile_picture_too_large`: "Profile pictures must be 10 MB or smaller.".
   - Otherwise the file is uploaded with `imageStorage.upload(storedImage, "events")`, and the returned URL becomes `imageUrl` in the form state with `isSaving = false`.
   - On the create form, the previously set image (if any, and different from the new URL) is then deleted from storage. If that deletion fails, the new image stays and the form shows its save error message.
-  - On the edit form (`shouldDeferDeletion` is true for `EditEventUIState`), the previous image is not deleted from storage.
+  - On the edit form (`defersImageDeletion` is true for `EditEventUIState`), the previous image is not deleted from storage, because the stored event still points to it.
   - If the upload fails, the form state gets `imageUrl = null`, `isSaving = false` and the save error message of the form. If reading the picked file fails, only `isSaving = false` and the error are set.
   - The temporary file is always deleted at the end, in a `NonCancellable` block.
 - Deleting the image: `requestDeleteImage` opens the confirmation (`showDeleteImageConfirmation = true`) only if the form has an image. `cancelDeleteImage` closes it. `confirmDeleteImage` sets `imageUrl = null`, closes the dialog and, on the create form only, deletes the file from storage in a `NonCancellable` IO coroutine (a failure is only logged).
@@ -40,11 +40,22 @@ Image handling (`EventImageHandler`):
 
 File `ui/event/EventFields.kt`.
 
-- `EventFields(name, nameError, range, timesError, location, notes, allowPast, enabled = true, testTags, onNameChange, onRangeChange, onLocationChange, onNotesChange, locationSuggestions = LocationSearchState.Idle, onLocationSelect = {}, onLocationFocusLost = {})`: stateless column of the four fields. `allowPast` is forwarded to the dates picker so the edit screen can pick days that are over. `enabled` disables every field.
-- `EventFieldsTestTags(name, dates, startTime, endTime, location, notes, nameError, timesError, locationSuggestions = LocationSearchTags())`: each screen supplies its own tags, the tags of the listed places included.
+- `EventFields(name, nameError, range, timesError, location, notes, allowPast, enabled = true, onNameChange, onRangeChange, onLocationChange, onNotesChange, locationSuggestions = LocationSearchState.Idle, onLocationSelect = {}, onLocationFocusLost = {})`: stateless column of the four fields. `allowPast` is forwarded to the dates picker so the edit screen can pick days that are over. `enabled` disables every field.
 - Shared components used: `FestivarFieldWithError`, `FestivarTextField`, `FieldError`, `LONG_TEXT_MAX_LENGTH` (`ui/components/forms`); `FestivarDatesAndTimes`, `DatesAndTimesFieldTags`, `DateTimeRange` (`ui/components/datetime`); `LocationSearchField`, `LocationSearchState`, `LocationSearchTags` (`ui/components/map`).
 
-The image composables `ImagePlaceholderPicker` and `ImageViewer` live in `ui/event/create/CreateEventScreen.kt` and are described in [[Create event]].
+File `ui/event/EventForm.kt`.
+
+- `EventFormTestTags`: the test tags of the event forms, the same on both screens: top bar, fields and their errors, places listed under the location, image area, delete-image and discard dialogs, button, spinner and save error. Each screen keeps only its own tags (`CreateEventScreenTestTags.SCREEN`; `EditEventScreenTestTags.SCREEN`, `LOADING`, `FETCH_ERROR`).
+- `EventFormLabels(title, back, submit)`: the texts that differ between the two forms.
+- `EventFormTopBar(labels, onBack)`, `EventFormSaveBar(labels, canSubmit, isSaving, errorMsg, onSubmit)` (the error line above the button, which shows a spinner while saving) and `EventFormColumn(padding, content)` (the scrolling column of the fields).
+
+File `ui/event/EventImage.kt`.
+
+- `EventFormImage(imageUrl, isSaving, onPickImage, onDeleteImage)`: the image area at the top of a form, `ImageViewer` when there is an image, else the `ImagePlaceholderPicker` that adds one.
+- `ImagePlaceholderPicker(modifier, icon: IconsType, text, enabled, onEditImageClick)`: the dashed card; `IconsType` is `CAM`, `WARNING` or `LOAD` (a spinner, while the image loads).
+- `ImageViewer(url, modifier, isSaving, onEditImageClick, onDeleteImageClick)`: a `GlideImage` in a clickable card, described as "Image of the event", plus the delete `IconButton`.
+- `EventFormDeleteImageDialog(onConfirm, onDismiss)`: the confirmation before the image is deleted.
+- `rememberEventImagePicker(viewModel, launchPhotoPicker)`: the photo picker, whose image goes to `viewModel.updateImage`; tests pass `launchPhotoPicker` instead.
 
 ## ViewModel
 
@@ -70,7 +81,11 @@ Top-level helpers in the same file:
 
 File `ui/event/EventImageHandler.kt`.
 
-`class EventImageHandler(imageStorage: ImageStorage, ioDispatcher: CoroutineDispatcher)` is not generic itself: each of its functions takes the state type `S` as a type parameter, but it only understands `CreateEventUIState` and `EditEventUIState`: its private accessors (`hasImage`, `getImageUrl`, `isSaving`, `setSavingState`, `setImageUrlState`, `setImageUrlNull`, `setShowDeleteImageConfirmation`) and the public `setImageUrl(state, url)` use `when (state)` on these two classes and leave any other state unchanged. Public functions: `requestDeleteImage`, `cancelDeleteImage`, `confirmDeleteImage`, `deleteTemporaryImage(file)`, `updateImage(...)`, `setImageUrl(...)`.
+`class EventImageHandler(imageStorage: ImageStorage, ioDispatcher: CoroutineDispatcher)` works on any state `S : EventImageState<S>` and knows neither screen. Public functions: `requestDeleteImage`, `cancelDeleteImage`, `confirmDeleteImage`, `deleteTemporaryImage(file)`, `updateImage(...)`.
+
+File `ui/event/EventImageState.kt`.
+
+`interface EventImageState<S>`: what the handler reads (`imageUrl`, `hasImage`, `isSaving`, `errorMsg`, `showDeleteImageConfirmation`, `defersImageDeletion`) and `withImageFields(imageUrl, isSaving, errorMsg, showDeleteImageConfirmation)`, which returns the state with those fields changed. `CreateEventUIState` and `EditEventUIState` implement it.
 
 ## Model
 
@@ -80,8 +95,11 @@ File `ui/event/EventImageHandler.kt`.
 ## Files
 
 - `app/src/main/java/com/android/festivar/ui/event/EventFields.kt`
+- `app/src/main/java/com/android/festivar/ui/event/EventForm.kt`
 - `app/src/main/java/com/android/festivar/ui/event/EventFormHelpers.kt`
+- `app/src/main/java/com/android/festivar/ui/event/EventImage.kt`
 - `app/src/main/java/com/android/festivar/ui/event/EventImageHandler.kt`
+- `app/src/main/java/com/android/festivar/ui/event/EventImageState.kt`
 
 ## Related
 
