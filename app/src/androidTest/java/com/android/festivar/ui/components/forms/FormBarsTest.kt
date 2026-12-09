@@ -3,7 +3,6 @@ package com.android.festivar.ui.components.forms
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,14 +32,6 @@ class FormBarsTest {
           saveError = "testSaveError",
           savingIndicator = "testSaving",
       )
-  private val style =
-      FormSaveBarStyle(
-          height = 48.dp,
-          cornerRadius = 8.dp,
-          horizontalPadding = 12.dp,
-          verticalPadding = 12.dp,
-          colors = { ButtonDefaults.buttonColors() },
-      )
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
 
@@ -58,7 +49,6 @@ class FormBarsTest {
             canSubmit = canSubmit,
             errorMsg = errorMsg,
             tags = tags,
-            style = style,
             onSubmit = onSubmit,
             isSaving = isSaving,
         )
