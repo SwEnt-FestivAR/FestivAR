@@ -211,8 +211,10 @@ fun TaskDetailsContent(
               }
             },
             actions = {
+              // The menu is disabled while a load or a save runs, not removed: removing it gives
+              // its room to the event title, which is laid out again (issue 1266).
               state.task
-                  ?.takeIf { state.canEdit && !state.isLoading && !state.isUpdating }
+                  ?.takeIf { state.canEdit }
                   ?.let { task ->
                     EditDeleteMenu(
                         moreActionsDescription = stringResource(R.string.task_details_more_actions),
@@ -227,6 +229,7 @@ fun TaskDetailsContent(
                                     onClick = { showDeleteConfirmation = true },
                                 )
                                 .takeIf { state.canDelete },
+                        enabled = !state.isLoading && !state.isUpdating,
                     )
                   }
             },
@@ -657,5 +660,16 @@ internal fun TaskDetailsLoadErrorPreview() {
 @Composable
 internal fun TaskDetailsSaveErrorPreview() {
   val state = previewState(TaskStatus.YOURS).copy(errorMsg = R.string.task_details_save_failed)
+  AppTheme { TaskDetailsContent(state) }
+}
+
+/**
+ * The task changed meanwhile: its latest version is shown, here taken by someone else, and the
+ * error offers Dismiss.
+ */
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+internal fun TaskDetailsTaskChangedPreview() {
+  val state = previewState(TaskStatus.TAKEN).copy(errorMsg = R.string.task_details_task_changed)
   AppTheme { TaskDetailsContent(state) }
 }

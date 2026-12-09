@@ -41,7 +41,8 @@ class DeleteMenuItem(val label: String, val testTag: String, val onClick: () -> 
  * given, a red delete item. Picking an item closes the menu, then calls its callback.
  *
  * While the app is offline ([LocalIsOnline]), the delete item is greyed out, does nothing and says
- * why: the others would not know yet that the item is deleted.
+ * why: the others would not know yet that the item is deleted. While [enabled] is false, the button
+ * stays in place but is greyed out and an open menu is closed.
  *
  * @param moreActionsDescription accessibility label of the "more actions" button.
  * @param moreActionsTag test tag of the "more actions" button.
@@ -49,6 +50,8 @@ class DeleteMenuItem(val label: String, val testTag: String, val onClick: () -> 
  * @param editTag test tag of the edit item.
  * @param onEdit called when the edit item is picked.
  * @param delete the delete item, or null for a menu that cannot delete.
+ * @param enabled false while the menu must not be used, e.g. while its screen loads or saves: the
+ *   button stays in place, greyed out, and an open menu is closed.
  */
 @Composable
 fun EditDeleteMenu(
@@ -58,11 +61,18 @@ fun EditDeleteMenu(
     editTag: String,
     onEdit: () -> Unit,
     delete: DeleteMenuItem? = null,
+    enabled: Boolean = true,
 ) {
-  var expanded by remember { mutableStateOf(false) }
+  // Keyed on [enabled]: a menu that was open when the button got disabled is closed, and stays
+  // closed when the button is enabled again.
+  var expanded by remember(enabled) { mutableStateOf(false) }
   val isOnline = LocalIsOnline.current
   Box {
-    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag(moreActionsTag)) {
+    IconButton(
+        onClick = { expanded = true },
+        modifier = Modifier.testTag(moreActionsTag),
+        enabled = enabled,
+    ) {
       Icon(Icons.Filled.MoreVert, contentDescription = moreActionsDescription)
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

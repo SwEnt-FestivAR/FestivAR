@@ -28,9 +28,9 @@
     <string name="ar_sheet_scanning_title">Recherche du sol</string>
     <string name="ar_sheet_scanning_body">Pointez la caméra vers le sol et déplacez lentement le téléphone d\'un côté à l\'autre.</string>
     <string name="ar_sheet_found_title">Sol trouvé</string>
-    <string name="ar_sheet_found_body">Touchez le sol à l\'endroit où placer le repère.</string>
+    <string name="ar_sheet_found_body">Touchez le sol à vos pieds.</string>
     <string name="ar_sheet_placed_title">Repère placé</string>
-    <string name="ar_sheet_placed_body">Touchez à nouveau le sol pour le déplacer.</string>
+    <string name="ar_sheet_placed_body">Le plan est dessiné autour de vous. Réaligner replace le repère.</string>
     <string name="ar_kind_stage">Scène</string>
     <string name="ar_kind_tent">Tente</string>
     <string name="ar_kind_table">Table</string>
@@ -63,4 +63,9 @@
     <string name="ar_anchor_origin">Lieu de l’événement</string>
     <string name="ar_anchor_hint_origin">Placez-vous là où l’événement est épinglé sur la carte, puis touchez le sol à vos pieds.</string>
     <string name="ar_anchor_hint_object">Placez-vous à %1$s, aussi près que possible de son centre, puis touchez le sol à vos pieds.</string>
+    <string name="ar_tracking_too_fast">Vous bougez trop vite. Ralentissez.</string>
+    <string name="ar_tracking_too_dark">Il fait trop sombre ici. Cherchez plus de lumière.</string>
+    <string name="ar_tracking_too_few_details">Pas assez de détails en vue. Visez une surface plus texturée.</string>
+    <string name="ar_tracking_camera_busy">Une autre application utilise la caméra.</string>
+    <string name="ar_tracking_lost">Suivi perdu. Bougez le téléphone lentement.</string>
 </resources>

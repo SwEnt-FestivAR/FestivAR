@@ -28,10 +28,10 @@ The `ui/components/forms` package holds the inputs of the forms: the outlined te
   - `trailingIcon: (@Composable () -> Unit)? = null`: content at the end of the field.
   - `maxLength: Int = DEFAULT_MAX_LENGTH`: maximum number of characters.
   - `showCounter: Boolean = false`: whether the counter is shown.
-- Length constants in the same file: `DEFAULT_MAX_LENGTH = 80` (a title or a name), `LONG_TEXT_MAX_LENGTH = 500` (a description), `CREDENTIAL_MAX_LENGTH = 320` (an email or a password), `NO_MAX_LENGTH = Int.MAX_VALUE` (no limit; the KDoc says not to show the counter for such a field).
+- Length constants in the same file: `DEFAULT_MAX_LENGTH = 80` (a title or a name), `LONG_TEXT_MAX_LENGTH = 500` (a description), `CREDENTIAL_MAX_LENGTH = 320` (an email or a password).
 - Test tags: `FestivarTextFieldTestTags.COUNTER = "festivarTextFieldCounter"` on the counter text. The field itself has no tag of its own.
 - Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/authentication/forgotpassword/ForgotPasswordScreen.kt`, `ui/authentication/login/LoginScreen.kt`, `ui/authentication/signup/SignUpScreen.kt` ([[Authentication]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/components/map/LocationSearchField.kt` ([[Map and AR]]); `ui/event/EventFields.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]).
-- Constants used outside: `LONG_TEXT_MAX_LENGTH` in `AnnouncementFormUi.kt`, `EventFields.kt`, `CreateTaskScreen.kt`; `CREDENTIAL_MAX_LENGTH` in the three authentication screens; `NO_MAX_LENGTH` in `ui/components/map/LocationSearchField.kt`.
+- Constants used outside: `LONG_TEXT_MAX_LENGTH` in `AnnouncementFormUi.kt`, `EventFields.kt`, `CreateTaskScreen.kt`; `CREDENTIAL_MAX_LENGTH` in the three authentication screens; `ui/components/map/LocationSearchField.kt` passes its own `LOCATION_FIELD_MAX_LENGTH` (1000).
 
 ### limitEdit
 
@@ -136,11 +136,23 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
 - Test tags: none of its own; tags go through `modifier`, `labelModifier` and `chipModifier`.
 - Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]) and `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]).
 
+## FormTopBar, FormSaveBar and formColumn
+
+File `ui/components/forms/FormBars.kt`: the bars that the event forms and the task forms share. Each form passes its own tags. The save button has one look for every form: the Figma one, with a beige disabled state.
+
+- `FormTopBar(title, backDescription, tags, onBack)`: a `TopAppBar` with the title and an outlined back arrow.
+- `FormSaveBar(submit, canSubmit, errorMsg, tags, onSubmit, isSaving = false)`: the error line above the save button. While `isSaving` the button shows a spinner instead of its text, only when the tags have a `savingIndicator`.
+- `Modifier.formColumn(padding, fieldsPadding)`: fills the screen, scrolls, and keeps the fields `fieldsPadding` from the edges.
+- `FormBarTags(title, backButton, submitButton, saveError, savingIndicator = null)`: the test tags of the bars.
+
+Used in: `ui/event/EventForm.kt` ([[Events]]), `ui/task/TaskForm.kt` ([[Tasks]]).
+
 ## Files
 
 - `app/src/main/java/com/android/festivar/ui/components/forms/FormFields.kt`: the length constants, `FestivarTextFieldTestTags`, `limitEdit`, `FestivarTextField`, `FestivarPickerField`, `FestivarFieldError`, `FieldError`, `fieldErrorMessageRes`, `FestivarFieldWithError`, one preview.
 - `app/src/main/java/com/android/festivar/ui/components/forms/Stepper.kt`: `FestivarStepper`, the private `StepperButton`, one preview.
 - `app/src/main/java/com/android/festivar/ui/components/forms/ChipSelector.kt`: `OptionLabelRes`, `FestivarChipSelector`, one preview. The preview imports `Priority` from `model/task` and `priorityLabelRes` from `ui/task`.
+
 
 ## Related
 
@@ -149,3 +161,4 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
 - [[State components]] (`FilterChip`)
 - [[Layout components]] (`SectionLabel`)
 - [[Dialogs]] (`FestivarDiscardDialog` for leaving a form)
+- [[Form back handling]] (what going back does on a form)

@@ -2,7 +2,9 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -125,6 +127,42 @@ class ArLayoutOverlayTest {
 
     node(ArLayoutTestTags.kindChip(PlacedObjectKind.STAGE)).assertDoesNotExist()
     node(ArLayoutTestTags.REALIGN).assertDoesNotExist()
+  }
+
+  // Tracking.
+
+  /**
+   * Breaks if a problem of tracking is not said with its own words: the user would not know whether
+   * to slow down, find light or aim elsewhere.
+   */
+  @Test
+  fun eachTrackingProblemIsSaidWithItsOwnWords() {
+    val words =
+        mapOf(
+            ArTrackingProblem.MOVING_TOO_FAST to R.string.ar_tracking_too_fast,
+            ArTrackingProblem.TOO_DARK to R.string.ar_tracking_too_dark,
+            ArTrackingProblem.TOO_FEW_DETAILS to R.string.ar_tracking_too_few_details,
+            ArTrackingProblem.CAMERA_BUSY to R.string.ar_tracking_camera_busy,
+            ArTrackingProblem.OTHER to R.string.ar_tracking_lost,
+        )
+    assertEquals(ArTrackingProblem.entries.toSet(), words.keys)
+    assertEquals(words.size, words.values.map { text(it) }.toSet().size)
+    var state by mutableStateOf(placed)
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state, actions) } }
+
+    words.forEach { (problem, message) ->
+      state = placed.copy(trackingProblem = problem)
+      composeTestRule.waitForIdle()
+      node(ArLayoutTestTags.TRACKING_PROBLEM).assertIsDisplayed().assertTextEquals(text(message))
+    }
+  }
+
+  /** Breaks if a tracking problem is said while the session tracks. */
+  @Test
+  fun noTrackingLineWhileTheSessionTracks() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.TRACKING_PROBLEM).assertDoesNotExist()
   }
 
   // The selected object.

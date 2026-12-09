@@ -14,14 +14,9 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.datetime.END_OF_DAY
-import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.map.LocationFormViewModel
 import java.io.File
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -38,7 +33,7 @@ import kotlinx.coroutines.withTimeout
  * @param initialState The state of the form when it opens.
  * @param locationRepository Where the places suggested for the location are searched.
  */
-abstract class EventFormViewModel<S>(
+abstract class EventFormViewModel<S : EventImageState<S>>(
     initialState: S,
     locationRepository: LocationRepository,
 ) : LocationFormViewModel(locationRepository) {
@@ -111,18 +106,6 @@ abstract class EventFormViewModel<S>(
     )
   }
 }
-
-internal fun computeStartDateTime(
-    date: LocalDate?,
-    time: LocalTime?,
-    zone: ZoneId,
-): ZonedDateTime? = date?.atTime(time ?: START_OF_DAY)?.atZone(zone)
-
-internal fun computeEndDateTime(
-    date: LocalDate?,
-    time: LocalTime?,
-    zone: ZoneId,
-): ZonedDateTime? = date?.atTime(time ?: END_OF_DAY)?.atZone(zone)
 
 internal fun validateEventName(name: String, edited: Boolean): FieldError? =
     if (edited && name.isBlank()) FieldError.EMPTY_EVENT_NAME else null

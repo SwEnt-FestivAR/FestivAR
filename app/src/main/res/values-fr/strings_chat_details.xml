@@ -2,6 +2,8 @@
 <resources>
     <string name="chat_details_load_failed">Impossible de charger la discussion.</string>
     <string name="chat_details_delete_failed">Impossible de supprimer la discussion. Réessayez.</string>
+    <string name="chat_details_gone_title">Discussion introuvable</string>
+    <string name="chat_details_gone_subtitle">Cette discussion n’existe plus. Elle a peut-être été supprimée.</string>
     <string name="chat_details_title">Détails de la discussion</string>
     <string name="chat_details_navigate_back">Retour</string>
     <string name="chat_details_more_actions">Plus d’actions pour la discussion</string>

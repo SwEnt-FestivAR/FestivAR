@@ -22,7 +22,8 @@ The chats overview lists the chats of one event: the general chat of the event u
    - Time label (`lastMessageTimeLabel`): the time `HH:mm` if the message was sent today; the weekday (`EEE`, e.g. "Fri") if it was sent in the 6 days before today; otherwise the date (`EEE d MMM`, e.g. "Sat 10 Oct"). A date in the future also gets the date format. No time is shown for a chat without messages.
    - Preview (`lastMessagePreview`): "No messages yet" without message. Otherwise "`<sender>`: `<content>`" (`chats_overview_last_message`), where the sender is "You" when the signed-in user wrote the message, else the first name (`User.name`) of the stored author. If the author no longer exists or has a blank name, only the content is shown. The content is the text of a text message, or "Voice message" for a `MessageContent.Voice`. An image message without caption has an empty text, so its content part is empty.
 7. **Empty state.** If there is neither a general chat nor any chat of the user, the list shows the shared `EmptyState` with the `ic_forum` icon, title "No chats yet" and subtitle "No team chats yet. Make one for a crew, like Bar or Stage.".
-8. **Errors.** A failed fetch sets "Failed to load chats." (`chats_overview_load_failed`). With no rows it is shown as a full error state with a retry button; with rows already shown, the rows stay and an error line with a retry button appears above them. The error stays until a fetch succeeds. Retry and pull-to-refresh both call `refreshUIState()`.
+8. **Errors.** A failed fetch sets "Failed to load chats." (`chats_overview_load_failed`). With no rows it is shown as a full error state with a retry button; with rows already shown, the rows stay and an error line with a retry button appears above them. The error stays until a fetch succeeds. Retry and pull-to-refresh both call `refreshUIState()`. A chat that cannot be read (see `getShownChats`) is not an error: it is left out.
+   - **Event gone.** If the event no longer exists (`getEvent` throws a `NoSuchElementException`), this is not a load error to retry: `isGone` is set, the screen shows the shared `EmptyState` with the `ic_forum` icon, title "Event not found" (`chats_overview_gone_title`) and subtitle "This event no longer exists. It may have been deleted." (`chats_overview_gone_subtitle`), and the "New chat" button is hidden. The state stays until a fetch succeeds; pull-to-refresh still works.
 9. **Losing access.** Each successful fetch recomputes the permissions. When `canSeeChats` becomes `false` (the user is no longer in `event.roles`, or their role lost `CAN_SEE_CHAT`), a `LaunchedEffect` calls `onBack()` and the screen is left. In that case no chat and no user is fetched. `canSeeChats` starts at `true` and is not changed by a failed fetch, so the screen does not close before the event is loaded or after an error.
 10. **Actions.** The back arrow calls `onBack`. Tapping a row calls `onSelectChat(chatId)` and opens [[Chat conversation]]. The "New chat" extended floating button calls `onCreateChat` and opens [[Create chat]].
 
@@ -38,7 +39,7 @@ File `app/src/main/java/com/android/festivar/ui/chat/overview/ChatsOverviewScree
 - Private composables: `ChatRow(item, isGeneral, today, onClick)`, `ChatIcon(icon, containerColor, contentColor)`, `lastMessagePreview(item)`, `CreateChatButton(onClick)` (an `ExtendedFloatingActionButton` with `ic_add`, zero elevation and the shared `floatingShadow` modifier).
 - Shared components used: `RefreshableStateList`, `EmptyState`, `SectionLabel`, `floatingShadow`, and the formatters `formatTime`, `formatWeekday`, `formatDate`.
 - Internal helpers: `lastMessageTimeLabel(sentAt, today)` and `lastMessageSender(item, ownLabel)`.
-- Test tags: `ChatsOverviewScreenTestTags` (`BACK_BUTTON`, `TITLE`, `CHAT_LIST`, `EVERYONE_HEADER`, `YOUR_CHATS_HEADER`, `EMPTY_STATE`, `CREATE_CHAT_FAB`, `chatRow(chatId)`). `EMPTY_STATE` tags the "No team chats yet" line under "Your chats", not the full-screen `EmptyState`.
+- Test tags: `ChatsOverviewScreenTestTags` (`BACK_BUTTON`, `TITLE`, `CHAT_LIST`, `EVERYONE_HEADER`, `YOUR_CHATS_HEADER`, `EMPTY_STATE`, `GONE`, `CREATE_CHAT_FAB`, `chatRow(chatId)`). `EMPTY_STATE` tags the "No team chats yet" line under "Your chats", not the full-screen `EmptyState`. `GONE` tags the `EmptyState` of an event that no longer exists, shown in the `emptyState` slot instead of the "No chats yet" one.
 - The composables hold no state of their own.
 - Previews: `ChatsOverviewContentPreview`, `ChatsOverviewVolunteerPreview`.
 
@@ -58,6 +59,7 @@ It uses `dataRepository.eventsRepository` (`EventsRepository`), `dataRepository.
 | `isLoading: Boolean = false` | A fetch is running. The ViewModel starts with `true`. |
 | `permissions: ChatsOverviewPermissions` | Updated by each successful fetch; kept by a failed one. |
 | `errorMsg: Int? = null` | String resource of the failed fetch; cleared only by a successful fetch. |
+| `isGone: Boolean = false` | The latest fetch found that the event no longer exists. The state then holds no chat, `canCreateChat` is `false` and `errorMsg` is `null`. Set back to `false` by a successful fetch; other failures leave it as it was. |
 | `hasNoChats` (computed) | `generalChat == null && yourChats.isEmpty()`. |
 
 `ChatsOverviewPermissions(canSeeChats: Boolean = true, canCreateChat: Boolean = false)`.
@@ -74,13 +76,13 @@ Public function:
 2. `eventsRepository.getEvent(eventId)`.
 3. `isMember = currentUserId in event.roles`. `canSeeChats = isMember && event.canAct(currentUserId, Permission.CAN_SEE_CHAT)`, `canCreateChat = isMember && event.canAct(currentUserId, Permission.CAN_CREATE_CHAT)`.
 4. If `canSeeChats`, `getShownChats(event.chatIds)`; otherwise `null` and an empty list.
-5. `ensureActive()`, then one state update with the event title, the chats, the permissions, `isLoading = false`, `errorMsg = null`.
-6. On an exception: `ensureActive()` and rethrow of a `CancellationException`, so a cancelled fetch never touches the state. Any other exception is logged and sets `isLoading = false`, `errorMsg = R.string.chats_overview_load_failed`; the chats and permissions already shown are kept.
+5. `ensureActive()`, then one state update with the event title, the chats, the permissions, `isLoading = false`, `errorMsg = null`, `isGone = false`.
+6. On an exception: `ensureActive()` and rethrow of a `CancellationException`, so a cancelled fetch never touches the state. A `NoSuchElementException` (only `getEvent` lets one through: the chat and author fetches skip theirs) is logged and sets `generalChat = null`, `yourChats = emptyList()`, `isLoading = false`, `canCreateChat = false`, `errorMsg = null` and `isGone = true`; `eventTitle` and `canSeeChats` are kept. Any other exception is logged and sets `isLoading = false`, `errorMsg = R.string.chats_overview_load_failed`; the chats and permissions already shown are kept.
 
 `getShownChats(chatIds)`:
 
 - Fails with `IllegalStateException("Chat repository is not configured.")` if `dataRepository.chatRepository` is `null`; this ends as the normal load error.
-- Fetches every id in parallel (`coroutineScope` + `async`/`awaitAll`) with `chatRepository.getChat(id)`. A `NoSuchElementException` (chat listed in the event but missing) is logged and the chat is left out. Any other failure fails the fetch.
+- Fetches every id in parallel (`coroutineScope` + `async`/`awaitAll`) with `chatRepository.getChat(id)`. A `NoSuchElementException` (chat listed in the event but missing) or an `IllegalArgumentException` (a chat that cannot be read, e.g. malformed data) is logged and the chat is left out. Any other failure fails the fetch; a `CancellationException` is never swallowed. The limit: `documentToChat` reads `eventId` and `chatId` with Firestore's `getString`, which throws a plain `RuntimeException` when the field is stored with a type other than a string (e.g. `eventId: 1`); that is not caught and still fails the fetch.
 - The general chat is the chat whose `chatId` equals `eventId`. It is shown whatever its `members` list is.
 - The other chats are kept only if `currentUserId in chat.members`.
 - The authors of the last messages of the shown chats are fetched in parallel with `usersRepository.getUser(id)`. A `NoSuchElementException` leaves the author out; any other failure fails the fetch.

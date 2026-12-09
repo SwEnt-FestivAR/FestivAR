@@ -1,4 +1,5 @@
 ---
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, tasks]
@@ -18,8 +19,8 @@ A form that adds a task to an event. Only a member of the event whose role has `
 4. The button is enabled when the title is not blank, there is no date or estimated time error, the role allows it, and no save is running.
 5. Tapping "Create task":
    - The form is frozen into a `Task` (a new id is taken from `TasksRepository.getNewUid()` on the first tap and reused on retries), the fields are disabled, and the event is read again to re-check the role. If the role no longer allows it, nothing is saved and the screen leaves. Otherwise `DataRepository.addTask(task)` stores the task, adds it to its event and to the owner's `tasksAssigned`.
-   - On success the screen calls `onTaskCreated`, which pops back to the overview. The overview reloads on resume and shows the new task.
-6. If the save fails or exceeds 15 seconds, the ViewModel checks whether the task was stored anyway: it reads the task by id; if the stored task differs from the form's task it is overwritten with `editTask`; then the event and the owner are repaired if the task is missing from them. If all of that succeeds the task counts as created. Otherwise "Unable to create the task." is shown and the user can tap again; the retry reuses the same task id, so a second task is not created.
+   - On success the screen calls `onTaskCreated(taskId)`, which opens [[Task details]] of the new task and removes the form from the back stack. Back from the details returns to the overview, which reloads on resume and lists the new task.
+6. If the save fails or exceeds 15 seconds, the ViewModel checks whether the task was stored anyway: it reads the task by id; if the stored task differs from the form's task it is overwritten with `editTask`; then the event and the owner are repaired if the task is missing from them. If all of that succeeds the task counts as created and the details open too. Otherwise "Unable to create the task." is shown and the user can tap again; the retry reuses the same task id, so a second task is not created.
 7. Going back with unsaved input asks "Discard this task?". Going back is ignored while a save runs.
 
 The text typed in the Location field is not saved: `toTask` sets `location = null` (see [[Task form]]). The created task has no assignees.
@@ -30,7 +31,7 @@ The code has no offline handling beyond the 15-second timeout.
 
 `ui/task/create/CreateTaskScreen.kt`
 
-- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated, modifier)`: collects `uiState`; a `LaunchedEffect(state.isCreated)` calls `onTaskCreated` (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in `TaskFormBackHandling(needsConfirmation = state.needsDiscardConfirmation, isSaving = state.isSaving, dialogTitle = R.string.create_task_discard_title)` and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
+- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in `FormBackHandling(isSaving = { state.isSaving }, onBack = onBack, discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]) and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
 - The layout is `CreateTaskContent`, described in [[Task form]].
 - The file also holds four internal previews: `CreateTaskEmptyPreview`, `CreateTaskFilledPreview`, `CreateTaskErrorsPreview` and `CreateTaskDiscardDialogPreview`.
 
@@ -38,7 +39,7 @@ The code has no offline handling beyond the 15-second timeout.
 
 `CreateTaskViewModel(eventId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/create/CreateTaskViewModel.kt`. It implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `eventId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user, who becomes the owner. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each tap.
 
-- `uiState: StateFlow<CreateTaskUiState>` (fields in [[Task form]]).
+- `uiState: StateFlow<CreateTaskUiState>` (fields in [[Task form]]). `createdTaskId` holds the id of the stored task once it is saved; `isCreated` is derived from it (`createdTaskId != null`).
 - The form setters (`updateTitle`, …) apply their change unless `isCreated` is already true.
 - `createTask()`: described above. Does nothing unless `canCreate`.
 - Private: `checkPermission()` (run in `init`), `canCreateTaskIn(event, userId)` (`userId in event.roles && event.canAct(userId, Permission.CAN_CREATE_TASK)`), `onSaveFailed(task, e)`, `repairTaskSync(task)`.
@@ -58,16 +59,17 @@ See [[Tasks model]] and [[Data repository]].
 - Route: `"CreateTask/{eventId}"`, built with `AppScreens.createTask(eventId)`.
 - Reached from `TaskOverviewNavigator.onAddTask`.
 - The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `firebaseUser.uid`.
-- Both `onBack` and `onTaskCreated` are the same `leave` lambda: it pops the back stack only if this entry is still the current one.
+- `CreateTaskNavigator(navController, backStackEntry, eventId)`: `onBack`, only while this entry is the current one, pops back to the task overview of the event with `popBackStack(AppScreens.taskOverview(eventId), inclusive = false)`, so back from a form opened twice also lands on the overview. `onTaskCreated(taskId)`, also only while this entry is the current one, navigates to `AppScreens.taskDetails(taskId)` (origin `TaskOrigin.EVENT`) with `popUpTo(AppScreens.taskOverview(eventId))`, not inclusive: the details sit on top of the task overview, so back from them returns to the overview and no form is left, even if a double tap on "Add task" opened the form twice.
 - The bottom bar is hidden on this screen.
 
 ## Files
 
 - `app/src/main/java/com/android/festivar/ui/task/create/CreateTaskScreen.kt`
 - `app/src/main/java/com/android/festivar/ui/task/create/CreateTaskViewModel.kt`
+- `app/src/main/java/com/android/festivar/navigation/task/CreateTaskNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`
 
 ## Related
 
-- [[Task form]], [[Edit task]], [[Tasks overview]], [[Tasks model]], [[Tasks]]
+- [[Task form]], [[Task details]], [[Edit task]], [[Tasks overview]], [[Tasks model]], [[Tasks]]
 - [[Events]], [[Data repository]], [[Navigation and app shell]]

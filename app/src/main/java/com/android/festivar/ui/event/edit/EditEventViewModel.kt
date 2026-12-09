@@ -17,13 +17,14 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.datetime.endAt
 import com.android.festivar.ui.components.datetime.endDateError as validateEndDateError
+import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.EventImageState
 import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
-import com.android.festivar.ui.event.computeEndDateTime
-import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
 import java.time.ZoneId
@@ -67,7 +68,7 @@ data class EditEventUIState(
     /** True while the existing event is being fetched from the repository. */
     val isLoading: Boolean = false,
     /** True while the updated event is being saved. */
-    val isSaving: Boolean = false,
+    override val isSaving: Boolean = false,
     /** Event id returned after a successful save, used to prevent duplicate saves. */
     val savedEventId: String? = null,
     /** True when the discard confirmation dialog should be shown. */
@@ -75,7 +76,7 @@ data class EditEventUIState(
     /** True when the user has confirmed the form should be discarded. */
     val isDiscarded: Boolean = false,
     /** True when the delete image confirmation dialog should be shown. */
-    val showDeleteImageConfirmation: Boolean = false,
+    override val showDeleteImageConfirmation: Boolean = false,
     /**
      * False when the current user is not a member of the event or their role cannot edit it, so the
      * screen must leave. True until the event is loaded.
@@ -88,20 +89,33 @@ data class EditEventUIState(
     /** Time zone used for the end date/time when building the event timestamp. */
     val endZone: ZoneId = ZoneId.systemDefault(),
     /** Resource id for the latest form error message displayed to the user. */
-    @param:StringRes val errorMsg: Int? = null,
-    /** The image URL of the event. */
-    val imageUrl: String? = null,
-) {
-  val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
+    @param:StringRes override val errorMsg: Int? = null,
+    /** URL of the event image, or null when there is none. */
+    override val imageUrl: String? = null,
+) : EventImageState<EditEventUIState> {
+  override val defersImageDeletion: Boolean
+    get() = true
+
+  override fun withImageFields(
+      imageUrl: String?,
+      isSaving: Boolean,
+      @StringRes errorMsg: Int?,
+      showDeleteImageConfirmation: Boolean,
+  ) =
+      copy(
+          imageUrl = imageUrl,
+          isSaving = isSaving,
+          errorMsg = errorMsg,
+          showDeleteImageConfirmation = showDeleteImageConfirmation,
+      )
 
   /** Full start timestamp assembled from the selected start date, time, and zone. */
   val startDateTime: ZonedDateTime?
-    get() = computeStartDateTime(range.startDate, range.startTime, zone)
+    get() = range.startAt(zone)
 
   /** Full end timestamp assembled from the selected end date, time, and zone. */
   val endDateTime: ZonedDateTime?
-    get() = computeEndDateTime(range.endDate, range.endTime, endZone)
+    get() = range.endAt(endZone)
 
   /** Validation error for the title field when it has been edited and left blank. */
   val nameError: FieldError?

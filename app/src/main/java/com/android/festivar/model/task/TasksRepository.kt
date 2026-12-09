@@ -48,10 +48,15 @@ interface TasksRepository {
    * Besides the exceptions documented below, implementations backed by a remote storage may throw
    * other exceptions when the storage cannot be reached or holds invalid data.
    *
+   * Offline, implementations backed by a remote storage keep the edit on the phone and return at
+   * once; it is sent on reconnect, only if the task did not change in the meantime.
+   *
    * @param taskId The unique identifier of the [Task] item to edit.
    * @param newValue The new value for the [Task] item. Its [Task.taskId] must be equal to [taskId].
    * @throws IllegalArgumentException if [newValue] does not have the same identifier as [taskId].
    * @throws NoSuchElementException if the [Task] item is not found.
+   * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
+   *   [Task] item was never loaded.
    */
   suspend fun editTask(taskId: String, newValue: Task)
 

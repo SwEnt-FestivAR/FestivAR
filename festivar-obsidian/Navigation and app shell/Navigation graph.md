@@ -1,4 +1,5 @@
 ---
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
@@ -34,7 +35,7 @@ NavHost(navController, startDestination, Modifier.padding(padding)) {
 Each function lives in `navigation/<feature>/<Feature>NavGraph.kt`. `taskGraph` declares its third parameter as `voiceNoteServices: () -> VoiceNoteServices? = { null }`; `FestivAR` always passes its own factory. Inside a destination the pattern is mostly the same:
 
 1. Read and validate the route arguments from `backStackEntry.arguments`.
-2. Create the `*Navigator` for the screen. `CreateTask`, `EditTask`, `CreateAnnouncement` and `Chat` have no navigator class: their callbacks are lambdas written in the graph.
+2. Create the `*Navigator` for the screen. `EditTask`, `CreateAnnouncement` and `Chat` have no navigator class: their callbacks are lambdas written in the graph.
 3. Wrap the screen in `RequireSignedIn(navController, dataRepository) { firebaseUser -> ... }` (not in `authGraph`); see [[App startup]].
 4. Create the ViewModel with `viewModel { SomeViewModel(..., dataRepository) }`, passing the `DataRepository` and the `firebaseUser.uid`. This is the only way ViewModels receive the [[Data repository]]. The three ViewModels of `authGraph` receive only the `DataRepository`, and the `Ar` destination creates no ViewModel and passes no `DataRepository` to `ArRoute`. `EventsOverviewViewModel` and `CreateEventViewModel` also receive `isAnonymous = { dataRepository.authRepository.currentUser?.isAnonymous == true }`.
 5. Call the screen composable with the ViewModel and the navigator's callbacks.
@@ -55,12 +56,12 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `EventsOverview` | none | `EventsOverviewScreen` (`EventsOverviewViewModel`) | `eventGraph` | yes | Start destination when signed in; `LoginNavigator.onSignedIn`; `SignUpNavigator.onSignUpSuccess`; Events tab (`BottomBarNavigator`) |
 | `CreateEvent` | none | `CreateEventScreen` (`CreateEventViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onAddEvent` |
 | `JoinEvent` | none | `JoinEventScreen` (`JoinEventViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onJoinEvent` |
-| `EventDetails/{eventId}` | `eventId` | `EventDetailsScreen` (`EventDetailsViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onSelectEvent`; `JoinEventNavigator.onOpenEvent` |
+| `EventDetails/{eventId}` | `eventId` | `EventDetailsScreen` (`EventDetailsViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onSelectEvent`; `JoinEventNavigator.onOpenEvent`; `CreateEventNavigator.onCreated` |
 | `EditEvent/{eventId}` | `eventId` | `EditEventScreen` (`EditEventViewModel`) | `eventGraph` | yes | `EventDetailsNavigator.onEdit` |
 | `Ar/{eventId}?title={title}` | `eventId`; `title`, default `""` | `ArRoute` (no ViewModel created in the graph) | `eventGraph` | yes | `EventDetailsNavigator.onArClicked` |
 | `TaskOverview/{eventId}` | `eventId` | `TaskOverviewScreen` (`TaskOverviewViewModel`) | `taskGraph` | yes | `EventDetailsNavigator.onTasksButtonClicked` |
 | `CreateTask/{eventId}` | `eventId` | `CreateTaskScreen` (`CreateTaskViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onAddTask` |
-| `TaskDetails/{taskId}?from={from}` | `taskId`; `from`, default `TaskOrigin.EVENT.name` | `TaskDetailsScreen` (`TaskDetailsViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onOpenTask` (default `from`); `MyTasksNavigator.onOpenTask` (`from=MY_TASKS`) |
+| `TaskDetails/{taskId}?from={from}` | `taskId`; `from`, default `TaskOrigin.EVENT.name` | `TaskDetailsScreen` (`TaskDetailsViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onOpenTask` (default `from`); `CreateTaskNavigator.onTaskCreated` (default `from`); `MyTasksNavigator.onOpenTask` (`from=MY_TASKS`) |
 | `EditTask/{taskId}` | `taskId` | `EditTaskScreen` (`EditTaskViewModel`) | `taskGraph` | yes | `TaskDetailsNavigator.onEdit` |
 | `MyTasks` | none | `MyTasksScreen` (`MyTasksViewModel`) | `taskGraph` | yes | My tasks tab (`BottomBarNavigator`) |
 | `AnnouncementFeed/{eventId}` | `eventId` | `AnnouncementFeedScreen` (`AnnouncementFeedViewModel`) | `announcementGraph` | yes | `EventDetailsNavigator.onAnnouncementsClicked` |
@@ -97,12 +98,14 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `LoginNavigator` | `onReturnToLogin` | `popBackStack("Login", inclusive = false)`. Used by `ForgotPassword`. |
 | `SignUpNavigator` | `onSignInClick`, `onBackClick` | `popBackStack("Login", inclusive = false)`. |
 | `SignUpNavigator` | `onSignUpSuccess` | Navigates to `EventsOverview` and clears the whole back stack. |
-| `CreateEventNavigator` | `onBack`, `onCreated` | `popBackStack("EventsOverview", inclusive = false)`. In the graph both are wrapped in a `leave` lambda that only runs while this entry is the current one. |
+| `CreateEventNavigator` | `onBack` | `popBackStack("EventsOverview", inclusive = false)`. The navigator only acts while its entry (`backStackEntry`) is the current one. |
+| `CreateEventNavigator` | `onCreated(eventId)` | Navigates to the event details with `popUpTo("EventsOverview")` (not inclusive), so back from the event returns to the overview and skips the form, even one opened twice. The navigator only acts while its entry (`backStackEntry`) is the current one. |
 | `EventDetailsNavigator` | `onBack` | `popBackStack()`. |
 | `EventDetailsNavigator` | `onEventDeleted`, `onKicked` | `popBackStack("EventsOverview", inclusive = false)`. |
 | `EditEventNavigator` | `onBack`, `onSaved` | `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. |
 | `JoinEventNavigator` | `onOpenEvent` | Navigates to the event details with `popUpTo("JoinEvent") { inclusive = true }`, so back from the event skips the join screen. |
-| `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateTask`, `CreateAnnouncement` and `Chat`. |
+| `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateAnnouncement` and `Chat`. |
+| `CreateTaskNavigator` | `onBack`, `onTaskCreated(taskId)` | `onBack`: guarded as above, `popBackStack(AppScreens.taskOverview(eventId), inclusive = false)`, so back from a form opened twice also lands on the overview. `onTaskCreated`: guarded the same way, navigates to `AppScreens.taskDetails(taskId)` with `popUpTo(AppScreens.taskOverview(eventId))` (not inclusive), so back from the details returns to the task overview and no form is left. |
 | `ChatsOverviewNavigator` | `onCreateChat`, `onSelectChat` | Navigate only while the overview is the current entry. |
 | `MyChatsNavigator` | `onSelectEvent(eventId)` | Navigates to `AppScreens.chatsOverview(eventId)` only while My chats is the current entry. |
 | `TaskOverviewNavigator`, `TaskDetailsNavigator`, `AnnouncementDetailsNavigator`, `ProfileNavigator`, `JoinEventNavigator` | `onBack` (`onTaskDeleted`) | Plain `popBackStack()`, without the guard. `EditTask` also uses a plain `popBackStack()` for `onBack` and `onSaved`. |
@@ -121,7 +124,7 @@ The `TaskDetails` destination builds the `User` it gives to `TaskDetailsViewMode
 - `app/src/main/java/com/android/festivar/navigation/RequireSignedIn.kt`
 - `app/src/main/java/com/android/festivar/navigation/authentication/AuthNavGraph.kt`, `LoginNavigator.kt`, `SignUpNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/event/EventNavGraph.kt`, `EventsOverviewNavigator.kt`, `EventDetailsNavigator.kt`, `CreateEventNavigator.kt`, `EditEventNavigator.kt`, `JoinEventNavigator.kt`, `ArNavigator.kt`
-- `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`, `TaskOverviewNavigator.kt`, `TaskDetailsNavigator.kt`, `MyTasksNavigator.kt`
+- `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`, `CreateTaskNavigator.kt`, `TaskOverviewNavigator.kt`, `TaskDetailsNavigator.kt`, `MyTasksNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/announcement/AnnouncementNavGraph.kt`, `AnnouncementFeedNavigator.kt`, `AnnouncementDetailsNavigator.kt`, `EditAnnouncementNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/chat/ChatNavGraph.kt`, `ChatsOverviewNavigator.kt`, `CreateChatNavigator.kt`, `MyChatsNavigator.kt`
 - `app/src/main/java/com/android/festivar/navigation/profile/ProfileNavGraph.kt`, `ProfileNavigator.kt`

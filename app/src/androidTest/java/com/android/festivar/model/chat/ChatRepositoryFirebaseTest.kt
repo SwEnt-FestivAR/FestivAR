@@ -220,19 +220,21 @@ class ChatRepositoryFirebaseTest {
   }
 
   /**
-   * Breaks if a chat stored without eventId, or with a name, members or messages of the wrong type,
-   * is read instead of refused with an error naming the chat.
+   * Breaks if a chat stored without eventId, or with an eventId, name, members or messages of the
+   * wrong type, is read instead of refused with an error naming the chat.
    */
   @Test
   fun getChat_rejectsMissingEventAndInvalidMemberOrMessageData() = runBlocking {
     val chats = Firebase.firestore.collection(CHAT_COLLECTION_PATH)
     val missingEventChatId = "chat-corrupt-${UUID.randomUUID()}"
+    val invalidEventChatId = "chat-corrupt-${UUID.randomUUID()}"
     val invalidNameChatId = "chat-corrupt-${UUID.randomUUID()}"
     val memberChatId = "chat-corrupt-${UUID.randomUUID()}"
     val invalidMemberChatId = "chat-corrupt-${UUID.randomUUID()}"
     val messageChatId = "chat-corrupt-${UUID.randomUUID()}"
     val malformedMessageChatId = "chat-corrupt-${UUID.randomUUID()}"
     chats.document(missingEventChatId).set(mapOf("members" to emptyList<String>())).await()
+    chats.document(invalidEventChatId).set(mapOf("eventId" to 42)).await()
     chats.document(invalidNameChatId).set(mapOf("eventId" to "event-test", "name" to 42)).await()
     chats.document(memberChatId).set(mapOf("eventId" to "event-test", "members" to "u1")).await()
     chats
@@ -251,6 +253,7 @@ class ChatRepositoryFirebaseTest {
     for (chatId in
         listOf(
             missingEventChatId,
+            invalidEventChatId,
             invalidNameChatId,
             memberChatId,
             invalidMemberChatId,

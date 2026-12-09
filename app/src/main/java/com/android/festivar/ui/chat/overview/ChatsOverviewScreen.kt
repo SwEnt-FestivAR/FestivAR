@@ -52,6 +52,7 @@ object ChatsOverviewScreenTestTags {
   const val EVERYONE_HEADER = "chatsOverviewEveryoneHeader"
   const val YOUR_CHATS_HEADER = "chatsOverviewYourChatsHeader"
   const val EMPTY_STATE = "chatsOverviewEmptyState"
+  const val GONE = "chatsOverviewGone"
   const val CREATE_CHAT_FAB = "chatsOverviewCreateChatFab"
 
   fun chatRow(chatId: String): String = "chatsOverviewRow$chatId"
@@ -64,7 +65,8 @@ object ChatsOverviewScreenTestTags {
  * list down.
  *
  * The create button is shown only to a user whose role may create chats, and a user who may not see
- * the chats, e.g. one no longer a member of the event, leaves the screen.
+ * the chats, e.g. one no longer a member of the event, leaves the screen. An event that no longer
+ * exists shows a "not found" state instead of the empty one, without the create button.
  *
  * @param viewModel The ViewModel providing the chats and the user's permissions.
  * @param onBack Called when the user clicks on the back arrow, or when they may not see the chats.
@@ -158,11 +160,20 @@ fun ChatsOverviewContent(
         errorMessage = uiState.errorMsg?.let { stringResource(it) },
         onRefresh = onRefresh,
         emptyState = {
-          EmptyState(
-              icon = R.drawable.ic_forum,
-              title = stringResource(R.string.chats_overview_empty_title),
-              subtitle = stringResource(R.string.chats_overview_no_team_chats),
-          )
+          if (uiState.isGone) {
+            EmptyState(
+                icon = R.drawable.ic_forum,
+                title = stringResource(R.string.chats_overview_gone_title),
+                subtitle = stringResource(R.string.chats_overview_gone_subtitle),
+                modifier = Modifier.testTag(ChatsOverviewScreenTestTags.GONE),
+            )
+          } else {
+            EmptyState(
+                icon = R.drawable.ic_forum,
+                title = stringResource(R.string.chats_overview_empty_title),
+                subtitle = stringResource(R.string.chats_overview_no_team_chats),
+            )
+          }
         },
         modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
         listTestTag = ChatsOverviewScreenTestTags.CHAT_LIST,
