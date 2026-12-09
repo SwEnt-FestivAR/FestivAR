@@ -241,6 +241,42 @@ class DataRepositoryOfflineTest {
     assertEquals(emptyList<User>(), tasks.getTask("t1").assignees)
   }
 
+  /**
+   * Breaks if a member assigned to a task with an edit still waiting can quit the event: the edit
+   * would be sent after, with the member still among the assignees the phone had.
+   */
+  @Test
+  fun online_quittingWhileAnEditOfTheirTaskWaits_throwsAndWritesNothing() = runTest {
+    online = true
+    store.add(
+        PendingChange("c1", TASK_COLLECTION_PATH, "t1", PendingChangeKind.EDIT, t1.toStoredData())
+    )
+    val before = snapshot()
+
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { repository().quitEvent("e1", "bob") }
+    }
+    assertEquals(before, snapshot())
+  }
+
+  /**
+   * Breaks if a change waiting on a task of the event the member does not hold keeps them from
+   * quitting: quitting leaves that task as it is.
+   */
+  @Test
+  fun online_aChangeOfATaskTheMemberDoesNotHold_doesNotKeepThemFromQuitting() = runTest {
+    online = true
+    val t3 = Task(taskId = "t3", eventId = "e1", title = "Bar", ownerId = "alice")
+    tasks.addTask(t3)
+    events.editEvent("e1", e1.copy(tasks = listOf(t1, t3)))
+    store.add(TaskAction(TaskActionType.MARK_DONE, "t3", "alice").toPendingChange())
+
+    repository().quitEvent("e1", "bob")
+
+    assertEquals(emptyList<User>(), tasks.getTask("t1").assignees)
+    assertEquals(t3, tasks.getTask("t3"))
+  }
+
   /** Breaks if a repository without a store stops writing at once. */
   @Test
   fun withoutAStore_theActionsAreWrittenAtOnce() = runTest {
