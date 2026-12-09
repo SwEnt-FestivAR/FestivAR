@@ -27,20 +27,42 @@ import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.map.LocationSearchField
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
-import com.android.festivar.ui.task.create.CreateTaskActions
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskUiState
-import com.android.festivar.ui.task.create.MAX_MAX_ASSIGN
-import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
+
+/** The test tags of the task forms, the same on the create and the edit screen. */
+object TaskFormTags {
+  const val BACK_BUTTON = "createTaskBackButton"
+  const val TITLE = "createTaskTitle"
+  const val TITLE_FIELD = "createTaskTitleField"
+  const val DESCRIPTION_FIELD = "createTaskDescriptionField"
+  const val LOCATION_FIELD = "createTaskLocationField"
+  const val DATES_FIELD = "createTaskDatesField"
+  const val START_TIME_FIELD = "createTaskStartTimeField"
+  const val END_TIME_FIELD = "createTaskEndTimeField"
+  const val PRIORITY_SELECTOR = "createTaskPrioritySelector"
+  const val MAX_ASSIGN_FIELD = "createTaskMaxAssignField"
+  const val MAX_ASSIGN_DECREASE_BUTTON = "createTaskMaxAssignDecreaseButton"
+  const val MAX_ASSIGN_INCREASE_BUTTON = "createTaskMaxAssignIncreaseButton"
+  const val MAX_ASSIGN_ERROR = "createTaskMaxAssignError"
+  const val ESTIMATED_TIME_FIELD = "createTaskEstimatedTimeField"
+  const val ESTIMATED_TIME_ERROR = "createTaskEstimatedTimeError"
+  const val TITLE_ERROR = "createTaskTitleError"
+  const val END_DATE_ERROR = "createTaskEndDateError"
+  const val SAVE_ERROR = "createTaskSaveError"
+  const val SUBMIT_BUTTON = "createTaskCreateButton"
+  const val DISCARD_DIALOG = "createTaskDiscardDialog"
+  const val KEEP_EDITING_BUTTON = "createTaskKeepEditingButton"
+  const val DISCARD_BUTTON = "createTaskDiscardButton"
+}
 
 /**
  * The fields shared by the task forms: title, description, location, dates and times, priority,
- * people needed and estimated time, one below the other. The test tags are those of
- * [CreateTaskScreenTestTags] on every form.
+ * people needed and estimated time, one below the other. The test tags are those of [TaskFormTags]
+ * on every form.
  *
  * @param state The values of the fields and their errors.
  * @param actions Where the input of the fields is reported.
  * @param maxAssignError The error shown under the people needed, or null for none.
+ * @param enabled Whether the fields take input.
  * @param modifier Applied to the column of the fields.
  * @param locationSuggestions What the location field lists below the text;
  *   [LocationSearchState.Idle] lists nothing.
@@ -50,24 +72,25 @@ import com.android.festivar.ui.task.create.MIN_MAX_ASSIGN
  */
 @Composable
 internal fun TaskFields(
-    state: CreateTaskUiState,
-    actions: CreateTaskActions,
+    state: TaskFormState,
+    actions: TaskFormActions,
     modifier: Modifier = Modifier,
     maxAssignError: FieldError? = null,
+    enabled: Boolean = true,
     locationSuggestions: LocationSearchState = LocationSearchState.Idle,
     onLocationSelect: (Location) -> Unit = {},
     locationSuggestionTags: LocationSearchTags = LocationSearchTags(),
     onLocationFocusLost: () -> Unit = {},
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    FestivarFieldWithError(state.titleError, CreateTaskScreenTestTags.TITLE_ERROR) {
+    FestivarFieldWithError(state.titleError, TaskFormTags.TITLE_ERROR) {
       FestivarTextField(
           value = state.title,
           onValueChange = actions.onTitleChange,
           label = stringResource(R.string.create_task_field_title),
-          enabled = !state.isSaving,
+          enabled = enabled,
           isError = state.titleError != null,
-          modifier = Modifier.testTag(CreateTaskScreenTestTags.TITLE_FIELD),
+          modifier = Modifier.testTag(TaskFormTags.TITLE_FIELD),
       )
     }
     FestivarTextField(
@@ -77,8 +100,8 @@ internal fun TaskFields(
         singleLine = false,
         maxLength = LONG_TEXT_MAX_LENGTH,
         showCounter = true,
-        enabled = !state.isSaving,
-        modifier = Modifier.testTag(CreateTaskScreenTestTags.DESCRIPTION_FIELD),
+        enabled = enabled,
+        modifier = Modifier.testTag(TaskFormTags.DESCRIPTION_FIELD),
     )
     LocationSearchField(
         query = state.location,
@@ -86,23 +109,23 @@ internal fun TaskFields(
         onQueryChange = actions.onLocationChange,
         onSelect = onLocationSelect,
         label = stringResource(R.string.create_task_field_location),
-        modifier = Modifier.testTag(CreateTaskScreenTestTags.LOCATION_FIELD),
-        enabled = !state.isSaving,
+        modifier = Modifier.testTag(TaskFormTags.LOCATION_FIELD),
+        enabled = enabled,
         tags = locationSuggestionTags,
         onFocusLost = onLocationFocusLost,
     )
     FestivarDatesAndTimes(
         range = state.range,
         onRangeChange = actions.onRangeChange,
-        enabled = !state.isSaving,
+        enabled = enabled,
         timesError = state.endDateError,
         allowPast = state.allowPast,
         tags =
             DatesAndTimesFieldTags(
-                dates = CreateTaskScreenTestTags.DATES_FIELD,
-                startTime = CreateTaskScreenTestTags.START_TIME_FIELD,
-                endTime = CreateTaskScreenTestTags.END_TIME_FIELD,
-                timesError = CreateTaskScreenTestTags.END_DATE_ERROR,
+                dates = TaskFormTags.DATES_FIELD,
+                startTime = TaskFormTags.START_TIME_FIELD,
+                endTime = TaskFormTags.END_TIME_FIELD,
+                timesError = TaskFormTags.END_DATE_ERROR,
             ),
     )
     FestivarChipSelector(
@@ -111,11 +134,10 @@ internal fun TaskFields(
         onSelect = actions.onPriorityChange,
         label = stringResource(R.string.create_task_field_priority),
         optionLabelRes = ::priorityLabelRes,
-        enabled = !state.isSaving,
-        modifier =
-            Modifier.padding(bottom = 8.dp).testTag(CreateTaskScreenTestTags.PRIORITY_SELECTOR),
+        enabled = enabled,
+        modifier = Modifier.padding(bottom = 8.dp).testTag(TaskFormTags.PRIORITY_SELECTOR),
     )
-    FestivarFieldWithError(maxAssignError, CreateTaskScreenTestTags.MAX_ASSIGN_ERROR) {
+    FestivarFieldWithError(maxAssignError, TaskFormTags.MAX_ASSIGN_ERROR) {
       FestivarStepper(
           value = state.maxAssign,
           label = stringResource(R.string.create_task_field_max_assign),
@@ -127,15 +149,15 @@ internal fun TaskFields(
           maxValue = MAX_MAX_ASSIGN,
           typeable = true,
           onValueChange = actions.onMaxAssignChange,
-          enabled = !state.isSaving,
-          modifier = Modifier.testTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD),
-          decreaseModifier = Modifier.testTag(CreateTaskScreenTestTags.MAX_ASSIGN_DECREASE_BUTTON),
-          increaseModifier = Modifier.testTag(CreateTaskScreenTestTags.MAX_ASSIGN_INCREASE_BUTTON),
+          enabled = enabled,
+          modifier = Modifier.testTag(TaskFormTags.MAX_ASSIGN_FIELD),
+          decreaseModifier = Modifier.testTag(TaskFormTags.MAX_ASSIGN_DECREASE_BUTTON),
+          increaseModifier = Modifier.testTag(TaskFormTags.MAX_ASSIGN_INCREASE_BUTTON),
       )
     }
     FestivarFieldWithError(
         state.estimatedTimeError,
-        CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR,
+        TaskFormTags.ESTIMATED_TIME_ERROR,
     ) {
       FestivarTextField(
           value = state.estimatedMinutes,
@@ -143,8 +165,8 @@ internal fun TaskFields(
           label = stringResource(R.string.create_task_field_estimated_time),
           isError = state.estimatedTimeError != null,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          enabled = !state.isSaving,
-          modifier = Modifier.testTag(CreateTaskScreenTestTags.ESTIMATED_TIME_FIELD),
+          enabled = enabled,
+          modifier = Modifier.testTag(TaskFormTags.ESTIMATED_TIME_FIELD),
       )
     }
   }
