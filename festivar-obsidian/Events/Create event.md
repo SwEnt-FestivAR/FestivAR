@@ -29,7 +29,7 @@ The create event screen is a form that creates a new event with the signed-in us
 - Leaving (top-bar back arrow or system back): `requestDiscard()`.
   - While the event is being saved (`saveJob` is active), after creation, or once already discarded: nothing happens.
   - If nothing was entered (empty name, default range, empty location and notes, no image) and no image is uploading: the screen leaves at once.
-  - Otherwise, or while an image is uploading (`isSaving` without a running save), also on an otherwise empty form, the dialog "Discard this event?" with the message "What you typed will be lost." and the buttons "Discard" and "Keep editing". "Discard" leaves and deletes the uploaded image from storage; during an upload it leaves too (the ViewModel is cleared, which cancels the upload). "Keep editing" closes the dialog.
+  - Otherwise, or while an image is uploading (`isSaving` without a running save), also on an otherwise empty form, the dialog "Discard this event?" with the message "What you typed will be lost." and the buttons "Discard" and "Keep editing". "Discard" leaves and deletes the uploaded image from storage; during an upload it leaves too (the ViewModel is cleared, which cancels the coroutine, and `ImageStorageFirebase.upload` then cancels the Firebase `UploadTask` while the file is still being sent; the 60 second limit cancels it the same way). "Keep editing" closes the dialog.
 - If the ViewModel is cleared while an image is uploaded and no event was created, `onCleared` deletes that image from storage in a detached `NonCancellable` coroutine.
 
 ## Screen
