@@ -110,6 +110,21 @@ class TaskPendingChangeReplayerTest {
     verify(exactly = 1) { transaction.update(document, change.data) }
   }
 
+  /**
+   * Breaks if an edit kept without the task as the phone had it is written over a task that differs
+   * from it, since nothing tells whether someone changed it in the meantime.
+   */
+  @Test
+  fun replay_editWithoutTheTaskAsThePhoneHadIt_isRefused() = runTest {
+    serverHolds(base)
+
+    assertEquals(
+        ReplayResult.Refused("The task changed on the server."),
+        replayer().replay(change.copy(baseData = null)),
+    )
+    verify(exactly = 0) { transaction.update(any<DocumentReference>(), any<Map<String, Any?>>()) }
+  }
+
   /** Breaks if an edit the server already has is written again, or refused as a change. */
   @Test
   fun replay_editTheServerAlreadyHas_countsAsWrittenWithoutWriting() = runTest {
