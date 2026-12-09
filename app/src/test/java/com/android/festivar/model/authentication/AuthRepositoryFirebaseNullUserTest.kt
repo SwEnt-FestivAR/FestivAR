@@ -12,10 +12,12 @@ import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.google.android.gms.tasks.Tasks
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -649,6 +651,83 @@ class AuthRepositoryFirebaseNullUserTest {
       }
     }
   }
+
+  /**
+   * Breaks if signInWithEmailAndPassword does not map FirebaseAuthInvalidUserException to
+   * InvalidCredentialsException.
+   */
+  @Test
+  fun signInWithEmailAndPassword_returnsInvalidCredentialsExceptionWhenInvalidUserExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception = FirebaseAuthInvalidUserException("ERROR_USER_NOT_FOUND", "User not found")
+        every { auth.signInWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signInWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is InvalidCredentialsException)
+      }
+
+  /**
+   * Breaks if signInWithEmailAndPassword does not map FirebaseNetworkException to
+   * NoNetworkException.
+   */
+  @Test
+  fun signInWithEmailAndPassword_returnsNoNetworkExceptionWhenFirebaseNetworkExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception = FirebaseNetworkException("Network error")
+        every { auth.signInWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signInWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is NoNetworkException)
+      }
+
+  /**
+   * Breaks if signUpWithEmailAndPassword does not map FirebaseAuthWeakPasswordException to
+   * WeakPasswordException.
+   */
+  @Test
+  fun signUpWithEmailAndPassword_returnsWeakPasswordExceptionWhenWeakPasswordExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception =
+            mockk<FirebaseAuthWeakPasswordException> { every { message } returns "Weak password" }
+        every { auth.createUserWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signUpWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is WeakPasswordException)
+      }
+
+  /**
+   * Breaks if signUpWithEmailAndPassword does not map FirebaseNetworkException to
+   * NoNetworkException.
+   */
+  @Test
+  fun signUpWithEmailAndPassword_returnsNoNetworkExceptionWhenFirebaseNetworkExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception = FirebaseNetworkException("Network error")
+        every { auth.createUserWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signUpWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is NoNetworkException)
+      }
 
   /**
    * Breaks if a failure to link the Google account to an anonymous user is not returned as that

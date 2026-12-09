@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.ui.event.EventFormTestTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,15 +28,15 @@ class CreateEventPreviewsTest {
     composeTestRule.waitForIdle()
 
     listOf(
-            CreateEventScreenTestTags.NAVIGATION_BUTTON,
-            CreateEventScreenTestTags.TITLE,
-            CreateEventScreenTestTags.NAME_FIELD,
-            CreateEventScreenTestTags.DATES_FIELD,
-            CreateEventScreenTestTags.START_TIME_FIELD,
-            CreateEventScreenTestTags.END_TIME_FIELD,
-            CreateEventScreenTestTags.LOCATION_FIELD,
-            CreateEventScreenTestTags.DESCRIPTION_FIELD,
-            CreateEventScreenTestTags.CREATE_BUTTON,
+            EventFormTestTags.BACK_BUTTON,
+            EventFormTestTags.TITLE,
+            EventFormTestTags.NAME_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.SUBMIT_BUTTON,
         )
         .forEach { tag -> composeTestRule.onNodeWithTag(tag).assertIsDisplayed() }
   }

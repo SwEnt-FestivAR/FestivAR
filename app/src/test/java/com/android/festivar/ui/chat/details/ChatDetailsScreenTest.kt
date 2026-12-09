@@ -37,6 +37,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -79,7 +80,7 @@ class ChatDetailsScreenTest {
     var backs = 0
     val edited = mutableListOf<String>()
     var deletes = 0
-    var retries = 0
+    var refreshes = 0
     var errorsShown = 0
   }
 
@@ -96,7 +97,7 @@ class ChatDetailsScreenTest {
             onBack = { callbacks.backs++ },
             onEditChat = { callbacks.edited += it },
             onDeleteChat = { callbacks.deletes++ },
-            onRetry = { callbacks.retries++ },
+            onRefresh = { callbacks.refreshes++ },
             onErrorShown = { callbacks.errorsShown++ },
         )
       }
@@ -144,7 +145,12 @@ class ChatDetailsScreenTest {
         hasText("Team lead") or hasText("Admin", true) or hasText("Staff") or hasText("(you)", true)
     val zedRow = hasAnyAncestor(hasTestTag(UserListTestTags.row("zed")))
     composeTestRule.onNode(zedRow and roleOrYou).assertDoesNotExist()
-    assertAbsent(tags.MORE_BUTTON, tags.LOADING, tags.ERROR_MESSAGE)
+    assertAbsent(
+        tags.MORE_BUTTON,
+        RefreshableListTestTags.LOADING,
+        RefreshableListTestTags.ERROR_STATE,
+        RefreshableListTestTags.INLINE_ERROR,
+    )
 
     tap(tags.BACK_BUTTON)
     assertEquals(1, callbacks.backs)
@@ -192,40 +198,52 @@ class ChatDetailsScreenTest {
   /**
    * Breaks if the title depends on the state, the header is drawn without a chat, nothing loaded
    * shows no spinner or a crash on the missing chat, the error is shown while loading or with a
-   * menu, the notice is shown over the error screen, Retry is not wired, a refresh replaces the
-   * chat, a failed action replaces the chat by the full-screen error or shows nowhere, or Dismiss
-   * is not wired.
+   * menu, the notice is shown over the error screen, Retry is not wired to `onRefresh`, a refresh
+   * replaces the chat, a failed reload replaces the chat by the full error, is shown as a snackbar
+   * without Retry or its Retry is not wired, a failed deletion is shown as a load error with Retry
+   * or shows nowhere, or Dismiss is not wired.
    */
   @Test
   fun loadingLoadErrorAndErrorsOverAShownChat() {
+    val list = RefreshableListTestTags
     val (callbacks, setState) = setContent(ChatDetailsUIState())
 
-    composeTestRule.onNodeWithTag(tags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(list.LOADING).assertIsDisplayed()
     assertTitle("Chat details")
-    assertAbsent(UserListTestTags.LIST, tags.ERROR_MESSAGE, tags.CHAT_NAME)
+    assertAbsent(UserListTestTags.LIST, list.ERROR_STATE, tags.CHAT_NAME)
 
-    setState(
-        ChatDetailsUIState(
-            permissions = editor,
-            isLoading = false,
-            errorMsg = R.string.chat_details_load_failed,
-        )
-    )
-    composeTestRule.onNodeWithTag(tags.ERROR_MESSAGE).assertTextEquals("Failed to load chat.")
+    setState(ChatDetailsUIState(permissions = editor, isLoading = false, hasLoadError = true))
+    composeTestRule.onNodeWithTag(list.ERROR_MESSAGE).assertTextEquals("Failed to load chat.")
     assertTitle("Chat details")
-    assertAbsent(tags.LOADING, tags.MORE_BUTTON, tags.ACTION_ERROR, tags.CHAT_NAME)
-    tap(RetryButtonTestTags.BUTTON)
-    assertEquals(1, callbacks.retries)
+    assertAbsent(
+        list.LOADING,
+        list.INLINE_ERROR,
+        tags.MORE_BUTTON,
+        tags.ACTION_ERROR,
+        tags.CHAT_NAME,
+    )
+    tap(list.RETRY)
+    assertEquals(1, callbacks.refreshes)
 
     // A retry in progress after a failed load shows the spinner, not the error.
-    setState(ChatDetailsUIState(errorMsg = R.string.chat_details_load_failed))
-    composeTestRule.onNodeWithTag(tags.LOADING).assertIsDisplayed()
-    assertAbsent(tags.ERROR_MESSAGE, RetryButtonTestTags.BUTTON)
+    setState(ChatDetailsUIState(hasLoadError = true))
+    composeTestRule.onNodeWithTag(list.LOADING).assertIsDisplayed()
+    assertAbsent(list.ERROR_STATE, list.RETRY)
 
     setState(loaded.copy(isLoading = true))
     composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
     composeTestRule.onNodeWithTag(tags.MEMBER_COUNT).assertIsDisplayed()
-    assertAbsent(tags.LOADING)
+    assertAbsent(list.LOADING)
+
+    // The error line is above the chat: only the header and the count are asserted, not the rows.
+    setState(loaded.copy(hasLoadError = true))
+    composeTestRule.onNodeWithTag(list.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Failed to load chat.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
+    composeTestRule.onNodeWithTag(tags.MEMBER_COUNT).assertIsDisplayed()
+    assertAbsent(list.ERROR_STATE, tags.ACTION_ERROR)
+    tap(list.RETRY)
+    assertEquals(2, callbacks.refreshes)
 
     setState(loaded.copy(errorMsg = R.string.chat_details_delete_failed))
     composeTestRule.onNodeWithTag(tags.ACTION_ERROR).assertIsDisplayed()
@@ -234,7 +252,7 @@ class ChatDetailsScreenTest {
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(tags.CHAT_NAME).assertTextEquals("Bar crew")
     composeTestRule.onNodeWithTag(tags.MEMBER_COUNT).assertIsDisplayed()
-    assertAbsent(tags.ERROR_MESSAGE)
+    assertAbsent(list.ERROR_STATE, list.INLINE_ERROR)
     tap(tags.ACTION_ERROR_DISMISS)
     assertEquals(1, callbacks.errorsShown)
   }
@@ -294,8 +312,8 @@ class ChatDetailsScreenTest {
   }
 
   /**
-   * Breaks if the effect that leaves is removed, so a user outside the chat stays on an endless
-   * spinner.
+   * Breaks if the effect that leaves is removed, so a user outside the chat stays on an empty
+   * screen.
    */
   @Test
   fun aUserWhoMayNotSeeTheChatLeaves() {

@@ -38,7 +38,7 @@ import kotlinx.coroutines.withTimeout
  * @param initialState The state of the form when it opens.
  * @param locationRepository Where the places suggested for the location are searched.
  */
-abstract class EventFormViewModel<S>(
+abstract class EventFormViewModel<S : EventImageState<S>>(
     initialState: S,
     locationRepository: LocationRepository,
 ) : LocationFormViewModel(locationRepository) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -93,7 +92,6 @@ object ProfileScreenTestTags {
  * - a button to sign out.
  *
  * @param profileViewModel Holds the profile shown and edited by the screen.
- * @param onBack Called when the user clicks on the back arrow of the top bar.
  * @param onSignedOut Called once the user is signed out, so the caller can go to the login screen.
  * @param onSignOutStarted Called just before the user's own sign-out starts (the Sign out button,
  *   or its confirmation for an anonymous user), so the caller knows that this sign-out is expected.
@@ -102,7 +100,6 @@ object ProfileScreenTestTags {
 @Composable
 fun ProfileScreen(
     profileViewModel: ProfileViewModel,
-    onBack: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     onSignOutStarted: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
@@ -147,14 +144,6 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.testTag(ProfileScreenTestTags.TITLE),
                 )
-              },
-              navigationIcon = {
-                IconButton(onClick = onBack, Modifier.testTag(ProfileScreenTestTags.BACK)) {
-                  Icon(
-                      Icons.AutoMirrored.Filled.ArrowBack,
-                      contentDescription = stringResource(R.string.profile_back),
-                  )
-                }
               },
               actions = {
                 IconButton(
@@ -399,7 +388,7 @@ internal fun ProfileScreenContent(
         onClick = guardedSave,
         enabled = uiState.canSave,
         isLoading = uiState.isSaving,
-        modifier = Modifier.height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
+        modifier = Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
     )
     Spacer(modifier = Modifier.height(12.dp))
 
