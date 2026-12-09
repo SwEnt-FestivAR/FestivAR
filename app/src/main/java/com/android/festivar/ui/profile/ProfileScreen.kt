@@ -384,7 +384,10 @@ internal fun ProfileScreenContent(
 
     val guardedSave = rememberActionGuard(uiState.isSaving, onSaveClick)
     FestivarPrimaryButton(
-        text = stringResource(R.string.profile_save),
+        text =
+            stringResource(
+                if (uiState.isSaved) R.string.profile_saved else R.string.profile_save,
+            ),
         onClick = guardedSave,
         enabled = uiState.canSave,
         isLoading = uiState.isSaving,
