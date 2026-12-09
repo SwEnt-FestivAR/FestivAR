@@ -17,7 +17,7 @@ Data class for the start and end picked in a form. Every part may be unset.
 - `endDate: LocalDate? = null`
 - `endTime: LocalTime? = null`
 
-The same file defines the defaults used when a date has no explicit time: `START_OF_DAY = LocalTime.MIDNIGHT` and `END_OF_DAY = LocalTime.of(23, 59)`.
+The same file defines the defaults used when a date has no explicit time: `START_OF_DAY = LocalTime.MIDNIGHT` and `END_OF_DAY = LocalTime.of(23, 59)`, and `DateTimeRange.endTimePickerInitial(): LocalTime?`, the time the End time picker opens on (see [[#FestivarDatesAndTimes]]).
 
 Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/create/CreateEventScreen.kt`, `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventScreen.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]); `ui/task/TaskFormEditing.kt`, `ui/task/create/CreateTaskScreen.kt`, `ui/task/create/CreateTaskViewModel.kt`, `ui/task/edit/EditTaskScreen.kt`, `ui/task/edit/EditTaskViewModel.kt` ([[Tasks]]). `START_OF_DAY` and `END_OF_DAY` are also used in `ui/event/EventFormHelpers.kt`, `CreateTaskViewModel.kt` and `EditTaskViewModel.kt`.
 
@@ -48,7 +48,7 @@ Used in: `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/cr
 - Tapping a field opens one picker. Which one is open is kept in `rememberSaveable` (a private enum `DatesAndTimesPicker` with `DATES`, `START_TIME`, `END_TIME`), so it survives a configuration change.
   - Dates opens `FestivarDateRangePickerDialog` with the current start and end. On save with days, it calls `onRangeChange(range.copy(startDate = first, endDate = second))`. On save with no day, it calls `onRangeChange(DateTimeRange())`, which clears the times too.
   - Start time opens `FestivarTimePickerDialog` on `range.startTime`. On confirm it calls `onRangeChange(range.copy(startTime = it))`.
-  - End time opens `FestivarTimePickerDialog` on `range.endTime ?: range.startTime` (so 09:00 when both are null). On confirm it calls `onRangeChange(range.copy(endTime = it))`.
+  - End time opens `FestivarTimePickerDialog` on `range.endTimePickerInitial()`: the end time if set; else the start time when the end is on the start day (or no end day yet); else `null`, so the picker opens on its own default, 09:00, when the end is on another day (the start time says nothing about another day) or both times are null. On confirm it calls `onRangeChange(range.copy(endTime = it))`.
   - Dismissing any picker closes it without calling `onRangeChange`.
 - Parameters:
   - `range: DateTimeRange`: the current days and times, owned by the form.
@@ -129,7 +129,7 @@ Used in:
 
 ## Files
 
-- `app/src/main/java/com/android/festivar/ui/components/datetime/DateTimeRange.kt`: `DateTimeRange`, `START_OF_DAY`, `END_OF_DAY`.
+- `app/src/main/java/com/android/festivar/ui/components/datetime/DateTimeRange.kt`: `DateTimeRange`, `START_OF_DAY`, `END_OF_DAY`, `endTimePickerInitial`.
 - `app/src/main/java/com/android/festivar/ui/components/datetime/DateErrors.kt`: `endDateError`.
 - `app/src/main/java/com/android/festivar/ui/components/datetime/DatesAndTimes.kt`: `DatesAndTimesTestTags`, `DatesAndTimesFieldTags`, `FestivarDatesAndTimes`, seven previews.
 - `app/src/main/java/com/android/festivar/ui/components/datetime/DateRangePicker.kt`: `DateRangePickerTestTags`, `FestivarDateRangePickerDialog`, its private parts (top bar, summary, calendar card, save button), two previews.
