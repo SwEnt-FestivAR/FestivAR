@@ -241,6 +241,18 @@ class VoiceNotePlayerTest {
   }
 
   /**
+   * Breaks if a player that reads the file a bit past the recorded duration shows a time after the
+   * end of the note.
+   */
+  @Test
+  fun positionPastTheEndStaysAtTheEndOfTheNote() {
+    show(isPlaying = true, position = Duration.ofSeconds(15))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(1f))
+  }
+
+  /**
    * Breaks if the waveform grows or shrinks while the time counts, because the digits of the time
    * are not all as wide (a 1 is narrower than a 0).
    */
