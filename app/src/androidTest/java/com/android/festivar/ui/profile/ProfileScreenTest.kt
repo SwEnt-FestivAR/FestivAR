@@ -117,7 +117,6 @@ class ProfileScreenTest {
   private fun setProfile(
       usersRepository: UsersRepository = users,
       authRepository: AuthRepository = FakeAuthRepository(),
-      onBack: () -> Unit = {},
       onSignedOut: () -> Unit = {},
       onSignOutStarted: () -> Unit = {},
       onSettingsClick: () -> Unit = {},
@@ -143,7 +142,6 @@ class ProfileScreenTest {
       ) {
         ProfileScreen(
             profileViewModel = viewModel,
-            onBack = onBack,
             onSignedOut = onSignedOut,
             onSignOutStarted = onSignOutStarted,
             credentialManager = credentialManager,
@@ -184,14 +182,13 @@ class ProfileScreenTest {
     }
   }
 
-  /** Breaks if the title, the back arrow, the avatar, a field or a button disappears. */
+  /** Breaks if the title, avatar, a field or a button disappears. */
   @Test
   fun everyPartOfTheProfileShows() {
     setProfile()
 
     listOf(
             ProfileScreenTestTags.TITLE,
-            ProfileScreenTestTags.BACK,
             ProfileScreenTestTags.AVATAR,
             ProfileScreenTestTags.EDIT_PROFILE_PICTURE_BUTTON,
             ProfileScreenTestTags.EMAIL,
@@ -508,6 +505,23 @@ class ProfileScreenTest {
     saveButton().assertIsNotEnabled()
   }
 
+  /**
+   * Breaks if a successful save does not show the Saved label, or editing again does not reset it.
+   */
+  @Test
+  fun successfulSaveShowsSavedLabelAndResetsOnEdit() {
+    val viewModel = setProfile()
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sami")
+    saveButton().performClick()
+
+    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.isSaved }
+    composeTestRule.onNodeWithText(string(R.string.profile_saved)).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sam")
+    composeTestRule.onNodeWithText(string(R.string.profile_save)).assertIsDisplayed()
+  }
+
   /** Breaks if a failed save stops showing its error in the snackbar. */
   @Test
   fun failedSaveShowsTheError() {
@@ -681,15 +695,12 @@ class ProfileScreenTest {
     assertFalse(started)
   }
 
-  /** Breaks if the back arrow stops calling onBack. */
+  /** Breaks if the profile screen incorrectly displays a back button. */
   @Test
-  fun backCallsOnBack() {
-    var back = false
-    setProfile(onBack = { back = true })
+  fun backButtonIsNotShown() {
+    setProfile()
 
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).performClick()
-
-    assertTrue(back)
+    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).assertDoesNotExist()
   }
 
   private companion object {

@@ -110,7 +110,11 @@ data class TaskOverviewUiState(
     @StringRes val errorMsg: Int? = null,
     val noResultsFor: String? = null,
     val permissions: TaskOverviewPermissions = TaskOverviewPermissions(),
-)
+) {
+  /** Whether the event has no task at all, whatever the chip and the search. */
+  val hasNoTasks: Boolean
+    get() = (counts[OverviewFilter.ALL] ?: 0) == 0
+}
 
 /**
  * The task overview of one event: every task, filtered by chip and search, grouped by day and time

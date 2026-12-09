@@ -314,6 +314,45 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { assertEquals(1, shown) }
   }
 
+  /** Breaks if the login screen invokes onSignedIn when the user is not signed in. */
+  @Test
+  fun onSignedInNotCalledWhenNotSignedIn() {
+    var signedInCalled = false
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          onSignedIn = { signedInCalled = true },
+      )
+    }
+
+    composeTestRule.runOnIdle { assertFalse(signedInCalled) }
+  }
+
+  /**
+   * Breaks if the login screen does not invoke onSignedIn when composed with an already signed-in
+   * state.
+   */
+  @Test
+  fun onSignedInInvokedWhenAlreadySignedIn() {
+    val user = mockk<FirebaseUser>()
+    val authRepository = FakeAuthRepository(signInAnonymousResult = Result.success(user))
+    val signedInViewModel = LoginViewModel(DataRepositoryLocal(authRepository))
+    signedInViewModel.anonymousAuth()
+    composeTestRule.waitForIdle()
+
+    var signedInCalled = false
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = signedInViewModel,
+          onSignUpClick = {},
+          onSignedIn = { signedInCalled = true },
+      )
+    }
+
+    composeTestRule.runOnIdle { assertTrue(signedInCalled) }
+  }
+
   private companion object {
     const val UNEXPECTED_SIGN_OUT_MESSAGE =
         "An unexpected error happened and you have been signed out. Please sign in again."

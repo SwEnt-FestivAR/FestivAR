@@ -75,8 +75,9 @@ Around that:
 - `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]): its page is one item sized with `fillParentMaxSize`, because the page holds a `UserList` that scrolls itself.
 - `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]])
 - `ui/event/overview/EventsOverviewScreen.kt` ([[Events]])
+- `ui/task/overview/TaskOverviewScreen.kt` ([[Tasks overview]])
 
-The other three also import `EmptyState` from [[State components]].
+The announcement feed, the chats overview and the events overview use `EmptyState` from [[State components]] as their empty state; the task overview uses its own centred line, and Chat details has no empty state.
 
 ## Files
 
