@@ -396,7 +396,9 @@ internal fun ProfileScreenContent(
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
       } else {
         Text(
-            text = stringResource(R.string.profile_save),
+            text =
+                if (uiState.isSaved) stringResource(R.string.profile_saved)
+                else stringResource(R.string.profile_save),
             style = MaterialTheme.typography.labelLarge,
         )
       }
