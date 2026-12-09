@@ -4,17 +4,17 @@ package com.android.festivar.ui.task.create
 
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
-import com.android.festivar.ui.task.TaskFormEditing
-import com.android.festivar.ui.task.TaskFormEditor
 import com.android.festivar.ui.task.TaskFormState
+import com.android.festivar.ui.task.TaskFormViewModel
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -88,24 +88,16 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
  *   the same timeout, so the saving state lasts at most twice this long. It also bounds the role
  *   check when the screen opens, and the one at the tap counts as part of the save.
  * @param zone The time zone of the created task's start and end. The device's one by default.
+ * @param locationRepository Where the places suggested for the location are searched.
  */
-class CreateTaskViewModel
-private constructor(
+class CreateTaskViewModel(
     private val eventId: String,
     private val userId: String,
     private val dataRepository: DataRepository,
-    private val saveTimeoutMs: Long,
-    zone: ZoneId,
-    private val formEditing: TaskFormEditing,
-) : ViewModel(), TaskFormEditor by formEditing {
-
-  constructor(
-      eventId: String,
-      userId: String,
-      dataRepository: DataRepository,
-      saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
-      zone: ZoneId = ZoneId.systemDefault(),
-  ) : this(eventId, userId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
+    private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
+) : TaskFormViewModel(locationRepository) {
 
   // Gives the new task id, and reads or edits the task after a failed save (see onSaveFailed).
   private val tasksRepository: TasksRepository = dataRepository.tasksRepository
@@ -119,15 +111,13 @@ private constructor(
   val uiState: StateFlow<CreateTaskUiState> = _uiState.asStateFlow()
 
   // A finished form ignores every change, since the screen leaves on creation.
-  private fun edit(change: (TaskFormState) -> TaskFormState) = _uiState.update {
+  override fun edit(change: (TaskFormState) -> TaskFormState) = _uiState.update {
     if (it.isCreated) it else it.copy(form = change(it.form))
   }
 
   init {
     // A Task needs an event: a blank one is a mistake of the caller.
     require(eventId.isNotBlank()) { "eventId must not be blank" }
-    // The form setters come from TaskFormEditing and follow the same guard as the fields.
-    formEditing.applyEdit = ::edit
     checkPermission()
   }
 
