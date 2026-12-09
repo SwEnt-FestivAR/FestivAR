@@ -319,27 +319,23 @@ class AnnouncementNavGraphTest {
   }
 
   /**
-   * Breaks if opening announcement details route fails to navigate to AnnouncementDetailsScreen or
-   * if back does not return to the previous screen.
+   * Breaks if the details route does not open the details, if their back arrow does not pop them,
+   * or pops again on a second tap during the exit transition, which empties the back stack here.
    */
   @Test
-  fun detailsOpensAnnouncementDetailsScreenAndNavigatesBack() {
-    val announcement =
-        Announcement(
-            announcementId = "a1",
-            title = "Stage B is closed",
-            authorId = USER_ID,
-            updatedAt = ZonedDateTime.now(),
-        )
-    runBlocking { repository.addAnnouncement(EVENT_ID, announcement) }
-
+  fun twoTapsOnTheDetailsBackLeaveTheDetailsOnlyOnce() {
+    addTheAnnouncement()
     showTheGraphAs(signedInUser)
     composeTestRule.runOnUiThread {
       navController.navigate(AppScreens.announcementDetails(EVENT_ID, "a1"))
     }
-
     composeTestRule.onNodeWithTag(DetailsTags.TITLE).assertIsDisplayed()
+
+    composeTestRule.mainClock.autoAdvance = false
     composeTestRule.onNodeWithTag(DetailsTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.advanceTimeBy(TAP_GAP_MILLIS)
+    composeTestRule.onNodeWithTag(DetailsTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.autoAdvance = true
 
     assertThePreviousScreenIsAloneOnTheBackStack()
   }
