@@ -5,30 +5,17 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
-import com.android.festivar.ui.components.forms.FormSaveBarStyle
 import com.android.festivar.ui.components.forms.FormTopBar
 import com.android.festivar.ui.components.forms.formColumn
 
 /** The space between the edges of the screen and the fields or the button of an event form. */
 private val EventFormEdgePadding = 12.dp
-
-/** The space above and below the button of an event form. */
-private val EventFormButtonVerticalPadding = 12.dp
-
-/** The height of the button of an event form. */
-private val EventFormButtonHeight = 48.dp
-
-/** The corner radius of the button of an event form. */
-private val EventFormButtonCornerRadius = 8.dp
 
 /** The test tags of the event forms, the same on the create and the edit screen. */
 object EventFormTestTags {
@@ -84,23 +71,6 @@ private val eventFormBarTags =
         savingIndicator = EventFormTestTags.SAVING_INDICATOR,
     )
 
-/** The save button of the event forms. */
-private val eventFormSaveBarStyle =
-    FormSaveBarStyle(
-        height = EventFormButtonHeight,
-        cornerRadius = EventFormButtonCornerRadius,
-        horizontalPadding = EventFormEdgePadding,
-        verticalPadding = EventFormButtonVerticalPadding,
-        colors = {
-          ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-              disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-              disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        },
-    )
-
 /** The top bar of the event forms: the back button and the title of [labels]. */
 @Composable
 internal fun EventFormTopBar(labels: EventFormLabels, onBack: () -> Unit) {
@@ -128,7 +98,6 @@ internal fun EventFormSaveBar(
       canSubmit = canSubmit,
       errorMsg = errorMsg,
       tags = eventFormBarTags,
-      style = eventFormSaveBarStyle,
       onSubmit = onSubmit,
       isSaving = isSaving,
   )

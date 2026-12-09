@@ -5,9 +5,7 @@ package com.android.festivar.ui.task
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -22,7 +20,6 @@ import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormDiscard
 import com.android.festivar.ui.components.forms.FormSaveBar
-import com.android.festivar.ui.components.forms.FormSaveBarStyle
 import com.android.festivar.ui.components.forms.FormTopBar
 import com.android.festivar.ui.components.forms.formColumn
 
@@ -59,23 +56,6 @@ private val taskFormBarTags =
         backButton = TaskFormTags.BACK_BUTTON,
         submitButton = TaskFormTags.SUBMIT_BUTTON,
         saveError = TaskFormTags.SAVE_ERROR,
-    )
-
-// As in Figma, the disabled button is the beige of the hairlines with dark text; Material would
-// draw it grey with faded text.
-/** The save button of the task forms. */
-private val taskFormSaveBarStyle =
-    FormSaveBarStyle(
-        height = 52.dp,
-        cornerRadius = 12.dp,
-        horizontalPadding = 16.dp,
-        verticalPadding = 12.dp,
-        colors = {
-          ButtonDefaults.buttonColors(
-              disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-              disabledContentColor = MaterialTheme.colorScheme.onSurface,
-          )
-        },
     )
 
 /** What the user can do on a task form. Lets [TaskFormContent] stay stateless. */
@@ -126,7 +106,6 @@ fun TaskFormContent(
             canSubmit = canSubmit,
             errorMsg = errorMsg,
             tags = taskFormBarTags,
-            style = taskFormSaveBarStyle,
             onSubmit = actions.onSubmit,
         )
       },

@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,8 +28,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** The height of the save button. */
+private val SaveButtonHeight = 52.dp
+
+/** The radius of the corners of the save button. */
+private val SaveButtonCornerRadius = 12.dp
+
+/** The space between the save button and the edges of the screen. */
+private val SaveButtonHorizontalPadding = 16.dp
+
+/** The space above and below the save button. */
+private val SaveButtonVerticalPadding = 12.dp
 
 /** The size of the spinner shown in the save button while the form is saved. */
 private val SavingSpinnerSize = 16.dp
@@ -52,23 +63,6 @@ data class FormBarTags(
     val submitButton: String,
     val saveError: String,
     val savingIndicator: String? = null,
-)
-
-/**
- * How the save button of a form looks.
- *
- * @property height The height of the button.
- * @property cornerRadius The radius of its corners.
- * @property horizontalPadding The space between the button and the edges of the screen.
- * @property verticalPadding The space above and below the button.
- * @property colors The colours of the button, read from the theme when it is drawn.
- */
-data class FormSaveBarStyle(
-    val height: Dp,
-    val cornerRadius: Dp,
-    val horizontalPadding: Dp,
-    val verticalPadding: Dp,
-    val colors: @Composable () -> ButtonColors,
 )
 
 /** The top bar of a form: the back button, with its description, and the title. */
@@ -115,7 +109,6 @@ fun FormSaveBar(
     canSubmit: Boolean,
     @StringRes errorMsg: Int?,
     tags: FormBarTags,
-    style: FormSaveBarStyle,
     onSubmit: () -> Unit,
     isSaving: Boolean = false,
 ) {
@@ -131,11 +124,20 @@ fun FormSaveBar(
         enabled = canSubmit,
         modifier =
             Modifier.fillMaxWidth()
-                .padding(horizontal = style.horizontalPadding, vertical = style.verticalPadding)
-                .height(style.height)
+                .padding(
+                    horizontal = SaveButtonHorizontalPadding,
+                    vertical = SaveButtonVerticalPadding,
+                )
+                .height(SaveButtonHeight)
                 .testTag(tags.submitButton),
-        shape = RoundedCornerShape(style.cornerRadius),
-        colors = style.colors(),
+        shape = RoundedCornerShape(SaveButtonCornerRadius),
+        // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
+        // would draw it grey with faded text.
+        colors =
+            ButtonDefaults.buttonColors(
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                disabledContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
     ) {
       if (isSaving && tags.savingIndicator != null) {
         CircularProgressIndicator(
