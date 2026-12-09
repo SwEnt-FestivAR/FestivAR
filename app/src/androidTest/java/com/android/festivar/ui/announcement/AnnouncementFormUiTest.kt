@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
 import androidx.activity.ComponentActivity
@@ -6,16 +7,23 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
@@ -297,5 +305,27 @@ class AnnouncementFormUiTest {
     node(tags.descriptionError)
         .assertTextEquals(string(R.string.field_error_empty_announcement_content))
     node(tags.titleError).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if the title's keyboard action no longer moves the focus to the description, if the
+   * description no longer ends the form with "Done", or if a field stops starting sentences with a
+   * capital letter.
+   */
+  @Test
+  fun theTitleMovesToTheDescriptionAndBothStartWithACapital() {
+    setForm()
+
+    node(tags.titleField)
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Next))
+        .performImeAction()
+    node(tags.descriptionField).assertIsFocused()
+    node(tags.descriptionField)
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Done))
+    assertEquals(KeyboardCapitalization.Sentences, AnnouncementFormKeyboard.title.capitalization)
+    assertEquals(
+        KeyboardCapitalization.Sentences,
+        AnnouncementFormKeyboard.description.capitalization,
+    )
   }
 }
