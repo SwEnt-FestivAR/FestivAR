@@ -20,9 +20,12 @@ import com.android.festivar.ui.components.map.footprint
 import com.google.maps.android.compose.GoogleMapComposable
 import com.google.maps.android.compose.currentCameraPositionState
 
-/** Test tags of the pins of the maps of an event. */
+/** Test tags of the maps of an event. */
 object EventMapTestTags {
   const val TASK_GROUP = "event_map_task_group"
+  const val CHIP_OPEN = "event_map_chip_open"
+  const val CHIP_MINE = "event_map_chip_mine"
+  const val CHIP_ALL = "event_map_chip_all"
 }
 
 /** The pin of one task on a map of its event. */
