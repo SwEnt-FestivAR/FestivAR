@@ -1,5 +1,9 @@
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Gemini
 package com.android.festivar.ui.authentication
 
+import androidx.annotation.StringRes
+import com.android.festivar.R
 import java.util.regex.Pattern
 
 private const val MIN_PASSWORD_LENGTH = 8
@@ -29,11 +33,13 @@ fun isEmailValid(email: String): Boolean {
  * Checks if the provided password is valid.
  *
  * @param password The password to check.
- * @return A null string if the password is valid, otherwise an error message.
+ * @return A null resource ID if the password is valid, otherwise a string resource error message
+ *   ID.
  */
-fun checkPassword(password: String): String? {
+@StringRes
+fun checkPassword(password: String): Int? {
   if (password.length >= MIN_PASSWORD_LENGTH) return null
-  return "Password must be at least $MIN_PASSWORD_LENGTH characters."
+  return R.string.auth_weak_password
 }
 
 /**

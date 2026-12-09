@@ -31,7 +31,8 @@ import kotlinx.coroutines.withTimeout
  * @property form What the user typed, with the field rules.
  * @property isSaving True while the task is being saved. It keeps a second tap on "Create task"
  *   from saving the task twice (see [canCreate]).
- * @property isCreated True once the task is saved; the form is then final.
+ * @property createdTaskId The id of the task once it is saved, or null. The form is then final, and
+ *   the screen leaves for the details of the task.
  * @property canActTask False when the user is not a member of the event or their role lacks
  *   CAN_CREATE_TASK, so the screen must leave. True until a check proves otherwise, even after a
  *   failed check.
@@ -40,10 +41,14 @@ import kotlinx.coroutines.withTimeout
 data class CreateTaskUiState(
     val form: TaskFormState = TaskFormState(),
     val isSaving: Boolean = false,
-    val isCreated: Boolean = false,
+    val createdTaskId: String? = null,
     val canActTask: Boolean = true,
     @StringRes val errorMsg: Int? = null,
 ) {
+  /** Whether the task is saved: a created form takes no change and cannot be created again. */
+  val isCreated: Boolean
+    get() = createdTaskId != null
+
   /** Whether going back must ask first: a created task has nothing left to lose. */
   val needsDiscardConfirmation: Boolean
     get() = form.hasChanges && !isCreated
@@ -191,7 +196,7 @@ private constructor(
               canCreateTaskIn(event, userId).also { if (it) dataRepository.addTask(task) }
             }
         _uiState.update {
-          if (allowed) it.copy(isSaving = false, isCreated = true)
+          if (allowed) it.copy(isSaving = false, createdTaskId = task.taskId)
           else it.copy(isSaving = false, canActTask = false)
         }
       } catch (e: TimeoutCancellationException) {
@@ -241,7 +246,7 @@ private constructor(
           false
         }
     _uiState.update {
-      if (alreadySaved) it.copy(isSaving = false, isCreated = true)
+      if (alreadySaved) it.copy(isSaving = false, createdTaskId = task.taskId)
       else it.copy(isSaving = false, errorMsg = SAVE_FAILED_MESSAGE)
     }
   }

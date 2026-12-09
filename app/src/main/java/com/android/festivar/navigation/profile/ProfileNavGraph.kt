@@ -29,7 +29,6 @@ fun NavGraphBuilder.profileGraph(navController: NavHostController, dataRepositor
     ) { firebaseUser ->
       ProfileScreen(
           profileViewModel = viewModel { ProfileViewModel(dataRepository, uId = firebaseUser.uid) },
-          onBack = navigator.onBack,
           onSignedOut = navigator.onSignedOut,
           onSignOutStarted = { signOutTapped.value = true },
           onSettingsClick = navigator.onSettingsClick,
