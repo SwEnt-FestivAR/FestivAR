@@ -135,7 +135,7 @@ class CreateTaskViewModelTest {
     val state = viewModel.uiState.value
     assertEquals("Run power to stage", state.form.title)
     assertEquals("Blue crate", state.form.description)
-    assertEquals("Stage", state.form.location)
+    assertEquals("Stage", state.form.query)
     assertEquals(day.atTime(9, 30).atZone(zone), state.form.startDateTime)
     assertEquals(day.atTime(9, 50).atZone(zone), state.form.endDateTime)
   }
@@ -1224,7 +1224,7 @@ class CreateTaskUiStateTest {
             .copy(
                 title = "  Run power to stage ",
                 description = " Extension reel is in the blue crate. ",
-                location = " Stage, north corner ",
+                query = " Stage, north corner ",
                 range =
                     valid.range.copy(
                         startDate = day,

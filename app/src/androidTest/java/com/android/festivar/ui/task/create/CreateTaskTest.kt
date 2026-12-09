@@ -210,8 +210,8 @@ abstract class CreateTaskTest {
     if (form.description.isNotEmpty()) {
       enterText(TaskFormTags.DESCRIPTION_FIELD, form.description)
     }
-    if (form.location.isNotEmpty()) {
-      enterText(TaskFormTags.LOCATION_FIELD, form.location)
+    if (form.query.isNotEmpty()) {
+      enterText(TaskFormTags.LOCATION_FIELD, form.query)
     }
     form.range.startDate?.let { pickDays(TaskFormTags.DATES_FIELD, it, form.range.endDate ?: it) }
     form.range.startTime?.let { pickCreateTaskTime(TaskFormTags.START_TIME_FIELD, it) }
@@ -278,7 +278,7 @@ abstract class CreateTaskTest {
         TaskFormState(
             title = "Run power to stage",
             description = "Extension reel is in the blue crate by the van.",
-            location = "Stage, north corner",
+            query = "Stage, north corner",
             range =
                 DateTimeRange(
                     baseDay,
