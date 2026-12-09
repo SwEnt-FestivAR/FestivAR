@@ -361,11 +361,6 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { assertTrue(signedInCalled) }
   }
 
-  private companion object {
-    const val UNEXPECTED_SIGN_OUT_MESSAGE =
-        "An unexpected error happened and you have been signed out. Please sign in again."
-  }
-
   private var leftCount = 0
   private lateinit var systemBack: OnBackPressedDispatcher
 
@@ -432,5 +427,10 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { systemBack.onBackPressed() }
 
     composeTestRule.runOnIdle { assertEquals(0, leftCount) }
+  }
+
+  private companion object {
+    const val UNEXPECTED_SIGN_OUT_MESSAGE =
+        "An unexpected error happened and you have been signed out. Please sign in again."
   }
 }
