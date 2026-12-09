@@ -77,16 +77,18 @@ fun FormBackHandling(
 
   content(requestBack)
 
-  if (askToDiscard && discard != null) {
-    FormDiscardDialog(
-        discard = discard,
-        onConfirm = {
-          askToDiscard = false
-          onBack()
-        },
-        onDismiss = { askToDiscard = false },
-    )
-  }
+  discard
+      ?.takeIf { askToDiscard }
+      ?.let {
+        FormDiscardDialog(
+            discard = it,
+            onConfirm = {
+              askToDiscard = false
+              onBack()
+            },
+            onDismiss = { askToDiscard = false },
+        )
+      }
 }
 
 /** The discard dialog of [discard], also drawn alone by the previews of the forms. */
