@@ -7,17 +7,12 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 
 /**
- * Sends the action kept by [change], as the replayers of actions do: it is read with [read], done
- * with [apply], then [refreshCache] reads back what it wrote, once it is written.
- *
- * An action that cannot be read is refused, so that it does not stop the sync at each reconnect. A
- * server out of reach is tried again later; any other failure is refused, since it would never go
- * through: an action written in part and not undone, as sending it again could do it twice, or one
- * that is no longer possible.
+ * Sends the action kept by [change]: read with [read], done with [apply], then read back with
+ * [refreshCache] once written. An action that cannot be read or fails is refused, unless the server
+ * is out of reach: it then throws, so that the action is sent later.
  *
  * @param tag the tag of the logs.
  * @param gone what may no longer exist, to tell why the action is refused.
- * @throws FirebaseFirestoreException if the server cannot be reached: the action is sent later.
  */
 suspend fun <A> replayAction(
     tag: String,

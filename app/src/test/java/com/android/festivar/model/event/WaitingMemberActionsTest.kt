@@ -19,10 +19,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Under Robolectric, since the store turns the changes into the JSON of Android.
- *
- * `e1` is owned by alice, with bob and carol as staff. Its task `t1` is held by bob, with no place
- * left.
+ * Under Robolectric, for the JSON of the store. `e1` is owned by alice, with bob and carol as
+ * staff; its task `t1` is held by bob, with no place left.
  */
 @RunWith(RobolectricTestRunner::class)
 class WaitingMemberActionsTest {
@@ -69,10 +67,7 @@ class WaitingMemberActionsTest {
     )
   }
 
-  /**
-   * Breaks if an action of another event is shown, or one that no longer fits makes the event
-   * unreadable instead of being left out: a member who already left, or the owner.
-   */
+  /** Breaks if an action of another event, or one that no longer fits, is not left out. */
   @Test
   fun anActionThatDoesNotFit_isNotShown() {
     val actions =
@@ -97,10 +92,7 @@ class WaitingMemberActionsTest {
     assertEquals(kicked, e1.withMemberActions(listOf(kick(), changeRole(Role.TEAM_LEAD))))
   }
 
-  /**
-   * Breaks if a member kicked out or given a role that cannot hold tasks is still shown on a task,
-   * with when they took it.
-   */
+  /** Breaks if a member kicked out or made unable to hold tasks is still shown on a task. */
   @Test
   fun aMemberLeavingTheTasks_isNoLongerOnTheTask() {
     val without = t1.copy(assignees = emptyList(), takenAt = emptyMap())
@@ -109,10 +101,7 @@ class WaitingMemberActionsTest {
     assertEquals(without, t1.withMemberActions(listOf(changeRole(Role.VISITOR))))
   }
 
-  /**
-   * Breaks if a task loses a member given a role that still holds tasks, one kicked out of another
-   * event, or one who does not hold it.
-   */
+  /** Breaks if a task changes for an action that leaves its assignees on it. */
   @Test
   fun aMemberWhoKeepsTheTask_staysOnIt() {
     val actions = listOf(changeRole(Role.TEAM_LEAD), kick(eventId = "e2"), kick(userId = "carol"))
@@ -120,11 +109,7 @@ class WaitingMemberActionsTest {
     assertSame(t1, t1.withMemberActions(actions))
   }
 
-  /**
-   * Breaks if the actions on tasks and on members are not shown in the order they were made: a take
-   * made after a kick that freed the place is shown, one made before it is not, as it is refused. A
-   * change that is not an action is left out.
-   */
+  /** Breaks if the task and member actions are not shown in the order they were made. */
   @Test
   fun withWaitingActions_showsTheTaskAndMemberActionsInOrder() = runTest {
     val take = TaskAction(TaskActionType.TAKE, "t1", "carol").toPendingChange()

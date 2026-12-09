@@ -20,8 +20,7 @@ enum class MemberActionType {
 }
 
 /**
- * An action on a member of an event made offline, kept until the app is back online. It is then
- * done again on the latest data of the server, only if it is still possible.
+ * An action on a member made offline, done again on the latest server data once back online.
  *
  * @param type what the action does.
  * @param eventId the event it is done in.
@@ -42,10 +41,7 @@ data class MemberAction(
     }
   }
 
-  /**
-   * The pending change that keeps this action. Each action is its own document of the store, so
-   * that two actions on one member are never merged into one.
-   */
+  /** The pending change that keeps this action, as its own document so it is never merged. */
   fun toPendingChange(): PendingChange {
     val id = UUID.randomUUID().toString()
     return PendingChange(
@@ -71,11 +67,7 @@ data class MemberAction(
     private const val USER_ID = "userId"
     private const val ROLE = "role"
 
-    /**
-     * The action kept by [change].
-     *
-     * @throws IllegalArgumentException if [change] does not keep a [MemberAction].
-     */
+    /** The action kept by [change]. Throws [IllegalArgumentException] if it keeps none. */
     fun fromPendingChange(change: PendingChange): MemberAction {
       require(
           change.collection == MEMBER_ACTIONS_COLLECTION && change.kind == PendingChangeKind.ACTION
@@ -98,11 +90,7 @@ data class MemberAction(
   }
 }
 
-/**
- * The actions on members that still wait to be sent, in the order they were made.
- *
- * @throws IllegalArgumentException if a change of their collection does not keep a valid action.
- */
+/** The actions on members still waiting, in order. Throws [IllegalArgumentException] if invalid. */
 fun PendingChangesStore.waitingMemberActions(): List<MemberAction> =
     changes.value
         .filter { it.collection == MEMBER_ACTIONS_COLLECTION }

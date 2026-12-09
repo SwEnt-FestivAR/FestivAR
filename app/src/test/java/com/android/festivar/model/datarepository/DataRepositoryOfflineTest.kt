@@ -35,12 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Tests the task and member actions of [DataRepository] offline, through [DataRepositoryLocal] with
- * a store of pending changes. Under Robolectric, since the store turns the changes into the JSON of
- * Android.
- *
- * Every test starts from `e1`, owned by alice, with bob as a visitor, and its task `t1`, owned by
- * alice, assigned to bob and open to one more user.
+ * The task and member actions of [DataRepository] offline, through [DataRepositoryLocal] with a
+ * store, under Robolectric for its JSON. `e1` is owned by alice, with bob as a visitor; its task
+ * `t1`, owned by alice, is assigned to bob and open to one more user.
  */
 @RunWith(RobolectricTestRunner::class)
 class DataRepositoryOfflineTest {
@@ -212,10 +209,7 @@ class DataRepositoryOfflineTest {
     )
   }
 
-  /**
-   * Breaks if a member assigned to a task with an action still waiting can quit the event: the task
-   * waits behind that action, so they would stay assigned.
-   */
+  /** Breaks if a member can quit the event while an action on one of their tasks waits. */
   @Test
   fun online_quittingWhileAnActionOfTheirTaskWaits_throwsAndWritesNothing() = runTest {
     online = true
@@ -278,10 +272,7 @@ class DataRepositoryOfflineTest {
     assertEquals(t3, tasks.getTask("t3"))
   }
 
-  /**
-   * Breaks if kicking a member or changing a role offline is written at once, is not kept as it was
-   * made, or reads the chats, which the phone may not have.
-   */
+  /** Breaks if a kick or role change made offline is written, not kept, or reads the chats. */
   @Test
   fun offline_theMemberActionsAreKeptAndNothingIsWritten() = runTest {
     val before = snapshot()
@@ -303,10 +294,7 @@ class DataRepositoryOfflineTest {
     )
   }
 
-  /**
-   * Breaks if a kick or a change of role made offline is no longer checked on the data the phone
-   * has before it is kept.
-   */
+  /** Breaks if a kick or role change made offline is kept without being checked first. */
   @Test
   fun offline_aMemberActionThatIsNotPossible_throwsAndIsNotKept() = runTest {
     val repository = repository()
@@ -327,10 +315,7 @@ class DataRepositoryOfflineTest {
     assertTrue(store.changes.value.isEmpty())
   }
 
-  /**
-   * Breaks if a kick made online while an action on a task of the member still waits is written
-   * before it, in part or in full, or is refused instead of waiting.
-   */
+  /** Breaks if a kick made online is written or refused while a task of the member waits. */
   @Test
   fun online_aKickWaitsBehindAChangeOfATaskOfTheMember() = runTest {
     online = true
@@ -346,10 +331,7 @@ class DataRepositoryOfflineTest {
     )
   }
 
-  /**
-   * Breaks if a member made unable to hold tasks online, while an edit of one of their tasks still
-   * waits, is written before it, in part or in full, or is refused instead of waiting.
-   */
+  /** Breaks if making a member a visitor online is written or refused while their task waits. */
   @Test
   fun online_aRoleThatHoldsNoTaskWaitsBehindAChangeOfATaskOfTheMember() = runTest {
     online = true
@@ -368,10 +350,7 @@ class DataRepositoryOfflineTest {
     )
   }
 
-  /**
-   * Breaks if a role that still holds tasks waits behind a change of the tasks of the member, which
-   * it does not write, or if a kick waits behind a change of a task the member does not hold.
-   */
+  /** Breaks if a member action waits behind a change of a task it leaves as it is. */
   @Test
   fun online_aMemberActionDoesNotWaitBehindTasksItLeavesAsTheyAre() = runTest {
     online = true
@@ -393,10 +372,7 @@ class DataRepositoryOfflineTest {
     assertTrue(store.waitingMemberActions().isEmpty())
   }
 
-  /**
-   * Breaks if an action on a member made online while one on a member of the same event still waits
-   * is written before it, or if one waiting on another event holds it back.
-   */
+  /** Breaks if a member action skips one waiting on its event, or waits on another event. */
   @Test
   fun online_aMemberActionWaitsBehindTheActionsOnMembersOfItsEventOnly() = runTest {
     val elsewhere = MemberAction(MemberActionType.KICK, "e2", "alice", "bob")

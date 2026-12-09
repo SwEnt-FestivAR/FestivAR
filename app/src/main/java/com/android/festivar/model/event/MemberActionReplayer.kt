@@ -10,18 +10,12 @@ import com.android.festivar.model.offline.replayAction
 private const val TAG = "MemberActionReplayer"
 
 /**
- * Sends the kicks and the changes of role made offline, on reconnect. Each one is done again on the
- * latest data of the server, with the checks the screens do online, and refused if it is no longer
- * possible: the event was deleted, the member who acts left it, or their role no longer allows it.
- * A member kicked out or given a role that cannot hold tasks is taken off their tasks in full or
- * not at all, as [DataRepository] does. An action that cannot be read is refused, so that it does
- * not stop the sync.
+ * Sends the kicks and role changes made offline, on reconnect, on the latest data of the server:
+ * one the server already has counts as written, and one no longer possible is refused, as
+ * [DataRepository] checks it online.
  *
- * An action the server already has, as when the member already left or already has the role, counts
- * as written without being written again.
- *
- * @param data does the actions. It must read and write the server as it is, without the changes
- *   still waiting: otherwise it would read its own action as already done.
+ * @param data does the actions on the server as it is, without the changes still waiting: otherwise
+ *   it would read its own action as already done.
  */
 class MemberActionReplayer(private val data: DataRepository) : PendingChangeReplayer {
   override val collection = MEMBER_ACTIONS_COLLECTION
@@ -36,11 +30,7 @@ class MemberActionReplayer(private val data: DataRepository) : PendingChangeRepl
           refreshCache = ::refreshCache,
       )
 
-  /**
-   * Does [action] unless the server already has it. [DataRepository.kickMember] and
-   * [DataRepository.changeRole] check on the latest data that the member who acts is still allowed
-   * to, and throw otherwise, so that the action is refused.
-   */
+  /** Does [action] unless the server has it. [DataRepository] throws if it is not allowed. */
   private suspend fun apply(action: MemberAction): ReplayResult {
     val event = data.eventsRepository.getEvent(action.eventId)
     val uid = action.userId
@@ -55,11 +45,7 @@ class MemberActionReplayer(private val data: DataRepository) : PendingChangeRepl
     return ReplayResult.Applied
   }
 
-  /**
-   * Reads the event, with its tasks and members, and the member of [action] again from the server,
-   * so that the phone keeps them as written: a transaction does not update the cache, so they would
-   * be read offline as they were before. A member kicked out is no longer read with the event.
-   */
+  /** Reads the event and the member back, since a transaction does not update the cache. */
   private suspend fun refreshCache(action: MemberAction) {
     data.eventsRepository.getEvent(action.eventId)
     data.usersRepository.getUser(action.userId)

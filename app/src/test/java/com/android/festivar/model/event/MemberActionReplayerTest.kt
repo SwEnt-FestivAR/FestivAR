@@ -22,10 +22,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The rules of [MemberActionReplayer], on data kept in memory as the server holds it.
- *
- * Every test starts from `e1`, owned by alice, where carla is an admin and bob is staff, and its
- * task `t1`, owned by alice and held by bob.
+ * [MemberActionReplayer] on data kept in memory. `e1` is owned by alice, with carla as admin and
+ * bob as staff, who holds its task `t1`.
  */
 class MemberActionReplayerTest {
   private val start = ZonedDateTime.parse("2026-07-01T14:00:00+02:00")
@@ -94,10 +92,7 @@ class MemberActionReplayerTest {
   private fun assertRefused(result: ReplayResult) =
       assertTrue("Expected a refusal but got $result", result is ReplayResult.Refused)
 
-  /**
-   * Breaks if a kick still possible is not written in the event, the tasks and the user, as a kick
-   * made online is.
-   */
+  /** Breaks if a kick still possible is not written in the event, its task and the user. */
   @Test
   fun kick_stillPossible_isWrittenEverywhere() = runTest {
     assertEquals(ReplayResult.Applied, replay(kick))
@@ -117,10 +112,7 @@ class MemberActionReplayerTest {
     assertEquals(before, snapshot())
   }
 
-  /**
-   * Breaks if a kick is written while the member who acts lost the right to kick, no longer
-   * dominates the member, left the event, or the event was deleted.
-   */
+  /** Breaks if a kick is written once the actor may no longer kick or the event is gone. */
   @Test
   fun kick_noLongerPossible_isRefusedWithoutWriting() = runTest {
     val before = snapshot()
@@ -137,10 +129,7 @@ class MemberActionReplayerTest {
     assertRefused(replay(kick.copy(eventId = "missing")))
   }
 
-  /**
-   * Breaks if a change of role still possible is not written, or one to a role that cannot hold
-   * tasks does not take the member off their tasks, in the event, the tasks and the user.
-   */
+  /** Breaks if a role change is not written, or a visitor is not taken off their tasks. */
   @Test
   fun changeRole_stillPossible_isWritten() = runTest {
     assertEquals(ReplayResult.Applied, replay(changeRole(Role.TEAM_LEAD)))
@@ -165,10 +154,7 @@ class MemberActionReplayerTest {
     coVerify(exactly = 0) { spied.editEvent(any(), any()) }
   }
 
-  /**
-   * Breaks if a change of role is written while the member left, the member who acts left or lost
-   * the right to give it, or the event was deleted.
-   */
+  /** Breaks if a role change is written once it is no longer allowed or the event is gone. */
   @Test
   fun changeRole_noLongerPossible_isRefusedWithoutWriting() = runTest {
     val before = snapshot()
@@ -201,10 +187,7 @@ class MemberActionReplayerTest {
     assertEquals(before, snapshot())
   }
 
-  /**
-   * Breaks if the event and the member of an action written are not read back, so that the phone
-   * keeps them as written; or if they are read back after a refusal.
-   */
+  /** Breaks if an action written is not read back from the server, or one refused is. */
   @Test
   fun anActionWritten_readsItsDataBack() = runTest {
     val reading = mockk<DataRepository>(relaxed = true)

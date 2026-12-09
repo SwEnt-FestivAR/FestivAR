@@ -28,11 +28,8 @@ private const val ROLES_FIELD = "roles"
 private const val LOCATION_FIELD = "location"
 
 /**
- * The [EventsRepository] stored in Firestore.
- *
- * Offline, an event is read as the actions on its members still waiting in [pendingChanges] leave
- * it (see [withMemberActions]), so that a kick or a change of role made offline is shown at once.
- * Its tasks and members are read with the same store and connectivity.
+ * The [EventsRepository] stored in Firestore. Offline, an event, its tasks and its members are read
+ * with the actions still waiting in [pendingChanges] (see [withMemberActions]).
  *
  * @param pendingChanges where the actions made offline wait; the store of the app by default.
  * @param isOnline tells whether the app is online; the connectivity of the app by default.

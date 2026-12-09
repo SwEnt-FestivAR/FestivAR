@@ -30,10 +30,7 @@ class MemberActionTest {
   private val changeRole =
       MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.VISITOR)
 
-  /**
-   * Breaks if an action is not kept as an action of its own collection, or comes back changed from
-   * its pending change.
-   */
+  /** Breaks if an action is not kept in its own collection, or comes back changed. */
   @Test
   fun everyAction_comesBackFromItsPendingChange() {
     for (action in listOf(kick, changeRole)) {

@@ -223,10 +223,7 @@ class TaskRepositoryFirebaseFakeDbTest {
     assertEquals(task.copy(maxAssign = 2), repository(online = true).getTask("t1"))
   }
 
-  /**
-   * Breaks if a member kicked out of the event of a task while offline is still shown on it
-   * offline, or is no longer shown online, where a write would send the task without them first.
-   */
+  /** Breaks if a waiting kick of an assignee is not shown offline, or is shown online. */
   @Test
   fun getTask_showsTheWaitingKickOfAnAssigneeOfflineOnly() = runTest {
     documentHolds("t1", stored + ("maxAssign" to 2L) + ("assignees" to listOf("user-2")))

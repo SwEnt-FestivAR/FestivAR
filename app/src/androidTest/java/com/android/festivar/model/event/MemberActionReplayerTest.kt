@@ -41,14 +41,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The kicks and the changes of role made offline, shown at once on the phone and sent by the sync
- * of the app once online again, against the emulator: what only Firestore can break, the actions
- * written in the event, its tasks and the users, and the checks done again on the latest data of
- * the server.
- *
- * Every test starts from `e1`, owned by alice, where carla is an admin and bob is staff, and its
- * task `t1`, owned by alice, open to one user and held by bob. Ids are unique because the emulator
- * is shared.
+ * Kicks and role changes made offline, shown on the phone and sent by the sync once online, against
+ * the emulator. `e1` is owned by alice, with carla as admin and bob as staff, who holds its task
+ * `t1`, open to one user. Ids are unique because the emulator is shared.
  */
 @RunWith(AndroidJUnit4::class)
 class MemberActionReplayerTest {
@@ -153,10 +148,7 @@ class MemberActionReplayerTest {
   private suspend fun assigneesOnTheServer() =
       server.tasksRepository.getTask(t1).assignees.map { it.uid }
 
-  /**
-   * Breaks if a kick made offline is not shown at once on the phone, or is not written in the
-   * event, its task and the user once online.
-   */
+  /** Breaks if a kick made offline is not shown at once, or not written once online. */
   @Test
   fun aKickMadeOffline_isShownAtOnceAndWrittenOnceOnline() = runBlocking {
     phone.kickMember(e1, carla, bob)
@@ -175,10 +167,7 @@ class MemberActionReplayerTest {
     assertTrue(sync.refused.value.isEmpty())
   }
 
-  /**
-   * Breaks if a member made visitor offline is not written with the role, or keeps their task once
-   * online.
-   */
+  /** Breaks if a member made visitor offline does not get the role and lose their task online. */
   @Test
   fun aRoleChangeMadeOffline_isWrittenOnceOnline() = runBlocking {
     phone.changeRole(e1, carla, bob, Role.VISITOR)
@@ -205,10 +194,7 @@ class MemberActionReplayerTest {
     assertEquals(1, sync.refused.value.size)
   }
 
-  /**
-   * Breaks if a take made offline after a kick that freed the last place is not shown, or is sent
-   * before the kick and refused as the task is still full.
-   */
+  /** Breaks if a take made offline after a kick is not shown, or not sent after the kick. */
   @Test
   fun aTakeAfterAKick_isShownAndSentAfterIt() = runBlocking {
     phone.kickMember(e1, carla, bob)

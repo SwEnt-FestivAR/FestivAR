@@ -9,12 +9,9 @@ import com.android.festivar.model.task.withTaskActions
 import com.android.festivar.model.user.User
 
 /**
- * This event as the waiting [actions] on its members leave it, so that an action made offline is
- * shown at once: a member kicked out is no longer listed, and a member given a role has it. Only
- * the actions in this event count, in their order. An action that no longer fits, such as a kick of
- * a member who already left, is not shown: it is refused on reconnect.
- *
- * Its [Event.tasks] are left as they are: they are read with [withWaitingActions].
+ * This event as the waiting [actions] on its members leave it, in their order: a member kicked out
+ * is no longer listed, and a member given a role has it. An action that no longer fits is not
+ * shown. Its [Event.tasks] are read with [withWaitingActions].
  */
 fun Event.withMemberActions(actions: List<MemberAction>): Event {
   var event = this
@@ -31,11 +28,7 @@ fun Event.withMemberActions(actions: List<MemberAction>): Event {
   return event
 }
 
-/**
- * This task without the members the waiting [actions] kick out, or give a role that cannot hold
- * tasks, as [com.android.festivar.model.datarepository.DataRepository] does. Only the actions in
- * the event of this task count.
- */
+/** This task without the members the waiting [actions] of its event take off their tasks. */
 fun Task.withMemberActions(actions: List<MemberAction>): Task {
   val leaving = actions.filter { it.eventId == eventId && it.leavesTasks() }.map { it.userId }
   if (assignees.none { it.uid in leaving }) return this
@@ -46,8 +39,7 @@ fun Task.withMemberActions(actions: List<MemberAction>): Task {
 }
 
 /**
- * This task as every waiting action on tasks and on members in [store] leaves it, in the order they
- * were made: a take made after a kick that freed a place is shown, as it is sent after it.
+ * This task as the waiting actions on tasks and on members in [store] leave it, in their order.
  *
  * @param userOf reads the user who takes the task.
  */

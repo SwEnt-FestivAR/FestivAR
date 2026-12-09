@@ -42,10 +42,8 @@ import kotlinx.coroutines.withContext
  * someone else in the meantime can be overwritten. If an undo fails too, the data stays
  * inconsistent and a [DataInconsistencyException] is thrown.
  *
- * Offline, taking a task, giving it back, marking it done, creating it, kicking a member and
- * changing a role read the data the phone has and check it the same way, then keep the action in
- * [pendingChanges] instead of writing it: it is done again on the latest data of the server on
- * reconnect.
+ * Offline, the task actions, kicks and role changes are checked on the data the phone has, then
+ * kept in [pendingChanges]: they are done again on the latest data of the server on reconnect.
  *
  * @property authRepository The repository handling the authentication.
  * @property tasksRepository The repository storing the [Task]s.
@@ -89,11 +87,10 @@ interface DataRepository {
   }
 
   /**
-   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline, an action on a
-   * member of the same event still waits, or a change of one of the [changedTasks] it writes still
-   * waits: so that it is sent after them, in the order they were made.
+   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action on
+   * its event or a change of one of the [changedTasks] it writes waits, so that it is sent after
+   * them.
    *
-   * @param changedTasks The ids of the tasks [action] writes.
    * @return true if the action was kept, and must not be written now.
    */
   private suspend fun keptForLater(action: MemberAction, changedTasks: List<String>): Boolean {
@@ -474,12 +471,8 @@ interface DataRepository {
   }
 
   /**
-   * Removes the member [userId] from [event], as [quitEvent] and [kickMember] describe.
-   *
-   * @param kick The kick that removes them, kept for later when it cannot be written now; null when
-   *   they quit, which is refused while a change of one of their tasks still waits.
-   * @param user The user [userId] if already read. Otherwise it is read only once the kick is known
-   *   to be written now, since the phone may not have it offline.
+   * Removes [userId] from [event], as [quitEvent] and [kickMember] describe. [kick] is null when
+   * they quit. Unless given, [user] is read only once the kick is known to be written now.
    */
   private suspend fun leaveEvent(
       event: Event,
@@ -542,10 +535,8 @@ interface DataRepository {
    * their [com.android.festivar.model.event.role.Role] must have the permission to kick and be
    * strictly above the one of [userId]. The Firestore rules check it again on the server.
    *
-   * Offline, or while an action on a member of the event or a change of one of the tasks of
-   * [userId] still waits, the kick is checked on the data the phone has, then kept in
-   * [pendingChanges] and done again after them (see [MemberAction]). The user and the chats are
-   * then not read.
+   * Offline, or behind a waiting action on the event or change of the tasks of [userId], the kick
+   * is kept in [pendingChanges] once checked on the data the phone has (see [MemberAction]).
    *
    * @param eventId The identifier of the [Event].
    * @param actorId The [User.uid] of the member who kicks.
@@ -572,9 +563,8 @@ interface DataRepository {
    *
    * The [Event.tasks] of the stored event are replaced by the tasks stored in [tasksRepository].
    *
-   * Offline, or while an action on a member of the event or a change of one of the tasks it writes
-   * still waits, the change is checked on the data the phone has, then kept in [pendingChanges] and
-   * done again after them (see [MemberAction]). The user is then not read.
+   * Offline, or behind a waiting action on the event or change of the tasks it writes, the change
+   * is kept in [pendingChanges] once checked on the data the phone has (see [MemberAction]).
    *
    * @param eventId The identifier of the [Event].
    * @param actorId The [User.uid] of the member who changes the role.

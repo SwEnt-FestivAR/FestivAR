@@ -23,11 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * [EventRepositoryFirebase] with a fake Firestore whose answers are ready at once, for the actions
- * on members waiting offline. The instrumented tests check the rest with the Firebase emulator.
- *
- * Under Robolectric, since the store turns the changes into JSON with the `org.json` of Android.
- *
+ * [EventRepositoryFirebase] with a fake Firestore, under Robolectric for the JSON of the store.
  * `e1` is stored owned by alice, with bob as staff and no task.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -95,10 +91,7 @@ class EventRepositoryFirebaseFakeDbTest {
   private fun repository(online: Boolean) =
       EventRepositoryFirebase(db, pendingChanges = { store }, isOnline = { online })
 
-  /**
-   * Breaks if a kick or a change of role still waiting is not shown on the event read offline, or
-   * is shown online, where a write would send the event with it before the action is sent.
-   */
+  /** Breaks if a waiting kick or role change is not shown offline, or is shown online. */
   @Test
   fun getEvent_showsTheWaitingMemberActionsOfflineOnly() = runTest {
     val stored = repository(online = true).getEvent("e1")
