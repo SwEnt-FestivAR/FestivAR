@@ -149,3 +149,4 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
 - [[State components]] (`FilterChip`)
 - [[Layout components]] (`SectionLabel`)
 - [[Dialogs]] (`FestivarDiscardDialog` for leaving a form)
+- [[Form back handling]] (what going back does on a form)
