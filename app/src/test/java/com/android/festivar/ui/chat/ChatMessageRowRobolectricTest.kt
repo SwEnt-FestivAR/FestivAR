@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +23,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNoteTestTags
 import io.mockk.mockk
 import java.time.Duration
 import java.time.ZoneOffset
@@ -247,6 +251,36 @@ class ChatMessageRowRobolectricTest {
     // The corner of the flat waveform shows the bubble: everything else is drawn by the bars.
     val bubble = flat[0, 0]
     assertTrue(drawnPixels(loud, bubble) > drawnPixels(flat, bubble))
+  }
+
+  /** Breaks if the player of a voice message does not show how far the message was played. */
+  @Test
+  fun voiceMessageShowsHowFarItWasPlayed() {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatMessageRow(
+            message = voiceMessageWith(List(40) { 1f }),
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "14:00",
+            isPlaying = true,
+            position = Duration.ofSeconds(7),
+        )
+      }
+    }
+
+    composeTestRule
+        .onNodeWithTag(VoiceNoteTestTags.VOICE_NOTE_DURATION, useUnmergedTree = true)
+        .assertTextEquals("0:07")
+    composeTestRule
+        .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        .assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo,
+                ProgressBarRangeInfo(0.5f, 0f..1f),
+            )
+        )
   }
 
   /** A voice message whose note has the [bars] as its waveform. */
