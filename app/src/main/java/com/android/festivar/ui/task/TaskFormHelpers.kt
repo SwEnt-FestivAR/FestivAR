@@ -8,7 +8,9 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
+import com.android.festivar.ui.components.datetime.endAt
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import java.time.Duration
 import java.time.ZoneId
@@ -39,10 +41,10 @@ data class TaskFormState(
     val allowPast: Boolean = false,
 ) {
   val startDateTime: ZonedDateTime?
-    get() = range.startDate?.atTime(range.startTime ?: START_OF_DAY)?.atZone(zone)
+    get() = range.startAt(zone)
 
   val endDateTime: ZonedDateTime?
-    get() = range.endDate?.atTime(range.endTime ?: END_OF_DAY)?.atZone(zone)
+    get() = range.endAt(zone)
 
   /**
    * The title error. It only appears once the title has been edited, so that an untouched form does

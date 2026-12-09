@@ -17,14 +17,14 @@ import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.datetime.endAt
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
 import com.android.festivar.ui.event.EventImageState
 import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
-import com.android.festivar.ui.event.computeEndDateTime
-import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
 import java.time.ZoneId
@@ -84,10 +84,10 @@ data class CreateEventUIState(
       )
 
   val startDateTime: ZonedDateTime?
-    get() = computeStartDateTime(range.startDate, range.startTime, zone)
+    get() = range.startAt(zone)
 
   val endDateTime: ZonedDateTime?
-    get() = computeEndDateTime(range.endDate, range.endTime, zone)
+    get() = range.endAt(zone)
 
   val nameError: FieldError?
     get() = validateEventName(name, nameEdited)
