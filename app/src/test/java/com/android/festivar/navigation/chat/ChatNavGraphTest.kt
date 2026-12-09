@@ -227,7 +227,10 @@ class ChatNavGraphTest {
     composeTestRule.onNodeWithTag(MyChatsScreenTestTags.TITLE).assertIsDisplayed()
   }
 
-  /** Breaks if clicking the details button on the chat screen does not open chat details and back does not return. */
+  /**
+   * Breaks if clicking the details button on the chat screen does not open chat details and back
+   * does not return.
+   */
   @Test
   fun chatScreenOpensChatDetailsAndBackReturns() {
     val dataRepository = staffDataRepository()
@@ -244,7 +247,10 @@ class ChatNavGraphTest {
     composeTestRule.runOnIdle { navController.navigate(AppScreens.chat(EVENT_ID, EVENT_ID)) }
 
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SCREEN).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(ChatScreenTestTags.DETAILS_BUTTON).assertIsDisplayed().performClick()
+    composeTestRule
+        .onNodeWithTag(ChatScreenTestTags.DETAILS_BUTTON)
+        .assertIsDisplayed()
+        .performClick()
 
     composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.TITLE).assertIsDisplayed()
     assertEquals(
