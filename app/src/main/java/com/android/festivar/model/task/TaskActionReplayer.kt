@@ -72,47 +72,59 @@ class TaskActionReplayer(
   }
 
   /** Does [action] if it is still possible on the latest data, or tells why it is not. */
-  private suspend fun apply(action: TaskAction): ReplayResult {
-    val uid = action.userId
-    return when (action.type) {
-      TaskActionType.TAKE -> {
-        val task = data.tasksRepository.getTask(action.taskId)
-        if (task.assignees.any { it.uid == uid }) return ReplayResult.Applied
-        val event = data.eventsRepository.getEvent(task.eventId)
-        if (!event.allows(uid, Permission.CAN_TAKE_TASK)) return refusedByRole("take")
-        data.joinTask(action.taskId, uid)
-        ReplayResult.Applied
+  private suspend fun apply(action: TaskAction): ReplayResult =
+      when (action.type) {
+        TaskActionType.TAKE -> take(action.taskId, action.userId)
+        TaskActionType.GIVE_BACK -> giveBack(action.taskId, action.userId)
+        TaskActionType.MARK_DONE -> markDone(action.taskId, action.userId)
+        TaskActionType.CREATE -> create(action.taskId, action.userId, checkNotNull(action.task))
       }
-      TaskActionType.GIVE_BACK -> {
-        val task = data.tasksRepository.getTask(action.taskId)
-        if (task.assignees.none { it.uid == uid }) return ReplayResult.Applied
-        data.quitTask(action.taskId, uid)
-        ReplayResult.Applied
-      }
-      TaskActionType.MARK_DONE -> {
-        val task = data.tasksRepository.getTask(action.taskId)
-        if (task.completed) return ReplayResult.Applied
-        val event = data.eventsRepository.getEvent(task.eventId)
-        if (uid !in event.roles || !event.canMarkTaskDone(uid, task)) {
-          return refusedByRole("mark done")
-        }
-        data.markTaskDone(action.taskId, uid)
-        ReplayResult.Applied
-      }
-      TaskActionType.CREATE -> {
-        if (exists(action.taskId)) return ReplayResult.Applied
-        val task = readStoredTask(action.taskId, checkNotNull(action.task))
-        val event = data.eventsRepository.getEvent(task.eventId)
-        if (!event.allows(uid, Permission.CAN_CREATE_TASK)) return refusedByRole("create")
-        val unable =
-            task.assignees.map { it.uid }.filterNot { event.roles[it]?.canHoldTasks == true }
-        if (unable.isNotEmpty()) {
-          return ReplayResult.Refused("These assignees can no longer hold the task: $unable.")
-        }
-        data.addTask(task)
-        ReplayResult.Applied
-      }
+
+  /** Makes [uid] take task [taskId], if they are still a member allowed to take it. */
+  private suspend fun take(taskId: String, uid: String): ReplayResult {
+    val task = data.tasksRepository.getTask(taskId)
+    if (task.assignees.any { it.uid == uid }) return ReplayResult.Applied
+    val event = data.eventsRepository.getEvent(task.eventId)
+    if (!event.allows(uid, Permission.CAN_TAKE_TASK)) return refusedByRole("take")
+    data.joinTask(taskId, uid)
+    return ReplayResult.Applied
+  }
+
+  /** Makes [uid] give task [taskId] back, if they still hold it. */
+  private suspend fun giveBack(taskId: String, uid: String): ReplayResult {
+    val task = data.tasksRepository.getTask(taskId)
+    if (task.assignees.none { it.uid == uid }) return ReplayResult.Applied
+    data.quitTask(taskId, uid)
+    return ReplayResult.Applied
+  }
+
+  /** Marks task [taskId] done for [uid], if they are still a member allowed to. */
+  private suspend fun markDone(taskId: String, uid: String): ReplayResult {
+    val task = data.tasksRepository.getTask(taskId)
+    if (task.completed) return ReplayResult.Applied
+    val event = data.eventsRepository.getEvent(task.eventId)
+    if (uid !in event.roles || !event.canMarkTaskDone(uid, task)) {
+      return refusedByRole("mark done")
     }
+    data.markTaskDone(taskId, uid)
+    return ReplayResult.Applied
+  }
+
+  /**
+   * Creates task [taskId] from its stored [fields], if [uid] is still a member allowed to create it
+   * and its assignees can still hold tasks.
+   */
+  private suspend fun create(taskId: String, uid: String, fields: Map<String, Any?>): ReplayResult {
+    if (exists(taskId)) return ReplayResult.Applied
+    val task = readStoredTask(taskId, fields)
+    val event = data.eventsRepository.getEvent(task.eventId)
+    if (!event.allows(uid, Permission.CAN_CREATE_TASK)) return refusedByRole("create")
+    val unable = task.assignees.map { it.uid }.filterNot { event.roles[it]?.canHoldTasks == true }
+    if (unable.isNotEmpty()) {
+      return ReplayResult.Refused("These assignees can no longer hold the task: $unable.")
+    }
+    data.addTask(task)
+    return ReplayResult.Applied
   }
 
   /** Whether the task [taskId] is stored on the server. */

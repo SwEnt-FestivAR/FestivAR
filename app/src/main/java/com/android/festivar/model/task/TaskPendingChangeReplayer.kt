@@ -21,6 +21,10 @@ private const val TAG = "TaskPendingChangeReplayer"
  * erase their change. It is refused if the task was deleted or changed on the server, and counted
  * as written if the server already has it, as when the app stopped right after sending it.
  *
+ * The fields the task actions change ([TASK_ACTION_FIELDS]) are neither compared nor written: they
+ * change only through the actions, done on the latest data of the server. So an edit is not refused
+ * because someone took the task, or because of an action made offline before it.
+ *
  * @param db the Firestore instance the edits are sent to.
  */
 class TaskPendingChangeReplayer(private val db: FirebaseFirestore) : PendingChangeReplayer {
@@ -41,15 +45,15 @@ class TaskPendingChangeReplayer(private val db: FirebaseFirestore) : PendingChan
     return try {
       db.runTransaction { transaction ->
             // A task that no longer exists has no data.
-            val server = transaction.get(document).data
+            val server = transaction.get(document).data?.minus(TASK_ACTION_FIELDS)
+            val data = change.data - TASK_ACTION_FIELDS
             when {
               server == null -> ReplayResult.Refused("The task was deleted.")
-              sameValues(server.filterKeys { it in change.data.keys }, change.data) ->
-                  ReplayResult.Applied
-              !sameValues(server, change.baseData) ->
+              sameValues(server.filterKeys { it in data.keys }, data) -> ReplayResult.Applied
+              !sameValues(server, change.baseData?.minus(TASK_ACTION_FIELDS)) ->
                   ReplayResult.Refused("The task changed on the server.")
               else -> {
-                transaction.update(document, change.data)
+                transaction.update(document, data)
                 ReplayResult.Applied
               }
             }

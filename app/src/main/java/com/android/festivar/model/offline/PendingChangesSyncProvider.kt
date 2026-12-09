@@ -54,8 +54,8 @@ object PendingChangesSyncProvider {
 
   /**
    * The replayers of the app on [db]: the task edits, and the task actions done on the server as it
-   * is. Their tasks repository has no edit waiting and is always online, so that a task is read as
-   * the server has it, and a task marked done is written at once.
+   * is. Their repositories have no change waiting and are always online, so that an action replayed
+   * is not read as already done, and is written at once.
    */
   internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
     val none = PendingChangesStore()
@@ -64,7 +64,10 @@ object PendingChangesSyncProvider {
         DataRepositoryFirebase(
             tasksRepository = tasks,
             eventsRepository = EventRepositoryFirebase(db),
-            usersRepository = UsersRepositoryFirebase(db),
+            usersRepository =
+                UsersRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
+            pendingChangesStore = { none },
+            online = { true },
         )
     return listOf(TaskPendingChangeReplayer(db), TaskActionReplayer(server, tasks::readStoredTask))
   }

@@ -496,15 +496,18 @@ class TaskDetailsViewModelTest {
   }
 
   /**
-   * Breaks if markDone() reads the task again after saving it: it already knows the completed
-   * version. The one read before saving is the check of the latest role.
+   * Breaks if markDone() writes back the task the screen shows instead of the latest stored one,
+   * erasing what someone else changed since, or does not show the task as saved.
    */
   @Test
-  fun markDone_showsTheCompletedTaskWithoutReadingItAgain() {
+  fun markDone_completesTheLatestTask() {
     val vm = viewModel(task(assignees = listOf(me)))
-    val readsBefore = repository.getCalls
+    runBlocking {
+      repository.local.editTask("t1", stored().copy(description = "Changed by someone else"))
+    }
     vm.markDone()
-    assertEquals(readsBefore + 1, repository.getCalls)
+    assertEquals("Changed by someone else", stored().description)
+    assertTrue(stored().completed)
     assertEquals(stored(), vm.uiState.value.task)
   }
 

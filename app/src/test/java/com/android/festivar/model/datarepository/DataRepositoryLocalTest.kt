@@ -24,6 +24,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.spyk
 import java.io.IOException
 import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
@@ -401,6 +402,22 @@ class DataRepositoryLocalTest {
 
     assertTrue(taskIds("e1").isEmpty())
     assertUser("alice", emptyList(), emptyList())
+    assertUser("bob", listOf("e1", "e2"), listOf("t2"))
+  }
+
+  /**
+   * Breaks if an owner who also holds their task is written twice when it is deleted, once as an
+   * assignee and once as its owner, or keeps it in their tasks.
+   */
+  @Test
+  fun deleteTask_heldByItsOwner_removesItFromTheOwnerOnce() = runTest {
+    dataRepository.joinTask("t1", "alice")
+    val users = spyk(usersRepository)
+
+    repositoryWith(users = users).deleteTask("t1")
+
+    coVerify(exactly = 1) { users.editUser("alice", any()) }
+    assertUser("alice", listOf("e1"), emptyList())
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
   }
 

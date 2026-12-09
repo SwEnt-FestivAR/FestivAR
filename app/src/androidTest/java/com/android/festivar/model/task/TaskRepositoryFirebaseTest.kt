@@ -615,16 +615,19 @@ class TaskRepositoryFirebaseTest {
     assertTrue(store.changes.value.isEmpty())
   }
 
-  /** Breaks if a task edited offline is read back offline as it was before the edit. */
+  /**
+   * Breaks if a task edited offline is read back offline as it was before the edit, or with the
+   * completion of the edit, which only an action changes.
+   */
   @Test
   fun getTask_offline_showsTheEditMadeOffline() = runBlocking {
     repository.addTask(task)
     repository.getTask(task.taskId)
     val offline = offlineRepository(PendingChangesStore())
-    val edited = task.copy(title = "Edited offline", completed = true)
+    val edited = task.copy(title = "Edited offline")
 
     val read = whileOffline {
-      offline.editTask(task.taskId, edited)
+      offline.editTask(task.taskId, edited.copy(completed = true))
       offline.getTask(task.taskId)
     }
 
