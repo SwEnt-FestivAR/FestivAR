@@ -91,6 +91,25 @@ class ChatRepositoryFirebaseTest {
     assertEquals(IllegalArgumentException::class.java, invocationError.cause!!::class.java)
   }
 
+  /**
+   * Breaks if a chat whose eventId is not a string escapes as another error than
+   * IllegalArgumentException, which the chat lists skip.
+   */
+  @Test
+  fun documentToChat_rejectsNonStringEventId() {
+    val chatId = "chat-1"
+    val document = mockk<DocumentSnapshot>()
+    every { document.exists() } returns true
+    every { document.id } returns chatId
+    every { document.get("eventId") } returns 42L
+    val invocationError =
+        assertThrows(InvocationTargetException::class.java) {
+          converter.invoke(repository, document)
+        }
+    assertEquals(IllegalArgumentException::class.java, invocationError.cause!!::class.java)
+    assertTrue(invocationError.cause!!.message!!.contains(chatId))
+  }
+
   /** Breaks if getAllChats fails to return the list of chats from Firestore. */
   @Test
   fun getAllChats_returnsList() = runTest {
