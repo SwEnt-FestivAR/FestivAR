@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, chat]
 area: Chat
 ---
@@ -11,7 +12,7 @@ Inside [[Chat conversation]] a user can attach one image to a message, with an o
 
 1. **Pick.** The image button at the start of the input bar (content description "Attach image") opens the system content picker (`ActivityResultContracts.GetContent`) with the MIME type `image/*`. The button is disabled while `canSend` is false.
 2. **Preview.** The picked image appears as an 80dp square thumbnail above the input row, with a small round close button in its top end corner. The close button removes the selection. Cancelling the picker keeps the previous selection; picking again replaces it. Only one image can be selected.
-3. **Send.** With an image selected, the send icon is enabled even when the text is blank. Tapping it calls `sendImageMessage(uri, contentResolver, cacheDir, text)` with the current text as caption. The thumbnail and the text stay in the input bar while the message is being sent.
+3. **Send.** With an image selected, the send icon is enabled even when the text is blank. Tapping it calls `sendImageMessage(uri, contentResolver, cacheDir, text)` with the current text as caption. The thumbnail and the text stay in the input bar while the message is being sent, and the text field, the close button of the thumbnail, the image button and the send icon are disabled until the send ends, also after a failure.
 4. **Checks before upload** (in the ViewModel):
    - the MIME type reported by the `ContentResolver` must exist and start with `image/`;
    - the MIME type must map to a file extension in `MimeTypeMap`;
