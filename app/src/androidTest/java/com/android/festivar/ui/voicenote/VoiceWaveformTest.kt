@@ -13,9 +13,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -152,14 +149,7 @@ class VoiceWaveformTest {
   fun progressIsGivenToAccessibilityServices() {
     draw(LOUD_BARS, width = widthFor(40), progress = 0.5f)
 
-    composeTestRule
-        .onNodeWithTag(WAVEFORM)
-        .assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.ProgressBarRangeInfo,
-                ProgressBarRangeInfo(0.5f, 0f..1f),
-            )
-        )
+    composeTestRule.onNodeWithTag(WAVEFORM).assert(hasProgress(0.5f))
   }
 
   private companion object {

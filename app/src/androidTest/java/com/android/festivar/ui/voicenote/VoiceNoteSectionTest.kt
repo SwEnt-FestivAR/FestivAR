@@ -4,7 +4,6 @@ package com.android.festivar.ui.voicenote
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -110,17 +109,7 @@ class VoiceNoteSectionTest {
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
-  /** The waveform, the only node of the section that gives a progress. */
-  private fun waveform() =
-      composeTestRule.onNode(
-          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-      )
-
-  private fun hasProgress(progress: Float) =
-      SemanticsMatcher.expectValue(
-          SemanticsProperties.ProgressBarRangeInfo,
-          ProgressBarRangeInfo(progress, 0f..1f),
-      )
+  private fun waveform() = composeTestRule.waveform()
 
   /** The label is drawn in capitals by `SectionLabel`, so it is matched without the case. */
   private fun label() =
@@ -367,7 +356,7 @@ class VoiceNoteSectionTest {
 
   /** Breaks if the section does not give the position of a playing note to its player. */
   @Test
-  fun playingNoteShowsTheTimeElapsed() {
+  fun sectionGivesThePositionToThePlayer() {
     show(
         VoiceNoteUiState(
             note = note,
@@ -380,9 +369,9 @@ class VoiceNoteSectionTest {
     waveform().assert(hasProgress(0.5f))
   }
 
-  /** Breaks if the part played is lost when the note is paused. */
+  /** Breaks if the section does not give the position of a paused note to its player. */
   @Test
-  fun pausedNoteKeepsThePartPlayed() {
+  fun sectionGivesThePausedPositionToThePlayer() {
     show(
         VoiceNoteUiState(
             note = note,

@@ -12,9 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -80,17 +77,7 @@ class VoiceNotePlayerTest {
     AppTheme { PlayerCard(CARD, isPlaying = isPlaying, position = position, trailing = trailing) }
   }
 
-  /** The waveform, the only node of the card that gives a progress. */
-  private fun waveform() =
-      composeTestRule.onNode(
-          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-      )
-
-  private fun hasProgress(progress: Float) =
-      SemanticsMatcher.expectValue(
-          SemanticsProperties.ProgressBarRangeInfo,
-          ProgressBarRangeInfo(progress, 0f..1f),
-      )
+  private fun waveform() = composeTestRule.waveform()
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
