@@ -1024,6 +1024,24 @@ class TaskDetailsViewModelTest {
     assertEquals(0, repository.editCalls)
   }
 
+  /**
+   * Breaks if a task that cannot be read at the tap, e.g. offline, is taken for a deleted one and
+   * closes the screen, instead of keeping it open with the save error and writing nothing.
+   */
+  @Test
+  fun take_whenTheTaskCannotBeReadAtTheTap_staysAndShowsTheSaveError() {
+    val vm = viewModel(task())
+    repository.getFailure = IOException("offline")
+
+    vm.take()
+
+    assertTrue(vm.uiState.value.permissions.seeTaskPermission)
+    assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(0, repository.editCalls)
+  }
+
   /** Breaks if giving back a task deleted meanwhile keeps the screen open or shows an error. */
   @Test
   fun giveBack_onATaskDeletedMeanwhile_leavesTheScreen() {
