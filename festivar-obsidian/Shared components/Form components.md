@@ -138,13 +138,12 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
 
 ## FormTopBar, FormSaveBar and formColumn
 
-File `ui/components/forms/FormBars.kt`: the bars that the event forms and the task forms share. Each form passes its own tags and the look of its button.
+File `ui/components/forms/FormBars.kt`: the bars that the event forms and the task forms share. Each form passes its own tags. The save button has one look for every form: the Figma one, with a beige disabled state.
 
 - `FormTopBar(title, backDescription, tags, onBack)`: a `TopAppBar` with the title and an outlined back arrow.
-- `FormSaveBar(submit, canSubmit, errorMsg, tags, style, onSubmit, isSaving = false)`: the error line above the save button. While `isSaving` the button shows a spinner instead of its text, only when the tags have a `savingIndicator`.
+- `FormSaveBar(submit, canSubmit, errorMsg, tags, onSubmit, isSaving = false)`: the error line above the save button. While `isSaving` the button shows a spinner instead of its text, only when the tags have a `savingIndicator`.
 - `Modifier.formColumn(padding, fieldsPadding)`: fills the screen, scrolls, and keeps the fields `fieldsPadding` from the edges.
 - `FormBarTags(title, backButton, submitButton, saveError, savingIndicator = null)`: the test tags of the bars.
-- `FormSaveBarStyle(height, cornerRadius, horizontalPadding, verticalPadding, colors)`: how the button looks. The event forms and the task forms still have their own looks (48dp and 52dp high), kept in `EventForm.kt` and `TaskForm.kt`.
 
 Used in: `ui/event/EventForm.kt` ([[Events]]), `ui/task/TaskForm.kt` ([[Tasks]]).
 
