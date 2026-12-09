@@ -2,12 +2,11 @@
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar
 
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -57,6 +56,7 @@ import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
@@ -659,12 +659,9 @@ class EndToEndTest {
         .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
         .assertIsEnabled()
         .performClick()
-    // Saving opens the details of the new task; the tag is waited on, with its text, because the
-    // form's field holds the same text while the form leaves
+    // Saving opens the details of the new task
     waitUntil("the details of the task \"$title\"", TIMEOUT) {
-      composeTestRule.onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE).fetchSemanticsNodes().any {
-        it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == title
-      }
+      composeTestRule.taskDetailsShow(title)
     }
     Espresso.pressBack()
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)

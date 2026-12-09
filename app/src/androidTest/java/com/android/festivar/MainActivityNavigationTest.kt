@@ -4,12 +4,11 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -63,6 +62,7 @@ import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
 import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.edit.EditTaskScreenTestTags
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
@@ -590,12 +590,9 @@ class MainActivityNavigationTest {
         .performTextInput("Hang the banner")
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
 
-    // Saving opens the details of the new task and drops the form. The details title tag is
-    // matched with its text, because the title also sits in the form's field while it leaves.
+    // Saving opens the details of the new task and drops the form
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE).fetchSemanticsNodes().any {
-        it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Hang the banner"
-      }
+      composeTestRule.taskDetailsShow("Hang the banner")
     }
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
 
@@ -915,9 +912,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE).fetchSemanticsNodes().any {
-        it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") == "Hang the banner"
-      }
+      composeTestRule.taskDetailsShow("Hang the banner")
     }
     composeTestRule
         .onNodeWithTag(TaskDetailsScreenTestTags.TITLE)
