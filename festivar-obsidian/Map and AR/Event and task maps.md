@@ -6,7 +6,7 @@ area: Map and AR
 ---
 # Event and task maps
 
-Any signed-in user who can open the details of an event or of a task sees a small Google map centred on its location, with a pin on it, when the event or task has a stored location with coordinates. The map is read-only: it cannot be moved, zoomed or tapped. A full-screen, movable map component (`FullScreenMap`) also exists but no production screen opens it yet. There are no role checks in this code; the surrounding screens decide who sees them.
+Any signed-in user who can open the details of an event or of a task sees a small Google map centred on its location, with a pin on it, when the event or task has a stored location with coordinates. The map is read-only: it cannot be moved, zoomed or tapped. The map screens of an event and of a task show a full-screen, movable map (`FullScreenMap`). There are no role checks in this code; the surrounding screens decide who sees them.
 
 ## Behaviour
 
@@ -25,7 +25,7 @@ Limit in the current code: no production form saves a location with coordinates 
 ## Screen
 
 `app/src/main/java/com/android/festivar/ui/components/map/FestivarMap.kt`
-- `FestivarMap(cameraCenter: GeoPosition, modifier, gesturesEnabled: Boolean = false, content: @Composable () -> Unit = {})`: a `GoogleMap` (maps-compose) with test tag `FestivarMapTestTags.MAP` (`"festivar_map"`). It draws nothing by itself; markers and polygons are passed as `content`. It takes the size of its modifier.
+- `FestivarMap(cameraCenter: GeoPosition, modifier, gesturesEnabled: Boolean = false, contentPadding, onMapClick: (GeoPosition) -> Unit = {}, content: @Composable () -> Unit = {})`: a `GoogleMap` (maps-compose) with test tag `FestivarMapTestTags.MAP` (`"festivar_map"`). It draws nothing by itself; markers and polygons are passed as `content`. It takes the size of its modifier. `onMapClick` receives a tap on the map, and also a tap on the name of a Google Maps place. `contentPadding` is the covered part of the map, where the Google credit is not drawn.
 - Helpers (internal): `mapPropertiesFor(darkTheme, context)`, `mapUiSettingsFor(gesturesEnabled)`, `rememberFestivarCameraState(cameraCenter)` (builds the camera target from the center and zoom 16). `mapPropertiesFor` gets its `darkTheme` from `ColorScheme.isDark()`, which is defined in `ui/theme/Theme.kt` (see [[Theme]]).
 - State held: the `CameraPositionState`; `MapProperties` remembered per `darkTheme`; `MapUiSettings` remembered per `gesturesEnabled`.
 
@@ -36,12 +36,15 @@ Limit in the current code: no production form saves a location with coordinates 
 `app/src/main/java/com/android/festivar/ui/components/map/MapPin.kt`
 - `enum class MapPinKind(drawable, size, testTag)`: `EVENT` (`R.drawable.ic_map_pin_event`, 56 dp, `"map_pin_event"`), `TASK` (`R.drawable.ic_map_pin_task`, 40 dp, `"map_pin_task"`). The two tags are the constants `MapPinTestTags.EVENT` and `MapPinTestTags.TASK`.
 - `MapPinImage(kind, modifier)`: the image alone, no content description.
-- `MapPin(location: GeoPosition, kind: MapPinKind)`: a `MarkerComposable` at `location.toLatLng()` anchored on `MapPinAnchor`. The kind of a pin must not change after it is first drawn: the marker draws it once.
-- `GeoPosition.toLatLng()` (internal): `LatLng(latitude, longitude)`.
+- `MapPin(location: GeoPosition, kind: MapPinKind, centersOnTap: Boolean = true)`: a `MarkerComposable` at `location.toLatLng()` anchored on `MapPinAnchor`. The kind of a pin must not change after it is first drawn: the marker draws it once. With `centersOnTap = false`, a tap on the pin does not move the camera.
+- `GeoPosition.toLatLng()` (internal): `LatLng(latitude, longitude)`, and `LatLng.toGeoPosition()` the other way.
 - Each of these files also holds internal previews: `FestivarMapPreview`, `MapCardPreview`, `MapPinImagePreview`, `MapPinPreview`, `FullScreenMapPreview` (and `TaskMapCardPreview` in `TaskMapCard.kt`).
 
 `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
-- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. It has no production caller: only its preview uses it.
+- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, contentPadding, onMapClick, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. The event and task map screens open it.
+
+`app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`
+- `PositionContent(choice, cameraCenter, pinKind, title, hint, onBack, onMapClick, onNameChange, modifier, action)`: the stateless content of the position screens: a `FullScreenMap` with the pin of `choice`, and a `MapSheet` at the bottom. Without a position the sheet shows `title` and `hint`; with one, `title`, the name field (tag `PositionContentTestTags.NAME_FIELD`) and the `action` slot. The map is padded by the height of the sheet on top and bottom, so the Google credit stays visible and the camera center does not move. No screen uses it yet.
 
 Callers outside this area (owned by other notes):
 - `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location: GeoPosition)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
@@ -51,6 +54,8 @@ Callers outside this area (owned by other notes):
 
 None. These composables are stateless and receive `GeoPosition` values from the event and task details screens, which read them from `Event.location` and `Task.location`.
 
+`PositionChoice(position, name)` (`PositionChoice.kt`) is the place being chosen, for a position screen to keep in its UI state: `placeAt` moves the pin, `rename` cuts the name at `PLACE_NAME_MAX_LENGTH` (200), and `location` is `null` until there is a position and a name which is not blank, then holds the trimmed name.
+
 ## Model
 
 - `GeoPosition(latitude, longitude)` from [[Map geometry]].
@@ -58,7 +63,7 @@ None. These composables are stateless and receive `GeoPosition` values from the 
 
 ## Navigation
 
-No route of its own. `FullScreenMap` takes an `onBack` callback but is not registered in any nav graph.
+No route of its own. `FullScreenMap` takes an `onBack` callback, given by the screen that shows it.
 
 ## Files
 
@@ -66,6 +71,7 @@ No route of its own. `FullScreenMap` takes an `onBack` callback but is not regis
 - `app/src/main/java/com/android/festivar/ui/components/map/MapCard.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/MapPin.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
+- `app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`, `PositionChoice.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`
