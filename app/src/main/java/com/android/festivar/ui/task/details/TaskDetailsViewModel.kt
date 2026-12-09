@@ -359,10 +359,8 @@ class TaskDetailsViewModel(
   // editTask overwrites the whole task, so two users acting at once can lose a change:
   // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
   // save stores the change and returns the task to show. When stillStatus or stillAllowed is
-  // given, the latest stored task is read once, and the screen leaves if it was deleted. When
-  // stillStatus is given, that task must still have it: otherwise nothing is saved and that task is
-  // shown. When stillAllowed is given, it is then checked on the latest permissions: if it no
-  // longer holds, nothing is saved and the latest permissions are shown.
+  // given, latestTaskAllows checks them on the latest stored task first: if the action no longer
+  // applies, nothing is saved.
   private fun saveIf(
       allowed: (TaskDetailsUiState) -> Boolean,
       stillAllowed: ((TaskDetailsPermissions) -> Boolean)? = null,
@@ -373,53 +371,7 @@ class TaskDetailsViewModel(
 
     viewModelScope.launch {
       try {
-        if (stillStatus != null || stillAllowed != null) {
-          // Read the task as it is stored now, once, for both checks below.
-          val latestTask =
-              try {
-                repository.getTask(taskId)
-              } catch (e: NoSuchElementException) {
-                // The task was deleted meanwhile: drop it and take away the right to see it, so
-                // that the screen leaves.
-                Log.w(LOG_TAG, "Task $taskId was deleted meanwhile", e)
-                _uiState.update {
-                  it.copy(
-                      task = null,
-                      permissions = TaskDetailsPermissions(seeTaskPermission = false),
-                      isUpdating = false,
-                  )
-                }
-                return@launch
-              }
-
-          // The badge the stored task would have on this screen (open, taken, yours or done).
-          val latestStatus = _uiState.value.copy(task = latestTask).status
-          if (stillStatus != null && latestStatus != stillStatus) {
-            // The task changed so that the action no longer applies (e.g. done or full): save
-            // nothing, show the stored task with its permissions, and say that it changed.
-            Log.w(LOG_TAG, "Task $taskId changed meanwhile")
-            val permissions = latestPermissionsOrNull(latestTask)
-            _uiState.update {
-              it.copy(
-                  task = latestTask,
-                  permissions = permissions ?: it.permissions,
-                  isUpdating = false,
-                  errorMsg = R.string.task_details_task_changed,
-              )
-            }
-            return@launch
-          }
-
-          if (stillAllowed != null) {
-            // The role of the user may have changed: check it again before writing anything.
-            val latestPermissions = latestPermissions(latestTask)
-            if (!stillAllowed(latestPermissions)) {
-              Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
-              finishSaving(null, permissions = latestPermissions)
-              return@launch
-            }
-          }
-        }
+        if (!latestTaskAllows(stillStatus, stillAllowed)) return@launch
 
         // Every check passed: save the change, then show the saved task with its permissions.
         val saved = save(task)
@@ -431,6 +383,75 @@ class TaskDetailsViewModel(
         Log.e(LOG_TAG, "Error saving task $taskId", e)
         finishSaving(null, failed = true)
       }
+    }
+  }
+
+  /**
+   * Reads the latest stored task once and checks that the action still applies on it. If the task
+   * was deleted, the screen leaves. If [stillStatus] is given and the task no longer has that
+   * badge, it is shown with a message saying that it changed. If [stillAllowed] is given and the
+   * latest role of the user no longer allows the action, the latest permissions are shown.
+   *
+   * @param stillStatus the badge the action needs, or null to not check it.
+   * @param stillAllowed what the latest permissions must allow, or null to not check them.
+   * @return true if the action may be saved; false if it was refused, the state already showing
+   *   why.
+   * @throws Exception If the task or its event cannot be read: the action then fails as a save.
+   */
+  private suspend fun latestTaskAllows(
+      stillStatus: TaskStatus?,
+      stillAllowed: ((TaskDetailsPermissions) -> Boolean)?,
+  ): Boolean {
+    if (stillStatus == null && stillAllowed == null) return true
+    val latestTask = readLatestTaskOrLeave() ?: return false
+    if (stillStatus != null && _uiState.value.copy(task = latestTask).status != stillStatus) {
+      showChangedTask(latestTask)
+      return false
+    }
+    if (stillAllowed == null) return true
+    val latestPermissions = latestPermissions(latestTask)
+    if (stillAllowed(latestPermissions)) return true
+    Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
+    finishSaving(null, permissions = latestPermissions)
+    return false
+  }
+
+  /**
+   * The task as it is stored now, or null if it was deleted meanwhile: it is then dropped and the
+   * right to see it taken away, so that the screen leaves.
+   *
+   * @throws Exception If the task cannot be read for another reason: the action then fails as a
+   *   save.
+   */
+  private suspend fun readLatestTaskOrLeave(): Task? =
+      try {
+        repository.getTask(taskId)
+      } catch (e: NoSuchElementException) {
+        Log.w(LOG_TAG, "Task $taskId was deleted meanwhile", e)
+        _uiState.update {
+          it.copy(
+              task = null,
+              permissions = TaskDetailsPermissions(seeTaskPermission = false),
+              isUpdating = false,
+          )
+        }
+        null
+      }
+
+  /**
+   * Shows [latest], which changed so that the action no longer applies (e.g. done or full), with
+   * the permissions of the user on it, and says that it changed. Nothing is saved.
+   */
+  private suspend fun showChangedTask(latest: Task) {
+    Log.w(LOG_TAG, "Task $taskId changed meanwhile")
+    val permissions = latestPermissionsOrNull(latest)
+    _uiState.update {
+      it.copy(
+          task = latest,
+          permissions = permissions ?: it.permissions,
+          isUpdating = false,
+          errorMsg = R.string.task_details_task_changed,
+      )
     }
   }
 
