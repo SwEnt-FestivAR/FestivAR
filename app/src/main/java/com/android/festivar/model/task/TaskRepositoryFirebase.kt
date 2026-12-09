@@ -27,7 +27,13 @@ const val TASK_COLLECTION_PATH = "tasks"
  * The tasks stored in Firestore.
  *
  * Offline, an edit is kept in the pending changes instead of being written, and sent on reconnect.
- * Until then, the task is read as the edit leaves it.
+ * Until then, the task is read as the edit leaves it. A task created offline is read from its
+ * action until it is sent.
+ *
+ * Offline only, a task is also read as the waiting [TaskAction]s leave it, and the tasks created
+ * offline are listed with their event. Online, the actions are not read: an operation that writes
+ * from the tasks it reads, such as quitting an event, must not send an action before the action
+ * itself, nor list in an event a task the server does not have yet.
  *
  * @param db the Firestore instance of the tasks.
  * @param pendingChanges gives the store of the changes made offline; the one of the app by default.
@@ -51,29 +57,55 @@ class TaskRepositoryFirebase(
   }
 
   override suspend fun getAllTasks(eventId: String): List<Task> {
-    return taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
-      readWithWaitingEdit(it)
-    }
+    val stored =
+        taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
+          documentToTask(it)
+        }
+    if (isOnline()) return stored
+    val storedIds = stored.map { it.taskId }.toSet()
+    val created =
+        waitingCreations()
+            .filter { it.task?.get("eventId") == eventId && it.taskId !in storedIds }
+            .map { readWithWaitingChanges(it.taskId, checkNotNull(it.task)) }
+    return stored + created
   }
 
   override suspend fun getTask(taskId: String): Task {
+    waitingCreation(taskId)?.let {
+      return readWithWaitingChanges(taskId, checkNotNull(it.task))
+    }
     val document = taskCollection.document(taskId).getOrThrowIfNotCached()
     if (!document.exists()) {
       throw NoSuchElementException("Task '$taskId' does not exist.")
     }
-    return readWithWaitingEdit(document)
+    return documentToTask(document)
   }
 
+  /** The creations of tasks still waiting, in the order they were made. */
+  private fun waitingCreations(): List<TaskAction> =
+      pendingChanges().waitingTaskActions().filter { it.type == TaskActionType.CREATE }
+
+  /** The creation of task [taskId] still waiting, or null if there is none. */
+  private fun waitingCreation(taskId: String): TaskAction? =
+      waitingCreations().lastOrNull { it.taskId == taskId }
+
   /**
-   * The task of [document], as the edit still waiting for it leaves it, if there is one: so that an
-   * edit made offline is shown at once, before it is sent.
+   * Task [id] stored with [stored], as the edit still waiting for it leaves it, and offline the
+   * actions too: so that a change made offline is shown at once, before it is sent. The fields the
+   * actions change ([TASK_ACTION_FIELDS]) are not taken from the edit, which does not send them.
    */
-  private suspend fun readWithWaitingEdit(document: DocumentSnapshot): Task {
-    val waiting =
-        pendingChanges().changes.value.firstOrNull {
-          it.collection == TASK_COLLECTION_PATH && it.documentId == document.id
+  private suspend fun readWithWaitingChanges(id: String, stored: Map<String, Any?>): Task {
+    val store = pendingChanges()
+    val edit =
+        store.changes.value.firstOrNull {
+          it.collection == TASK_COLLECTION_PATH && it.documentId == id
         }
-    return if (waiting != null) dataToTask(document.id, waiting.data) else documentToTask(document)
+    val data =
+        if (edit == null) stored
+        else edit.data - TASK_ACTION_FIELDS + stored.filterKeys { it in TASK_ACTION_FIELDS }
+    val task = dataToTask(id, data)
+    return if (isOnline()) task
+    else task.withTaskActions(store.waitingTaskActions(), userRepo::getUser)
   }
 
   override suspend fun addTask(task: Task) {
@@ -92,9 +124,14 @@ class TaskRepositoryFirebase(
       newValue: Task,
   ) {
     require(taskId == newValue.taskId) { "The edited Task must keep its existing taskId." }
-    // While an edit of the task waits, the next one waits behind it, so that they are sent in
-    // order.
-    if (!isOnline() || pendingChanges().isWaiting(TASK_COLLECTION_PATH, taskId)) {
+    // While an edit or an action of the task waits, the edit waits behind it, so that they are
+    // sent in order: an edit written at once would send the assignees of an action not sent yet,
+    // and a task created offline does not exist on the server yet.
+    if (
+        !isOnline() ||
+            pendingChanges().isWaiting(TASK_COLLECTION_PATH, taskId) ||
+            pendingChanges().isActionWaitingOn(taskId)
+    ) {
       keepEdit(taskId, newValue)
       return
     }
@@ -111,14 +148,19 @@ class TaskRepositoryFirebase(
 
   /**
    * Keeps the edit of task [taskId] until it is sent, with the task as the phone has it, so that it
-   * is sent only if no one changed the task since. Returns once it is kept, without the server.
+   * is sent only if no one changed the task since. A task created offline is compared with the task
+   * as it is created. Returns once it is kept, without the server.
    *
    * @throws NoSuchElementException if the task does not exist.
    * @throws NotCachedException if the app is offline and the task was never loaded.
    */
   private suspend fun keepEdit(taskId: String, newValue: Task) {
-    val stored = taskCollection.document(taskId).getOrThrowIfNotCached()
-    if (!stored.exists()) throw NoSuchElementException("Task '$taskId' does not exist.")
+    val base =
+        waitingCreation(taskId)?.task
+            ?: taskCollection.document(taskId).getOrThrowIfNotCached().let { stored ->
+              if (!stored.exists()) throw NoSuchElementException("Task '$taskId' does not exist.")
+              stored.data
+            }
     pendingChanges()
         .add(
             PendingChange(
@@ -129,7 +171,7 @@ class TaskRepositoryFirebase(
                 data = newValue.toStoredData(),
                 // Not used when an edit of the task already waits: the store keeps the base of
                 // that one, the task as the phone had it before the first edit.
-                baseData = stored.data,
+                baseData = base,
             )
         )
   }
@@ -146,13 +188,17 @@ class TaskRepositoryFirebase(
         .await()
   }
 
+  /** The task of [document], as the changes still waiting for it leave it. */
   private suspend fun documentToTask(document: DocumentSnapshot): Task {
     // A document that does not exist has no data.
     val data = checkNotNull(document.data) { "Task '${document.id}' does not exist." }
-    return dataToTask(document.id, data)
+    return readWithWaitingChanges(document.id, data)
   }
 
-  /** Task [id] rebuilt from its stored [fields], without the changes still waiting. */
+  /**
+   * Task [id] rebuilt from its stored [fields], as they are kept with the creation of a task made
+   * offline, without the changes still waiting.
+   */
   internal suspend fun readStoredTask(id: String, fields: Map<String, Any?>): Task =
       dataToTask(id, fields)
 
