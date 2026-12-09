@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
 import androidx.navigation.NavBackStackEntry
@@ -18,14 +19,14 @@ class CreateTaskNavigator(
     private val backStackEntry: NavBackStackEntry,
     private val eventId: String,
 ) {
+  private val overview = AppScreens.taskOverview(eventId)
+
   /**
    * Pops back to the task overview of the event, only while the form is the current entry: a double
    * tap pops once, and a form opened twice leaves no copy on screen.
    */
   val onBack: () -> Unit = {
-    if (navController.currentBackStackEntry == backStackEntry) {
-      navController.popBackStack(AppScreens.taskOverview(eventId), inclusive = false)
-    }
+    whileCurrent { navController.popBackStack(overview, inclusive = false) }
   }
 
   /**
@@ -33,10 +34,11 @@ class CreateTaskNavigator(
    * the details skips every form. Does nothing when the form is no longer the current entry.
    */
   val onTaskCreated: (taskId: String) -> Unit = { taskId ->
-    if (navController.currentBackStackEntry == backStackEntry) {
-      navController.navigate(AppScreens.taskDetails(taskId)) {
-        popUpTo(AppScreens.taskOverview(eventId))
-      }
-    }
+    whileCurrent { navController.navigate(AppScreens.taskDetails(taskId)) { popUpTo(overview) } }
+  }
+
+  /** Runs [action] only while the form is the current entry. */
+  private fun whileCurrent(action: () -> Unit) {
+    if (navController.currentBackStackEntry == backStackEntry) action()
   }
 }
