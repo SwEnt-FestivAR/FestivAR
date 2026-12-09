@@ -8,6 +8,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.contract.ActivityResultContract
@@ -98,6 +99,15 @@ class ProfileScreenTest {
         }
       }
 
+  private var normalBackCount = 0
+
+  private fun pressSystemBack() {
+    composeTestRule.runOnUiThread {
+      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+    }
+    composeTestRule.waitForIdle()
+  }
+
   /** Every field and action of the form that a save disables. */
   private val formTags =
       listOf(
@@ -113,12 +123,19 @@ class ProfileScreenTest {
   private fun startASave(
       gate: CompletableDeferred<Unit>,
       fails: Boolean = false,
-      onBack: () -> Unit = {},
   ) {
+    composeTestRule.runOnUiThread {
+      composeTestRule.activity.onBackPressedDispatcher.addCallback(
+          object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+              normalBackCount++
+            }
+          }
+      )
+    }
     setProfile(
         usersRepository = gatedUsers(gate, fails),
         authRepository = anonymousAuthRepository(),
-        onBack = onBack,
     )
     composeTestRule.onNodeWithTag(ProfileScreenTestTags.NAME_FIELD).performTextReplacement("Sami")
     saveButton().performClick()
@@ -754,29 +771,26 @@ class ProfileScreenTest {
   /** Breaks if the user can leave the profile while its save is still running. */
   @Test
   fun whileSaving_backDoesNothing() {
-    var backCount = 0
-    startASave(CompletableDeferred(), onBack = { backCount++ })
+    startASave(CompletableDeferred())
 
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).performClick()
+    pressSystemBack()
 
-    composeTestRule.waitForIdle()
-    assertEquals(0, backCount)
+    assertEquals(0, normalBackCount)
   }
 
   /** Breaks if the fields, the actions or back stay blocked once a save has failed. */
   @Test
   fun afterAFailedSave_theFormAndBackWorkAgain() {
-    var backCount = 0
     val gate = CompletableDeferred<Unit>()
-    startASave(gate, fails = true, onBack = { backCount++ })
+    startASave(gate, fails = true)
 
     gate.complete(Unit)
     waitForTag(ProfileScreenTestTags.ERROR_MESSAGE)
 
     composeTestRule.onNodeWithText(string(R.string.profile_save_failed)).assertIsDisplayed()
     formTags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
-    composeTestRule.onNodeWithTag(ProfileScreenTestTags.BACK).performClick()
-    assertEquals(1, backCount)
+    pressSystemBack()
+    assertEquals(1, normalBackCount)
   }
 
   private companion object {
