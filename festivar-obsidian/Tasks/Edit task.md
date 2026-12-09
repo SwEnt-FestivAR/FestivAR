@@ -26,7 +26,7 @@ The form of [[Create task]], filled with an existing task. A member of the task'
 
 What is saved: title, description, start, end, estimated time, priority and people needed come from the form. Assignees, `takenAt`, `spot`, `completed`, `voiceNote`, owner and event are kept from the task as it was loaded. The location is kept, with its coordinates, only if the Location text still equals the stored name (ignoring surrounding spaces); if the text was changed, the saved task has `location = null`. A code comment says the place search (issue 709) is meant to replace this.
 
-Two differences with the Create screen: the fields are not disabled during a save (the form's own `isSaving` is never set here; only the button is disabled through `canSave`), and going back is not blocked while a save runs (`FormBackHandling` is given `isSaving = { false }`).
+While a save runs, the screen's `isSaving` is given to the form (`state.form.copy(errorMsg = state.errorMsg, isSaving = state.isSaving)`), so every field is disabled as on the Create screen, and going back does nothing: `FormBackHandling` is given `isSaving = { state.isSaving }`. After a failed save the fields and back work again and the error is shown.
 
 `editTask` overwrites the whole task, so a take or a completion saved by someone else between the load and the save can be lost; the code links issue 186 for this.
 
@@ -34,7 +34,7 @@ Two differences with the Create screen: the fields are not disabled during a sav
 
 `ui/task/edit/EditTaskScreen.kt`
 
-- `EditTaskScreen(viewModel: EditTaskViewModel, onBack, onSaved, modifier)`: collects `uiState`, calls `viewModel.load()` in a `LaunchedEffect(Unit)`, calls `onSaved` when `isSaved`, calls `onBack` when `canEdit` is false, and wraps the content in `FormBackHandling(isSaving = { false }, onBack = onBack, discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]). Actions come from `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save)`.
+- `EditTaskScreen(viewModel: EditTaskViewModel, onBack, onSaved, modifier)`: collects `uiState`, calls `viewModel.load()` in a `LaunchedEffect(Unit)`, calls `onSaved` when `isSaved`, calls `onBack` when `canEdit` is false, and wraps the content in `FormBackHandling(isSaving = { state.isSaving }, onBack = onBack, discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]). Actions come from `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save)`.
 - `EditTaskContent(state: EditTaskUiState, actions: CreateTaskActions, onRetry, modifier)`: stateless. When `state.task != null` it draws `CreateTaskContent` with `state.form.copy(errorMsg = state.errorMsg)`, `TaskFormLabels(R.string.edit_task, R.string.edit_task_save)`, `canSubmit = state.canSave` and `maxAssignError = state.maxAssignError`. When there is a load error and no load runs, it draws the private `LoadError` inside `NoForm`. Otherwise the spinner inside `NoForm`.
 - `EditTaskScreenTestTags`: `SCREEN`, `LOADING`, `LOAD_ERROR`. Retry carries `RetryButtonTestTags.BUTTON`. The fields keep the tags of `CreateTaskScreenTestTags`.
 - The file also holds five internal previews: `EditTaskLoadingPreview`, `EditTaskLoadErrorPreview`, `EditTaskLoadedPreview`, `EditTaskErrorsPreview` and `EditTaskDiscardDialogPreview`.
