@@ -63,7 +63,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 
 | Component | Purpose | Note |
 |---|---|---|
-| `BottomNavigationBar` | The app's bottom bar with three tabs and a nested sub-screen icon | [[Layout components]] |
+| `BottomNavigationBar` | The app's bottom bar with four tabs and a nested sub-screen icon | [[Layout components]] |
 | `NavigationTab`, `NavigationSubScreen` | Enums of the tabs and of the sub-screens shown in the bar | [[Layout components]] |
 | `FixedBottomBar` | Bar pinned above the system navigation bar, holding stacked content | [[Layout components]] |
 | `EditDeleteMenu`, `DeleteMenuItem` | "More actions" button with an edit item and an optional red delete item | [[Layout components]] |
@@ -83,6 +83,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | `PeopleStack` | Two overlapping avatars and a "+N" circle | [[People components]] |
 | `peopleCount` | "1 person" / "N people" plural | [[People components]] |
 | `UserList` | Scrollable list of users with optional categories, texts and tags | [[People components]] |
+| `defaultUserListName` | Public function: the name and surname of a user, the default name line of `UserList` | [[People components]] |
 | `UserListBottomSheet` | `UserList` in a modal bottom sheet | [[People components]] |
 | `UserTag`, `MAX_TAGS_PER_USER` | A tag pill of a user row, and the limit of three per user | [[People components]] |
 | `categorize`, `UserCategory` | Internal function and class that split the users of `UserList` into categories | [[People components]] |

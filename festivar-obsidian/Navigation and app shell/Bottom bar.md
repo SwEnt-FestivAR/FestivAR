@@ -6,16 +6,17 @@ area: Navigation and app shell
 ---
 # Bottom bar
 
-The bottom bar has three tabs: Events, My tasks and Profile. It is drawn once, by the root `Scaffold` in `FestivAR`, not by the screens. What it shows is not stored anywhere: it is computed on every recomposition from the current back stack entry by the pure function `bottomBarStateFor`. Taps are handled by `BottomBarNavigator`. The composable itself, `BottomNavigationBar`, and the enums `NavigationTab` and `NavigationSubScreen` live in `ui/components/layout` and belong to [[Shared components]].
+The bottom bar has four tabs: Events, My tasks, My chats and Profile. It is drawn once, by the root `Scaffold` in `FestivAR`, not by the screens. What it shows is not stored anywhere: it is computed on every recomposition from the current back stack entry by the pure function `bottomBarStateFor`. Taps are handled by `BottomBarNavigator`. The composable itself, `BottomNavigationBar`, and the enums `NavigationTab` and `NavigationSubScreen` live in `ui/components/layout` and belong to [[Shared components]].
 
 ## Tabs
 
-`NavigationTab` has three entries. `BottomBarNavigator.startRoute` maps each one to its start route:
+`NavigationTab` has four entries. `BottomBarNavigator.startRoute` maps each one to its start route:
 
 | Tab | Label (`strings.xml`) | Start route |
 |---|---|---|
 | `EVENTS` | `nav_events`, "Events" | `AppScreens.EventsOverview.name` |
 | `MY_TASKS` | `nav_my_tasks`, "My tasks" | `AppScreens.MyTasks.name` |
+| `MY_CHATS` | `nav_my_chats`, "My chats" | `AppScreens.MyChats.name` |
 | `PROFILE` | `nav_profile`, "Profile" | `AppScreens.Profile.name` |
 
 `NavigationSubScreen` names the screens that are shown "nested" under a tab: `EVENT_DETAILS`, `EVENT_TASKS`, `TASK_DETAILS`. When a sub-screen is set, the bar greys out the icon of the selected tab and shows a `primary` disc (ink in the light theme, lime in the dark one) with the sub-screen icon on top of it.
@@ -33,6 +34,7 @@ The bottom bar has three tabs: Events, My tasks and Profile. It is drawn once, b
 | `TaskOverview` | `EVENTS` | `EVENT_TASKS` |
 | `TaskDetails` | `MY_TASKS` if `from == TaskOrigin.MY_TASKS.name`, otherwise `EVENTS` | `TASK_DETAILS` |
 | `MyTasks` | `MY_TASKS` | none |
+| `MyChats` | `MY_CHATS` | none |
 | `Profile` | `PROFILE` | none |
 | any other route, or `null` | returns `null` | |
 
@@ -47,9 +49,9 @@ The `from` argument only exists on the `TaskDetails` route. `MyTasksNavigator.on
 
 ## When the bar is shown
 
-The scaffold's `bottomBar` slot is `bar?.let { BottomNavigationBar(...) }`, so the bar is drawn exactly when `bottomBarStateFor` returns a non-null state: on `EventsOverview`, `EventDetails`, `TaskOverview`, `TaskDetails`, `MyTasks` and `Profile`.
+The scaffold's `bottomBar` slot is `bar?.let { BottomNavigationBar(...) }`, so the bar is drawn exactly when `bottomBarStateFor` returns a non-null state: on `EventsOverview`, `EventDetails`, `TaskOverview`, `TaskDetails`, `MyTasks`, `MyChats` and `Profile`.
 
-It is hidden on every other destination: `Login`, `SignUp`, `ForgotPassword`, `CreateEvent`, `EditEvent`, `JoinEvent`, `Ar`, `CreateTask`, `EditTask`, all four announcement routes and all three chat routes.
+It is hidden on every other destination: `Login`, `SignUp`, `ForgotPassword`, `CreateEvent`, `EditEvent`, `JoinEvent`, `Ar`, `CreateTask`, `EditTask`, all four announcement routes and the three chat routes other than `MyChats` (`ChatsOverview`, `Chat`, `CreateChat`). So the chats overview opened from a row of My chats has no bar either; back returns to My chats.
 
 The `NavHost` is padded with the scaffold's padding, so screens are laid out above the bar when it is shown.
 
@@ -66,7 +68,7 @@ The `NavHost` is padded with the scaffold's padding, so screens are laid out abo
    - `launchSingleTop = true`,
    - `restoreState = true`.
 
-Consequences of these options, as coded: `EventsOverview` stays at the bottom of the back stack, so system back from the My tasks or Profile start screen returns to the events overview. The state of the entries popped above `EventsOverview` is saved, and restored when the user comes back to that tab.
+Consequences of these options, as coded: `EventsOverview` stays at the bottom of the back stack, so system back from the My tasks, My chats or Profile start screen returns to the events overview. The state of the entries popped above `EventsOverview` is saved, and restored when the user comes back to that tab.
 
 A case that follows from the pop in step 2: for task details opened from My tasks, tapping My tasks pops back to `MyTasks`. For task details opened from an event, tapping Events pops back to `EventsOverview`, past the event details and the task overview.
 

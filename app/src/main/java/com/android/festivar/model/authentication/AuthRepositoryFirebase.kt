@@ -10,9 +10,13 @@ import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryProvider
 import com.android.festivar.model.user.withNamesFromEmail
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -130,6 +134,15 @@ class AuthRepositoryFirebase(
         Result.success(user)
       } catch (e: CancellationException) {
         throw e
+      } catch (e: FirebaseAuthInvalidCredentialsException) {
+        Log.e(TAG, "Failed to sign in with mail and pass", e)
+        Result.failure(InvalidCredentialsException(e.message, e))
+      } catch (e: FirebaseAuthInvalidUserException) {
+        Log.e(TAG, "Failed to sign in with mail and pass", e)
+        Result.failure(InvalidCredentialsException(e.message, e))
+      } catch (e: FirebaseNetworkException) {
+        Log.e(TAG, "Failed to sign in with mail and pass", e)
+        Result.failure(NoNetworkException(e.message, e))
       } catch (e: Exception) {
         Log.e(TAG, "Failed to sign in with mail and pass", e)
         Result.failure(e)
@@ -188,6 +201,15 @@ class AuthRepositoryFirebase(
         Result.success(user)
       } catch (e: CancellationException) {
         throw e
+      } catch (e: FirebaseAuthWeakPasswordException) {
+        Log.d(TAG, "Sign up/linking failed", e)
+        Result.failure(WeakPasswordException(e.message, e))
+      } catch (e: FirebaseAuthUserCollisionException) {
+        Log.d(TAG, "Sign up/linking failed", e)
+        Result.failure(EmailAlreadyUsedException(e.message, e))
+      } catch (e: FirebaseNetworkException) {
+        Log.d(TAG, "Sign up/linking failed", e)
+        Result.failure(NoNetworkException(e.message, e))
       } catch (e: Exception) {
         Log.d(TAG, "Sign up/linking failed", e)
         Result.failure(e)
