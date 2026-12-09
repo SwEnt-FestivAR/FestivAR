@@ -577,6 +577,22 @@ interface DataRepository {
   }
 
   /**
+   * Marks a [Task] done on its latest stored version, so that only [Task.completed] changes and
+   * what others changed in the meantime is kept. A task already done is not written again.
+   *
+   * This function does not check that the user may mark the task done: the caller is responsible
+   * for it.
+   *
+   * @param taskId The identifier of the [Task] to mark done.
+   * @param userId The [User.uid] of the user marking it done.
+   * @throws NoSuchElementException If the task does not exist.
+   */
+  suspend fun markTaskDone(taskId: String, userId: String) {
+    val task = tasksRepository.getTask(taskId)
+    if (!task.completed) tasksRepository.editTask(taskId, task.complete())
+  }
+
+  /**
    * Stores the new versions of an [Event], one of its [Task]s and a [User] after the user joined or
    * quit the task. If a write fails, the writes already done are undone, then the original
    * exception is rethrown.
