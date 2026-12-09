@@ -244,6 +244,7 @@ private fun MessageContentColumn(
               isPlaying = isPlaying,
               onTogglePlay = onTogglePlay,
               modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
+              waveform = voiceContent.voiceNote.waveform,
           )
         }
       } else {
