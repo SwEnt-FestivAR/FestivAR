@@ -52,6 +52,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+// How long a test waits for the screen or the back stack to settle
+private const val UI_TIMEOUT_MS = 5_000L
+
 /**
  * The create and edit task routes, opened through the navigation graph with a fake signed-in user:
  * a new task opens its details and back skips the form.
@@ -121,7 +124,7 @@ class TaskNavGraphTest {
     // Relaxed: the details that open after the save read the user's name and email too
     val user = mockk<FirebaseUser>(relaxed = true) { every { uid } returns "owner-1" }
     openCreateTaskRoute(FakeAuthRepository(currentUser = user))
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       runBlocking { repository.getAllTasks("event-1") }.isNotEmpty()
     }
 
@@ -232,7 +235,7 @@ class TaskNavGraphTest {
         }
     val auth = FakeAuthRepository(currentUser = user)
     openOnTopOfStart(AppScreens.taskDetails("task-1"), auth, voiceNoteServices = voiceNoteServices)
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE)
           .fetchSemanticsNodes()
@@ -249,7 +252,7 @@ class TaskNavGraphTest {
       VoiceNoteServices(FakeVoiceRecorder(), FakeAudioRepository(), FakeVoicePlayer())
     }
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) { hasRecordButton() }
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) { hasRecordButton() }
     assertEquals(1, built)
   }
 
@@ -292,7 +295,7 @@ class TaskNavGraphTest {
   private fun openCreateTaskTwiceFromTheOverview(): NavHostController {
     val navController = openCreateTaskFromTheOverview()
     composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       navController.previousBackStackEntry?.destination?.route ==
           "${AppScreens.CreateTask.name}/{eventId}"
     }
@@ -307,7 +310,7 @@ class TaskNavGraphTest {
             signedInAs("owner-1"),
             start = AppScreens.taskOverview("event-1"),
         )
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
           .fetchSemanticsNodes()
@@ -324,10 +327,10 @@ class TaskNavGraphTest {
         .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
         .performTextInput("Run power to stage")
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       navController.currentBackStackEntry?.destination?.route == detailsRoute
     }
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE)
           .fetchSemanticsNodes()
@@ -412,7 +415,7 @@ class TaskNavGraphTest {
   private fun openEditTaskOnTopOfStart(): NavHostController {
     runBlocking { repository.addTask(Task("t1", "event-1", "Old title", ownerId = "owner-1")) }
     val navController = openOnTopOfStart(AppScreens.editTask("t1"), signedInAs("owner-1"))
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
           .fetchSemanticsNodes()
@@ -433,7 +436,7 @@ class TaskNavGraphTest {
         .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
         .performTextReplacement("New title")
     composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       navController.currentBackStackEntry?.destination?.route == "start"
     }
     assertEquals("New title", runBlocking { repository.getTask("t1") }.title)
@@ -462,7 +465,7 @@ class TaskNavGraphTest {
       }
     }
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE)
           .fetchSemanticsNodes()
@@ -519,7 +522,7 @@ class TaskNavGraphTest {
     val route = { navController.currentBackStackEntry?.destination?.route }
     // Waits for the row, taps it, and checks the details of t1 opened
     val openTheTask = {
-      composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
         composeTestRule
             .onAllNodesWithTag(MyTasksScreenTestTags.row("t1"))
             .fetchSemanticsNodes()
