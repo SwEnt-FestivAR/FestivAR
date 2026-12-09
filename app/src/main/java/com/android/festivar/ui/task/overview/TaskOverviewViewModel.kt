@@ -11,6 +11,9 @@ import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.task.isAssignedTo
+import com.android.festivar.ui.task.isFull
+import com.android.festivar.ui.task.isOpen
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
@@ -271,17 +274,11 @@ class TaskOverviewViewModel(
         .minBy { it.toInstant() }
   }
 
-  /** Whether the signed-in user holds [task]. */
-  private fun isMine(task: Task): Boolean = task.assignees.any { it.uid == userId }
-
-  /** The one place that says when a task has no place left; OPEN and the full badge both use it. */
-  private fun isFull(task: Task): Boolean = task.assignees.size >= task.maxAssign
-
   /** Whether [task] belongs under the [filter] chip, before the search applies. */
   private fun matches(task: Task, filter: OverviewFilter): Boolean =
       when (filter) {
-        OverviewFilter.OPEN -> !task.completed && !isFull(task)
-        OverviewFilter.MINE -> isMine(task)
+        OverviewFilter.OPEN -> task.isOpen
+        OverviewFilter.MINE -> task.isAssignedTo(userId)
         OverviewFilter.DONE -> task.completed
         OverviewFilter.ALL -> true
       }
@@ -319,8 +316,9 @@ class TaskOverviewViewModel(
     var mine = 0
     var done = 0
     for (task in tasks) {
-      if (task.completed) done++ else if (!isFull(task)) open++
-      if (isMine(task)) mine++
+      if (task.completed) done++
+      if (task.isOpen) open++
+      if (task.isAssignedTo(userId)) mine++
     }
     return mapOf(
         OverviewFilter.OPEN to open,
@@ -359,8 +357,8 @@ class TaskOverviewViewModel(
           estimatedMinutes = task.estimatedTime?.toMinutes()?.toInt(),
           startTime = task.startTime?.withZoneSameInstant(clock.zone)?.toLocalTime(),
           assigned = task.assignees.size,
-          isMine = isMine(task),
-          isFull = isFull(task),
+          isMine = task.isAssignedTo(userId),
+          isFull = task.isFull,
       )
 }
 
