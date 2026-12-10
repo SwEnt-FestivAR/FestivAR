@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -34,10 +35,14 @@ import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.announcement.details.AnnouncementDetailsScreenTestTags as Tags
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -379,36 +384,16 @@ class AnnouncementDetailsScreenTest {
   /** Breaks if swiping down does not reload, or a failed reload hides the details or the retry. */
   @Test
   fun swipingDownReloadsAndAFailureKeepsTheDetailsWithARetry() {
-    var loads = 0
-    var fails = false
-    val repository =
-        object : EventsRepository by events {
-          override suspend fun getEvent(eventId: String): Event {
-            loads++
-            check(!fails) { "fetch failed" }
-            return events.getEvent(eventId)
-          }
-        }
-    val viewModel =
-        AnnouncementDetailsViewModel(
-            eventId = "event-1",
-            announcementId = announcement.announcementId,
-            userId = OWNER_ID,
-            dataRepository =
-                DataRepositoryLocal(
-                    authRepository = FakeAuthRepository(),
-                    eventsRepository = repository,
-                    usersRepository = UsersRepositoryLocal(emptyList()),
-                ),
-        )
+    val repository = CountingEvents(events)
+    val viewModel = viewModelFor(OWNER_ID, repository)
     composeTestRule.setContent { AppTheme { AnnouncementDetailsScreen(viewModel = viewModel) } }
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithTag(Tags.TITLE).fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.assertFailedReloadKeeps(
         contentTag = Tags.TITLE,
-        loads = { loads },
-        setFails = { fails = it },
+        loads = { repository.loads.get() },
+        setFails = { repository.fails = it },
     )
   }
 
@@ -543,8 +528,96 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
+  /**
+   * Breaks if the edit or pin button can be tapped offline, the pin button does not say it needs a
+   * connection, or either stays disabled once back online.
+   */
+  @Test
+  fun offlineEditAndPinAreGreyedOutWithTheReasonUnderPinOnly() {
+    var edits = 0
+    var pins = 0
+    val online = mutableStateOf(false)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          AnnouncementDetailsContent(
+              state =
+                  AnnouncementDetailsUiState(
+                      announcement = announcement,
+                      isLoading = false,
+                      permissions =
+                          AnnouncementDetailsPermissions(
+                              canPin = true,
+                              canEditAnnouncement = true,
+                          ),
+                  ),
+              onEdit = { edits++ },
+              onTogglePin = { pins++ },
+          )
+        }
+      }
+    }
+    val reason =
+        composeTestRule.onAllNodesWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+
+    composeTestRule.onNodeWithTag(Tags.EDIT_BUTTON).assertIsNotEnabled().performClick()
+    composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertIsNotEnabled().performClick()
+    reason.assertCountEquals(1)
+    assertEquals(0, edits + pins)
+
+    online.value = true
+
+    composeTestRule.onNodeWithTag(Tags.EDIT_BUTTON).assertIsEnabled().performClick()
+    composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertIsEnabled().performClick()
+    reason.assertCountEquals(0)
+    assertEquals(1, edits)
+    assertEquals(1, pins)
+  }
+
+  /**
+   * Breaks if the details are not loaded again when the connection comes back, are loaded when it
+   * goes away, or are loaded twice when the screen opens.
+   */
+  @Test
+  fun backOnlineTheDetailsAreLoadedAgainOnce() {
+    val repository = CountingEvents(events)
+    val online = mutableStateOf(true)
+    val viewModel = viewModelFor(OWNER_ID, repository)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme { AnnouncementDetailsScreen(viewModel = viewModel) }
+      }
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(Tags.TITLE).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.loads.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.loads.get())
+
+    online.value = true
+    composeTestRule.waitUntil(5_000) { repository.loads.get() == 2 }
+    composeTestRule.waitForIdle()
+    assertEquals(2, repository.loads.get())
+  }
+
+  /** An [EventsRepository] that counts the fetches of the event and fails them while [fails]. */
+  private class CountingEvents(private val events: EventsRepository) : EventsRepository by events {
+    val loads = AtomicInteger()
+    @Volatile var fails = false
+
+    override suspend fun getEvent(eventId: String): Event {
+      loads.incrementAndGet()
+      check(!fails) { "fetch failed" }
+      return events.getEvent(eventId)
+    }
+  }
+
   /** Builds a ViewModel that shows [announcement] to the user [userId]. */
-  private fun viewModelFor(userId: String) =
+  private fun viewModelFor(userId: String, repository: EventsRepository = events) =
       AnnouncementDetailsViewModel(
           eventId = "event-1",
           announcementId = announcement.announcementId,
@@ -552,7 +625,7 @@ class AnnouncementDetailsScreenTest {
           dataRepository =
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(),
-                  eventsRepository = events,
+                  eventsRepository = repository,
                   usersRepository = UsersRepositoryLocal(emptyList()),
               ),
       )

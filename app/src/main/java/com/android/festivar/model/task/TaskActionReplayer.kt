@@ -1,8 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
-import android.util.Log
-import com.android.festivar.model.datarepository.DataInconsistencyException
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.canMarkTaskDone
@@ -10,8 +8,7 @@ import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeReplayer
 import com.android.festivar.model.offline.ReplayResult
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
+import com.android.festivar.model.offline.replayAction
 
 private const val TAG = "TaskActionReplayer"
 
@@ -36,40 +33,15 @@ class TaskActionReplayer(
 ) : PendingChangeReplayer {
   override val collection = TASK_ACTIONS_COLLECTION
 
-  override suspend fun replay(change: PendingChange): ReplayResult {
-    val action =
-        try {
-          TaskAction.fromPendingChange(change)
-        } catch (e: IllegalArgumentException) {
-          // Unreadable, it would never be sent: kept, it would stop the sync at each reconnect.
-          Log.e(TAG, "The action ${change.id} cannot be read", e)
-          return ReplayResult.Refused("The action cannot be read: ${e.message}")
-        }
-    val result =
-        try {
-          apply(action)
-        } catch (e: FirebaseFirestoreException) {
-          // A server out of reach is tried again later; any other failure never goes through.
-          when (e.code) {
-            FirebaseFirestoreException.Code.UNAVAILABLE,
-            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
-            FirebaseFirestoreException.Code.ABORTED -> throw e
-            else -> ReplayResult.Refused("The action could not be written: ${e.code}.")
-          }
-        } catch (e: DataInconsistencyException) {
-          // Written in part and not undone: sending it again could do it twice.
-          Log.e(TAG, "The action ${change.id} was written in part", e)
-          ReplayResult.Refused("The action was written in part.")
-        } catch (e: NoSuchElementException) {
-          ReplayResult.Refused("The task, its event or the user no longer exists: ${e.message}")
-        } catch (e: IllegalArgumentException) {
-          ReplayResult.Refused("The action is no longer possible: ${e.message}")
-        } catch (e: IllegalStateException) {
-          ReplayResult.Refused("The action is no longer possible: ${e.message}")
-        }
-    if (result == ReplayResult.Applied) refreshCache(action)
-    return result
-  }
+  override suspend fun replay(change: PendingChange): ReplayResult =
+      replayAction(
+          TAG,
+          change,
+          gone = "The task, its event or the user",
+          read = TaskAction::fromPendingChange,
+          apply = ::apply,
+          refreshCache = ::refreshCache,
+      )
 
   /** Does [action] if it is still possible on the latest data, or tells why it is not. */
   private suspend fun apply(action: TaskAction): ReplayResult =
@@ -146,18 +118,13 @@ class TaskActionReplayer(
   /**
    * Reads the task, its event and the users of [action] again from the server, so that the phone
    * keeps them as written: a transaction does not update the cache, so they would be read offline
-   * as they were before. The action is written already, so a failure here changes nothing.
+   * as they were before.
    */
   private suspend fun refreshCache(action: TaskAction) {
-    try {
-      val task = data.tasksRepository.getTask(action.taskId)
-      data.eventsRepository.getEvent(task.eventId)
-      data.usersRepository.getListUsers(
-          (listOf(action.userId, task.ownerId) + task.assignees.map { it.uid }).distinct()
-      )
-    } catch (e: Exception) {
-      if (e is CancellationException) throw e
-      Log.w(TAG, "The task ${action.taskId} could not be read back after its action", e)
-    }
+    val task = data.tasksRepository.getTask(action.taskId)
+    data.eventsRepository.getEvent(task.eventId)
+    data.usersRepository.getListUsers(
+        (listOf(action.userId, task.ownerId) + task.assignees.map { it.uid }).distinct()
+    )
   }
 }

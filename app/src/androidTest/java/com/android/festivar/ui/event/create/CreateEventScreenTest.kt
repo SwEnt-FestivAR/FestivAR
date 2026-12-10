@@ -5,6 +5,7 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 import android.app.Activity
 import android.content.Intent
@@ -486,14 +487,14 @@ class CreateEventScreenTest {
 
   /**
    * Breaks if the form stays enabled or shows no spinner while saving, back leaves during the save,
-   * or the saved event does not call onCreated.
+   * or the saved event does not call onCreated with its id.
    */
   @Test
   fun savingDisablesTheButtonWithASpinnerAndASavedEventCallsOnCreated() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
     val gate = CompletableDeferred<Unit>()
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val onBack = mockk<() -> Unit>(relaxed = true)
     val creator = User("creator-123", "Alice", "AliceInWonderland")
     dataRepository =
@@ -528,6 +529,7 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(EventFormTestTags.DATES_FIELD).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.START_TIME_FIELD).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.END_TIME_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DESCRIPTION_FIELD).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     pressSystemBack()
@@ -539,11 +541,14 @@ class CreateEventScreenTest {
             .isEmpty()
     )
     verify(exactly = 0) { onBack() }
-    verify(exactly = 0) { onCreated() }
+    verify(exactly = 0) { onCreated(any()) }
 
     gate.complete(Unit)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.createdEventId != null
+    }
     composeTestRule.waitForIdle()
-    verify(exactly = 1) { onCreated() }
+    verify(exactly = 1) { onCreated(viewModel.uiState.value.createdEventId!!) }
   }
 
   /**
@@ -622,7 +627,7 @@ class CreateEventScreenTest {
    */
   @Test
   fun aFailedSaveShowsTheErrorLineAndKeepsTheButtonEnabled() {
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
     dataRepository = DataRepositoryLocal(mockk(), eventsRepository = FailingRepository())
@@ -639,7 +644,33 @@ class CreateEventScreenTest {
     composeTestRule.onNodeWithTag(EventFormTestTags.SAVE_ERROR).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsEnabled()
     composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertIsEnabled()
-    verify(exactly = 0) { onCreated() }
+    verify(exactly = 0) { onCreated(any()) }
+  }
+
+  /** Breaks if the fields, the image picker or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theFieldsAndBackWorkAgain() {
+    dataRepository = DataRepositoryLocal(mockk(), eventsRepository = FailingRepository())
+    viewModel = CreateEventViewModel(dataRepository)
+    composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
+    viewModel.updateName("Summer festival")
+    viewModel.updateRange(DateTimeRange(startDate = inOneWeek, endDate = inOneWeek.plusDays(1)))
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVE_ERROR)
+
+    listOf(
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.IMAGE_SELECT_BUTTON,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
   }
 
   /** Breaks if editing the form keeps the error of a failed save. */

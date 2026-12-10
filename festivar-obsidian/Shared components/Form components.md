@@ -30,8 +30,8 @@ The `ui/components/forms` package holds the inputs of the forms: the outlined te
   - `showCounter: Boolean = false`: whether the counter is shown.
 - Length constants in the same file: `DEFAULT_MAX_LENGTH = 80` (a title or a name), `LONG_TEXT_MAX_LENGTH = 500` (a description), `CREDENTIAL_MAX_LENGTH = 320` (an email or a password).
 - Test tags: `FestivarTextFieldTestTags.COUNTER = "festivarTextFieldCounter"` on the counter text. The field itself has no tag of its own.
-- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/authentication/forgotpassword/ForgotPasswordScreen.kt`, `ui/authentication/login/LoginScreen.kt`, `ui/authentication/signup/SignUpScreen.kt` ([[Authentication]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/components/map/LocationSearchField.kt` ([[Map and AR]]); `ui/event/EventFields.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]).
-- Constants used outside: `LONG_TEXT_MAX_LENGTH` in `AnnouncementFormUi.kt`, `EventFields.kt`, `CreateTaskScreen.kt`; `CREDENTIAL_MAX_LENGTH` in the three authentication screens; `ui/components/map/LocationSearchField.kt` passes its own `LOCATION_FIELD_MAX_LENGTH` (1000).
+- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/authentication/forgotpassword/ForgotPasswordScreen.kt`, `ui/authentication/login/LoginScreen.kt`, `ui/authentication/signup/SignUpScreen.kt` ([[Authentication]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/components/map/LocationSearchField.kt` ([[Map and AR]]); `ui/event/EventFields.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/TaskFields.kt` ([[Tasks]]).
+- Constants used outside: `LONG_TEXT_MAX_LENGTH` in `AnnouncementFormUi.kt`, `EventFields.kt`, `TaskFields.kt`; `CREDENTIAL_MAX_LENGTH` in the three authentication screens; `ui/components/map/LocationSearchField.kt` passes its own `LOCATION_FIELD_MAX_LENGTH` (1000).
 
 ### limitEdit
 
@@ -62,7 +62,7 @@ The `ui/components/forms` package holds the inputs of the forms: the outlined te
 - One line of text in `bodySmall` and the `error` colour, full width, inset 16dp from the start and 4dp from the top, to sit under a field.
 - Parameters: `message: String` (the text), `modifier: Modifier = Modifier`.
 - Test tags: none.
-- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/event/create/CreateEventScreen.kt`, `ui/event/edit/EditEventScreen.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]).
+- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/event/create/CreateEventScreen.kt`, `ui/event/edit/EditEventScreen.kt` ([[Events]]); `ui/profile/ProfileScreen.kt` ([[Profile and users]]); `ui/task/TaskForm.kt` ([[Tasks]]).
 
 ## FieldError
 
@@ -81,7 +81,7 @@ Enum of what can be wrong with a field of a form. The ViewModels and form classe
 | `OUTDATED` | the selected range is in the past | "Ends in the past" (`field_error_outdated`) |
 | `TOO_FEW_SLOTS` | fewer people than are already assigned | "Fewer than the people already assigned" (`field_error_too_few_slots`) |
 
-Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/ChatForm.kt` ([[Chat]]); `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]); `ui/task/create/CreateTaskScreen.kt`, `ui/task/create/CreateTaskViewModel.kt`, `ui/task/edit/EditTaskViewModel.kt` ([[Tasks]]); and `endDateError` and `FestivarDatesAndTimes` in [[Date and time components]]. `fieldErrorMessageRes` is called only by `FestivarFieldWithError`.
+Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/ChatForm.kt` ([[Chat]]); `ui/event/EventFields.kt`, `ui/event/EventFormHelpers.kt`, `ui/event/create/CreateEventViewModel.kt`, `ui/event/edit/EditEventViewModel.kt` ([[Events]]); `ui/task/TaskFields.kt`, `ui/task/TaskFormHelpers.kt`, `ui/task/edit/EditTaskViewModel.kt` ([[Tasks]]); and `endDateError` and `FestivarDatesAndTimes` in [[Date and time components]]. `fieldErrorMessageRes` is called only by `FestivarFieldWithError`.
 
 ## FestivarFieldWithError
 
@@ -92,7 +92,7 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
   - `modifier: Modifier = Modifier`: applied to the column.
   - `field: @Composable () -> Unit`: the field itself.
 - Test tags: none of its own; the error line takes the caller's `errorTag`.
-- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/event/EventFields.kt` ([[Events]]); `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]); and `FestivarDatesAndTimes` in [[Date and time components]].
+- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]); `ui/chat/ChatFormContent.kt` ([[Chat]]); `ui/event/EventFields.kt` ([[Events]]); `ui/task/TaskFields.kt` ([[Tasks]]); and `FestivarDatesAndTimes` in [[Date and time components]].
 
 ## FestivarStepper
 
@@ -116,7 +116,7 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
   - `decreaseModifier: Modifier = Modifier`: applied to the minus button.
   - `increaseModifier: Modifier = Modifier`: applied to the plus button.
 - Test tags: none of its own; the caller passes tags through `modifier`, `decreaseModifier` and `increaseModifier`.
-- Used in: `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]), for the number of people a task needs, with `typeable = true` and inside a `FestivarFieldWithError`.
+- Used in: `ui/task/TaskFields.kt` ([[Tasks]]), for the number of people a task needs, with `typeable = true` and inside a `FestivarFieldWithError`.
 
 ## FestivarChipSelector
 
@@ -134,7 +134,7 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
   - `labelModifier: Modifier = Modifier`: applied to the title.
   - `chipModifier: (T) -> Modifier = { Modifier }`: gives the modifier of the chip of an option.
 - Test tags: none of its own; tags go through `modifier`, `labelModifier` and `chipModifier`.
-- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]) and `ui/task/create/CreateTaskScreen.kt` ([[Tasks]]).
+- Used in: `ui/announcement/AnnouncementFormUi.kt` ([[Announcements]]) and `ui/task/TaskFields.kt` ([[Tasks]]).
 
 ## FormTopBar, FormSaveBar and formColumn
 
