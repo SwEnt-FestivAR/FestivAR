@@ -368,6 +368,13 @@ class EventRepositoryFirebase(
     return if (isOnline()) event else event.withMemberActions(store.waitingMemberActions())
   }
 
+  /**
+   * Event [id] rebuilt from its stored [fields], as they are kept with the creation of an event
+   * made offline, without the changes still waiting.
+   */
+  internal suspend fun readStoredEvent(id: String, fields: Map<String, Any?>): Event =
+      dataToEvent(id, fields)
+
   /** The event [id] stored with [data], with its tasks and members read from their repositories. */
   private suspend fun dataToEvent(id: String, data: Map<String, Any?>): Event {
     val ownerId =

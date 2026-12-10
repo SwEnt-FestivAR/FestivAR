@@ -6,6 +6,7 @@ import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
 import com.android.festivar.model.event.EVENT_ACTION_FIELDS
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EventCreationReplayer
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.MemberActionReplayer
 import com.android.festivar.model.task.TASK_ACTION_FIELDS
@@ -58,20 +59,20 @@ object PendingChangesSyncProvider {
   }
 
   /**
-   * The replayers of the app on [db]: the task and event edits, and the task and member actions
-   * done on the server as it is. Their repositories have no change waiting and are always online,
-   * so that an action replayed is not read as already done, and is written at once. They all use
-   * [db], the chats too: a kick reads them, and the app-wide chat repository may hold another
-   * instance.
+   * The replayers of the app on [db]: the task and event edits, and the event creations and the
+   * task and member actions done on the server as it is. Their repositories have no change waiting
+   * and are always online, so that an action replayed is not read as already done, and is written
+   * at once. They all use [db], the chats too: a kick reads them, and the app-wide chat repository
+   * may hold another instance.
    */
   internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
     val none = PendingChangesStore()
     val tasks = TaskRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
+    val events = EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
     val server =
         DataRepositoryFirebase(
             tasksRepository = tasks,
-            eventsRepository =
-                EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
+            eventsRepository = events,
             usersRepository =
                 UsersRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
             chatRepository = ChatRepositoryFirebase(db),
@@ -81,6 +82,7 @@ object PendingChangesSyncProvider {
     return listOf(
         EditReplayer(db, TASK_COLLECTION_PATH, TASK_ACTION_FIELDS, "task"),
         EditReplayer(db, EVENT_COLLECTION_PATH, EVENT_ACTION_FIELDS, "event"),
+        EventCreationReplayer(server, events::readStoredEvent),
         TaskActionReplayer(server, tasks::readStoredTask),
         MemberActionReplayer(server),
     )
