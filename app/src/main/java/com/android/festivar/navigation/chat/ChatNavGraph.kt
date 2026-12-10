@@ -132,24 +132,6 @@ fun NavGraphBuilder.chatGraph(
   }
 
   composable(
-      route = "${AppScreens.EditChat.name}/{chatId}",
-      arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
-  ) { backStackEntry ->
-    val chatId = requireChatId(backStackEntry)
-    val leave: () -> Unit = { navController.popBackStack() }
-    RequireSignedIn(navController, dataRepository) { firebaseUser ->
-      EditChatScreen(
-          viewModel =
-              viewModel(key = "$chatId:${firebaseUser.uid}") {
-                EditChatViewModel(chatId, firebaseUser.uid, dataRepository)
-              },
-          onBack = leave,
-          onChatSaved = leave,
-      )
-    }
-  }
-
-  composable(
       route = "${AppScreens.CreateChat.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
@@ -163,6 +145,24 @@ fun NavGraphBuilder.chatGraph(
               },
           onBack = navigator.onBack,
           onChatCreated = navigator.onChatCreated,
+      )
+    }
+  }
+
+  composable(
+      route = "${AppScreens.EditChat.name}/{chatId}",
+      arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val chatId = requireChatId(backStackEntry)
+    val navigator = EditChatNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      EditChatScreen(
+          viewModel =
+              viewModel(key = "$chatId:${firebaseUser.uid}") {
+                EditChatViewModel(chatId, firebaseUser.uid, dataRepository)
+              },
+          onBack = navigator.onBack,
+          onChatSaved = navigator.onChatSaved,
       )
     }
   }

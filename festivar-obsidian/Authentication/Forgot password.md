@@ -13,10 +13,10 @@ The forgot-password screen lets a person ask for a password reset email. It is o
 1. The screen is reached from [[Log in]] with the "Forgot password?" button. The bottom navigation bar is not shown. The email typed on the login screen is not carried over: the field starts empty.
 2. The screen shows the prompt "Enter your email address to reset your password", an "Email" field (limited to `CREDENTIAL_MAX_LENGTH` = 320 characters) and the button "Send password reset email".
 3. The button is enabled when the email is not blank, no request is running and the last request did not succeed. The email format is not checked.
-4. Tapping the button calls `ForgotPasswordViewModel.sendPasswordResetEmail()`. While the request runs, the button is disabled and shows a spinner instead of its text. The label and the spinner follow the content colour of the button, so they are readable while it is disabled (for example with an empty email).
+4. Tapping the button calls `ForgotPasswordViewModel.sendPasswordResetEmail()`. While the request runs, the button is disabled and shows a spinner instead of its text, the email field and "Return to login" are disabled too, and system back does nothing (see [[Form back handling]]). The label and the spinner follow the content colour of the button, so they are readable while it is disabled (for example with an empty email).
 5. The email is trimmed and sent to `AuthRepository.forgotPassword`.
 6. On success the text "If an account exists for this email, you’ll receive a password reset email." appears under the button, drawn in `primary` (ink in the light theme, lime in the dark one), and the button stays disabled. The same message is shown when no account exists for the address, because the repository reports that case as a success.
-7. On failure (for example no network) the text "Unable to send password reset email. Please try again." appears in the error colour, and the button is enabled again.
+7. On failure (for example no network) the text "Unable to send password reset email. Please try again." appears in the error colour, and the button is enabled again, as are the email field, "Return to login" and back.
 8. Editing the email removes the success or error text and enables the button again, so another request can be sent.
 9. "Return to login" goes back to [[Log in]]. The screen does not go back on its own after a success.
 
@@ -30,7 +30,7 @@ The screen reads `LocalIsOnline`. Offline, the send button is disabled with "Nee
 
 File `app/src/main/java/com/android/festivar/ui/authentication/forgotpassword/ForgotPasswordScreen.kt`.
 
-- `ForgotPasswordScreen(onReturnToLogin, modifier, viewModel)`: collects `viewModel.uiState` and passes it, with `viewModel::updateEmail` and `viewModel::sendPasswordResetEmail`, to the content. It holds no state of its own.
+- `ForgotPasswordScreen(onReturnToLogin, modifier, viewModel)`: collects `viewModel.uiState` and passes it, with `viewModel::updateEmail` and `viewModel::sendPasswordResetEmail`, to the content, inside `FormBackHandling` (`isSaving` is `uiState.isLoading`, `onBack` is `onReturnToLogin`, no discard dialog); the content gets its `requestBack` as `onReturnToLogin`. It holds no state of its own.
 - `ForgotPasswordScreenContent(uiState, onEmailChange, onSendResetEmail, onReturnToLogin, modifier)` (private): a `Scaffold` with a `Column` (16 dp horizontal and 12 dp vertical padding, 12 dp between items; it does not scroll). From top to bottom:
   1. the prompt, in `titleLarge`;
   2. the email `FestivarTextField` (email keyboard, no capitalization, IME action Done);
@@ -94,3 +94,4 @@ The details are in [[Authentication model]].
 - [[Log in]]
 - [[Authentication model]]
 - [[Shared components]]
+- [[Form back handling]]

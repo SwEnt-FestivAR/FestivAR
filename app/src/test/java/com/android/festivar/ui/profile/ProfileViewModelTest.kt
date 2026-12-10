@@ -12,7 +12,10 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
 import com.android.festivar.R
+import com.android.festivar.model.authentication.EmailAlreadyUsedException
 import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.authentication.NoNetworkException
+import com.android.festivar.model.authentication.WeakPasswordException
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.StoredImage
@@ -87,6 +90,7 @@ class ProfileViewModelTest {
       private val uploadedUrl: String = "https://example.com/new-picture.png",
       var uploadError: Exception? = null,
       var deleteError: Exception? = null,
+      var uploadGate: CompletableDeferred<Unit>? = null,
   ) : ImageStorage {
     val uploadedImages = mutableListOf<Pair<StoredImage, String>>()
     val deletedUrls = mutableListOf<String>()
@@ -95,6 +99,7 @@ class ProfileViewModelTest {
 
     override suspend fun upload(storedImage: StoredImage, subFolder: String): String {
       uploadedImages += storedImage to subFolder
+      uploadGate?.await()
       uploadError?.let { throw it }
       return uploadedUrl
     }
@@ -134,6 +139,7 @@ class ProfileViewModelTest {
       authRepository: FakeAuthRepository = this.authRepository,
       imageStorage: ImageStorage = RecordingImageStorage(),
       uId: String = sara.uid,
+      online: Boolean = true,
   ): ProfileViewModel =
       ProfileViewModel(
           dataRepository =
@@ -141,6 +147,7 @@ class ProfileViewModelTest {
                   authRepository = authRepository,
                   usersRepository = repository,
                   imageStorage = imageStorage,
+                  online = { online },
               ),
           uId = uId,
           ioDispatcher = testDispatcher,
@@ -534,6 +541,126 @@ class ProfileViewModelTest {
 
     assertEquals(R.string.profile_picture_save_failed, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /**
+   * Breaks if a picture picked offline is uploaded, which Firebase Storage retries for minutes
+   * behind a spinner, instead of being refused at once with the connection message.
+   */
+  @Test
+  fun aPicturePickedOfflineIsRefusedAtOnceAsNeedingAConnection() = runTest {
+    val repository = RecordingUsersRepository(listOf(sara))
+    val imageStorage = RecordingImageStorage()
+    val viewModel =
+        createViewModel(repository = repository, imageStorage = imageStorage, online = false)
+    advanceUntilIdle()
+
+    viewModel.updateProfilePicture(StoredImage(File("new-picture.png")))
+
+    val state = viewModel.uiState.value
+    assertEquals(R.string.profile_picture_needs_connection, state.errorMsg)
+    assertFalse(state.isSaving)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+    assertTrue(repository.editedUsers.isEmpty())
+  }
+
+  /**
+   * Breaks if a picture chosen in the picker while offline is copied and uploaded instead of being
+   * refused at once with the connection message.
+   */
+  @Test
+  fun aPictureChosenInThePickerOfflineIsNotEvenRead() = runTest {
+    // No answer is stubbed: reading the picture would throw and show the save error instead.
+    val resolver = mockk<ContentResolver>()
+    val cacheDir = createTempDirectory("profile-picker-offline-test-").toFile()
+    val imageStorage = RecordingImageStorage()
+    val viewModel = createViewModel(imageStorage = imageStorage, online = false)
+    advanceUntilIdle()
+
+    viewModel.updateProfilePicture(mockk<Uri>(), resolver, cacheDir)
+    advanceUntilIdle()
+
+    assertEquals(R.string.profile_picture_needs_connection, viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+    assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
+  }
+
+  /**
+   * Breaks if a picture is uploaded while the profile failed to load, is loading again, another
+   * picture is still uploading, or the user is signing out or signed out.
+   */
+  @Test
+  fun aPictureIsIgnoredWhileTheProfileCannotTakeIt() = runTest {
+    val imageStorage = RecordingImageStorage()
+    val picture = StoredImage(File("new-picture.png"))
+
+    val notLoaded =
+        createViewModel(
+            repository = RecordingUsersRepository(listOf(sara), getError = RuntimeException()),
+            imageStorage = imageStorage,
+        )
+    advanceUntilIdle()
+    notLoaded.updateProfilePicture(picture)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+
+    val reloadGate = CompletableDeferred<Unit>()
+    val reloadingRepository = RecordingUsersRepository(listOf(sara))
+    val reloading = createViewModel(repository = reloadingRepository, imageStorage = imageStorage)
+    advanceUntilIdle()
+    reloadingRepository.getGate = reloadGate
+    reloading.getUserInformation()
+    advanceUntilIdle()
+    reloading.updateProfilePicture(picture)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+    reloadGate.complete(Unit)
+
+    val uploadGate = CompletableDeferred<Unit>()
+    val gatedStorage = RecordingImageStorage(uploadGate = uploadGate)
+    val uploading = createViewModel(imageStorage = gatedStorage)
+    advanceUntilIdle()
+    uploading.updateProfilePicture(picture)
+    advanceUntilIdle()
+    uploading.updateProfilePicture(StoredImage(File("second-picture.png")))
+    assertEquals(listOf(picture to "pfp"), gatedStorage.uploadedImages)
+    uploadGate.complete(Unit)
+    advanceUntilIdle()
+
+    val signOutGate = CompletableDeferred<Unit>()
+    val signingOut =
+        createViewModel(
+            authRepository = FakeAuthRepository(signOutGate = signOutGate),
+            imageStorage = imageStorage,
+        )
+    advanceUntilIdle()
+    signingOut.signOut()
+    signingOut.updateProfilePicture(picture)
+    signOutGate.complete(Unit)
+    advanceUntilIdle()
+    assertTrue(signingOut.uiState.value.signedOut)
+    signingOut.updateProfilePicture(picture)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+  }
+
+  /**
+   * Breaks if an upload that never ends, as when the network drops during it, keeps the picture
+   * button and the Save button blocked instead of failing with the picture error.
+   */
+  @Test
+  fun anUploadThatNeverEndsFailsWithThePictureErrorAndFreesTheScreen() = runTest {
+    val repository = RecordingUsersRepository(listOf(sara))
+    val imageStorage = RecordingImageStorage(uploadGate = CompletableDeferred())
+    val viewModel = createViewModel(repository = repository, imageStorage = imageStorage)
+    advanceUntilIdle()
+
+    viewModel.updateProfilePicture(StoredImage(File("new-picture.png")))
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(R.string.profile_picture_save_failed, state.errorMsg)
+    assertFalse(state.isSaving)
+    assertEquals(sara, state.user)
+    assertTrue(repository.editedUsers.isEmpty())
   }
 
   /**
@@ -1091,6 +1218,38 @@ class ProfileViewModelTest {
 
     assertEquals(R.string.profile_anon_upgrade_failed, viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  /**
+   * Breaks if an upgrade refused for an email already used, a weak password or no network says only
+   * "Unable to upgrade your profile." instead of the reason the user can act on.
+   */
+  @Test
+  fun aRefusedUpgradeSaysWhyWhenTheUserCanFixIt() = runTest {
+    val reasons =
+        mapOf(
+            EmailAlreadyUsedException() to R.string.auth_email_already_used,
+            WeakPasswordException() to R.string.auth_weak_password,
+            NoNetworkException() to R.string.auth_no_network,
+        )
+    val firebaseUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
+    val authRepo =
+        object : FakeAuthRepository() {
+          override val currentUser = firebaseUser
+        }
+    val viewModel = createViewModel(authRepository = authRepo)
+    advanceUntilIdle()
+
+    reasons.forEach { (refusal, message) ->
+      authRepo.signUpResult = Result.failure(refusal)
+      viewModel.updateEmail("sara@epfl.ch")
+      viewModel.updatePassword("short")
+      viewModel.upgradeWithEmail()
+      advanceUntilIdle()
+
+      assertEquals(message, viewModel.uiState.value.errorMsg)
+      assertFalse(viewModel.uiState.value.isLoading)
+    }
   }
 
   /** Breaks if a sign-up that throws shows no upgrade error or keeps loading. */

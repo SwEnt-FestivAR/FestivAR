@@ -188,13 +188,16 @@ fun TaskOverviewContent(
           )
         }
       }
-      // A search that finds nothing under this chip names the query instead of the filter hint
+      // A search that finds nothing names the query. Else an event with no task says so, since
+      // no filter could show one
       val (emptyMessage, emptyTag) =
-          if (state.noResultsFor != null) {
-            stringResource(R.string.overview_no_results, state.noResultsFor) to
-                TaskOverviewScreenTestTags.NO_RESULTS
-          } else {
-            stringResource(R.string.overview_empty) to TaskOverviewScreenTestTags.EMPTY
+          when {
+            state.noResultsFor != null ->
+                stringResource(R.string.overview_no_results, state.noResultsFor) to
+                    TaskOverviewScreenTestTags.NO_RESULTS
+            state.hasNoTasks ->
+                stringResource(R.string.overview_no_tasks) to TaskOverviewScreenTestTags.EMPTY
+            else -> stringResource(R.string.overview_empty) to TaskOverviewScreenTestTags.EMPTY
           }
       val timeFormat = rememberTimeFormat()
       RefreshableStateList(

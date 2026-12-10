@@ -31,13 +31,14 @@ import com.android.festivar.R
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.AnnouncementFormActions
-import com.android.festivar.ui.announcement.AnnouncementFormBackHandling
 import com.android.festivar.ui.announcement.AnnouncementFormContent
 import com.android.festivar.ui.announcement.AnnouncementFormLabels
 import com.android.festivar.ui.announcement.AnnouncementFormState
 import com.android.festivar.ui.announcement.AnnouncementFormTags
 import com.android.festivar.ui.announcement.AnnouncementFormTopBar
+import com.android.festivar.ui.announcement.announcementDiscard
 import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -125,13 +126,17 @@ fun EditAnnouncementScreen(
   val canEdit = state.canEdit
   LaunchedEffect(canEdit) { if (!canEdit) onBack() }
 
-  AnnouncementFormBackHandling(
+  FormBackHandling(
       isSaving = { state.isSaving },
-      needsConfirmation = { state.needsDiscardConfirmation },
       onBack = onBack,
-      dialogTitle = R.string.edit_announcement_discard_title,
-      dialogMessage = R.string.edit_announcement_discard_message,
-      tags = editAnnouncementTags,
+      discard =
+          announcementDiscard(
+              R.string.edit_announcement_discard_title,
+              editAnnouncementTags,
+              R.string.edit_announcement_discard_message,
+          ) {
+            state.needsDiscardConfirmation
+          },
   ) { requestBack ->
     EditAnnouncementContent(
         state = state,

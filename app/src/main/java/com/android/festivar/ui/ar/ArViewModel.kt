@@ -146,6 +146,8 @@ data class ArObjectPlacement(
  *   does not shift the whole layout under the user.
  * @property declinationDegrees the correction already applied to the anchor heading, or to use for
  *   the next anchor if there is none yet.
+ * @property isGone the event was found to exist no more, deleted while the screen was open or
+ *   before: nothing can be changed in it, and a message with the way out covers the camera.
  */
 data class ArUiState(
     val phase: ArPhase = ArPhase.SCANNING,
@@ -168,10 +170,14 @@ data class ArUiState(
     val anchorReferenceId: String? = null,
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
     internal val declinationDegrees: Double = 0.0,
+    val isGone: Boolean = false,
 ) {
-  /** Whether the hint of the [phase] is shown: not over the message of a failure. */
+  /**
+   * Whether the hint of the [phase] is shown: not over the message of a failure, nor over the one
+   * of an event that is gone.
+   */
   val showsHint: Boolean
-    get() = !failed
+    get() = !failed && !isGone
 
   /** Whether the anchor is on the ground. */
   val anchorPlaced: Boolean
@@ -498,7 +504,8 @@ class ArViewModel(
    * Runs [change] on the objects once the role of the user, read again from the stored event, still
    * lets them edit the layout: they may have been demoted since the screen opened. A change that
    * went through sets [ArUiState.lastChange] to [done]. A refused or failed one sets
-   * [ArUiState.writeFailed]; a refusal also ends the adding.
+   * [ArUiState.writeFailed]; a refusal also ends the adding. An event that exists no more writes
+   * nothing and sets [ArUiState.isGone] instead.
    */
   private fun write(done: ArChange, change: suspend (PlacedObjectsRepository) -> Unit) {
     if (write?.isActive == true) return
@@ -506,7 +513,16 @@ class ArViewModel(
     write = viewModelScope.launch {
       try {
         val repository = checkNotNull(dataRepository.placedObjectsRepository)
-        val allowed = mayEditLayout()
+        // Read apart from the change: an object deleted meanwhile throws the same exception, and
+        // it is a failed write, not an event that is gone.
+        val event =
+            try {
+              dataRepository.eventsRepository.getEvent(eventId)
+            } catch (_: NoSuchElementException) {
+              markGone()
+              return@launch
+            }
+        val allowed = mayEditLayout(event)
         _uiState.update { it.copy(canEditLayout = allowed) }
         if (allowed) {
           change(repository)
@@ -541,7 +557,7 @@ class ArViewModel(
 
   /**
    * Reads whether the user may edit the layout, and the declination at the place of the event. A
-   * failed read keeps what was known.
+   * failed read keeps what was known; an event that exists no more sets [ArUiState.isGone].
    */
   private suspend fun loadEvent() {
     try {
@@ -561,17 +577,26 @@ class ArViewModel(
       }
     } catch (e: CancellationException) {
       throw e
+    } catch (_: NoSuchElementException) {
+      markGone()
     } catch (e: Exception) {
       return
     }
   }
 
-  /** Follows the objects of the event. A missing or failing repository gives none, flagged. */
+  /**
+   * Follows the objects of the event. A missing or failing repository gives none, flagged. Each
+   * change after the first read reads the event again: a deleted event loses its objects one by
+   * one, and a role may have changed with them.
+   */
   private suspend fun followObjects() {
     try {
+      var first = true
       checkNotNull(dataRepository.placedObjectsRepository).observeObjects(eventId).collect { objects
         ->
         _uiState.update { it.withObjects(objects, unavailable = false) }
+        if (!first) loadEvent()
+        first = false
       }
     } catch (e: CancellationException) {
       throw e
@@ -581,14 +606,22 @@ class ArViewModel(
   }
 
   /**
-   * Whether the user, as a member of the stored event, holds [Permission.CAN_EDIT_EVENT]: there is
-   * no permission of its own for the layout, so editing it counts as editing the event. A user who
-   * is no longer a member may not.
+   * Whether the user, as a member of [event], holds [Permission.CAN_EDIT_EVENT]: there is no
+   * permission of its own for the layout, so editing it counts as editing the event. A user who is
+   * no longer a member may not.
    */
-  private suspend fun mayEditLayout() =
-      mayEditLayout(dataRepository.eventsRepository.getEvent(eventId))
-
-  /** Whether the user may edit the layout of [event], as [mayEditLayout] without an argument. */
   private fun mayEditLayout(event: Event) =
       userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
+
+  // The repositories throw NoSuchElementException for an event that is not stored. Nothing is
+  // left to add to or to delete from, and the news of a change made before no longer matters.
+  private fun markGone() = _uiState.update {
+    it.copy(
+        isGone = true,
+        canEditLayout = false,
+        addingKind = null,
+        writeFailed = false,
+        lastChange = null,
+    )
+  }
 }

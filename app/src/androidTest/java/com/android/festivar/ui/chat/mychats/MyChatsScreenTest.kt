@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,12 +32,15 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -172,8 +176,10 @@ class MyChatsScreenTest {
       private val local: EventsRepository = EventsRepositoryLocal(events),
   ) : EventsRepository by local {
     @Volatile var fails = false
+    val fetches = AtomicInteger()
 
     override suspend fun getEventsForUser(userId: String): List<Event> {
+      fetches.incrementAndGet()
       check(!fails) { "fetch failed" }
       return local.getEventsForUser(userId)
     }
@@ -246,5 +252,40 @@ class MyChatsScreenTest {
     events.fails = true
     composeTestRule.runOnUiThread { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
     waitForTag(RefreshableListTestTags.INLINE_ERROR)
+  }
+
+  /**
+   * Breaks if My chats does not fetch its chats again when the connection comes back, or fetches
+   * them when it drops or twice on opening.
+   */
+  @Test
+  fun theChatsAreFetchedAgainWhenTheConnectionComesBack() {
+    val events = FlakyEventsRepository(listOf(event))
+    val viewModel = viewModel(events)
+    val online = mutableStateOf(true)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme { MyChatsScreen(viewModel = viewModel, onSelectEvent = {}) }
+      }
+    }
+    waitForTag(MyChatsScreenTestTags.chatRow("e1"))
+    assertEquals(1, events.fetches.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, events.fetches.get())
+    runBlocking { events.editEvent("e1", event.copy(title = "Balelec 2027")) }
+
+    online.value = true
+    composeTestRule.waitUntil {
+      composeTestRule
+          .onAllNodes(
+              hasTestTag(MyChatsScreenTestTags.chatRow("e1"))
+                  .and(hasText("Balelec 2027", substring = true))
+          )
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    assertEquals(2, events.fetches.get())
   }
 }

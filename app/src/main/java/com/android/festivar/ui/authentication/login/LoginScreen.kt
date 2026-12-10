@@ -64,6 +64,7 @@ import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.SavingBackHandler
 import com.android.festivar.ui.components.layout.OrSeparator
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.offline.OfflineReason
@@ -121,6 +122,7 @@ fun LoginScreen(
       viewModel.clearError()
     }
   }
+  SavingBackHandler(isSaving = uiState.isLoading)
   // Keyed on Unit, not on unexpectedSignOut: forgetting the flag below must not cancel the
   // snackbar being shown.
   LaunchedEffect(Unit) {
@@ -234,7 +236,7 @@ private fun LoginScreenContent(
     )
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-      TextButton(onClick = onForgotPasswordClick) {
+      TextButton(onClick = onForgotPasswordClick, enabled = !uiState.isLoading) {
         Text(
             text = stringResource(R.string.login_forgot_password),
             style = MaterialTheme.typography.labelSmall,
@@ -276,6 +278,7 @@ private fun LoginScreenContent(
       )
       TextButton(
           onClick = onSignUpClick,
+          enabled = !uiState.isLoading,
           modifier = Modifier.testTag(LoginScreenTestTags.CREATE_ACC_BUTTON),
       ) {
         Text(
@@ -320,6 +323,7 @@ fun EmailLoginForm(
         label = stringResource(R.string.signup_email),
         maxLength = CREDENTIAL_MAX_LENGTH,
         modifier = Modifier.fillMaxWidth().testTag(LoginScreenTestTags.EMAIL_INPUT),
+        enabled = !isLoading,
         keyboardOptions =
             KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
@@ -333,6 +337,7 @@ fun EmailLoginForm(
         label = stringResource(R.string.signup_password),
         maxLength = CREDENTIAL_MAX_LENGTH,
         modifier = Modifier.fillMaxWidth().testTag(LoginScreenTestTags.PASSWORD_INPUT),
+        enabled = !isLoading,
         keyboardOptions =
             KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
@@ -344,7 +349,7 @@ fun EmailLoginForm(
         visualTransformation =
             if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-          IconButton(onClick = onTogglePasswordVisibility) {
+          IconButton(onClick = onTogglePasswordVisibility, enabled = !isLoading) {
             Icon(
                 imageVector =
                     if (isPasswordVisible) Icons.Default.Visibility

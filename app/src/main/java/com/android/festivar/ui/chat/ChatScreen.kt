@@ -1,6 +1,7 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -94,6 +95,7 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -356,7 +358,8 @@ fun ChatContent(
     }
   }
   var heldMessageId by rememberSaveable { mutableStateOf<String?>(null) }
-  // Only one of the user's messages that is still there can be held.
+  // Only one of the user's messages that is still there can be held. The rows already offer it on
+  // those alone: checking the author here is only a safety net.
   val held =
       state.chat?.messages?.firstOrNull {
         it.messageId == heldMessageId && it.authorId == currentUserId
@@ -477,6 +480,8 @@ fun ChatContent(
         onConfirm = voiceNoteCallbacks.onConfirmSend,
         onDismiss = voiceNoteCallbacks.onCancelSend,
         destructive = false,
+        // Offline, the recording is kept but cannot be uploaded until back online.
+        confirmEnabled = LocalIsOnline.current,
     )
   }
 }
@@ -503,6 +508,8 @@ private fun ChatErrorMessage(
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
       RetryButton(
+          // Offline, an image cannot be uploaded: its send waits until back online.
+          enabled = selectedImageUri == null || LocalIsOnline.current,
           onClick = {
             if (selectedImageUri != null) {
               setPendingImageSend(true)
@@ -666,9 +673,22 @@ private fun ChatMessagesList(
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
             modifier = if (message.messageId == heldMessageId) heldHighlight else fadedIfHolding,
-            onHold = if (isCurrentUser) ({ onHoldMessage(message.messageId) }) else null,
+            // While a message is held, a tap on any bubble reaches the list and keeps it.
+            onHold =
+                if (isCurrentUser && heldMessageId == null) {
+                  { onHoldMessage(message.messageId) }
+                } else {
+                  null
+                },
             isPlaying = isPlaying,
-            onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            onTogglePlay = {
+              // While a message is held, a tap only closes the sheet.
+              if (heldMessageId != null) {
+                onHoldMessage(null)
+              } else {
+                voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) }
+              }
+            },
             position = position,
         )
       }
@@ -688,8 +708,9 @@ private suspend fun LazyListState.keepVisible(
   withFrameNanos {}
   val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == messageId }
   if (item == null) {
-    val index =
-        days.flatMap { listOf<ChatMessage?>(null) + it }.indexOfFirst { it?.messageId == messageId }
+    // The list holds, for each day, its date header and then its messages.
+    val keys = days.flatMap { day -> listOf(null) + day.map { it.messageId } }
+    val index = keys.indexOf(messageId)
     if (index >= 0) animateScrollToItem(index)
     return
   }
@@ -723,7 +744,16 @@ private fun ChatInputBar(
     onRemoveSelectedImage: () -> Unit,
     onMicClick: () -> Unit,
 ) {
-  val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  val isOnline = LocalIsOnline.current
+  // A text message is kept offline, but an image or a voice note needs a connection to be uploaded:
+  // offline, an image already chosen stays but cannot be sent, and none can be attached.
+  val sendEnabled =
+      canSend &&
+          (textInput.isNotBlank() || selectedImageUri != null) &&
+          (selectedImageUri == null || isOnline)
+  val canAttach = canSend && isOnline
+  // Offline, a voice note cannot be uploaded, so the voice mode does not open.
+  val canRecord = canSend && isOnline
   val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
@@ -773,14 +803,14 @@ private fun ChatInputBar(
     ) {
       IconButton(
           onClick = onAttachImageClick,
-          enabled = canSend,
+          enabled = canAttach,
           modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
       ) {
         Icon(
             imageVector = Icons.Default.Image,
             contentDescription = stringResource(R.string.chat_attach_image),
             tint =
-                if (canSend) {
+                if (canAttach) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
@@ -790,14 +820,14 @@ private fun ChatInputBar(
       Spacer(Modifier.width(4.dp))
       IconButton(
           onClick = onMicClick,
-          enabled = canSend,
+          enabled = canRecord,
           modifier = Modifier.testTag("chatScreenMicButton"),
       ) {
         Icon(
             imageVector = Icons.Default.Mic,
             contentDescription = stringResource(R.string.voice_note_record),
             tint =
-                if (canSend) {
+                if (canRecord) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)

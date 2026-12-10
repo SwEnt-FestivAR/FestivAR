@@ -11,13 +11,13 @@ The app uses Navigation Compose with string routes. There is one `NavHost`, in t
 
 ## `AppScreens`
 
-`AppScreens` is an enum with 23 entries: `Login`, `ForgotPassword`, `SignUp`, `TaskOverview`, `EventsOverview`, `Profile`, `JoinEvent`, `EventDetails`, `EditEvent`, `CreateEvent`, `CreateTask`, `CreateAnnouncement`, `AnnouncementDetails`, `EditAnnouncement`, `AnnouncementFeed`, `TaskDetails`, `EditTask`, `MyTasks`, `ChatsOverview`, `Chat`, `CreateChat`, `MyChats`, `Ar`.
+`AppScreens` is an enum with 26 entries: `Login`, `ForgotPassword`, `SignUp`, `TaskOverview`, `EventsOverview`, `Profile`, `JoinEvent`, `EventDetails`, `EditEvent`, `EventMap`, `CreateEvent`, `CreateTask`, `CreateAnnouncement`, `AnnouncementDetails`, `EditAnnouncement`, `AnnouncementFeed`, `TaskDetails`, `EditTask`, `TaskMap`, `TaskLocation`, `MyTasks`, `ChatsOverview`, `Chat`, `CreateChat`, `MyChats`, `Ar`.
 
 - A route without arguments is the entry's `name` (for example `"Login"`).
 - A route with arguments is built by a function of the companion object, for example `AppScreens.eventDetails(eventId)` returns `"EventDetails/$eventId"`. The route pattern with placeholders is written again in the feature graph (`"${AppScreens.EventDetails.name}/{eventId}"`).
 - `AppScreens.taskDetails(taskId, from = TaskOrigin.EVENT)` returns `"TaskDetails/$taskId?from=${from.name}"`. `TaskOrigin` (`EVENT`, `MY_TASKS`) says where the details were opened from and is read only by the bottom bar (see [[Bottom bar]]).
 - `AppScreens.ar(eventId, title)` returns `"Ar/$eventId?title=<encoded title>"`. The title is encoded with `URLEncoder.encode(title, "UTF-8")` and each `+` is replaced by `%20`.
-- The comment above the enum says that screens without a real implementation show a placeholder in the graph. This is no longer true: all 23 entries have a destination with a real screen.
+- The comment above the enum says that screens without a real implementation show a placeholder in the graph. This is no longer true: all 26 entries have a destination with a real screen.
 
 ## How the graphs are registered
 
@@ -63,6 +63,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `CreateTask/{eventId}` | `eventId` | `CreateTaskScreen` (`CreateTaskViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onAddTask` |
 | `TaskDetails/{taskId}?from={from}` | `taskId`; `from`, default `TaskOrigin.EVENT.name` | `TaskDetailsScreen` (`TaskDetailsViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onOpenTask` (default `from`); `CreateTaskNavigator.onTaskCreated` (default `from`); `MyTasksNavigator.onOpenTask` (`from=MY_TASKS`) |
 | `EditTask/{taskId}` | `taskId` | `EditTaskScreen` (`EditTaskViewModel`) | `taskGraph` | yes | `TaskDetailsNavigator.onEdit` |
+| `TaskLocation/{taskId}` | `taskId` | `TaskLocationScreen` (`TaskLocationViewModel`) | `taskGraph` | yes | `TaskDetailsNavigator.onPinLocation` ("Pin it") |
 | `MyTasks` | none | `MyTasksScreen` (`MyTasksViewModel`) | `taskGraph` | yes | My tasks tab (`BottomBarNavigator`) |
 | `AnnouncementFeed/{eventId}` | `eventId` | `AnnouncementFeedScreen` (`AnnouncementFeedViewModel`) | `announcementGraph` | yes | `EventDetailsNavigator.onAnnouncementsClicked` |
 | `CreateAnnouncement/{eventId}` | `eventId` | `CreateAnnouncementScreen` (`CreateAnnouncementViewModel`) | `announcementGraph` | yes | `AnnouncementFeedNavigator.onAddAnnouncement` |
@@ -81,7 +82,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 The checks differ from one destination to the next:
 
 - `EventDetails`, `EditEvent`, `Ar`: a missing `eventId` becomes `""`, then `require(eventId.isNotBlank())` throws `IllegalArgumentException`. `EventDetails` writes the check inline, `EditEvent` and `Ar` call `navigation.event.requireEventId`, and `Ar` reads its two arguments with the helper `Bundle?.textArgument(name)` (`this?.getString(name).orEmpty()`), defined in `EventNavGraph.kt`. In `Ar` the `eventId` is only validated; it is not passed to `ArRoute`, which receives `title`, `onBack` and `onOpenMap = null` (code comment: the event has no map screen to open yet).
-- `TaskOverview`, `EditTask`: `requireNotNull` and `isNotBlank` are checked inside `RequireSignedIn`, so a signed-out user on a blank route still reaches the login.
+- `TaskOverview`, `EditTask`, `TaskLocation`: `requireNotNull` and `isNotBlank` are checked inside `RequireSignedIn`, so a signed-out user on a blank route still reaches the login.
 - `CreateTask`: `requireNotNull` only, no blank check.
 - `TaskDetails`: a missing `taskId` becomes `""` and no check is made in the graph.
 - `AnnouncementDetails`, `EditAnnouncement`: `requireAnnouncementArguments` requires both ids to be non-null and non-blank.

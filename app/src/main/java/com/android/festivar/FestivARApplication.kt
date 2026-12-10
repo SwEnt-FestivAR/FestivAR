@@ -4,6 +4,7 @@ package com.android.festivar
 import android.app.Application
 import com.android.festivar.model.firestore.FirestoreCache
 import com.android.festivar.model.offline.PendingChangesStoreProvider
+import com.android.festivar.model.storage.StorageRetries
 import com.google.firebase.FirebaseApp
 
 /**
@@ -18,6 +19,8 @@ class FestivARApplication : Application() {
     // Firebase is not started in the unit tests, which run without its configuration.
     if (FirebaseApp.getApps(this).isNotEmpty()) {
       FirestoreCache.init()
+      // So that a file sent while the connection drops fails instead of sending for minutes.
+      StorageRetries.init()
     }
   }
 }

@@ -8,6 +8,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
@@ -379,10 +381,43 @@ class MyTasksViewModelTest {
     val broken =
         object : EventsRepository by events {
           override suspend fun getEvent(eventId: String): Event =
-              throw IllegalStateException("Network down")
+              throw NotCachedException("Offline")
         }
 
     assertEquals(R.string.mytasks_load_failed, myTasks(eventsRepo = broken).uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if a damaged event fails the load, hides its tasks or takes the titles of other events.
+   */
+  @Test
+  fun aDamagedEventLeavesItsTasksWithoutATitle() {
+    val damaged =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event =
+              if (eventId == FETE) throw IllegalStateException("Lists a task that does not exist")
+              else events.getEvent(eventId)
+        }
+
+    val state = myTasks(eventsRepo = damaged).uiState.value
+
+    assertNull(state.errorMsg)
+    assertEquals(6, state.totalTasks)
+    val titles = state.rows().associate { it.task.taskId to it.eventTitle }
+    assertNull(titles.getValue("power"))
+    assertEquals("Christmas market", titles.getValue("tables"))
+  }
+
+  /** Breaks if a cancelled event read is taken for a damaged event and the load succeeds. */
+  @Test
+  fun aCancelledEventReadIsNotTakenForADamagedEvent() {
+    val cancelling =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event =
+              throw CancellationException("Left the screen")
+        }
+
+    assertFalse(myTasks(eventsRepo = cancelling).uiState.value.hasLoaded)
   }
 
   /**
@@ -399,6 +434,56 @@ class MyTasksViewModelTest {
 
     assertNull(state.errorMsg)
     assertEquals(6, state.totalTasks)
+  }
+
+  /**
+   * Breaks if the next refresh keeps a row that changed on another phone: a task marked done there
+   * stays to do, a task given back there or handed to someone else stays listed, or the tasks of a
+   * deleted event stay listed with their event in the filter.
+   */
+  @Test
+  fun whatChangedOnAnotherPhoneShowsOnTheNextRefresh() {
+    val viewModel = myTasks()
+    val otherPhone = DataRepositoryLocal(FakeAuthRepository(), tasks, events, users)
+    runBlocking {
+      users.addUser(User(OWNER, joinedEvents = listOf(NOEL)))
+      otherPhone.joinEvent(NOEL, me.uid)
+      otherPhone.markTaskDone(power.taskId, "colleague")
+      otherPhone.quitTask(tents.taskId, me.uid)
+      tasks.editTask(amps.taskId, amps.copy(assignees = listOf(User("colleague"))))
+      otherPhone.deleteEvent(NOEL)
+    }
+
+    viewModel.refresh()
+
+    val state = viewModel.uiState.value
+    assertNull(state.errorMsg)
+    assertEquals(listOf("bar", "power", "litter"), state.visibleIds())
+    assertTrue(state.rows().single { it.task.taskId == "power" }.task.completed)
+    assertEquals(listOf(FETE, GONE), state.events.map { it.eventId })
+  }
+
+  /**
+   * Breaks if a member kicked from an event, or given a role that cannot hold tasks, still sees the
+   * tasks of that event or its title after the next refresh.
+   */
+  @Test
+  fun aMemberKickedOrMadeVisitorNoLongerSeesThoseTasks() {
+    val viewModel = myTasks()
+    val organiser = DataRepositoryLocal(FakeAuthRepository(), tasks, events, users)
+    runBlocking {
+      organiser.joinEvent(NOEL, me.uid)
+      organiser.joinEvent(FETE, me.uid)
+      organiser.kickMember(NOEL, OWNER, me.uid)
+      organiser.changeRole(FETE, OWNER, me.uid, Role.VISITOR)
+    }
+
+    viewModel.refresh()
+
+    val state = viewModel.uiState.value
+    assertNull(state.errorMsg)
+    assertEquals(listOf("litter"), state.visibleIds())
+    assertEquals(listOf(GONE), state.events.map { it.eventId })
   }
 
   /** Breaks if a cancelled load is reported as an error. */
@@ -482,7 +567,7 @@ class MyTasksViewModelTest {
   private fun event(id: String, title: String) =
       Event(
           eventId = id,
-          ownerId = "owner",
+          ownerId = OWNER,
           title = title,
           startDate = at(0, 0),
           endDate = at(0, 0).plusDays(3),
@@ -492,6 +577,7 @@ class MyTasksViewModelTest {
     const val FETE = "fete"
     const val NOEL = "noel"
     const val GONE = "gone"
+    const val OWNER = "owner"
     val DAY: LocalDate = LocalDate.of(2026, 7, 1)
     val ZONE: ZoneId = ZoneId.of("Europe/Zurich")
 

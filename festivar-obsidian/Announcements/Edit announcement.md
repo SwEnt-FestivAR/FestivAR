@@ -1,7 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
-co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -34,7 +34,7 @@ Offline, saving is greyed out and the typed text is kept: see [[Announcement for
 
 File `ui/announcement/edit/EditAnnouncementScreen.kt`.
 
-- `EditAnnouncementScreen(viewModel, onBack, onSaved, modifier)`: collects `viewModel.uiState`; calls `viewModel.load()` in a `LaunchedEffect(Unit)`; calls the latest `onSaved` (`rememberUpdatedState`) when `state.isSaved`; calls `onBack()` when `state.canEdit` is false; wraps the content in `AnnouncementFormBackHandling` with `dialogTitle = R.string.edit_announcement_discard_title` and `dialogMessage = R.string.edit_announcement_discard_message`; wires `AnnouncementFormActions` to `viewModel::updateTitle`, `updateContent`, `updatePriority` and `save`.
+- `EditAnnouncementScreen(viewModel, onBack, onSaved, modifier)`: collects `viewModel.uiState`; calls `viewModel.load()` in a `LaunchedEffect(Unit)`; calls the latest `onSaved` (`rememberUpdatedState`) when `state.isSaved`; calls `onBack()` when `state.canEdit` is false; wraps the content in `FormBackHandling` with `discard = announcementDiscard(R.string.edit_announcement_discard_title, ..., R.string.edit_announcement_discard_message)`; wires `AnnouncementFormActions` to `viewModel::updateTitle`, `updateContent`, `updatePriority` and `save`.
 - `EditAnnouncementContent(state, actions, onRetry, modifier)`: stateless. Inside a `Box` tagged `SCREEN` it shows one of:
   - the private `NoForm` with the private `Gone` (the message `R.string.edit_announcement_gone` tagged `GONE`, and a `TextButton` "Close" tagged `GONE_CLOSE`, both leaving through `actions.onBack`) when `state.isGone`; this branch is tested first;
   - `AnnouncementFormContent` when `state.announcement != null && state.canEdit`, with `canSubmit = state.canSave`, the labels `editAnnouncementLabels` ("Edit announcement", "Save changes", "Saving") and the tags `editAnnouncementTags`;
@@ -45,7 +45,7 @@ Shared components used (see [[Shared components]]): `RetryButton`, plus those of
 
 Test tags: `EditAnnouncementScreenTestTags` (`SCREEN`, `BACK_BUTTON`, `TITLE`, `TITLE_FIELD`, `TITLE_ERROR`, `DESCRIPTION_FIELD`, `DESCRIPTION_ERROR`, `PRIORITY_LABEL`, `SAVE_ERROR`, `SAVE_BUTTON`, `SAVING_INDICATOR`, `DISCARD_DIALOG`, `KEEP_EDITING_BUTTON`, `DISCARD_BUTTON`, `LOADING`, `LOAD_ERROR`, `GONE`, `GONE_CLOSE`, `priorityChip(priority)`).
 
-The state held in composables is the `askToDiscard` flag of `AnnouncementFormBackHandling`.
+The state held in composables is the `askToDiscard` flag of `FormBackHandling`.
 
 ## ViewModel
 

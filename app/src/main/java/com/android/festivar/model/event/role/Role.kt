@@ -17,6 +17,7 @@ import com.android.festivar.model.event.role.Permission.CAN_KICK_MEMBER
 import com.android.festivar.model.event.role.Permission.CAN_MANAGE_ROLES
 import com.android.festivar.model.event.role.Permission.CAN_MARK_TAKEN_TASK_DONE
 import com.android.festivar.model.event.role.Permission.CAN_SEE_ANNOUNCEMENT
+import com.android.festivar.model.event.role.Permission.CAN_SEE_AR
 import com.android.festivar.model.event.role.Permission.CAN_SEE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_SEE_MEMBERS
 import com.android.festivar.model.event.role.Permission.CAN_SEE_TASK
@@ -40,8 +41,9 @@ enum class Role(val permissions: Set<Permission>) {
   // A visitor of the event. They can only see the event details (to a certain extent) and the
   // announcements.
   VISITOR(VISITOR_PERMISSIONS),
-  // A staff member of the event, the lowest grade of staff. They can see the members, the tasks
-  // and the chats, take tasks and mark the ones they took as done, but cannot create tasks.
+  // A staff member of the event, the lowest grade of staff. They can see the members, the tasks,
+  // the chats and the AR view, take tasks and mark the ones they took as done, but cannot create
+  // tasks.
   STAFF(STAFF_PERMISSIONS),
   // A team leader, who coordinates the staff for specific areas or subjects within the event (the
   // team lead for the workshop at 11AM for example). They can create, edit and delete every task
@@ -121,6 +123,7 @@ private val STAFF_PERMISSIONS =
             CAN_MARK_TAKEN_TASK_DONE,
             CAN_SEE_MEMBERS,
             CAN_SEE_CHAT,
+            CAN_SEE_AR,
         )
 
 /** The permissions for the TEAM_LEAD [Role]. */

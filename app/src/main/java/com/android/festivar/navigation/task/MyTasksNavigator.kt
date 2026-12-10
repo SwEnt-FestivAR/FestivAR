@@ -10,9 +10,11 @@ import com.android.festivar.navigation.TaskOrigin
 class MyTasksNavigator(private val navController: NavHostController) {
   /**
    * Opens the details of the tapped task, telling them they were opened from My tasks so the bottom
-   * bar keeps that tab selected; back returns to My tasks.
+   * bar keeps that tab selected; back returns to My tasks. A double tap opens them once.
    */
   val onOpenTask: (taskId: String) -> Unit = { taskId ->
-    navController.navigate(AppScreens.taskDetails(taskId, TaskOrigin.MY_TASKS))
+    navController.navigate(AppScreens.taskDetails(taskId, TaskOrigin.MY_TASKS)) {
+      launchSingleTop = true
+    }
   }
 }

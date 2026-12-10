@@ -69,4 +69,6 @@
     <string name="ar_tracking_camera_busy">Another app is using the camera.</string>
     <string name="ar_tracking_lost">Tracking lost. Move the phone slowly.</string>
     <string name="ar_compass_unreliable">The compass is unsure. Move the phone in a figure of eight.</string>
+    <string name="ar_gone_title">This event no longer exists</string>
+    <string name="ar_gone_body">It was deleted, so its objects can no longer be shown or changed here.</string>
 </resources>

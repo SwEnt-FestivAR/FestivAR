@@ -55,6 +55,7 @@ import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.SavingBackHandler
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
@@ -307,7 +308,8 @@ internal fun ProfileScreenContent(
           Avatar(user = user, modifier = Modifier.size(96.dp))
           IconButton(
               onClick = onEditProfilePictureClick,
-              enabled = !uiState.isSaving,
+              // Offline, a picture cannot be uploaded; the other fields can still be changed.
+              enabled = !uiState.isSaving && LocalIsOnline.current,
               modifier =
                   Modifier.size(28.dp).testTag(ProfileScreenTestTags.EDIT_PROFILE_PICTURE_BUTTON),
               colors =

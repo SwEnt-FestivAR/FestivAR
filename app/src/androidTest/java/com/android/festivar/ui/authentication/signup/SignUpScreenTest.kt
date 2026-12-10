@@ -3,14 +3,18 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.signup
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,7 +32,9 @@ import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.offline.OfflineTestTags
+import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -346,5 +352,75 @@ class SignUpScreenTest {
         .assertTextContains("user@example.com")
     composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).performClick()
     composeTestRule.runOnIdle { assertEquals(1, authRepository.signUpCallCount) }
+  }
+
+  // STUB: the sign-up waits for this result, so it can be kept running.
+  private val signUpGate = CompletableDeferred<Result<FirebaseUser>>()
+  private var backCount = 0
+  private lateinit var systemBack: OnBackPressedDispatcher
+
+  private fun startASignUp() {
+    authRepository.signUpBehavior = { _, _ -> signUpGate.await() }
+    composeTestRule.setContent {
+      systemBack = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      SignUpScreen(viewModel = viewModel, onBackClick = { backCount++ })
+    }
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput("password123")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("password123")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).performClick()
+  }
+
+  /** Every field and action of the form but Sign up, already checked on its own. */
+  private fun formNodes(): List<SemanticsNodeInteraction> =
+      listOf(
+          composeTestRule.onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD),
+          composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD),
+          composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD),
+          composeTestRule.onNodeWithContentDescription("Show password"),
+          composeTestRule.onNodeWithContentDescription("Show confirmation password"),
+          composeTestRule.onNodeWithContentDescription("Back"),
+          composeTestRule.onNodeWithTag(SignUpScreenTestTags.LOGIN_NOW_BUTTON),
+      )
+
+  /** Breaks if a field or an action of the form can be used while the sign-up runs. */
+  @Test
+  fun whileSigningUp_theFieldsAndActionsAreDisabled() {
+    startASignUp()
+
+    formNodes().forEach { it.assertIsNotEnabled() }
+  }
+
+  /** Breaks if system back leaves the screen while the sign-up is still running. */
+  @Test
+  fun whileSigningUp_backDoesNothing() {
+    startASignUp()
+
+    // runOnIdle: the running state must be on screen before back is pressed.
+    composeTestRule.runOnIdle { systemBack.onBackPressed() }
+
+    composeTestRule.runOnIdle { assertEquals(0, backCount) }
+  }
+
+  /** Breaks if the fields, the actions or back stay blocked once a sign-up has failed. */
+  @Test
+  fun afterAFailedSignUp_theFieldsAndBackWorkAgain() {
+    startASignUp()
+
+    signUpGate.complete(Result.failure(IllegalStateException("offline")))
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(SignUpScreenTestTags.ERROR_MESSAGE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    formNodes().forEach { it.assertIsEnabled() }
+    composeTestRule.runOnUiThread { systemBack.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(1, backCount) }
   }
 }
