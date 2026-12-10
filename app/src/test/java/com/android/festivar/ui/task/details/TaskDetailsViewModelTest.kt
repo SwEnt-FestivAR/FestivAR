@@ -703,6 +703,47 @@ class TaskDetailsViewModelTest {
     assertTrue(vm.uiState.value.task != null)
   }
 
+  /**
+   * Breaks if handleSaveError shows a task that the user no longer has permission to see when a
+   * save fails.
+   */
+  @Test
+  fun handleSaveError_whenSeeTaskPermissionIsFalse_clearsTaskAndShowsSaveError() {
+    val t = task(assignees = listOf(me))
+    val vm = viewModel(t, repo = mockDataRepository)
+    coEvery { mockDataRepository.markTaskDone(any(), any()) } throws IOException("failed")
+
+    var reads = 0
+    controlledEvents.onGetEvent = {
+      if (reads++ == 1) {
+        runBlocking { events.editEvent("e1", event(t, me, role = null)) }
+      }
+    }
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+    assertNull(vm.uiState.value.task)
+  }
+
+  /**
+   * Breaks if handleSaveError fails to handle a non-cancellation read exception when fetching the
+   * latest task state.
+   */
+  @Test
+  fun handleSaveError_whenLatestReadFailsWithException_clearsUpdatedAndShowsSaveError() {
+    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
+    coEvery { mockDataRepository.markTaskDone(any(), any()) } throws IOException("save failed")
+    repository.getFailure = IOException("read failed")
+    repository.getReadsBeforeFailure = 1
+
+    vm.markDone()
+
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(R.string.task_details_save_failed, vm.uiState.value.errorMsg)
+  }
+
   /** Breaks if the task can be deleted while it loads. */
   @Test
   fun deleteTask_whileLoadingDoesNothing() {
