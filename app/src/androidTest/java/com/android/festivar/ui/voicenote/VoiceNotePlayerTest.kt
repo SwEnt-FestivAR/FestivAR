@@ -279,11 +279,11 @@ class VoiceNotePlayerTest {
   }
 
   /**
-   * Breaks if dragging does not pause the playing note and show the new position at once, moves the
+   * Breaks if dragging pauses the playing note, does not show the new position at once, moves the
    * note before the finger is lifted, or keeps showing the dragged position once it is lifted.
    */
   @Test
-  fun dragPausesTheNoteShowsThePositionAtOnceThenMovesTheNoteOnRelease() {
+  fun dragKeepsTheNotePlayingShowsThePositionAtOnceThenMovesTheNoteOnRelease() {
     show(isPlaying = true, position = Duration.ZERO)
 
     waveform().performTouchInput {
@@ -292,7 +292,7 @@ class VoiceNotePlayerTest {
     }
     tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
     waveform().assert(hasProgress(0.5f))
-    verify(exactly = 1) { onTogglePlay() }
+    verify(exactly = 0) { onTogglePlay() }
     verify(exactly = 0) { onSeek(any()) }
     waveform().performTouchInput { up() }
 
