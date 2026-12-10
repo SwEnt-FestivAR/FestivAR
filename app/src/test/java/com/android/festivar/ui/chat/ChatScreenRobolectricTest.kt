@@ -1595,23 +1595,23 @@ class ChatScreenRobolectricTest {
 
   /** Two voice messages of 14 s, sent by Camille. */
   private fun voiceMessages() =
-        listOf(FIRST_VOICE_URL, SECOND_VOICE_URL).mapIndexed { index, url ->
-          ChatMessage(
-              messageId = "v$index",
-              authorId = "u1",
-              sentAt = ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
-              content =
-                  MessageContent.Voice(
-                      VoiceNote(
-                          "n$index",
-                          url,
-                          Duration.ofSeconds(14),
-                          ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
-                          List(40) { 0.5f },
-                      )
-                  ),
-          )
-        }
+      listOf(FIRST_VOICE_URL, SECOND_VOICE_URL).mapIndexed { index, url ->
+        ChatMessage(
+            messageId = "v$index",
+            authorId = "u1",
+            sentAt = ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
+            content =
+                MessageContent.Voice(
+                    VoiceNote(
+                        "n$index",
+                        url,
+                        Duration.ofSeconds(14),
+                        ZonedDateTime.of(2026, 10, 17, 14, index, 0, 0, ZoneOffset.UTC),
+                        List(40) { 0.5f },
+                    )
+                ),
+        )
+      }
 
   /** The time shown by each voice message, in the order of the chat. */
   private fun durations() =
