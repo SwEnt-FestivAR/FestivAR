@@ -1,9 +1,13 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import android.util.Log
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.PendingChangesStoreProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -17,8 +21,16 @@ private const val TAG = "ChatRepositoryFirebase"
  * Firestore-backed [ChatRepository] that persists chats and their messages and members.
  *
  * @param db Firestore instance used to access chat documents.
+ * @param pendingChanges where the actions made offline wait; the store of the app by default.
+ * @param isOnline tells whether the app is online; the connectivity of the app by default.
  */
-class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository {
+class ChatRepositoryFirebase(
+    private val db: FirebaseFirestore,
+    private val pendingChanges: () -> PendingChangesStore = { PendingChangesStoreProvider.store },
+    private val isOnline: () -> Boolean = {
+      ConnectivityRepositoryProvider.repository.isOnline.value
+    },
+) : ChatRepository {
   private val chatCollection
     get() = db.collection(CHAT_COLLECTION_PATH)
 
@@ -27,13 +39,15 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
   }
 
   override suspend fun getAllChats(): List<Chat> {
-    val documents = chatCollection.getOrThrowIfNotCached().documents
-    val retVal = documents.map { documentToChat(it) }
-    return retVal
+    val documents = chatCollection.getOrThrowIfNotCached(isOnline).documents
+    val chats = documents.map { documentToChat(it) }
+    return chats.map { chat ->
+      chat.withWaitingMessages(pendingChanges().waitingChatActionsFor(chat.chatId))
+    }
   }
 
   override suspend fun getChat(chatId: String): Chat {
-    val document = chatCollection.document(chatId).getOrThrowIfNotCached()
+    val document = chatCollection.document(chatId).getOrThrowIfNotCached(isOnline)
     if (!document.exists()) {
       Log.e(
           TAG,
@@ -42,14 +56,16 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
       throw NoSuchElementException("Chat '$chatId' does not exist.")
     }
     val chat = documentToChat(document)
-    return chat
+    return chat.withWaitingMessages(pendingChanges().waitingChatActionsFor(chatId))
   }
 
   override suspend fun getChatsForEvent(eventId: String): List<Chat> {
     val eventChatsDoc =
-        chatCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents
+        chatCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached(isOnline).documents
     val eventChats = eventChatsDoc.map { documentToChat(it) }
-    return eventChats
+    return eventChats.map { chat ->
+      chat.withWaitingMessages(pendingChanges().waitingChatActionsFor(chat.chatId))
+    }
   }
 
   override suspend fun addChat(chat: Chat) {
@@ -110,8 +126,18 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
   }
 
   override suspend fun addMessage(chatId: String, message: ChatMessage) {
+    if (!isOnline()) {
+      val action =
+          ChatAction(
+              type = ChatActionType.SEND_MESSAGE,
+              chatId = chatId,
+              message = message.copy(isPending = true),
+          )
+      pendingChanges().add(action.toPendingChange())
+      return
+    }
     try {
-      updateChat(chatId) { it.addMessage(message) }
+      updateChat(chatId) { it.addMessage(message.copy(isPending = false)) }
     } catch (e: FirebaseFirestoreException) {
       if (e.code == FirebaseFirestoreException.Code.INVALID_ARGUMENT) {
         // Messages share one document; Firestore caps it at 1 MiB. Keep the draft and explain that

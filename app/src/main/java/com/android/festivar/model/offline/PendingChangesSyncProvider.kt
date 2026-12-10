@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.offline
 
+import com.android.festivar.model.chat.ChatActionReplayer
 import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
@@ -69,13 +70,14 @@ object PendingChangesSyncProvider {
     val none = PendingChangesStore()
     val tasks = TaskRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
     val events = EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
+    val chats = ChatRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
     val server =
         DataRepositoryFirebase(
             tasksRepository = tasks,
             eventsRepository = events,
             usersRepository =
                 UsersRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
-            chatRepository = ChatRepositoryFirebase(db),
+            chatRepository = chats,
             pendingChangesStore = { none },
             online = { true },
         )
@@ -85,6 +87,7 @@ object PendingChangesSyncProvider {
         EventCreationReplayer(server, events::readStoredEvent),
         TaskActionReplayer(server, tasks::readStoredTask),
         MemberActionReplayer(server),
+        ChatActionReplayer(server),
     )
   }
 

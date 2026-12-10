@@ -91,6 +91,20 @@ data class Chat(
     require(members.any { it == userId }) { "This user is not registered in the chat." }
     return copy(members = members.filterNot { it == userId })
   }
+
+  /** Returns a copy of this chat with the [pendingActions] merged into its messages list. */
+  fun withWaitingMessages(pendingActions: List<ChatAction>): Chat {
+    var result = this
+    for (action in pendingActions) {
+      if (
+          action.chatId == chatId &&
+              result.messages.none { it.messageId == action.message.messageId }
+      ) {
+        result = result.addMessage(action.message)
+      }
+    }
+    return result
+  }
 }
 
 /**
@@ -100,12 +114,14 @@ data class Chat(
  * @property authorId Unique identifier of the message author.
  * @property sentAt Time at which the message was sent.
  * @property content Text or voice content.
+ * @property isPending Whether the message is waiting to be synced to the server.
  */
 data class ChatMessage(
     val messageId: String,
     val authorId: String,
     val sentAt: ZonedDateTime,
     val content: MessageContent,
+    val isPending: Boolean = false,
 ) {
   init {
     require(messageId.isNotBlank()) { "The messageId cannot be empty." }
