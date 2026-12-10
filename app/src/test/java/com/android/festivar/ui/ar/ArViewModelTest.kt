@@ -1330,6 +1330,47 @@ class ArViewModelTest {
     assertEquals(GroundTap.NONE, state.groundTap)
   }
 
+  /**
+   * Breaks if the reason the session lost track of the phone does not reach the state, or stays
+   * once it tracks again: the user would not be told what to do, or be told for good.
+   */
+  @Test
+  fun aTrackingProblemIsKeptUntilTheSessionTracksAgain() {
+    viewModel.onTrackingChanged(ArTrackingProblem.TOO_DARK)
+    assertEquals(ArTrackingProblem.TOO_DARK, state.trackingProblem)
+
+    viewModel.onTrackingChanged(null)
+    assertNull(state.trackingProblem)
+  }
+
+  /**
+   * Breaks if a tracking problem outlives its session: a new session, a failure and a retry each
+   * start without one, since the session that had it is gone.
+   */
+  @Test
+  fun aTrackingProblemEndsWithItsSession() {
+    viewModel.onTrackingChanged(ArTrackingProblem.MOVING_TOO_FAST)
+    viewModel.onSessionStarted()
+    assertNull(state.trackingProblem)
+
+    viewModel.onTrackingChanged(ArTrackingProblem.MOVING_TOO_FAST)
+    viewModel.onSessionFailed()
+    assertNull(state.trackingProblem)
+  }
+
+  /**
+   * Breaks if a last frame of a failed session can still set a tracking problem: it would show
+   * again, about a session that is gone, once the user tries again.
+   */
+  @Test
+  fun aTrackingProblemToldAfterAFailureIsIgnored() {
+    viewModel.onSessionFailed()
+
+    viewModel.onTrackingChanged(ArTrackingProblem.CAMERA_BUSY)
+
+    assertNull(state.trackingProblem)
+  }
+
   /** Breaks if cancelling a realignment before any anchor stops the first tap from placing one. */
   @Test
   fun withoutAnAnchorCancellingARealignmentStillLetsATapPlaceIt() {

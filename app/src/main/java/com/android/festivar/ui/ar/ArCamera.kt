@@ -18,11 +18,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.model.ar.anchorHeadingDegrees
 import com.android.festivar.ui.theme.brandLime
 import com.google.ar.core.Anchor
+import com.google.ar.core.Camera
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
+import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
@@ -67,6 +69,7 @@ internal fun ArCamera(viewModel: ArViewModel) {
       onAnchorPlaced = viewModel::onAnchorPlaced,
       onGroundTapped = viewModel::onGroundTapped,
       onObjectTapped = viewModel::onObjectTapped,
+      onTrackingChanged = viewModel::onTrackingChanged,
       onSessionFailed = viewModel::onSessionFailed,
   )
 }
@@ -99,6 +102,8 @@ internal fun ArCamera(viewModel: ArViewModel) {
  *   metres right of the anchor and behind it.
  * @param onObjectTapped called with the identifier of a box the user tapped, while a tap on the
  *   ground does nothing: a tap that places the anchor or an object goes through the boxes.
+ * @param onTrackingChanged called when the session loses track of the phone, with the reason, and
+ *   with `null` when it tracks again.
  * @param onSessionFailed called when the session cannot start, stops, or ARCore is not available.
  */
 @Composable
@@ -112,6 +117,7 @@ private fun ArCamera(
     onAnchorPlaced: (Double?) -> Unit,
     onGroundTapped: (Double, Double) -> Unit,
     onObjectTapped: (String) -> Unit,
+    onTrackingChanged: (ArTrackingProblem?) -> Unit,
     onSessionFailed: () -> Unit,
 ) {
   val engine = rememberEngine()
@@ -135,11 +141,14 @@ private fun ArCamera(
   // A tap waits here for the next frame: a frame must not be kept to be hit tested later.
   val pendingTap = remember { AtomicReference<Offset?>(null) }
   val groundSeen = remember { AtomicBoolean(false) }
+  // The last problem told, so that it is told once and not at every frame.
+  val trackingProblem = remember { AtomicReference<ArTrackingProblem?>(null) }
   val forgetTheSession = {
     // The anchors of a session are released with it.
     anchor = null
     pendingTap.set(null)
     groundSeen.set(false)
+    trackingProblem.set(null)
   }
   // The view model starts over after a failure, so what is remembered here must start over with
   // it, whichever way the failure is told. With the ground still marked as seen, it would not be
@@ -172,6 +181,8 @@ private fun ArCamera(
       // The message of a failure is ArFailedMessage, drawn by the screen in the app's languages.
       arCoreAvailabilityOverlay = null,
       onSessionUpdated = { _, frame ->
+        val problem = frame.camera.trackingProblem()
+        if (trackingProblem.getAndSet(problem) != problem) onTrackingChanged(problem)
         if (!groundSeen.get() && frame.getUpdatedPlanes().any { it.isTrackedGround() }) {
           groundSeen.set(true)
           onPlaneFound()
@@ -270,6 +281,22 @@ private fun headingOf(anchorPose: Pose, cameraPose: Pose, cameraHeading: Double?
       -anchor[2].toDouble(),
   )
 }
+
+/**
+ * Why this camera does not track, `null` when it does, and while it only starts: ARCore then gives
+ * no reason, and the hint of the screen already says to move the phone.
+ */
+private fun Camera.trackingProblem(): ArTrackingProblem? =
+    if (trackingState != TrackingState.PAUSED) null
+    else
+        when (trackingFailureReason) {
+          TrackingFailureReason.EXCESSIVE_MOTION -> ArTrackingProblem.MOVING_TOO_FAST
+          TrackingFailureReason.INSUFFICIENT_LIGHT -> ArTrackingProblem.TOO_DARK
+          TrackingFailureReason.INSUFFICIENT_FEATURES -> ArTrackingProblem.TOO_FEW_DETAILS
+          TrackingFailureReason.CAMERA_UNAVAILABLE -> ArTrackingProblem.CAMERA_BUSY
+          TrackingFailureReason.BAD_STATE -> ArTrackingProblem.OTHER
+          TrackingFailureReason.NONE -> null
+        }
 
 private fun Plane.isTrackedGround() =
     trackingState == TrackingState.TRACKING && type == Plane.Type.HORIZONTAL_UPWARD_FACING

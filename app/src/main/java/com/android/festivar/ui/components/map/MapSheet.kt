@@ -1,0 +1,166 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.components.map
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.android.festivar.ui.components.layout.floatingShadow
+import com.android.festivar.ui.theme.AppTheme
+
+/** Test tags of [MapSheet]. */
+object MapSheetTestTags {
+  const val SHEET = "map_sheet"
+  const val TITLE = "map_sheet_title"
+  const val TEXT = "map_sheet_text"
+}
+
+/**
+ * The bottom sheet of the map screens: a drag handle, a [title], an optional [text] and a [content]
+ * slot, one under the other.
+ *
+ * It is not a modal sheet: it draws no scrim, so the map stays usable around it, and a touch on the
+ * sheet itself does not reach the map under it. The screen places it with its [modifier], usually
+ * at the bottom, and decides when to show it: the handle is only drawn and does not drag.
+ *
+ * @param title What the sheet is about, for example "Where is the event?".
+ * @param text A line under the title. With none (`null`), no line is shown.
+ * @param content Shown under the title and the line, for example a button or a list.
+ */
+@Composable
+fun MapSheet(
+    title: String,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+  val shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+  Surface(
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .floatingShadow(MaterialTheme.colorScheme.onSurface, shape)
+              .testTag(MapSheetTestTags.SHEET),
+      shape = shape,
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      contentColor = MaterialTheme.colorScheme.onSurface,
+  ) {
+    Column(
+        modifier = Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Box(
+          Modifier.align(Alignment.CenterHorizontally)
+              .padding(bottom = 4.dp)
+              .size(width = 32.dp, height = 4.dp)
+              .background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
+      )
+      Text(
+          text = title,
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.testTag(MapSheetTestTags.TITLE),
+      )
+      if (text != null) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(MapSheetTestTags.TEXT),
+        )
+      }
+      content()
+    }
+  }
+}
+
+@Preview
+@Composable
+internal fun MapSheetTitlePreview() {
+  AppTheme { MapSheet(title = "Parc de Vidy, Lausanne, Vaud, Switzerland") }
+}
+
+@Preview
+@Composable
+internal fun MapSheetTextPreview() {
+  AppTheme {
+    MapSheet(title = "Where is the event?", text = "Type the name or the address of the place.")
+  }
+}
+
+@Preview
+@Composable
+internal fun MapSheetContentPreview() {
+  AppTheme {
+    MapSheet(title = "Parc de Vidy", text = "Lausanne, Vaud, Switzerland") {
+      Button(
+          onClick = {},
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.fillMaxWidth().height(52.dp),
+      ) {
+        Text("Save position")
+      }
+    }
+  }
+}
+
+/** The sheet of the Figma frame "Event map, tasks of one place". */
+@Preview
+@Composable
+internal fun MapSheetTaskListPreview() {
+  AppTheme {
+    MapSheet(title = "3 tasks here") {
+      // One child of the sheet, so that its spacing does not separate the rows
+      Column {
+        PreviewTaskRow("Run power to stage", "09:30 · with Sami K.")
+        PreviewTaskRow("Hang the banners at the gate", "10:00 · 2 of 3 people")
+        PreviewTaskRow("Sound check", "11:30 · nobody yet")
+      }
+    }
+  }
+}
+
+/** A stand-in for a task row, only to fill the slot in [MapSheetTaskListPreview]. */
+@Composable
+private fun PreviewTaskRow(title: String, details: String) {
+  Row(
+      modifier = Modifier.padding(vertical = 10.dp),
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(
+        modifier =
+            Modifier.size(40.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+      MapPinImage(MapPinKind.TASK, Modifier.size(28.dp))
+    }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(title, style = MaterialTheme.typography.titleMedium)
+      Text(
+          text = details,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Button(onClick = {}, shape = RoundedCornerShape(12.dp)) { Text("Open") }
+  }
+}

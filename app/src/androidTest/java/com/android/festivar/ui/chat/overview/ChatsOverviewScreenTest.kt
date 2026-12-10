@@ -198,7 +198,8 @@ class ChatsOverviewScreenTest {
 
   /**
    * Breaks if an overview without any chat does not show its own empty state, or if the load error
-   * is not worded from its string resource or its Retry does not refresh.
+   * is not worded from its string resource or its Retry does not refresh, or if an event that no
+   * longer exists shows "No chats yet".
    */
   @Test
   fun emptyAndErrorStatesShowTheOverviewsTexts() {
@@ -216,6 +217,14 @@ class ChatsOverviewScreenTest {
         .assertTextEquals("Failed to load chats.")
     composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertEquals(1, callbacks.refreshes)
+
+    show(ChatsOverviewUIState(isGone = true))
+
+    composeTestRule
+        .onNodeWithTag(EmptyStateTestTags.TITLE)
+        .assertIsDisplayed()
+        .assertTextEquals("Event not found")
+    composeTestRule.onNodeWithTag(ChatsOverviewScreenTestTags.GONE).assertIsDisplayed()
   }
 
   /** Serves the chats of [ChatRepositoryLocal], or throws while [fails] is set. */

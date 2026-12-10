@@ -47,7 +47,7 @@ File `ui/event/EventForm.kt`.
 
 - `EventFormTestTags`: the test tags of the event forms, the same on both screens: top bar, fields and their errors, places listed under the location, image area, delete-image and discard dialogs, button, spinner and save error. Each screen keeps only its own tags (`CreateEventScreenTestTags.SCREEN`; `EditEventScreenTestTags.SCREEN`, `LOADING`, `FETCH_ERROR`).
 - `EventFormLabels(title, back, submit)`: the texts that differ between the two forms.
-- `EventFormTopBar(labels, onBack)`, `EventFormSaveBar(labels, canSubmit, isSaving, errorMsg, onSubmit)` (the error line above the button, which shows a spinner while saving) and `EventFormColumn(padding, content)` (the scrolling column of the fields).
+- `EventFormTopBar(labels, onBack)`, `EventFormSaveBar(labels, canSubmit, isSaving, errorMsg, onSubmit)` (the error line above the button, which shows a spinner while saving) and `EventFormColumn(padding, content)` (the scrolling column of the fields). They hold only the event tags and the look of the event button; the bars themselves are the shared `FormTopBar`, `FormSaveBar` and `formColumn` of [[Form components]].
 
 File `ui/event/EventImage.kt`.
 
@@ -74,7 +74,6 @@ Public functions:
 
 Top-level helpers in the same file:
 
-- `computeStartDateTime(date, time, zone)` and `computeEndDateTime(date, time, zone)`: build a `ZonedDateTime` from a date, a time (defaulting to `START_OF_DAY` / `END_OF_DAY`) and a zone; `null` when the date is `null`.
 - `validateEventName(name, edited)`: `FieldError.EMPTY_EVENT_NAME` if edited and blank, else `null`.
 - `isEventFormValid(isLoaded, name, startDateTime, endDateTime, nameError, endDateError)`: the validity rule above.
 - `checkStoredEventOnSaveFailed(eventId, eventsRepository, saveTimeoutMs, logTag, error)`: after a failed or timed-out save, reads the event back with `getEvent` under `withTimeout(saveTimeoutMs)`. Returns the stored event, or `null` when the read times out or fails. Cancellation is rethrown. Used by the create ViewModel; the edit ViewModel does its own read-back in a private `onSaveFailed`.

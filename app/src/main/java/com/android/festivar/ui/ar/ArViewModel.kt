@@ -68,6 +68,24 @@ enum class ArChange {
   DELETED,
 }
 
+/** Why the AR session lost track of where the phone is, as far as it can tell. */
+enum class ArTrackingProblem {
+  /** The phone moves too fast for the camera to follow. */
+  MOVING_TOO_FAST,
+
+  /** The place is too dark. */
+  TOO_DARK,
+
+  /** What the camera sees has too little detail, as a plain wall or floor. */
+  TOO_FEW_DETAILS,
+
+  /** Another app has the camera. */
+  CAMERA_BUSY,
+
+  /** The session gave no reason it can name. */
+  OTHER,
+}
+
 /**
  * What the camera needs to draw one object around the anchor, and nothing more.
  *
@@ -113,6 +131,8 @@ data class ArObjectPlacement(
  *   ([ArViewModel.onChangeShown]) or another one starts. `null` when there is nothing to say.
  * @property realigning the user asked to place the anchor again: the next tap on the ground moves
  *   it.
+ * @property trackingProblem why the session lost track of the phone, `null` while it tracks. The
+ *   objects are then drawn in the wrong place or not at all, until it tracks again.
  * @property anchorReferenceId the object the user says they stand at for the next anchor, always
  *   one of [objects]. `null` is the origin of the site, where the event is pinned on the map: it is
  *   the only choice on a site without objects.
@@ -136,6 +156,7 @@ data class ArUiState(
     val writeFailed: Boolean = false,
     val lastChange: ArChange? = null,
     val realigning: Boolean = false,
+    val trackingProblem: ArTrackingProblem? = null,
     val anchorReferenceId: String? = null,
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
 ) {
@@ -215,6 +236,7 @@ data class ArUiState(
           anchorHeadingDegrees = null,
           addingKind = null,
           realigning = false,
+          trackingProblem = null,
       )
 
   /**
@@ -341,6 +363,14 @@ class ArViewModel(
    * so this is where the failure ends.
    */
   fun onSessionResumed() = _uiState.update { if (it.failed) it.withoutSession() else it }
+
+  /**
+   * The session lost track of the phone because of [problem], or tracks again with `null`. Ignored
+   * after a failure, whose message already has the screen.
+   */
+  fun onTrackingChanged(problem: ArTrackingProblem?) = _uiState.update {
+    if (it.failed) it else it.copy(trackingProblem = problem)
+  }
 
   /** The user asked to try again after a failure: the message leaves while AR starts over. */
   fun onRetry() = _uiState.update { it.withoutSession() }

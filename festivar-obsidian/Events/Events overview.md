@@ -77,7 +77,7 @@ The state is a `MutableStateFlow` exposed as `StateFlow`.
 
 - Route: `AppScreens.EventsOverview.name`, no arguments. Registered in `eventGraph`; the ViewModel is created with `firebaseUser.uid` and `isAnonymous = { dataRepository.authRepository.currentUser?.isAnonymous == true }`.
 - `EventsOverviewNavigator`: `onSelectEvent` navigates to `AppScreens.eventDetails(event.eventId)`, `onJoinEvent` to `AppScreens.JoinEvent.name`, `onAddEvent` to `AppScreens.CreateEvent.name`, each with `launchSingleTop = true`.
-- Screens that return here: create event (pops back to the overview), event details after a deletion or after the user was removed, and the back arrow of the details and join screens.
+- Screens that return here: create event (back and discard pop back to the overview; saving opens the new event on top of it), event details after a deletion or after the user was removed, and the back arrow of the details and join screens.
 
 ## Files
 

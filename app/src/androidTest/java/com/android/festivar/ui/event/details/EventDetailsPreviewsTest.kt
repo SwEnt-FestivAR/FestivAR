@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
+import com.android.festivar.ui.components.map.FestivarMapTestTags
+import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,6 +29,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EventDetailsPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  /** Breaks if the preview of the map card stops showing the card, its map or its expand icon. */
+  @Test
+  fun eventLocationCardPreview_showsTheCardWithItsMap() {
+    composeTestRule.setContent { EventLocationCardPreview() }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
+    // The clickable card merges its children into itself
+    composeTestRule
+        .onNodeWithTag(FestivarMapTestTags.MAP, useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
 
   /**
    * Breaks if the preview loses the event's name, subtitle, description, See tasks button or

@@ -1,9 +1,11 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.offline
 
+import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
 import com.android.festivar.model.event.EventRepositoryFirebase
+import com.android.festivar.model.event.MemberActionReplayer
 import com.android.festivar.model.task.TaskActionReplayer
 import com.android.festivar.model.task.TaskPendingChangeReplayer
 import com.android.festivar.model.task.TaskRepositoryFirebase
@@ -53,9 +55,10 @@ object PendingChangesSyncProvider {
   }
 
   /**
-   * The replayers of the app on [db]: the task edits, and the task actions done on the server as it
-   * is. Their repositories have no change waiting and are always online, so that an action replayed
-   * is not read as already done, and is written at once.
+   * The replayers of the app on [db]: the task edits, and the task and member actions done on the
+   * server as it is. Their repositories have no change waiting and are always online, so that an
+   * action replayed is not read as already done, and is written at once. They all use [db], the
+   * chats too: a kick reads them, and the app-wide chat repository may hold another instance.
    */
   internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
     val none = PendingChangesStore()
@@ -63,13 +66,19 @@ object PendingChangesSyncProvider {
     val server =
         DataRepositoryFirebase(
             tasksRepository = tasks,
-            eventsRepository = EventRepositoryFirebase(db),
+            eventsRepository =
+                EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
             usersRepository =
                 UsersRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
+            chatRepository = ChatRepositoryFirebase(db),
             pendingChangesStore = { none },
             online = { true },
         )
-    return listOf(TaskPendingChangeReplayer(db), TaskActionReplayer(server, tasks::readStoredTask))
+    return listOf(
+        TaskPendingChangeReplayer(db),
+        TaskActionReplayer(server, tasks::readStoredTask),
+        MemberActionReplayer(server),
+    )
   }
 
   /** Forgets the sync, so that a test can start its own; the scope it ran in stops it. */

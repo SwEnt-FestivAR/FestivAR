@@ -78,6 +78,7 @@ import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.page
+import com.android.festivar.ui.event.map.eventTaskPins
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.theme.NumeralLarge
 import java.time.ZoneId
@@ -330,7 +331,13 @@ private fun EventInfo(
 
     EventLinks(event = event, state = state, actions = actions)
 
-    event.location?.let { EventLocationCard(it.position, actions.onMapClicked) }
+    event.location?.let {
+      EventLocationCard(
+          location = it.position,
+          taskPins = eventTaskPins(event.tasks, state.permissions.canSeeTasks),
+          onClick = actions.onMapClicked,
+      )
+    }
   }
 }
 
