@@ -447,8 +447,8 @@ fun ChatContent(
 
   if (voiceNoteState.showSendDialog) {
     FestivarConfirmDialog(
-        title = stringResource(R.string.voice_note_send_title),
-        message = stringResource(R.string.voice_note_send_body),
+        title = stringResource(R.string.chat_voice_send_title),
+        message = stringResource(R.string.chat_voice_send_body),
         confirmText = stringResource(R.string.voice_note_send_confirm),
         dismissText = stringResource(R.string.action_cancel),
         onConfirm = voiceNoteCallbacks.onConfirmSend,

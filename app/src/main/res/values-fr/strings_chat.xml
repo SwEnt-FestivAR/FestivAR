@@ -29,5 +29,7 @@
     <string name="chat_delete_confirm_body">Il est retiré pour tout le monde dans la discussion. Cette action est irréversible.</string>
     <string name="chat_delete_keep">Le garder</string>
     <string name="chat_delete_confirm">Supprimer</string>
+    <string name="chat_voice_send_title">Envoyer ce message vocal ?</string>
+    <string name="chat_voice_send_body">Tout le monde dans la discussion pourra l’écouter.</string>
 </resources>
 
