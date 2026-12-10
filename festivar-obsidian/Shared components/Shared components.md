@@ -95,7 +95,7 @@ The shared components are the Compose building blocks in `app/src/main/java/com/
 | Component | Purpose | Note |
 |---|---|---|
 | `EmptyState` | Icon, title, subtitle and optional actions for a screen with nothing to show | [[State components]] |
-| `EmptyStateCard` | Dashed card with a button, for something that does not exist yet (no production caller) | [[State components]] |
+| `EmptyStateCard` | Dashed card with a button, for something that does not exist yet | [[State components]] |
 | `FilterChip` | Filter chip with an optional count | [[State components]] |
 | `InfoNote`, `InfoNoteButton` | Muted information card and the outlined button placed under it | [[State components]] |
 | `NoticeSnackbar` | Dark notice with one action, placed by the caller | [[State components]] |

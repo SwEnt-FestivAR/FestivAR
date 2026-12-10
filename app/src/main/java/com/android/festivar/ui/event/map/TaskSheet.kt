@@ -35,9 +35,9 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.UNKNOWN_NAME
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.layout.FestivarSheet
 import com.android.festivar.ui.components.map.MapPinImage
 import com.android.festivar.ui.components.map.MapPinKind
-import com.android.festivar.ui.components.map.MapSheet
 import com.android.festivar.ui.components.people.defaultUserListName
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
@@ -46,7 +46,7 @@ import java.time.ZonedDateTime
 /** The list scrolls past this height, so that the map stays visible above the sheet. */
 private val MaxListHeight = 280.dp
 
-/** Test tags of [TaskSheet]. The sheet and its heading have the tags of [MapSheet]. */
+/** Test tags of [TaskSheet]. The sheet and its heading have the tags of [FestivarSheet]. */
 object TaskSheetTestTags {
   const val ROW = "task_sheet_row"
   const val OPEN_TASK = "task_sheet_open_task"
@@ -87,9 +87,9 @@ private fun shortName(user: User): String {
 }
 
 /**
- * A [MapSheet] listing [tasks] under a [heading], each with its start time, who is on it and an
- * "Open" button. A long list scrolls inside the sheet. The screen places the sheet and decides when
- * to show it.
+ * A [FestivarSheet] listing [tasks] under a [heading], each with its start time, who is on it and
+ * an "Open" button. A long list scrolls inside the sheet. The screen places the sheet and decides
+ * when to show it.
  *
  * @param heading What the list is, for example "3 tasks here".
  * @param tasks The tasks, shown in this order.
@@ -107,7 +107,7 @@ fun TaskSheet(
   // Other tasks (or another ordering of the same tasks) are another list, which starts at its top.
   // A reload of the same ones in the same order does not move.
   val listState = key(tasks.map { it.taskId }) { rememberLazyListState() }
-  MapSheet(title = heading, modifier = modifier) {
+  FestivarSheet(title = heading, modifier = modifier) {
     LazyColumn(Modifier.heightIn(max = MaxListHeight), state = listState) {
       items(tasks, key = { it.taskId }) { task ->
         TaskSheetRow(

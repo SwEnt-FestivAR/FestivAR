@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import com.android.festivar.R
 import com.android.festivar.model.audio.PendingRecording
 import com.android.festivar.model.audio.RecorderState
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Duration
 
@@ -89,9 +91,11 @@ private fun WaitingRecording(recording: PendingRecording.Waiting) {
 private fun RecordPill(state: VoiceNoteUiState, callbacks: VoiceNoteCallbacks) {
   val colors = MaterialTheme.colorScheme
   val shape = MaterialTheme.shapes.medium
+  // Offline, a voice note cannot be uploaded, so it cannot be recorded either.
+  val enabled = state.recordEnabled && LocalIsOnline.current
   Row(
       Modifier.fillMaxWidth()
-          .alpha(if (state.recordEnabled) 1f else DISABLED_ALPHA)
+          .alpha(if (enabled) 1f else DISABLED_ALPHA)
           // The tag is before the padding so that the node is the whole 56dp bar of the design
           // (a 48dp button with 4dp above and below), not only its content.
           .testTag(VoiceNoteRecordTestTags.RECORD_BAR)
@@ -108,7 +112,7 @@ private fun RecordPill(state: VoiceNoteUiState, callbacks: VoiceNoteCallbacks) {
         IdleLabel(state)
       }
     }
-    RecordButton(state.recordEnabled, callbacks)
+    RecordButton(enabled, callbacks)
   }
 }
 
@@ -172,7 +176,7 @@ private fun RecordButton(enabled: Boolean, callbacks: VoiceNoteCallbacks) {
   val colors = MaterialTheme.colorScheme
   Box(
       Modifier.size(48.dp)
-          .background(colors.primary, CircleShape)
+          .background(colors.primaryContainer, CircleShape)
           .semantics {
             role = Role.Button
             contentDescription = label
@@ -195,7 +199,7 @@ private fun RecordButton(enabled: Boolean, callbacks: VoiceNoteCallbacks) {
           },
       contentAlignment = Alignment.Center,
   ) {
-    Icon(Icons.Filled.Mic, contentDescription = null, tint = colors.onPrimary)
+    Icon(Icons.Filled.Mic, contentDescription = null, tint = colors.onPrimaryContainer)
   }
 }
 

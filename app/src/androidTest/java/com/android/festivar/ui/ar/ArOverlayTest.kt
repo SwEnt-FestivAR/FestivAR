@@ -211,7 +211,7 @@ class ArOverlayTest {
 
   /**
    * Breaks if a session that failed is a dead end: no message, a sheet about a camera that does not
-   * run, or a "Try again" that asks for nothing.
+   * run, or a "Retry" that asks for nothing.
    */
   @Test
   fun aFailedSessionShowsItsMessageAndCanBeTriedAgain() {
@@ -223,7 +223,7 @@ class ArOverlayTest {
     node(ArScreenTestTags.HINT).assertDoesNotExist()
     node(ArScreenTestTags.SHEET_TITLE).assertDoesNotExist()
     node(ArScreenTestTags.TITLE_PILL).assertDoesNotExist()
-    node(ArScreenTestTags.TRY_AGAIN).assertTextEquals(text(R.string.ar_try_again)).performClick()
+    node(ArScreenTestTags.TRY_AGAIN).assertTextEquals(text(R.string.action_retry)).performClick()
 
     assertEquals(1, retries)
   }

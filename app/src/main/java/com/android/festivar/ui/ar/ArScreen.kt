@@ -26,13 +26,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,6 +61,8 @@ import com.android.festivar.R
 import com.android.festivar.model.ar.CompassHeadingSource
 import com.android.festivar.model.ar.magneticDeclinationDegrees
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.theme.AppTheme
 
 /** Test tags of the AR screen. */
@@ -80,9 +78,10 @@ object ArScreenTestTags {
 }
 
 /**
- * AR from the first tap to the camera: [ArEntryRoute] checks the phone and the camera permission,
- * then [ArScreen] takes over. When the AR view fails, "Try again" goes through the checks again, so
- * that AR services removed meanwhile, or a camera taken back, get their own screen.
+ * AR from the first tap to the camera: [ArEntryRoute] checks the role of the user, the phone and
+ * the camera permission, then [ArScreen] takes over. When the AR view fails, "Retry" goes through
+ * the checks again, so that AR services removed meanwhile, or a camera taken back, get their own
+ * screen.
  *
  * @param eventId the event whose objects are drawn around the anchor.
  * @param userId the signed-in user, whose role in the event decides whether they may edit them.
@@ -92,7 +91,8 @@ object ArScreenTestTags {
  * @param onOpenMap called when AR is not available and the user takes the map instead, or `null`
  *   when there is no map to offer.
  * @param modifier applied to the screens of the checks and to the AR screen.
- * @param entry the checks before AR, by default the ones of this phone.
+ * @param entry the checks before AR, by default the role of [userId] in [eventId] and the ones of
+ *   this phone.
  * @param viewModel the state of the AR view, by default the one of the route's owner, with the
  *   compass of this phone.
  * @param camera the camera view of [ArScreen], by default [ArCamera].
@@ -106,7 +106,7 @@ fun ArRoute(
     onBack: () -> Unit,
     onOpenMap: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    entry: ArEntryViewModel = arEntryViewModel(),
+    entry: ArEntryViewModel = arEntryViewModel(eventId, userId, dataRepository.eventsRepository),
     viewModel: ArViewModel = arViewModel(eventId, userId, dataRepository),
     camera: @Composable (ArViewModel) -> Unit = { ArCamera(it) },
 ) {
@@ -187,8 +187,8 @@ private fun arViewModelFactory(
  *
  * @param title what the AR view is of, shown at its top: the name of the event.
  * @param onBack called by the back arrow.
- * @param onCheckAgain called by "Try again" after a failure. It is expected to check the phone
- *   again and to show this screen anew if AR can start, which is what [ArRoute] does.
+ * @param onCheckAgain called by "Retry" after a failure. It is expected to check the phone again
+ *   and to show this screen anew if AR can start, which is what [ArRoute] does.
  * @param viewModel holds the step and the failure of the AR session, and the objects around the
  *   anchor.
  * @param modifier applied to the whole screen.
@@ -250,10 +250,10 @@ fun ArScreen(
 
 /**
  * What the AR screen stacks, without logic: the [camera], [ArFailedMessage] over it when [state]
- * failed, whose "Try again" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow
- * that calls [onBack], and the controls of the layout, which call [actions]. The camera is a
- * parameter so that a test can put a stand-in there. An event that is gone gets [ArGoneMessage]
- * there instead, whose button leaves through [onBack].
+ * failed, whose "Retry" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow that
+ * calls [onBack], and the controls of the layout, which call [actions]. The camera is a parameter
+ * so that a test can put a stand-in there. An event that is gone gets [ArGoneMessage] there
+ * instead, whose button leaves through [onBack].
  */
 @Composable
 fun ArScreenContent(
@@ -297,18 +297,12 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLa
                 )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-      FilledIconButton(
-          onClick = onBack,
-          colors =
-              IconButtonDefaults.filledIconButtonColors(
-                  containerColor = MaterialTheme.colorScheme.surface,
-                  contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-          modifier = Modifier.size(48.dp).testTag(ArScreenTestTags.BACK),
-      ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
+      // The shared back button, on a disc of the surface colour so it reads over the camera.
+      Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+        FestivarBackButton(
+            onBack = onBack,
             contentDescription = stringResource(R.string.ar_back),
+            modifier = Modifier.size(48.dp).testTag(ArScreenTestTags.BACK),
         )
       }
       if (state.showsHint) ArTitlePill(title = title, phase = state.phase)
@@ -465,7 +459,7 @@ private fun ArSheet(phase: ArPhase) {
 
 /**
  * The message that covers the camera when the AR session could not start or stopped, on a plain
- * background. "Try again" calls [onRetry].
+ * background. "Retry" calls [onRetry].
  */
 @Composable
 fun ArFailedMessage(onRetry: () -> Unit) {
@@ -485,13 +479,7 @@ fun ArFailedMessage(onRetry: () -> Unit) {
         body = stringResource(R.string.ar_failed_body),
         titleTag = ArScreenTestTags.FAILED_TITLE,
     )
-    Button(
-        onClick = onRetry,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.testTag(ArScreenTestTags.TRY_AGAIN),
-    ) {
-      Text(stringResource(R.string.ar_try_again))
-    }
+    RetryButton(onClick = onRetry, modifier = Modifier.testTag(ArScreenTestTags.TRY_AGAIN))
   }
 }
 

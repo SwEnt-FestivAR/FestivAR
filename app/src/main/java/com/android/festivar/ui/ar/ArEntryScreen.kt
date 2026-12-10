@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -35,7 +34,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,8 +65,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.festivar.R
 import com.android.festivar.model.ar.ArSupportProvider
+import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.google.ar.core.ArCoreApk
@@ -98,8 +101,10 @@ object ArEntryTestTags {
 }
 
 /**
- * The way into AR: checks that this phone can show AR and that the camera is granted, then shows
- * [ready]. It owns the [viewModel] and the camera permission dialog.
+ * The way into AR: checks that the role of the user lets them see AR, that this phone can show AR
+ * and that the camera is granted, then shows [ready]. It owns the camera permission dialog. A user
+ * whose role does not let them see AR is sent back through [onBack], at once or as soon as a check
+ * finds it, the AR view included.
  *
  * "Allow camera" shows the system dialog. Once the camera was refused for good the system dialog no
  * longer shows, so the button reads "Open settings" and calls [onOpenSettings]. The camera is
@@ -111,6 +116,7 @@ object ArEntryTestTags {
  *   when there is no map to offer.
  * @param onBack called by the back arrow.
  * @param ready what is shown once AR can start.
+ * @param viewModel the state of the checks, by [arEntryViewModel] in the app.
  * @param onOpenSettings opens the settings of the app, by default the system page of this app.
  * @param onInstall starts the install or the update of Google Play Services for AR, by default
  *   through the Play Store.
@@ -121,11 +127,11 @@ fun ArEntryRoute(
     onOpenMap: (() -> Unit)?,
     onBack: () -> Unit,
     ready: @Composable () -> Unit,
+    viewModel: ArEntryViewModel,
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit =
         LocalContext.current.let { context -> { context.openAppSettings() } },
     onInstall: () -> Unit = LocalActivity.current.let { activity -> { activity?.installArCore() } },
-    viewModel: ArEntryViewModel = arEntryViewModel(),
 ) {
   val context = LocalContext.current
   val activity = LocalActivity.current
@@ -160,9 +166,14 @@ fun ArEntryRoute(
     // button must not stay dead.
     asking = false
     viewModel.onCameraChecked(context.hasCamera())
+    // The role may have been lowered while the screen was away, the AR view included.
+    viewModel.checkRole()
     // Back from the Play Store: the AR services may be there now.
     if (viewModel.uiState.value is ArEntryUiState.NeedsInstall) viewModel.retry()
   }
+  // A user whose role does not let them see AR gets no message: the screen goes back.
+  val refused = state is ArEntryUiState.Refused
+  LaunchedEffect(refused) { if (refused) onBack() }
   if (state is ArEntryUiState.Ready) {
     // What the caller shows once AR can start: the AR screen itself.
     ready()
@@ -201,10 +212,31 @@ fun ArEntryRoute(
   }
 }
 
+/**
+ * The [ArEntryViewModel] of the AR view of [eventId] for [userId], kept by the screen's owner, with
+ * the AR support of this phone and the role read from [eventsRepository].
+ */
 @Composable
-internal fun arEntryViewModel(): ArEntryViewModel {
+internal fun arEntryViewModel(
+    eventId: String,
+    userId: String,
+    eventsRepository: EventsRepository,
+): ArEntryViewModel {
   val context = LocalContext.current.applicationContext
-  return viewModel { ArEntryViewModel(ArSupportProvider.of(context)) }
+  return viewModel(factory = arEntryViewModelFactory(eventId, userId, eventsRepository, context))
+}
+
+/**
+ * What builds the view model of [arEntryViewModel], with the AR support of [context]. It is outside
+ * the composable so that its lambda is a plain one, not one Compose remembers.
+ */
+private fun arEntryViewModelFactory(
+    eventId: String,
+    userId: String,
+    eventsRepository: EventsRepository,
+    context: Context,
+) = viewModelFactory {
+  initializer { ArEntryViewModel(ArSupportProvider.of(context), eventId, userId, eventsRepository) }
 }
 
 private fun Context.hasCamera() =
@@ -241,7 +273,7 @@ private fun Context.openAppSettings() =
  * @property onInstall called by "Install or update".
  * @property onNotNow called when the user declines the camera.
  * @property onOpenMap called by "Open the map", or `null` when there is no map to offer.
- * @property onTryAgain called by "Try again" when the check could not tell.
+ * @property onTryAgain called by "Retry" when the check could not tell.
  * @property onBack called by the back arrow of every screen.
  */
 class ArEntryActions(
@@ -259,7 +291,7 @@ class ArEntryActions(
  * camera request for [ArEntryUiState.NeedsCamera], and a message for [ArEntryUiState.Unavailable],
  * which says so when the check could not tell. Each has its buttons at the bottom, and the back
  * arrow is on every screen. [ArEntryUiState.Ready] shows nothing, the route shows the AR content
- * instead.
+ * instead, and neither does [ArEntryUiState.Refused], which the route leaves.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -275,15 +307,11 @@ fun ArEntryContent(
         TopAppBar(
             title = {},
             navigationIcon = {
-              IconButton(
-                  onClick = actions.onBack,
+              FestivarBackButton(
+                  onBack = actions.onBack,
+                  contentDescription = stringResource(R.string.ar_back),
                   modifier = Modifier.testTag(ArEntryTestTags.BACK),
-              ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.ar_back),
-                )
-              }
+              )
             },
             colors =
                 TopAppBarDefaults.topAppBarColors(
@@ -402,7 +430,7 @@ private fun ArNeedsCameraBottomBar(
 }
 
 /**
- * The buttons under the message that AR cannot be shown: "Try again" when the check could not tell
+ * The buttons under the message that AR cannot be shown: "Retry" when the check could not tell
  * ([canRetry]), and "Open the map" when [onOpenMap] is not `null`. No bar at all with neither.
  */
 @Composable
@@ -415,7 +443,7 @@ private fun ArUnavailableBottomBar(
   FixedBottomBar {
     if (canRetry) {
       ArEntryButton(
-          text = stringResource(R.string.ar_try_again),
+          text = stringResource(R.string.action_retry),
           tag = ArEntryTestTags.TRY_AGAIN,
           onClick = onTryAgain,
           colors = ButtonDefaults.buttonColors(),
@@ -535,7 +563,7 @@ internal fun ArEntryUnavailableCanOpenMapPreview() {
   }
 }
 
-/** A check that could not tell with the map offered: "Try again" above "Open the map". */
+/** A check that could not tell with the map offered: "Retry" above "Open the map". */
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 internal fun ArEntryUnavailableCanOpenMapAndRetryPreview() {

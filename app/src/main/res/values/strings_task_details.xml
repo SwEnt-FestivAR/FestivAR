@@ -23,4 +23,7 @@
     <string name="details_on_this_task">On this task</string>
     <string name="details_people_sheet_subtitle">%1$s · %2$s</string>
     <string name="details_took_it">Took it %1$s, %2$s</string>
+    <string name="details_pin_title">Not on the map yet</string>
+    <string name="details_pin_subtitle">Volunteers find a pinned task faster.</string>
+    <string name="details_pin_action">Pin it</string>
 </resources>

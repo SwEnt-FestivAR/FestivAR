@@ -33,8 +33,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.components.map.MapPinTestTags
-import com.android.festivar.ui.components.map.MapSheetTestTags
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -90,7 +90,7 @@ class TaskSheetTest {
   fun sheet_showsItsHeadingAndOneRowPerTask() {
     setSheet(listOf(task("1"), task("2")))
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("Heading")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals("Heading")
     rows().assertCountEquals(2)
     rows()[0].assertTextContains("Task 1")
     rows()[1].assertTextContains("Task 2")
@@ -187,7 +187,8 @@ class TaskSheetTest {
   }
 
   private fun assertSheetLeavesRoomForTheMap() {
-    val sheet = composeTestRule.onNodeWithTag(MapSheetTestTags.SHEET).getUnclippedBoundsInRoot()
+    val sheet =
+        composeTestRule.onNodeWithTag(FestivarSheetTestTags.SHEET).getUnclippedBoundsInRoot()
     assertTrue(sheet.height < composeTestRule.onRoot().getUnclippedBoundsInRoot().height)
   }
 
@@ -204,7 +205,7 @@ class TaskSheetTest {
     scrollTo("Task 30")
 
     composeTestRule.onNodeWithText("Task 30").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertIsDisplayed()
   }
 
   /** Breaks if the same tasks in another order keep the old scroll position. */
@@ -234,7 +235,8 @@ class TaskSheetTest {
       }
     }
 
-    val sheet = composeTestRule.onNodeWithTag(MapSheetTestTags.SHEET).getUnclippedBoundsInRoot()
+    val sheet =
+        composeTestRule.onNodeWithTag(FestivarSheetTestTags.SHEET).getUnclippedBoundsInRoot()
     assertEquals(composeTestRule.onRoot().getUnclippedBoundsInRoot().bottom, sheet.bottom)
   }
 

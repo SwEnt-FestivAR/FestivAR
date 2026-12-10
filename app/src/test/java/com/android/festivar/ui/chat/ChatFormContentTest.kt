@@ -2,8 +2,13 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -387,5 +392,66 @@ class ChatFormContentTest {
     composeTestRule.onNodeWithText("member2@example.com").assertIsDisplayed()
     composeTestRule.onNodeWithText("Camille").assertIsDisplayed()
     composeTestRule.onNodeWithText("Dupont").assertIsDisplayed()
+  }
+
+  /** Breaks if a member can still be ticked in the open picker once the chat starts saving. */
+  @Test
+  fun whileSaving_theOpenPickerRowsAreDisabled() {
+    var isSaving by mutableStateOf(false)
+    val memberRow = openMemberPicker(isSaving = { isSaving })
+
+    isSaving = true
+
+    memberRow.assertIsNotEnabled()
+  }
+
+  /**
+   * Breaks if a member can still be ticked in the open picker once the form stops being editable.
+   */
+  @Test
+  fun onceNotEditable_theOpenPickerRowsAreDisabled() {
+    var isEditable by mutableStateOf(true)
+    val memberRow = openMemberPicker(isEditable = { isEditable })
+
+    isEditable = false
+
+    memberRow.assertIsNotEnabled()
+  }
+
+  /**
+   * Opens the member picker of an editable form and returns the row of [member1], still enabled.
+   */
+  private fun openMemberPicker(
+      isEditable: () -> Boolean = { true },
+      isSaving: () -> Boolean = { false },
+  ): SemanticsNodeInteraction {
+    composeTestRule.setContent {
+      AppTheme {
+        ChatFormContent(
+            form = ChatFormState(name = "Bar crew"),
+            event = event,
+            members = listOf(owner, member1),
+            selectedMemberIds = setOf(owner.uid),
+            pinnedMemberIds = setOf(owner.uid),
+            isLoading = false,
+            isEditable = isEditable(),
+            isSaving = isSaving(),
+            canSubmit = false,
+            errorMessage = null,
+            showRetry = false,
+            labels = labels,
+            onBack = {},
+            onNameChange = {},
+            onToggleMember = {},
+            onRetryLoad = {},
+            onSubmit = {},
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(ChatFormTestTags.MEMBERS_PICKER).performClick()
+    val memberRow =
+        composeTestRule.onNodeWithTag("${ChatFormTestTags.MEMBER_ROW_PREFIX}${member1.uid}")
+    memberRow.assertIsEnabled()
+    return memberRow
   }
 }

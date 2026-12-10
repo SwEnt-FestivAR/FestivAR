@@ -18,7 +18,6 @@
     <string name="ar_open_map">Open the map</string>
     <string name="ar_unknown_title">Could not check for AR</string>
     <string name="ar_unknown_body">The check could not be completed, maybe because the phone is offline.</string>
-    <string name="ar_try_again">Try again</string>
     <string name="ar_failed_title">AR is not working</string>
     <string name="ar_failed_body">The AR view could not run. If another app is using the camera, close it, then try again.</string>
     <string name="ar_hint_scanning">Move your phone slowly to scan the ground</string>
