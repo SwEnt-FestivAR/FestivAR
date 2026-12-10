@@ -200,7 +200,7 @@ private fun LoginScreenContent(
       Icon(
           painter = painterResource(R.drawable.app_logo),
           contentDescription = null,
-          // The burst keeps its own lime (@color/logo_burst), in the light theme too.
+          // The logo keeps its own colours (ink burst on the lime tile), in both themes.
           tint = Color.Unspecified,
           modifier = Modifier.size(40.dp).testTag(LoginScreenTestTags.LOGO),
       )

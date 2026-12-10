@@ -72,7 +72,7 @@ File `app/src/main/java/com/android/festivar/ui/authentication/login/LoginScreen
 
 - `LoginScreen(modifier, viewModel, onSignUpClick, onForgotPasswordClick = {}, onSignedIn = {}, unexpectedSignOut = false, onUnexpectedSignOutShown = {}, credentialManager = CredentialManager.create(LocalContext.current))`: the stateful entry point. It collects `viewModel.uiState`, owns the `SnackbarHostState` and the `confirmAnonPopup` flag (`rememberSaveable`, so the dialog survives rotation), and holds three `LaunchedEffect`s: one keyed on `uiState.isSignedIn` that calls `onSignedIn()`, one keyed on `uiState.errorMsg` that shows the snackbar and then calls `viewModel.clearError()`, and one keyed on `Unit` that, when `unexpectedSignOut` is true, calls `onUnexpectedSignOutShown()` and then shows the unexpected sign-out message. That last one is keyed on `Unit` so that clearing the flag does not cancel the snackbar being shown; `unexpectedSignOut` is therefore read once, when the screen is first drawn. It draws a `Scaffold` with the snackbar host, the content and the anonymous confirmation dialog.
 - `LoginScreenContent(...)` (private): the stateless layout, a vertically scrollable `Column` with 16 dp horizontal and 12 dp vertical padding and 12 dp between items. From top to bottom:
-  1. a row with the burst (`R.drawable.app_logo`, 40 dp, drawn with its own colour: `tint = Color.Unspecified`, so `@color/logo_burst`, lime in both themes) and, 12 dp after it, the `Wordmark` ("Festiv" and "AR" on a rounded box, read as "FestivAR"), see [[Wordmark]];
+  1. a row with the logo (`R.drawable.app_logo`, 40 dp: the ink burst on a lime rounded tile, the launcher icon look, drawn with its own colours: `tint = Color.Unspecified`, so `@color/logo_tile` and `@color/logo_burst`, the same in both themes) and, 12 dp after it, the `Wordmark` ("Festiv" and "AR" on a rounded box, read as "FestivAR"), see [[Wordmark]];
   2. the catchphrase "Every table in the right place." and the description "Create events and tasks, and keep everything in one place.";
   3. `EmailLoginForm`;
   4. the "Forgot password?" text button, aligned to the end;
@@ -87,7 +87,7 @@ File `app/src/main/java/com/android/festivar/ui/authentication/login/LoginScreen
 
 Shared components from `ui/components`: `Wordmark`, `FestivarTextField` and `CREDENTIAL_MAX_LENGTH` (`forms`), `OrSeparator` (`layout`), `NoticeSnackbar` (`states`), `FestivarConfirmDialog` (`dialogs`). See [[Shared components]].
 
-Test tags, in the internal object `LoginScreenTestTags`: `TITLE` ("loginTitle", on the `Wordmark`), `LOGO` ("loginLogo", on the burst), `CATCHPHRASE` ("loginCatchphrase"), `EMAIL_INPUT` ("loginEmailInput"), `PASSWORD_INPUT` ("loginPasswordInput"), `LOGIN_BUTTON` ("loginButton"), `GOOGLE_BUTTON` ("googleSignInButton"), `ANONYMOUS_BUTTON` ("anonymousSignInButton"), `ERROR_MESSAGE` ("loginError", on the snackbar), `CREATE_ACC_BUTTON` ("createAccountButton").
+Test tags, in the internal object `LoginScreenTestTags`: `TITLE` ("loginTitle", on the `Wordmark`), `LOGO` ("loginLogo", on the logo), `CATCHPHRASE` ("loginCatchphrase"), `EMAIL_INPUT` ("loginEmailInput"), `PASSWORD_INPUT` ("loginPasswordInput"), `LOGIN_BUTTON` ("loginButton"), `GOOGLE_BUTTON` ("googleSignInButton"), `ANONYMOUS_BUTTON` ("anonymousSignInButton"), `ERROR_MESSAGE` ("loginError", on the snackbar), `CREATE_ACC_BUTTON` ("createAccountButton").
 
 ## ViewModel
 
