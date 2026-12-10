@@ -25,7 +25,6 @@ An immutable data class. Every change returns a new `Task`.
 | `description` | `String` | `""` | Free text. |
 | `startTime` | `ZonedDateTime?` | `null` | Start, or null when not set. |
 | `endTime` | `ZonedDateTime?` | `null` | End, or null when not set. |
-| `estimatedTime` | `Duration?` | `null` | Estimated time needed. |
 | `location` | `Location?` | `null` | A place on Earth: a name and a `GeoPosition`. |
 | `priority` | `Priority` | `Priority.NONE` | Urgency. |
 | `maxAssign` | `Int` | `1` | Maximum number of assignees. |
@@ -43,7 +42,6 @@ The `init` block throws `IllegalArgumentException` when one of these rules is br
 - No two assignees have the same `uid`.
 - Every key of `takenAt` is the `uid` of an assignee.
 - `endTime` is not before `startTime` when both are set (equal is allowed).
-- `estimatedTime` is not negative.
 
 Methods:
 
@@ -100,7 +98,6 @@ Field mapping (`toFirestoreData` / `documentToTask`):
 | `title` | string | required, same error |
 | `description` | string | `""` when missing |
 | `startTime`, `endTime` | `ZonedDateTime.toString()` or null | `ZonedDateTime.parse` |
-| `estimatedTime` | nanoseconds (`Duration.toNanos()`) or null | `Duration.ofNanos` |
 | `location` | `Location.toMap()` or null | `readStoredLocation`, which returns null for a plain string and throws `IllegalArgumentException` for invalid data |
 | `priority` | enum name | `Priority.valueOf`, `NONE` when missing |
 | `maxAssign` | number | `1` when missing |

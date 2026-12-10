@@ -16,7 +16,7 @@ A form that adds a task to an event. Only a member of the event whose role has `
    - If the user is not a member or their role lacks `CAN_CREATE_TASK`, `canActTask` becomes false and the screen calls `onBack` at once, without the discard dialog and without a message.
    - If the check fails or takes longer than 15 seconds, the message "Unable to check your role in this event." is shown above the button and the form stays open.
 3. The user fills the form described in [[Task form]]. The title in the top bar and the button both read "Create task". Days in the past cannot be picked and an end in the past is refused ("Ends in the past").
-4. The button is enabled when the title is not blank, there is no date or estimated time error, the role allows it, and no save is running.
+4. The button is enabled when the title is not blank, there is no date error, the role allows it, and no save is running.
 5. Tapping "Create task":
    - The form is frozen into a `Task` (a new id is taken from `TasksRepository.getNewUid()` on the first tap and reused on retries), the fields are disabled, and the event is read again to re-check the role. If the role no longer allows it, nothing is saved and the screen leaves. Otherwise `DataRepository.addTask(task)` stores the task, adds it to its event and to the owner's `tasksAssigned`.
    - On success the screen calls `onTaskCreated(taskId)`, which opens [[Task details]] of the new task and removes the form from the back stack. Back from the details returns to the overview, which reloads on resume and lists the new task.

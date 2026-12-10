@@ -27,7 +27,7 @@ The list of every task of one event. A member whose role has `Permission.CAN_SEE
    - "Morning": start hour before 12. "Afternoon": before 18. "Evening": otherwise.
    - "Any time": the task has no start. This section has no day and comes last.
    A section label reads for example "Morning · Sun 11 Oct".
-9. Each row shows the title, a subtitle, the start time, and "N of M" (assignees of `maxAssign`). The subtitle joins with " · " the location name, "N people needed" (only when `maxAssign > 1`) and the estimated time ("20 min", "2 h", "1 h 30 min", only when above zero). The pin is `PinKind.DONE` for a completed task, `MINE` when the user holds it, `TAKEN` when it is full, `STRUCTURE` otherwise.
+9. Each row shows the title, a subtitle, the start time, and "N of M" (assignees of `maxAssign`). The subtitle joins with " · " the location name and "N people needed" (only when `maxAssign > 1`). The pin is `PinKind.DONE` for a completed task, `MINE` when the user holds it, `TAKEN` when it is full, `STRUCTURE` otherwise.
 10. When the event has no task at all, a centred line says "Nothing here. Try another filter.", or "No task here matches “query”." when a search is active. When it has tasks but the chip and the search show none, the same sentence is a small line at the top of the list (the shared `FilterEmptyMessage`).
 11. Switching chip starts the list back at the top.
 12. Tapping a row opens [[Task details]]. Tapping "Add task" opens [[Create task]] for this event.
@@ -67,7 +67,7 @@ The composable holds no state of its own. See [[Shared components]] for `FilterC
 - `permissions: TaskOverviewPermissions(canSeeTasks = true, canCreateTask = false)`.
 - `hasNoTasks: Boolean` (computed): whether the "All" count is zero, whatever the chip and the search.
 
-`OverviewRowUi` carries `task`, `location`, `peopleNeeded`, `estimatedMinutes`, `startTime`, `assigned`, `isMine`, `isFull`.
+`OverviewRowUi` carries `task`, `location`, `peopleNeeded`, `startTime`, `assigned`, `isMine`, `isFull`.
 
 Public functions:
 

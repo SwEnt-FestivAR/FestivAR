@@ -15,7 +15,7 @@ The form of [[Create task]], filled with an existing task. A member of the task'
 2. The screen calls `load()` once it is composed. Until the task is loaded, the top bar "Edit task" is shown over a centred spinner.
 3. If the load fails, the text "Unable to load the task." is shown with the shared `RetryButton` (tag `RetryButtonTestTags.BUTTON`), which calls `load()` again.
 4. If the user is not a member of the event or may not edit the task, the form is never filled: `canEdit` becomes false and the screen calls `onBack`.
-5. Otherwise the form is filled from the task (see [[Task form]] for the fields). The stored start and end are shown in the device's time zone, always with an explicit time. The estimated time is shown in whole minutes. The form allows the past (`allowPast = true`): a task that has ended can be saved without changing its dates, and an upcoming task can be moved into the past.
+5. Otherwise the form is filled from the task (see [[Task form]] for the fields). The stored start and end are shown in the device's time zone, always with an explicit time. The form allows the past (`allowPast = true`): a task that has ended can be saved without changing its dates, and an upcoming task can be moved into the past.
 6. The top bar reads "Edit task" and the button "Save changes". The button is enabled when the user can edit, the form is valid, the people needed are not fewer than the people already assigned, something changed compared to the stored task, and no save is running. Adding spaces around a text, or touching the title without changing it, is not a change.
 7. If "People needed" is set below the current number of assignees, the error "Fewer than the people already assigned" is shown under the stepper.
 8. Tapping "Save changes":
@@ -24,7 +24,7 @@ The form of [[Create task]], filled with an existing task. A member of the task'
    - If the write fails or times out, the task is read back: if the stored task equals the new one, the save counts as done. Otherwise "Unable to save the task." is shown.
 9. Going back with unsaved changes asks "Discard your changes?".
 
-What is saved: title, description, start, end, estimated time, priority and people needed come from the form. Assignees, `takenAt`, `spot`, `completed`, `voiceNote`, owner and event are kept from the task as it was loaded. The Location field starts with the stored place, seeded in the form (`seedLocation`) before it is filled. The saved `location` is the place the field holds: the stored one while the text still equals its name (ignoring surrounding spaces), or `null` when the text was changed.
+What is saved: title, description, start, end, priority and people needed come from the form. Assignees, `takenAt`, `spot`, `completed`, `voiceNote`, owner and event are kept from the task as it was loaded. The Location field starts with the stored place, seeded in the form (`seedLocation`) before it is filled. The saved `location` is the place the field holds: the stored one while the text still equals its name (ignoring surrounding spaces), or `null` when the text was changed.
 
 Two differences with the Create screen: the fields are not disabled during a save (the form's own `isSaving` is never set here; only the button is disabled through `canSave`), and going back is not blocked while a save runs (`FormBackHandling` is given `isSaving = { false }`).
 

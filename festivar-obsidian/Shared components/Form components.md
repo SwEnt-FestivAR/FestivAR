@@ -77,7 +77,6 @@ Enum of what can be wrong with a field of a form. The ViewModels and form classe
 | `EMPTY_CHAT_NAME` | the chat name was edited and is now blank | "Give the chat a name" (`field_error_empty_chat_name`) |
 | `TOO_LONG_CHAT_NAME` | the chat name is longer than its limit | "Chat name is too long" (`field_error_too_long_chat_name`) |
 | `END_BEFORE_START` | the end is before the start | "Ends before it starts" (`field_error_end_before_start`) |
-| `INVALID_ESTIMATED_TIME` | the estimated time is not a number of minutes of at least 1 | "Enter at least 1 minute" (`field_error_invalid_estimated_time`) |
 | `OUTDATED` | the selected range is in the past | "Ends in the past" (`field_error_outdated`) |
 | `TOO_FEW_SLOTS` | fewer people than are already assigned | "Fewer than the people already assigned" (`field_error_too_few_slots`) |
 
