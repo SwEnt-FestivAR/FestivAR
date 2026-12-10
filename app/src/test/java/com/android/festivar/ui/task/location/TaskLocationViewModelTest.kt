@@ -36,9 +36,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** A [TasksRepositoryLocal] which counts the writes and can make a read or a write fail or hang. */
+/**
+ * A [TasksRepositoryLocal] which counts the reads and writes and can make a read or a write fail or
+ * hang.
+ */
 private class ScriptedTasks(val local: TasksRepositoryLocal) : TasksRepository by local {
   var edits = 0
+  var reads = 0
 
   /** Thrown by [getTask] when not null. */
   var readFailure: Exception? = null
@@ -55,6 +59,7 @@ private class ScriptedTasks(val local: TasksRepositoryLocal) : TasksRepository b
   var landsFirst = false
 
   override suspend fun getTask(taskId: String): Task {
+    reads++
     readGate?.await()
     readFailure?.let { throw it }
     return local.getTask(taskId)
@@ -212,6 +217,23 @@ class TaskLocationViewModelTest {
     advanceUntilIdle()
 
     assertEquals(venue, viewModel.uiState.value.cameraCenter)
+  }
+
+  /** Breaks if a second resume starts another load while one runs. */
+  @Test
+  fun load_whileLoading_doesNotStartAgain() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    tasks.readGate = gate
+    val viewModel = viewModel()
+    viewModel.load()
+    runCurrent()
+
+    viewModel.load()
+    runCurrent()
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(1, tasks.reads)
   }
 
   /** Breaks if a cancelled load is handled as a failed one. */
