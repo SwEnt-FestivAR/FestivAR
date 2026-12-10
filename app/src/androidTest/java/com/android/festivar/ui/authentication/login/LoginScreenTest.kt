@@ -4,6 +4,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -12,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,6 +25,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -461,6 +466,74 @@ class LoginScreenTest {
         )
       }
     }
+  }
+
+  private var leftCount = 0
+  private lateinit var systemBack: OnBackPressedDispatcher
+
+  /** Starts an email sign-in that keeps running until [FakeAuthRepository.signInDeferred] ends. */
+  private fun startASignIn(): FakeAuthRepository {
+    val authRepository = FakeAuthRepository(signInDeferred = CompletableDeferred())
+    val loadingViewModel = LoginViewModel(DataRepositoryLocal(authRepository))
+    composeTestRule.setContent {
+      systemBack = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      // Stands for the normal back that leaves the app: the login's own handler wins over it.
+      BackHandler { leftCount++ }
+      LoginScreen(viewModel = loadingViewModel, onSignUpClick = {})
+    }
+    composeTestRule
+        .onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT).performTextInput("secret")
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.LOGIN_BUTTON).performClick()
+    return authRepository
+  }
+
+  /** The fields and the actions besides the sign-in buttons, already checked on their own. */
+  private fun formNodes(): List<SemanticsNodeInteraction> =
+      listOf(
+          composeTestRule.onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT),
+          composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT),
+          composeTestRule.onNodeWithContentDescription("Show password"),
+          composeTestRule.onNodeWithText("Forgot password?"),
+          composeTestRule.onNodeWithTag(LoginScreenTestTags.CREATE_ACC_BUTTON).performScrollTo(),
+      )
+
+  /** Breaks if a field or a link of the login can be used while a sign-in is running. */
+  @Test
+  fun whileSigningIn_theFieldsAndLinksAreDisabled() {
+    startASignIn()
+
+    formNodes().forEach { it.assertIsNotEnabled() }
+  }
+
+  /** Breaks if the fields, links or back stay blocked once a sign-in has failed. */
+  @Test
+  fun afterAFailedSignIn_theFieldsAndLinksWorkAgain() {
+    val authRepository = startASignIn()
+
+    authRepository.signInDeferred?.complete(Result.failure(IllegalStateException("offline")))
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(LoginScreenTestTags.ERROR_MESSAGE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    formNodes().forEach { it.assertIsEnabled() }
+    composeTestRule.runOnUiThread { systemBack.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(1, leftCount) }
+  }
+
+  /** Breaks if system back leaves the login while a sign-in is still running. */
+  @Test
+  fun whileSigningIn_backDoesNothing() {
+    startASignIn()
+
+    // runOnIdle: the running state must be on screen before back is pressed.
+    composeTestRule.runOnIdle { systemBack.onBackPressed() }
+
+    composeTestRule.runOnIdle { assertEquals(0, leftCount) }
   }
 
   private companion object {

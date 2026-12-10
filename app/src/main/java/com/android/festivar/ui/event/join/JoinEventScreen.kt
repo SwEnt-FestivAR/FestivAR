@@ -58,6 +58,7 @@ import com.android.festivar.R
 import com.android.festivar.model.event.JOIN_CODE_LENGTH
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.offline.OnlineOnly
@@ -93,7 +94,7 @@ object JoinEventScreenTestTags {
  * Joins an event by the six character code its organizer shared.
  *
  * Collects the state of [viewModel], hands it to [JoinEventContent], and calls [onOpenEvent] with
- * the event id once the join succeeded.
+ * the event id once the join succeeded. Back does nothing while a join runs.
  */
 @Composable
 fun JoinEventScreen(
@@ -108,14 +109,18 @@ fun JoinEventScreen(
       viewModel.onEventOpened()
     }
   }
-  JoinEventContent(
-      state = uiState,
-      onBack = onBack,
-      onCode = viewModel::setCode,
-      onJoin = viewModel::join,
-      requestFocusOnEntry = true,
-      onBackOnline = viewModel::lookUpAgain,
-  )
+  // Back does nothing while a join runs: leaving would not stop it.
+  FormBackHandling(isSaving = { viewModel.uiState.value.isJoining }, onBack = onBack) { requestBack
+    ->
+    JoinEventContent(
+        state = uiState,
+        onBack = requestBack,
+        onCode = viewModel::setCode,
+        onJoin = viewModel::join,
+        requestFocusOnEntry = true,
+        onBackOnline = viewModel::lookUpAgain,
+    )
+  }
 }
 
 /**
@@ -249,7 +254,7 @@ fun JoinEventContent(
                           else MaterialTheme.colorScheme.outline,
                           RoundedCornerShape(12.dp),
                       )
-                      .clickable(enabled = online) {
+                      .clickable(enabled = !state.isJoining && online) {
                         focus.requestFocus()
                         keyboard?.show()
                       }
