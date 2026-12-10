@@ -272,6 +272,23 @@ class TaskLocationViewModelTest {
     assertEquals(1, tasks.edits)
   }
 
+  /** Breaks if a stored place can still be changed or written again before the screen leaves. */
+  @Test
+  fun save_onceSaved_ignoresTapsTypingAndASecondSave() = runTest {
+    val viewModel = chosen()
+    viewModel.save()
+    advanceUntilIdle()
+
+    viewModel.placeAt(venue)
+    viewModel.rename("Elsewhere")
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(tapped, viewModel.uiState.value.choice.position)
+    assertEquals("  Stage ", viewModel.uiState.value.choice.name)
+    assertEquals(1, tasks.edits)
+  }
+
   /** Breaks if a user who lost the permission after loading still moves the task. */
   @Test
   fun save_afterTheRoleWasLost_writesNothingAndAsksToLeave() = runTest {
