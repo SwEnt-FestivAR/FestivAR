@@ -78,6 +78,9 @@ class ArAreaPickerTest {
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
 
+  /** The text tagged [tag], which a clickable pill or a text field merges into itself. */
+  private fun inner(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
   private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -87,7 +90,7 @@ class ArAreaPickerTest {
   fun thePillNamesTheAreaShown() {
     setContent(editor)
 
-    node(ArAreaTestTags.CURRENT).assertTextEquals("Main hall")
+    inner(ArAreaTestTags.CURRENT).assertTextEquals("Main hall")
     node(ArAreaTestTags.PICKER)
         .assertContentDescriptionEquals(text(R.string.ar_area_picker, "Main hall"))
   }
@@ -97,7 +100,7 @@ class ArAreaPickerTest {
   fun thePillNamesTheDefaultArea() {
     setContent(editor.copy(selectedAreaId = null))
 
-    node(ArAreaTestTags.CURRENT).assertTextEquals(text(R.string.ar_area_default))
+    inner(ArAreaTestTags.CURRENT).assertTextEquals(text(R.string.ar_area_default))
   }
 
   /** Breaks if the list leaves out the default area or an area, or a choice chooses another one. */
@@ -162,7 +165,7 @@ class ArAreaPickerTest {
     node(ArAreaTestTags.NAME).performTextInput("   ")
     node(ArAreaTestTags.NAME_CONFIRM).performClick()
 
-    node(ArAreaTestTags.NAME_ERROR).assertTextEquals(text(R.string.ar_area_name_blank))
+    inner(ArAreaTestTags.NAME_ERROR).assertTextEquals(text(R.string.ar_area_name_blank))
     assertTrue(created.isEmpty())
   }
 
@@ -176,7 +179,7 @@ class ArAreaPickerTest {
     node(ArAreaTestTags.NAME).performTextInput(" courtyard ")
     node(ArAreaTestTags.NAME_CONFIRM).performClick()
 
-    node(ArAreaTestTags.NAME_ERROR).assertTextEquals(text(R.string.ar_area_name_taken))
+    inner(ArAreaTestTags.NAME_ERROR).assertTextEquals(text(R.string.ar_area_name_taken))
     assertTrue(created.isEmpty())
   }
 
