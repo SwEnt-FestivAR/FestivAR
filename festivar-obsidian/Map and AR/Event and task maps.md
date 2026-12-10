@@ -22,7 +22,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 9. No location permission is requested and the user's own position is never drawn (`FestivarMap` KDoc: "The map does not ask for the location permission"). No sensor is used.
 10. No loading, empty or error state is handled in these composables. The Google Maps SDK draws the tiles itself; the API key comes from the manifest meta-data `com.google.android.geo.API_KEY` = `${MAPS_API_KEY}` (filled by the secrets Gradle plugin from `local.properties`, with `local.defaults.properties` as fallback).
 
-Limit in the current code: only the event forms can save a new location with coordinates, from a place picked in the suggestions. The task forms list no place yet: Create task saves `location = null`, and Edit task keeps the stored location only while the text is unchanged. See [[Location search]].
+Only a place picked in the suggestions of an event or task form has coordinates (see [[Location search]]). A location stored without a pick has no map card.
 
 ## Screen
 
