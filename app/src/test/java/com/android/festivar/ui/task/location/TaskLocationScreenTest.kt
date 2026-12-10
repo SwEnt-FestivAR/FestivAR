@@ -4,10 +4,12 @@ package com.android.festivar.ui.task.location
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
@@ -134,6 +136,16 @@ class TaskLocationScreenTest {
     composeTestRule.setContent { TaskLocationContentPreview() }
 
     node(TaskLocationScreenTestTags.PLACE_HERE).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview ignores what is typed, so the screen cannot be tried from it. */
+  @Test
+  fun preview_keepsTheTypedName() {
+    composeTestRule.setContent { TaskLocationContentPreview() }
+
+    node(TaskLocationScreenTestTags.NAME_FIELD).performTextReplacement("Bar")
+
+    node(TaskLocationScreenTestTags.NAME_FIELD).assertTextContains("Bar")
   }
 
   /** A ViewModel for "lead", who can edit the task, or for "staff", who cannot. */
