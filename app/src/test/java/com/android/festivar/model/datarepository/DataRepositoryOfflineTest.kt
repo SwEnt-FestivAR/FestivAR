@@ -4,6 +4,9 @@ package com.android.festivar.model.datarepository
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.WaitingMessage
+import com.android.festivar.model.chat.MessageContent
+import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
@@ -716,5 +719,43 @@ class DataRepositoryOfflineTest {
     assertEquals(listOf("alice"), chats.getChat("e1").members)
     assertEquals(listOf(alice.uid), events.getEvent("e1").members.map { it.uid })
     assertEquals(1, store.changes.value.size)
+  }
+
+  /**
+   * Breaks if a member can quit the event while a message of theirs to one of its chats still
+   * waits: sent after they left, it would be refused and lost.
+   */
+  @Test
+  fun online_quittingWhileAMessageOfTheirsWaits_throwsAndWritesNothing() = runTest {
+    online = true
+    val chats = chatOfE1()
+    val sentAt = ZonedDateTime.parse("2026-07-01T15:00:00Z")
+    store.add(
+        WaitingMessage("e1", ChatMessage("m1", "bob", sentAt, MessageContent.Text("Hi")))
+            .toPendingChange()
+    )
+    val before = snapshot()
+
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { repository(chats = chats).quitEvent("e1", "bob") }
+    }
+    assertEquals(before, snapshot())
+    assertEquals(listOf("alice", "bob"), chats.getChat("e1").members)
+  }
+
+  /** Breaks if a message of another member waiting keeps a member from quitting. */
+  @Test
+  fun online_aMessageOfAnotherMemberWaiting_doesNotHoldBackQuitting() = runTest {
+    online = true
+    val chats = chatOfE1()
+    val sentAt = ZonedDateTime.parse("2026-07-01T15:00:00Z")
+    store.add(
+        WaitingMessage("e1", ChatMessage("m1", "alice", sentAt, MessageContent.Text("Hi")))
+            .toPendingChange()
+    )
+
+    repository(chats = chats).quitEvent("e1", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("e1").members)
   }
 }
