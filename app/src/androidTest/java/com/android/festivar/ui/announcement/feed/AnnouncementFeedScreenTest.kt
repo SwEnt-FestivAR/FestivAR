@@ -6,11 +6,16 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -18,9 +23,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -46,6 +54,9 @@ import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
@@ -56,6 +67,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -147,6 +159,9 @@ class AnnouncementFeedScreenTest {
               ),
       )
 
+  /** The two container colours the add button may have, read from the theme under test. */
+  private class ColorSchemeSnapshot(val primary: Color, val greyedOut: Color)
+
   /** What the content reports back through its callbacks. */
   private class Callbacks {
     val filters = mutableListOf<AnnouncementFilter>()
@@ -164,21 +179,27 @@ class AnnouncementFeedScreenTest {
       uiState: AnnouncementFeedUIState,
       canAddAnnouncement: Boolean = true,
       tall: Boolean = false,
+      online: State<Boolean> = mutableStateOf(true),
+      onTheme: (ColorSchemeSnapshot) -> Unit = {},
   ): Callbacks {
     val callbacks = Callbacks()
     composeTestRule.setContent {
-      AppTheme {
-        Box(if (tall) Modifier.requiredHeight(1400.dp) else Modifier) {
-          AnnouncementFeedContent(
-              uiState = uiState,
-              canAddAnnouncement = canAddAnnouncement,
-              today = today,
-              onSelectFilter = { callbacks.filters += it },
-              onRefresh = { callbacks.refreshes++ },
-              onBack = { callbacks.backs++ },
-              onAddAnnouncement = { callbacks.adds++ },
-              onSelectAnnouncement = { callbacks.selected += it },
-          )
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          val scheme = MaterialTheme.colorScheme
+          onTheme(ColorSchemeSnapshot(scheme.primary, scheme.surfaceContainerHighest))
+          Box(if (tall) Modifier.requiredHeight(1400.dp) else Modifier) {
+            AnnouncementFeedContent(
+                uiState = uiState,
+                canAddAnnouncement = canAddAnnouncement,
+                today = today,
+                onSelectFilter = { callbacks.filters += it },
+                onRefresh = { callbacks.refreshes++ },
+                onBack = { callbacks.backs++ },
+                onAddAnnouncement = { callbacks.adds++ },
+                onSelectAnnouncement = { callbacks.selected += it },
+            )
+          }
         }
       }
     }
@@ -364,6 +385,47 @@ class AnnouncementFeedScreenTest {
   }
 
   /**
+   * Breaks if Add announcement can be tapped, is not greyed out or is not reported as disabled
+   * while offline, or stays disabled once the connection is back.
+   */
+  @Test
+  fun offlineTheAddButtonIsGreyedOutAndDoesNothingUntilBackOnline() {
+    val online = mutableStateOf(false)
+    lateinit var colors: ColorSchemeSnapshot
+    val callbacks = setContent(figmaState, online = online, onTheme = { colors = it })
+    val fab = composeTestRule.onNodeWithTag(AnnouncementFeedScreenTestTags.ADD_ANNOUNCEMENT_FAB)
+
+    fab.assertIsDisplayed().assertIsNotEnabled().performClick()
+    assertEquals(0, callbacks.adds)
+    assertCloseTo(colors.greyedOut, fabColor())
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+
+    online.value = true
+    fab.assertIsEnabled().performClick()
+    assertEquals(1, callbacks.adds)
+    assertCloseTo(colors.primary, fabColor())
+  }
+
+  /** The colour of the add button, left of its icon and inside its pill. */
+  private fun fabColor(): Color {
+    val image =
+        composeTestRule
+            .onNodeWithTag(AnnouncementFeedScreenTestTags.ADD_ANNOUNCEMENT_FAB)
+            .captureToImage()
+    val density = composeTestRule.density.density
+    return image.toPixelMap().let { it[(8 * density).toInt(), it.height / 2] }
+  }
+
+  private fun assertCloseTo(expected: Color, actual: Color) {
+    val e = expected.convert(ColorSpaces.Srgb)
+    val a = actual.convert(ColorSpaces.Srgb)
+    val gap = maxOf(abs(e.red - a.red), abs(e.green - a.green), abs(e.blue - a.blue))
+    assertTrue("Expected $e but was $a", gap < 0.03f)
+  }
+
+  /**
    * Breaks if the add button depends on the state of the feed instead of canAddAnnouncement only.
    */
   @Test
@@ -496,6 +558,7 @@ class AnnouncementFeedScreenTest {
       repository: EventsRepository,
       lifecycleOwner: LifecycleOwner? = null,
       userId: String = OWNER_ID,
+      online: State<Boolean> = mutableStateOf(true),
   ): AtomicInteger {
     val backs = AtomicInteger()
     val viewModel =
@@ -508,7 +571,8 @@ class AnnouncementFeedScreenTest {
         )
     composeTestRule.setContent {
       CompositionLocalProvider(
-          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+          LocalIsOnline provides online.value,
       ) {
         AppTheme {
           AnnouncementFeedScreen(
@@ -550,6 +614,31 @@ class AnnouncementFeedScreenTest {
     composeTestRule.waitUntil { backs.get() > 0 }
     composeTestRule.waitForIdle()
     assertEquals(1, backs.get())
+  }
+
+  /**
+   * Breaks if the feed is not fetched again when the connection comes back, is fetched when it goes
+   * away, or is fetched twice when the screen opens.
+   */
+  @Test
+  fun backOnlineTheFeedIsFetchedAgainOnce() {
+    val repository = CountingRepository(figmaEvent())
+    val online = mutableStateOf(true)
+    setScreen(repository, online = online)
+    composeTestRule
+        .onNodeWithTag(AnnouncementFeedScreenTestTags.announcementRow(pinned))
+        .assertIsDisplayed()
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.fetches.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.fetches.get())
+
+    online.value = true
+    composeTestRule.waitUntil { repository.fetches.get() == 2 }
+    composeTestRule.waitForIdle()
+    assertEquals(2, repository.fetches.get())
   }
 
   /** Breaks if the screen leaves while the event loads or after a failed fetch, before any role. */

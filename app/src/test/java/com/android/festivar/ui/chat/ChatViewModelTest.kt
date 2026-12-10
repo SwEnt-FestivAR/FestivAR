@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.content.ContentResolver
@@ -2370,7 +2371,7 @@ class ChatViewModelTest {
         Audio(
             File.createTempFile("test_note", ".m4a", cacheDir),
             Duration.ofSeconds(7),
-            emptyList(),
+            listOf(0.25f, 1f),
         )
     every { recorder.stop() } answers
         {
@@ -2391,6 +2392,7 @@ class ChatViewModelTest {
     val pending = vm.voiceNoteUiState.value.pending
     assertTrue(pending is PendingRecording.Waiting)
     assertEquals(Duration.ofSeconds(7), (pending as PendingRecording.Waiting).duration)
+    assertEquals(listOf(0.25f, 1f), pending.waveform)
   }
 
   /** Breaks if finishRecording sets recording failed when recorder stop returns null. */

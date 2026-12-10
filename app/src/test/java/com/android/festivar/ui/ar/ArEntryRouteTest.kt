@@ -404,6 +404,31 @@ class ArEntryRouteTest {
   }
 
   /**
+   * Breaks if a camera taken away in the settings while the AR view shows is not noticed when the
+   * user comes back: the AR view would stay without a camera instead of asking for it again. It
+   * also breaks if the camera given back after that does not bring the AR view back.
+   */
+  @Test
+  fun aCameraTakenAwayWhileArShowsIsAskedForAgainOnTheWayBack() {
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    setRouteOnItsLifecycle(viewModel)
+    composeTestRule.onNodeWithTag(READY).assertExists()
+
+    shadowOf(application).denyPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
+    composeTestRule.onNodeWithTag(READY).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).assertExists()
+
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
+    composeTestRule.onNodeWithTag(READY).assertExists()
+  }
+
+  /**
    * Breaks if AR is not checked again when the user comes back from the Play Store, where the AR
    * services were just installed, or if it is checked more than once.
    */

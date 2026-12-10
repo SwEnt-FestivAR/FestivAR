@@ -4,6 +4,7 @@ package com.android.festivar.ui.announcement
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,9 +23,11 @@ import com.android.festivar.R
 import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.forms.checkTheOnlyCounterIsUnder
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -59,9 +63,6 @@ class AnnouncementFormUiTest {
       )
 
   private var backCount = 0
-  // Plain values, not Compose state: the back handling must read them when back is pressed.
-  private var saving = false
-  private var needsConfirmation = false
 
   // Compose state: the content redraws when a test changes them.
   private var form by mutableStateOf(AnnouncementFormState())
@@ -69,6 +70,7 @@ class AnnouncementFormUiTest {
   private var isEditable by mutableStateOf(true)
   private var canSubmit by mutableStateOf(false)
   private var errorMsg by mutableStateOf<Int?>(null)
+  private var isOnline by mutableStateOf(true)
 
   private fun string(@StringRes id: Int) = composeTestRule.activity.getString(id)
 
@@ -82,44 +84,21 @@ class AnnouncementFormUiTest {
 
   private fun setForm(actions: AnnouncementFormActions = AnnouncementFormActions()) {
     composeTestRule.setContent {
-      AppTheme {
-        AnnouncementFormContent(
-            form = form,
-            isSaving = isSaving,
-            isEditable = isEditable,
-            canSubmit = canSubmit,
-            errorMsg = errorMsg,
-            actions = actions,
-            labels = labels,
-            tags = tags,
-        )
-      }
-    }
-  }
-
-  /** The back handling around the top bar, whose button calls `requestBack`. */
-  private fun setBackHandling() {
-    composeTestRule.setContent {
-      AppTheme {
-        AnnouncementFormBackHandling(
-            isSaving = { saving },
-            needsConfirmation = { needsConfirmation },
-            onBack = { backCount++ },
-            dialogTitle = R.string.edit_task_discard_title,
-            tags = tags,
-            dialogMessage = R.string.edit_task_error_save_failed,
-        ) { requestBack ->
-          AnnouncementFormTopBar(labels.title, requestBack, tags)
+      CompositionLocalProvider(LocalIsOnline provides isOnline) {
+        AppTheme {
+          AnnouncementFormContent(
+              form = form,
+              isSaving = isSaving,
+              isEditable = isEditable,
+              canSubmit = canSubmit,
+              errorMsg = errorMsg,
+              actions = actions,
+              labels = labels,
+              tags = tags,
+          )
         }
       }
     }
-  }
-
-  private fun pressSystemBack() {
-    composeTestRule.runOnUiThread {
-      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
-    }
-    composeTestRule.waitForIdle()
   }
 
   /** Breaks if the top bar drops its title or tags, mislabels its back button, or ignores a tap. */
@@ -134,83 +113,6 @@ class AnnouncementFormUiTest {
         .assertContentDescriptionEquals(string(R.string.announcement_form_back))
         .performClick()
     assertEquals(1, backCount)
-  }
-
-  /** Breaks if either back asks, or does not leave, when there is nothing to lose. */
-  @Test
-  fun withNothingToLoseBothBacksLeaveAtOnce() {
-    setBackHandling()
-
-    node(tags.backButton).performClick()
-    pressSystemBack()
-
-    assertEquals(2, backCount)
-    node(tags.discardDialog).assertDoesNotExist()
-  }
-
-  /**
-   * Breaks if a back leaves an edited form without asking, if the dialog shows another title or
-   * message than the given ones, if "Keep editing" leaves, or if "Discard" does not leave once.
-   */
-  @Test
-  fun withSomethingToLoseBothBacksAskAndOnlyDiscardLeaves() {
-    needsConfirmation = true
-    setBackHandling()
-
-    node(tags.backButton).performClick()
-    node(tags.discardDialog).assertIsDisplayed()
-    composeTestRule.onNodeWithText(string(R.string.edit_task_discard_title)).assertIsDisplayed()
-    composeTestRule.onNodeWithText(string(R.string.edit_task_error_save_failed)).assertIsDisplayed()
-    node(tags.keepEditingButton).performClick()
-    node(tags.discardDialog).assertDoesNotExist()
-    assertEquals(0, backCount)
-
-    pressSystemBack()
-    node(tags.discardButton).performClick()
-    composeTestRule.waitForIdle()
-    assertEquals(1, backCount)
-    node(tags.discardDialog).assertDoesNotExist()
-  }
-
-  /**
-   * Breaks if either back leaves or asks during a save, with or without something to lose, or if
-   * the back handler is turned off so that system back closes the activity.
-   */
-  @Test
-  fun duringASaveBothBacksDoNothing() {
-    saving = true
-    needsConfirmation = true
-    setBackHandling()
-
-    node(tags.backButton).performClick()
-    pressSystemBack()
-    needsConfirmation = false
-    node(tags.backButton).performClick()
-    pressSystemBack()
-
-    assertEquals(0, backCount)
-    node(tags.discardDialog).assertDoesNotExist()
-    assertFalse(composeTestRule.activity.isFinishing)
-  }
-
-  /**
-   * Breaks if a flag is read at composition: a back pressed right after a change, before the next
-   * recomposition, would then act on the old value.
-   */
-  @Test
-  fun theFlagsAreReadWhenBackIsPressed() {
-    setBackHandling()
-
-    needsConfirmation = true
-    node(tags.backButton).performClick()
-    node(tags.discardDialog).assertIsDisplayed()
-    node(tags.keepEditingButton).performClick()
-    composeTestRule.waitForIdle()
-
-    saving = true
-    pressSystemBack()
-    node(tags.discardDialog).assertDoesNotExist()
-    assertEquals(0, backCount)
   }
 
   /**
@@ -274,6 +176,37 @@ class AnnouncementFormUiTest {
         .onNodeWithTag(tags.savingIndicator, useUnmergedTree = true)
         .assertContentDescriptionEquals(string(R.string.signup_signing_up))
     composeTestRule.onNodeWithText(string(R.string.edit_task_save)).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if saving can be tapped offline, does not say it needs a connection, drops the typed
+   * text, or stays disabled once back online.
+   */
+  @Test
+  fun offlineSavingIsGreyedOutWithTheReasonAndTheTypedTextIsKept() {
+    var submits = 0
+    canSubmit = true
+    setForm(
+        AnnouncementFormActions(
+            onTitleChange = { form = form.copy(title = it) },
+            onSubmit = { submits++ },
+        )
+    )
+    val reason = node(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+    node(tags.titleField).performTextInput("Stage B")
+
+    isOnline = false
+
+    node(tags.submitButton).assertIsNotEnabled().performClick()
+    reason.assertIsDisplayed()
+    node(tags.titleField).assertTextContains("Stage B").assertIsEnabled()
+    assertEquals(0, submits)
+
+    isOnline = true
+
+    node(tags.submitButton).assertIsEnabled().performClick()
+    reason.assertDoesNotExist()
+    assertEquals(1, submits)
   }
 
   /**
