@@ -414,7 +414,7 @@ class ArEntryRouteTest {
   @Test
   fun aCameraTakenAwayWhileArShowsIsAskedForAgainOnTheWayBack() {
     shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteOnItsLifecycle(viewModel)
     composeTestRule.onNodeWithTag(READY).assertExists()
 
