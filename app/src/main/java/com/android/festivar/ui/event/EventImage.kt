@@ -180,7 +180,8 @@ internal fun ImagePlaceholderPicker(
  * image replaces it.
  *
  * @param url Where the image is loaded from.
- * @param isSaving Whether the form is saving: the image and its button are then disabled.
+ * @param isSaving Whether the image cannot be changed (the form is saving, or the app is offline):
+ *   the image and its button are then disabled.
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -249,7 +250,7 @@ internal fun ImageViewer(
  *
  * @param imageUrl The image of the form, or null without one.
  * @param isSaving Whether the form is saving: the image area is then disabled. It is disabled
- *   offline too, since an image cannot be uploaded nor deleted without a connection.
+ *   offline too, since an image cannot be uploaded or deleted without a connection.
  * @param onPickImage Opens the image picker.
  * @param onDeleteImage Asks to delete the image.
  */
@@ -260,8 +261,8 @@ internal fun EventFormImage(
     onPickImage: () -> Unit,
     onDeleteImage: () -> Unit,
 ) {
-  // Offline, the image is locked as while saving: choosing one uploads it, and a removed one is
-  // deleted from the storage when the form is saved.
+  // Offline, the image is locked as while saving: choosing one uploads it, and removing one
+  // deletes it from the storage (at once when creating, on save when editing).
   val locked = isSaving || !LocalIsOnline.current
   if (imageUrl.isNullOrEmpty()) {
     ImagePlaceholderPicker(
