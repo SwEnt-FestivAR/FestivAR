@@ -19,6 +19,8 @@ import com.android.festivar.ui.chat.ChatScreen
 import com.android.festivar.ui.chat.ChatViewModel
 import com.android.festivar.ui.chat.create.CreateChatScreen
 import com.android.festivar.ui.chat.create.CreateChatViewModel
+import com.android.festivar.ui.chat.edit.EditChatScreen
+import com.android.festivar.ui.chat.edit.EditChatViewModel
 import com.android.festivar.ui.chat.mychats.MyChatsScreen
 import com.android.festivar.ui.chat.mychats.MyChatsViewModel
 import com.android.festivar.ui.chat.overview.ChatsOverviewScreen
@@ -104,6 +106,24 @@ fun NavGraphBuilder.chatGraph(
               },
           onBack = navigator.onBack,
           onChatCreated = navigator.onChatCreated,
+      )
+    }
+  }
+
+  composable(
+      route = "${AppScreens.EditChat.name}/{chatId}",
+      arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val chatId = requireChatId(backStackEntry)
+    val navigator = EditChatNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      EditChatScreen(
+          viewModel =
+              viewModel(key = "$chatId:${firebaseUser.uid}") {
+                EditChatViewModel(chatId, firebaseUser.uid, dataRepository)
+              },
+          onBack = navigator.onBack,
+          onChatSaved = navigator.onChatSaved,
       )
     }
   }
