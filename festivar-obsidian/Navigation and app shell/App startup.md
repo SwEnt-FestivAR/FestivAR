@@ -51,7 +51,7 @@ startDestinationOverride
        else AppScreens.Login.name
 ```
 
-A user who is already signed in when the app starts lands on `EventsOverview`; otherwise on `Login`. The value is not wrapped in `remember`; it is recomputed on each recomposition of `FestivAR`.
+A user who is already signed in when the app starts, online or offline, lands on `EventsOverview`; otherwise on `Login`. The value is not wrapped in `remember`; it is recomputed on each recomposition of `FestivAR`.
 
 ## Sign-in gate
 

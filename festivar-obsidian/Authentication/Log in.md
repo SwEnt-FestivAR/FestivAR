@@ -28,7 +28,7 @@ When the [[Signed-in gate]] sent the user here because they were signed out whil
 
 1. The user types in the "Email" and "Password" fields. Both are limited to `CREDENTIAL_MAX_LENGTH` = 320 characters; text typed or pasted past the limit is cut by `FestivarTextField`.
 2. The eye icon at the end of the password field shows or hides the password (content descriptions "Show password" / "Hide password"). The password is hidden by default.
-3. Tapping the "Sign in" button, or the Done key of the keyboard in the password field, calls `LoginViewModel.signIn()`.
+3. Tapping the "Sign in" button, or the Done key of the keyboard in the password field (only online), calls `LoginViewModel.signIn()`.
 4. If the email or the password is blank, nothing is sent and the snackbar shows "Enter your email address and password". This is the only client-side check: the email format and the password length are not checked on this screen.
 5. Otherwise the email is trimmed (the password is not) and `AuthRepository.signInWithEmailAndPassword` is called. While it runs, `isLoading` is true: the "Sign in" button is disabled and shows a spinner instead of its text, and the Google and anonymous buttons are disabled too.
 6. On success `isSignedIn` becomes true and the screen calls `onSignedIn`, which opens the events overview and clears the back stack.
@@ -64,7 +64,7 @@ The five error messages of this screen (the blank-fields message, the three Cred
 
 **Offline**
 
-The screen has no offline handling of its own. A sign-in that fails because of the network ends in the generic error message.
+The screen reads `LocalIsOnline`. Offline, "Sign in", "Continue with Google" and the anonymous button are disabled, and one "Needs a connection." (`offline_needs_server`) is shown under "Sign in" for the three of them. The Done key of the password field does nothing. The anonymous warning dialog is hidden while offline (its "Continue anyway" would call a server action); `confirmAnonPopup` stays set, so the dialog comes back by itself once online. "Forgot password?" and "Create an account" stay enabled, the typed text is kept, and everything is enabled again by itself when the connection is back. Nothing is queued.
 
 ## Screen
 
@@ -80,7 +80,7 @@ File `app/src/main/java/com/android/festivar/ui/authentication/login/LoginScreen
   6. `SignInButton` "Continue with Google" with the Google logo;
   7. `SignInButton` "Use without account";
   8. a centred row with "New here? " and the "Create an account" text button.
-- `EmailLoginForm(email, password, isLoading, isPasswordVisible, onEmailChange, onPasswordChange, onLoginClick, onTogglePasswordVisibility, modifier, buttonText = "Sign in")` (public): the email field (email keyboard, IME action Next), the password field (password keyboard, IME action Done that calls `onLoginClick`, single line, visibility toggle as trailing icon) and the primary button, 44 dp high, which shows a `CircularProgressIndicator` while `isLoading`. The spinner takes the content colour of the button (`LocalContentColor`), so it stays readable on the disabled button.
+- `EmailLoginForm(email, password, isLoading, isPasswordVisible, onEmailChange, onPasswordChange, onLoginClick, onTogglePasswordVisibility, modifier, buttonText = "Sign in", isOnline = true)` (public): the email field (email keyboard, IME action Next), the password field (password keyboard, IME action Done that calls `onLoginClick` when `isOnline`, single line, visibility toggle as trailing icon) and the primary button, 44 dp high, which shows a `CircularProgressIndicator` while `isLoading`. The button is wrapped in `OnlineOnly(reason = NEEDS_SERVER, isOnline = isOnline)`: offline it is disabled and the message sits under it. `EmailLoginForm` does not read `LocalIsOnline` itself, so the Profile upgrade sheet, which passes nothing, always has it online; `LoginScreenContent` passes `LocalIsOnline.current`. The spinner takes the content colour of the button (`LocalContentColor`), so it stays readable on the disabled button.
 - `SignInButton(onClick, enabled, showGoogle, text, modifier)` (public): a 44 dp outlined button on the surface colour; `showGoogle` adds `R.drawable.ic_google_logo` before the text, with the hard-coded content description "Google Logo".
 - `EmailLoginForm` and `SignInButton` are also used by `UpgradeBottomSheetContent` in `ui/profile/ProfileAccountUpgrader.kt` (with `buttonText` set to the upgrade label and the tag `LoginScreenTestTags.GOOGLE_BUTTON` on its Google button), see [[Profile and users]].
 - `LoginScreenPreview` (private preview).
