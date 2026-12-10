@@ -1,7 +1,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.AudioRepositoryProvider
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
 import com.android.festivar.model.chat.ChatRepository
@@ -36,6 +39,7 @@ import com.google.firebase.storage.storage
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
  * @param siteAreasRepository The repository storing the areas of the sites.
+ * @param audioRepository The storage of the audio files of the voice notes and messages.
  * @param pendingChangesStore gives the store of the actions made offline; the one of the app by
  *   default.
  * @param online tells whether the app is online; the connectivity of the app by default.
@@ -50,6 +54,7 @@ class DataRepositoryFirebase(
     override val placedObjectsRepository: PlacedObjectsRepository? =
         PlacedObjectsRepositoryProvider.repository,
     override val siteAreasRepository: SiteAreasRepository? = SiteAreasRepositoryProvider.repository,
+    override val audioRepository: AudioRepository = AudioRepositoryProvider.repository,
     private val pendingChangesStore: () -> PendingChangesStore = {
       PendingChangesStoreProvider.store
     },
