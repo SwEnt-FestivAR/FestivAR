@@ -171,8 +171,17 @@ class ArEntryContentTest {
   }
 
   /**
-   * Breaks if "Try again" or "Open the map" of the could not tell screen calls the wrong callback.
+   * Breaks if the button that runs the check again says something else than the "Retry" of the rest
+   * of the app, for instance the "Try again" it used to say.
    */
+  @Test
+  fun couldNotTellOffersRetryLikeTheRestOfTheApp() {
+    setContent(ArEntryUiState.Unavailable(canRetry = true))
+
+    node(ArEntryTestTags.TRY_AGAIN).assertTextEquals(text(R.string.action_retry))
+  }
+
+  /** Breaks if "Retry" or "Open the map" of the could not tell screen calls the wrong callback. */
   @Test
   fun eachCouldNotTellButtonCallsItsOwnCallback() {
     setContent(ArEntryUiState.Unavailable(canRetry = true))

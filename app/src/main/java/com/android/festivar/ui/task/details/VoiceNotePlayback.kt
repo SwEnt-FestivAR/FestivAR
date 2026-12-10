@@ -37,6 +37,11 @@ internal class VoiceNotePlayback(
     }
   }
 
+  /** Pauses the note if it is playing, so that it resumes where it was. */
+  fun pause() {
+    if (player.state.value is PlayerState.Playing) player.pause()
+  }
+
   /**
    * Moves the voice note to [position]. A note that is neither playing nor paused is loaded paused
    * first, so that it does not start: the play button then plays it from there. Does nothing if no
