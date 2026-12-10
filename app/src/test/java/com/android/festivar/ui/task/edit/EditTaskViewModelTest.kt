@@ -129,7 +129,6 @@ class EditTaskViewModelTest {
           description = "Blue crate",
           startTime = ZonedDateTime.of(day, LocalTime.of(9, 0), zone),
           endTime = ZonedDateTime.of(day, LocalTime.of(10, 30), zone),
-          estimatedTime = Duration.ofMinutes(45),
           location = Location("Stage", GeoPosition(46.5191, 6.5668)),
           priority = Priority.HIGH,
           maxAssign = 3,
@@ -238,7 +237,6 @@ class EditTaskViewModelTest {
     assertEquals(LocalTime.of(10, 30), form.range.endTime)
     assertEquals(Priority.HIGH, form.priority)
     assertEquals(3, form.maxAssign)
-    assertEquals("45", form.estimatedMinutes)
     assertEquals(zone, form.zone)
 
     val elsewhere = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = ZoneId.of("UTC"))
@@ -536,12 +534,6 @@ class EditTaskViewModelTest {
     viewModel.decrementMaxAssign()
     assertFalse(changed())
 
-    viewModel.updateEstimatedMinutes("6x0")
-    assertEquals("60", viewModel.uiState.value.form.estimatedMinutes)
-    assertTrue(changed())
-    viewModel.updateEstimatedMinutes("45")
-    assertFalse(changed())
-
     changeRange { it.copy(startDate = day.minusDays(1)) }
     assertEquals(day.minusDays(1), viewModel.uiState.value.form.range.startDate)
     assertTrue(changed())
@@ -806,7 +798,6 @@ class EditTaskViewModelTest {
     viewModel.updateTitle("Run power to the main stage")
     viewModel.updateLocation("Main stage")
     viewModel.updatePriority(Priority.URGENT)
-    viewModel.updateEstimatedMinutes("90")
     viewModel.updateRange(viewModel.uiState.value.form.range.copy(endTime = LocalTime.of(11, 0)))
 
     viewModel.save()
@@ -815,7 +806,6 @@ class EditTaskViewModelTest {
     assertEquals("Run power to the main stage", saved.title)
     assertNull(saved.location)
     assertEquals(Priority.URGENT, saved.priority)
-    assertEquals(Duration.ofMinutes(90), saved.estimatedTime)
     assertEquals(ZonedDateTime.of(day, LocalTime.of(11, 0), zone), saved.endTime)
     assertEquals(seeded.startTime, saved.startTime)
     assertEquals(seeded.assignees, saved.assignees)
@@ -1129,9 +1119,9 @@ class EditTaskUiStateTest {
     assertFalse(edited.copy(canEdit = false).canSave)
   }
 
-  /** Breaks if a task without times or estimate does not match an empty form. */
+  /** Breaks if a task without times does not match an empty form. */
   @Test
-  fun aTaskWithoutTimesOrEstimateMatchesAnEmptyForm() {
+  fun aTaskWithoutTimesMatchesAnEmptyForm() {
     assertFalse(untouched.hasChanges)
     assertTrue(edited.hasChanges)
     assertTrue(edited.canSave)
@@ -1157,7 +1147,6 @@ class EditTaskUiStateTest {
             edited.form.copy(
                 range = edited.form.range.copy(startDate = day, endDate = day.minusDays(1))
             ),
-            edited.form.copy(estimatedMinutes = "0"),
         )
 
     invalid.forEach { form ->

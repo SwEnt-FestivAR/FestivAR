@@ -61,7 +61,6 @@ class TaskOverviewViewModelTest {
           eventId = EVENT,
           title = "Run power to stage",
           startTime = at(10, 30),
-          estimatedTime = Duration.ofMinutes(20),
           location = Location("Stage, north corner", GeoPosition(46.5191, 6.5668)),
           maxAssign = 2,
           assignees = listOf(me),
@@ -83,7 +82,6 @@ class TaskOverviewViewModelTest {
           EVENT,
           "Hang bunting",
           startTime = at(11, 30),
-          estimatedTime = Duration.ofMinutes(90),
           location = Location("Marquee A", GeoPosition(46.5191, 6.5668)),
           ownerId = "owner-1",
       )
@@ -568,13 +566,11 @@ class TaskOverviewViewModelTest {
     val powerRow = rows.getValue("power")
     assertEquals("Stage, north corner", powerRow.location)
     assertEquals(2, powerRow.peopleNeeded)
-    assertEquals(20, powerRow.estimatedMinutes)
     assertEquals(LocalTime.of(10, 30), powerRow.startTime)
     assertEquals(1, powerRow.assigned)
     assertTrue(powerRow.isMine)
     assertFalse(powerRow.isFull)
 
-    assertEquals(90, rows.getValue("bunting").estimatedMinutes)
     assertTrue(rows.getValue("sound").isFull)
     assertFalse(rows.getValue("sound").isMine)
   }
@@ -618,14 +614,13 @@ class TaskOverviewViewModelTest {
     assertTrue(full.none { it.task.taskId in viewModel.uiState.value.visibleIds() })
   }
 
-  /** Breaks if a task without a start or an estimate gets made-up values in its row. */
+  /** Breaks if a task without a start gets a made-up one, or other values, in its row. */
   @Test
-  fun aTaskWithNullsHasNullStartAndLength() {
+  fun aTaskWithNullsHasNullStart() {
     val litterRow = overview().uiState.value.sections.last().rows.single()
 
     assertEquals("", litterRow.location)
     assertEquals(1, litterRow.peopleNeeded)
-    assertNull(litterRow.estimatedMinutes)
     assertNull(litterRow.startTime)
     assertEquals(0, litterRow.assigned)
     assertFalse(litterRow.isMine)

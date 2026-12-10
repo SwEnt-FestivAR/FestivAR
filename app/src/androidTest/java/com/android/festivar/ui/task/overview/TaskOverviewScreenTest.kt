@@ -26,7 +26,6 @@ import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
-import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
@@ -49,7 +48,6 @@ class TaskOverviewScreenTest {
           "power",
           EVENT,
           "Run power to stage",
-          estimatedTime = Duration.ofMinutes(80),
           location = Location("Stage", GeoPosition(46.5191, 6.5668)),
           maxAssign = 2,
           ownerId = "owner-1",
@@ -179,7 +177,7 @@ class TaskOverviewScreenTest {
   fun aRowShowsItsPlacePeopleAndLength() {
     setOverview()
 
-    composeTestRule.onNodeWithText("Stage · 2 people needed · 1 h 20 min").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stage · 2 people needed").assertIsDisplayed()
   }
 
   /** Breaks if a row stops calling onOpenTask with its own id. */

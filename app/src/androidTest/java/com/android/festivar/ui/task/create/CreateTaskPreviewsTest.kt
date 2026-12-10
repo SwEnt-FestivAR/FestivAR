@@ -6,13 +6,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.festivar.R
 import com.android.festivar.ui.task.TaskFormTags
 import org.junit.Rule
 import org.junit.Test
@@ -53,27 +51,21 @@ class CreateTaskPreviewsTest {
         .assertIsNotEnabled()
   }
 
-  /** Breaks if the filled preview loses the title, the people needed or the estimated time. */
+  /** Breaks if the filled preview loses the title or the people needed. */
   @Test
   fun filledPreview_showsTheNewFields() {
     composeTestRule.setContent { CreateTaskFilledPreview() }
 
     composeTestRule.onNodeWithText("Run power to stage").assertIsDisplayed()
     checkPeopleNeededIs(3)
-    composeTestRule.onNodeWithText("90").performScrollTo().assertIsDisplayed()
   }
 
-  /** Breaks if the errors preview does not show the title and estimated time errors. */
+  /** Breaks if the errors preview does not show the title error. */
   @Test
-  fun errorsPreview_showsTheTwoErrors() {
+  fun errorsPreview_showsTheTitleError() {
     composeTestRule.setContent { CreateTaskErrorsPreview() }
 
     composeTestRule.onNodeWithTag(TaskFormTags.TITLE_ERROR).performScrollTo().assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(TaskFormTags.ESTIMATED_TIME_ERROR)
-        .performScrollTo()
-        .assertIsDisplayed()
-        .assertTextEquals(string(R.string.field_error_invalid_estimated_time))
   }
 
   /** Breaks if the dialog preview does not show the dialog with both its buttons. */

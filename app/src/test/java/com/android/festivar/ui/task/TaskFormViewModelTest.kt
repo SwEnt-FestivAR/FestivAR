@@ -179,18 +179,6 @@ class TaskFormViewModelTest {
   fun updateMaxAssignChangesOnlyTheMaximum() =
       assertOnly({ it.copy(maxAssign = 12) }) { editing.updateMaxAssign("12") }
 
-  // Breaks if updateEstimatedMinutes keeps a non digit or more than MAX_ESTIMATED_DIGITS digits,
-  // so the number no longer fits in an Int.
-  @Test
-  fun updateEstimatedMinutesKeepsOnlyDigitsUpToTheLimit() {
-    assertOnly({ it.copy(estimatedMinutes = "60") }) { editing.updateEstimatedMinutes("6x0") }
-
-    val tooLong = "1".repeat(MAX_ESTIMATED_DIGITS + 3)
-    assertOnly({ it.copy(estimatedMinutes = "1".repeat(MAX_ESTIMATED_DIGITS)) }) {
-      editing.updateEstimatedMinutes(tooLong)
-    }
-  }
-
   /** Breaks if updateRange writes another field than the range, or keeps part of the old range. */
   @Test
   fun updateRangeChangesOnlyTheRange() {

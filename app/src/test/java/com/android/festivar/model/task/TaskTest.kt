@@ -26,7 +26,6 @@ class TaskTest {
   private val tooManyAssigneesMessage = "maxAssign is lower than the number of assigned people."
   private val duplicateMessage = "A user is assigned twice."
   private val timeMessage = "endTime must not be before startTime."
-  private val estimatedTimeMessage = "estimatedTime cannot be negative."
 
   private val start = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich"))
 
@@ -59,7 +58,6 @@ class TaskTest {
     assertEquals("", task.description)
     assertNull(task.startTime)
     assertNull(task.endTime)
-    assertNull(task.estimatedTime)
     assertNull(task.location)
     assertEquals(Priority.NONE, task.priority)
     assertEquals(1, task.maxAssign)
@@ -82,7 +80,6 @@ class TaskTest {
               description = "Description",
               startTime = start,
               endTime = start.plusHours(2),
-              estimatedTime = Duration.ofHours(1),
               location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
               priority = priority,
               maxAssign = 3,
@@ -315,45 +312,6 @@ class TaskTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // estimatedTime
-  // ---------------------------------------------------------------------------------------- //
-
-  /** Breaks if a task with a null, zero or positive estimatedTime is refused or changes it. */
-  @Test
-  fun init_succeeds_whenEstimatedTimeIsNullOrNotNegative() {
-    val durations =
-        listOf(null, Duration.ZERO, Duration.ofNanos(1)) + (1L..600L).map { Duration.ofMinutes(it) }
-    for (duration in durations) {
-      val task =
-          Task(
-              ownerId = "owner-1",
-              taskId = "t1",
-              eventId = "e1",
-              title = "Task",
-              estimatedTime = duration,
-          )
-      assertEquals(duration, task.estimatedTime)
-    }
-  }
-
-  /** Breaks if a task with a negative estimatedTime is accepted. */
-  @Test
-  fun init_fails_whenEstimatedTimeIsNegative() {
-    val durations = listOf(Duration.ofNanos(-1)) + (1L..600L).map { Duration.ofMinutes(-it) }
-    for (duration in durations) {
-      assertInvalid(estimatedTimeMessage) {
-        Task(
-            ownerId = "owner-1",
-            taskId = "t1",
-            eventId = "e1",
-            title = "Task",
-            estimatedTime = duration,
-        )
-      }
-    }
-  }
-
-  // ---------------------------------------------------------------------------------------- //
   // Voice notes
   // ---------------------------------------------------------------------------------------- //
 
@@ -457,7 +415,6 @@ class TaskTest {
     assertInvalid(tooManyAssigneesMessage) { task.copy(maxAssign = 1) }
     assertInvalid(duplicateMessage) { task.copy(assignees = List(2) { User("same") }) }
     assertInvalid(timeMessage) { task.copy(endTime = start.minusHours(1)) }
-    assertInvalid(estimatedTimeMessage) { task.copy(estimatedTime = Duration.ofHours(-1)) }
   }
 
   // **************************************************************************************//
@@ -488,7 +445,6 @@ class TaskTest {
           description = "Description",
           startTime = start,
           endTime = start.plusHours(2),
-          estimatedTime = Duration.ofHours(1),
           location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.HIGH,
           maxAssign = maxAssign,

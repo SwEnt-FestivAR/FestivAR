@@ -89,7 +89,6 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task.description, data["description"])
     assertEquals(task.startTime.toString(), data["startTime"])
     assertEquals(task.endTime.toString(), data["endTime"])
-    assertEquals(task.estimatedTime!!.toNanos(), data["estimatedTime"])
     assertEquals(task.location?.toMap(), data["location"])
     assertEquals(task.priority.name, data["priority"])
     assertEquals(task.maxAssign, data["maxAssign"])
@@ -97,17 +96,15 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task.completed, data["completed"])
   }
 
-  /** Breaks if missing times or estimate are not written as null. */
+  /** Breaks if missing times are not written as null. */
   @Test
   fun toFirestoreData_serializesOptionalFieldsAsNull() {
-    val taskWithoutOptionalFields =
-        task.copy(startTime = null, endTime = null, estimatedTime = null)
+    val taskWithoutOptionalFields = task.copy(startTime = null, endTime = null)
 
     val data = invokeToFirestoreData(taskWithoutOptionalFields)
 
     assertNull(data["startTime"])
     assertNull(data["endTime"])
-    assertNull(data["estimatedTime"])
   }
 
   /**
@@ -759,7 +756,6 @@ class TaskRepositoryFirebaseTest {
           description = "Description",
           startTime = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich")),
           endTime = ZonedDateTime.of(2026, 7, 1, 16, 0, 0, 0, ZoneId.of("Europe/Zurich")),
-          estimatedTime = Duration.ofHours(1),
           location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.MEDIUM,
           maxAssign = 2,

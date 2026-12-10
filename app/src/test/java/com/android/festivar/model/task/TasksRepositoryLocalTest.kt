@@ -4,7 +4,6 @@ package com.android.festivar.model.task
 
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
-import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import junit.framework.TestCase.assertEquals
@@ -29,7 +28,6 @@ class TasksRepositoryLocalTest {
           description = "Do something",
           startTime = ZonedDateTime.of(2026, 7, 1, 14, 0, 0, 0, ZoneId.of("Europe/Zurich")),
           endTime = ZonedDateTime.of(2026, 7, 1, 16, 0, 0, 0, ZoneId.of("Europe/Zurich")),
-          estimatedTime = Duration.ofHours(1),
           location = Location("EPFL", GeoPosition(46.5191, 6.5668)),
           priority = Priority.MEDIUM,
           maxAssign = 4,

@@ -22,7 +22,6 @@ import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.task.MAX_ESTIMATED_MINUTES
 import com.android.festivar.ui.task.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.MIN_MAX_ASSIGN
 import com.android.festivar.ui.task.TaskFormState
@@ -185,19 +184,16 @@ class CreateTaskViewModelTest {
   }
 
   /**
-   * Breaks if changing the people needed or the estimated time does not count as a change, or going
-   * back to the default does.
+   * Breaks if changing the people needed does not count as a change, or going back to the default
+   * does.
    */
   @Test
-  fun hasChanges_isTrueOnceThePeopleNeededOrTheEstimatedTimeChange() {
+  fun hasChanges_isTrueOnlyWhileThePeopleNeededDiffer() {
     viewModel.incrementMaxAssign()
     assertTrue(viewModel.uiState.value.form.hasChanges)
 
     viewModel.decrementMaxAssign() // Back to the default.
     assertFalse(viewModel.uiState.value.form.hasChanges)
-
-    viewModel.updateEstimatedMinutes("30")
-    assertTrue(viewModel.uiState.value.form.hasChanges)
   }
 
   /**
@@ -674,25 +670,22 @@ class CreateTaskViewModelTest {
     }
   }
 
-  /** Breaks if the priority, the people needed or the estimated time are not saved. */
+  /** Breaks if the priority or the people needed are not saved. */
   @Test
   fun createTask_savesTheOptionalFields() {
     viewModel.updateTitle("Run power to stage")
     viewModel.updatePriority(Priority.URGENT)
     repeat(2) { viewModel.incrementMaxAssign() }
-    viewModel.updateEstimatedMinutes("90")
 
     viewModel.createTask()
 
     val saved = savedTasks().single()
     assertEquals(Priority.URGENT, saved.priority)
     assertEquals(3, saved.maxAssign)
-    assertEquals(Duration.ofMinutes(90), saved.estimatedTime)
   }
 
   /**
-   * Breaks if a task without optional fields does not get the default priority, people needed and
-   * estimate.
+   * Breaks if a task without optional fields does not get the default priority and people needed.
    */
   @Test
   fun createTask_withoutOptionalFields_usesTheDefaults() {
@@ -703,7 +696,6 @@ class CreateTaskViewModelTest {
     val saved = savedTasks().single()
     assertEquals(Priority.NONE, saved.priority)
     assertEquals(1, saved.maxAssign)
-    assertNull(saved.estimatedTime)
   }
 
   /** Breaks if incrementMaxAssign does not add exactly one. */
@@ -822,72 +814,6 @@ class CreateTaskViewModelTest {
     viewModel.decrementMaxAssign()
 
     assertEquals(2, viewModel.uiState.value.form.maxAssign)
-  }
-
-  /** Breaks if the estimated minutes keep a character that is not a digit. */
-  @Test
-  fun estimatedMinutes_dropsAnythingButDigits() {
-    viewModel.updateEstimatedMinutes("-5.5")
-
-    assertEquals("55", viewModel.uiState.value.form.estimatedMinutes)
-  }
-
-  /** Breaks if an estimate of zero minutes is accepted, or an empty one is an error. */
-  @Test
-  fun estimatedTime_ofZeroMinutes_isAnError() {
-    viewModel.updateTitle("Run power to stage")
-    viewModel.updateEstimatedMinutes("0")
-
-    assertEquals(FieldError.INVALID_ESTIMATED_TIME, viewModel.uiState.value.form.estimatedTimeError)
-    assertFalse(viewModel.uiState.value.canCreate)
-
-    viewModel.updateEstimatedMinutes("")
-
-    assertNull(viewModel.uiState.value.form.estimatedTimeError)
-    assertTrue(viewModel.uiState.value.canCreate)
-  }
-
-  /**
-   * Breaks if the estimated minutes keep more digits than fit in an Int, or if a time that long is
-   * accepted: stored in nanoseconds it leaves the range of a Long.
-   */
-  @Test
-  fun estimatedMinutes_keepsOnlyTheFirstDigitsAndRefusesATimeThatLong() {
-    viewModel.updateTitle("Run power to stage")
-    viewModel.updateEstimatedMinutes("99999999999")
-
-    assertEquals("999999999", viewModel.uiState.value.form.estimatedMinutes)
-    assertEquals(
-        FieldError.TOO_LONG_ESTIMATED_TIME,
-        viewModel.uiState.value.form.estimatedTimeError,
-    )
-    assertFalse(viewModel.uiState.value.canCreate)
-    viewModel.createTask()
-    assertTrue(savedTasks().isEmpty())
-  }
-
-  /**
-   * Breaks if the longest estimated time is refused or cannot be stored in nanoseconds, or if one
-   * minute more is accepted.
-   */
-  @Test
-  fun estimatedTime_isAcceptedUpToTheMaximumAndRefusedAbove() {
-    viewModel.updateTitle("Run power to stage")
-    viewModel.updateEstimatedMinutes((MAX_ESTIMATED_MINUTES + 1).toString())
-
-    assertEquals(
-        FieldError.TOO_LONG_ESTIMATED_TIME,
-        viewModel.uiState.value.form.estimatedTimeError,
-    )
-    assertFalse(viewModel.uiState.value.canCreate)
-
-    viewModel.updateEstimatedMinutes(MAX_ESTIMATED_MINUTES.toString())
-
-    assertNull(viewModel.uiState.value.form.estimatedTimeError)
-    viewModel.createTask()
-    val saved = savedTasks().single().estimatedTime
-    assertEquals(Duration.ofMinutes(MAX_ESTIMATED_MINUTES.toLong()), saved)
-    assertEquals(MAX_ESTIMATED_MINUTES * 60_000_000_000L, saved?.toNanos())
   }
 
   /** Breaks if a save that never ends does not time out with an error and allow a retry. */

@@ -178,9 +178,6 @@ abstract class CreateTaskTest {
         .assertTextEquals(text)
   }
 
-  fun ComposeTestRule.enterCreateTaskEstimatedTime(text: String) =
-      replaceText(TaskFormTags.ESTIMATED_TIME_FIELD, text)
-
   /**
    * Taps the chip that names [priority] inside the selector. The row of chips scrolls sideways, so
    * the chip may be clipped: the click action is used and not a tap at its position.
@@ -241,10 +238,6 @@ abstract class CreateTaskTest {
   fun ComposeTestRule.checkEndDateErrorIsDisplayed(error: FieldError) =
       checkErrorIsDisplayed(TaskFormTags.END_DATE_ERROR, error)
 
-  fun ComposeTestRule.checkEstimatedTimeErrorIsDisplayed(
-      error: FieldError = FieldError.INVALID_ESTIMATED_TIME
-  ) = checkErrorIsDisplayed(TaskFormTags.ESTIMATED_TIME_ERROR, error)
-
   fun ComposeTestRule.checkMaxAssignErrorIsDisplayed() =
       checkErrorIsDisplayed(
           TaskFormTags.MAX_ASSIGN_ERROR,
@@ -254,7 +247,6 @@ abstract class CreateTaskTest {
   fun ComposeTestRule.checkNoFieldErrorIsDisplayed() {
     onNodeWithTag(TaskFormTags.TITLE_ERROR).assertDoesNotExist()
     onNodeWithTag(TaskFormTags.END_DATE_ERROR).assertDoesNotExist()
-    onNodeWithTag(TaskFormTags.ESTIMATED_TIME_ERROR).assertDoesNotExist()
     onNodeWithTag(TaskFormTags.MAX_ASSIGN_ERROR).assertDoesNotExist()
   }
 

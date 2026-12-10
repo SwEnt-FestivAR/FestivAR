@@ -3,12 +3,10 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.task.create
 
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -23,10 +21,8 @@ import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.forms.checkTheOnlyCounterIsUnder
-import com.android.festivar.ui.task.MAX_ESTIMATED_MINUTES
 import com.android.festivar.ui.task.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.TaskFormTags
-import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -56,7 +52,6 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
           TaskFormTags.END_TIME_FIELD,
           TaskFormTags.PRIORITY_SELECTOR,
           TaskFormTags.MAX_ASSIGN_FIELD,
-          TaskFormTags.ESTIMATED_TIME_FIELD,
       )
 
   @Before
@@ -246,64 +241,17 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled()
   }
 
-  /**
-   * Breaks if an estimate of zero shows no error or allows Create, or the error stays once it is
-   * cleared.
-   */
+  /** Breaks if the priority or the people needed are not saved on the task. */
   @Test
-  fun anEstimatedTimeOfZeroShowsAnErrorUntilItIsFixedOrCleared() {
-    composeTestRule.enterCreateTaskTitle("Run power to stage")
-    composeTestRule.enterCreateTaskEstimatedTime("0")
-    composeTestRule.checkEstimatedTimeErrorIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsNotEnabled()
-
-    composeTestRule.enterCreateTaskEstimatedTime("") // Optional: empty is fine.
-
-    composeTestRule.checkNoFieldErrorIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled()
-  }
-
-  /** Breaks if an estimated time above the maximum shows no error of its own or allows Create. */
-  @Test
-  fun anEstimatedTimeAboveTheMaximumShowsAnErrorUntilItIsShortened() {
-    composeTestRule.enterCreateTaskTitle("Run power to stage")
-    composeTestRule.enterCreateTaskEstimatedTime((MAX_ESTIMATED_MINUTES + 1).toString())
-    composeTestRule.checkEstimatedTimeErrorIsDisplayed(FieldError.TOO_LONG_ESTIMATED_TIME)
-    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsNotEnabled()
-
-    composeTestRule.enterCreateTaskEstimatedTime(MAX_ESTIMATED_MINUTES.toString())
-
-    composeTestRule.checkNoFieldErrorIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled()
-  }
-
-  /** Breaks if a minus sign typed in the estimated time is kept. */
-  @Test
-  fun aMinusSignTypedInTheEstimatedTimeIsNotKept() {
-    composeTestRule.enterCreateTaskEstimatedTime("-")
-    composeTestRule
-        .onNodeWithTag(TaskFormTags.ESTIMATED_TIME_FIELD)
-        .assert(!hasText("-", substring = true))
-
-    composeTestRule.enterCreateTaskEstimatedTime("-30")
-    composeTestRule
-        .onNodeWithTag(TaskFormTags.ESTIMATED_TIME_FIELD)
-        .assert(hasText("30", substring = true) and !hasText("-", substring = true))
-  }
-
-  /** Breaks if the priority, the people needed or the estimated time are not saved on the task. */
-  @Test
-  fun savingThePriorityThePeopleAndTheEstimatedTimeAddsThemToTheTask() {
+  fun savingThePriorityAndThePeopleAddsThemToTheTask() {
     composeTestRule.enterCreateTaskTitle("Run power to stage")
     composeTestRule.pickCreateTaskPriority(Priority.URGENT)
     composeTestRule.increaseCreateTaskMaxAssign(times = 2)
-    composeTestRule.enterCreateTaskEstimatedTime("90")
     composeTestRule.clickOnCreate(waitForRedirection = true)
 
     val saved = savedTasks().single()
     assertEquals(Priority.URGENT, saved.priority)
     assertEquals(3, saved.maxAssign)
-    assertEquals(Duration.ofMinutes(90), saved.estimatedTime)
   }
 
   /**

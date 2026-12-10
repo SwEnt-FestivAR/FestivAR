@@ -36,7 +36,6 @@ class TaskOverviewContentTest {
 
   private fun row(
       id: String,
-      minutes: Int? = null,
       start: LocalTime? = null,
       completed: Boolean = false,
       isMine: Boolean = false,
@@ -46,7 +45,6 @@ class TaskOverviewContentTest {
           task = Task(id, EVENT, "Task $id", completed = completed, ownerId = "owner-1"),
           location = "",
           peopleNeeded = 1,
-          estimatedMinutes = minutes,
           startTime = start,
           assigned = if (isFull) 1 else 0,
           isMine = isMine,
@@ -57,15 +55,15 @@ class TaskOverviewContentTest {
       listOf(
           OverviewSectionUi(
               OverviewGroup.NOW,
-              listOf(row("mine", 60, LocalTime.of(10, 0), isMine = true)),
+              listOf(row("mine", LocalTime.of(10, 0), isMine = true)),
           ),
           OverviewSectionUi(
               OverviewGroup.MORNING,
-              listOf(row("done", 20, LocalTime.of(9, 0), completed = true)),
+              listOf(row("done", LocalTime.of(9, 0), completed = true)),
           ),
           OverviewSectionUi(
               OverviewGroup.AFTERNOON,
-              listOf(row("full", 90, LocalTime.of(14, 0), isFull = true)),
+              listOf(row("full", LocalTime.of(14, 0), isFull = true)),
           ),
           OverviewSectionUi(
               OverviewGroup.EVENING,
@@ -76,32 +74,6 @@ class TaskOverviewContentTest {
 
   private fun setContent(state: TaskOverviewUiState) {
     composeTestRule.setContent { TaskOverviewContent(state) }
-  }
-
-  /** Breaks if a length stops reading <m> min, <h> h or <h> h <m> min. */
-  @Test
-  fun lengthsAreWordedInMinutesHoursOrBoth() {
-    setContent(TaskOverviewUiState(isLoading = false, sections = rows, counts = SOME_TASKS))
-
-    composeTestRule.onNodeWithText("20 min").assertIsDisplayed()
-    composeTestRule.onNodeWithText("1 h").assertIsDisplayed()
-    composeTestRule.onNodeWithText("1 h 30 min").assertIsDisplayed()
-  }
-
-  /** Breaks if a zero estimate shows as 0 min, or an odd one stops reading 1 h 1 min. */
-  @Test
-  fun aZeroEstimateIsHiddenAndAnOddOneReadsHoursAndMinutes() {
-    val sections =
-        listOf(
-            OverviewSectionUi(
-                OverviewGroup.ANYTIME,
-                listOf(row("zero", 0), row("odd", 61)),
-            )
-        )
-    setContent(TaskOverviewUiState(isLoading = false, sections = sections, counts = SOME_TASKS))
-
-    composeTestRule.onNodeWithText("0 min").assertDoesNotExist()
-    composeTestRule.onNodeWithText("1 h 1 min").assertIsDisplayed()
   }
 
   /** Breaks if the spoken pin stops putting done over mine over taken over open. */
