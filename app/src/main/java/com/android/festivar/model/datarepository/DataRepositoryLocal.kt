@@ -34,7 +34,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
  * @param chatRepository The repository storing the chats.
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
- * @param audioRepository The storage of the audio files of the voice notes.
+ * @param audioRepository The storage of the audio files of the voice notes and messages.
  * @param pendingChanges where the actions made offline are kept; none by default.
  * @param online tells whether the app is online; always by default.
  */

@@ -36,7 +36,7 @@ import com.google.firebase.storage.storage
  * @param usersRepository The repository storing the users.
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
- * @param audioRepository The storage of the audio files of the voice notes.
+ * @param audioRepository The storage of the audio files of the voice notes and messages.
  * @param pendingChangesStore gives the store of the actions made offline; the one of the app by
  *   default.
  * @param online tells whether the app is online; the connectivity of the app by default.
