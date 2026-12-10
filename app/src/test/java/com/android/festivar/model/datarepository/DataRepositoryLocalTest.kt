@@ -13,6 +13,9 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.area.SiteArea
+import com.android.festivar.model.map.area.SiteAreasRepository
+import com.android.festivar.model.map.area.SiteAreasRepositoryLocal
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
@@ -170,6 +173,7 @@ class DataRepositoryLocalTest {
       tasks: TasksRepository = tasksRepository,
       chatRepository: ChatRepository? = null,
       placedObjects: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
+      areas: SiteAreasRepository? = SiteAreasRepositoryLocal(),
       online: Boolean = true,
   ) =
       DataRepositoryLocal(
@@ -180,6 +184,7 @@ class DataRepositoryLocalTest {
           chatRepository,
           audioRepository = audioRepository,
           placedObjectsRepository = placedObjects,
+          siteAreasRepository = areas,
           online = { online },
       )
 
@@ -1149,6 +1154,53 @@ class DataRepositoryLocalTest {
         placedObjects.getObjects("e1").toSet(),
     )
     assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /** An areas repository that holds two areas of `e1` and one of `e2`. */
+  private suspend fun areasOfBothEvents() =
+      SiteAreasRepositoryLocal().apply {
+        addArea(SiteArea("a1", "e1", "Hall"))
+        addArea(SiteArea("a2", "e1", "Courtyard"))
+        addArea(SiteArea("a3", "e2", "Hall"))
+      }
+
+  /** Breaks if deleting an event leaves one of its areas, or deletes an area of another event. */
+  @Test
+  fun deleteEvent_deletesTheAreasOfItsSiteOnly() = runTest {
+    val areas = areasOfBothEvents()
+    dataRepository = repositoryWith(areas = areas)
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(areas.getAreas("e1").isEmpty())
+    assertEquals(listOf(SiteArea("a3", "e2", "Hall")), areas.getAreas("e2"))
+  }
+
+  /** Breaks if a write that fails after the areas were deleted does not put them back. */
+  @Test
+  fun deleteEvent_failingWrite_putsTheAreasBack() = runTest {
+    val areas = areasOfBothEvents()
+    dataRepository =
+        repositoryWith(users = BrokenUsersRepository(usersRepository, "bob", false), areas = areas)
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+
+    assertEquals(
+        setOf(SiteArea("a1", "e1", "Hall"), SiteArea("a2", "e1", "Courtyard")),
+        areas.getAreas("e1").toSet(),
+    )
+  }
+
+  /** Breaks if deleting an event needs an areas repository to be configured. */
+  @Test
+  fun deleteEvent_withoutAnAreasRepository_stillDeletesTheEvent() = runTest {
+    dataRepository = repositoryWith(areas = null)
+
+    dataRepository.deleteEvent("e1")
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { eventsRepository.getEvent("e1") }
+    }
   }
 
   /** Breaks if deleting an event needs a placed objects repository to be configured. */
