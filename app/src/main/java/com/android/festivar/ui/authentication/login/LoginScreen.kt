@@ -25,10 +25,8 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -60,7 +58,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
+import com.android.festivar.ui.components.FestivarPrimaryButton
 import com.android.festivar.ui.components.Wordmark
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
@@ -295,6 +295,7 @@ fun EmailLoginForm(
     modifier: Modifier = Modifier,
     buttonText: String = stringResource(R.string.signup_sign_in),
 ) {
+  val guardedLogin = rememberActionGuard(isLoading, onLoginClick)
   Column(
       modifier = modifier,
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -326,7 +327,7 @@ fun EmailLoginForm(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
             ),
-        keyboardActions = KeyboardActions(onDone = { onLoginClick() }),
+        keyboardActions = KeyboardActions(onDone = { guardedLogin() }),
         singleLine = true,
         visualTransformation =
             if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -345,28 +346,13 @@ fun EmailLoginForm(
         },
     )
 
-    Button(
-        onClick = onLoginClick,
+    FestivarPrimaryButton(
+        text = buttonText,
+        onClick = guardedLogin,
         enabled = !isLoading,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
-    ) {
-      if (isLoading) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(16.dp),
-            color = LocalContentColor.current,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(
-            text = buttonText,
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+        isLoading = isLoading,
+        modifier = Modifier.height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
+    )
   }
 }
 
