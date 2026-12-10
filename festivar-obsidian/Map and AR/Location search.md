@@ -38,8 +38,8 @@ What the component does when it is fully wired (a ViewModel owns a `LocationSear
 What happens in the app today:
 - `EventFields` (create and edit event forms) draws `LocationSearchField` with the label of `R.string.create_event_field_location`. `CreateEventScreen` and `EditEventScreen` pass `locationSuggestions` from their ViewModel, and `onLocationSelect` and `onLocationFocusLost` to `selectLocation` and `onLocationFocusLost`: the menu opens and a text never picked is blanked when the field loses the focus.
 - `CreateEventViewModel` and `EditEventViewModel` hold `query` (the text of the field) and `selectedPlace` (the place to save, from `FormLocationSearch.locationFor`) and save `selectedPlace` as the event's `location`. `EditEventViewModel` seeds the stored place when it loads the event: on the first load, after a discard and after a save.
-- `CreateTaskViewModel` saves `location = null` (the comment there says: "A location typed by hand has no coordinates: the search of the place (#708) sets them."). `EditTaskViewModel` keeps the stored location only while the trimmed text equals the trimmed stored name.
-- `CreateTaskScreen` uses a `FestivarTextField` labelled "Location" (`create_task_field_location`), not `LocationSearchField`. The field is in `CreateTaskContent`, which `EditTaskScreen` draws too, so both task forms have it.
+- `TaskFields` (create and edit task forms, see [[Task form]]) draws `LocationSearchField` labelled "Location" (`create_task_field_location`), with `TaskFormTags.LOCATION_*` for the suggestions. `CreateTaskScreen` and `EditTaskScreen` pass `locationSuggestions` from their ViewModel and the selection and focus-lost callbacks, as the event forms do.
+- `CreateTaskViewModel` and `EditTaskViewModel` extend `TaskFormViewModel`, which holds `query` and `selectedPlace` in `TaskFormState` and saves `selectedPlace` as the task's `location`. `EditTaskViewModel` seeds the stored place when it loads the task.
 
 ## Screen
 
@@ -59,7 +59,7 @@ What happens in the app today:
 
 ## ViewModel
 
-`LocationFormViewModel(locationRepository: LocationRepository)` in `LocationFormViewModel.kt` (abstract, extends `ViewModel`): the base of the form ViewModels with a location field. `EventFormViewModel`, the base of the create and edit event ViewModels, extends it.
+`LocationFormViewModel(locationRepository: LocationRepository)` in `LocationFormViewModel.kt` (abstract, extends `ViewModel`): the base of the form ViewModels with a location field. `EventFormViewModel`, the base of the create and edit event ViewModels, and `TaskFormViewModel`, the base of the create and edit task ViewModels, extend it.
 - Owns one `FormLocationSearch` in `viewModelScope`.
 - Public: `locationSuggestions: StateFlow<LocationSearchState>`, `updateLocation(text)`, `selectLocation(place)`, `onLocationFocusLost()`.
 - Protected: `seedLocation(place)` (forwards to `seed`) and the abstract `setLocation(query, selectedPlace)`, called on every text change with `locationFor(text)`: the subclass stores the two in its state.
