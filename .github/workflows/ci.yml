@@ -188,6 +188,17 @@ jobs:
             $ANDROID_HOME/platform-tools/adb shell settings put global hide_error_dialogs 1
             ./gradlew connectedDebugAndroidTest --parallel --build-cache
 
+      # The upload below runs only when the tests pass, so a failed run used to lose the logcat
+      # AGP writes for each test. Its name is unique per attempt, so a rerun does not collide with
+      # it, and it does not end in "-artifacts", so Sonar does not download it.
+      - name: Upload the outputs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: instrumented-failure-${{ github.run_attempt }}
+          path: app/build/outputs/androidTest-results
+          if-no-files-found: ignore
+
       - name: Upload instrumented build outputs
         uses: actions/upload-artifact@v6
         with:
