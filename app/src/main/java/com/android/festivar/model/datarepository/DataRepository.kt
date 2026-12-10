@@ -6,6 +6,7 @@ import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.MemberAction
@@ -46,8 +47,9 @@ import kotlinx.coroutines.withContext
  *
  * Offline, the task actions, kicks and role changes are checked on the data the phone has, then
  * kept in [pendingChanges]: they are done again on the latest data of the server on reconnect. They
- * are kept online too while an edit of their event waits, since an edit does not send the fields
- * they write. The other writes of an event are refused then (see [checkEventCanBeWritten]).
+ * are kept online too while an edit or the creation of their event waits, since an edit does not
+ * send the fields they write, and an event created offline is not on the server yet. The other
+ * writes of an event are refused then (see [checkEventCanBeWritten]).
  *
  * @property authRepository The repository handling the authentication.
  * @property tasksRepository The repository storing the [Task]s.
@@ -77,7 +79,7 @@ interface DataRepository {
    * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action or
    * an edit of the same task still waits: so that the changes of a task are sent in the order they
    * were made, and the action is not written in part while the task waits behind an edit. An action
-   * that writes the event [eventId] waits behind an edit of it too.
+   * that writes the event [eventId] waits behind an edit or the creation of it too.
    *
    * @param eventId the event the action writes, or null if it writes only the task.
    * @return true if the action was kept, and must not be written now.
@@ -87,16 +89,16 @@ interface DataRepository {
     val waits =
         store.isActionWaitingOn(action.taskId) ||
             store.isWaiting(TASK_COLLECTION_PATH, action.taskId) ||
-            (eventId != null && isEventEditWaiting(eventId))
+            (eventId != null && isEventChangeWaiting(eventId))
     if (isOnline() && !waits) return false
     store.add(action.toPendingChange())
     return true
   }
 
   /**
-   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action or
-   * an edit of its event or a change of one of the [changedTasks] it writes waits, so that it is
-   * sent after them.
+   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action, an
+   * edit or the creation of its event or a change of one of the [changedTasks] it writes waits, so
+   * that it is sent after them.
    *
    * @return true if the action was kept, and must not be written now.
    */
@@ -104,7 +106,7 @@ interface DataRepository {
     val store = pendingChanges ?: return false
     val waits =
         store.isMemberActionWaitingOn(action.eventId) ||
-            isEventEditWaiting(action.eventId) ||
+            isEventChangeWaiting(action.eventId) ||
             changedTasks.any { isTaskWaiting(it) }
     if (isOnline() && !waits) return false
     store.add(action.toPendingChange())
@@ -117,23 +119,29 @@ interface DataRepository {
     return store.isActionWaitingOn(taskId) || store.isWaiting(TASK_COLLECTION_PATH, taskId)
   }
 
-  /** Whether an edit of the event [eventId] still waits to be sent. */
-  private fun isEventEditWaiting(eventId: String): Boolean =
-      pendingChanges?.isWaiting(EVENT_COLLECTION_PATH, eventId) == true
+  /**
+   * Whether an edit or the creation of the event [eventId] still waits to be sent: until then, the
+   * server does not have the event as the phone shows it.
+   */
+  private fun isEventChangeWaiting(eventId: String): Boolean {
+    val store = pendingChanges ?: return false
+    return store.isWaiting(EVENT_COLLECTION_PATH, eventId) ||
+        store.isWaiting(EVENT_CREATIONS_COLLECTION, eventId)
+  }
 
   /**
    * Checks that the event [eventId] can be written at once, for the writes that cannot wait in
    * [pendingChanges]: offline, [EventsRepository.editEvent] keeps an edit, which does not send the
-   * members, the tasks or the chats, and online an edit of the event may still wait, which the
-   * write must not overtake. Without a store, the event is always written at once.
+   * members, the tasks or the chats, and online an edit or the creation of the event may still
+   * wait, which the write must not overtake. Without a store, the event is always written at once.
    *
-   * @throws IllegalStateException if the app is offline or an edit of the event still waits.
-   *   Nothing is written then.
+   * @throws IllegalStateException if the app is offline or an edit or the creation of the event
+   *   still waits. Nothing is written then.
    */
   private fun checkEventCanBeWritten(eventId: String) {
     if (pendingChanges == null) return
     check(isOnline()) { "This change of the event needs the connection." }
-    check(!isEventEditWaiting(eventId)) { "An edit of this event is still being sent." }
+    check(!isEventChangeWaiting(eventId)) { "A change of this event is still being sent." }
   }
 
   /** The ids of the tasks that [old] and [new], in the same order, tell apart. */
@@ -755,7 +763,7 @@ interface DataRepository {
    */
   suspend fun markTaskDone(taskId: String, userId: String) {
     val task = tasksRepository.getTask(taskId)
-    // Only the task is written, so an edit of its event does not hold it back.
+    // Only the task is written, so a change of its event does not hold it back.
     if (keptForLater(TaskAction(TaskActionType.MARK_DONE, taskId, userId), eventId = null)) return
     if (!task.completed) tasksRepository.editTask(taskId, task.complete())
   }

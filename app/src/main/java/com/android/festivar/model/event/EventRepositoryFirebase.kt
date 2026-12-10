@@ -140,9 +140,13 @@ class EventRepositoryFirebase(
 
   override suspend fun editEvent(eventId: String, newValue: Event) {
     require(eventId == newValue.eventId) { "The edited Event must keep its existing eventId" }
-    // While an edit of the event waits, the next one waits behind it, so that they are sent in
-    // order.
-    if (!isOnline() || pendingChanges().isWaiting(EVENT_COLLECTION_PATH, eventId)) {
+    // While an edit or the creation of the event waits, the edit waits behind it, so that they are
+    // sent in order: an event created offline does not exist on the server yet.
+    if (
+        !isOnline() ||
+            pendingChanges().isWaiting(EVENT_COLLECTION_PATH, eventId) ||
+            eventId in waitingCreations()
+    ) {
       keepEdit(eventId, newValue)
       return
     }
@@ -158,17 +162,22 @@ class EventRepositoryFirebase(
 
   /**
    * Keeps the edit of event [eventId] until it is sent, with the event as the phone has it, so that
-   * it is sent only if no one changed the event since. The [EVENT_ACTION_FIELDS] are not kept: they
-   * change only through the actions, which a caller must keep or refuse themselves. Returns once it
-   * is kept, without the server.
+   * it is sent only if no one changed the event since. An event created offline is compared with
+   * the event as it is created. The [EVENT_ACTION_FIELDS] are not kept: they change only through
+   * the actions, which a caller must keep or refuse themselves. Returns once it is kept, without
+   * the server.
    *
    * @throws NoSuchElementException if the event does not exist.
    * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
    *   event was never loaded.
    */
   private suspend fun keepEdit(eventId: String, newValue: Event) {
-    val stored = eventCollection.document(eventId).getOrThrowIfNotCached()
-    if (!stored.exists()) throw NoSuchElementException("Event '$eventId' does not exist.")
+    val base =
+        waitingCreations()[eventId]
+            ?: eventCollection.document(eventId).getOrThrowIfNotCached().let { stored ->
+              if (!stored.exists()) throw NoSuchElementException("Event '$eventId' does not exist.")
+              stored.data
+            }
     pendingChanges()
         .add(
             PendingChange(
@@ -179,7 +188,7 @@ class EventRepositoryFirebase(
                 data = newValue.toStoredData() - EVENT_ACTION_FIELDS,
                 // Not used when an edit of the event already waits: the store keeps the base of
                 // that one, the event as the phone had it before the first edit.
-                baseData = stored.data,
+                baseData = base,
             )
         )
   }
