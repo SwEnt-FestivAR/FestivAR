@@ -27,6 +27,8 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.joinCodeOf
@@ -60,6 +62,7 @@ import org.junit.Assert.assertFalse
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -74,7 +77,22 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class EndToEndAccountsTest {
-  @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
+  /**
+   * Keeps the app online whatever the network of the emulator, as joining an event and the delete
+   * actions are offered online only. It runs before the activity starts, since the app reads the
+   * connectivity state then.
+   */
+  @get:Rule(order = 0)
+  val online =
+      object : ExternalResource() {
+        override fun before() {
+          ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
+        }
+
+        override fun after() = ConnectivityRepositoryProvider.reset()
+      }
+
+  @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<MainActivity>()
 
   /**
    * Breaks if a sign up goes through with a confirmation that differs from the password, if the
