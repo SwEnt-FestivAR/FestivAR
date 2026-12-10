@@ -46,6 +46,9 @@ data class CreateChatUiState(
   override val isSaved: Boolean
     get() = isCreated
 
+  override val needsDiscardConfirmation: Boolean
+    get() = !isCreated && (form.trimmedName.isNotEmpty() || selectedMemberIds.isNotEmpty())
+
   val canCreate: Boolean
     get() = canSubmit
 }

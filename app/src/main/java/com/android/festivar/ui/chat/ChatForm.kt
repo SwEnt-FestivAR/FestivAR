@@ -59,6 +59,7 @@ interface ChatFormUiState {
   val isSaving: Boolean
   val isSaved: Boolean
   val isAuthorized: Boolean?
+  val needsDiscardConfirmation: Boolean
 
   /** Total selected members, including the current user. */
   val selectedMemberCount: Int

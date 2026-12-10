@@ -41,6 +41,17 @@ data class EditChatUiState(
     override val isAuthorized: Boolean? = null,
     @param:StringRes val errorMsg: Int? = null,
 ) : ChatFormUiState {
+  override val needsDiscardConfirmation: Boolean
+    get() {
+      val originalChat = chat ?: return false
+      val eventMemberIds = members.mapTo(mutableSetOf()) { it.uid }
+      val originalSelectedMemberIds =
+          originalChat.members.filter { it != currentUserId && it in eventMemberIds }.toSet()
+      return !isSaved &&
+          (form.trimmedName != originalChat.name.trim() ||
+              selectedMemberIds.toSet() != originalSelectedMemberIds)
+    }
+
   val canSave: Boolean
     get() = chat != null && canSubmit
 }

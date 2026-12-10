@@ -67,6 +67,8 @@
     <string name="edit_chat_description">Modifiez le nom et les membres de ce chat.</string>
     <string name="create_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
     <string name="edit_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
+    <string name="create_chat_discard_title">Abandonner ce chat ?</string>
+    <string name="edit_chat_discard_title">Abandonner vos modifications ?</string>
     <string name="chat_form_name_label">Nom du chat</string>
     <string name="chat_form_members">Membres</string>
     <string name="chat_form_loading_members">Chargement des membres de l’événement</string>

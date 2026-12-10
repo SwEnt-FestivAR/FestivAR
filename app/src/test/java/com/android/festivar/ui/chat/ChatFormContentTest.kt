@@ -48,6 +48,7 @@ class ChatFormContentTest {
           submit = R.string.create_chat_button,
           description = R.string.create_chat_description,
           memberHint = R.string.create_chat_member_hint,
+          discardTitle = R.string.create_chat_discard_title,
       )
 
   /** Breaks if the chat form preview no longer shows its title. */

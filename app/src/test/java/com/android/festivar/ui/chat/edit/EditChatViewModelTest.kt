@@ -152,6 +152,66 @@ class EditChatViewModelTest {
     assertNull(state.errorMsg)
   }
 
+  /**
+   * Breaks if edit-chat discard confirmation ignores changes or treats restored values as dirty.
+   */
+  @Test
+  fun discardConfirmationTracksChangesFromOriginalChat() {
+    val vm = viewModel()
+    vm.load()
+    idle()
+
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+    vm.updateName("Stage crew")
+    assertTrue(vm.uiState.value.needsDiscardConfirmation)
+    vm.updateName(originalChat.name)
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+
+    vm.toggleMember(member.uid)
+    assertTrue(vm.uiState.value.needsDiscardConfirmation)
+    vm.toggleMember(member.uid)
+    assertFalse(vm.uiState.value.needsDiscardConfirmation)
+  }
+
+  /**
+   * Breaks if discard confirmation misses a null or saved chat, misfilters event members, or
+   * ignores only one kind of edit.
+   */
+  @Test
+  fun discardConfirmationCoversEveryChangeBranch() {
+    val withoutChat =
+        EditChatUiState(
+            members = listOf(owner, member),
+            currentUserId = owner.uid,
+        )
+    assertFalse(withoutChat.needsDiscardConfirmation)
+
+    val chatWithNonEventMember =
+        originalChat.copy(members = listOf(owner.uid, member.uid, "former-member"))
+    val loaded =
+        EditChatUiState(
+            chat = chatWithNonEventMember,
+            event = event,
+            form = ChatFormState(name = originalChat.name),
+            members = listOf(owner, member),
+            selectedMemberIds = listOf(member.uid),
+            currentUserId = owner.uid,
+        )
+    assertFalse(loaded.needsDiscardConfirmation)
+
+    assertTrue(loaded.copy(form = ChatFormState(name = "Stage crew")).needsDiscardConfirmation)
+    assertTrue(
+        loaded
+            .copy(selectedMemberIds = listOf(member.uid, otherMember.uid))
+            .needsDiscardConfirmation
+    )
+    assertFalse(
+        loaded
+            .copy(isSaved = true, form = ChatFormState(name = "Stage crew"))
+            .needsDiscardConfirmation
+    )
+  }
+
   /** Breaks if repeated loads replace a populated chat or read it more than once. */
   @Test
   fun loadRunsOnlyOnceAfterSuccess() {

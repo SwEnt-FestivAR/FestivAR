@@ -74,6 +74,9 @@ object ChatFormTestTags {
   const val MEMBER_ROW_PREFIX = "chatFormMember-"
   const val SAVE_ERROR = "chatFormSaveError"
   const val SUBMIT = "chatFormSubmit"
+  const val DISCARD_DIALOG = "chatFormDiscardDialog"
+  const val DISCARD_BUTTON = "chatFormDiscardButton"
+  const val KEEP_EDITING_BUTTON = "chatFormKeepEditingButton"
 }
 
 /** The strings that vary between creating and editing a chat. */
@@ -82,6 +85,7 @@ data class ChatFormLabels(
     @param:StringRes val submit: Int,
     @param:StringRes val description: Int,
     @param:StringRes val memberHint: Int,
+    @param:StringRes val discardTitle: Int,
 )
 
 /**
