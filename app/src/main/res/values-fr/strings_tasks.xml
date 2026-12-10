@@ -29,6 +29,7 @@
 
     <string name="overview_people">%1$d sur %2$d</string>
     <string name="overview_empty">Rien ici. Essayez un autre filtre.</string>
+    <string name="overview_no_tasks">Aucune tâche pour le moment.</string>
     <string name="overview_no_results">Aucun résultat pour “%1$s”.</string>
     <string name="overview_load_failed">Impossible de charger les tâches. Réessayez.</string>
     <string name="overview_delete_failed">Impossible de supprimer la tâche. Réessayez.</string>
