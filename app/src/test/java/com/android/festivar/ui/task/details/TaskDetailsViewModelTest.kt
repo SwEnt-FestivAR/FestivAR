@@ -1177,6 +1177,26 @@ class TaskDetailsViewModelTest {
   }
 
   /**
+   * Breaks if finishSaving when updated is non-null but seeTaskPermission is false keeps the task
+   * visible instead of clearing it.
+   */
+  @Test
+  fun finishSaving_whenUpdatedIsNotNullButSeeTaskPermissionIsFalse_clearsTask() {
+    val t = task(assignees = listOf(me))
+    val vm = viewModel(t, repo = mockDataRepository)
+
+    runBlocking {
+      repository.local.editTask("t1", t.copy(title = "Changed Title"))
+      events.editEvent("e1", event(t, me, role = null))
+    }
+
+    vm.markDone()
+
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+  }
+
+  /**
    * Breaks if a task that cannot be read at the tap, e.g. offline, is taken for a deleted one and
    * closes the screen, instead of keeping it open with the save error and writing nothing.
    */
