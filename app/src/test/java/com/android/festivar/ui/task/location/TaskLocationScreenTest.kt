@@ -148,6 +148,30 @@ class TaskLocationScreenTest {
     node(TaskLocationScreenTestTags.NAME_FIELD).assertTextContains("Bar")
   }
 
+  /** Breaks if the loading preview no longer shows the spinner. */
+  @Test
+  fun loadingPreview_showsASpinner() {
+    composeTestRule.setContent { TaskLocationLoadingPreview() }
+
+    node(MapStateScreenTestTags.LOADING).assertIsDisplayed()
+  }
+
+  /** Breaks if the load error preview no longer offers a retry. */
+  @Test
+  fun loadErrorPreview_offersARetry() {
+    composeTestRule.setContent { TaskLocationLoadErrorPreview() }
+
+    node(MapStateScreenTestTags.RETRY).assertIsDisplayed()
+  }
+
+  /** Breaks if the save error preview no longer shows the error. */
+  @Test
+  fun saveErrorPreview_showsTheError() {
+    composeTestRule.setContent { TaskLocationSaveErrorPreview() }
+
+    node(TaskLocationScreenTestTags.SAVE_ERROR).assertIsDisplayed()
+  }
+
   /** A ViewModel for "lead", who can edit the task, or for "staff", who cannot. */
   private fun viewModel(userId: String): TaskLocationViewModel {
     val start = ZonedDateTime.now().plusDays(1)
