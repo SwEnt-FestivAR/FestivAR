@@ -32,11 +32,11 @@ import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
 import com.android.festivar.ui.components.layout.FestivarSheet
 import com.android.festivar.ui.components.layout.FestivarSheetTestTags
-import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 
 /**
- * Which place a position screen is for, with what differs from one screen to another.
+ * Which place a position screen is for, with what differs from one screen to another. Each feature
+ * declares its own.
  *
  * @property title What the screen asks.
  * @property hint How to choose, shown while there is no place.
@@ -46,7 +46,7 @@ import com.android.festivar.ui.theme.AppTheme
  * @property savingIndicatorTag The test tag of the spinner shown while saving.
  * @property saveErrorTag The test tag of the error of a failed save.
  */
-enum class LocationScreenKind(
+data class LocationScreenKind(
     @param:StringRes val title: Int,
     @param:StringRes val hint: Int,
     @param:StringRes val save: Int,
@@ -54,18 +54,7 @@ enum class LocationScreenKind(
     val saveTag: String,
     val savingIndicatorTag: String,
     val saveErrorTag: String,
-) {
-  /** The position screen of a task. */
-  TASK(
-      title = R.string.task_location_title,
-      hint = R.string.task_location_hint,
-      save = R.string.task_location_save,
-      pinKind = MapPinKind.TASK,
-      saveTag = TaskLocationScreenTestTags.PLACE_HERE,
-      savingIndicatorTag = TaskLocationScreenTestTags.SAVING_INDICATOR,
-      saveErrorTag = TaskLocationScreenTestTags.SAVE_ERROR,
-  )
-}
+)
 
 /**
  * A screen where a place is chosen on the map and saved.
@@ -259,6 +248,18 @@ fun PlaceLocationScreen(
   }
 }
 
+/** A kind of no screen in particular, for the previews: a screen declares its own. */
+private val previewKind =
+    LocationScreenKind(
+        title = R.string.task_location_title,
+        hint = R.string.task_location_hint,
+        save = R.string.task_location_save,
+        pinKind = MapPinKind.TASK,
+        saveTag = "location_preview_save",
+        savingIndicatorTag = "location_preview_saving_indicator",
+        saveErrorTag = "location_preview_save_error",
+    )
+
 /** Preview before a place is chosen: use "Run Preview on Device" to see the map. */
 @Preview(showBackground = true)
 @Composable
@@ -283,7 +284,7 @@ private fun PreviewPlaceLocationScreen(initialChoice: LocationChoice) {
     PlaceLocationScreen(
         state = state,
         cameraCenter = EPFL_LOCATION,
-        kind = LocationScreenKind.TASK,
+        kind = previewKind,
         onBack = {},
         onMapClick = { state = state.copy(choice = state.choice.placeAt(it)) },
         onNameChange = { state = state.copy(choice = state.choice.rename(it)) },

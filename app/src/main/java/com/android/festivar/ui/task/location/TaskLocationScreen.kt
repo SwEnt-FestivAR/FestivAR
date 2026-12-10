@@ -11,6 +11,7 @@ import com.android.festivar.ui.components.map.LocationChoice
 import com.android.festivar.ui.components.map.LocationScreen
 import com.android.festivar.ui.components.map.LocationScreenKind
 import com.android.festivar.ui.components.map.LocationUiState
+import com.android.festivar.ui.components.map.MapPinKind
 import com.android.festivar.ui.components.map.PlaceLocationScreenTestTags
 import com.android.festivar.ui.components.map.PreviewLocationScreen
 
@@ -22,6 +23,18 @@ object TaskLocationScreenTestTags {
   const val SAVING_INDICATOR = "task_location_saving_indicator"
   const val SAVE_ERROR = "task_location_save_error"
 }
+
+/** What the position screen of a task shows. */
+val TaskLocationKind =
+    LocationScreenKind(
+        title = R.string.task_location_title,
+        hint = R.string.task_location_hint,
+        save = R.string.task_location_save,
+        pinKind = MapPinKind.TASK,
+        saveTag = TaskLocationScreenTestTags.PLACE_HERE,
+        savingIndicatorTag = TaskLocationScreenTestTags.SAVING_INDICATOR,
+        saveErrorTag = TaskLocationScreenTestTags.SAVE_ERROR,
+    )
 
 /**
  * The screen where a member pins a task on the map.
@@ -37,7 +50,7 @@ fun TaskLocationScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
-) = LocationScreen(viewModel, LocationScreenKind.TASK, onBack, onSaved, modifier)
+) = LocationScreen(viewModel, TaskLocationKind, onBack, onSaved, modifier)
 
 /** A loaded screen with a chosen place, for the previews. */
 private val previewState =
@@ -54,21 +67,21 @@ private val previewState =
 @Preview(showBackground = true)
 @Composable
 internal fun TaskLocationContentPreview() {
-  PreviewLocationScreen(LocationScreenKind.TASK, previewState)
+  PreviewLocationScreen(TaskLocationKind, previewState)
 }
 
 /** Preview while the task loads. */
 @Preview(showBackground = true)
 @Composable
 internal fun TaskLocationLoadingPreview() {
-  PreviewLocationScreen(LocationScreenKind.TASK, LocationUiState())
+  PreviewLocationScreen(TaskLocationKind, LocationUiState())
 }
 
 /** Preview of a failed load, which offers a retry. */
 @Preview(showBackground = true)
 @Composable
 internal fun TaskLocationLoadErrorPreview() {
-  PreviewLocationScreen(LocationScreenKind.TASK, LocationUiState(isLoading = false))
+  PreviewLocationScreen(TaskLocationKind, LocationUiState(isLoading = false))
 }
 
 /** Preview of a failed save: the chosen place stays, with the error above the button. */
@@ -76,7 +89,7 @@ internal fun TaskLocationLoadErrorPreview() {
 @Composable
 internal fun TaskLocationSaveErrorPreview() {
   PreviewLocationScreen(
-      LocationScreenKind.TASK,
+      TaskLocationKind,
       previewState.copy(errorMsg = R.string.task_location_save_failed),
   )
 }
