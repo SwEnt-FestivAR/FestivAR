@@ -4,6 +4,7 @@
 package com.android.festivar.model.task
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.withWaitingActions
 import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
@@ -59,8 +60,14 @@ class TaskRepositoryFirebase(
 
   override suspend fun getAllTasks(eventId: String): List<Task> {
     val stored =
-        taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
-          documentToTask(it)
+        try {
+          taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
+            documentToTask(it)
+          }
+        } catch (e: NotCachedException) {
+          // An event created offline has no task in the cache, only the ones created offline.
+          if (!pendingChanges().isWaiting(EVENT_CREATIONS_COLLECTION, eventId)) throw e
+          emptyList()
         }
     if (isOnline()) return stored
     val storedIds = stored.map { it.taskId }.toSet()

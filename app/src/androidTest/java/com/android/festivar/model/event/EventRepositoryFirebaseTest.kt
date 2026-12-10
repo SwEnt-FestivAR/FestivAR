@@ -96,8 +96,8 @@ class EventRepositoryFirebaseTest {
    * roles as names.
    */
   @Test
-  fun toFirestoreData_serializesEventFields() {
-    val data = invokeToFirestoreData(event)
+  fun toStoredData_serializesEventFields() {
+    val data = event.toStoredData()
 
     assertEquals(event.eventId, data["eventId"])
     assertEquals(event.title, data["title"])
@@ -869,14 +869,6 @@ class EventRepositoryFirebaseTest {
     }
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
     if (message != null) assertEquals(message, thrown?.message)
-  }
-
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(event: Event): Map<String, Any?> {
-    val method =
-        EventRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Event::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, event) as Map<String, Any?>
   }
 
   private companion object {

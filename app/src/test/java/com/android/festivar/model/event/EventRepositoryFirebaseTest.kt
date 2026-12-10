@@ -29,6 +29,7 @@ class EventRepositoryFirebaseTest {
     every { document.getString("ownerId") } returns "u1"
     every { document.get("tasks") } returns null
     every { document.get("members") } returns listOf("u1")
+    every { document.data } returns mapOf("ownerId" to "u1", "members" to listOf("u1"))
     val snapshot = mockk<QuerySnapshot>()
     every { snapshot.documents } returns listOf(document)
     every { snapshot.isEmpty } returns false
