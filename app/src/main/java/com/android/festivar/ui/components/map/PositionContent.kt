@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -115,8 +116,10 @@ internal fun PositionContentChosenPreview() {
   PreviewPositionContent(PositionChoice(EPFL_LOCATION, "Parc de Vidy"))
 }
 
+/** Keeps the choice as a screen would, so the pin and the name can be tried on a device. */
 @Composable
-private fun PreviewPositionContent(choice: PositionChoice) {
+private fun PreviewPositionContent(initialChoice: PositionChoice) {
+  var choice by remember { mutableStateOf(initialChoice) }
   AppTheme {
     PositionContent(
         choice = choice,
@@ -125,8 +128,8 @@ private fun PreviewPositionContent(choice: PositionChoice) {
         title = "Where is the event?",
         hint = "Tap the map to choose the place.",
         onBack = {},
-        onMapClick = {},
-        onNameChange = {},
+        onMapClick = { choice = choice.placeAt(it) },
+        onNameChange = { choice = choice.rename(it) },
     ) {
       Button(
           onClick = {},
