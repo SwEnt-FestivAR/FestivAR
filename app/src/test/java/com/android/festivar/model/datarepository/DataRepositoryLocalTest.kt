@@ -757,6 +757,37 @@ class DataRepositoryLocalTest {
     assertTrue(runCatching { chats.getChat("chat-1") }.isFailure)
   }
 
+  /** Breaks if deleting an event leaves the audio of its chats, or deletes it before the chat. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesOfItsChatsAfterTheChats() = runTest {
+    val chats = useChatWithVoiceMessage()
+    var chatLeftWhenDeleting: Boolean? = null
+    audioRepository.onDelete = {
+      chatLeftWhenDeleting = runBlocking { runCatching { chats.getChat("chat-1") }.isSuccess }
+    }
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+    assertEquals(false, chatLeftWhenDeleting)
+  }
+
+  /** Breaks if a failed event deletion loses a chat message or deletes its audio file. */
+  @Test
+  fun deleteEvent_laterWriteFails_restoresTheChatAndKeepsItsFiles() = runTest {
+    val chats = useChatWithVoiceMessage()
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", staysBroken = false),
+            chatRepository = chats,
+        )
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteEvent("e1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
   /** Breaks if a message is lost, or a file deleted, when the chat cannot be deleted. */
   @Test
   fun deleteChat_laterWriteFails_keepsTheMessagesAndTheirFiles() = runTest {
