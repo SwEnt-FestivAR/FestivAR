@@ -2,7 +2,6 @@ package com.android.festivar.ui.event.details
 
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
-import android.content.ActivityNotFoundException
 import android.util.Log
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -218,12 +217,11 @@ private fun RolesLink() {
   val uriHandler = LocalUriHandler.current
   TextButton(
       onClick = {
+        // openUri reports that no app can open the link as an IllegalArgumentException.
         try {
           uriHandler.openUri(ROLES_URL)
-        } catch (e: ActivityNotFoundException) {
-          Log.w(LOG_TAG, "No app can open the roles page", e)
         } catch (e: IllegalArgumentException) {
-          Log.w(LOG_TAG, "Invalid roles page link", e)
+          Log.w(LOG_TAG, "No app can open the roles page", e)
         }
       },
       modifier = Modifier.testTag(EventDetailsScreenTestTags.ROLES_LINK),
