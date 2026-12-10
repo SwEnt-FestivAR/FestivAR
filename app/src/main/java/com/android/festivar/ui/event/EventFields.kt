@@ -28,6 +28,12 @@ import com.android.festivar.ui.components.map.LocationSearchField
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
 
+/** The space under the name, the dates and times, and the notes fields. */
+private val FieldSpacing = 14.dp
+
+/** The space between the location field and the notes field. */
+private val LocationNotesSpacing = 8.dp
+
 /** The test tags of the places suggested under the location of the event forms. */
 private val eventLocationSuggestionTags =
     LocationSearchTags(
@@ -78,7 +84,7 @@ fun EventFields(
           modifier = Modifier.testTag(EventFormTestTags.NAME_FIELD),
       )
     }
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(FieldSpacing))
 
     FestivarDatesAndTimes(
         range = range,
@@ -94,7 +100,7 @@ fun EventFields(
                 timesError = EventFormTestTags.END_DATE_ERROR,
             ),
     )
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(FieldSpacing))
 
     LocationSearchField(
         query = location,
@@ -107,7 +113,7 @@ fun EventFields(
         tags = eventLocationSuggestionTags,
         onFocusLost = onLocationFocusLost,
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LocationNotesSpacing))
 
     FestivarTextField(
         value = notes,
@@ -119,6 +125,6 @@ fun EventFields(
         enabled = enabled,
         modifier = Modifier.testTag(EventFormTestTags.DESCRIPTION_FIELD),
     )
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(FieldSpacing))
   }
 }

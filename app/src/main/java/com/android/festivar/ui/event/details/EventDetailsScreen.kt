@@ -89,6 +89,75 @@ import java.time.ZonedDateTime
 /** The space around the page. */
 private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
 
+/** The horizontal space between the edges of the screen and its snackbar and button. */
+private val PageHorizontalPadding = 20.dp
+
+/** The space between the sections of the details. */
+private val ContentSpacing = 12.dp
+
+/** The space between the lines of the header: title, subtitle and description. */
+private val HeaderSpacing = 4.dp
+
+/** The space between the title of the event and its status pill. */
+private val TitleRowSpacing = 8.dp
+
+/** The extra space above the description of the event. */
+private val DescriptionTopPadding = 8.dp
+
+/** The corner radius of the open tasks card and of the links card. */
+private val CardCornerRadius = 12.dp
+
+/** The space inside the open tasks card. */
+private val OpenTasksStatPadding = 14.dp
+
+/** The space between the number of open tasks and the total count. */
+private val TaskCountStartPadding = 4.dp
+
+/** The space above the total count, to align it with the large numeral. */
+private val TaskCountTopPadding = 12.dp
+
+/** The indent of the lines between the link rows, past their icon. */
+private val HairlineStartPadding = 68.dp
+
+/** The horizontal space inside a link row. */
+private val LinkRowHorizontalPadding = 16.dp
+
+/** The vertical space inside a link row. */
+private val LinkRowVerticalPadding = 12.dp
+
+/** The opacity Material gives to disabled content. */
+private const val DISABLED_CONTENT_ALPHA = 0.38f
+
+/** The space between the icon, the label and the chevron of a link row. */
+private val LinkRowSpacing = 12.dp
+
+/** The size of the circle behind the icon of a link row. */
+private val LinkIconCircleSize = 40.dp
+
+/** The size of the icons of the link rows and of the 'See tasks' button. */
+private val IconSize = 24.dp
+
+/** The vertical space around the join code row. */
+private val JoinCodeRowVerticalPadding = 2.dp
+
+/** The space between the label, the code and the share button of the join code row. */
+private val JoinCodeRowSpacing = 16.dp
+
+/** The space above the 'See tasks' button. */
+private val SeeTasksButtonTopPadding = 12.dp
+
+/** The space under the 'See tasks' button. */
+private val SeeTasksButtonBottomPadding = 24.dp
+
+/** The height of the 'See tasks' button. */
+private val SeeTasksButtonHeight = 44.dp
+
+/** The corner radius of the 'See tasks' button. */
+private val SeeTasksButtonCornerRadius = 10.dp
+
+/** The space between the icon and the label of the 'See tasks' button. */
+private val SeeTasksLabelStartPadding = 8.dp
+
 /** Test tags named after the tags of the "Event details" frames in Figma. */
 object EventDetailsScreenTestTags {
   const val BACK_BUTTON = "backButton"
@@ -233,7 +302,7 @@ private fun EventDetailsContent(
               actionLabel = stringResource(R.string.action_dismiss),
               onAction = actions.onErrorShown,
               modifier =
-                  Modifier.padding(horizontal = 20.dp)
+                  Modifier.padding(horizontal = PageHorizontalPadding)
                       .testTag(EventDetailsScreenTestTags.ACTION_ERROR),
           )
         }
@@ -282,17 +351,17 @@ private fun EventInfo(
 ) {
   Column(
       modifier = Modifier.fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(ContentSpacing),
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(HeaderSpacing),
     ) {
       Row(
           modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(TitleRowSpacing),
       ) {
         Text(
             text = event.title,
@@ -319,7 +388,9 @@ private fun EventInfo(
       if (event.description.isNotBlank()) {
         Text(
             text = event.description,
-            modifier = Modifier.padding(top = 8.dp).testTag(EventDetailsScreenTestTags.DESCRIPTION),
+            modifier =
+                Modifier.padding(top = DescriptionTopPadding)
+                    .testTag(EventDetailsScreenTestTags.DESCRIPTION),
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -351,9 +422,9 @@ private fun OpenTasksStat(event: Event) {
   Row(
       modifier =
           Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
+              .clip(RoundedCornerShape(CardCornerRadius))
               .background(MaterialTheme.colorScheme.surfaceContainerLow)
-              .padding(14.dp)
+              .padding(OpenTasksStatPadding)
               .testTag(EventDetailsScreenTestTags.OPEN_TASKS_STAT),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -366,7 +437,7 @@ private fun OpenTasksStat(event: Event) {
         )
         Text(
             text = stringResource(R.string.event_details_tasks_count, event.tasks.size),
-            modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+            modifier = Modifier.padding(start = TaskCountStartPadding, top = TaskCountTopPadding),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -391,7 +462,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
   Column(
       modifier =
           Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
+              .clip(RoundedCornerShape(CardCornerRadius))
               .background(MaterialTheme.colorScheme.surfaceContainerLow)
   ) {
     EventLinkRow(
@@ -401,7 +472,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
         onClick = actions.onAnnouncementsClicked,
     )
     if (state.permissions.canSeeChats) {
-      Hairline(modifier = Modifier.padding(start = 68.dp))
+      Hairline(modifier = Modifier.padding(start = HairlineStartPadding))
       EventLinkRow(
           icon = painterResource(R.drawable.ic_forum),
           textRes = R.string.event_details_chats,
@@ -410,7 +481,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
       )
     }
     if (state.permissions.canSeeAr) {
-      Hairline(modifier = Modifier.padding(start = 68.dp))
+      Hairline(modifier = Modifier.padding(start = HairlineStartPadding))
       EventLinkRow(
           // The design has no icon for AR yet: this one comes from the Material icons.
           icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
@@ -422,7 +493,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
       )
     }
     if (state.permissions.canSeeMembers) {
-      Hairline(modifier = Modifier.padding(start = 68.dp))
+      Hairline(modifier = Modifier.padding(start = HairlineStartPadding))
       MembersEntry(event = event, state = state, actions = actions)
     }
   }
@@ -450,24 +521,24 @@ private fun EventLinkRow(
       modifier =
           Modifier.fillMaxWidth()
               .clickable(enabled = enabled, onClick = onClick)
-              .padding(horizontal = 16.dp, vertical = 12.dp)
+              .padding(horizontal = LinkRowHorizontalPadding, vertical = LinkRowVerticalPadding)
               // 0.38 is the opacity Material gives to disabled content.
-              .alpha(if (enabled) 1f else 0.38f)
+              .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA)
               .testTag(tag),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(LinkRowSpacing),
   ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier =
-            Modifier.size(40.dp)
+            Modifier.size(LinkIconCircleSize)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
     ) {
       Icon(
           painter = icon,
           contentDescription = null,
           tint = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.size(24.dp),
+          modifier = Modifier.size(IconSize),
       )
     }
     Text(
@@ -500,11 +571,11 @@ private fun JoinCodeRow(code: String) {
       modifier =
           Modifier.fillMaxWidth()
               // The 48dp share button sets the height: 2dp keeps the row as tall as before it
-              .padding(vertical = 2.dp)
+              .padding(vertical = JoinCodeRowVerticalPadding)
               .semantics(mergeDescendants = true) {}
               .testTag(EventDetailsScreenTestTags.JOIN_CODE_ROW),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(16.dp),
+      horizontalArrangement = Arrangement.spacedBy(JoinCodeRowSpacing),
   ) {
     Text(
         text = stringResource(R.string.event_details_join_code).uppercase(),
@@ -614,10 +685,15 @@ private fun EventDetailsBottomBar(onTasksButtonClicked: () -> Unit) {
       onClick = onTasksButtonClicked,
       modifier =
           Modifier.fillMaxWidth()
-              .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp)
-              .height(44.dp)
+              .padding(
+                  start = PageHorizontalPadding,
+                  top = SeeTasksButtonTopPadding,
+                  end = PageHorizontalPadding,
+                  bottom = SeeTasksButtonBottomPadding,
+              )
+              .height(SeeTasksButtonHeight)
               .testTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON),
-      shape = RoundedCornerShape(10.dp),
+      shape = RoundedCornerShape(SeeTasksButtonCornerRadius),
       colors =
           ButtonDefaults.buttonColors(
               containerColor = MaterialTheme.colorScheme.primary,
@@ -627,11 +703,11 @@ private fun EventDetailsBottomBar(onTasksButtonClicked: () -> Unit) {
     Icon(
         imageVector = Icons.Outlined.TaskAlt,
         contentDescription = null,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(IconSize),
     )
     Text(
         text = stringResource(R.string.event_details_see_tasks),
-        modifier = Modifier.padding(start = 8.dp),
+        modifier = Modifier.padding(start = SeeTasksLabelStartPadding),
         style = MaterialTheme.typography.labelLarge,
     )
   }
