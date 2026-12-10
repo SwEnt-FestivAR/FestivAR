@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,11 +30,18 @@ object RetryButtonTestTags {
  * @param modifier Applied to the button.
  * @param compact Whether to draw the smaller button (32dp high, less padding). It keeps the minimum
  *   touch target, so it stays easy to tap.
+ * @param enabled Whether the button can be tapped; it is greyed out otherwise.
  */
 @Composable
-fun RetryButton(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun RetryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    enabled: Boolean = true,
+) {
   Button(
       onClick = onClick,
+      enabled = enabled,
       shape = RoundedCornerShape(12.dp),
       contentPadding =
           if (compact) PaddingValues(horizontal = 12.dp, vertical = 0.dp)

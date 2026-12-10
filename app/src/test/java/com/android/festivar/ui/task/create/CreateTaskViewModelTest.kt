@@ -13,6 +13,9 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
@@ -22,6 +25,7 @@ import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.task.MAX_ESTIMATED_MINUTES
 import com.android.festivar.ui.task.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.MIN_MAX_ASSIGN
@@ -247,6 +251,58 @@ class CreateTaskViewModelTest {
     viewModel.createTask()
 
     assertEquals(savedTasks().single().taskId, viewModel.uiState.value.createdTaskId)
+  }
+
+  private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
+
+  /** A view model whose place search is a fake that only finds [vidy]. */
+  private fun viewModelFindingVidy() =
+      CreateTaskViewModel(
+          "event-1",
+          "owner-1",
+          dataRepository(repository),
+          zone = zone,
+          locationRepository = LocationRepository { listOf(vidy) },
+      )
+
+  /** Breaks if a suggested place that is chosen is not saved with its name and position. */
+  @Test
+  fun createTask_savesTheChosenPlaceWithItsPosition() {
+    val viewModel = viewModelFindingVidy()
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateLocation("Vidy")
+    // Much longer than the debounce of the search.
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+    val suggestions = viewModel.locationSuggestions.value as LocationSearchState.Results
+
+    viewModel.selectLocation(suggestions.locations.single())
+    viewModel.createTask()
+
+    assertEquals(vidy, savedTasks().single().location)
+  }
+
+  /** Breaks if a text typed without choosing a suggested place is given a position. */
+  @Test
+  fun createTask_withATypedTextWithoutAChosenPlace_savesNoPlace() {
+    val viewModel = viewModelFindingVidy()
+    viewModel.updateTitle("Run power to stage")
+    viewModel.updateLocation(vidy.name)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+
+    viewModel.createTask()
+
+    assertNull(savedTasks().single().location)
+  }
+
+  /** Breaks if a location is required to create a task. */
+  @Test
+  fun createTask_withoutLocation_stillCreatesTheTask() {
+    viewModel.updateTitle("Run power to stage")
+
+    viewModel.createTask()
+
+    assertNull(savedTasks().single().location)
+    assertTrue(viewModel.uiState.value.isCreated)
   }
 
   /** Breaks if the created task is not owned by the signed-in user. */

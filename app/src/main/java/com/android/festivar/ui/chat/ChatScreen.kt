@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,6 +86,7 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -107,6 +110,7 @@ object ChatScreenTestTags {
   const val SEND_BUTTON = "chatScreenSendButton"
   const val ATTACH_IMAGE_BUTTON = "chatScreenAttachImageButton"
   const val EMPTY_CHAT = "chatScreenEmpty"
+  const val DETAILS_BUTTON = "chatScreenDetailsButton"
 
   fun dateHeader(dateString: String) = "chatScreenDateHeader:$dateString"
 }
@@ -125,6 +129,7 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     chatTitle: String = stringResource(R.string.chat_default_title),
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
@@ -162,6 +167,7 @@ fun ChatScreen(
       modifier = modifier,
       chatTitle = computedTitle,
       onBack = onBack,
+      onOpenChatDetails = onOpenChatDetails,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onSendImageMessage = { uri, text ->
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
@@ -248,6 +254,7 @@ fun ChatContent(
     modifier: Modifier = Modifier,
     chatTitle: String = stringResource(R.string.chat_default_title),
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
@@ -359,6 +366,17 @@ fun ChatContent(
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
               )
             },
+            actions = {
+              IconButton(
+                  onClick = onOpenChatDetails,
+                  modifier = Modifier.testTag(ChatScreenTestTags.DETAILS_BUTTON),
+              ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.chat_details_title),
+                )
+              }
+            },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -425,6 +443,8 @@ fun ChatContent(
         onConfirm = voiceNoteCallbacks.onConfirmSend,
         onDismiss = voiceNoteCallbacks.onCancelSend,
         destructive = false,
+        // Offline, the recording is kept but cannot be uploaded until back online.
+        confirmEnabled = LocalIsOnline.current,
     )
   }
 }
@@ -451,6 +471,8 @@ private fun ChatErrorMessage(
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
       RetryButton(
+          // Offline, an image cannot be uploaded: its send waits until back online.
+          enabled = selectedImageUri == null || LocalIsOnline.current,
           onClick = {
             if (selectedImageUri != null) {
               setPendingImageSend(true)
@@ -625,7 +647,16 @@ private fun ChatInputBar(
     onRemoveSelectedImage: () -> Unit,
     onMicClick: () -> Unit,
 ) {
-  val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  val isOnline = LocalIsOnline.current
+  // A text message is kept offline, but an image or a voice note needs a connection to be uploaded:
+  // offline, an image already chosen stays but cannot be sent, and none can be attached.
+  val sendEnabled =
+      canSend &&
+          (textInput.isNotBlank() || selectedImageUri != null) &&
+          (selectedImageUri == null || isOnline)
+  val canAttach = canSend && isOnline
+  // Offline, a voice note cannot be uploaded, so the voice mode does not open.
+  val canRecord = canSend && isOnline
   val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
@@ -668,14 +699,14 @@ private fun ChatInputBar(
     ) {
       IconButton(
           onClick = onAttachImageClick,
-          enabled = canSend,
+          enabled = canAttach,
           modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
       ) {
         Icon(
             imageVector = Icons.Default.Image,
             contentDescription = stringResource(R.string.chat_attach_image),
             tint =
-                if (canSend) {
+                if (canAttach) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
@@ -685,14 +716,14 @@ private fun ChatInputBar(
       Spacer(Modifier.width(4.dp))
       IconButton(
           onClick = onMicClick,
-          enabled = canSend,
+          enabled = canRecord,
           modifier = Modifier.testTag("chatScreenMicButton"),
       ) {
         Icon(
             imageVector = Icons.Default.Mic,
             contentDescription = stringResource(R.string.voice_note_record),
             tint =
-                if (canSend) {
+                if (canRecord) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
