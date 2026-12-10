@@ -5,6 +5,7 @@ package com.android.festivar.ui.chat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -397,6 +398,29 @@ class ChatFormContentTest {
   @Test
   fun whileSaving_theOpenPickerRowsAreDisabled() {
     var isSaving by mutableStateOf(false)
+    val memberRow = openMemberPicker(isSaving = { isSaving })
+
+    isSaving = true
+
+    memberRow.assertIsNotEnabled()
+  }
+
+  /** Breaks if a member can still be ticked in the open picker once the form stops being editable. */
+  @Test
+  fun onceNotEditable_theOpenPickerRowsAreDisabled() {
+    var isEditable by mutableStateOf(true)
+    val memberRow = openMemberPicker(isEditable = { isEditable })
+
+    isEditable = false
+
+    memberRow.assertIsNotEnabled()
+  }
+
+  /** Opens the member picker of an editable form and returns the row of [member1], still enabled. */
+  private fun openMemberPicker(
+      isEditable: () -> Boolean = { true },
+      isSaving: () -> Boolean = { false },
+  ): SemanticsNodeInteraction {
     composeTestRule.setContent {
       AppTheme {
         ChatFormContent(
@@ -406,8 +430,8 @@ class ChatFormContentTest {
             selectedMemberIds = setOf(owner.uid),
             pinnedMemberIds = setOf(owner.uid),
             isLoading = false,
-            isEditable = true,
-            isSaving = isSaving,
+            isEditable = isEditable(),
+            isSaving = isSaving(),
             canSubmit = false,
             errorMessage = null,
             showRetry = false,
@@ -421,11 +445,9 @@ class ChatFormContentTest {
       }
     }
     composeTestRule.onNodeWithTag(ChatFormTestTags.MEMBERS_PICKER).performClick()
-    val memberRow = "${ChatFormTestTags.MEMBER_ROW_PREFIX}${member1.uid}"
-    composeTestRule.onNodeWithTag(memberRow).assertIsEnabled()
-
-    isSaving = true
-
-    composeTestRule.onNodeWithTag(memberRow).assertIsNotEnabled()
+    val memberRow =
+        composeTestRule.onNodeWithTag("${ChatFormTestTags.MEMBER_ROW_PREFIX}${member1.uid}")
+    memberRow.assertIsEnabled()
+    return memberRow
   }
 }
