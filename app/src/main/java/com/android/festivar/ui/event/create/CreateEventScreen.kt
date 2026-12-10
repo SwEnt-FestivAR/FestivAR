@@ -7,6 +7,7 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +67,7 @@ class CreateEventActions(
 /**
  * A screen for creating events.
  *
- * @param onCreated Called once the event is saved, so the caller can leave the screen.
+ * @param onCreated Called once the event is saved, with its id, so the caller can open it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,12 +75,12 @@ fun CreateEventScreen(
     modifier: Modifier = Modifier,
     viewModel: CreateEventViewModel = viewModel(),
     onBack: () -> Unit = {},
-    onCreated: () -> Unit = {},
+    onCreated: (eventId: String) -> Unit = {},
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val locationSuggestions by viewModel.locationSuggestions.collectAsState()
-  LaunchedEffect(uiState.createdEventId) { if (uiState.createdEventId != null) onCreated() }
+  LaunchedEffect(uiState.createdEventId) { uiState.createdEventId?.let(onCreated) }
   LaunchedEffect(uiState.canCreateEvent) { if (!uiState.canCreateEvent) onBack() }
 
   val launchPicker = rememberEventImagePicker(viewModel, launchPhotoPicker)

@@ -2,6 +2,7 @@ package com.android.festivar.ui.event.create
 
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 import android.app.Activity
 import android.content.Intent
@@ -33,6 +34,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -268,25 +271,35 @@ class CreateEventScreenRobolectricTest {
     verify(exactly = 1) { onBack() }
   }
 
-  /** Breaks if setting an image, a name and a start date on a shown form crashes the screen. */
+  /**
+   * Breaks if the screen does not hand the id of the saved event to onCreated, or calls it more
+   * than once, so the details of the new event could not be opened.
+   */
   @Test
-  fun createEventScreenCallsOnCreatedWhenCreatedEventIdSet() {
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+  fun aSavedEventCallsOnCreatedOnceWithItsId() {
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val viewModel = CreateEventViewModel(dataRepository, creator.uid)
     composeTestRule.setContent {
-      AppTheme {
-        CreateEventScreen(
-            viewModel = viewModel,
-            onCreated = onCreated,
+      AppTheme { CreateEventScreen(viewModel = viewModel, onCreated = onCreated) }
+    }
+    viewModel.updateName("Summer festival")
+    viewModel.updateRange(
+        DateTimeRange(
+            startDate = LocalDate.now().plusWeeks(1),
+            endDate = LocalDate.now().plusWeeks(2),
         )
-      }
+    )
+
+    viewModel.createEvent()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.createdEventId != null
     }
     composeTestRule.waitForIdle()
 
-    viewModel.setImageUrlForTesting("https://example.com/image.png")
-    viewModel.updateName("Test Event")
-    viewModel.updateRange(DateTimeRange(startDate = LocalDate.now().plusWeeks(1)))
-    composeTestRule.waitForIdle()
+    val stored = runBlocking { dataRepository.eventsRepository.getEventsForUser(creator.uid) }
+    assertEquals(1, stored.size)
+    assertEquals(stored.single().eventId, viewModel.uiState.value.createdEventId)
+    verify(exactly = 1) { onCreated(stored.single().eventId) }
   }
 
   /**

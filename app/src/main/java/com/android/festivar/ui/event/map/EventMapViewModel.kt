@@ -9,6 +9,8 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.task.isAssignedTo
+import com.android.festivar.ui.task.isOpen
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -20,6 +22,15 @@ import kotlinx.coroutines.launch
 
 private const val LOG_TAG = "EventMapViewModel"
 
+/** The chips of the full-screen map of an event, in their order on the screen. */
+enum class EventMapFilter {
+  /** The tasks that can still be taken. */
+  OPEN,
+  /** The tasks of the current user. */
+  MINE,
+  ALL,
+}
+
 /**
  * UI state of the full-screen map of an event.
  *
@@ -29,19 +40,34 @@ private const val LOG_TAG = "EventMapViewModel"
  *   it could not be loaded. Once [isLoading] is false, null means that there is nothing to show.
  * @property tasks all the tasks of the event, with or without a location.
  * @property canSeeTasks whether the current user is allowed to see the [tasks].
+ * @property myTaskIds identifiers of the [tasks] assigned to the current user.
+ * @property filter the selected chip, which decides the tasks that have a pin on the map.
  */
 data class EventMapUIState(
     val isLoading: Boolean = true,
     val location: GeoPosition? = null,
     val tasks: List<Task> = emptyList(),
     val canSeeTasks: Boolean = false,
-)
+    val myTaskIds: Set<String> = emptySet(),
+    val filter: EventMapFilter = EventMapFilter.ALL,
+) {
+  /** The tasks that have a location and that [filter] keeps: those the map shows with it. */
+  fun tasksOnMap(filter: EventMapFilter): List<Task> = tasks.filter { task ->
+    task.location != null &&
+        when (filter) {
+          EventMapFilter.OPEN -> task.isOpen
+          EventMapFilter.MINE -> task.taskId in myTaskIds
+          EventMapFilter.ALL -> true
+        }
+  }
+}
 
 /**
  * Loads the event shown by the full-screen map, to give its location and its tasks. Loading starts
  * when the screen calls [fetchEvent], each time it comes back to the foreground. A reload keeps
  * what is shown until its result, a reload with nothing to show is loading again, and a failed one
- * keeps what is already shown, or nothing if nothing was shown yet.
+ * keeps what is already shown, or nothing if nothing was shown yet. A reload never changes the
+ * selected chip.
  *
  * @param dataRepository repository giving access to the events repository used to load the event.
  * @param eventId identifier of the event whose location the map shows.
@@ -70,28 +96,36 @@ class EventMapViewModel(
     fetchJob?.cancel()
     _uiState.update { if (it.location == null) it.copy(isLoading = true) else it }
     fetchJob = viewModelScope.launch {
-      val loaded =
-          try {
-            stateOf(dataRepository.eventsRepository.getEvent(eventId))
-          } catch (e: CancellationException) {
-            throw e
-          } catch (e: Exception) {
-            // A failure says nothing about the event, so the map already shown stays.
-            Log.e(LOG_TAG, "Could not load the event $eventId", e)
-            _uiState.value.copy(isLoading = false)
-          }
-      ensureActive()
-      _uiState.value = loaded
+      try {
+        val event = dataRepository.eventsRepository.getEvent(eventId)
+        ensureActive()
+        _uiState.update { it.showing(event) }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        ensureActive()
+        // A failure says nothing about the event, so the map already shown stays.
+        Log.e(LOG_TAG, "Could not load the event $eventId", e)
+        _uiState.update { it.copy(isLoading = false) }
+      }
     }
   }
 
-  private fun stateOf(event: Event) =
-      EventMapUIState(
+  /** Shows the pins of the tasks that [filter] keeps. */
+  fun selectFilter(filter: EventMapFilter) {
+    _uiState.update { it.copy(filter = filter) }
+  }
+
+  /** This state with what [event] gives, keeping what the user chose. */
+  private fun EventMapUIState.showing(event: Event) =
+      copy(
           isLoading = false,
           location = event.location?.position,
           tasks = event.tasks,
           // Someone who is no longer a member has no role, so no permission either
           canSeeTasks =
               currentUserId in event.roles && event.canAct(currentUserId, Permission.CAN_SEE_TASK),
+          myTaskIds =
+              event.tasks.filter { it.isAssignedTo(currentUserId) }.map { it.taskId }.toSet(),
       )
 }

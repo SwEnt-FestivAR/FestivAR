@@ -24,7 +24,7 @@ The create event screen is a form that creates a new event with the signed-in us
 - Tapping "Create event":
   1. An event id is taken from `eventsRepository.getNewUid()` the first time and reused on a retry (`pendingEventId`), so a retry never creates a second event.
   2. Within a 15 second timeout (`SAVE_TIMEOUT_MS`), the ViewModel checks that a user is signed in and not anonymous, reads the creator's stored `User` with `usersRepository.getUser(userId)`, builds the `Event` and calls `dataRepository.createEvent(newEvent)`.
-  3. On success `createdEventId` is set and the screen calls `onCreated`, which returns to the overview.
+  3. On success `createdEventId` is set and the screen calls `onCreated` with that id, which opens the details of the new event (see [[Event details]]) and drops the form from the back stack.
   4. On a failure or timeout, the ViewModel reads the event back (`checkStoredEventOnSaveFailed`). If the event is stored after all, the save counts as a success. Otherwise the error "Unable to create the event." is shown above the button and the form stays as it was.
 - The event that is created has: `title` = name, `description` = notes, `members` = the creator only, `ownerId` = the creator, the start and end date-times in the device zone, `imageUrl` = the uploaded URL or `""`, and `location` = `selectedPlace`, the place chosen for the location text (`null` when none is chosen, so a typed text alone is not stored). The location field lists the places found for the text; picking one sets `selectedPlace`, and a text that names no picked place is cleared when the field loses the focus.
 - Leaving (top-bar back arrow or system back) goes through [[Form back handling]]:
@@ -38,7 +38,7 @@ The create event screen is a form that creates a new event with the signed-in us
 
 File `ui/event/create/CreateEventScreen.kt`.
 
-- `CreateEventScreen(modifier, viewModel, onBack, onCreated, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; two `LaunchedEffect`s call `onCreated` on `createdEventId != null` and `onBack` when `canCreateEvent` is false. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent` inside `FormBackHandling` and the `EventFormDeleteImageDialog`. `FormBackHandling` gets `isSaving` (true while saving and once `createdEventId` is set), the `eventDiscard` dialog with the title "Discard this event?" and `needsDiscardConfirmation`, and an `onBack` that calls `discardUploadedImage()` and then the screen's `onBack`; its `requestBack` is the back arrow of the content.
+- `CreateEventScreen(modifier, viewModel, onBack, onCreated: (eventId: String) -> Unit, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; two `LaunchedEffect`s call `onCreated` with `createdEventId` once it is not null, and `onBack` when `canCreateEvent` is false. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent` inside `FormBackHandling` and the `EventFormDeleteImageDialog`. `FormBackHandling` gets `isSaving` (true while saving and once `createdEventId` is set), the `eventDiscard` dialog with the title "Discard this event?" and `needsDiscardConfirmation`, and an `onBack` that calls `discardUploadedImage()` and then the screen's `onBack`; its `requestBack` is the back arrow of the content.
 - `CreateEventContent(state, actions: CreateEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` tagged `createEventScreen` with the shared `EventFormTopBar` (title "Create event", back arrow), `EventFormSaveBar` as bottom bar, and an `EventFormColumn` with `EventFormImage` followed by `EventFields`.
 - `CreateEventActions`: `onBack`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onCreate`, `onDeleteImageClick`. `CreateEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
 - Shared components: the form layout, image area and dialog of [[Event form and image handling]], [[Form back handling]] (it draws the discard dialog, with the `eventDiscard` texts and the tags of `EventFormTestTags`), and those used by `EventFields`.
@@ -87,8 +87,8 @@ Functions (besides those inherited, see [[Event form and image handling]]):
 ## Navigation
 
 - Route: `AppScreens.CreateEvent.name`, no arguments.
-- In `eventGraph`, both `onBack` and `onCreated` are the same `leave` lambda: it calls `CreateEventNavigator.onBack` only if this destination is still the current back stack entry, so a double trigger pops once. `CreateEventNavigator.onBack` is `popBackStack(AppScreens.EventsOverview.name, inclusive = false)`. The overview refreshes on resume, so the new event is listed.
-- `CreateEventNavigator.onCreated` exists (equal to `onBack`) but the graph does not use it.
+- `CreateEventNavigator(navController, backStackEntry)` holds the guard. `onBack` and `onCreated` are passed to the screen as they are; each runs only if this destination is still the current back stack entry (`navController.currentBackStackEntry == backStackEntry`), so a double trigger acts once. `onBack` is `popBackStack(AppScreens.EventsOverview.name, inclusive = false)`.
+- `onCreated(eventId)` is `navigate(AppScreens.eventDetails(eventId))` with `popUpTo(AppScreens.EventsOverview.name)` (the overview stays, everything above it goes, also a second form opened by a double tap on "Create"), so back from the details returns to the overview, which refreshes on resume and lists the new event.
 
 ## Files
 
