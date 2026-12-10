@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar
 
@@ -6,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -13,8 +15,12 @@ import androidx.credentials.CredentialManager
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
+import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
+import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
+import com.google.firebase.auth.FirebaseUser
+import io.mockk.every
 import io.mockk.mockk
 import org.junit.Rule
 import org.junit.Test
@@ -78,5 +84,31 @@ class FestivARTest {
     redraws++
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(SignUpScreenTestTags.CREATE_ACC_TITLE).assertIsDisplayed()
+  }
+
+  /** Breaks if the app sends a signed-in user to the login when it starts offline. */
+  @Test
+  fun aSignedInUserStartingOfflineReachesTheEventsOverview() {
+    val user = mockk<FirebaseUser>(relaxed = true)
+    every { user.uid } returns "offline-user"
+    val dataRepository = DataRepositoryLocal(FakeAuthRepository(currentUser = user))
+
+    composeTestRule.setContent {
+      FestivAR(
+          credentialManager = mockk(relaxed = true),
+          dataRepository = dataRepository,
+          voiceNoteServices = { null },
+          connectivity = ConnectivityRepositoryLocal(online = false),
+      )
+    }
+
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(EventsOverviewScreenTestTags.TITLE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.TITLE).assertDoesNotExist()
   }
 }
