@@ -607,11 +607,9 @@ private fun ChatMessagesList(
         val formattedTime = formatTime(message.sentAt.toLocalTime())
         val voiceContent = message.content as? MessageContent.Voice
         val audioUrl = voiceContent?.voiceNote?.audioUrl
-        val isPlaying =
-            (voiceNoteState.player as? PlayerState.Playing)?.audioUrl == audioUrl
+        val isPlaying = (voiceNoteState.player as? PlayerState.Playing)?.audioUrl == audioUrl
         // Only the voice message that plays or is paused shows how far it was played.
-        val isPaused =
-            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl == audioUrl
+        val isPaused = (voiceNoteState.player as? PlayerState.Paused)?.audioUrl == audioUrl
         val position =
             voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
