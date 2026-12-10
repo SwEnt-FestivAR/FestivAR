@@ -14,11 +14,15 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.Transaction
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +55,9 @@ class EventRepositoryFirebaseFakeDbTest {
     ConnectivityRepositoryProvider.reset()
   }
 
+  /** The fields `e1` is stored with, as [eventIsStored] last stored it. */
+  private var storedFields = emptyMap<String, Any?>()
+
   /** Stores `e1` with [extra] too: any field not given here reads as absent. */
   private fun eventIsStored(extra: Map<String, Any?> = emptyMap()) {
     val fields =
@@ -68,6 +75,7 @@ class EventRepositoryFirebaseFakeDbTest {
     every { snapshot.id } returns "e1"
     every { snapshot.exists() } returns true
     every { snapshot.data } returns fields
+    storedFields = fields
     stores(events, "e1", snapshot)
   }
 
@@ -184,5 +192,59 @@ class EventRepositoryFirebaseFakeDbTest {
     )
 
     assertEquals(stored, repository(online = true).getEvent("e1"))
+  }
+
+  /**
+   * Breaks if an edit made offline is written at once, or is kept with the fields only actions
+   * change, or without the event as the phone had it.
+   */
+  @Test
+  fun editEvent_offline_keepsTheEditWithoutItsActionFields() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+
+    repository(online = false)
+        .editEvent("e1", stored.copy(title = "Winter festival").removeMember("bob"))
+
+    verify(exactly = 0) { db.runTransaction(any<Transaction.Function<Any>>()) }
+    val kept = store.changes.value.single()
+    assertEquals("events", kept.collection)
+    assertEquals("e1", kept.documentId)
+    assertEquals(PendingChangeKind.EDIT, kept.kind)
+    assertEquals("Winter festival", kept.data["title"])
+    assertEquals(emptySet<String>(), kept.data.keys intersect EVENT_ACTION_FIELDS)
+    assertEquals(storedFields, kept.baseData)
+    assertEquals(stored.copy(title = "Winter festival"), repository(online = false).getEvent("e1"))
+  }
+
+  /**
+   * Breaks if an edit made online while another edit of the event waits is written before it, or
+   * replaces the event as the phone had it before the first edit.
+   */
+  @Test
+  fun editEvent_online_waitsBehindAnEditOfTheEvent() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    repository(online = false).editEvent("e1", stored.copy(title = "Winter festival"))
+    eventIsStored(extra = mapOf("title" to "Changed since"))
+
+    repository(online = true).editEvent("e1", stored.copy(description = "Snow"))
+
+    verify(exactly = 0) { db.runTransaction(any<Transaction.Function<Any>>()) }
+    val kept = store.changes.value.single()
+    assertEquals("Snow", kept.data["description"])
+    assertEquals("Summer festival", kept.baseData?.get("title"))
+  }
+
+  /** Breaks if an edit of an event that does not exist is kept offline. */
+  @Test
+  fun editEvent_offline_anEventThatDoesNotExist_throwsAndIsNotKept() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    val missing = mockk<DocumentSnapshot>(relaxed = true)
+    every { missing.exists() } returns false
+    stores(events, "e9", missing)
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository(online = false).editEvent("e9", stored.copy(eventId = "e9")) }
+    }
+    assertEquals(emptyList<PendingChange>(), store.changes.value)
   }
 }
