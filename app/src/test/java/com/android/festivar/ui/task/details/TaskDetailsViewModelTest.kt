@@ -1266,4 +1266,129 @@ class TaskDetailsViewModelTest {
     assertFalse(idle.copy(permissions = TaskDetailsPermissions()).canTake)
     assertFalse(idle.copy(task = task(assignees = listOf(other))).canTake)
   }
+
+  // The task, its event or the user's membership gone while the screen is open
+
+  /**
+   * Breaks if a task deleted while its details are open is reported as a load error that keeps the
+   * old task on screen with its buttons, instead of being said to be gone.
+   */
+  @Test
+  fun reloadOfATaskDeletedMeanwhile_dropsItAndSaysItIsGone() {
+    val vm = viewModel(task(assignees = listOf(me)))
+    vm.requestMarkDone()
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.load()
+
+    val state = vm.uiState.value
+    assertTrue(state.isGone)
+    assertFalse(state.hasLoadError)
+    assertFalse(state.isLoading)
+    assertNull(state.task)
+    assertFalse(state.hasActions)
+    assertFalse(state.canGiveBack)
+    assertFalse(state.canMarkDone)
+    assertFalse(state.showMarkDoneConfirmation)
+    // The screen offers to close instead of leaving by itself.
+    assertTrue(state.permissions.seeTaskPermission)
+  }
+
+  /** Breaks if a task whose event was deleted is reported as a load error and not as gone. */
+  @Test
+  fun reloadOfATaskWhoseEventWasDeletedMeanwhile_saysItIsGone() {
+    val vm = viewModel(task())
+    runBlocking { events.deleteEvent("e1") }
+
+    vm.load()
+
+    assertTrue(vm.uiState.value.isGone)
+    assertFalse(vm.uiState.value.hasLoadError)
+    assertNull(vm.uiState.value.task)
+  }
+
+  /** Breaks if the task is read again, e.g. on each resume, once it is known to be gone. */
+  @Test
+  fun goneTask_isNotReadAgain() {
+    val vm = viewModel(task())
+    runBlocking { repository.local.deleteTask("t1") }
+    vm.load()
+    val reads = repository.getCalls
+
+    vm.load()
+
+    assertEquals(reads, repository.getCalls)
+    assertTrue(vm.uiState.value.isGone)
+  }
+
+  /**
+   * Breaks if taking a task whose event was deleted meanwhile answers "save failed" instead of
+   * saying it is gone, or writes.
+   */
+  @Test
+  fun take_onATaskWhoseEventWasDeletedMeanwhile_saysItIsGone() {
+    val vm = viewModel(task())
+    runBlocking { events.deleteEvent("e1") }
+
+    vm.take()
+
+    assertTrue(vm.uiState.value.isGone)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertTrue(stored().assignees.isEmpty())
+  }
+
+  /**
+   * Breaks if deleting a task someone else deleted meanwhile answers "save failed", or calls the
+   * deletion callback as if this user deleted it.
+   */
+  @Test
+  fun deleteTask_ofATaskDeletedMeanwhile_saysItIsGone() {
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
+    runBlocking { repository.local.deleteTask("t1") }
+    var deletionCount = 0
+
+    vm.deleteTask { deletionCount++ }
+
+    assertTrue(vm.uiState.value.isGone)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertEquals(0, deletionCount)
+    coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+  }
+
+  /** Breaks if deleting a task whose event was deleted meanwhile answers "save failed". */
+  @Test
+  fun deleteTask_ofATaskWhoseEventWasDeletedMeanwhile_saysItIsGone() {
+    val vm = viewModel(task(), User(uid = "owner-1"), mockDataRepository, Role.TEAM_LEAD)
+    runBlocking { events.deleteEvent("e1") }
+
+    vm.deleteTask()
+
+    assertTrue(vm.uiState.value.isGone)
+    assertNull(vm.uiState.value.errorMsg)
+    coVerify(exactly = 0) { mockDataRepository.deleteTask(any()) }
+  }
+
+  /**
+   * Breaks if a member removed from the event while the task is open keeps seeing it, or is told
+   * the task is gone although it still exists.
+   */
+  @Test
+  fun memberRemovedFromTheEventMeanwhile_isSentBackOnReload() {
+    val vm = viewModel(task())
+    runBlocking {
+      val event = events.getEvent("e1")
+      events.editEvent(
+          "e1",
+          event.copy(members = event.members - me, roles = event.roles - me.uid),
+      )
+    }
+
+    vm.load()
+
+    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertNull(vm.uiState.value.task)
+    assertFalse(vm.uiState.value.isGone)
+  }
 }
