@@ -319,4 +319,23 @@ class EventRepositoryFirebaseFakeDbTest {
       runBlocking { repository(online = false).getEventsForUser("carol") }
     }
   }
+
+  /**
+   * Breaks if an edit of an event created offline fails without the cache, is written before the
+   * event exists on the server, or is not compared with the event as it is created.
+   */
+  @Test
+  fun editEvent_anEventCreatedOffline_waitsBehindItsCreation() = runTest {
+    val created = createdOffline()
+
+    repository(online = false).editEvent("e2", created.copy(title = "Night fair"))
+    repository(online = true).editEvent("e2", created.copy(description = "Food"))
+
+    verify(exactly = 0) { db.runTransaction(any<Transaction.Function<Any>>()) }
+    val (creation, edit) = store.changes.value
+    assertEquals(EVENT_CREATIONS_COLLECTION, creation.collection)
+    assertEquals("e2", edit.documentId)
+    assertEquals(creation.data, edit.baseData)
+    assertEquals(created.copy(description = "Food"), repository(online = false).getEvent("e2"))
+  }
 }
