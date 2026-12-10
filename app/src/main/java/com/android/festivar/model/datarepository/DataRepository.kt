@@ -518,7 +518,11 @@ interface DataRepository {
               try {
                 audioRepository.delete(url)
               } catch (e: Exception) {
-                Log.w("DataRepository", "Could not delete the audio of a deleted chat: $url", e)
+                // Neither the URL nor the error is logged: a download URL carries an access token.
+                Log.w(
+                    "DataRepository",
+                    "Could not delete the audio of a deleted chat (${e.javaClass.simpleName})",
+                )
               }
             }
       }
