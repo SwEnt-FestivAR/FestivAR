@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.lifecycle.ViewModel
@@ -11,7 +12,9 @@ import com.android.festivar.model.ar.defaultSize
 import com.android.festivar.model.ar.toArPlacement
 import com.android.festivar.model.ar.toPlanPosition
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.geometry.normalizeDegrees
 import com.android.festivar.model.map.placedobject.PlacedObject
@@ -68,6 +71,24 @@ enum class ArChange {
   DELETED,
 }
 
+/** Why the AR session lost track of where the phone is, as far as it can tell. */
+enum class ArTrackingProblem {
+  /** The phone moves too fast for the camera to follow. */
+  MOVING_TOO_FAST,
+
+  /** The place is too dark. */
+  TOO_DARK,
+
+  /** What the camera sees has too little detail, as a plain wall or floor. */
+  TOO_FEW_DETAILS,
+
+  /** Another app has the camera. */
+  CAMERA_BUSY,
+
+  /** The session gave no reason it can name. */
+  OTHER,
+}
+
 /**
  * What the camera needs to draw one object around the anchor, and nothing more.
  *
@@ -100,8 +121,8 @@ data class ArObjectPlacement(
  * @property selectedObjectId the object the user selected, always one of [visibleObjects].
  * @property compassHeadingDegrees the latest heading of the camera given by the compass, `null`
  *   while the compass has given none.
- * @property anchorHeadingDegrees the compass heading the anchor faces, `null` when it is unknown:
- *   no anchor, or no compass when it was placed.
+ * @property anchorHeadingDegrees the direction the anchor faces from true north when the
+ *   declination is known, or the magnetic heading until then; `null` without a compass reading.
  * @property headingOffsetDegrees the turn the user added by hand to the layout, clockwise.
  * @property canEditLayout whether the user may add and delete objects. Editing the layout counts as
  *   editing the event.
@@ -113,12 +134,18 @@ data class ArObjectPlacement(
  *   ([ArViewModel.onChangeShown]) or another one starts. `null` when there is nothing to say.
  * @property realigning the user asked to place the anchor again: the next tap on the ground moves
  *   it.
+ * @property trackingProblem why the session lost track of the phone, `null` while it tracks. The
+ *   objects are then drawn in the wrong place or not at all, until it tracks again.
+ * @property compassUnreliable the compass said it cannot be trusted and has not said otherwise
+ *   since: an anchor placed now would face a wrong heading.
  * @property anchorReferenceId the object the user says they stand at for the next anchor, always
  *   one of [objects]. `null` is the origin of the site, where the event is pinned on the map: it is
  *   the only choice on a site without objects.
  * @property anchorPlanPosition where the placed anchor stands on the plan. It is taken from the
  *   reference when the anchor is placed and kept, so that a reference moved or deleted afterwards
  *   does not shift the whole layout under the user.
+ * @property declinationDegrees the correction already applied to the anchor heading, or to use for
+ *   the next anchor if there is none yet.
  */
 data class ArUiState(
     val phase: ArPhase = ArPhase.SCANNING,
@@ -136,8 +163,11 @@ data class ArUiState(
     val writeFailed: Boolean = false,
     val lastChange: ArChange? = null,
     val realigning: Boolean = false,
+    val trackingProblem: ArTrackingProblem? = null,
+    val compassUnreliable: Boolean = false,
     val anchorReferenceId: String? = null,
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
+    internal val declinationDegrees: Double = 0.0,
 ) {
   /** Whether the hint of the [phase] is shown: not over the message of a failure. */
   val showsHint: Boolean
@@ -215,6 +245,7 @@ data class ArUiState(
           anchorHeadingDegrees = null,
           addingKind = null,
           realigning = false,
+          trackingProblem = null,
       )
 
   /**
@@ -257,13 +288,18 @@ data class ArUiState(
  * @param userId the signed-in user, whose role in the event decides [ArUiState.canEditLayout].
  * @param dataRepository the app's data: the event from its [DataRepository.eventsRepository], the
  *   objects from its [DataRepository.placedObjectsRepository].
- * @param headingSource the compass.
+ * @param headingSource the compass, which gives magnetic headings.
+ * @param declinationDegrees the magnetic declination at a place, positive east, which turns a
+ *   magnetic heading into one from true north, the north the plan of the site is drawn from. It is
+ *   asked for the place of the stored event; an event without a place, or one that could not be
+ *   read, gets none.
  */
 class ArViewModel(
     private val eventId: String,
     private val userId: String,
     private val dataRepository: DataRepository,
     private val headingSource: HeadingSource,
+    private val declinationDegrees: (GeoPosition) -> Double = { 0.0 },
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(ArUiState())
 
@@ -310,14 +346,18 @@ class ArViewModel(
    * The anchor stands where the reference chosen by the user is on the plan at this moment, at the
    * origin of the site when they chose none.
    *
-   * @param anchorHeadingDegrees the compass heading the anchor faces, `null` without a compass.
+   * @param anchorHeadingDegrees the magnetic compass heading the anchor faces, `null` without a
+   *   compass. It is kept turned by the declination at the place of the event, from true north.
    */
   fun onAnchorPlaced(anchorHeadingDegrees: Double?) = _uiState.update {
     if (it.failed) it
     else
         it.copy(
             phase = ArPhase.ANCHOR_PLACED,
-            anchorHeadingDegrees = anchorHeadingDegrees,
+            anchorHeadingDegrees =
+                anchorHeadingDegrees?.let { heading ->
+                  normalizeDegrees(heading + it.declinationDegrees)
+                },
             anchorPlanPosition = it.anchorReference?.position ?: PLAN_ORIGIN,
             headingOffsetDegrees =
                 if (it.anchorHeadingDegrees != null && anchorHeadingDegrees != null) {
@@ -341,6 +381,14 @@ class ArViewModel(
    * so this is where the failure ends.
    */
   fun onSessionResumed() = _uiState.update { if (it.failed) it.withoutSession() else it }
+
+  /**
+   * The session lost track of the phone because of [problem], or tracks again with `null`. Ignored
+   * after a failure, whose message already has the screen.
+   */
+  fun onTrackingChanged(problem: ArTrackingProblem?) = _uiState.update {
+    if (it.failed) it else it.copy(trackingProblem = problem)
+  }
 
   /** The user asked to try again after a failure: the message leaves while AR starts over. */
   fun onRetry() = _uiState.update { it.withoutSession() }
@@ -474,20 +522,43 @@ class ArViewModel(
     }
   }
 
-  /** Reads the role of the user, then follows the objects and the compass, until cancelled. */
+  /**
+   * Reads the role of the user and the place of the event, then follows the objects and the
+   * compass, until cancelled.
+   */
   private suspend fun follow() = coroutineScope {
-    launch { loadPermission() }
+    launch { loadEvent() }
     launch { followObjects() }
+    launch {
+      headingSource.reliable.collect { reliable ->
+        _uiState.update { it.copy(compassUnreliable = !reliable) }
+      }
+    }
     headingSource.headings.collect { heading ->
       _uiState.update { it.copy(compassHeadingDegrees = heading) }
     }
   }
 
-  /** Reads whether the user may edit the layout. A failed read keeps what was known. */
-  private suspend fun loadPermission() {
+  /**
+   * Reads whether the user may edit the layout, and the declination at the place of the event. A
+   * failed read keeps what was known.
+   */
+  private suspend fun loadEvent() {
     try {
-      val allowed = mayEditLayout()
-      _uiState.update { it.copy(canEditLayout = allowed) }
+      val event = dataRepository.eventsRepository.getEvent(eventId)
+      val canEditLayout = mayEditLayout(event)
+      val newDeclination = event.location?.let { declinationDegrees(it.position) } ?: 0.0
+      _uiState.update { state ->
+        val correction = newDeclination - state.declinationDegrees
+        state.copy(
+            canEditLayout = canEditLayout,
+            anchorHeadingDegrees =
+                state.anchorHeadingDegrees?.let { heading ->
+                  normalizeDegrees(heading + correction)
+                },
+            declinationDegrees = newDeclination,
+        )
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
@@ -514,8 +585,10 @@ class ArViewModel(
    * no permission of its own for the layout, so editing it counts as editing the event. A user who
    * is no longer a member may not.
    */
-  private suspend fun mayEditLayout(): Boolean {
-    val event = dataRepository.eventsRepository.getEvent(eventId)
-    return userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
-  }
+  private suspend fun mayEditLayout() =
+      mayEditLayout(dataRepository.eventsRepository.getEvent(eventId))
+
+  /** Whether the user may edit the layout of [event], as [mayEditLayout] without an argument. */
+  private fun mayEditLayout(event: Event) =
+      userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
 }

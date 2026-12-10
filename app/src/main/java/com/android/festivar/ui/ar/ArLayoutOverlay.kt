@@ -29,8 +29,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.ExploreOff
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -95,6 +97,8 @@ object ArLayoutTestTags {
   const val WRITE_FAILED = "arLayoutWriteFailed"
   const val CHANGE = "arLayoutChange"
   const val HEADING_UNKNOWN = "arLayoutHeadingUnknown"
+  const val TRACKING_PROBLEM = "arLayoutTrackingProblem"
+  const val COMPASS_UNRELIABLE = "arLayoutCompassUnreliable"
   const val SELECTED_CARD = "arLayoutSelectedCard"
   const val SELECTED_NAME = "arLayoutSelectedName"
   const val SELECTED_SIZE = "arLayoutSelectedSize"
@@ -162,6 +166,17 @@ internal fun PlacedObjectKind.labelRes(): Int =
       PlacedObjectKind.BAR -> R.string.ar_kind_bar
       PlacedObjectKind.BARRIER -> R.string.ar_kind_barrier
       PlacedObjectKind.OTHER -> R.string.ar_kind_other
+    }
+
+/** What the user is told to do about this problem. */
+@StringRes
+internal fun ArTrackingProblem.messageRes(): Int =
+    when (this) {
+      ArTrackingProblem.MOVING_TOO_FAST -> R.string.ar_tracking_too_fast
+      ArTrackingProblem.TOO_DARK -> R.string.ar_tracking_too_dark
+      ArTrackingProblem.TOO_FEW_DETAILS -> R.string.ar_tracking_too_few_details
+      ArTrackingProblem.CAMERA_BUSY -> R.string.ar_tracking_camera_busy
+      ArTrackingProblem.OTHER -> R.string.ar_tracking_lost
     }
 
 /** [meters] as [locale] writes it, with at most one decimal and none when it is whole. */
@@ -233,6 +248,15 @@ private fun ArLayoutTop(
         }
       }
     }
+    state.trackingProblem?.let { ArTrackingNotice(it) }
+    // Once the anchor is placed its heading is kept, and the compass no longer matters.
+    if (state.compassUnreliable && state.canChooseAnchorReference) {
+      ArNotice(
+          Icons.Outlined.Explore,
+          stringResource(R.string.ar_compass_unreliable),
+          ArLayoutTestTags.COMPASS_UNRELIABLE,
+      )
+    }
     if (!state.objectsLoaded) ArLoading()
     if (state.objectsLoaded && state.objects.isEmpty() && !state.objectsUnavailable) {
       ArNotice(
@@ -301,6 +325,16 @@ private fun ArLoading() {
             },
     )
   }
+}
+
+/** Explains how to recover when ARCore loses tracking. */
+@Composable
+internal fun ArTrackingNotice(problem: ArTrackingProblem) {
+  ArNotice(
+      Icons.Outlined.WarningAmber,
+      stringResource(problem.messageRes()),
+      ArLayoutTestTags.TRACKING_PROBLEM,
+  )
 }
 
 /** One line on an opaque pill, with [icon] before [text], tagged [tag] and read out when shown. */
@@ -687,7 +721,7 @@ private val PREVIEW_OBJECTS =
     )
 
 /** Actions that do nothing, for the previews. */
-private val PREVIEW_ACTIONS = ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+internal val PREVIEW_ACTIONS = ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
 /** Before the anchor: the user chooses that they stand at the stage. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)

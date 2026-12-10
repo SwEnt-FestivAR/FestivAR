@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.event.overview
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -456,8 +457,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Breaks if a failed first fetch does not show the error with its cause, hides the + button, or
-   * Retry does not fetch and show the events.
+   * Breaks if a failed first fetch does not show our sentence alone, without the text of the
+   * exception, hides the + button, or Retry does not fetch and show the events.
    */
   @Test
   fun fetchFailureShowsTheErrorUntilARetrySucceeds() {
@@ -468,7 +469,7 @@ class EventsOverviewScreenTest {
     composeTestRule
         .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
-        .assertTextEquals("Failed to load events: Network down")
+        .assertTextEquals("Failed to load events.")
     composeTestRule
         .onNodeWithTag(EventsOverviewScreenTestTags.EVENT_ACTIONS_BUTTON)
         .assertIsDisplayed()
@@ -496,16 +497,6 @@ class EventsOverviewScreenTest {
     composeTestRule.waitUntil { repository.fetches.get() == 2 }
     onEventItem(ongoingEvent, hasText(ongoingEvent.title))
     composeTestRule.onNodeWithTag(EmptyStateTestTags.TITLE).assertDoesNotExist()
-  }
-
-  /** Breaks if an error without cause shows no message. */
-  @Test
-  fun errorWithoutCauseIsStillWorded() {
-    setContent(uiState = EventsOverviewUIState(hasError = true))
-
-    composeTestRule
-        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
-        .assertTextEquals("Failed to load events.")
   }
 
   /**
@@ -724,6 +715,36 @@ class EventsOverviewScreenTest {
         .assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
+        .assertDoesNotExist()
+  }
+
+  /** Breaks if an anonymous account without events gets no account-upgrade hint. */
+  @Test
+  fun anonymousAccountSeesUpgradeHintWithNoEvents() {
+    setContent(EventsOverviewUIState(canCreateEvent = false))
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if an anonymous account with events gets no account-upgrade hint. */
+  @Test
+  fun anonymousAccountSeesUpgradeHintWithEvents() {
+    setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent), canCreateEvent = false))
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if an account user sees an unnecessary account-upgrade hint. */
+  @Test
+  fun accountUserDoesNotSeeUpgradeHint() {
+    setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)))
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
         .assertDoesNotExist()
   }
 

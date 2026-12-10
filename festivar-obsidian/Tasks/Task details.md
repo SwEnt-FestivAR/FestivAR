@@ -1,6 +1,7 @@
 ---
 co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
 ---
@@ -34,7 +35,7 @@ The page of one task. A member of the task's event whose role has `Permission.CA
    - Before taking or giving back, that task must still have the badge the action needs ("Open" to take, "Yours" to give back). Otherwise (for example it is now done or full, or the user was removed from it), nothing is saved, the latest task is shown with the user's permissions on it, and "The task changed meanwhile. Here is its latest version." appears with "Dismiss".
    - Before taking or marking done, the latest event is also read. If the user's role no longer allows the action, nothing is saved and the new permissions are shown.
    - While a save or a load runs, the buttons are disabled, so a second tap does nothing.
-7. Top bar menu ("More task actions"), shown only when the user may edit the task and nothing is loading or saving:
+7. Top bar menu ("More task actions"), shown once a task is loaded for a user who may edit it. While a load or a save runs it stays in the bar, greyed out and closed (`EditDeleteMenu` with `enabled = false`), so that the event title beside it does not move:
    - "Edit task" opens [[Edit task]].
    - "Delete task", present only when the user may also delete it. It asks "Delete this task?" with "“<title>” will be removed and its volunteers told. This cannot be undone." and the buttons "Delete task" / "Keep it". On confirm the permissions are read again; if deletion is still allowed, `DataRepository.deleteTask` runs and the screen calls `onTaskDeleted`. The delete entry lives inside the edit menu, so a user who could delete but not edit would not see it.
    - No code in this flow notifies the volunteers, despite the dialog text.
@@ -47,7 +48,7 @@ The code has no offline handling.
 `ui/task/details/TaskDetailsScreen.kt`
 
 - `TaskDetailsScreen(viewModel, onBack, onEdit, onTaskDeleted)`: collects `viewModel.uiState` and `viewModel.voiceNote.uiState`, builds the voice note callbacks with `rememberVoiceNoteCallbacks`, calls `load()` on resume, calls `onBack` when `permissions.seeTaskPermission` is false, and delegates to `TaskDetailsContent`.
-- `TaskDetailsContent(state, onBack, onTake, onGiveBack, onMarkDone, onConfirmMarkDone, onDismissMarkDone, onRetry, onDismissError, onEdit, onDeleteTask, voiceNote, voiceNoteCallbacks)`: stateless apart from three flags it holds itself: `showDeleteConfirmation` (`remember`), `showGiveBackConfirmation` and `showPeople` (`rememberSaveable`). The mark-done dialog is driven by `state.showMarkDoneConfirmation` instead.
+- `TaskDetailsContent(state, onBack, onTake, onGiveBack, onMarkDone, onConfirmMarkDone, onDismissMarkDone, onRefresh, onDismissError, onEdit, onDeleteTask, voiceNote, voiceNoteCallbacks)`: stateless apart from three flags it holds itself: `showDeleteConfirmation` (`remember`), `showGiveBackConfirmation` and `showPeople` (`rememberSaveable`). The mark-done dialog is driven by `state.showMarkDoneConfirmation` instead.
 - Private composables: `Body`, `PeopleSheet`, `SubtitleText`, `Actions`, `ErrorLine`. `whenLine(task, rangeFormat)` (internal) builds the time line.
 - The file also holds nine internal previews: `TaskDetailsOpenPreview`, `TaskDetailsTakenPreview`, `TaskDetailsYoursPreview`, `TaskDetailsDonePreview`, `TaskDetailsVoiceNoteOwnerPreview`, `TaskDetailsVoiceNoteVolunteerPreview`, `TaskDetailsLoadErrorPreview`, `TaskDetailsSaveErrorPreview` and `TaskDetailsTaskChangedPreview`.
 - `ui/task/details/TaskMapCard.kt`: `TaskMapCard(location: GeoPosition, address: String, modifier)` draws a `MapCard` 123 dp high with one `MapPin` of kind `MapPinKind.TASK`, and the address under it when not blank. The pin comes from the internal `taskMapPin(location)`, which returns a `TaskMapPin(kind, position)`; its position is also the camera center of the map. The file has one preview, `TaskMapCardPreview`.

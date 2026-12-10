@@ -19,6 +19,7 @@ import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -82,11 +83,27 @@ class EventRepositoryFirebase(
         waitingCreations().filterValues { userId in (it["members"] as? List<*>).orEmpty() }
     val stored =
         try {
+          // A malformed or damaged document yields no event instead of emptying the list. A
+          // cancellation and a failure of the storage itself, offline included, are rethrown: they
+          // are not about this one document.
           eventCollection
               .whereArrayContains("members", userId)
               .getOrThrowIfNotCached()
               .documents
-              .map { documentToEvent(it) }
+              .mapNotNull {
+                try {
+                  documentToEvent(it)
+                } catch (e: Exception) {
+                  if (
+                      e is CancellationException ||
+                          e is FirebaseFirestoreException ||
+                          e is NotCachedException
+                  )
+                      throw e
+                  Log.w(TAG, "Skipping event ${it.id} that could not be read", e)
+                  null
+                }
+              }
         } catch (e: NotCachedException) {
           // Offline, a user whose only events were created offline has none in the cache.
           if (created.isEmpty()) throw e else emptyList()

@@ -29,10 +29,10 @@ Image handling (`EventImageHandler`):
 
 - Picking an image (`updateImage`): ignored while the form is saving. The form is put in `isSaving = true`, the picked `Uri` is copied on the IO dispatcher into a temporary file `temp-event-image-*.<ext>` in the cache directory (the extension comes from the MIME type, `jpg` when unknown).
   - If the file is larger than 10 MB (`isProfilePictureTooLarge`, shared with the profile feature), the temporary file is deleted and the form shows `R.string.profile_picture_too_large`: "Profile pictures must be 10 MB or smaller.".
-  - Otherwise the file is uploaded with `imageStorage.upload(storedImage, "events")`, and the returned URL becomes `imageUrl` in the form state with `isSaving = false`.
-  - On the create form, the previously set image (if any, and different from the new URL) is then deleted from storage. If that deletion fails, the new image stays and the form shows its save error message.
+  - Otherwise the file is uploaded with `imageStorage.upload(storedImage, "events")`, within `uploadTimeoutMs` when the handler has one (a longer upload is handled like a failed one, and the Firebase upload is cancelled too if the file is still being sent), and the returned URL becomes `imageUrl` in the form state with `isSaving = false`.
+  - On the create form, the previously set image (if any, and different from the new URL) is then deleted from storage. If that deletion fails, the failure is only logged: the new image stays and no error shows.
   - On the edit form (`defersImageDeletion` is true for `EditEventUIState`), the previous image is not deleted from storage, because the stored event still points to it.
-  - If the upload fails, the form state gets `imageUrl = null`, `isSaving = false` and the save error message of the form. If reading the picked file fails, only `isSaving = false` and the error are set.
+  - If the upload fails, the form state gets `imageUrl = null`, `isSaving = false` and the image error of the form (`imageSaveErrorResId`: "Unable to add the image." on the create form, the save error of the form on the edit form). If reading the picked file fails, only `isSaving = false` and the error are set.
   - The temporary file is always deleted at the end, in a `NonCancellable` block.
 - Deleting the image: `requestDeleteImage` opens the confirmation (`showDeleteImageConfirmation = true`) only if the form has an image. `cancelDeleteImage` closes it. `confirmDeleteImage` sets `imageUrl = null`, closes the dialog and, on the create form only, deletes the file from storage in a `NonCancellable` IO coroutine (a failure is only logged).
 
@@ -47,7 +47,7 @@ File `ui/event/EventForm.kt`.
 
 - `EventFormTestTags`: the test tags of the event forms, the same on both screens: top bar, fields and their errors, places listed under the location, image area, delete-image and discard dialogs, button, spinner and save error. Each screen keeps only its own tags (`CreateEventScreenTestTags.SCREEN`; `EditEventScreenTestTags.SCREEN`, `LOADING`, `FETCH_ERROR`).
 - `EventFormLabels(title, back, submit)`: the texts that differ between the two forms.
-- `EventFormTopBar(labels, onBack)`, `EventFormSaveBar(labels, canSubmit, isSaving, errorMsg, onSubmit)` (the error line above the button, which shows a spinner while saving) and `EventFormColumn(padding, content)` (the scrolling column of the fields).
+- `EventFormTopBar(labels, onBack)`, `EventFormSaveBar(labels, canSubmit, isSaving, errorMsg, onSubmit)` (the error line above the button, which shows a spinner while saving) and `EventFormColumn(padding, content)` (the scrolling column of the fields). They hold only the event tags and the look of the event button; the bars themselves are the shared `FormTopBar`, `FormSaveBar` and `formColumn` of [[Form components]].
 
 File `ui/event/EventImage.kt`.
 
@@ -74,14 +74,13 @@ Public functions:
 
 Top-level helpers in the same file:
 
-- `computeStartDateTime(date, time, zone)` and `computeEndDateTime(date, time, zone)`: build a `ZonedDateTime` from a date, a time (defaulting to `START_OF_DAY` / `END_OF_DAY`) and a zone; `null` when the date is `null`.
 - `validateEventName(name, edited)`: `FieldError.EMPTY_EVENT_NAME` if edited and blank, else `null`.
 - `isEventFormValid(isLoaded, name, startDateTime, endDateTime, nameError, endDateError)`: the validity rule above.
 - `checkStoredEventOnSaveFailed(eventId, eventsRepository, saveTimeoutMs, logTag, error)`: after a failed or timed-out save, reads the event back with `getEvent` under `withTimeout(saveTimeoutMs)`. Returns the stored event, or `null` when the read times out or fails. Cancellation is rethrown. Used by the create ViewModel; the edit ViewModel does its own read-back in a private `onSaveFailed`.
 
 File `ui/event/EventImageHandler.kt`.
 
-`class EventImageHandler(imageStorage: ImageStorage, ioDispatcher: CoroutineDispatcher)` works on any state `S : EventImageState<S>` and knows neither screen. Public functions: `requestDeleteImage`, `cancelDeleteImage`, `confirmDeleteImage`, `deleteTemporaryImage(file)`, `updateImage(...)`.
+`class EventImageHandler(imageStorage: ImageStorage, ioDispatcher: CoroutineDispatcher, uploadTimeoutMs: Long? = null)` (the create form passes 60 s, the edit form none) works on any state `S : EventImageState<S>` and knows neither screen. Public functions: `requestDeleteImage`, `cancelDeleteImage`, `confirmDeleteImage`, `deleteTemporaryImage(file)`, `updateImage(...)`.
 
 File `ui/event/EventImageState.kt`.
 

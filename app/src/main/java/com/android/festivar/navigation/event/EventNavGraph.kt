@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.navigation.event
 
 import android.os.Bundle
@@ -60,10 +61,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
     }
   }
   composable(route = AppScreens.CreateEvent.name) { backStackEntry ->
-    val navigator = CreateEventNavigator(navController)
-    val leave: () -> Unit = {
-      if (navController.currentBackStackEntry == backStackEntry) navigator.onBack()
-    }
+    val navigator = CreateEventNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       CreateEventScreen(
           viewModel =
@@ -76,8 +74,8 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
                     },
                 )
               },
-          onBack = leave,
-          onCreated = leave,
+          onBack = navigator.onBack,
+          onCreated = navigator.onCreated,
       )
     }
   }
@@ -114,9 +112,12 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
   ) { backStackEntry ->
     val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
     val navigator = EventMapNavigator(navController)
-    RequireSignedIn(navController, dataRepository) {
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      // Keyed by user: what the map shows depends on their role in the event
       EventMapScreen(
-          viewModel(key = eventId) { EventMapViewModel(dataRepository, eventId) },
+          viewModel(key = "$eventId:${firebaseUser.uid}") {
+            EventMapViewModel(dataRepository, eventId, firebaseUser.uid)
+          },
           onBack = navigator.onBack,
       )
     }

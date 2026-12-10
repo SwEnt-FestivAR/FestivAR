@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.images
 
 import androidx.core.net.toUri
@@ -34,7 +35,7 @@ class ImageStorageFirebase(private val storageRef: StorageReference) : ImageStor
 
   /**
    * Uploads a [storedImage] to the specified [subFolder] in Firebase Storage and returns its
-   * download URL.
+   * download URL. A cancelled upload also cancels the Firebase upload task.
    */
   override suspend fun upload(
       storedImage: StoredImage,
@@ -49,7 +50,14 @@ class ImageStorageFirebase(private val storageRef: StorageReference) : ImageStor
               ?: URLConnection.guessContentTypeFromName(storedImage.fileName)
               ?: "image/png"
       val metadata = StorageMetadata.Builder().setContentType(contentType).build()
-      ref.putFile(storedImage.uri, metadata).await()
+      val uploadTask = ref.putFile(storedImage.uri, metadata)
+      try {
+        uploadTask.await()
+      } catch (e: CancellationException) {
+        // await() alone leaves the upload running: an abandoned file would land with no URL kept.
+        uploadTask.cancel()
+        throw e
+      }
       val downloadUrl = ref.downloadUrl.await().toString()
       return downloadUrl.ifBlank {
         throw IOException("Image upload did not return a valid download URL.")
