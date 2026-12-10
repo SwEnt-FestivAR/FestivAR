@@ -67,6 +67,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.festivar.R
 import com.android.festivar.model.ar.ArSupportProvider
 import com.android.festivar.model.event.EventsRepository
@@ -222,9 +224,20 @@ internal fun arEntryViewModel(
     eventsRepository: EventsRepository,
 ): ArEntryViewModel {
   val context = LocalContext.current.applicationContext
-  return viewModel {
-    ArEntryViewModel(ArSupportProvider.of(context), eventId, userId, eventsRepository)
-  }
+  return viewModel(factory = arEntryViewModelFactory(eventId, userId, eventsRepository, context))
+}
+
+/**
+ * What builds the view model of [arEntryViewModel], with the AR support of [context]. It is outside
+ * the composable so that its lambda is a plain one, not one Compose remembers.
+ */
+private fun arEntryViewModelFactory(
+    eventId: String,
+    userId: String,
+    eventsRepository: EventsRepository,
+    context: Context,
+) = viewModelFactory {
+  initializer { ArEntryViewModel(ArSupportProvider.of(context), eventId, userId, eventsRepository) }
 }
 
 private fun Context.hasCamera() =
