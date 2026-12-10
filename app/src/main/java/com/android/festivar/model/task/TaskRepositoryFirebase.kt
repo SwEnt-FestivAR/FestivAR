@@ -49,7 +49,7 @@ class TaskRepositoryFirebase(
     },
 ) : TasksRepository {
 
-  private val userRepo by lazy { UsersRepositoryFirebase(db) }
+  private val userRepo by lazy { UsersRepositoryFirebase(db, pendingChanges, isOnline) }
 
   private val taskCollection
     get() = db.collection(TASK_COLLECTION_PATH)
