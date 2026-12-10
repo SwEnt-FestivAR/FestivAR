@@ -14,13 +14,15 @@
     <color name="settings_on_background_dark">#FFF2F4EC</color>
     <color name="settings_on_surface_dark">#FFF2F4EC</color>
 
-    <!-- Logo colours. None of them has a night value: the burst is lime in both modes, and the
-         start screen takes the _light colours in splash_icon and the _dark ones in
-         splash_icon_night, which Theme.App.Starting names like it names the background. Copies of
-         ui/theme/Color.kt (brandLime for the burst, onBackgroundLight/Dark for "Festiv",
-         primaryLight/Dark for the box, onPrimaryLight/Dark for "AR"), since the system draws the
-         start screen before Compose starts. -->
-    <color name="logo_burst">#FFD9FF3D</color>
+    <!-- Logo colours. None of them has a night value: the logo is the launcher icon look in both
+         modes, the ink burst (logo_burst, a copy of primaryLight in ui/theme/Color.kt) on the lime
+         tile (logo_tile, a copy of brandLime and the same lime as ic_launcher_background). The
+         start screen takes the _light wordmark colours in splash_icon and the _dark ones in
+         splash_icon_night, which Theme.App.Starting names like it names the background
+         (onBackgroundLight/Dark for "Festiv", primaryLight/Dark for the box, onPrimaryLight/Dark
+         for "AR"). They are copies since the system draws the start screen before Compose starts. -->
+    <color name="logo_burst">#FF17180F</color>
+    <color name="logo_tile">#FFD9FF3D</color>
     <color name="splash_festiv_light">#FF17180F</color>
     <color name="splash_festiv_dark">#FFF2F4EC</color>
     <color name="splash_ar_box_light">#FF17180F</color>

@@ -1,14 +1,23 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.offline
 
+import com.android.festivar.model.chat.CHAT_ACTION_FIELDS
+import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
+import com.android.festivar.model.chat.ChatMessageReplayer
 import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
+import com.android.festivar.model.event.EVENT_ACTION_FIELDS
+import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EventCreationReplayer
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.MemberActionReplayer
+import com.android.festivar.model.task.TASK_ACTION_FIELDS
+import com.android.festivar.model.task.TASK_COLLECTION_PATH
 import com.android.festivar.model.task.TaskActionReplayer
-import com.android.festivar.model.task.TaskPendingChangeReplayer
 import com.android.festivar.model.task.TaskRepositoryFirebase
+import com.android.festivar.model.user.USER_ACTION_FIELDS
+import com.android.festivar.model.user.USER_COLLECTION_PATH
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
@@ -55,29 +64,36 @@ object PendingChangesSyncProvider {
   }
 
   /**
-   * The replayers of the app on [db]: the task edits, and the task and member actions done on the
-   * server as it is. Their repositories have no change waiting and are always online, so that an
-   * action replayed is not read as already done, and is written at once. They all use [db], the
-   * chats too: a kick reads them, and the app-wide chat repository may hold another instance.
+   * The replayers of the app on [db]: the task, event, user and chat edits, and the event
+   * creations, the task and member actions and the messages done on the server as it is. Their
+   * repositories have no change waiting and are always online, so that an action replayed is not
+   * read as already done, and is written at once. They all use [db], the chats too: a kick reads
+   * them, and the app-wide chat repository may hold another instance.
    */
   internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
     val none = PendingChangesStore()
     val tasks = TaskRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
+    val events = EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true })
     val server =
         DataRepositoryFirebase(
             tasksRepository = tasks,
-            eventsRepository =
-                EventRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
+            eventsRepository = events,
             usersRepository =
                 UsersRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
-            chatRepository = ChatRepositoryFirebase(db),
+            chatRepository =
+                ChatRepositoryFirebase(db, pendingChanges = { none }, isOnline = { true }),
             pendingChangesStore = { none },
             online = { true },
         )
     return listOf(
-        TaskPendingChangeReplayer(db),
+        EditReplayer(db, TASK_COLLECTION_PATH, TASK_ACTION_FIELDS, "task"),
+        EditReplayer(db, EVENT_COLLECTION_PATH, EVENT_ACTION_FIELDS, "event"),
+        EditReplayer(db, USER_COLLECTION_PATH, USER_ACTION_FIELDS, "user"),
+        EditReplayer(db, CHAT_COLLECTION_PATH, CHAT_ACTION_FIELDS, "chat"),
+        EventCreationReplayer(server, events::readStoredEvent),
         TaskActionReplayer(server, tasks::readStoredTask),
         MemberActionReplayer(server),
+        ChatMessageReplayer(server),
     )
   }
 

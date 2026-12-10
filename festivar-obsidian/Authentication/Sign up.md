@@ -31,7 +31,11 @@ The "Create account" button is enabled only when `SignUpUIState.canSubmit` is tr
 - the password equals the confirmation;
 - no sign-up is running.
 
-No message explains an invalid email: the button just stays disabled. The Done key of the keyboard in the confirmation field has no action attached, so the form is submitted only with the button.
+No message explains an invalid email: the button just stays disabled. The Done key of the keyboard in the confirmation field submits the form when `canSubmit` is true and the app is online, like the button.
+
+**Offline**
+
+The screen reads `LocalIsOnline`. Offline, the "Create account" button is disabled with "Needs a connection." (`offline_needs_server`) under it, and the Done key does nothing. The "Sign in" button of the footer and the back arrow stay enabled, the typed text is kept, and the button is enabled again by itself when the connection is back. `canSubmit` does not depend on the connection.
 
 **Submitting**
 

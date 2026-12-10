@@ -96,8 +96,8 @@ class EventRepositoryFirebaseTest {
    * roles as names.
    */
   @Test
-  fun toFirestoreData_serializesEventFields() {
-    val data = invokeToFirestoreData(event)
+  fun toStoredData_serializesEventFields() {
+    val data = event.toStoredData()
 
     assertEquals(event.eventId, data["eventId"])
     assertEquals(event.title, data["title"])
@@ -205,6 +205,26 @@ class EventRepositoryFirebaseTest {
       assertEquals(listOf(coded), repository.getEventsByJoinCode(joinCodeOf(coded)))
     } finally {
       events.document(coded.eventId).delete().await()
+      broken.delete().await()
+    }
+  }
+
+  /**
+   * Breaks if one malformed event of a user makes the whole fetch of their events fail, instead of
+   * being left out of the result.
+   */
+  @Test
+  fun getEventsForUser_skipsAMalformedDocumentAndReturnsTheGoodEventAlone() = runBlocking {
+    repository.addEvent(event)
+    val broken = Firebase.firestore.collection("events").document("${event.eventId}-broken")
+    // No title, so the mapper cannot build an event from it.
+    broken
+        .set(mapOf("eventId" to broken.id, "ownerId" to "user-1", "members" to listOf("user-1")))
+        .await()
+
+    try {
+      assertEquals(listOf(event), repository.getEventsForUser("user-1"))
+    } finally {
       broken.delete().await()
     }
   }
@@ -335,12 +355,21 @@ class EventRepositoryFirebaseTest {
     assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
   }
 
-  /** Breaks if the events of a user report a damaged event differently from getEvent. */
+  /**
+   * Breaks if an event listing a task that does not exist makes the whole fetch of a user's events
+   * fail, instead of being left out while the other events are still returned.
+   */
   @Test
-  fun getEventsForUser_withAMissingTaskThrowsIllegalState() = runBlocking {
+  fun getEventsForUser_leavesOutAnEventWithAMissingTask() = runBlocking {
+    val readable = event.copy(eventId = "${event.eventId}-readable")
+    repository.addEvent(readable)
     storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
 
-    assertThrowsOfType<IllegalStateException> { repository.getEventsForUser("user-1") }
+    try {
+      assertEquals(listOf(readable), repository.getEventsForUser("user-1"))
+    } finally {
+      Firebase.firestore.collection("events").document(readable.eventId).delete().await()
+    }
   }
 
   /** Breaks if the location of an event is not saved with its coordinates and read back. */
@@ -840,14 +869,6 @@ class EventRepositoryFirebaseTest {
     }
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
     if (message != null) assertEquals(message, thrown?.message)
-  }
-
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(event: Event): Map<String, Any?> {
-    val method =
-        EventRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Event::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, event) as Map<String, Any?>
   }
 
   private companion object {

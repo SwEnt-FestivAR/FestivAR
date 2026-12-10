@@ -52,6 +52,9 @@ import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.layout.FestivarBackButton
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
 object SignUpScreenTestTags {
@@ -73,6 +76,7 @@ fun SignUpScreen(
     onBackClick: () -> Unit = {},
     onSignUpSuccess: () -> Unit = {},
 ) {
+  val isOnline = LocalIsOnline.current
   var isPasswordVisible by remember { mutableStateOf(false) }
   val snackBarHostState = remember { SnackbarHostState() }
 
@@ -127,15 +131,23 @@ fun SignUpScreen(
             onConfirmPasswordChange = { viewModel.updateConfirmPassword(it) },
             isPasswordVisible = isPasswordVisible,
             onPasswordVisibilityChange = { isPasswordVisible = !isPasswordVisible },
-            onSubmit = { if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password) },
+            onSubmit = {
+              if (uiState.canSubmit && isOnline) viewModel.signUp(uiState.email, uiState.password)
+            },
             enabled = enabled,
         )
         Spacer(modifier = Modifier.height(20.dp))
-        SignUpButton(
-            enabled = uiState.canSubmit,
-            isLoading = uiState.isLoading,
-            onClick = { viewModel.signUp(uiState.email, uiState.password) },
-        )
+        OnlineOnly(
+            modifier = Modifier.fillMaxWidth(),
+            reason = OfflineReason.NEEDS_SERVER,
+            isOnline = isOnline,
+        ) { online ->
+          SignUpButton(
+              enabled = uiState.canSubmit && online,
+              isLoading = uiState.isLoading,
+              onClick = { viewModel.signUp(uiState.email, uiState.password) },
+          )
+        }
         Spacer(modifier = Modifier.height(24.dp))
         SignUpTerms()
         Spacer(modifier = Modifier.height(32.dp))

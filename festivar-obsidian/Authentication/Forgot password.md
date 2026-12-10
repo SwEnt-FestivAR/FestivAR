@@ -22,7 +22,9 @@ The forgot-password screen lets a person ask for a password reset email. It is o
 
 The ViewModel also has an error for a blank email, "Enter your email address" (`ForgotPasswordError.EMPTY_EMAIL`). The screen cannot trigger it: the button is disabled while the email is blank, and the Done key of the keyboard has no action attached.
 
-The screen has no offline handling of its own.
+**Offline**
+
+The screen reads `LocalIsOnline`. Offline, the send button is disabled with "Needs a connection." (`offline_needs_server`) under it. The back arrow and "Return to login" stay enabled, the typed email is kept, and the button is enabled again by itself when the connection is back. The Done key still has no action.
 
 ## Screen
 
