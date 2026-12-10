@@ -63,7 +63,7 @@ fun NavGraphBuilder.taskGraph(
       route = "${AppScreens.TaskOverview.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val navigator = TaskOverviewNavigator(navController)
+    val navigator = TaskOverviewNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val eventId =
@@ -114,7 +114,7 @@ fun NavGraphBuilder.taskGraph(
               },
           ),
   ) { backStackEntry ->
-    val navigator = TaskDetailsNavigator(navController)
+    val navigator = TaskDetailsNavigator(navController, backStackEntry)
     RequireSignedIn(
         navController,
         dataRepository,
@@ -137,6 +137,7 @@ fun NavGraphBuilder.taskGraph(
           onBack = navigator.onBack,
           onEdit = navigator.onEdit,
           onMapClicked = navigator.onMapClicked,
+          onPinLocation = navigator.onPinLocation,
           onTaskDeleted = navigator.onTaskDeleted,
       )
     }
@@ -156,7 +157,7 @@ fun NavGraphBuilder.taskGraph(
       )
     }
   }
-  // Reached through AppScreens.taskLocation(taskId), to pin a task on the map.
+  // Reached through AppScreens.taskLocation(taskId), from the "Pin it" of the task details.
   composable(
       route = "${AppScreens.TaskLocation.name}/{taskId}",
       arguments = listOf(navArgument("taskId") { type = NavType.StringType }),

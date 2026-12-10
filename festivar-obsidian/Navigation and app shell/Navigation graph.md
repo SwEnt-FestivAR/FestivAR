@@ -63,7 +63,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `CreateTask/{eventId}` | `eventId` | `CreateTaskScreen` (`CreateTaskViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onAddTask` |
 | `TaskDetails/{taskId}?from={from}` | `taskId`; `from`, default `TaskOrigin.EVENT.name` | `TaskDetailsScreen` (`TaskDetailsViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onOpenTask` (default `from`); `CreateTaskNavigator.onTaskCreated` (default `from`); `MyTasksNavigator.onOpenTask` (`from=MY_TASKS`) |
 | `EditTask/{taskId}` | `taskId` | `EditTaskScreen` (`EditTaskViewModel`) | `taskGraph` | yes | `TaskDetailsNavigator.onEdit` |
-| `TaskLocation/{taskId}` | `taskId` | `TaskLocationScreen` (`TaskLocationViewModel`) | `taskGraph` | yes | Nothing yet: the "Pin it" button of the task details is still to come |
+| `TaskLocation/{taskId}` | `taskId` | `TaskLocationScreen` (`TaskLocationViewModel`) | `taskGraph` | yes | `TaskDetailsNavigator.onPinLocation` ("Pin it") |
 | `MyTasks` | none | `MyTasksScreen` (`MyTasksViewModel`) | `taskGraph` | yes | My tasks tab (`BottomBarNavigator`) |
 | `AnnouncementFeed/{eventId}` | `eventId` | `AnnouncementFeedScreen` (`AnnouncementFeedViewModel`) | `announcementGraph` | yes | `EventDetailsNavigator.onAnnouncementsClicked` |
 | `CreateAnnouncement/{eventId}` | `eventId` | `CreateAnnouncementScreen` (`CreateAnnouncementViewModel`) | `announcementGraph` | yes | `AnnouncementFeedNavigator.onAddAnnouncement` |

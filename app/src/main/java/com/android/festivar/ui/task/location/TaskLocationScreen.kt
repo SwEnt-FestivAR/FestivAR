@@ -22,11 +22,11 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapErrorScreen
 import com.android.festivar.ui.components.map.MapLoadingScreen
 import com.android.festivar.ui.components.map.MapPinKind
-import com.android.festivar.ui.components.map.MapSheetTestTags
 import com.android.festivar.ui.components.map.PositionChoice
 import com.android.festivar.ui.components.map.PositionContent
 import com.android.festivar.ui.components.map.PositionContentTestTags
@@ -47,7 +47,7 @@ private val ErrorGap = 8.dp
 /** The tags of the save bar. It reads no title or back button tag: the map has its own. */
 private val saveBarTags =
     FormBarTags(
-        title = MapSheetTestTags.TITLE,
+        title = FestivarSheetTestTags.TITLE,
         backButton = TaskLocationScreenTestTags.BACK,
         submitButton = TaskLocationScreenTestTags.PLACE_HERE,
         saveError = TaskLocationScreenTestTags.SAVE_ERROR,

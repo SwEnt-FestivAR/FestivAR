@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components.map
+package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,9 +25,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Unit tests of the bottom sheet of the map screens. */
+/** Unit tests of the shared bottom sheet. */
 @RunWith(AndroidJUnit4::class)
-class MapSheetTest {
+class FestivarSheetTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val contentTag = "content"
@@ -35,7 +35,7 @@ class MapSheetTest {
 
   private fun setSheetWithContent(text: String?) {
     composeTestRule.setContent {
-      MapSheet(title = "Title", text = text) { Text("Content", Modifier.testTag(contentTag)) }
+      FestivarSheet(title = "Title", text = text) { Text("Content", Modifier.testTag(contentTag)) }
     }
   }
 
@@ -45,19 +45,19 @@ class MapSheetTest {
   /** Breaks if the sheet does not show the title and the line it was given. */
   @Test
   fun sheet_showsItsTitleAndItsLine() {
-    composeTestRule.setContent { MapSheet(title = "Title", text = "Line") }
+    composeTestRule.setContent { FestivarSheet(title = "Title", text = "Line") }
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.SHEET).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("Title")
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertTextEquals("Line")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.SHEET).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals("Title")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TEXT).assertTextEquals("Line")
   }
 
   /** Breaks if a sheet without a line still draws an empty one. */
   @Test
   fun sheetWithoutLine_hasNoTextNode() {
-    composeTestRule.setContent { MapSheet(title = "Title") }
+    composeTestRule.setContent { FestivarSheet(title = "Title") }
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TEXT).assertDoesNotExist()
   }
 
   /** Breaks if the line or the slot is drawn out of order or over the part above it. */
@@ -65,8 +65,10 @@ class MapSheetTest {
   fun sheet_stacksTheTitleTheLineAndTheContent() {
     setSheetWithContent(text = "Line")
 
-    assertTrue(boundsOf(MapSheetTestTags.TITLE).bottom <= boundsOf(MapSheetTestTags.TEXT).top)
-    assertTrue(boundsOf(MapSheetTestTags.TEXT).bottom <= boundsOf(contentTag).top)
+    assertTrue(
+        boundsOf(FestivarSheetTestTags.TITLE).bottom <= boundsOf(FestivarSheetTestTags.TEXT).top
+    )
+    assertTrue(boundsOf(FestivarSheetTestTags.TEXT).bottom <= boundsOf(contentTag).top)
   }
 
   /** Breaks if the slot is only shown when the sheet has a line. */
@@ -74,7 +76,7 @@ class MapSheetTest {
   fun sheetWithoutLine_showsTheContentBelowTheTitle() {
     setSheetWithContent(text = null)
 
-    assertTrue(boundsOf(MapSheetTestTags.TITLE).bottom <= boundsOf(contentTag).top)
+    assertTrue(boundsOf(FestivarSheetTestTags.TITLE).bottom <= boundsOf(contentTag).top)
   }
 
   /** Breaks if the sheet covers the map with a scrim, or lets a touch on it fall through. */
@@ -84,11 +86,11 @@ class MapSheetTest {
     composeTestRule.setContent {
       Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().testTag(mapTag).clickable { mapTaps++ })
-        MapSheet(title = "Title", modifier = Modifier.align(Alignment.BottomCenter))
+        FestivarSheet(title = "Title", modifier = Modifier.align(Alignment.BottomCenter))
       }
     }
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.SHEET).performTouchInput {
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.SHEET).performTouchInput {
       down(center)
       up()
     }
@@ -106,15 +108,15 @@ class MapSheetTest {
   fun previews_showTheSheetWithAndWithoutLineAndContent() {
     composeTestRule.setContent {
       Column {
-        MapSheetTitlePreview()
-        MapSheetTextPreview()
-        MapSheetContentPreview()
-        MapSheetTaskListPreview()
+        FestivarSheetTitlePreview()
+        FestivarSheetTextPreview()
+        FestivarSheetContentPreview()
+        FestivarSheetTaskListPreview()
       }
     }
 
-    composeTestRule.onAllNodesWithTag(MapSheetTestTags.TITLE).assertCountEquals(4)
-    composeTestRule.onAllNodesWithTag(MapSheetTestTags.TEXT).assertCountEquals(2)
+    composeTestRule.onAllNodesWithTag(FestivarSheetTestTags.TITLE).assertCountEquals(4)
+    composeTestRule.onAllNodesWithTag(FestivarSheetTestTags.TEXT).assertCountEquals(2)
     // One button to save the position, and one to open each of the three tasks
     composeTestRule.onAllNodes(hasClickAction()).assertCountEquals(4)
   }

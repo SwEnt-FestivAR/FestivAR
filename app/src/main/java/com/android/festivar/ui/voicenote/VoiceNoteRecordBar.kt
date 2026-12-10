@@ -176,7 +176,7 @@ private fun RecordButton(enabled: Boolean, callbacks: VoiceNoteCallbacks) {
   val colors = MaterialTheme.colorScheme
   Box(
       Modifier.size(48.dp)
-          .background(colors.primary, CircleShape)
+          .background(colors.primaryContainer, CircleShape)
           .semantics {
             role = Role.Button
             contentDescription = label
@@ -199,7 +199,7 @@ private fun RecordButton(enabled: Boolean, callbacks: VoiceNoteCallbacks) {
           },
       contentAlignment = Alignment.Center,
   ) {
-    Icon(Icons.Filled.Mic, contentDescription = null, tint = colors.onPrimary)
+    Icon(Icons.Filled.Mic, contentDescription = null, tint = colors.onPrimaryContainer)
   }
 }
 

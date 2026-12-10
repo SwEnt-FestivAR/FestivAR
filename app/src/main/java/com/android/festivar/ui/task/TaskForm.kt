@@ -50,6 +50,7 @@ object TaskFormTags {
   const val END_DATE_ERROR = "taskFormEndDateError"
   const val SAVE_ERROR = "taskFormSaveError"
   const val SUBMIT_BUTTON = "taskFormSubmitButton"
+  const val SAVING_INDICATOR = "taskFormSaving"
   const val DISCARD_DIALOG = "taskFormDiscardDialog"
   const val KEEP_EDITING_BUTTON = "taskFormKeepEditingButton"
   const val DISCARD_BUTTON = "taskFormDiscardButton"
@@ -62,6 +63,7 @@ private val taskFormBarTags =
         backButton = TaskFormTags.BACK_BUTTON,
         submitButton = TaskFormTags.SUBMIT_BUTTON,
         saveError = TaskFormTags.SAVE_ERROR,
+        savingIndicator = TaskFormTags.SAVING_INDICATOR,
     )
 
 /** What the user can do on a task form. Lets [TaskFormContent] stay stateless. */
@@ -88,7 +90,7 @@ class TaskFormActions(
  * @param actions Where the input of the user is reported.
  * @param labels The top bar title and the button text.
  * @param canSubmit Whether the button at the bottom can be pressed.
- * @param isSaving Whether the fields are disabled for a running save.
+ * @param isSaving Whether a save runs: the fields are disabled and the button shows a spinner.
  * @param errorMsg The string resource of the error shown above the button, or null for none.
  * @param maxAssignError The error shown under the people needed, or null for none.
  * @param locationSuggestions What the location field lists below the text;
@@ -118,6 +120,7 @@ fun TaskFormContent(
             errorMsg = errorMsg,
             tags = taskFormBarTags,
             onSubmit = actions.onSubmit,
+            isSaving = isSaving,
         )
       },
   ) { padding ->
