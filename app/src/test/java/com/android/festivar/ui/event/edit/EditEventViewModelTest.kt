@@ -825,6 +825,16 @@ class EditEventViewModelTest {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
+  /** Breaks if leaving before the event has loaded fails or fills the form. */
+  @Test
+  fun discardChangesWithoutALoadedEventKeepsTheForm() = runTest {
+    val formBefore = viewModel.uiState.value
+
+    viewModel.discardChanges()
+
+    assertEquals(formBefore, viewModel.uiState.value)
+  }
+
   /**
    * Breaks if a failed fetch shows no error or keeps loading, or a later fetch cannot load the
    * event.

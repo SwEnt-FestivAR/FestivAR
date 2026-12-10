@@ -302,6 +302,32 @@ class CreateEventScreenRobolectricTest {
     verify(exactly = 1) { onCreated(stored.single().eventId) }
   }
 
+  /** Breaks if back also leaves a form whose event is saved and about to be opened. */
+  @Test
+  fun backAfterTheEventIsCreatedDoesNothing() {
+    val onBack = mockk<() -> Unit>(relaxed = true)
+    val viewModel = CreateEventViewModel(dataRepository, creator.uid)
+    composeTestRule.setContent {
+      AppTheme { CreateEventScreen(viewModel = viewModel, onBack = onBack) }
+    }
+    viewModel.updateName("Summer festival")
+    viewModel.updateRange(
+        DateTimeRange(
+            startDate = LocalDate.now().plusWeeks(1),
+            endDate = LocalDate.now().plusWeeks(2),
+        )
+    )
+    viewModel.createEvent()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.createdEventId != null
+    }
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    verify(exactly = 0) { onBack() }
+  }
+
   /**
    * Breaks if an anonymous account, which may not create an event, is not sent back exactly once.
    */
