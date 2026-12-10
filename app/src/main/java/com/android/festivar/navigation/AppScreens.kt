@@ -29,10 +29,13 @@ enum class AppScreens {
   TaskDetails,
   EditTask,
   TaskMap,
+  TaskLocation,
   MyTasks,
   ChatsOverview,
   Chat,
   CreateChat,
+  EditChat,
+  ChatDetails,
   MyChats,
   Ar;
 
@@ -54,6 +57,8 @@ enum class AppScreens {
 
     fun taskMap(taskId: String) = "${TaskMap.name}/$taskId"
 
+    fun taskLocation(taskId: String) = "${TaskLocation.name}/$taskId"
+
     fun createAnnouncement(eventId: String) = "${CreateAnnouncement.name}/$eventId"
 
     fun announcementDetails(eventId: String, announcementId: String) =
@@ -69,6 +74,10 @@ enum class AppScreens {
     fun chat(eventId: String, chatId: String) = "${Chat.name}/$eventId/$chatId"
 
     fun createChat(eventId: String) = "${CreateChat.name}/$eventId"
+
+    fun chatDetails(eventId: String, chatId: String) = "${ChatDetails.name}/$eventId/$chatId"
+
+    fun editChat(chatId: String) = "${EditChat.name}/$chatId"
 
     /**
      * The AR view of the event [eventId]. [title], the name of the event, is shown at the top of

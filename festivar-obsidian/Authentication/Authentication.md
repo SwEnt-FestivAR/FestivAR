@@ -21,6 +21,7 @@ Signing out and upgrading an anonymous account to a real one are done from the p
 
 - App start: events overview if a user is signed in, else [[Log in]].
 - [[Log in]] to [[Sign up]] or [[Forgot password]], and back.
+- Offline, the server actions of the three screens are greyed out with "Needs a connection." and the links between them keep working; a signed-in user who starts the app offline still lands on the events overview.
 - A successful sign-in or sign-up opens the events overview ([[Events]]) and clears the back stack.
 - A sign-out, or a protected route opened without a user, opens [[Log in]] and clears the back stack.
 

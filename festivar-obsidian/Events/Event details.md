@@ -11,7 +11,7 @@ The event details screen is the page of one event. Every member sees its title, 
 ## Behaviour
 
 - Reached by tapping a card on [[Events overview]], or after joining or opening an event on [[Join event]], or right after creating an event on [[Create event]].
-- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), and when the user swipes the page down, so changes made on other screens or by other people show up.
+- The event is loaded each time the screen reaches `ON_RESUME` (`fetchEvent()`), and when the user swipes the page down, so changes made on other screens or by other people show up. The screen does not reload when the connection comes back (resume or swipe do).
   - Until the first load ends, a progress indicator is shown in the middle of the screen.
   - A reload keeps the event shown, with the swipe indicator at the top, until its result arrives.
   - If the first load fails, the error "Something wrong happened while fetching the event. Please try again" is shown in the middle with "Retry".
@@ -25,7 +25,7 @@ The event details screen is the page of one event. Every member sees its title, 
   4. Description, when not blank.
   5. Open tasks card (with `CAN_SEE_TASK`): the number of tasks that are not completed, "of <total>", and "tasks still open".
   6. Join code row: the label "JOIN CODE", the code from `joinCodeOf(event)`, and a share button ("Share the join code"). The code is selectable so it can be copied. The share button opens the Android share sheet with the text "Join this event on FestivAR with the code <code>", so the member picks the app to send it with (WhatsApp, mail, SMS...). Every member sees the button.
-  7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view"; and the "Members" row (with `CAN_SEE_MEMBERS`).
+  7. Links card: "Announcements"; "Chats" (with `CAN_SEE_CHAT`); "AR view" (greyed out while offline: alpha 0.38, not clickable, no message, as the AR screens need a connection, see [[AR entry checks]]); and the "Members" row (with `CAN_SEE_MEMBERS`).
   8. Map card centred on the event location with the event pin, only when the event has a location. With `CAN_SEE_TASK` it also shows a pin, without title, for each task that has a location, pins that would overlap being drawn as one. Tapping the card opens the full-screen map of the event.
   9. Bottom bar (with `CAN_SEE_TASK`): the "See tasks" button.
 - Deleting: "Delete event" opens the dialog "Delete <title>?" / "Its tasks, structures and team go with it. This cannot be undone." with "Delete" and "Keep it". Confirming calls `deleteEvent()`. On success the screen calls `onEventDeleted` and returns to the overview. On failure the event stays and a snackbar shows "Unable to delete the event. Please try again.".
@@ -46,7 +46,7 @@ Files in `ui/event/details/`.
 - `EventDetailsScreen(viewModel, onBack, onTasksButtonClicked, onAnnouncementsClicked, onChatsClicked, onEditClicked, modifier, onEventDeleted, onKicked, onArClicked: (title: String) -> Unit)` in `EventDetailsScreen.kt`: collects `uiState`, fetches on `ON_RESUME`, and calls the latest `onEventDeleted` / `onKicked` (through `rememberUpdatedState`) when `isDeleted` / `isKicked` become true. It builds `EventDetailsActions` and draws the private `EventDetailsContent`.
 - `EventDetailsActions`: `onBack`, `onTasksButtonClicked`, `onAnnouncementsClicked`, `onChatsClicked`, `onArClicked`, `onEditClicked`, `onDeleteEvent`, `onChangeRole(userId, newRole)`, `onKick(userId)`, `onErrorShown`, `onRefresh`.
 - `EventDetailsContent` (private): `Scaffold` with `EventDetailsTopBar`, `EventDetailsBottomBar`, a `NoticeSnackbar` host (shown when an event is loaded and `errorMsg` is set), and the body: a `RefreshableStateList` (see [[Refreshable state list]]) given `isLoading`, `hasNoItems = event == null`, the fetch error when `hasLoadError`, `onRefresh` and the page padding, which shows `EventInfo` as its only item with `page(event)`. It holds `showDeleteConfirmation` in `rememberSaveable` and draws the delete `FestivarConfirmDialog`.
-- `EventInfo`, `OpenTasksStat`, `JoinCodeRow`, `EventLinks`, `EventLinkRow` (private) draw the sections above.
+- `EventInfo`, `OpenTasksStat`, `JoinCodeRow`, `EventLinks`, `EventLinkRow(..., enabled = true)` (private) draw the sections above.
 - `shareJoinCodeIntent(text)` (internal): a chooser around a plain text `Intent.ACTION_SEND` holding `text`. `JoinCodeRow` starts it with `LocalContext.current`; the ViewModel takes no part in sharing.
 - `MembersEntry(event, state, actions, startOpen = false)` in `EventDetailsMembers.kt`: the `PeopleRow`, the `UserListBottomSheet`, and the private `MemberActions`, which switches between `MemberDialog`, `OptionPickerDialog` and two `FestivarConfirmDialog`s. State held with `rememberSaveable`: `showMembers`, `selectedId`, and per member `pickingRole`, `pendingRole`, `confirmingKick`.
 - `EventMembers.kt`: `Event.membersByRole()` sorts members by descending `Role.ordinal`; `Event.tasksOf(userId)` counts the tasks whose `assignees` contain the user.

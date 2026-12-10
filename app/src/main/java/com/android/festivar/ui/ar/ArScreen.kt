@@ -242,7 +242,8 @@ fun ArScreen(
  * What the AR screen stacks, without logic: the [camera], [ArFailedMessage] over it when [state]
  * failed, whose "Retry" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow that
  * calls [onBack], and the controls of the layout, which call [actions]. The camera is a parameter
- * so that a test can put a stand-in there.
+ * so that a test can put a stand-in there. An event that is gone gets [ArGoneMessage] there
+ * instead, whose button leaves through [onBack].
  */
 @Composable
 fun ArScreenContent(
@@ -256,7 +257,8 @@ fun ArScreenContent(
 ) {
   Box(modifier.fillMaxSize()) {
     camera()
-    if (state.failed) ArFailedMessage(onRetry = onRetry)
+    if (state.isGone) ArGoneMessage(onClose = onBack)
+    else if (state.failed) ArFailedMessage(onRetry = onRetry)
     ArOverlay(state = state, title = title, onBack = onBack, actions = actions)
   }
 }

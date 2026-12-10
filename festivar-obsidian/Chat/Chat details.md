@@ -5,7 +5,7 @@ area: Chat
 ---
 # Chat details
 
-The chat details screen shows one chat: a header with its name and its event, the number of its members and the members with their role. A user whose role may edit the chat gets a three-dot menu to edit or delete it. The screen has no route yet, so it cannot be reached in the app (see Navigation).
+The chat details screen shows one chat: a header with its name and its event, the number of its members and the members with their role. A user whose role may edit the chat gets a three-dot menu to edit or delete it.
 
 ## Behaviour
 
@@ -78,7 +78,7 @@ Public functions: `load()`, `deleteChat()`, `clearError()`.
 
 ## Navigation
 
-The screen has no route and no navigator yet: nothing in `chatGraph` or `AppScreens` opens it. Its callbacks are `onBack`, `onEditChat(chatId)` and `onChatDeleted`; there is no edit chat screen for `onEditChat` to open (see [[Chat]]).
+The route is `ChatDetails/{eventId}/{chatId}`, opened from [[Chat conversation]]. `ChatDetailsNavigator` provides `onBack`, `onEditChat(chatId)`, which opens [[Edit chat]], and `onChatDeleted`, which pops back to the chats overview of the event. Each acts only while the chat details entry is the current one.
 
 ## Files
 
