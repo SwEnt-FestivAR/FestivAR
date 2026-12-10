@@ -60,6 +60,9 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.RetryButtonTestTags
+import com.android.festivar.ui.task.details.FakeAudioRepository
+import com.android.festivar.ui.task.details.FakeVoicePlayer
+import com.android.festivar.ui.task.details.FakeVoiceRecorder
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
@@ -1526,6 +1529,41 @@ class ChatScreenRobolectricTest {
   }
 
   /**
+   * Breaks if the chat screen does not give the moves in a voice message to the view model, which
+   * then loads that message paused at the place tapped.
+   */
+  @Test
+  fun chatScreenMovesTheVoiceMessageThroughTheViewModel() {
+    val player = FakeVoicePlayer()
+    val dataRepo =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = UsersRepositoryLocal(listOf(userCamille, userVous)),
+            chatRepository = ScriptedChatRepository(sampleChat.copy(messages = voiceMessages())),
+        )
+    val viewModel =
+        ChatViewModel(
+            "e1",
+            "c1",
+            dataRepo,
+            "u2",
+            voiceNoteServices =
+                VoiceNoteServices(FakeVoiceRecorder(), FakeAudioRepository(), player),
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+    composeTestRule.setContent { AppTheme { ChatScreen(viewModel = viewModel) } }
+    composeTestRule.waitForIdle()
+
+    composeTestRule
+        .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))[1]
+        .performTouchInput { click(center) }
+
+    assertEquals(PlayerState.Paused(SECOND_VOICE_URL), player.state.value)
+    assertEquals(Duration.ofSeconds(7), player.position.value)
+  }
+
+  /**
    * Shows a chat with two voice messages of 14 s, the [player] being 5 s into one of them, and
    * gives their moves to [onSeek].
    */
@@ -1533,7 +1571,30 @@ class ChatScreenRobolectricTest {
       player: PlayerState,
       onSeek: (String, Duration) -> Unit = { _, _ -> },
   ) {
-    val voiceMessages =
+    composeTestRule.setContent {
+      AppTheme {
+        ChatContent(
+            state =
+                ChatUiState(
+                    chat = sampleChat.copy(messages = voiceMessages()),
+                    isLoading = false,
+                    isMember = true,
+                ),
+            currentUserId = "u2",
+            voiceNoteState =
+                VoiceNoteUiState(
+                    canManage = true,
+                    player = player,
+                    position = Duration.ofSeconds(5),
+                ),
+            onSeek = onSeek,
+        )
+      }
+    }
+  }
+
+  /** Two voice messages of 14 s, sent by Camille. */
+  private fun voiceMessages() =
         listOf(FIRST_VOICE_URL, SECOND_VOICE_URL).mapIndexed { index, url ->
           ChatMessage(
               messageId = "v$index",
@@ -1551,27 +1612,6 @@ class ChatScreenRobolectricTest {
                   ),
           )
         }
-    composeTestRule.setContent {
-      AppTheme {
-        ChatContent(
-            state =
-                ChatUiState(
-                    chat = sampleChat.copy(messages = voiceMessages),
-                    isLoading = false,
-                    isMember = true,
-                ),
-            currentUserId = "u2",
-            voiceNoteState =
-                VoiceNoteUiState(
-                    canManage = true,
-                    player = player,
-                    position = Duration.ofSeconds(5),
-                ),
-            onSeek = onSeek,
-        )
-      }
-    }
-  }
 
   /** The time shown by each voice message, in the order of the chat. */
   private fun durations() =
