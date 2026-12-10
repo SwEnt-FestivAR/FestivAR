@@ -843,4 +843,25 @@ class JoinEventViewModelTest {
     assertEquals(0, events.writes)
     assertEquals(0, users.writes)
   }
+
+  /**
+   * Breaks if looking up again keeps the first result or ignores an unchanged code as `setCode`
+   * does.
+   */
+  @Test
+  fun lookingAnUnchangedCodeUpAgainFindsTheEventTheFirstLookupMissed() {
+    val repository = EventsRepositoryLocal(listOf(fete))
+    val viewModel = viewModel(eventsRepository = repository)
+    viewModel.setCode("NOEL12")
+    assertTrue(viewModel.uiState.value.notFound)
+
+    runBlocking { repository.addEvent(noel) }
+    viewModel.setCode("NOEL12")
+    assertTrue(viewModel.uiState.value.notFound)
+
+    viewModel.lookUpAgain()
+
+    assertEquals("noel-12", viewModel.uiState.value.matches.single().id)
+    assertFalse(viewModel.uiState.value.notFound)
+  }
 }

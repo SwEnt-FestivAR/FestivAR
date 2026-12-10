@@ -833,6 +833,7 @@ class DataRepositoryLocalTest {
     // A mock: the real store writes JSON, which a plain unit test cannot.
     val waiting = mockk<PendingChangesStore>()
     every { waiting.changes } returns MutableStateFlow(emptyList())
+    every { waiting.isWaiting(any(), any()) } returns false
     every { waiting.isWaiting(any(), "t1") } returns true
     dataRepository =
         DataRepositoryLocal(

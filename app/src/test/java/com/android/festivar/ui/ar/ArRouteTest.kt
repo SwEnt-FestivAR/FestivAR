@@ -4,11 +4,18 @@
 package com.android.festivar.ui.ar
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
@@ -228,6 +235,74 @@ class ArRouteTest {
     assertEquals(1, checkAgains)
     // The screen is shown, so the objects of the event were read meanwhile: there are none.
     assertEquals(ArUiState(objectsLoaded = true), viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if the AR view does not lock the orientation while it is shown, or does not give back
+   * the one it found when it leaves: a rotation would drop the anchor, or the rest of the app would
+   * stay locked.
+   */
+  @Test
+  fun theArViewLocksTheOrientationUntilItLeaves() {
+    val viewModel = ArViewModel(EVENT, USER, data, noCompass)
+    var shown by mutableStateOf(false)
+    var activity: Activity? = null
+    composeTestRule.setContent {
+      activity = LocalActivity.current
+      if (shown) {
+        ArScreen(
+            title = TITLE,
+            onBack = {},
+            onCheckAgain = {},
+            viewModel = viewModel,
+            camera = camera,
+        )
+      }
+    }
+    val host = checkNotNull(activity)
+
+    composeTestRule.runOnUiThread {
+      host.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
+      shown = true
+    }
+    composeTestRule.waitForIdle()
+    assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, host.requestedOrientation)
+
+    composeTestRule.runOnUiThread { shown = false }
+    composeTestRule.waitForIdle()
+    assertEquals(ActivityInfo.SCREEN_ORIENTATION_USER, host.requestedOrientation)
+  }
+
+  /**
+   * Breaks if the AR view shown where no activity is given, as in a preview, crashes on the lock or
+   * its release, or locks an activity it was not given.
+   */
+  @Test
+  fun withoutAnActivityTheArViewLocksNothing() {
+    val viewModel = ArViewModel(EVENT, USER, data, noCompass)
+    var shown by mutableStateOf(true)
+    var activity: Activity? = null
+    composeTestRule.setContent {
+      activity = LocalActivity.current
+      CompositionLocalProvider(LocalActivity provides null) {
+        if (shown) {
+          ArScreen(
+              title = TITLE,
+              onBack = {},
+              onCheckAgain = {},
+              viewModel = viewModel,
+              camera = camera,
+          )
+        }
+      }
+    }
+    val host = checkNotNull(activity)
+    assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, host.requestedOrientation)
+
+    composeTestRule.runOnUiThread { shown = false }
+    composeTestRule.waitForIdle()
+
+    assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, host.requestedOrientation)
   }
 
   /**

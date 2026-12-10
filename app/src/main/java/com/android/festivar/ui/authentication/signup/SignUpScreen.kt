@@ -14,16 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +46,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.layout.FestivarBackButton
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
 object SignUpScreenTestTags {
@@ -73,6 +75,7 @@ fun SignUpScreen(
     onBackClick: () -> Unit = {},
     onSignUpSuccess: () -> Unit = {},
 ) {
+  val isOnline = LocalIsOnline.current
   var isPasswordVisible by remember { mutableStateOf(false) }
   val snackBarHostState = remember { SnackbarHostState() }
 
@@ -125,14 +128,22 @@ fun SignUpScreen(
           onConfirmPasswordChange = { viewModel.updateConfirmPassword(it) },
           isPasswordVisible = isPasswordVisible,
           onPasswordVisibilityChange = { isPasswordVisible = !isPasswordVisible },
-          onSubmit = { if (uiState.canSubmit) viewModel.signUp(uiState.email, uiState.password) },
+          onSubmit = {
+            if (uiState.canSubmit && isOnline) viewModel.signUp(uiState.email, uiState.password)
+          },
       )
       Spacer(modifier = Modifier.height(20.dp))
-      SignUpButton(
-          enabled = uiState.canSubmit,
-          isLoading = uiState.isLoading,
-          onClick = { viewModel.signUp(uiState.email, uiState.password) },
-      )
+      OnlineOnly(
+          modifier = Modifier.fillMaxWidth(),
+          reason = OfflineReason.NEEDS_SERVER,
+          isOnline = isOnline,
+      ) { online ->
+        SignUpButton(
+            enabled = uiState.canSubmit && online,
+            isLoading = uiState.isLoading,
+            onClick = { viewModel.signUp(uiState.email, uiState.password) },
+        )
+      }
       Spacer(modifier = Modifier.height(24.dp))
       SignUpTerms()
       Spacer(modifier = Modifier.height(32.dp))
@@ -147,13 +158,10 @@ private fun SignUpTopBar(onBackClick: () -> Unit) {
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    IconButton(onClick = onBackClick) {
-      Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = stringResource(R.string.signup_back),
-          tint = MaterialTheme.colorScheme.onSurface,
-      )
-    }
+    FestivarBackButton(
+        onBack = onBackClick,
+        contentDescription = stringResource(R.string.signup_back),
+    )
   }
 }
 
@@ -305,26 +313,16 @@ private fun SignUpButton(
     isLoading: Boolean,
     onClick: () -> Unit,
 ) {
-  Button(
-      onClick = onClick,
-      modifier = Modifier.fillMaxWidth().height(52.dp).testTag(SignUpScreenTestTags.SIGNUP_BUTTON),
+  val guardedSubmit = rememberActionGuard(isLoading, onClick)
+  FestivarPrimaryButton(
+      text =
+          if (isLoading) stringResource(R.string.signup_signing_up)
+          else stringResource(R.string.signup_create_account),
+      onClick = guardedSubmit,
       enabled = enabled,
-      shape = RoundedCornerShape(16.dp),
-      colors =
-          ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-              disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
-              disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          ),
-  ) {
-    Text(
-        text =
-            if (isLoading) stringResource(R.string.signup_signing_up)
-            else stringResource(R.string.signup_create_account),
-        style = MaterialTheme.typography.labelLarge,
-    )
-  }
+      isLoading = isLoading,
+      modifier = Modifier.testTag(SignUpScreenTestTags.SIGNUP_BUTTON),
+  )
 }
 
 @Composable
