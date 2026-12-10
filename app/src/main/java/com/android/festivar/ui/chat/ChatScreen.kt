@@ -682,8 +682,9 @@ private suspend fun LazyListState.keepVisible(
   withFrameNanos {}
   val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == messageId }
   if (item == null) {
-    val index =
-        days.flatMap { listOf<ChatMessage?>(null) + it }.indexOfFirst { it?.messageId == messageId }
+    // The list holds, for each day, its date header and then its messages.
+    val keys = days.flatMap { day -> listOf(null) + day.map { it.messageId } }
+    val index = keys.indexOf(messageId)
     if (index >= 0) animateScrollToItem(index)
     return
   }

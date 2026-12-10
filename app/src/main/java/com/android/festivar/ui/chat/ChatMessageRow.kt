@@ -141,7 +141,7 @@ fun ChatMessageRow(
             voiceContent = voiceContent,
             bubbleColor = bubbleColor,
             shape = shape,
-            bubbleModifier = bubbleModifier,
+            modifier = bubbleModifier,
             isCurrentUser = isCurrentUser,
             isPlaying = isPlaying,
             onTogglePlay = onTogglePlay,
@@ -233,7 +233,7 @@ private fun MessageContentColumn(
     voiceContent: MessageContent.Voice?,
     bubbleColor: Color,
     shape: RoundedCornerShape,
-    bubbleModifier: Modifier,
+    modifier: Modifier,
     isCurrentUser: Boolean,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
@@ -256,7 +256,7 @@ private fun MessageContentColumn(
           duration = voiceContent.voiceNote.duration,
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
-          modifier = bubbleModifier.width(ATTACHMENT_WIDTH).testTag("chatMessageVoicePlayer"),
+          modifier = modifier.width(ATTACHMENT_WIDTH).testTag("chatMessageVoicePlayer"),
           waveform = voiceContent.voiceNote.waveform,
           position = position,
       )
@@ -265,7 +265,7 @@ private fun MessageContentColumn(
           color = bubbleColor,
           shape = shape,
           border = BorderStroke(thinBorderWidth, MaterialTheme.colorScheme.outline),
-          modifier = bubbleModifier,
+          modifier = modifier,
       ) {
         if (imageUrl != null) {
           Column(
