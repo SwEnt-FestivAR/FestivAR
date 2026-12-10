@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
-package com.android.festivar.ui.components.map
+package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,30 +23,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.android.festivar.ui.components.layout.floatingShadow
+import com.android.festivar.ui.components.map.MapPinImage
+import com.android.festivar.ui.components.map.MapPinKind
 import com.android.festivar.ui.theme.AppTheme
 
-/** Test tags of [MapSheet]. */
-object MapSheetTestTags {
-  const val SHEET = "map_sheet"
-  const val TITLE = "map_sheet_title"
-  const val TEXT = "map_sheet_text"
+/** Test tags of [FestivarSheet]. */
+object FestivarSheetTestTags {
+  const val SHEET = "festivar_sheet"
+  const val TITLE = "festivar_sheet_title"
+  const val TEXT = "festivar_sheet_text"
 }
 
 /**
- * The bottom sheet of the map screens: a drag handle, a [title], an optional [text] and a [content]
- * slot, one under the other.
+ * The app's bottom sheet that leaves the screen visible, used on the map screens and to confirm a
+ * deletion in a chat: a drag handle, a [title], an optional [text] and a [content] slot, one under
+ * the other.
  *
- * It is not a modal sheet: it draws no scrim, so the map stays usable around it, and a touch on the
- * sheet itself does not reach the map under it. The screen places it with its [modifier], usually
- * at the bottom, and decides when to show it: the handle is only drawn and does not drag.
+ * It is not a modal sheet: it draws no scrim, so the screen stays usable around it, and a touch on
+ * the sheet itself does not reach what is under it. The screen places it with its [modifier],
+ * usually at the bottom, and decides when to show it: the handle is only drawn and does not drag.
  *
  * @param title What the sheet is about, for example "Where is the event?".
  * @param text A line under the title. With none (`null`), no line is shown.
  * @param content Shown under the title and the line, for example a button or a list.
  */
 @Composable
-fun MapSheet(
+fun FestivarSheet(
     title: String,
     modifier: Modifier = Modifier,
     text: String? = null,
@@ -58,7 +60,7 @@ fun MapSheet(
           modifier
               .fillMaxWidth()
               .floatingShadow(MaterialTheme.colorScheme.onSurface, shape)
-              .testTag(MapSheetTestTags.SHEET),
+              .testTag(FestivarSheetTestTags.SHEET),
       shape = shape,
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
       contentColor = MaterialTheme.colorScheme.onSurface,
@@ -76,14 +78,14 @@ fun MapSheet(
       Text(
           text = title,
           style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.testTag(MapSheetTestTags.TITLE),
+          modifier = Modifier.testTag(FestivarSheetTestTags.TITLE),
       )
       if (text != null) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(MapSheetTestTags.TEXT),
+            modifier = Modifier.testTag(FestivarSheetTestTags.TEXT),
         )
       }
       content()
@@ -93,23 +95,26 @@ fun MapSheet(
 
 @Preview
 @Composable
-internal fun MapSheetTitlePreview() {
-  AppTheme { MapSheet(title = "Parc de Vidy, Lausanne, Vaud, Switzerland") }
+internal fun FestivarSheetTitlePreview() {
+  AppTheme { FestivarSheet(title = "Parc de Vidy, Lausanne, Vaud, Switzerland") }
 }
 
 @Preview
 @Composable
-internal fun MapSheetTextPreview() {
+internal fun FestivarSheetTextPreview() {
   AppTheme {
-    MapSheet(title = "Where is the event?", text = "Type the name or the address of the place.")
+    FestivarSheet(
+        title = "Where is the event?",
+        text = "Type the name or the address of the place.",
+    )
   }
 }
 
 @Preview
 @Composable
-internal fun MapSheetContentPreview() {
+internal fun FestivarSheetContentPreview() {
   AppTheme {
-    MapSheet(title = "Parc de Vidy", text = "Lausanne, Vaud, Switzerland") {
+    FestivarSheet(title = "Parc de Vidy", text = "Lausanne, Vaud, Switzerland") {
       Button(
           onClick = {},
           shape = RoundedCornerShape(12.dp),
@@ -124,9 +129,9 @@ internal fun MapSheetContentPreview() {
 /** The sheet of the Figma frame "Event map, tasks of one place". */
 @Preview
 @Composable
-internal fun MapSheetTaskListPreview() {
+internal fun FestivarSheetTaskListPreview() {
   AppTheme {
-    MapSheet(title = "3 tasks here") {
+    FestivarSheet(title = "3 tasks here") {
       // One child of the sheet, so that its spacing does not separate the rows
       Column {
         PreviewTaskRow("Run power to stage", "09:30 · with Sami K.")
@@ -137,7 +142,7 @@ internal fun MapSheetTaskListPreview() {
   }
 }
 
-/** A stand-in for a task row, only to fill the slot in [MapSheetTaskListPreview]. */
+/** A stand-in for a task row, only to fill the slot in [FestivarSheetTaskListPreview]. */
 @Composable
 private fun PreviewTaskRow(title: String, details: String) {
   Row(
