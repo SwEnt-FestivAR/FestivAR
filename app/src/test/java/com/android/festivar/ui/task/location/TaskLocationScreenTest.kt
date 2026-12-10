@@ -1,0 +1,201 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+package com.android.festivar.ui.task.location
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.R
+import com.android.festivar.model.authentication.FakeAuthRepository
+import com.android.festivar.model.datarepository.DataRepositoryLocal
+import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.task.Task
+import com.android.festivar.model.task.TasksRepositoryLocal
+import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.components.map.PositionChoice
+import com.android.festivar.ui.theme.AppTheme
+import java.time.ZonedDateTime
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Unit tests of the position screen of a task. The map itself cannot be tapped here. */
+@RunWith(AndroidJUnit4::class)
+class TaskLocationScreenTest {
+  @get:Rule val composeTestRule = createComposeRule()
+
+  private var saves = 0
+  private var retries = 0
+
+  private val chosen =
+      TaskLocationUiState(
+          choice = PositionChoice(EPFL_LOCATION, "Stage"),
+          cameraCenter = EPFL_LOCATION,
+          isLoading = false,
+      )
+
+  private fun setContent(state: TaskLocationUiState) {
+    composeTestRule.setContent {
+      AppTheme {
+        TaskLocationContent(
+            state = state,
+            onBack = {},
+            onRetry = { retries++ },
+            onMapClick = {},
+            onNameChange = {},
+            onSave = { saves++ },
+        )
+      }
+    }
+  }
+
+  private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  /** Breaks if a loading screen has no spinner, or already shows the sheet. */
+  @Test
+  fun whileLoading_showsASpinner() {
+    setContent(TaskLocationUiState())
+
+    node(MapStateScreenTestTags.LOADING).assertIsDisplayed()
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
+  }
+
+  /** Breaks if a failed load offers no way to try again. */
+  @Test
+  fun afterAFailedLoad_retryLoadsAgain() {
+    setContent(TaskLocationUiState(isLoading = false))
+
+    node(MapStateScreenTestTags.RETRY).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(1, retries) }
+  }
+
+  /** Breaks if "Place here" is offered before a place is chosen. */
+  @Test
+  fun withoutPlace_hasNoButton() {
+    setContent(chosen.copy(choice = PositionChoice()))
+
+    node(TaskLocationScreenTestTags.BACK).assertIsDisplayed()
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
+  }
+
+  /** Breaks if "Place here" can be pressed with a blank name. */
+  @Test
+  fun withABlankName_theButtonIsDisabled() {
+    setContent(chosen.copy(choice = PositionChoice(EPFL_LOCATION, " ")))
+
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertIsNotEnabled()
+  }
+
+  /** Breaks if a named place cannot be saved, or an error shows before any save. */
+  @Test
+  fun withANamedPlace_theButtonSaves() {
+    setContent(chosen)
+
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertIsEnabled().performClick()
+
+    node(TaskLocationScreenTestTags.SAVE_ERROR).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, saves) }
+  }
+
+  /** Breaks if saving shows no spinner, or the button can be pressed again. */
+  @Test
+  fun whileSaving_showsTheSpinnerInTheDisabledButton() {
+    setContent(chosen.copy(isSaving = true))
+
+    composeTestRule
+        .onNodeWithTag(TaskLocationScreenTestTags.SAVING_INDICATOR, useUnmergedTree = true)
+        .assertExists()
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertIsNotEnabled()
+  }
+
+  /** Breaks if a failed save is silent, or does not let the user try again. */
+  @Test
+  fun afterAFailedSave_showsTheErrorAboveTheButton() {
+    setContent(chosen.copy(errorMsg = R.string.task_location_save_failed))
+
+    node(TaskLocationScreenTestTags.SAVE_ERROR).assertIsDisplayed()
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertIsEnabled()
+  }
+
+  /** Breaks if the preview no longer shows a chosen place. */
+  @Test
+  fun preview_showsAChosenPlace() {
+    composeTestRule.setContent { TaskLocationContentPreview() }
+
+    node(TaskLocationScreenTestTags.PLACE_HERE).assertIsDisplayed()
+  }
+
+  /** A ViewModel for "lead", who can edit the task, or for "staff", who cannot. */
+  private fun viewModel(userId: String): TaskLocationViewModel {
+    val start = ZonedDateTime.now().plusDays(1)
+    val event =
+        Event(
+            eventId = "event-1",
+            ownerId = "lead",
+            title = "Summer festival",
+            members = listOf(User(uid = "lead"), User(uid = "staff")),
+            roles = mapOf("lead" to Role.OWNER, "staff" to Role.STAFF),
+            startDate = start,
+            endDate = start.plusDays(1),
+        )
+    val tasks = TasksRepositoryLocal()
+    runBlocking {
+      tasks.addTask(
+          Task(taskId = "task-1", eventId = "event-1", title = "Run power", ownerId = "lead")
+      )
+    }
+    return TaskLocationViewModel(
+        "task-1",
+        userId,
+        DataRepositoryLocal(
+            FakeAuthRepository(),
+            tasksRepository = tasks,
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+        ),
+    )
+  }
+
+  /** Breaks if the typed name is not kept, or the screen does not leave once the place is saved. */
+  @Test
+  fun screen_afterASave_callsOnSaved() {
+    val viewModel = viewModel("lead")
+    var saved = 0
+    composeTestRule.setContent {
+      AppTheme { TaskLocationScreen(viewModel, onBack = {}, onSaved = { saved++ }) }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle { viewModel.placeAt(EPFL_LOCATION) }
+    node(TaskLocationScreenTestTags.NAME_FIELD).performTextInput("Stage")
+
+    node(TaskLocationScreenTestTags.PLACE_HERE).performClick()
+
+    composeTestRule.waitForIdle()
+
+    composeTestRule.runOnIdle { assertEquals(1, saved) }
+  }
+
+  /** Breaks if a member who cannot edit the task stays on the screen, or is sent back twice. */
+  @Test
+  fun screen_withoutPermission_callsOnBack() {
+    var backs = 0
+    val viewModel = viewModel("staff")
+    composeTestRule.setContent {
+      AppTheme { TaskLocationScreen(viewModel, onBack = { backs++ }, onSaved = {}) }
+    }
+
+    composeTestRule.waitForIdle()
+
+    composeTestRule.runOnIdle { assertEquals(1, backs) }
+  }
+}
