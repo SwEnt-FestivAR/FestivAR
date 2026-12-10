@@ -848,6 +848,31 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
+  /** Breaks if the chosen image can be removed while it sends, or stays locked afterwards. */
+  @Test
+  fun selectedImageCannotBeRemovedWhileSending() {
+    val registry = TestActivityResultRegistry()
+    val state = mutableStateOf(ChatUiState(chat = sampleChat, isLoading = false, isMember = true))
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme { ChatContent(state = state.value, currentUserId = "u2") }
+      }
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    registry.dispatchResult(Uri.parse("content://media/sending.png"))
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(isSending = true) }
+    composeTestRule.onNodeWithContentDescription("Close").assertIsNotEnabled()
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(isSending = false) }
+    composeTestRule.onNodeWithContentDescription("Close").assertIsEnabled()
+  }
+
   /** Breaks if the preview of the chat screen no longer renders its sample message. */
   @Test
   fun chatScreenPreviewRendersSuccessfully() {
