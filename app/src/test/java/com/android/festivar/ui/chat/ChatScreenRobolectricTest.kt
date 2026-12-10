@@ -878,6 +878,32 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsEnabled()
   }
 
+  /** Breaks if greying an image offline also stops Retry of an error with no image in it. */
+  @Test
+  fun retryWithoutAnImageStillWorksOffline() {
+    var retried = false
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides false) {
+        AppTheme {
+          ChatContent(
+              state =
+                  ChatUiState(
+                      chat = sampleChat,
+                      isLoading = false,
+                      isMember = true,
+                      errorMsg = R.string.chat_send_failed,
+                  ),
+              currentUserId = "u2",
+              onRetry = { retried = true },
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsEnabled().performClick()
+    assertTrue(retried)
+  }
+
   /** Breaks if Send of a recording that waits can be tapped offline in the chat. */
   @Test
   fun voiceSendDialogIsGreyedOffline() {
