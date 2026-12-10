@@ -26,8 +26,8 @@ val CHAT_ACTION_FIELDS = setOf("messages")
 
 /**
  * Firestore-backed [ChatRepository] that persists chats and their messages and members. A chat is
- * read with the edit still waiting for it in [pendingChanges], and offline an edit is kept there
- * until it is sent.
+ * read with the edit and the messages still waiting for it in [pendingChanges], and offline an edit
+ * or a message is kept there until it is sent.
  *
  * @param db Firestore instance used to access chat documents.
  * @param pendingChanges where the changes made offline wait; the store of the app by default.
@@ -49,7 +49,7 @@ class ChatRepositoryFirebase(
 
   override suspend fun getAllChats(): List<Chat> {
     val documents = chatCollection.getOrThrowIfNotCached().documents
-    val retVal = documents.map { withWaitingEdit(documentToChat(it)) }
+    val retVal = documents.map { withWaitingChanges(documentToChat(it)) }
     return retVal
   }
 
@@ -62,14 +62,14 @@ class ChatRepositoryFirebase(
       )
       throw NoSuchElementException("Chat '$chatId' does not exist.")
     }
-    val chat = withWaitingEdit(documentToChat(document))
+    val chat = withWaitingChanges(documentToChat(document))
     return chat
   }
 
   override suspend fun getChatsForEvent(eventId: String): List<Chat> {
     val eventChatsDoc =
         chatCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents
-    val eventChats = eventChatsDoc.map { withWaitingEdit(documentToChat(it)) }
+    val eventChats = eventChatsDoc.map { withWaitingChanges(documentToChat(it)) }
     return eventChats
   }
 
@@ -148,9 +148,19 @@ class ChatRepositoryFirebase(
   }
 
   /**
-   * [chat] as the edit still waiting for it leaves it, so that an edit made offline is shown at
-   * once. Only for the reads: a write made from it would send the edit before its turn.
+   * [chat] as the changes still waiting for it leave it, so that what was done offline is shown at
+   * once. Only for the reads: a write made from it would send them before their turn.
    */
+  private fun withWaitingChanges(chat: Chat): Chat = withWaitingMessages(withWaitingEdit(chat))
+
+  /** [chat] with the messages still waiting for it. One already stored is shown once. */
+  private fun withWaitingMessages(chat: Chat): Chat =
+      pendingChanges().waitingMessages(chat.chatId).fold(chat) { shown, message ->
+        if (shown.messages.any { it.messageId == message.messageId }) shown
+        else shown.addMessage(message)
+      }
+
+  /** [chat] as the edit still waiting for it leaves it. */
   private fun withWaitingEdit(chat: Chat): Chat {
     val edit =
         pendingChanges().changes.value.firstOrNull {
@@ -179,6 +189,15 @@ class ChatRepositoryFirebase(
   }
 
   override suspend fun addMessage(chatId: String, message: ChatMessage) {
+    // Behind a message of the chat still waiting, it waits too, so that they are sent in order.
+    val store = pendingChanges()
+    if (!isOnline() || store.waitingMessages(chatId).isNotEmpty()) {
+      // Checked on the chat as the phone has it: a chat that does not exist or a duplicated id
+      // throws, and nothing is kept.
+      getChat(chatId).addMessage(message)
+      store.add(WaitingMessage(chatId, message).toPendingChange())
+      return
+    }
     try {
       updateChat(chatId) { it.addMessage(message) }
     } catch (e: FirebaseFirestoreException) {

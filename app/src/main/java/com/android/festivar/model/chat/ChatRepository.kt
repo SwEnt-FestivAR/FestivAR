@@ -74,10 +74,15 @@ interface ChatRepository {
   /**
    * Adds a message to a chat.
    *
+   * Offline, the message may be kept and sent on reconnect, in the order the messages were sent,
+   * only if its author can still write in the chat.
+   *
    * @param chatId The unique identifier of the chat.
    * @param message The message to add. Its [ChatMessage.messageId] must be unique in the chat.
    * @throws IllegalArgumentException if the message ID is duplicated.
    * @throws NoSuchElementException if the chat is not found.
+   * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
+   *   chat was never loaded.
    */
   suspend fun addMessage(chatId: String, message: ChatMessage)
 
