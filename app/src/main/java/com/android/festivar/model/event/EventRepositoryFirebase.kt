@@ -81,38 +81,41 @@ class EventRepositoryFirebase(
   override suspend fun getEventsForUser(userId: String): List<Event> {
     val created =
         waitingCreations().filterValues { userId in (it["members"] as? List<*>).orEmpty() }
-    val stored =
+    // Only the query: a member or a task of one event that is not cached fails the whole list, as
+    // when no event was created offline, instead of hiding all the stored events.
+    val documents =
         try {
-          // A malformed or damaged document yields no event instead of emptying the list. A
-          // cancellation and a failure of the storage itself, offline included, are rethrown: they
-          // are not about this one document.
-          eventCollection
-              .whereArrayContains("members", userId)
-              .getOrThrowIfNotCached()
-              .documents
-              .mapNotNull {
-                try {
-                  documentToEvent(it)
-                } catch (e: Exception) {
-                  if (
-                      e is CancellationException ||
-                          e is FirebaseFirestoreException ||
-                          e is NotCachedException
-                  )
-                      throw e
-                  Log.w(TAG, "Skipping event ${it.id} that could not be read", e)
-                  null
-                }
-              }
+          eventCollection.whereArrayContains("members", userId).getOrThrowIfNotCached().documents
         } catch (e: NotCachedException) {
           // Offline, a user whose only events were created offline has none in the cache.
           if (created.isEmpty()) throw e else emptyList()
         }
+    val stored = documents.mapNotNull { readOrSkip(it.id) { documentToEvent(it) } }
     // A creation just written may still wait: its event is then shown once, as stored.
     val storedIds = stored.map { it.eventId }.toSet()
     val notStoredYet = created.filterKeys { it !in storedIds }
-    return stored + notStoredYet.map { (id, fields) -> readWithWaitingEdit(id, fields) }
+    return stored +
+        notStoredYet.mapNotNull { (id, fields) ->
+          readOrSkip(id) { readWithWaitingEdit(id, fields) }
+        }
   }
+
+  /**
+   * The event [id] given by [read], or null if it cannot be read: a malformed or damaged event
+   * yields no event instead of emptying the list. A cancellation and a failure of the storage
+   * itself, offline included, are rethrown: they are not about this one event.
+   */
+  private suspend fun readOrSkip(id: String, read: suspend () -> Event): Event? =
+      try {
+        read()
+      } catch (e: Exception) {
+        if (
+            e is CancellationException || e is FirebaseFirestoreException || e is NotCachedException
+        )
+            throw e
+        Log.w(TAG, "Skipping event $id that could not be read", e)
+        null
+      }
 
   /**
    * The stored fields of the events created offline and still waiting, by event, in the order they
