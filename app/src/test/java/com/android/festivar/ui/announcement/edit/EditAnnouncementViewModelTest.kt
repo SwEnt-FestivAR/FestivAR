@@ -83,13 +83,13 @@ class EditAnnouncementViewModelTest {
   private val never = CompletableDeferred<Unit>()
 
   private fun viewModel(
-      userId: () -> String = { "owner-1" },
+      userId: String = "owner-1",
       clock: Clock = this.clock,
       saveTimeoutMs: Long = 1_000L,
   ) = EditAnnouncementViewModel("event-1", "ann-1", userId, dataRepository, clock, saveTimeoutMs)
 
   private fun editedViewModel(
-      userId: () -> String = { "owner-1" },
+      userId: String = "owner-1",
       clock: Clock = this.clock,
   ) =
       viewModel(userId, clock).apply {
@@ -135,14 +135,14 @@ class EditAnnouncementViewModelTest {
     }
   }
 
-  /** Breaks if the init check on eventId or on announcementId is removed. */
+  /** Breaks if a blank event id or announcement id is accepted when the ViewModel is built. */
   @Test
   fun blankIdsFailFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      EditAnnouncementViewModel(" ", "ann-1", { "owner-1" }, dataRepository)
+      EditAnnouncementViewModel(" ", "ann-1", "owner-1", dataRepository)
     }
     assertThrows(IllegalArgumentException::class.java) {
-      EditAnnouncementViewModel("event-1", " ", { "owner-1" }, dataRepository)
+      EditAnnouncementViewModel("event-1", " ", "owner-1", dataRepository)
     }
   }
 
@@ -184,12 +184,12 @@ class EditAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if a missing announcement shows no load error or stays loading, or if the error blocks a
-   * retry.
+   * Breaks if a failed load shows no load error or stays loading, if the error blocks a retry, or
+   * if a missing event or member document (NoSuchElementException) is treated as a deletion.
    */
   @Test
-  fun aMissingAnnouncementShowsTheLoadErrorAndALaterLoadRecovers() {
-    runBlocking { repo.local.deleteAnnouncement("event-1", "ann-1") }
+  fun aFailedLoadShowsTheLoadErrorAndALaterLoadRecovers() {
+    repo.beforeRead = { throw NoSuchElementException("event-1") }
     val vm = viewModel()
 
     vm.load()
@@ -197,11 +197,33 @@ class EditAnnouncementViewModelTest {
     assertEquals(R.string.edit_announcement_error_load_failed, vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isLoading)
 
-    runBlocking { repo.local.addAnnouncement("event-1", seeded) }
+    repo.beforeRead = {}
     vm.load()
 
     assertEquals(seeded, vm.uiState.value.announcement)
     assertNull(vm.uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if an announcement deleted before the load is shown as a load error to retry, or if the
+   * gone state reads the event again.
+   */
+  @Test
+  fun anAnnouncementMissingAtLoadIsReportedGoneAndNeverLoadedAgain() {
+    runBlocking { repo.local.deleteAnnouncement("event-1", "ann-1") }
+    val vm = viewModel()
+
+    vm.load()
+
+    val state = vm.uiState.value
+    assertTrue(state.isGone)
+    assertNull(state.errorMsg)
+    assertFalse(state.isLoading)
+
+    val reads = repo.reads
+    vm.load()
+
+    assertEquals(reads, repo.reads)
   }
 
   /**
@@ -334,7 +356,7 @@ class EditAnnouncementViewModelTest {
         )
 
     allowed.forEach { (user, canEdit) ->
-      val vm = editedViewModel(userId = { user })
+      val vm = editedViewModel(userId = user)
 
       val state = vm.uiState.value
       assertEquals(user, seeded, state.announcement)
@@ -346,9 +368,9 @@ class EditAnnouncementViewModelTest {
   }
 
   /**
-   * Breaks if the right to edit is not checked again on the latest stored event with the user read
-   * again before writing, so a demoted, kicked out, signed out or switched user can still save, or
-   * if the refusal stays saving or shows the save error instead of turning canEdit off.
+   * Breaks if the right to edit is not checked again on the latest stored event before writing, so
+   * a demoted or kicked out user can still save, or if the refusal stays saving or shows the save
+   * error instead of turning canEdit off.
    */
   @Test
   fun aUserWhoCanNoLongerEditIsRefusedAtSaveWithoutWriting() {
@@ -358,18 +380,13 @@ class EditAnnouncementViewModelTest {
             members = event.members.filterNot { it.uid == "manager-1" },
             roles = event.roles - "manager-1",
         )
-    // The event stored at save time, and the user read at save time.
-    val cases =
-        listOf(demoted to "manager-1", kicked to "manager-1", event to "", event to "staff-1")
-
-    cases.forEach { (latest, userAtSave) ->
+    // The event stored at save time.
+    listOf(demoted, kicked).forEach { latest ->
       runBlocking { repo.local.editEvent("event-1", event) }
       repo.edits = 0
-      var user = "manager-1"
-      val vm = editedViewModel(userId = { user })
+      val vm = editedViewModel(userId = "manager-1")
       assertTrue(vm.uiState.value.canSave)
       runBlocking { repo.local.editEvent("event-1", latest) }
-      user = userAtSave
 
       vm.save()
 
@@ -478,22 +495,41 @@ class EditAnnouncementViewModelTest {
     }
   }
 
-  /** Breaks if the save recreates an announcement deleted since the load, or does not report it. */
+  /**
+   * Breaks if an announcement deleted before or during the save ends as a save error with Save
+   * still enabled, is written again, or leaves Back asking to discard.
+   */
   @Test
-  fun anAnnouncementDeletedBeforeTheSaveShowsTheSaveErrorAndStoresNothing() {
-    val vm = editedViewModel()
-    runBlocking { repo.local.deleteAnnouncement("event-1", "ann-1") }
+  fun anAnnouncementDeletedBeforeOrDuringTheSaveIsReportedGoneAndStoresNothing() {
+    listOf(false, true).forEach { duringTheSave ->
+      runBlocking { repo.local.editEvent("event-1", event) }
+      repo.edits = 0
+      val vm = editedViewModel()
+      repo.reads = 0
+      val delete: suspend () -> Unit = { repo.local.deleteAnnouncement("event-1", "ann-1") }
+      if (duringTheSave) repo.beforeEdit = delete else runBlocking { delete() }
 
-    vm.save()
+      vm.save()
+      idle()
 
-    assertSaveError(vm)
-    assertEquals(0, repo.edits)
-    assertTrue(runBlocking { repo.local.getEvent("event-1") }.announcements.isEmpty())
+      val state = vm.uiState.value
+      assertTrue(state.isGone)
+      assertNull(state.errorMsg)
+      assertFalse(state.isSaving)
+      assertFalse(state.needsDiscardConfirmation)
+      assertFalse(state.canSave)
+      assertTrue(runBlocking { repo.local.getEvent("event-1") }.announcements.isEmpty())
+      // A save refused by editLatest is neither written nor read back.
+      if (!duringTheSave) {
+        assertEquals(0, repo.edits)
+        assertEquals(1, repo.reads)
+      }
+    }
   }
 
   /**
-   * Breaks if a cancellation during the save or its read-back falls into a generic catch, so the
-   * form stays saving or shows an error the user did not cause.
+   * Breaks if a cancellation during the read-back that follows a failed write falls into a generic
+   * catch, so the form stays saving or shows an error the user did not cause.
    */
   @Test
   fun aSaveCancelledDuringTheReadBackClearsSavingAndShowsNoError() {

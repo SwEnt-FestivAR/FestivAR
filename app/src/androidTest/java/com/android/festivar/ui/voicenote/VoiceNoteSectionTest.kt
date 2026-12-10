@@ -1,8 +1,17 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,6 +36,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +108,8 @@ class VoiceNoteSectionTest {
   }
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  private fun waveform() = composeTestRule.waveform()
 
   /** The label is drawn in capitals by `SectionLabel`, so it is matched without the case. */
   private fun label() =
@@ -341,6 +353,79 @@ class VoiceNoteSectionTest {
     show(VoiceNoteUiState(note = note, canManage = false, showDeleteConfirm = true))
     tag(VoiceNoteTestTags.CONFIRM_DELETE).assertDoesNotExist()
   }
+
+  /** Breaks if the section does not give the position of a playing note to its player. */
+  @Test
+  fun sectionGivesThePositionToThePlayer() {
+    show(
+        VoiceNoteUiState(
+            note = note,
+            player = PlayerState.Playing(note.audioUrl),
+            position = Duration.ofSeconds(7),
+        )
+    )
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if the section does not give the position of a paused note to its player. */
+  @Test
+  fun sectionGivesThePausedPositionToThePlayer() {
+    show(
+        VoiceNoteUiState(
+            note = note,
+            player = PlayerState.Paused(note.audioUrl),
+            position = Duration.ofSeconds(7),
+        )
+    )
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:07")
+    waveform().assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if a stopped note still shows a part played, or not its whole length. */
+  @Test
+  fun stoppedNoteShowsNothingPlayed() {
+    show(VoiceNoteUiState(note = note, position = Duration.ofSeconds(7)))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(0f))
+  }
+
+  /** Breaks if the section does not give the bars of the note to its player, which is then flat. */
+  @Test
+  fun playerDrawsTheBarsOfTheNote() {
+    composeTestRule.setContent {
+      AppTheme {
+        Column {
+          listOf(List(40) { 1f }, emptyList()).forEach { bars ->
+            VoiceNoteSection(
+                VoiceNoteUiState(note = note.copy(waveform = bars)),
+                callbacks,
+                text(R.string.voice_note_organizer),
+                clock = thisYear,
+            )
+          }
+        }
+      }
+    }
+
+    val (loud, flat) =
+        composeTestRule
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .let { listOf(it[0], it[1]) }
+            .map { it.captureToImage().toPixelMap() }
+    // The corner of the flat waveform shows the card: everything else is drawn by the bars.
+    val card = flat[0, 0]
+    assertTrue(drawnPixels(loud, card) > drawnPixels(flat, card))
+  }
+
+  // The same check, with 40 loud bars next to a note without bars, is in
+  // ChatMessageRowRobolectricTest (test): the two test source sets cannot share it.
+  /** How many pixels of [pixels] are not the [card] behind the waveform. */
+  private fun drawnPixels(pixels: PixelMap, card: Color) =
+      (0 until pixels.width).sumOf { x -> (0 until pixels.height).count { pixels[x, it] != card } }
 
   /**
    * Breaks if the owner of a task with no note gets a dialog to delete a note that is not there.

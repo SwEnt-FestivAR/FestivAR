@@ -12,12 +12,15 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
@@ -25,6 +28,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -91,7 +95,7 @@ class MyTasksScreenTest {
             onClearChips = { calls += "clearChips" },
             onClearEvents = { calls += "clearEvents" },
             onClearFilters = { calls += "clearFilters" },
-            onRetry = { calls += "retry" },
+            onRefresh = { calls += "refresh" },
             onOpenTask = { calls += "open:$it" },
         )
       }
@@ -101,8 +105,8 @@ class MyTasksScreenTest {
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
   /**
-   * Turns red when a section, a row or the words of a row stop showing, or when a tapped row stops
-   * asking to open its task.
+   * Breaks if a section, a row or the words of a row stop showing, or a tapped row stops asking to
+   * open its task.
    */
   @Test
   fun rowsShowUnderTheirDayWithTheirWordsAndOpenTheirTask() {
@@ -124,7 +128,7 @@ class MyTasksScreenTest {
     assertEquals(listOf("open:power"), calls)
   }
 
-  /** Turns red when the search icon or the search field stop calling back. */
+  /** Breaks if the search icon or the search field stop calling back. */
   @Test
   fun theSearchIconAndFieldCallBack() {
     show(listed.copy(searchOpen = true))
@@ -136,9 +140,8 @@ class MyTasksScreenTest {
   }
 
   /**
-   * Turns red when an unfolded chip loses its count or its call back, when "Clear" can be used with
-   * nothing to clear or stops calling back, or when the folded zone stops recalling the active
-   * filters.
+   * Breaks if a chip loses its count or call back, Clear works with nothing to clear or stops
+   * calling back, or the folded zone stops recalling the filters.
    */
   @Test
   fun theFiltersZoneShowsTheChipsAndClearsThem() {
@@ -160,10 +163,8 @@ class MyTasksScreenTest {
   }
 
   /**
-   * Turns red when the folded selector stops saying "All", the checked event or how many are
-   * checked, when an unfolded line stops showing its title and count, naming a missing event,
-   * telling whether it is checked, or calling back, or when the last of many events can no longer
-   * be scrolled to.
+   * Breaks if the events selector stops summing up the checked events, showing, checking or calling
+   * back on a line, or scrolling to the last event.
    */
   @Test
   fun theEventsSelectorShowsTheEventsAndChecksThem() {
@@ -191,14 +192,13 @@ class MyTasksScreenTest {
   }
 
   /**
-   * Turns red when one of the bodies under the filters stops showing in its state: the spinner of
-   * the first load, "No tasks yet", "No match" with its clear, or the error of a failed first load
-   * with its Retry, which must not read as "No tasks yet".
+   * Breaks if the first load spinner, No tasks yet, No match with its clear, or a failed first
+   * load's error with its Retry stops showing in its state.
    */
   @Test
   fun eachStateShowsItsBody() {
     show(MyTasksUiState())
-    tag(MyTasksScreenTestTags.LOADING).assertIsDisplayed()
+    tag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     tag(MyTasksScreenTestTags.LIST).assertDoesNotExist()
 
     state.value = MyTasksUiState(isLoading = false, hasLoaded = true)
@@ -210,13 +210,46 @@ class MyTasksScreenTest {
     tag(MyTasksScreenTestTags.CLEAR_FILTERS).performClick()
 
     state.value = MyTasksUiState(isLoading = false, errorMsg = R.string.mytasks_load_failed)
-    // The snackbar is not clickable, so its text stays on its own node instead of merging into it
-    tag(MyTasksScreenTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithText(str(R.string.mytasks_load_failed)).assertIsDisplayed()
+    tag(RefreshableListTestTags.ERROR_MESSAGE).assertTextEquals(str(R.string.mytasks_load_failed))
     tag(MyTasksScreenTestTags.EMPTY).assertDoesNotExist()
-    tag(MyTasksScreenTestTags.RETRY).performClick()
+    tag(RefreshableListTestTags.RETRY).performClick()
 
-    assertEquals(listOf("clearFilters", "retry"), calls)
+    assertEquals(listOf("clearFilters", "refresh"), calls)
+  }
+
+  /**
+   * Breaks if swiping down stops reloading the tasks, or a failed reload hides the rows, its error
+   * or its Retry.
+   */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheRowsWithARetry() {
+    show(listed.copy(errorMsg = R.string.mytasks_refresh_failed))
+
+    tag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText(str(R.string.mytasks_refresh_failed)).assertIsDisplayed()
+    tag(MyTasksScreenTestTags.row("power")).assertIsDisplayed()
+    tag(RefreshableListTestTags.PULL_TO_REFRESH).performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle()
+    tag(RefreshableListTestTags.RETRY).performClick()
+
+    assertEquals(listOf("refresh", "refresh"), calls)
+  }
+
+  /**
+   * Breaks if a rotation folds back the Filters zone or the events selector the user had unfolded,
+   * because their state is no longer saved.
+   */
+  @Test
+  fun theUnfoldedFiltersAndEventsSurviveARotation() {
+    val restorationTester = StateRestorationTester(composeTestRule)
+    restorationTester.setContent { AppTheme { MyTasksContent(state = listed) } }
+    tag(MyTasksScreenTestTags.FILTERS_TOGGLE).performClick()
+    tag(MyTasksScreenTestTags.EVENTS_TOGGLE).performClick()
+
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    tag(MyTasksScreenTestTags.FILTER_CHIPS).assertExists()
+    tag(MyTasksScreenTestTags.EVENTS_PANEL).assertExists()
   }
 
   /** This state with exactly the events [ids] checked, as the ViewModel would build it. */

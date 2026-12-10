@@ -20,6 +20,7 @@ class InfoNoteTest {
 
   private val events = mutableListOf<String>()
 
+  /** Breaks if the note does not show its message without an action. */
   @Test
   fun showsTheMessageWithoutAction() {
     composeTestRule.setContent { AppTheme { InfoNote("Microphone is off.") } }
@@ -27,6 +28,10 @@ class InfoNoteTest {
     composeTestRule.onNodeWithText("Microphone is off.").assertIsDisplayed()
   }
 
+  /**
+   * Breaks if the note does not show its action with the message, or a tap on the action does not
+   * call its callback.
+   */
   @Test
   fun showsItsActionUnderTheMessage() {
     composeTestRule.setContent {

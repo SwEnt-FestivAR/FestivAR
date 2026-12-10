@@ -8,10 +8,12 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
@@ -78,6 +80,7 @@ class EventRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getNewUid returns an empty id or the same id twice. */
   @Test
   fun getNewUid_returnsNonEmptyUniqueIds() {
     val first = repository.getNewUid()
@@ -87,10 +90,14 @@ class EventRepositoryFirebaseTest {
     assertNotEquals(first, second)
   }
 
-  /** Breaks if an event field, its roles included, is not written to Firestore as expected. */
+  /**
+   * Breaks if a field of the event is not written to Firestore in its stored form: the members as
+   * uids, the dates as ISO text, the location as a map, the tasks as ids, the join code or the
+   * roles as names.
+   */
   @Test
-  fun toFirestoreData_serializesEventFields() {
-    val data = invokeToFirestoreData(event)
+  fun toStoredData_serializesEventFields() {
+    val data = event.toStoredData()
 
     assertEquals(event.eventId, data["eventId"])
     assertEquals(event.title, data["title"])
@@ -105,14 +112,15 @@ class EventRepositoryFirebaseTest {
     assertEquals(mapOf("user-1" to "OWNER"), data["roles"])
   }
 
+  /** Breaks if an added event is not returned the same by getEvent. */
   @Test
-  fun addEvent_thenGetEventAndGetAllEventsReturnIt() = runBlocking {
+  fun addEvent_thenGetEventReturnsIt() = runBlocking {
     repository.addEvent(event)
 
     assertEquals(event, repository.getEvent(event.eventId))
-    assertEquals(listOf(event), repository.getAllEvents())
   }
 
+  /** Breaks if an event whose id is already stored can be added again. */
   @Test
   fun addEvent_withExistingIdThrows() = runBlocking {
     repository.addEvent(event)
@@ -120,6 +128,7 @@ class EventRepositoryFirebaseTest {
     assertThrows { repository.addEvent(event.copy(title = "Other")) }
   }
 
+  /** Breaks if getEvent does not throw for an unknown id. */
   @Test
   fun getEvent_unknownIdThrows() = runBlocking {
     assertThrows { repository.getEvent(event.eventId) }
@@ -167,11 +176,7 @@ class EventRepositoryFirebaseTest {
     }
   }
 
-  /**
-   * Red if the document lacks the `joinCode` field or the query reads another one. The looked up
-   * event has a bare UUID id, so its code is six random hex digits and a document another test left
-   * in the emulator cannot share it; the class fixture's `event-` ids have only sixteen codes.
-   */
+  /** Breaks if the document lacks the joinCode field, or the lookup reads another field. */
   @Test
   fun getEventsByJoinCode_returnsOnlyTheEventsWithThatCode() = runBlocking {
     val coded = event.copy(eventId = UUID.randomUUID().toString())
@@ -186,7 +191,7 @@ class EventRepositoryFirebaseTest {
     }
   }
 
-  /** Red if one malformed document carrying the code makes the whole lookup fail. */
+  /** Breaks if one malformed document carrying the code makes the whole lookup fail. */
   @Test
   fun getEventsByJoinCode_skipsAMalformedDocumentAndReturnsTheGoodEventAlone() = runBlocking {
     val coded = event.copy(eventId = UUID.randomUUID().toString())
@@ -204,6 +209,27 @@ class EventRepositoryFirebaseTest {
     }
   }
 
+  /**
+   * Breaks if one malformed event of a user makes the whole fetch of their events fail, instead of
+   * being left out of the result.
+   */
+  @Test
+  fun getEventsForUser_skipsAMalformedDocumentAndReturnsTheGoodEventAlone() = runBlocking {
+    repository.addEvent(event)
+    val broken = Firebase.firestore.collection("events").document("${event.eventId}-broken")
+    // No title, so the mapper cannot build an event from it.
+    broken
+        .set(mapOf("eventId" to broken.id, "ownerId" to "user-1", "members" to listOf("user-1")))
+        .await()
+
+    try {
+      assertEquals(listOf(event), repository.getEventsForUser("user-1"))
+    } finally {
+      broken.delete().await()
+    }
+  }
+
+  /** Breaks if editEvent does not replace the stored event. */
   @Test
   fun editEvent_updatesExistingEvent() = runBlocking {
     repository.addEvent(event)
@@ -214,16 +240,19 @@ class EventRepositoryFirebaseTest {
     assertEquals(updatedEvent, repository.getEvent(event.eventId))
   }
 
+  /** Breaks if editEvent accepts a new value with another id. */
   @Test
   fun editEvent_withDifferentIdThrows() = runBlocking {
     assertThrows { repository.editEvent(event.eventId, event.copy(eventId = "other-event")) }
   }
 
+  /** Breaks if editEvent does not throw NoSuchElementException for an unknown id. */
   @Test
   fun editEvent_unknownIdThrows() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.editEvent(event.eventId, event) }
   }
 
+  /** Breaks if editing an unknown event creates it. */
   @Test
   fun editEvent_doesNotCreateEventWhenEventDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.editEvent(event.eventId, event) }
@@ -231,6 +260,7 @@ class EventRepositoryFirebaseTest {
     assertThrowsOfType<NoSuchElementException> { repository.getEvent(event.eventId) }
   }
 
+  /** Breaks if deleteEvent keeps the event. */
   @Test
   fun deleteEvent_removesEvent() = runBlocking {
     repository.addEvent(event)
@@ -240,11 +270,13 @@ class EventRepositoryFirebaseTest {
     assertThrows { repository.getEvent(event.eventId) }
   }
 
+  /** Breaks if deleteEvent does not throw NoSuchElementException for an unknown id. */
   @Test
   fun deleteEvent_unknownIdThrows() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.deleteEvent(event.eventId) }
   }
 
+  /** Breaks if deleting an event already deleted does not throw NoSuchElementException. */
   @Test
   fun deleteEvent_throwsWhenEventWasAlreadyDeleted() = runBlocking {
     repository.addEvent(event)
@@ -253,6 +285,7 @@ class EventRepositoryFirebaseTest {
     assertThrowsOfType<NoSuchElementException> { repository.deleteEvent(event.eventId) }
   }
 
+  /** Breaks if two concurrent deletes of the same event both succeed. */
   @Test
   fun deleteEvent_concurrentDeletesOnlySucceedOnce() = runBlocking {
     repository.addEvent(event)
@@ -268,6 +301,7 @@ class EventRepositoryFirebaseTest {
     assertTrue(results.single { it.isFailure }.exceptionOrNull() is NoSuchElementException)
   }
 
+  /** Breaks if the stored member ids are not read back as their users. */
   @Test
   fun getEvent_deserializesMemberIdsToUsers() = runBlocking {
     val document = Firebase.firestore.collection("events").document(event.eventId)
@@ -288,6 +322,54 @@ class EventRepositoryFirebaseTest {
         listOf(User("user-1"), User("user-2", "Alex", "Lee")),
         repository.getEvent(event.eventId).members,
     )
+  }
+
+  /**
+   * Breaks if an event listing a task that does not exist is reported as a missing event: only the
+   * event itself missing may throw NoSuchElementException, since Event details leaves the screen on
+   * it.
+   */
+  @Test
+  fun getEvent_withAMissingTaskThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /** Breaks if an event listing a member that does not exist is reported as a missing event. */
+  @Test
+  fun getEvent_withAMissingMemberThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = listOf("user-1", "missing-user-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /**
+   * Breaks if an event without a members field, whose owner has no document, is reported as a
+   * missing event: the owner is read in place of the members.
+   */
+  @Test
+  fun getEvent_withAMissingOwnerAndNoMembersThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = null, ownerId = "missing-owner-${UUID.randomUUID()}")
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /**
+   * Breaks if an event listing a task that does not exist makes the whole fetch of a user's events
+   * fail, instead of being left out while the other events are still returned.
+   */
+  @Test
+  fun getEventsForUser_leavesOutAnEventWithAMissingTask() = runBlocking {
+    val readable = event.copy(eventId = "${event.eventId}-readable")
+    repository.addEvent(readable)
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    try {
+      assertEquals(listOf(readable), repository.getEventsForUser("user-1"))
+    } finally {
+      Firebase.firestore.collection("events").document(readable.eventId).delete().await()
+    }
   }
 
   /** Breaks if the location of an event is not saved with its coordinates and read back. */
@@ -317,6 +399,10 @@ class EventRepositoryFirebaseTest {
     assertNull(repository.getEvent(event.eventId).location)
   }
 
+  /**
+   * Breaks if a document missing optional fields, or with null announcements, is not read with
+   * their default values.
+   */
   @Test
   fun getEvent_usesDefaultsForMissingOptionalFields() = runBlocking {
     val document = Firebase.firestore.collection("events").document(event.eventId)
@@ -366,7 +452,10 @@ class EventRepositoryFirebaseTest {
     }
   }
 
-  /** Breaks if legacy chat fields do not fall back to the document ID. */
+  /**
+   * Breaks if an event stored without chatIds does not take its legacy chatId as its chat or,
+   * without that either, its document id.
+   */
   @Test
   fun getEvent_fallsBackToLegacyChatIdThenDocumentId() = runBlocking {
     writeEventDocument()
@@ -413,8 +502,9 @@ class EventRepositoryFirebaseTest {
   }
 
   /**
-   * Breaks if an event saved before roles were stored can no longer be read. TEMPORARY, like
-   * repairRoles in EventRepositoryFirebase: delete it with it.
+   * Breaks if an event saved before roles were stored, with a null or no roles field, does not give
+   * OWNER to its owner and the default role to the other members. TEMPORARY, like repairRoles in
+   * EventRepositoryFirebase: delete it with it.
    */
   @Test
   fun getEvent_withoutRoles_givesOwnerToTheOwnerAndTheDefaultRoleToTheOthers() = runBlocking {
@@ -429,9 +519,10 @@ class EventRepositoryFirebaseTest {
   }
 
   /**
-   * Breaks if roles out of sync with the members, as an older version of the app writes them, make
-   * the event unreadable. TEMPORARY, like repairRoles in EventRepositoryFirebase: delete them
-   * together.
+   * Breaks if roles out of sync with the members, as an older version of the app writes them, are
+   * read as stored: the owner must get OWNER back, a user who left loses their role and another
+   * OWNER drops to the default role. TEMPORARY, like repairRoles in EventRepositoryFirebase: delete
+   * them together.
    */
   @Test
   fun getEvent_repairsRolesOutOfSyncWithTheMembers() = runBlocking {
@@ -489,7 +580,10 @@ class EventRepositoryFirebaseTest {
   private fun announcement(id: String, title: String = "Announcement $id") =
       Announcement(announcementId = id, title = title, authorId = "author-1", updatedAt = start)
 
-  /** Red if an added announcement loses a field, comes back in another order or edits the event. */
+  /**
+   * Breaks if an added announcement loses a field, comes back in another order, or changes the
+   * event.
+   */
   @Test
   fun addAnnouncement_storesItAfterTheExistingOnes_andKeepsTheEvent() = runBlocking {
     val first = announcement("a1")
@@ -503,7 +597,7 @@ class EventRepositoryFirebaseTest {
     )
   }
 
-  /** Red if a used id replaces the stored announcement, or if a full event outgrows the cap. */
+  /** Breaks if a used id replaces the stored announcement, or a full event goes past the limit. */
   @Test
   fun addAnnouncement_refusesAUsedIdAndAFullEvent_andAddsNothing() = runBlocking {
     val full = (1..MAX_ANNOUNCEMENTS_PER_EVENT).map { announcement("a$it") }
@@ -521,7 +615,7 @@ class EventRepositoryFirebaseTest {
     assertEquals(full, repository.getEvent(event.eventId).announcements)
   }
 
-  /** Red if adds read and then overwrite the array outside a transaction, losing one of them. */
+  /** Breaks if two concurrent adds overwrite each other instead of keeping both. */
   @Test
   fun addAnnouncement_concurrentAddsKeepBoth() = runBlocking {
     repository.addEvent(event)
@@ -532,7 +626,7 @@ class EventRepositoryFirebaseTest {
     assertEquals(added.toSet(), repository.getEvent(event.eventId).announcements.toSet())
   }
 
-  /** Red if an edited announcement moves, or if a delete removes or reorders the others. */
+  /** Breaks if an edited announcement moves, or a delete removes or reorders the others. */
   @Test
   fun editAnnouncement_replacesItInPlace_andDeleteAnnouncementRemovesOnlyIt() = runBlocking {
     val (a1, a2, a3) = listOf(announcement("a1"), announcement("a2"), announcement("a3"))
@@ -549,6 +643,7 @@ class EventRepositoryFirebaseTest {
     assertEquals(event.copy(announcements = listOf(a1, a3)), repository.getEvent(event.eventId))
   }
 
+  /** Breaks if pinning an announcement overwrites an edit made to it elsewhere. */
   @Test
   fun setAnnouncementPinned_preservesTheLatestAnnouncementFields() = runBlocking {
     val original = fullAnnouncement.copy(pinned = false)
@@ -562,6 +657,10 @@ class EventRepositoryFirebaseTest {
     assertEquals(listOf(pinned), repository.getEvent(event.eventId).announcements)
   }
 
+  /**
+   * Breaks if pinning in a missing event or a missing announcement does not throw, or changes or
+   * creates anything.
+   */
   @Test
   fun setAnnouncementPinned_missingEventOrAnnouncementThrowsAndChangesNothing() = runBlocking {
     assertThrowsOfType<NoSuchElementException> {
@@ -578,7 +677,10 @@ class EventRepositoryFirebaseTest {
     assertEquals(listOf(stored), repository.getEvent(event.eventId).announcements)
   }
 
-  /** Red if editing or deleting an unknown id succeeds, adds it or changes the stored ones. */
+  /**
+   * Breaks if editing or deleting an unknown announcement succeeds, adds it, or changes the stored
+   * ones.
+   */
   @Test
   fun editAndDeleteAnnouncement_withAnUnknownIdThrow_andChangeNothing() = runBlocking {
     val stored = announcement("a1")
@@ -594,7 +696,10 @@ class EventRepositoryFirebaseTest {
     assertEquals(listOf(stored), repository.getEvent(event.eventId).announcements)
   }
 
-  /** Red if a change in a missing event fails with another error or creates the event document. */
+  /**
+   * Breaks if an announcement change in a missing event fails with another error or creates the
+   * event.
+   */
   @Test
   fun announcementChanges_inAMissingEventThrow_andCreateNothing() = runBlocking {
     assertThrowsOfType<NoSuchElementException> {
@@ -610,7 +715,7 @@ class EventRepositoryFirebaseTest {
     assertFalse(eventDocument().get().await().exists())
   }
 
-  /** Red if addEvent or editEvent do not write the announcements, so they vanish on save. */
+  /** Breaks if addEvent or editEvent do not write the announcements, so they vanish on save. */
   @Test
   fun addEventAndEditEvent_saveTheAnnouncements() = runBlocking {
     val created = event.copy(announcements = listOf(fullAnnouncement, announcement("a1")))
@@ -623,8 +728,8 @@ class EventRepositoryFirebaseTest {
   }
 
   /**
-   * Red if malformed stored announcements are skipped, read with made-up values, or overwritten by
-   * an add, or if the error does not name the event.
+   * Breaks if malformed stored announcements are skipped, read with made-up values or overwritten
+   * by an add, or the error does not name the event.
    */
   @Test
   fun malformedStoredAnnouncements_areRefused_namingTheEvent() = runBlocking {
@@ -650,6 +755,29 @@ class EventRepositoryFirebaseTest {
 
   private fun eventDocument() = Firebase.firestore.collection("events").document(event.eventId)
 
+  /**
+   * Stores the event with ids, which no document backs, as its tasks, members or owner. A null
+   * [members] leaves the field out, so the owner is read in its place.
+   */
+  private suspend fun storeEventListing(
+      tasks: List<String> = emptyList(),
+      members: List<String>? = listOf("user-1"),
+      ownerId: String = event.ownerId,
+  ) {
+    eventDocument()
+        .set(
+            mapOf(
+                "eventId" to event.eventId,
+                "ownerId" to ownerId,
+                "title" to event.title,
+                "tasks" to tasks,
+                "startDate" to event.startDate.toString(),
+                "endDate" to event.endDate.toString(),
+            ) + if (members == null) emptyMap() else mapOf("members" to members)
+        )
+        .await()
+  }
+
   /** Writes the event document by hand, with the given raw `announcements` and `roles` fields. */
   private suspend fun writeEventDocument(
       announcements: Any = emptyList<Any>(),
@@ -668,6 +796,54 @@ class EventRepositoryFirebaseTest {
             )
         )
         .await()
+  }
+
+  /** Breaks if an event read online, with its announcements, cannot be read again offline. */
+  @Test
+  fun getEvent_offline_returnsTheEventReadBefore() = runBlocking {
+    event = event.copy(announcements = listOf(announcement("a1")))
+    repository.addEvent(event)
+    repository.getEvent(event.eventId)
+
+    assertEquals(event, whileOffline { repository.getEvent(event.eventId) })
+  }
+
+  /** Breaks if an event never read fails offline with another error than not cached. */
+  @Test
+  fun getEvent_offline_throwsNotCachedForAnEventNeverRead() = runBlocking {
+    whileOffline { assertThrowsOfType<NotCachedException> { repository.getEvent(event.eventId) } }
+  }
+
+  /** Breaks if the events of a user read online are not listed again offline. */
+  @Test
+  fun getEventsForUser_offline_returnsTheEventsReadBefore() = runBlocking {
+    repository.addEvent(event)
+    repository.getEventsForUser("user-1")
+
+    // Other tests may have cached other events of user-1, so only this one is looked for.
+    assertTrue(whileOffline { repository.getEventsForUser("user-1") }.contains(event))
+  }
+
+  /** Breaks if the events of a user never read are shown offline as an empty list. */
+  @Test
+  fun getEventsForUser_offline_throwsNotCachedForAUserNeverRead() = runBlocking {
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        repository.getEventsForUser("user-${UUID.randomUUID()}")
+      }
+    }
+  }
+
+  /** Breaks if an event read online is lost from the disk cache when the app restarts. */
+  @Test
+  fun getEvent_offlineAfterARestart_returnsTheEventReadBefore() = runBlocking {
+    repository.addEvent(event)
+    repository.getEvent(event.eventId)
+
+    FirebaseEmulatorSetup.restartFirestore()
+    val restarted = EventRepositoryFirebase(Firebase.firestore)
+
+    assertEquals(event, whileOffline { restarted.getEvent(event.eventId) })
   }
 
   private suspend fun assertThrows(block: suspend () -> Unit) {
@@ -693,14 +869,6 @@ class EventRepositoryFirebaseTest {
     }
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
     if (message != null) assertEquals(message, thrown?.message)
-  }
-
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(event: Event): Map<String, Any?> {
-    val method =
-        EventRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Event::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, event) as Map<String, Any?>
   }
 
   private companion object {

@@ -24,6 +24,8 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicInteger
@@ -136,7 +138,7 @@ class TaskOverviewScreenTest {
   private fun assertRowGone(taskId: String) =
       composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row(taskId)).assertDoesNotExist()
 
-  /** Turns red when the title or a chip disappears or a chip stops showing its count. */
+  /** Breaks if the title or a chip disappears, or a chip stops showing its count. */
   @Test
   fun titleAndTheFourChipsShowWithTheirCounts() {
     setOverview()
@@ -160,7 +162,7 @@ class TaskOverviewScreenTest {
         .assertTextContains("3")
   }
 
-  /** Turns red when the screen shows another event's tasks or drops one of this event's. */
+  /** Breaks if the screen shows another event's tasks or drops one of this event's. */
   @Test
   fun onlyThisEventsRowsAreShown() {
     setOverview()
@@ -172,7 +174,7 @@ class TaskOverviewScreenTest {
     assertRowGone(elsewhere.taskId)
   }
 
-  /** Turns red when the screen stops wording a row's place, people and length from resources. */
+  /** Breaks if a row stops wording its place, people and length from the resources. */
   @Test
   fun aRowShowsItsPlacePeopleAndLength() {
     setOverview()
@@ -180,7 +182,7 @@ class TaskOverviewScreenTest {
     composeTestRule.onNodeWithText("Stage · 2 people needed · 1 h 20 min").assertIsDisplayed()
   }
 
-  /** Turns red when a row stops calling onOpenTask with its own id. */
+  /** Breaks if a row stops calling onOpenTask with its own id. */
   @Test
   fun tappingARowOpensThatTask() {
     var opened: String? = null
@@ -191,18 +193,18 @@ class TaskOverviewScreenTest {
     assertEquals(bunting.taskId, opened)
   }
 
-  /** Turns red when the Done chip stops filtering or the empty line stops showing. */
+  /** Breaks if the Done chip stops filtering or the empty line stops showing. */
   @Test
   fun doneWithNothingDoneShowsTheEmptyLine() {
     setOverview()
 
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.CHIP_DONE).performClick()
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY).assertIsDisplayed()
     assertRowGone(power.taskId)
   }
 
-  /** Turns red when the search field stops reaching the ViewModel's query. */
+  /** Breaks if the search field stops reaching the ViewModel's query. */
   @Test
   fun searchingByTitleFiltersTheRows() {
     setOverview()
@@ -216,7 +218,7 @@ class TaskOverviewScreenTest {
     assertRowGone(power.taskId)
   }
 
-  /** Turns red when the Add task button is dropped or no longer calls back. */
+  /** Breaks if the Add task button is dropped or no longer calls back. */
   @Test
   fun tappingAddTaskCallsOnAddTask() {
     var adds = 0
@@ -259,7 +261,7 @@ class TaskOverviewScreenTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).assertDoesNotExist()
   }
 
-  /** Turns red when the back button stops calling onBack. */
+  /** Breaks if the back button stops calling onBack. */
   @Test
   fun backCallsOnBack() {
     var back = false
@@ -270,7 +272,9 @@ class TaskOverviewScreenTest {
     assertTrue(back)
   }
 
-  /** Turns red when a second load effect beside the resume load fetches the tasks again on open. */
+  /**
+   * Breaks if a second load beside the resume load fetches the tasks again when the screen opens.
+   */
   @Test
   fun openingTheScreenLoadsTheTasksExactlyOnce() {
     setOverview()
@@ -279,13 +283,26 @@ class TaskOverviewScreenTest {
     assertEquals(1, counting.loads.get())
   }
 
-  /** Reads through [inner] and counts every load in [loads]. */
+  /** Breaks if swiping down does not reload, or a failed reload hides the rows or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheRowsWithARetry() {
+    setOverview()
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = TaskOverviewScreenTestTags.row(power.taskId),
+        loads = { counting.loads.get() },
+        setFails = { counting.fails = it },
+    )
+  }
+
+  /** Reads through [inner], counting every load in [loads] and failing it while [fails] is set. */
   private class CountingRepository(private val inner: TasksRepositoryLocal) :
       TasksRepository by inner {
     val loads = AtomicInteger()
+    @Volatile var fails = false
 
     override suspend fun getAllTasks(eventId: String): List<Task> {
       loads.incrementAndGet()
+      check(!fails) { "fetch failed" }
       return inner.getAllTasks(eventId)
     }
   }

@@ -19,6 +19,7 @@ enum class AppScreens {
   JoinEvent,
   EventDetails,
   EditEvent,
+  EventMap,
   CreateEvent,
   CreateTask,
   CreateAnnouncement,
@@ -27,16 +28,22 @@ enum class AppScreens {
   AnnouncementFeed,
   TaskDetails,
   EditTask,
+  TaskMap,
   MyTasks,
   ChatsOverview,
   Chat,
   CreateChat,
+  EditChat,
+  ChatDetails,
+  MyChats,
   Ar;
 
   companion object {
     fun eventDetails(eventId: String) = "${EventDetails.name}/$eventId"
 
     fun editEvent(eventId: String) = "${EditEvent.name}/$eventId"
+
+    fun eventMap(eventId: String) = "${EventMap.name}/$eventId"
 
     fun taskDetails(taskId: String, from: TaskOrigin = TaskOrigin.EVENT) =
         "${TaskDetails.name}/$taskId?from=${from.name}"
@@ -46,6 +53,8 @@ enum class AppScreens {
     fun createTask(eventId: String) = "${CreateTask.name}/$eventId"
 
     fun editTask(taskId: String) = "${EditTask.name}/$taskId"
+
+    fun taskMap(taskId: String) = "${TaskMap.name}/$taskId"
 
     fun createAnnouncement(eventId: String) = "${CreateAnnouncement.name}/$eventId"
 
@@ -59,9 +68,13 @@ enum class AppScreens {
 
     fun chatsOverview(eventId: String) = "${ChatsOverview.name}/$eventId"
 
-    fun chat(chatId: String) = "${Chat.name}/$chatId"
+    fun chat(eventId: String, chatId: String) = "${Chat.name}/$eventId/$chatId"
 
     fun createChat(eventId: String) = "${CreateChat.name}/$eventId"
+
+    fun chatDetails(eventId: String, chatId: String) = "${ChatDetails.name}/$eventId/$chatId"
+
+    fun editChat(chatId: String) = "${EditChat.name}/$chatId"
 
     /**
      * The AR view of the event [eventId]. [title], the name of the event, is shown at the top of

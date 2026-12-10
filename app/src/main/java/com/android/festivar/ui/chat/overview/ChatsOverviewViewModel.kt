@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import android.util.Log
@@ -15,13 +16,13 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.role.Permission
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
+import com.android.festivar.ui.chat.getAuthorsSkippingMissing
+import com.android.festivar.ui.chat.getChatsSkippingMissing
+import com.android.festivar.ui.chat.inZoneOf
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,6 +82,9 @@ data class ChatsOverviewItem(
  *   fetch. A failed fetch keeps the previous ones.
  * @property errorMsg The string resource of the failed fetch, or `null` if there is no error. It
  *   stays until a fetch succeeds, so the screen can keep showing the error with a retry.
+ * @property isGone Whether the latest fetch found that the event no longer exists, e.g. because it
+ *   was deleted. The state then holds no chat and [ChatsOverviewPermissions.canCreateChat] is
+ *   `false`. It stays until a fetch succeeds.
  */
 data class ChatsOverviewUIState(
     val eventTitle: String = "",
@@ -89,6 +93,7 @@ data class ChatsOverviewUIState(
     val isLoading: Boolean = false,
     val permissions: ChatsOverviewPermissions = ChatsOverviewPermissions(),
     @StringRes val errorMsg: Int? = null,
+    val isGone: Boolean = false,
 ) {
   /**
    * Whether there is no chat at all to show, neither the general one nor one of the user. Also
@@ -114,6 +119,9 @@ data class ChatsOverviewUIState(
  * Each fetch also computes the [ChatsOverviewPermissions] of the signed-in user from their role in
  * the loaded event. A user who may not see the chats, e.g. a visitor or a user no longer a member
  * of the event, gets none of them, and neither the chats nor their authors are fetched.
+ *
+ * An event that no longer exists is not a load error to retry: [ChatsOverviewUIState.isGone] is set
+ * instead, and the state holds no chat.
  *
  * @property eventId The unique identifier of the event whose chats are shown.
  * @property dataRepository Gives the repositories of the chats, the events and the users.
@@ -152,7 +160,8 @@ class ChatsOverviewViewModel(
    * Fetches the event, its chats and the authors of their last messages, and updates the UI state.
    * Cancels the previous fetch, so that an older result never overwrites a newer one. A failure
    * keeps the chats already shown, and the error stays until a fetch succeeds. A user who may not
-   * see the chats gets none of them, without error.
+   * see the chats gets none of them, without error. An event that no longer exists clears the chats
+   * and sets [ChatsOverviewUIState.isGone] instead of an error.
    */
   private fun getChats() {
     getChatsJob?.cancel()
@@ -183,6 +192,7 @@ class ChatsOverviewViewModel(
               isLoading = false,
               permissions = permissions,
               errorMsg = null,
+              isGone = false,
           )
         }
       } catch (e: Exception) {
@@ -191,6 +201,21 @@ class ChatsOverviewViewModel(
         ensureActive()
         if (e is CancellationException) throw e
 
+        if (e is NoSuchElementException) {
+          // Only getEvent lets one through: the chat and author fetches skip their missing ones.
+          Log.w(LOG_TAG, "The event $eventId no longer exists", e)
+          _uiState.update {
+            it.copy(
+                generalChat = null,
+                yourChats = emptyList(),
+                isLoading = false,
+                permissions = it.permissions.copy(canCreateChat = false),
+                errorMsg = null,
+                isGone = true,
+            )
+          }
+          return@launch
+        }
         Log.e(LOG_TAG, "Error loading the chats of event $eventId", e)
         _uiState.update {
           it.copy(isLoading = false, errorMsg = R.string.chats_overview_load_failed)
@@ -211,7 +236,7 @@ class ChatsOverviewViewModel(
     // screen shows its error instead of crashing.
     val chatRepository: ChatRepository =
         checkNotNull(dataRepository.chatRepository) { "Chat repository is not configured." }
-    val chats = getChatsByIds(chatRepository, chatIds)
+    val chats = chatRepository.getChatsSkippingMissing(chatIds, eventId, LOG_TAG)
     val generalChat = chats.firstOrNull { it.chatId == eventId }
     val memberChats = chats.filter { it.chatId != eventId && currentUserId in it.members }
     // Only the chats that are shown need the author of their last message: a chat the user is not
@@ -220,53 +245,13 @@ class ChatsOverviewViewModel(
         (listOfNotNull(generalChat) + memberChats)
             .mapNotNull { it.messages.lastOrNull()?.authorId }
             .distinct()
-    val authors = getAuthors(authorIds)
+    val authors = usersRepository.getAuthorsSkippingMissing(authorIds, LOG_TAG)
     val yourChats =
         memberChats
             .map { it.toItem(authors) }
             .sortedByDescending { it.lastMessage?.sentAt?.toInstant() ?: Instant.MIN }
     return generalChat?.toItem(authors) to yourChats
   }
-
-  /**
-   * Fetches the chats with these [ids] from [chatRepository] in parallel. A chat that is missing,
-   * e.g. one deleted while still listed in the event, is left out instead of failing the overview:
-   * the other chats are still shown. Any other failure fails the fetch.
-   */
-  private suspend fun getChatsByIds(chatRepository: ChatRepository, ids: List<String>): List<Chat> =
-      coroutineScope {
-        ids.map { id -> async { getChatOrNull(chatRepository, id) } }.awaitAll().filterNotNull()
-      }
-
-  /** The chat with this [id] in [chatRepository], or `null` if it is missing. */
-  private suspend fun getChatOrNull(chatRepository: ChatRepository, id: String): Chat? =
-      try {
-        chatRepository.getChat(id)
-      } catch (e: NoSuchElementException) {
-        Log.w(LOG_TAG, "The chat $id of event $eventId is missing", e)
-        null
-      }
-
-  /**
-   * Fetches the stored users with these [ids] in parallel, by their uid. A user who no longer
-   * exists, e.g. one who deleted their account after writing, is left out instead of failing the
-   * overview: their chat is still shown, without author. Any other failure fails the fetch.
-   */
-  private suspend fun getAuthors(ids: List<String>): Map<String, User> = coroutineScope {
-    ids.map { id -> async { getAuthorOrNull(id) } }
-        .awaitAll()
-        .filterNotNull()
-        .associateBy { it.uid }
-  }
-
-  /** The stored user with this [id], or `null` if they no longer exist. */
-  private suspend fun getAuthorOrNull(id: String): User? =
-      try {
-        usersRepository.getUser(id)
-      } catch (e: NoSuchElementException) {
-        Log.w(LOG_TAG, "The author $id of a last message no longer exists", e)
-        null
-      }
 
   /**
    * What the row of this chat shows. The messages of a [Chat] are sorted oldest first, so the last
@@ -277,8 +262,7 @@ class ChatsOverviewViewModel(
     return ChatsOverviewItem(
         chatId = chatId,
         name = name,
-        lastMessage =
-            lastMessage?.copy(sentAt = lastMessage.sentAt.withZoneSameInstant(clock.zone)),
+        lastMessage = lastMessage?.inZoneOf(clock),
         lastMessageAuthor = lastMessage?.let { authors[it.authorId] },
         isLastMessageOwn = lastMessage?.authorId == currentUserId,
     )

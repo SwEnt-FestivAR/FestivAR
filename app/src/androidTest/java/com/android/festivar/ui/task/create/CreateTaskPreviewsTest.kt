@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
+import com.android.festivar.ui.task.TaskFormTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ class CreateTaskPreviewsTest {
 
   private fun checkPeopleNeededIs(value: Int) {
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD)
+        .onNodeWithTag(TaskFormTags.MAX_ASSIGN_FIELD)
         .performScrollTo()
         .assertIsDisplayed()
         .assert(
@@ -36,23 +37,23 @@ class CreateTaskPreviewsTest {
         )
   }
 
-  // The empty form starts with one person, so the minus button of the stepper is disabled.
+  /** Breaks if the empty preview does not start with one person and a disabled minus button. */
   @Test
   fun emptyPreview_showsTheDefaults() {
     composeTestRule.setContent { CreateTaskEmptyPreview() }
 
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.PRIORITY_SELECTOR)
+        .onNodeWithTag(TaskFormTags.PRIORITY_SELECTOR)
         .performScrollTo()
         .assertIsDisplayed()
     checkPeopleNeededIs(1)
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_DECREASE_BUTTON)
+        .onNodeWithTag(TaskFormTags.MAX_ASSIGN_DECREASE_BUTTON)
         .performScrollTo()
         .assertIsNotEnabled()
   }
 
-  // The filled form shows the three new fields with their values.
+  /** Breaks if the filled preview loses the title, the people needed or the estimated time. */
   @Test
   fun filledPreview_showsTheNewFields() {
     composeTestRule.setContent { CreateTaskFilledPreview() }
@@ -62,30 +63,26 @@ class CreateTaskPreviewsTest {
     composeTestRule.onNodeWithText("90").performScrollTo().assertIsDisplayed()
   }
 
-  // The errors preview shows the title error and the estimated time error, and no error for the
-  // number of people.
+  /** Breaks if the errors preview does not show the title and estimated time errors. */
   @Test
   fun errorsPreview_showsTheTwoErrors() {
     composeTestRule.setContent { CreateTaskErrorsPreview() }
 
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_ERROR).performScrollTo().assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_ERROR)
-        .performScrollTo()
-        .assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR)
+        .onNodeWithTag(TaskFormTags.ESTIMATED_TIME_ERROR)
         .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals(string(R.string.field_error_invalid_estimated_time))
   }
 
-  // The dialog preview shows the dialog with both buttons over the form.
+  /** Breaks if the dialog preview does not show the dialog with both its buttons. */
   @Test
   fun discardDialogPreview_showsTheDialog() {
     composeTestRule.setContent { CreateTaskDiscardDialogPreview() }
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.KEEP_EDITING_BUTTON).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.DISCARD_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.KEEP_EDITING_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_BUTTON).assertIsDisplayed()
   }
 }

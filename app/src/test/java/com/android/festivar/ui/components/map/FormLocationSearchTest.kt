@@ -65,6 +65,20 @@ class FormLocationSearchTest {
     assertEquals(LocationSearchState.Idle, search.state.value)
   }
 
+  /**
+   * Breaks if the form cuts the name of a chosen place at the limit of the field, so that its text
+   * no longer names the place it saves.
+   */
+  @Test
+  fun select_ofAPlaceOverTheFieldLimit_keepsTheWholeNameAndThePlace() = runTest {
+    val place = Location("a".repeat(LOCATION_FIELD_MAX_LENGTH + 1), vidy.position)
+    val field = Field()
+    val search = formSearch(field, FakeLocationRepository(emptyList()))
+    search.select(place)
+    assertEquals(place.name, field.text)
+    assertEquals(place, search.locationFor(field.text))
+  }
+
   /** Breaks if editing the text of a chosen place keeps the place. */
   @Test
   fun onQueryChange_forgetsTheChosenPlace() = runTest {
@@ -306,7 +320,10 @@ class FormLocationSearchTest {
     assertEquals(vidy, search.locationFor(vidy.name))
   }
 
-  /** Breaks if a stored text without place survives being typed over and back on focus loss. */
+  /**
+   * Breaks if a stored text without place, once the user types it again, survives the focus loss
+   * although no place was chosen.
+   */
   @Test
   fun onFocusLost_blanksTextTypedOverAStoredTextWithoutPlace() = runTest {
     val field = Field().apply { text = "Salle polyvalente" }

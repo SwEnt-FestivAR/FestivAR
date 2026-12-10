@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored by Copilot
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.profile
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -48,9 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.FestivarPrimaryButton
+import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.SavingBackHandler
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
@@ -69,7 +73,6 @@ object ProfileScreenTestTags {
   const val UPGRADE_BUTTON = "profileUpgradeButton"
   const val UPGRADE_SHEET = "profileUpgradeSheet"
   const val SIGN_OUT_BUTTON = "profileSignOutButton"
-  const val RETRY_BUTTON = "profileRetryButton"
   const val ERROR_MESSAGE = "profileErrorMessage"
   const val SURNAME_ERROR = "profileSurnameError"
   const val NAME_ERROR = "profileNameError"
@@ -80,7 +83,6 @@ object ProfileScreenTestTags {
  * and reports the navigation to the caller.
  *
  * The screen is principally composed of:
- * - a back arrow;
  * - the Profile title;
  * - the avatar of the [User];
  * - the email of the [User], which cannot be changed;
@@ -90,15 +92,16 @@ object ProfileScreenTestTags {
  * - a button to sign out.
  *
  * @param profileViewModel Holds the profile shown and edited by the screen.
- * @param onBack Called when the user clicks on the back arrow of the top bar.
  * @param onSignedOut Called once the user is signed out, so the caller can go to the login screen.
+ * @param onSignOutStarted Called just before the user's own sign-out starts (the Sign out button,
+ *   or its confirmation for an anonymous user), so the caller knows that this sign-out is expected.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     profileViewModel: ProfileViewModel,
-    onBack: () -> Unit = {},
     onSignedOut: () -> Unit = {},
+    onSignOutStarted: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     credentialManager: CredentialManager? = null,
     launchPhotoPicker: ((String) -> Unit)? = null,
@@ -131,6 +134,9 @@ fun ProfileScreen(
   // Leaves the screen once the sign-out succeeded.
   LaunchedEffect(profileUIState.signedOut) { if (profileUIState.signedOut) onSignedOut() }
 
+  // System back does nothing while the profile or its picture saves.
+  SavingBackHandler(isSaving = profileUIState.isSaving)
+
   Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
@@ -142,18 +148,11 @@ fun ProfileScreen(
                     modifier = Modifier.testTag(ProfileScreenTestTags.TITLE),
                 )
               },
-              navigationIcon = {
-                IconButton(onClick = onBack, Modifier.testTag(ProfileScreenTestTags.BACK)) {
-                  Icon(
-                      Icons.AutoMirrored.Filled.ArrowBack,
-                      contentDescription = stringResource(R.string.profile_back),
-                  )
-                }
-              },
               actions = {
                 IconButton(
                     onClick = onSettingsClick,
-                    Modifier.testTag(ProfileScreenTestTags.SETTINGS),
+                    enabled = !profileUIState.isSaving,
+                    modifier = Modifier.testTag(ProfileScreenTestTags.SETTINGS),
                 ) {
                   Icon(
                       Icons.Default.Settings,
@@ -174,6 +173,7 @@ fun ProfileScreen(
             if (profileUIState.isUserAnonymous) {
               profileViewModel.showSignOutWarning()
             } else {
+              onSignOutStarted()
               profileViewModel.signOut()
             }
           },
@@ -207,6 +207,7 @@ fun ProfileScreen(
             dismissText = stringResource(R.string.action_cancel),
             onConfirm = {
               profileViewModel.hideSignOutWarning()
+              onSignOutStarted()
               profileViewModel.signOut()
             },
             onDismiss = profileViewModel::hideSignOutWarning,
@@ -243,8 +244,8 @@ internal fun ProfileErrorSnackbar(
 
 /**
  * What the profile screen draws for a given [uiState], without any ViewModel, so that previews and
- * tests can show any state. It covers the body of the screen, not the top bar with the back arrow
- * and the Profile title.
+ * tests can show any state. It covers the body of the screen, not the top bar and the Profile
+ * title.
  *
  * @param uiState The state of the UI, taken from the ViewModel.
  * @param onSurnameChange Called with the new surname when the user types in the Surname field.
@@ -280,12 +281,7 @@ internal fun ProfileScreenContent(
     // The load failed: there is nothing to edit, so only offer to try again or to sign out.
     if (uiState.user == null) {
       Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        Button(
-            onClick = onRetryClick,
-            modifier = Modifier.testTag(ProfileScreenTestTags.RETRY_BUTTON),
-        ) {
-          Text(text = stringResource(R.string.profile_retry))
-        }
+        RetryButton(onClick = onRetryClick)
       }
       SignOutButton(
           onClick = onSignOutClick,
@@ -343,6 +339,7 @@ internal fun ProfileScreenContent(
           onValueChange = onSurnameChange,
           label = stringResource(R.string.profile_field_surname),
           modifier = Modifier.testTag(ProfileScreenTestTags.SURNAME_FIELD),
+          enabled = !uiState.isSaving,
           isError = uiState.surnameInvalid,
       )
       if (uiState.surnameInvalid) {
@@ -358,6 +355,7 @@ internal fun ProfileScreenContent(
           onValueChange = onNameChange,
           label = stringResource(R.string.profile_field_name),
           modifier = Modifier.testTag(ProfileScreenTestTags.NAME_FIELD),
+          enabled = !uiState.isSaving,
           isError = uiState.nameInvalid,
       )
 
@@ -372,7 +370,7 @@ internal fun ProfileScreenContent(
     if (uiState.isUserAnonymous) {
       Button(
           onClick = onUpgradeClick,
-          enabled = true,
+          enabled = !uiState.isSaving,
           shape = RoundedCornerShape(12.dp),
           modifier =
               Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.UPGRADE_BUTTON),
@@ -390,36 +388,38 @@ internal fun ProfileScreenContent(
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    Button(
-        onClick = onSaveClick,
+    val guardedSave = rememberActionGuard(uiState.isSaving, onSaveClick)
+    FestivarPrimaryButton(
+        text =
+            stringResource(
+                if (uiState.isSaved) R.string.profile_saved else R.string.profile_save,
+            ),
+        onClick = guardedSave,
         enabled = uiState.canSave,
-        shape = RoundedCornerShape(12.dp),
+        isLoading = uiState.isSaving,
         modifier = Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
-    ) {
-      if (uiState.isSaving) {
-        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-      } else {
-        Text(
-            text = stringResource(R.string.profile_save),
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+    )
     Spacer(modifier = Modifier.height(12.dp))
 
     SignOutButton(
         onClick = onSignOutClick,
         isSigningOut = uiState.isSigningOut,
         signedOut = uiState.signedOut,
+        isSaving = uiState.isSaving,
     )
   }
 }
 
 @Composable
-private fun SignOutButton(onClick: () -> Unit, isSigningOut: Boolean, signedOut: Boolean) {
+private fun SignOutButton(
+    onClick: () -> Unit,
+    isSigningOut: Boolean,
+    signedOut: Boolean,
+    isSaving: Boolean = false,
+) {
   OutlinedButton(
       onClick = onClick,
-      enabled = !isSigningOut && !signedOut,
+      enabled = !isSigningOut && !signedOut && !isSaving,
       shape = RoundedCornerShape(12.dp),
       modifier =
           Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SIGN_OUT_BUTTON),

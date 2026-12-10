@@ -1,26 +1,46 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.ChatRepositoryLocal
+import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PlacedObject
+import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
+import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.ui.task.details.FakeAudioRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import java.io.IOException
+import java.time.Duration
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -41,6 +61,7 @@ class DataRepositoryLocalTest {
   private lateinit var eventsRepository: EventsRepository
   private lateinit var usersRepository: UsersRepositoryLocal
   private lateinit var dataRepository: DataRepository
+  private lateinit var audioRepository: FakeAudioRepository
 
   private val start = ZonedDateTime.parse("2026-07-01T14:00:00+02:00")
 
@@ -91,6 +112,9 @@ class DataRepositoryLocalTest {
   /** `e1` once its ownership went to bob, so that alice can quit it. */
   private val e1WithBobAsOwner = e1.transferOwnership(alice.uid, bob.uid)
 
+  /** `e1` once alice made bob a staff member, who can see and take tasks. */
+  private val e1WithBobAsStaff = e1.setRole(alice.uid, bob.uid, Role.STAFF)
+
   /** A task of `e1` that is not stored yet, owned by bob and assigned to alice. */
   private val t3 =
       Task(
@@ -121,6 +145,7 @@ class DataRepositoryLocalTest {
       tasksRepository.addTask(t1)
       tasksRepository.addTask(t2)
     }
+    audioRepository = FakeAudioRepository()
     dataRepository = repositoryWith(usersRepository)
   }
 
@@ -131,15 +156,21 @@ class DataRepositoryLocalTest {
 
   private suspend fun snapshot() =
       State(
-          eventsRepository.getAllEvents().toSet(),
+          listOf("e1", "e2", "e3")
+              .mapNotNull { runCatching { eventsRepository.getEvent(it) }.getOrNull() }
+              .toSet(),
           listOf("e1", "e2", "e3").flatMap { tasksRepository.getAllTasks(it) }.toSet(),
-          usersRepository.getAllUsers().toSet(),
+          listOf("alice", "bob", "carla")
+              .mapNotNull { runCatching { usersRepository.getUser(it) }.getOrNull() }
+              .toSet(),
       )
 
   private fun repositoryWith(
       users: UsersRepository = usersRepository,
       tasks: TasksRepository = tasksRepository,
       chatRepository: ChatRepository? = null,
+      placedObjects: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
+      online: Boolean = true,
   ) =
       DataRepositoryLocal(
           mockk<AuthRepository>(),
@@ -147,13 +178,51 @@ class DataRepositoryLocalTest {
           eventsRepository,
           users,
           chatRepository,
+          audioRepository = audioRepository,
+          placedObjectsRepository = placedObjects,
+          online = { online },
       )
+
+  /** An object placed on the site of [eventId]. */
+  private fun placedObject(objectId: String, eventId: String) =
+      PlacedObject(
+          objectId = objectId,
+          eventId = eventId,
+          name = "Main stage",
+          kind = PlacedObjectKind.STAGE,
+          position = LocalPosition(12.0, -4.0),
+          widthMeters = 8.0,
+          depthMeters = 6.0,
+          heightMeters = 3.0,
+          rotationDegrees = 90.0,
+      )
+
+  /** A placed objects repository that holds two objects of `e1` and one of `e2`. */
+  private suspend fun placedObjectsOfBothEvents() =
+      PlacedObjectsRepositoryLocal().apply {
+        addObject(placedObject("o1", "e1"))
+        addObject(placedObject("o2", "e1"))
+        addObject(placedObject("o3", "e2"))
+      }
 
   /** A [TasksRepository] that behaves like [delegate], except that every edit fails. */
   private class BrokenTasksRepository(private val delegate: TasksRepository) :
       TasksRepository by delegate {
     override suspend fun editTask(taskId: String, newValue: Task) {
       throw IOException("Connection lost while editing $taskId")
+    }
+  }
+
+  /** A [TasksRepository] that behaves like [delegate], except that edits after [okEdits] fail. */
+  private class TasksRepositoryFailingAfter(
+      private val delegate: TasksRepository,
+      private val okEdits: Int,
+  ) : TasksRepository by delegate {
+    private var edits = 0
+
+    override suspend fun editTask(taskId: String, newValue: Task) {
+      if (edits++ >= okEdits) throw IOException("Connection lost while editing $taskId")
+      delegate.editTask(taskId, newValue)
     }
   }
 
@@ -224,6 +293,23 @@ class DataRepositoryLocalTest {
     assertFailsWithoutChanges(IOException::class.java) { dataRepository.operation() }
   }
 
+  private suspend fun storeVoiceNoteOnT1() {
+    val note = VoiceNote("v1", AUDIO_URL, Duration.ofSeconds(5), start, emptyList())
+    tasksRepository.editTask("t1", t1.copy(voiceNote = note))
+  }
+
+  /** Adds to e1 a task t4 with a voice note, and returns the URL of its audio file. */
+  private suspend fun addT4WithVoiceNote(): String {
+    val t4 =
+        t3.copy(
+            taskId = "t4",
+            voiceNote = VoiceNote("v4", T4_AUDIO_URL, Duration.ofSeconds(2), start, emptyList()),
+        )
+    tasksRepository.addTask(t4)
+    eventsRepository.editEvent("e1", e1.addTask(t4))
+    return T4_AUDIO_URL
+  }
+
   private suspend fun assertUser(uid: String, joinedEvents: List<String>, tasks: List<String>) {
     val user = usersRepository.getUser(uid)
     assertEquals(joinedEvents, user.joinedEvents)
@@ -246,17 +332,30 @@ class DataRepositoryLocalTest {
 
   // ********************************* Constructor ********************************* //
 
+  /** Breaks if a DataRepositoryLocal built without repositories does not start with no data. */
   @Test
   fun defaultRepositories_startEmpty() = runTest {
     val repository = DataRepositoryLocal(mockk<AuthRepository>())
 
-    assertTrue(repository.eventsRepository.getAllEvents().isEmpty())
+    assertTrue(runCatching { repository.eventsRepository.getEvent("e1") }.isFailure)
     assertTrue(repository.tasksRepository.getAllTasks("e1").isEmpty())
-    assertTrue(repository.usersRepository.getAllUsers().isEmpty())
+    assertTrue(runCatching { repository.usersRepository.getUser("alice") }.isFailure)
+  }
+
+  /** Breaks if DataRepositoryLocal stops defaulting to an in-memory placed objects repository. */
+  @Test
+  fun defaultPlacedObjectsRepository_isLocal() {
+    val repository = DataRepositoryLocal(mockk<AuthRepository>())
+
+    assertTrue(repository.placedObjectsRepository is PlacedObjectsRepositoryLocal)
   }
 
   // ********************************* addTask ********************************* //
 
+  /**
+   * Breaks if adding a task does not store it and link it to its event, owner and assignees, or
+   * touches other users or events.
+   */
   @Test
   fun addTask_storesTheTaskAndLinksItToItsEventOwnerAndAssignees() = runTest {
     dataRepository.addTask(t3)
@@ -270,6 +369,7 @@ class DataRepositoryLocalTest {
     assertEquals(listOf("t2"), taskIds("e2"))
   }
 
+  /** Breaks if a task whose owner is also assigned to it appears twice in the owner's tasks. */
   @Test
   fun addTask_withTheOwnerAlsoAssigned_linksItOnce() = runTest {
     dataRepository.addTask(t3.copy(assignees = listOf(bob)))
@@ -278,6 +378,10 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /**
+   * Breaks if a task already in its event, already listed by a user or already stored is added
+   * again, even partly.
+   */
   @Test
   fun addTask_alreadyInTheEventListedOrStored_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -294,6 +398,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a task whose event, owner or assignee does not exist is added, even partly. */
   @Test
   fun addTask_unknownEventOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -307,6 +412,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while adding a task leaves the earlier writes in place. */
   @Test
   fun addTask_failingWrite_isUndone() = runTest {
     // bob, the owner, is edited before alice: the last write fails, then the first user's one.
@@ -316,6 +422,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* deleteTask ********************************* //
 
+  /**
+   * Breaks if deleting a task leaves it in the repository, its event, its owner or its assignees,
+   * or touches another task.
+   */
   @Test
   fun deleteTask_removesTheTaskFromTheRepositoryItsEventOwnerAndAssignees() = runTest {
     dataRepository.deleteTask("t1")
@@ -327,6 +437,115 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), emptyList())
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
     assertEquals(t2, tasksRepository.getTask("t2"))
+  }
+
+  /** Breaks if deleting a task leaves its voice note in the storage. */
+  @Test
+  fun deleteTask_withVoiceNote_deletesItsAudioFile() = runTest {
+    storeVoiceNoteOnT1()
+
+    dataRepository.deleteTask("t1")
+
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if deleting a task without a voice note touches the storage. */
+  @Test
+  fun deleteTask_withoutVoiceNote_deletesNoAudioFile() = runTest {
+    dataRepository.deleteTask("t1")
+
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a task is deleted although its audio file could not be deleted. */
+  @Test
+  fun deleteTask_audioFileNotDeletable_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteTask("t1") }
+  }
+
+  /**
+   * Breaks if the audio file is deleted after the task, whose owner the storage rules must read.
+   */
+  @Test
+  fun deleteTask_withVoiceNote_deletesTheAudioFileBeforeTheTask() = runTest {
+    storeVoiceNoteOnT1()
+    var taskStillStored = false
+    audioRepository.onDelete = {
+      taskStillStored = runBlocking { tasksRepository.getAllTasks("e1").any { it.taskId == "t1" } }
+    }
+
+    dataRepository.deleteTask("t1")
+
+    assertTrue(taskStillStored)
+  }
+
+  /** Breaks if the file is deleted while the task still lists its voice note. */
+  @Test
+  fun deleteTask_withVoiceNote_storesTheTaskWithoutItBeforeDeletingTheFile() = runTest {
+    storeVoiceNoteOnT1()
+    var linkedWhenDeleting: Boolean? = null
+    audioRepository.onDelete = {
+      linkedWhenDeleting = runBlocking { tasksRepository.getTask("t1").voiceNote != null }
+    }
+
+    dataRepository.deleteTask("t1")
+
+    assertEquals(false, linkedWhenDeleting)
+  }
+
+  /** Breaks if the file is deleted although the task could not be stored without its link. */
+  @Test
+  fun deleteTask_voiceNoteCannotBeUnlinked_deletesNoFileAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    dataRepository = repositoryWith(tasks = BrokenTasksRepository(tasksRepository))
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteTask("t1") }
+
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if the link is not given back when the file cannot be deleted. */
+  @Test
+  fun deleteTask_audioFileNotDeletable_givesTheVoiceNoteBack() = runTest {
+    storeVoiceNoteOnT1()
+    val withNote = tasksRepository.getTask("t1")
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteTask("t1") } }
+
+    assertEquals(withNote, tasksRepository.getTask("t1"))
+  }
+
+  /** Breaks if a link that cannot be given back goes unreported. */
+  @Test
+  fun deleteTask_audioFileNotDeletableAndLinkNotGivenBack_throwsDataInconsistency() = runTest {
+    storeVoiceNoteOnT1()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+    dataRepository = repositoryWith(tasks = TasksRepositoryFailingAfter(tasksRepository, 1))
+
+    val exception =
+        assertThrows(DataInconsistencyException::class.java) {
+          runBlocking { dataRepository.deleteTask("t1") }
+        }
+
+    // The coroutines library may wrap the exception on its way out of runBlocking.
+    val causes = generateSequence<Throwable>(exception) { it.cause }
+    assertTrue(causes.any { it.message == "Storage unreachable" })
+  }
+
+  /** Breaks if a later failure restores a task that lists a voice note whose file is gone. */
+  @Test
+  fun deleteTask_laterWriteFails_restoresTheTaskWithoutItsVoiceNote() = runTest {
+    storeVoiceNoteOnT1()
+    dataRepository = repositoryWith(BrokenUsersRepository(usersRepository, "alice", false))
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteTask("t1") } }
+
+    assertEquals(t1, tasksRepository.getTask("t1"))
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
   }
 
   /** Breaks if a task cannot be deleted once its owner no longer lists it in their tasks. */
@@ -343,6 +562,23 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
   }
 
+  /**
+   * Breaks if an owner who also holds their task is written twice when it is deleted, once as an
+   * assignee and once as its owner, or keeps it in their tasks.
+   */
+  @Test
+  fun deleteTask_heldByItsOwner_removesItFromTheOwnerOnce() = runTest {
+    dataRepository.joinTask("t1", "alice")
+    val users = spyk(usersRepository)
+
+    repositoryWith(users = users).deleteTask("t1")
+
+    coVerify(exactly = 1) { users.editUser("alice", any()) }
+    assertUser("alice", listOf("e1"), emptyList())
+    assertUser("bob", listOf("e1", "e2"), listOf("t2"))
+  }
+
+  /** Breaks if deleting a task that does not exist does not throw or changes any data. */
   @Test
   fun deleteTask_unknownTask_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -350,6 +586,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while deleting a task leaves the earlier writes in place. */
   @Test
   fun deleteTask_failingWrite_isUndone() = runTest {
     // The assignees are edited before the owner: the owner's write fails last.
@@ -357,8 +594,287 @@ class DataRepositoryLocalTest {
     assertRollsBack("alice") { deleteTask("t1") }
   }
 
+  // ********************************* deleteEvent (voice notes) *********************************
+  // //
+
+  /** Breaks if deleting an event leaves the voice notes of its tasks in the storage. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesOfItsTasks() = runTest {
+    storeVoiceNoteOnT1()
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if the audio files are deleted after the event, whose tasks the storage rules read. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesBeforeTheEvent() = runTest {
+    storeVoiceNoteOnT1()
+    var eventStillStored = false
+    audioRepository.onDelete = {
+      eventStillStored = runBlocking { runCatching { eventsRepository.getEvent("e1") }.isSuccess }
+    }
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(eventStillStored)
+  }
+
+  /**
+   * Breaks if tasks without a voice note get their storage touched, or one with a note is missed.
+   */
+  @Test
+  fun deleteEvent_mixedTasks_deletesOnlyTheAudioFilesThatExist() = runTest {
+    storeVoiceNoteOnT1()
+    addT4WithVoiceNote()
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(AUDIO_URL, T4_AUDIO_URL).sorted(), audioRepository.deletions.sorted())
+  }
+
+  /** Breaks if an event is deleted although an audio file of its tasks could not be deleted. */
+  @Test
+  fun deleteEvent_audioFileNotDeletable_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+  }
+
+  /** Breaks if a task keeps a voice note whose file is gone, or loses one whose file exists. */
+  @Test
+  fun deleteEvent_secondAudioFileNotDeletable_leavesNoLinkToADeletedFile() = runTest {
+    storeVoiceNoteOnT1()
+    addT4WithVoiceNote()
+    audioRepository.onDelete = {
+      if (audioRepository.deletions.size == 1) throw IOException("Storage unreachable")
+    }
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteEvent("e1") } }
+
+    assertEquals(1, audioRepository.deletions.size)
+    val deleted = audioRepository.deletions.single()
+    val urlsStillListed =
+        listOf("t1", "t4").mapNotNull { tasksRepository.getTask(it).voiceNote?.audioUrl }
+    assertEquals(listOf(AUDIO_URL, T4_AUDIO_URL).filter { it != deleted }, urlsStillListed)
+    assertTrue(runCatching { eventsRepository.getEvent("e1") }.isSuccess)
+  }
+
+  // ********************************* chat voice messages ********************************* //
+
+  private val textMessage = ChatMessage("m1", "alice", start, MessageContent.Text("Hello"))
+  private val voiceMessage =
+      ChatMessage(
+          "m2",
+          "alice",
+          start.plusMinutes(1),
+          MessageContent.Voice(
+              VoiceNote("v9", CHAT_AUDIO_URL, Duration.ofSeconds(3), start, emptyList())
+          ),
+      )
+  private val storedChat = Chat("chat-1", "e1", messages = listOf(textMessage, voiceMessage))
+
+  /** Stores [storedChat] in e1 and makes the data repository use it. */
+  private suspend fun useChatWithVoiceMessage(): ChatRepositoryLocal {
+    val chats = ChatRepositoryLocal(listOf(storedChat))
+    eventsRepository.editEvent("e1", e1.copy(chatIds = listOf("chat-1")))
+    dataRepository = repositoryWith(chatRepository = chats)
+    return chats
+  }
+
+  /** Breaks if the audio file of a voice message is deleted while the message still links it. */
+  @Test
+  fun deleteMessage_voiceMessage_deletesTheMessageThenItsAudioFile() = runTest {
+    val chats = useChatWithVoiceMessage()
+    var messagesWhenDeleting: List<ChatMessage>? = null
+    audioRepository.onDelete = {
+      messagesWhenDeleting = runBlocking { chats.getChat("chat-1").messages }
+    }
+
+    dataRepository.deleteMessage("chat-1", "m2")
+
+    assertEquals(listOf(textMessage), messagesWhenDeleting)
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if deleting a text message touches the storage. */
+  @Test
+  fun deleteMessage_textMessage_deletesNoAudioFile() = runTest {
+    val chats = useChatWithVoiceMessage()
+
+    dataRepository.deleteMessage("chat-1", "m1")
+
+    assertEquals(listOf(voiceMessage), chats.getChat("chat-1").messages)
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a voice message is lost although its audio file could not be deleted. */
+  @Test
+  fun deleteMessage_audioFileNotDeletable_putsTheMessageBack() = runTest {
+    val chats = useChatWithVoiceMessage()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) {
+      runBlocking { dataRepository.deleteMessage("chat-1", "m2") }
+    }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+  }
+
+  /** Breaks if deleting a chat leaves the audio of its voice messages in the storage. */
+  @Test
+  fun deleteChat_deletesTheAudioFilesOfItsVoiceMessages() = runTest {
+    useChatWithVoiceMessage()
+
+    dataRepository.deleteChat("chat-1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if a file that cannot be deleted fails a deletion that is already done. */
+  @Test
+  fun deleteChat_audioFileNotDeletable_stillDeletesTheChatAndTheOtherFiles() = runTest {
+    val second =
+        ChatMessage(
+            "m3",
+            "alice",
+            start.plusMinutes(2),
+            MessageContent.Voice(
+                VoiceNote("v8", T4_AUDIO_URL, Duration.ofSeconds(3), start, emptyList())
+            ),
+        )
+    val chats = useChatWithVoiceMessage()
+    chats.addMessage("chat-1", second)
+    audioRepository.onDelete = {
+      if (it == CHAT_AUDIO_URL) throw IOException("Storage unreachable")
+    }
+
+    dataRepository.deleteChat("chat-1")
+
+    assertEquals(listOf(T4_AUDIO_URL), audioRepository.deletions)
+    assertTrue(runCatching { chats.getChat("chat-1") }.isFailure)
+  }
+
+  /** Breaks if deleting an event leaves the audio of its chats, or deletes it before the chat. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesOfItsChatsAfterTheChats() = runTest {
+    val chats = useChatWithVoiceMessage()
+    var chatLeftWhenDeleting: Boolean? = null
+    audioRepository.onDelete = {
+      chatLeftWhenDeleting = runBlocking { runCatching { chats.getChat("chat-1") }.isSuccess }
+    }
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+    assertEquals(false, chatLeftWhenDeleting)
+  }
+
+  /** Breaks if a failed event deletion loses a chat message or deletes its audio file. */
+  @Test
+  fun deleteEvent_laterWriteFails_restoresTheChatAndKeepsItsFiles() = runTest {
+    val chats = useChatWithVoiceMessage()
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", staysBroken = false),
+            chatRepository = chats,
+        )
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteEvent("e1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a message is lost, or a file deleted, when the chat cannot be deleted. */
+  @Test
+  fun deleteChat_laterWriteFails_keepsTheMessagesAndTheirFiles() = runTest {
+    val chats = useChatWithVoiceMessage()
+    dataRepository =
+        DataRepositoryLocal(
+            mockk<AuthRepository>(),
+            tasksRepository,
+            BrokenEventsRepository(eventsRepository),
+            usersRepository,
+            chats,
+            audioRepository = audioRepository,
+        )
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteChat("chat-1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if something is deleted or written while the app is offline. */
+  @Test
+  fun deletions_offline_throwAndChangeNothing() = runTest {
+    storeVoiceNoteOnT1()
+    val chats = useChatWithVoiceMessage()
+    dataRepository = repositoryWith(chatRepository = chats, online = false)
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteTask("t1") }
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteChat("chat-1") }
+    assertFailsWithoutChanges(IOException::class.java) {
+      dataRepository.deleteMessage("chat-1", "m2")
+    }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a file is deleted while the unlink of its note would only be sent later. */
+  @Test
+  fun deleteTask_changeOfTheTaskStillWaiting_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    // A mock: the real store writes JSON, which a plain unit test cannot.
+    val waiting = mockk<PendingChangesStore>()
+    every { waiting.changes } returns MutableStateFlow(emptyList())
+    every { waiting.isWaiting(any(), any()) } returns false
+    every { waiting.isWaiting(any(), "t1") } returns true
+    dataRepository =
+        DataRepositoryLocal(
+            mockk<AuthRepository>(),
+            tasksRepository,
+            eventsRepository,
+            usersRepository,
+            audioRepository = audioRepository,
+            pendingChanges = waiting,
+        )
+
+    assertFailsWithoutChanges(IllegalStateException::class.java) { dataRepository.deleteTask("t1") }
+
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if cancelling a deletion gives back a link to a file that is being deleted. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun deleteTask_cancelledWhileDeletingTheFile_stillDeletesItAndKeepsItUnlinked() = runTest {
+    storeVoiceNoteOnT1()
+    val gate = CompletableDeferred<Unit>()
+    audioRepository.deleteGate = gate
+
+    val deletion = launch { dataRepository.deleteTask("t1") }
+    advanceUntilIdle()
+    deletion.cancel()
+    gate.complete(Unit)
+    deletion.join()
+
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+    // The task is deleted or kept without its note, but never linked to the deleted file.
+    assertEquals(null, runCatching { tasksRepository.getTask("t1") }.getOrNull()?.voiceNote)
+  }
+
   // ********************************* createEvent ********************************* //
 
+  /**
+   * Breaks if creating an event does not store it and add it to its members, or touches a user who
+   * is not a member.
+   */
   @Test
   fun createEvent_storesTheEventAndAddsItToItsMembers() = runTest {
     dataRepository.createEvent(e3)
@@ -383,6 +899,7 @@ class DataRepositoryLocalTest {
     coVerify(exactly = 1) { chatRepository.addChat(Chat(chatId = "chat-2", eventId = "e3")) }
   }
 
+  /** Breaks if an event that already has tasks is created, even partly. */
   @Test
   fun createEvent_withTasks_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -390,6 +907,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if an event whose id is already used is created, even partly. */
   @Test
   fun createEvent_existingId_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -405,11 +923,16 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while creating an event leaves the earlier writes in place. */
   @Test
   fun createEvent_failingWrite_isUndone() = runTest { assertRollsBack("carla") { createEvent(e3) } }
 
   // ********************************* deleteEvent ********************************* //
 
+  /**
+   * Breaks if deleting an event leaves the event or its tasks, keeps them linked to its members, or
+   * touches another event.
+   */
   @Test
   fun deleteEvent_removesTheEventItsTasksAndUnlinksItsMembers() = runTest {
     dataRepository.deleteEvent("e1")
@@ -424,6 +947,10 @@ class DataRepositoryLocalTest {
     assertEquals(t2, tasksRepository.getTask("t2"))
   }
 
+  /**
+   * Breaks if deleting an event keeps one of its tasks, or removes a task from an assignee who is
+   * not a member of the event.
+   */
   @Test
   fun deleteEvent_withAnAssigneeNotMember_deletesEveryTaskButTheAssigneeKeepsIt() = runTest {
     dataRepository.addTask(t3.copy(assignees = listOf(carla)))
@@ -436,6 +963,7 @@ class DataRepositoryLocalTest {
     assertUser("carla", emptyList(), listOf("t3"))
   }
 
+  /** Breaks if deleting an event that does not exist does not throw or changes any data. */
   @Test
   fun deleteEvent_unknownEvent_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -443,6 +971,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while deleting an event leaves the earlier writes in place. */
   @Test
   fun deleteEvent_failingWrite_isUndone() = runTest { assertRollsBack("bob") { deleteEvent("e1") } }
 
@@ -585,8 +1114,59 @@ class DataRepositoryLocalTest {
     coVerify(exactly = 1) { chatRepository.deleteChat("chat-2") }
   }
 
+  /**
+   * Breaks if deleting an event leaves an object placed on its site, or deletes an object of
+   * another event.
+   */
+  @Test
+  fun deleteEvent_deletesTheObjectsPlacedOnItsSiteOnly() = runTest {
+    val placedObjects = placedObjectsOfBothEvents()
+    dataRepository = repositoryWith(placedObjects = placedObjects)
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(placedObjects.getObjects("e1").isEmpty())
+    assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /**
+   * Breaks if a write that fails after the placed objects were deleted does not put them back with
+   * the event and its tasks.
+   */
+  @Test
+  fun deleteEvent_failingWrite_putsThePlacedObjectsBack() = runTest {
+    val placedObjects = placedObjectsOfBothEvents()
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", false),
+            placedObjects = placedObjects,
+        )
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+
+    assertEquals(
+        setOf(placedObject("o1", "e1"), placedObject("o2", "e1")),
+        placedObjects.getObjects("e1").toSet(),
+    )
+    assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /** Breaks if deleting an event needs a placed objects repository to be configured. */
+  @Test
+  fun deleteEvent_withoutAPlacedObjectsRepository_stillDeletesTheEvent() = runTest {
+    dataRepository = repositoryWith(placedObjects = null)
+
+    dataRepository.deleteEvent("e1")
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { eventsRepository.getEvent("e1") }
+    }
+    assertTrue(tasksRepository.getAllTasks("e1").isEmpty())
+  }
+
   // ********************************* joinEvent ********************************* //
 
+  /** Breaks if joining an event does not add the user to its members and the event to the user. */
   @Test
   fun joinEvent_addsTheUserToTheMembersAndTheEventToTheUser() = runTest {
     dataRepository.joinEvent("e1", "carla")
@@ -595,6 +1175,7 @@ class DataRepositoryLocalTest {
     assertUser("carla", listOf("e1"), emptyList())
   }
 
+  /** Breaks if a member can join the same event again, even partly. */
   @Test
   fun joinEvent_alreadyMember_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -602,6 +1183,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if joining with an unknown event or user does not throw or changes any data. */
   @Test
   fun joinEvent_unknownEventOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -612,6 +1194,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if a failed write while joining an event leaves the earlier writes in place. */
   @Test
   fun joinEvent_failingWrite_isUndone() = runTest {
     assertRollsBack("carla") { joinEvent("e1", "carla") }
@@ -619,6 +1202,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* quitEvent ********************************* //
 
+  /**
+   * Breaks if quitting an event leaves the user in its members or its tasks, or also removes them
+   * from another event.
+   */
   @Test
   fun quitEvent_removesTheUserFromTheMembersAndTheTasksOfThatEventOnly() = runTest {
     dataRepository.quitEvent("e1", "bob")
@@ -630,6 +1217,42 @@ class DataRepositoryLocalTest {
     assertAssignees("t2", listOf("bob"))
   }
 
+  /** Breaks if leaving an event leaves the user in its private chat. */
+  @Test
+  fun quitEvent_removesUserFromEventChats() = runTest {
+    val chat = Chat("c1", "e1", members = listOf("alice", "bob"))
+    val chats = ChatRepositoryLocal(listOf(chat))
+    dataRepository = repositoryWith(chatRepository = chats)
+
+    dataRepository.quitEvent("e1", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("c1").members)
+  }
+
+  /** Breaks if kicked users remain in event chats or a failed quit fails to restore chat access. */
+  @Test
+  fun kickAndFailedQuitUpdateChatMembershipSafely() = runTest {
+    val chat = Chat("c1", "e1", members = listOf("alice", "bob"))
+    val chats = ChatRepositoryLocal(listOf(chat))
+    dataRepository = repositoryWith(chatRepository = chats)
+
+    dataRepository.kickMember("e1", "alice", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("c1").members)
+
+    dataRepository.joinEvent("e1", "bob")
+    chats.addMember("c1", "bob")
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", false),
+            chatRepository = chats,
+        )
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.quitEvent("e1", "bob") } }
+
+    assertEquals(listOf("alice", "bob"), chats.getChat("c1").members)
+  }
+
+  /** Breaks if a member assigned to no task changes the event's tasks when quitting it. */
   @Test
   fun quitEvent_notAssignedToItsTasks_leavesTheTasksUnchanged() = runTest {
     dataRepository.joinEvent("e1", "carla")
@@ -667,6 +1290,7 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /** Breaks if a user who is not a member can quit the event, even partly. */
   @Test
   fun quitEvent_notMember_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -674,6 +1298,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if quitting with an unknown event or user does not throw or changes any data. */
   @Test
   fun quitEvent_unknownEventOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -684,6 +1309,10 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /**
+   * Breaks if a failed user or task write while quitting an event leaves the earlier writes in
+   * place.
+   */
   @Test
   fun quitEvent_failingWrite_isUndone() = runTest {
     assertRollsBack("bob") { quitEvent("e1", "bob") }
@@ -727,8 +1356,142 @@ class DataRepositoryLocalTest {
     }
   }
 
+  // ********************************* changeRole ********************************* //
+
+  /**
+   * Breaks if a member demoted to visitor keeps the new role from being saved, stays assigned to a
+   * task of the event or keeps it in their tasks, or also loses a task of another event.
+   */
+  @Test
+  fun changeRole_toVisitor_unassignsTheMemberFromTheTasksOfThatEventOnly() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    dataRepository.changeRole("e1", "alice", "bob", Role.VISITOR)
+
+    assertEquals(Role.VISITOR, eventsRepository.getEvent("e1").roleOf("bob"))
+    assertEquals(listOf("alice", "bob"), memberIds("e1"))
+    assertAssignees("t1", emptyList())
+    assertUser("bob", listOf("e1", "e2"), listOf("t2"))
+    assertAssignees("t2", listOf("bob"))
+  }
+
+  /**
+   * Breaks if a demoted member loses the ownership of their tasks, or if a task they own without
+   * being assigned to it leaves their tasks.
+   */
+  @Test
+  fun changeRole_toVisitor_keepsTheOwnedTasksButRemovesTheAssignedOnes() = runTest {
+    // bob owns e1 and alice is its admin; alice owns t1 and is assigned to t3, owned by bob.
+    eventsRepository.editEvent("e1", e1WithBobAsOwner)
+    dataRepository.addTask(t3)
+
+    dataRepository.changeRole("e1", "bob", "alice", Role.VISITOR)
+
+    assertAssignees("t3", emptyList())
+    assertAssignees("t1", listOf("bob"))
+    assertEquals("bob", tasksRepository.getTask("t3").ownerId)
+    assertEquals("alice", tasksRepository.getTask("t1").ownerId)
+    assertUser("alice", listOf("e1"), listOf("t1"))
+  }
+
+  /**
+   * Breaks if a role that keeps the task permissions, a promotion or a demotion between staff
+   * roles, writes anything else than the role, e.g. unassigns the member from their tasks.
+   */
+  @Test
+  fun changeRole_keepingTheTaskPermissions_onlyWritesTheRole() = runTest {
+    // Every task or user write fails, so the role must be the only write.
+    dataRepository =
+        repositoryWith(
+            BrokenUsersRepository(usersRepository, "bob", false),
+            BrokenTasksRepository(tasksRepository),
+        )
+
+    // bob, a visitor assigned to t1, is promoted to team lead, then demoted to staff.
+    listOf(Role.TEAM_LEAD, Role.STAFF).forEach { role ->
+      val before = snapshot()
+      val event = eventsRepository.getEvent("e1")
+
+      dataRepository.changeRole("e1", "alice", "bob", role)
+
+      assertEquals(event.setRole("alice", "bob", role), eventsRepository.getEvent("e1"))
+      assertEquals(before.tasks, snapshot().tasks)
+      assertEquals(before.users, snapshot().users)
+    }
+  }
+
+  /**
+   * Breaks if a member can give a role their own role does not allow, e.g. a staff member demoting
+   * the owner, someone changing their own role or giving the ownership, or if such an attempt
+   * writes anything.
+   */
+  @Test
+  fun changeRole_notAllowed_throwsAndChangesNothing() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    listOf(
+            Triple("bob", "alice", Role.VISITOR),
+            Triple("alice", "alice", Role.VISITOR),
+            Triple("alice", "bob", Role.OWNER),
+            Triple("alice", "carla", Role.VISITOR),
+        )
+        .forEach { (actorId, userId, role) ->
+          assertFailsWithoutChanges(IllegalArgumentException::class.java) {
+            dataRepository.changeRole("e1", actorId, userId, role)
+          }
+        }
+  }
+
+  /** Breaks if changing a role in an unknown event does not throw or changes any data. */
+  @Test
+  fun changeRole_unknownEvent_throwsAndChangesNothing() = runTest {
+    assertFailsWithoutChanges(NoSuchElementException::class.java) {
+      dataRepository.changeRole("unknown", "alice", "bob", Role.STAFF)
+    }
+  }
+
+  /**
+   * Breaks if a failed task or user write while demoting a member leaves the earlier writes, the
+   * new role included, in place.
+   */
+  @Test
+  fun changeRole_toVisitor_failingWrite_isUndone() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+
+    assertRollsBack("bob") { changeRole("e1", "alice", "bob", Role.VISITOR) }
+    assertRollsBackWhenTaskEditFails { changeRole("e1", "alice", "bob", Role.VISITOR) }
+  }
+
+  /**
+   * Breaks if a demotion whose task write fails and whose event undo fails too is not reported as a
+   * DataInconsistencyException.
+   */
+  @Test
+  fun changeRole_toVisitor_failingUndo_throwsDataInconsistencyException() = runTest {
+    eventsRepository.editEvent("e1", e1WithBobAsStaff)
+    val stored = eventsRepository
+    var edits = 0
+    // The first edit, the demotion, succeeds; its undo fails.
+    eventsRepository =
+        object : EventsRepository by stored {
+          override suspend fun editEvent(eventId: String, newValue: Event) {
+            if (edits++ > 0) throw IOException("Connection lost while undoing $eventId")
+            stored.editEvent(eventId, newValue)
+          }
+        }
+    dataRepository = repositoryWith(tasks = BrokenTasksRepository(tasksRepository))
+
+    val thrown = runCatching { dataRepository.changeRole("e1", "alice", "bob", Role.VISITOR) }
+
+    assertTrue(thrown.exceptionOrNull() is DataInconsistencyException)
+  }
+
   // ********************************* joinTask ********************************* //
 
+  /**
+   * Breaks if joining a task does not add the user to its assignees, in the task and its event's
+   * copy, and the task to the user.
+   */
   @Test
   fun joinTask_addsTheUserToTheAssigneesAndTheTaskToTheUser() = runTest {
     dataRepository.joinTask("t1", "carla")
@@ -737,6 +1500,7 @@ class DataRepositoryLocalTest {
     assertUser("carla", emptyList(), listOf("t1"))
   }
 
+  /** Breaks if an owner joining their own task gets it twice in their tasks. */
   @Test
   fun joinTask_byItsOwner_keepsTheTaskOnceInTheOwnerTasks() = runTest {
     dataRepository.joinTask("t1", "alice")
@@ -745,6 +1509,7 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /** Breaks if an owner who quit their own task does not get it back in their tasks on rejoin. */
   @Test
   fun joinTask_byItsOwnerAfterQuittingIt_addsTheTaskBackToTheOwner() = runTest {
     dataRepository.joinTask("t1", "alice")
@@ -757,6 +1522,7 @@ class DataRepositoryLocalTest {
     assertUser("alice", listOf("e1"), listOf("t1"))
   }
 
+  /** Breaks if joining a task moves it to another position in its event's tasks. */
   @Test
   fun joinTask_keepsThePositionOfTheTaskInItsEvent() = runTest {
     dataRepository.addTask(t3)
@@ -766,6 +1532,7 @@ class DataRepositoryLocalTest {
     assertEquals(listOf("t1", "t3"), taskIds("e1"))
   }
 
+  /** Breaks if a user can join a task that is already full, even partly. */
   @Test
   fun joinTask_fullTask_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalStateException::class.java) {
@@ -773,6 +1540,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if an assignee can join the same task again, even partly. */
   @Test
   fun joinTask_alreadyAssigned_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -780,6 +1548,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if joining with an unknown task or user does not throw or changes any data. */
   @Test
   fun joinTask_unknownTaskOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -790,6 +1559,9 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /**
+   * Breaks if a failed user or task write while joining a task leaves the earlier writes in place.
+   */
   @Test
   fun joinTask_failingWrite_isUndone() = runTest {
     assertRollsBack("carla") { joinTask("t1", "carla") }
@@ -798,6 +1570,10 @@ class DataRepositoryLocalTest {
 
   // ********************************* quitTask ********************************* //
 
+  /**
+   * Breaks if quitting a task leaves the user in its assignees, in the task or its event's copy, or
+   * the task in the user's tasks.
+   */
   @Test
   fun quitTask_removesTheUserFromTheAssigneesAndTheTaskFromTheUser() = runTest {
     dataRepository.quitTask("t1", "bob")
@@ -806,6 +1582,7 @@ class DataRepositoryLocalTest {
     assertUser("bob", listOf("e1", "e2"), listOf("t2"))
   }
 
+  /** Breaks if quitting a task moves it to another position in its event's tasks. */
   @Test
   fun quitTask_keepsThePositionOfTheTaskInItsEvent() = runTest {
     dataRepository.addTask(t3)
@@ -815,6 +1592,7 @@ class DataRepositoryLocalTest {
     assertEquals(listOf("t1", "t3"), taskIds("e1"))
   }
 
+  /** Breaks if a user who is not assigned can quit the task, even partly. */
   @Test
   fun quitTask_notAssigned_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(IllegalArgumentException::class.java) {
@@ -822,6 +1600,7 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /** Breaks if quitting with an unknown task or user does not throw or changes any data. */
   @Test
   fun quitTask_unknownTaskOrUser_throwsAndChangesNothing() = runTest {
     assertFailsWithoutChanges(NoSuchElementException::class.java) {
@@ -832,17 +1611,57 @@ class DataRepositoryLocalTest {
     }
   }
 
+  /**
+   * Breaks if a failed user or task write while quitting a task leaves the earlier writes in place.
+   */
   @Test
   fun quitTask_failingWrite_isUndone() = runTest {
     assertRollsBack("bob") { quitTask("t1", "bob") }
     assertRollsBackWhenTaskEditFails { quitTask("t1", "bob") }
   }
 
+  // ********************************* markTaskDone ********************************* //
+
+  /**
+   * Breaks if marking a task done writes back the task as the caller had it instead of the latest
+   * one, or does not complete it.
+   */
+  @Test
+  fun markTaskDone_completesTheLatestTask() = runTest {
+    tasksRepository.editTask("t1", t1.copy(description = "Changed by someone else"))
+
+    dataRepository.markTaskDone("t1", "bob")
+
+    assertEquals(
+        t1.copy(description = "Changed by someone else", completed = true),
+        tasksRepository.getTask("t1"),
+    )
+  }
+
+  /** Breaks if a task already done is written again. */
+  @Test
+  fun markTaskDone_doesNotWriteATaskAlreadyDone() = runTest {
+    val tasks = mockk<TasksRepository>()
+    coEvery { tasks.getTask("t1") } returns t1.copy(completed = true)
+
+    repositoryWith(tasks = tasks).markTaskDone("t1", "bob")
+
+    coVerify(exactly = 0) { tasks.editTask(any(), any()) }
+  }
+
+  /** Breaks if marking a task that does not exist does not throw. */
+  @Test
+  fun markTaskDone_ofAMissingTask_throws() = runTest {
+    assertFailsWithoutChanges(NoSuchElementException::class.java) {
+      dataRepository.markTaskDone("missing", "bob")
+    }
+  }
+
   // ********************************* Rollback ********************************* //
 
   /**
-   * In addTask, bob is edited before alice. Once alice's edit fails, the connection stays lost, so
-   * undoing bob's edit fails too: the task and the event must still be undone.
+   * Breaks if an undo that fails stops the other undos or is not reported as a
+   * DataInconsistencyException carrying both failures.
    */
   @Test
   fun failingUndo_throwsDataInconsistencyExceptionAfterRunningTheOtherUndos() = runTest {
@@ -859,5 +1678,11 @@ class DataRepositoryLocalTest {
     assertTrue(exception.suppressed.single() is IOException)
     assertTrue(tasksRepository.getAllTasks("e1").none { it.taskId == "t3" })
     assertEquals(e1, eventsRepository.getEvent("e1"))
+  }
+
+  private companion object {
+    const val AUDIO_URL = "https://fake/t1/1.m4a"
+    const val T4_AUDIO_URL = "https://fake/t4/1.m4a"
+    const val CHAT_AUDIO_URL = "https://fake/chat-1/1.m4a"
   }
 }

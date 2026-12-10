@@ -12,15 +12,19 @@ import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.datetime.endAt
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.EventImageState
 import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
-import com.android.festivar.ui.event.computeEndDateTime
-import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
 import java.time.ZoneId
@@ -29,6 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -40,35 +45,49 @@ private const val LOG_TAG = "CreateEventViewModel"
 /**
  * UI state of the create event form.
  *
- * @property isSaving true while the event is being written, so the button is disabled and a second
- *   tap is ignored.
+ * @property isSaving true while the event is being written or its image is being uploaded, so the
+ *   button is disabled and a second tap is ignored.
  * @property createdEventId the id of the event once it is saved; the screen then leaves.
- * @property errorMsg the resource of the message shown under the button when the save failed.
+ * @property errorMsg the resource of the message shown above the button when the save or the image
+ *   failed.
  */
 data class CreateEventUIState(
     val name: String = "",
     val nameEdited: Boolean = false,
     val range: DateTimeRange = DateTimeRange(),
-    val venue: String = "",
+    val query: String = "",
+    /** The place to save for [query], `null` for a text without a position. */
+    val selectedPlace: Location? = null,
     val notes: String = "",
-    val isSaving: Boolean = false,
+    override val isSaving: Boolean = false,
     val createdEventId: String? = null,
-    val showDiscardConfirmation: Boolean = false,
-    val isDiscarded: Boolean = false,
-    val showDeleteImageConfirmation: Boolean = false,
+    override val showDeleteImageConfirmation: Boolean = false,
     val canCreateEvent: Boolean = true,
     val zone: ZoneId = ZoneId.systemDefault(),
-    @StringRes val errorMsg: Int? = null,
-    val imageUrl: String? = null,
-) {
-  val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
+    @StringRes override val errorMsg: Int? = null,
+    override val imageUrl: String? = null,
+) : EventImageState<CreateEventUIState> {
+  override val defersImageDeletion: Boolean
+    get() = false
+
+  override fun withImageFields(
+      imageUrl: String?,
+      isSaving: Boolean,
+      @StringRes errorMsg: Int?,
+      showDeleteImageConfirmation: Boolean,
+  ) =
+      copy(
+          imageUrl = imageUrl,
+          isSaving = isSaving,
+          errorMsg = errorMsg,
+          showDeleteImageConfirmation = showDeleteImageConfirmation,
+      )
 
   val startDateTime: ZonedDateTime?
-    get() = computeStartDateTime(range.startDate, range.startTime, zone)
+    get() = range.startAt(zone)
 
   val endDateTime: ZonedDateTime?
-    get() = computeEndDateTime(range.endDate, range.endTime, zone)
+    get() = range.endAt(zone)
 
   val nameError: FieldError?
     get() = validateEventName(name, nameEdited)
@@ -100,12 +119,12 @@ data class CreateEventUIState(
     return Event(
         eventId = eventId,
         ownerId = owner.uid,
-        title = name,
-        description = notes,
+        title = name.trim(),
+        description = notes.trim(),
         members = listOf(owner),
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        location = null,
+        location = selectedPlace,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -113,6 +132,7 @@ data class CreateEventUIState(
 
 private const val TAG = "CreateEventViewModel"
 private const val SAVE_TIMEOUT_MS = 15_000L
+private const val IMAGE_UPLOAD_TIMEOUT_MS = 60_000L
 
 /**
  * Holds the create event form, validates it and saves the event with the signed-in user as its
@@ -122,27 +142,33 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  *   between the different repositories. It coordinates the creation of the event and the update of
  *   its members.
  * @property userId the uid of the signed-in user, blank when nobody is.
+ * @param imageUploadTimeoutMs The time a picked image may take to upload, in milliseconds, before
+ *   the form shows the image error and can be used again.
  * @property isAnonymous Tells whether the signed-in user has an anonymous account, which cannot
  *   create an [Event]. Read when the ViewModel is created and again before saving.
+ * @param locationRepository Where the places suggested for the location are searched.
  */
 class CreateEventViewModel(
     private val dataRepository: DataRepository,
     private val userId: String = "",
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    imageUploadTimeoutMs: Long = IMAGE_UPLOAD_TIMEOUT_MS,
     private val ioDispatcher: CoroutineDispatcher = IO,
     private val isAnonymous: () -> Boolean = { false },
-) : EventFormViewModel<CreateEventUIState>(CreateEventUIState(canCreateEvent = !isAnonymous())) {
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
+) :
+    EventFormViewModel<CreateEventUIState>(
+        CreateEventUIState(canCreateEvent = !isAnonymous()),
+        locationRepository,
+    ) {
   val uiState: StateFlow<CreateEventUIState> = formState
+
   private var pendingEventId: String? = null
+  private var saveJob: Job? = null
 
   private val imageStorage = dataRepository.imageStorage
-  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
-  override val imageSaveErrorResId = R.string.create_event_error_save_failed
-
-  /** Whether leaving the form would discard any entered event details. */
-  val needsDiscardConfirmation: Boolean
-    get() =
-        currentState.createdEventId == null && !currentState.isSaving && hasChanges(currentState)
+  override val imageHandler = EventImageHandler(imageStorage, ioDispatcher, imageUploadTimeoutMs)
+  override val imageSaveErrorResId = R.string.create_event_error_image_failed
 
   override fun clearError(state: CreateEventUIState) = state.copy(errorMsg = null)
 
@@ -152,31 +178,31 @@ class CreateEventViewModel(
   override fun updateRangeState(state: CreateEventUIState, range: DateTimeRange) =
       state.copy(range = range)
 
-  override fun updateVenueState(state: CreateEventUIState, newVenue: String) =
-      state.copy(venue = newVenue)
+  override fun updateLocationState(
+      state: CreateEventUIState,
+      query: String,
+      selectedPlace: Location?,
+  ) = state.copy(query = query, selectedPlace = selectedPlace)
 
   override fun updateNotesState(state: CreateEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
 
-  /** Handles system or top-bar back requests, asking before losing entered details. */
-  fun requestDiscard() {
-    updateState { state ->
-      when {
-        state.isSaving || state.createdEventId != null || state.isDiscarded -> state
-        hasChanges(state) -> state.copy(showDiscardConfirmation = true)
-        else -> state.copy(isDiscarded = true)
-      }
-    }
-  }
+  /**
+   * True while the event itself is written. [CreateEventUIState.isSaving] also covers an upload.
+   */
+  val isSavingEvent: Boolean
+    get() = saveJob?.isActive == true
 
-  /** Closes the discard dialog and keeps the entered details. */
-  fun cancelDiscard() {
-    updateState { it.copy(showDiscardConfirmation = false) }
-  }
+  /** True when leaving would lose something: entered details, or an image still uploading. */
+  val needsDiscardConfirmation: Boolean
+    get() =
+        currentState.createdEventId == null &&
+            !isSavingEvent &&
+            (hasChanges(currentState) || currentState.isSaving)
 
-  /** Confirms that the user wants to leave and discard the entered details. */
-  fun confirmDiscard() {
-    val urlToDelete = uiState.value.imageUrl
+  /** Deletes the image uploaded for the form when the user leaves before the event is created. */
+  fun discardUploadedImage() {
+    val urlToDelete = currentState.imageUrl
     if (currentState.createdEventId == null && !urlToDelete.isNullOrBlank()) {
       viewModelScope.launch(ioDispatcher) {
         try {
@@ -185,11 +211,6 @@ class CreateEventViewModel(
           Log.e(LOG_TAG, "Error deleting image on discard", e)
         }
       }
-    }
-
-    updateState {
-      if (it.isSaving || it.createdEventId != null) it.copy(showDiscardConfirmation = false)
-      else it.copy(showDiscardConfirmation = false, isDiscarded = true)
     }
   }
 
@@ -212,7 +233,7 @@ class CreateEventViewModel(
   private fun hasChanges(state: CreateEventUIState): Boolean =
       state.name.isNotEmpty() ||
           state.range != DateTimeRange() ||
-          state.venue.isNotEmpty() ||
+          state.query.isNotEmpty() ||
           state.notes.isNotEmpty() ||
           state.hasImage
 
@@ -227,7 +248,7 @@ class CreateEventViewModel(
     val eventId = pendingEventId ?: dataRepository.eventsRepository.getNewUid()
     pendingEventId = eventId
     updateState { it.copy(isSaving = true, errorMsg = null) }
-    viewModelScope.launch {
+    saveJob = viewModelScope.launch {
       try {
         withTimeout(saveTimeoutMs) { save(form, eventId) }
         updateState { it.copy(isSaving = false, createdEventId = eventId) }

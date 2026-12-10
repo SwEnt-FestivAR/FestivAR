@@ -41,6 +41,7 @@
     <string name="field_error_empty_title">Donnez un titre à la tâche</string>
     <string name="field_error_end_before_start">La fin précède le début</string>
     <string name="field_error_invalid_estimated_time">Saisissez au moins 1 minute</string>
+    <string name="field_error_too_long_estimated_time">Au plus 99 999 minutes</string>
     <string name="field_error_empty_event_name">Donnez un nom à l’événement</string>
     <string name="field_error_empty_announcement_title">Donnez un titre à l’annonce</string>
     <string name="field_error_empty_announcement_content">Rédigez l’annonce</string>
@@ -48,6 +49,7 @@
     <string name="field_error_too_long_chat_name">Le nom du chat est trop long</string>
     <string name="field_error_outdated">Déjà terminé</string>
     <string name="field_error_too_few_slots">Moins de personnes que celles déjà assignées</string>
+    <string name="field_error_people_out_of_range">Entre 1 et 999 personnes</string>
     <string name="priority_none">Aucune</string>
     <string name="priority_low">Faible</string>
     <string name="priority_medium">Moyenne</string>
@@ -57,10 +59,14 @@
     <string name="create_task_error_save_failed">Impossible de créer la tâche.</string>
     <!-- Chat create/edit form -->
     <string name="create_chat_title">Créer un chat</string>
+    <string name="edit_chat_title">Modifier le chat</string>
     <string name="chat_form_back">Retour</string>
     <string name="create_chat_button">Créer le chat</string>
+    <string name="edit_chat_button">Enregistrer les modifications</string>
     <string name="create_chat_description">Créez un chat pour votre équipe, comme Bar ou Scène.</string>
+    <string name="edit_chat_description">Modifiez le nom et les membres de ce chat.</string>
     <string name="create_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
+    <string name="edit_chat_member_hint">Vous êtes inclus automatiquement. Choisissez au moins un autre membre de l’événement.</string>
     <string name="chat_form_name_label">Nom du chat</string>
     <string name="chat_form_members">Membres</string>
     <string name="chat_form_loading_members">Chargement des membres de l’événement</string>
@@ -75,6 +81,8 @@
     <string name="create_task_error_permission_check_failed">Impossible de vérifier votre rôle dans cet événement.</string>
     <string name="create_chat_error_load_failed">Impossible de charger les membres de l’événement.</string>
     <string name="create_chat_error_save_failed">Impossible de créer le chat.</string>
+    <string name="edit_chat_error_load_failed">Impossible de charger le chat.</string>
+    <string name="edit_chat_error_save_failed">Impossible d’enregistrer le chat.</string>
     <!-- Join event screen -->
     <string name="join_event_back">Retour</string>
     <string name="join_event_title">Rejoindre par code</string>
@@ -83,6 +91,8 @@
     <string name="join_event_lookup_failed">Impossible de rechercher le code. Réessayez.</string>
     <string name="join_event_join_failed">Impossible de rejoindre l’événement. Réessayez.</string>
     <string name="join_event_open_failed">Impossible d’ouvrir l’événement. Réessayez.</string>
+    <string name="join_event_gone">Cet événement n’existe plus.</string>
+    <string name="join_event_looking_up">Recherche du code</string>
     <string name="join_event_several">Plusieurs événements partagent ce code. Choisissez le vôtre.</string>
     <string name="join_event_join">Rejoindre comme bénévole</string>
     <string name="join_event_open">Ouvrir l’événement</string>
@@ -100,9 +110,23 @@
     <!-- Bottom navigation bar -->
     <string name="nav_events">Événements</string>
     <string name="nav_my_tasks">Mes tâches</string>
+    <string name="nav_my_chats">Discussions</string>
     <string name="nav_profile">Profil</string>
     <string name="nav_event_details">Détails de l\'événement</string>
     <string name="nav_event_tasks">Tâches de l\'événement</string>
     <string name="nav_task_details">Détails de la tâche</string>
-    <string name="action_continue">Continuer</string>
+    <string name="auth_enter_credentials">Saisissez votre adresse e-mail et votre mot de passe</string>
+    <string name="auth_wrong_password">Mot de passe incorrect</string>
+    <string name="auth_unknown_account">Aucun compte trouvé pour cette adresse e-mail</string>
+    <string name="auth_email_already_used">Cette adresse e-mail est déjà utilisée</string>
+    <string name="auth_weak_password">Le mot de passe doit contenir au moins 8 caractères</string>
+    <string name="auth_no_network">Aucune connexion réseau</string>
+    <string name="auth_signin_cancelled">Connexion annulée</string>
+    <string name="auth_no_credentials">Aucune information de connexion disponible</string>
+    <string name="auth_failed_credentials">Impossible d’obtenir les informations de connexion</string>
+    <string name="auth_signin_failed">Impossible de se connecter. Vérifiez vos informations et réessayez.</string>
+    <string name="auth_signup_failed">Impossible de créer le compte. Réessayez.</string>
+    <string name="offline_banner">Vous êtes hors ligne</string>
+    <string name="offline_delete_disabled">La suppression demande une connexion, pour que tout le monde le sache tout de suite.</string>
+    <string name="offline_needs_server">Demande une connexion.</string>
 </resources>

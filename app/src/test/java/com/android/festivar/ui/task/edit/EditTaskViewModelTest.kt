@@ -13,6 +13,7 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
@@ -25,7 +26,9 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.task.MAX_MAX_ASSIGN
+import com.android.festivar.ui.task.TaskFormState
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -173,18 +176,30 @@ class EditTaskViewModelTest {
     events.local.editEvent(event.eventId, event.copy(roles = event.roles + (userId to role)))
   }
 
-  private val viewModel = EditTaskViewModel("task-1", { "owner-1" }, dataRepository, zone = zone)
+  /** Stores the event without [userId], as kicking them out by an organizer would. */
+  private fun kick(userId: String) = runBlocking {
+    events.local.editEvent(
+        event.eventId,
+        event.copy(
+            members = event.members.filterNot { it.uid == userId },
+            roles = event.roles - userId,
+        ),
+    )
+  }
+
+  private val viewModel = EditTaskViewModel("task-1", "owner-1", dataRepository, zone = zone)
 
   private fun stored(): Task = runBlocking { local.getTask("task-1") }
 
   private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
   private fun loadedViewModel(saveTimeoutMs: Long = 15_000L): EditTaskViewModel =
-      EditTaskViewModel("task-1", { "owner-1" }, dataRepository, saveTimeoutMs, zone).apply {
-        load()
-      }
+      EditTaskViewModel("task-1", "owner-1", dataRepository, saveTimeoutMs, zone).apply { load() }
 
-  // Breaks if the ViewModel loads in init or reports loading before being asked.
+  /**
+   * Breaks if the ViewModel loads at creation, reports loading before being asked, or accepts
+   * typing before the load.
+   */
   @Test
   fun aFreshViewModelHasNoTaskAndIsNotLoadingUntilLoadIsCalled() {
     viewModel.updateTitle("Typed too early")
@@ -218,7 +233,7 @@ class EditTaskViewModelTest {
     assertTrue(state.canEdit)
     assertEquals("Run power to stage", form.title)
     assertEquals("Blue crate", form.description)
-    assertEquals("Stage", form.location)
+    assertEquals("Stage", form.query)
     assertEquals(day, form.range.startDate)
     assertEquals(LocalTime.of(9, 0), form.range.startTime)
     assertEquals(day, form.range.endDate)
@@ -228,8 +243,7 @@ class EditTaskViewModelTest {
     assertEquals("45", form.estimatedMinutes)
     assertEquals(zone, form.zone)
 
-    val elsewhere =
-        EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = ZoneId.of("UTC"))
+    val elsewhere = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = ZoneId.of("UTC"))
     elsewhere.load()
 
     val other = elsewhere.uiState.value
@@ -243,7 +257,7 @@ class EditTaskViewModelTest {
     assertEquals(seeded.endTime?.withZoneSameInstant(utc)?.toLocalTime(), other.form.range.endTime)
   }
 
-  // Breaks if load reloads an already loaded task.
+  /** Breaks if load reloads an already loaded task, losing the edits. */
   @Test
   fun loadingAgainKeepsTheEditsAndMakesNoRead() {
     viewModel.load()
@@ -257,7 +271,9 @@ class EditTaskViewModelTest {
     assertEquals(readsAfterLoad, repository.reads)
   }
 
-  // Breaks if the load guard only checks the task, so a second call reads again.
+  /**
+   * Breaks if the load guard only checks the task, so a second call during the first reads again.
+   */
   @Test
   fun aSecondLoadWhileTheFirstRunsStartsNoSecondRead() {
     val gate = CompletableDeferred<Unit>()
@@ -272,14 +288,16 @@ class EditTaskViewModelTest {
     assertEquals(seeded, viewModel.uiState.value.task)
   }
 
-  // Breaks if the guard or the error reset blocks a retry after a failed load.
+  /** Breaks if the load guard or the error reset blocks a retry after a failed load. */
   @Test
   fun aFailedLoadCanBeRetried() {
-    val vm = EditTaskViewModel("task-2", { "owner-1" }, dataRepository, zone = zone)
+    runBlocking { local.addTask(seeded.copy(taskId = "task-2")) }
+    val vm = EditTaskViewModel("task-2", "owner-1", dataRepository, zone = zone)
+    repository.readFailure = IllegalStateException("offline")
     vm.load()
     assertEquals(R.string.edit_task_error_load_failed, vm.uiState.value.errorMsg)
 
-    runBlocking { local.addTask(seeded.copy(taskId = "task-2")) }
+    repository.readFailure = null
     val gate = CompletableDeferred<Unit>()
     repository.readGate = gate
     vm.load()
@@ -294,30 +312,7 @@ class EditTaskViewModelTest {
     assertEquals("task-2", state.task?.taskId)
   }
 
-  /**
-   * Breaks if save() checks a user id read at load time, so a user who signed out after the load
-   * can still save.
-   */
-  @Test
-  fun aUserWhoSignedOutBeforeSavingWritesNothingAndMustLeave() {
-    var user = "owner-1"
-    val vm = EditTaskViewModel("task-1", { user }, dataRepository, zone = zone)
-    vm.load()
-    vm.updateTitle("Run power to the main stage")
-    user = ""
-
-    vm.save()
-
-    val state = vm.uiState.value
-    assertEquals(0, repository.edits)
-    assertEquals(seeded, stored())
-    assertFalse(state.canEdit)
-    assertFalse(state.isSaving)
-    assertFalse(state.isSaved)
-    assertNull(state.errorMsg)
-  }
-
-  // Breaks if the read-back result is ignored, so a write that landed is reported as failed.
+  /** Breaks if the read-back is ignored, so a write that landed is reported as failed. */
   @Test
   fun aFailedWriteWhoseReadBackMatchesEndsAsSaved() {
     repository.editFailure = IllegalStateException("lost the answer")
@@ -333,7 +328,7 @@ class EditTaskViewModelTest {
     assertEquals("Run power to the main stage", stored().title)
   }
 
-  // Breaks if the read-back result is ignored, so a write that did not land is reported as saved.
+  /** Breaks if the read-back is ignored, so a write that did not land is reported as saved. */
   @Test
   fun aFailedWriteWhoseReadBackDiffersShowsTheError() {
     repository.editFailure = IllegalStateException("offline")
@@ -349,7 +344,10 @@ class EditTaskViewModelTest {
     assertEquals(seeded, stored())
   }
 
-  // Breaks if boundary times are dropped as "no time", so the untouched form differs from the task.
+  /**
+   * Breaks if times on the day boundaries are dropped as no time, so the untouched form differs
+   * from the task.
+   */
   @Test
   fun timesOnTheDayBoundariesRoundTrip() {
     val wholeDay =
@@ -359,7 +357,7 @@ class EditTaskViewModelTest {
             endTime = ZonedDateTime.of(day, END_OF_DAY, zone),
         )
     runBlocking { local.addTask(wholeDay) }
-    val vm = EditTaskViewModel("task-3", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-3", "owner-1", dataRepository, zone = zone)
 
     vm.load()
 
@@ -369,8 +367,10 @@ class EditTaskViewModelTest {
     assertFalse(vm.uiState.value.hasChanges)
   }
 
-  // Breaks if toForm stops normalising a time in the repeated hour of the daylight saving change to
-  // the earlier offset as documented, or if that lossy mapping alone counts as a change.
+  /**
+   * Breaks if a time in the repeated hour of a clock change is not mapped to the earlier offset, or
+   * that mapping alone counts as a change.
+   */
   @Test
   fun aTimeInTheSecondRepeatedHourMapsToTheEarlierOffset() {
     // The one fixed date: Zurich leaves summer time on 25 October 2037, so 02:00 to 03:00 happens
@@ -388,7 +388,7 @@ class EditTaskViewModelTest {
           )
       )
     }
-    val vm = EditTaskViewModel("task-4", { "owner-1" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-4", "owner-1", dataRepository, zone = zone)
 
     vm.load()
 
@@ -408,7 +408,7 @@ class EditTaskViewModelTest {
     )
   }
 
-  // Breaks if hasChanges does not trim the texts, so a trailing space counts as a change.
+  /** Breaks if hasChanges does not trim the texts, so a trailing space counts as a change. */
   @Test
   fun aTrailingSpaceIsNotAChange() {
     viewModel.load()
@@ -418,18 +418,76 @@ class EditTaskViewModelTest {
     assertFalse(viewModel.uiState.value.hasChanges)
   }
 
-  // Breaks if a failed load leaves the screen loading or shows no error.
+  /**
+   * Breaks if loading a task that is not stored leaves the screen loading, shows the load error
+   * with its retry, or reads it again when load is called once more.
+   */
   @Test
-  fun aMissingTaskReportsTheLoadError() {
-    val vm = EditTaskViewModel("missing", { "owner-1" }, dataRepository, zone = zone)
+  fun aMissingTaskIsGoneAndIsNotReadAgain() {
+    val vm = EditTaskViewModel("missing", "owner-1", dataRepository, zone = zone)
 
     vm.load()
 
     val state = vm.uiState.value
+    assertTrue(state.isGone)
     assertFalse(state.isLoading)
     assertNull(state.task)
-    assertEquals(R.string.edit_task_error_load_failed, state.errorMsg)
+    assertNull(state.errorMsg)
     assertFalse(state.canSave)
+    val readsAfterLoad = repository.reads
+    vm.load()
+    assertEquals(readsAfterLoad, repository.reads)
+  }
+
+  /** Breaks if a task whose event is deleted shows the load error with a retry, or the form. */
+  @Test
+  fun aTaskWhoseEventIsDeletedIsGone() {
+    runBlocking { events.local.deleteEvent(event.eventId) }
+
+    viewModel.load()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isGone)
+    assertFalse(state.isLoading)
+    assertNull(state.task)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if saving a task deleted meanwhile shows the save error and lets the user try again for
+   * ever, stays saving, or still asks before leaving.
+   */
+  @Test
+  fun aTaskDeletedBeforeSavingIsGoneWithNoSaveError() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+    runBlocking { local.deleteTask("task-1") }
+
+    viewModel.save()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isGone)
+    assertNull(state.errorMsg)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertFalse(state.canSave)
+    assertFalse(state.needsDiscardConfirmation)
+  }
+
+  /** Breaks if saving a task whose event was deleted meanwhile shows the save error or writes. */
+  @Test
+  fun anEventDeletedBeforeSavingIsGoneAndWritesNothing() {
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+    runBlocking { events.local.deleteEvent(event.eventId) }
+
+    viewModel.save()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isGone)
+    assertNull(state.errorMsg)
+    assertFalse(state.isSaving)
+    assertEquals(0, repository.edits)
   }
 
   /** Breaks if a loaded form that was not touched counts as changed. */
@@ -443,7 +501,9 @@ class EditTaskViewModelTest {
     assertFalse(state.canSave)
   }
 
-  // Breaks if a setter writes the wrong field, or hasChanges ignores a field or keeps a stale flag.
+  /**
+   * Breaks if a setter writes the wrong field, or hasChanges ignores a field or keeps a stale flag.
+   */
   @Test
   fun editingAFieldThenRevertingItLeavesNoChanges() {
     viewModel.load()
@@ -522,7 +582,30 @@ class EditTaskViewModelTest {
     assertTrue(viewModel.uiState.value.canSave)
   }
 
-  // Breaks if maxAssignError is missing, uses the wrong bound, or canSave ignores it.
+  /**
+   * Breaks if a stored task with more people than the form allows can be saved as it is, shows no
+   * error, or cannot be repaired by typing a number within the range.
+   */
+  @Test
+  fun aStoredNumberOfPeopleAboveTheMaximumIsAnErrorUntilItIsCorrected() {
+    runBlocking { local.editTask(seeded.taskId, seeded.copy(maxAssign = MAX_MAX_ASSIGN + 1)) }
+    viewModel.load()
+    viewModel.updateTitle("Run power to the main stage")
+
+    assertEquals(FieldError.PEOPLE_OUT_OF_RANGE, viewModel.uiState.value.maxAssignError)
+    assertFalse(viewModel.uiState.value.canSave)
+    viewModel.save()
+    assertEquals(0, repository.edits)
+
+    viewModel.updateMaxAssign("10")
+
+    assertNull(viewModel.uiState.value.maxAssignError)
+    assertTrue(viewModel.uiState.value.canSave)
+  }
+
+  /**
+   * Breaks if a maximum below the number of assignees shows no TOO_FEW_SLOTS error or can be saved.
+   */
   @Test
   fun maxAssignBelowTheAssigneesShowsTooFewSlotsAndBlocksSave() {
     viewModel.load()
@@ -549,7 +632,7 @@ class EditTaskViewModelTest {
   @Test
   fun aUserWhoCannotEditGetsNoFormAndCannotSave() {
     listOf("staff-1", "visitor-1", "someone-else").forEach { user ->
-      val vm = EditTaskViewModel("task-1", { user }, dataRepository, zone = zone)
+      val vm = EditTaskViewModel("task-1", user, dataRepository, zone = zone)
       vm.load()
       vm.updateTitle("Hijacked")
 
@@ -570,7 +653,7 @@ class EditTaskViewModelTest {
   /** Breaks if a member whose role has CAN_EDIT_TASK cannot edit a task they do not own. */
   @Test
   fun aTeamLeadWhoDoesNotOwnTheTaskCanEditAndSave() {
-    val vm = EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
     vm.load()
     vm.updateTitle("Run power to the main stage")
 
@@ -620,10 +703,32 @@ class EditTaskViewModelTest {
   /** Breaks if the role is only checked at load, so a user demoted since then can still save. */
   @Test
   fun aUserDemotedBeforeSavingWritesNothingAndMustLeave() {
-    val vm = EditTaskViewModel("task-1", { "lead-2" }, dataRepository, zone = zone)
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
     vm.load()
     vm.updateTitle("Run power to the main stage")
     setRole("lead-2", Role.STAFF)
+
+    vm.save()
+
+    val state = vm.uiState.value
+    assertEquals(0, repository.edits)
+    assertEquals(seeded, stored())
+    assertFalse(state.canEdit)
+    assertFalse(state.isSaving)
+    assertFalse(state.isSaved)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if save() does not check that the user is still a member before reading their role, so a
+   * user kicked out since the load gets the save error instead of leaving, or can still save.
+   */
+  @Test
+  fun aUserKickedBeforeSavingWritesNothingAndMustLeave() {
+    val vm = EditTaskViewModel("task-1", "lead-2", dataRepository, zone = zone)
+    vm.load()
+    vm.updateTitle("Run power to the main stage")
+    kick("lead-2")
 
     vm.save()
 
@@ -692,8 +797,10 @@ class EditTaskViewModelTest {
     assertEquals(0, repository.edits)
   }
 
-  // Breaks if toTask drops a field the form does not own (assignees, completion, voice note) or
-  // writes a field the user edited with its old value.
+  /**
+   * Breaks if saving drops a field the form does not own, such as the assignees, completion or
+   * voice note, or writes an edited field with its old value.
+   */
   @Test
   fun savingWritesTheEditedTaskAndKeepsAssigneesCompletionAndVoiceNote() {
     runBlocking { local.editTask("task-1", seeded.complete()) }
@@ -741,10 +848,127 @@ class EditTaskViewModelTest {
   fun theFormShowsTheNameOfTheLocation() {
     viewModel.load()
 
-    assertEquals("Stage", viewModel.uiState.value.form.location)
+    assertEquals("Stage", viewModel.uiState.value.form.query)
   }
 
-  // Breaks if save() does not set isSaving before the write, so a second tap writes twice.
+  private val pier = Location("Pier", GeoPosition(46.51, 6.62))
+
+  /** Breaks if the place chosen replaces the old location without its position. */
+  @Test
+  fun savingAChosenPlaceReplacesTheLocationWithItsPosition() {
+    viewModel.load()
+    viewModel.selectLocation(pier)
+    assertTrue(viewModel.uiState.value.canSave)
+
+    viewModel.save()
+
+    assertEquals(pier, stored().location)
+  }
+
+  /** Breaks if typing in the location after choosing a place still saves the place chosen. */
+  @Test
+  fun savingAfterEditingAChosenPlaceClearsTheLocation() {
+    viewModel.load()
+    viewModel.selectLocation(pier)
+    viewModel.updateLocation("Pier 2")
+
+    viewModel.save()
+
+    assertNull(stored().location)
+  }
+
+  /**
+   * Breaks if the original place chosen again, with the same name and position, counts as a change.
+   */
+  @Test
+  fun choosingTheOriginalPlaceAgainIsNoChange() {
+    viewModel.load()
+    viewModel.selectLocation(Location("Stage", GeoPosition(1.0, 2.0)))
+    assertTrue(viewModel.uiState.value.hasChanges)
+
+    viewModel.selectLocation(seeded.location!!)
+
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if a place of the same name but another position is not saved as a change. */
+  @Test
+  fun aPlaceWithTheSameNameButAnotherPositionIsAChange() {
+    viewModel.load()
+    val moved = seeded.location!!.copy(position = GeoPosition(1.0, 2.0))
+
+    viewModel.selectLocation(moved)
+
+    assertTrue(viewModel.uiState.value.canSave)
+    assertEquals(moved, viewModel.uiState.value.toTask().location)
+  }
+
+  /** Breaks if spaces added to an untouched location drop the stored place or count as a change. */
+  @Test
+  fun spacesAfterTheStoredLocationKeepThePlaceAndAreNoChange() {
+    viewModel.load()
+
+    viewModel.updateLocation("Stage ")
+
+    assertEquals(seeded.location, viewModel.uiState.value.form.selectedPlace)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  /** Breaks if the location the task already has is blanked by a focus loss without any edit. */
+  @Test
+  fun focusLossKeepsTheUntouchedStoredLocation() {
+    viewModel.load()
+
+    viewModel.onLocationFocusLost()
+
+    assertEquals("Stage", viewModel.uiState.value.form.query)
+    assertEquals(seeded.location, viewModel.uiState.value.form.selectedPlace)
+    assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
+
+  /** A loaded ViewModel whose place search is a fake that always finds [vidy]. */
+  private fun searchingViewModel(): EditTaskViewModel =
+      EditTaskViewModel(
+              "task-1",
+              "owner-1",
+              dataRepository,
+              zone = zone,
+              locationRepository = LocationRepository { listOf(vidy) },
+          )
+          .apply { load() }
+
+  /** Breaks if a chosen place is not saved with its position in place of the stored one. */
+  @Test
+  fun aChosenPlaceReplacesTheStoredPosition() {
+    val vm = searchingViewModel()
+    vm.updateLocation("Vidy")
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertEquals(LocationSearchState.Results(listOf(vidy)), vm.locationSuggestions.value)
+
+    vm.selectLocation(vidy)
+    vm.onLocationFocusLost()
+    vm.save()
+
+    assertEquals(vidy, stored().location)
+  }
+
+  /** Breaks if a typed text that names no chosen place is kept or saved with a position. */
+  @Test
+  fun aTypedTextWithoutAChosenPlaceSavesNoLocation() {
+    val vm = searchingViewModel()
+    vm.updateLocation("Main stage")
+
+    vm.onLocationFocusLost()
+    assertEquals("", vm.uiState.value.form.query)
+    vm.save()
+
+    assertTrue(vm.uiState.value.isSaved)
+    assertNull(stored().location)
+  }
+
+  /** Breaks if save does not set isSaving before the write, so a second tap writes twice. */
   @Test
   fun aSecondTapWhileSavingIsIgnored() {
     val gate = CompletableDeferred<Unit>()
@@ -764,8 +988,10 @@ class EditTaskViewModelTest {
     assertEquals("Run power to the main stage", stored().title)
   }
 
-  // Breaks if a failed write is shown as saved, the error is missing, the form is reset, or the
-  // failure is not checked by reading the task back.
+  /**
+   * Breaks if a failed write is shown as saved, shows no error, resets the form, or is not checked
+   * by reading the task back.
+   */
   @Test
   fun aFailingRepositoryReportsTheSaveErrorAndKeepsTheForm() {
     repository.editFailure = IllegalStateException("offline")
@@ -786,8 +1012,10 @@ class EditTaskViewModelTest {
     assertEquals(seeded, stored())
   }
 
-  // Breaks if the write or the read-back is not bounded by saveTimeoutMs, so a hanging save stays
-  // saving forever.
+  /**
+   * Breaks if the write or the read-back is not bounded by saveTimeoutMs, so a hanging save stays
+   * saving forever.
+   */
   @Test
   fun aSaveThatHangsTimesOutAndKeepsTheForm() {
     repository.editGate = CompletableDeferred()
@@ -806,7 +1034,7 @@ class EditTaskViewModelTest {
     assertTrue(state.canSave)
   }
 
-  // Breaks if the read-back after a timeout is removed or compares the wrong value.
+  /** Breaks if the read-back after a timeout is skipped or compares the wrong value. */
   @Test
   fun aTimeoutAfterTheWriteLandedEndsAsSaved() {
     repository.editGate = CompletableDeferred()
@@ -824,7 +1052,7 @@ class EditTaskViewModelTest {
     assertEquals("Run power to the main stage", state.task?.title)
   }
 
-  // Breaks if a cancellation is caught as a failure (error shown) or leaves the form saving.
+  /** Breaks if a cancelled save shows an error or leaves the form saving. */
   @Test
   fun aCancelledSaveClearsSavingAndShowsNoError() {
     repository.editFailure = CancellationException("cancelled")
@@ -839,7 +1067,7 @@ class EditTaskViewModelTest {
     assertNull(state.errorMsg)
   }
 
-  // Breaks if the edit guard lets changes in after a save, or canSave ignores isSaved.
+  /** Breaks if edits are accepted after a save, or the form can be saved again. */
   @Test
   fun editsAfterASaveAreIgnoredAndTheFormCannotSaveAgain() {
     viewModel.load()
@@ -854,27 +1082,27 @@ class EditTaskViewModelTest {
     assertEquals(1, repository.edits)
   }
 
-  // Breaks if clearError does not reset the message the snackbar shows.
+  /** Breaks if clearError keeps the message the snackbar shows. */
   @Test
   fun clearErrorRemovesTheMessage() {
-    val vm = EditTaskViewModel("missing", { "owner-1" }, dataRepository, zone = zone)
-    vm.load()
-    assertEquals(R.string.edit_task_error_load_failed, vm.uiState.value.errorMsg)
+    repository.readFailure = IllegalStateException("offline")
+    viewModel.load()
+    assertEquals(R.string.edit_task_error_load_failed, viewModel.uiState.value.errorMsg)
 
-    vm.clearError()
+    viewModel.clearError()
 
-    assertNull(vm.uiState.value.errorMsg)
+    assertNull(viewModel.uiState.value.errorMsg)
   }
 
-  // Breaks if the init check on taskId is removed.
+  /** Breaks if the ViewModel accepts a blank task id. */
   @Test
   fun aBlankTaskIdFailsFast() {
     assertThrows(IllegalArgumentException::class.java) {
-      EditTaskViewModel(" ", { "owner-1" }, dataRepository)
+      EditTaskViewModel(" ", "owner-1", dataRepository)
     }
   }
 
-  /** Breaks if the guard lets the range change before load or after save. */
+  /** Breaks if the range can change before the task is loaded or once it is saved. */
   @Test
   fun updateRangeDoesNothingBeforeLoadOrAfterSave() {
     viewModel.updateRange(DateTimeRange(startDate = day))
@@ -890,7 +1118,7 @@ class EditTaskViewModelTest {
     assertEquals(saved, viewModel.uiState.value.form.range)
   }
 
-  // Breaks if a saved edit rebuilds the task from the form and drops when each assignee took it.
+  /** Breaks if saving an edit drops when each assignee took the task. */
   @Test
   fun savingKeepsWhenEachAssigneeTookTheTask() {
     val takenAt = mapOf("me" to ZonedDateTime.of(day, LocalTime.of(7, 0), zone))
@@ -903,7 +1131,7 @@ class EditTaskViewModelTest {
     assertEquals(takenAt, stored().takenAt)
   }
 
-  // Breaks if a saved edit rebuilds the task from the form and drops its pin on the venue plan.
+  /** Breaks if saving an edit drops the pin of the task on the site plan. */
   @Test
   fun savingKeepsTheSpot() {
     val pinned = seeded.copy(spot = TaskSpot.at(2.5, -7.0))
@@ -927,10 +1155,10 @@ class EditTaskUiStateTest {
   private val untouched =
       EditTaskUiState(
           task = bare,
-          form = CreateTaskUiState(title = "Run", zone = zone),
+          form = TaskFormState(title = "Run", zone = zone),
           isLoading = false,
       )
-  private val edited = untouched.copy(form = untouched.form.copy(location = "Stage"))
+  private val edited = untouched.copy(form = untouched.form.copy(query = "Stage"))
 
   /** Breaks if a fresh state cannot edit, so the screen leaves before the task is loaded. */
   @Test
@@ -945,7 +1173,7 @@ class EditTaskUiStateTest {
     assertFalse(edited.copy(canEdit = false).canSave)
   }
 
-  // Breaks if a task without times or estimate is not mapped to empty fields.
+  /** Breaks if a task without times or estimate does not match an empty form. */
   @Test
   fun aTaskWithoutTimesOrEstimateMatchesAnEmptyForm() {
     assertFalse(untouched.hasChanges)
@@ -953,7 +1181,7 @@ class EditTaskUiStateTest {
     assertTrue(edited.canSave)
   }
 
-  // Breaks if a state without a task reports changes or builds a task.
+  /** Breaks if a state without a task reports changes, can be saved, or builds a task. */
   @Test
   fun aStateWithoutATaskHasNoChangesAndBuildsNoTask() {
     val empty = EditTaskUiState()
@@ -964,7 +1192,7 @@ class EditTaskUiStateTest {
     assertThrows(IllegalArgumentException::class.java) { empty.toTask() }
   }
 
-  // Breaks if canSave misses one of the form rules of the Create task form.
+  /** Breaks if a field that breaks a rule of the Create task form can still be saved. */
   @Test
   fun eachInvalidFieldBlocksSave() {
     val invalid =
@@ -983,7 +1211,10 @@ class EditTaskUiStateTest {
     }
   }
 
-  // Breaks if canSave lets a running or finished save start again.
+  /**
+   * Breaks if a running or finished save can start again, or a saved form asks to confirm a
+   * discard.
+   */
   @Test
   fun aSavingOrSavedStateCannotSave() {
     assertFalse(edited.copy(isSaving = true).canSave)

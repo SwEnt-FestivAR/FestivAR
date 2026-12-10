@@ -67,7 +67,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.festivar.R
-import com.android.festivar.model.ar.ArCoreSupport
+import com.android.festivar.model.ar.ArSupportProvider
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.google.ar.core.ArCoreApk
@@ -140,8 +140,14 @@ fun ArEntryRoute(
   // system dialog is another activity: this one can be rebuilt while it shows.
   var rationaleBefore by rememberSaveable { mutableStateOf(false) }
   var askedAtMs by rememberSaveable { mutableLongStateOf(0L) }
+  // Whether a camera request is out with no answer yet. A second tap before the system dialog
+  // covers the screen must not ask again: the system answers a second request at once as
+  // cancelled, and its time would replace the time of the first, so that a dialog the user read
+  // would pass for a refusal with no dialog.
+  var asking by rememberSaveable { mutableStateOf(false) }
   val request =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        asking = false
         viewModel.onCameraAnswered(
             granted = granted,
             rationaleBefore = rationaleBefore,
@@ -150,6 +156,9 @@ fun ArEntryRoute(
         )
       }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    // The system dialog is gone when the screen is back. Should its answer never come, the
+    // button must not stay dead.
+    asking = false
     viewModel.onCameraChecked(context.hasCamera())
     // Back from the Play Store: the AR services may be there now.
     if (viewModel.uiState.value is ArEntryUiState.NeedsInstall) viewModel.retry()
@@ -165,7 +174,8 @@ fun ArEntryRoute(
                 onAllowCamera = {
                   if ((state as? ArEntryUiState.NeedsCamera)?.refusedForGood == true) {
                     onOpenSettings()
-                  } else {
+                  } else if (!asking) {
+                    asking = true
                     rationaleBefore = activity.showsCameraRationale()
                     askedAtMs = SystemClock.elapsedRealtime()
                     request.launch(Manifest.permission.CAMERA)
@@ -194,7 +204,7 @@ fun ArEntryRoute(
 @Composable
 internal fun arEntryViewModel(): ArEntryViewModel {
   val context = LocalContext.current.applicationContext
-  return viewModel { ArEntryViewModel(ArCoreSupport(context)) }
+  return viewModel { ArEntryViewModel(ArSupportProvider.of(context)) }
 }
 
 private fun Context.hasCamera() =

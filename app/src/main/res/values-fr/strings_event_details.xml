@@ -6,6 +6,8 @@
     <string name="event_details_tasks_count">sur %1$d</string>
     <string name="event_details_tasks_still_open">tâches encore ouvertes</string>
     <string name="event_details_join_code">Code d’accès</string>
+    <string name="event_details_share_join_code">Partager le code d’accès</string>
+    <string name="event_details_share_join_code_text">Rejoignez cet événement sur FestivAR avec le code %1$s</string>
     <string name="event_details_navigate_back">Retour</string>
     <string name="event_details_see_tasks">Voir les tâches</string>
     <string name="event_details_members">Membres</string>
@@ -47,8 +49,10 @@
     <string name="event_details_kick">Exclure</string>
     <string name="event_details_change_role_title">Changer le rôle de %1$s</string>
     <string name="event_details_current_role">Actuel</string>
+    <string name="event_details_roles_link">Découvrir ce que fait chaque rôle</string>
     <string name="event_details_change_role_confirm_title">Nommer %1$s %2$s ?</string>
     <string name="event_details_change_role_confirm_message">%1$s recevra les permissions de ce rôle dans %2$s.</string>
+    <string name="event_details_change_role_confirm_message_loses_tasks">%1$s recevra les permissions de ce rôle dans %2$s et perdra ses tâches.</string>
     <string name="event_details_kick_confirm_title">Exclure %1$s ?</string>
     <string name="event_details_kick_confirm_message">Ce membre quitte %1$s et perd ses tâches. Il peut revenir avec le code d’accès.</string>
 </resources>

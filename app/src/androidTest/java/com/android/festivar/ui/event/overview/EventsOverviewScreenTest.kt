@@ -1,17 +1,24 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.event.overview
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,8 +40,12 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -159,11 +170,13 @@ class EventsOverviewScreenTest {
       onAddEvent: () -> Unit = {},
       viewModel: EventsOverviewViewModel = createViewModel(withRepository),
       lifecycleOwner: LifecycleOwner? = null,
+      online: State<Boolean> = mutableStateOf(true),
   ): EventsOverviewViewModel {
     composeTestRule.setContent {
       // Without a lifecycleOwner, the screen follows the activity of the test, already resumed
       CompositionLocalProvider(
-          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+          LocalIsOnline provides online.value,
       ) {
         AppTheme {
           EventsOverviewScreen(
@@ -179,8 +192,23 @@ class EventsOverviewScreenTest {
   }
 
   /** Shows [EventsOverviewContent] alone, with the given [uiState]. */
-  private fun setContent(uiState: EventsOverviewUIState) {
-    composeTestRule.setContent { AppTheme { EventsOverviewContent(uiState = uiState) } }
+  private fun setContent(
+      uiState: EventsOverviewUIState,
+      onJoinEvent: () -> Unit = {},
+      onAddEvent: () -> Unit = {},
+      online: State<Boolean> = mutableStateOf(true),
+  ) {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          EventsOverviewContent(
+              uiState = uiState,
+              onJoinEvent = onJoinEvent,
+              onAddEvent = onAddEvent,
+          )
+        }
+      }
+    }
   }
 
   /** Asserts that neither the "Join" nor the "Create" button is in the screen. */
@@ -208,8 +236,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Test that the title, the filter chips, the list and the "+" button are displayed, and that the
-   * "Join" and "Create" buttons stay hidden until the "+" button is clicked.
+   * Breaks if the title, a chip, the list or the + button is not shown, or Join and Create show
+   * before + is tapped.
    */
   @Test
   fun displaysAllComponents() {
@@ -227,7 +255,7 @@ class EventsOverviewScreenTest {
     composeTestRule.onNodeWithTag(EmptyStateTestTags.TITLE).assertDoesNotExist()
   }
 
-  /** Test that each filter chip shows the number of events of its category. */
+  /** Breaks if a chip does not show the number of events of its category. */
   @Test
   fun chipsShowTheNumberOfEventsOfTheirCategory() {
     val laterUpcoming =
@@ -252,10 +280,7 @@ class EventsOverviewScreenTest {
         .assertIsDisplayed()
   }
 
-  /**
-   * Test that, without ongoing events, the first category with events is shown, here the upcoming
-   * one.
-   */
+  /** Breaks if, without ongoing events, the first category with events is not shown by default. */
   @Test
   fun firstCategoryWithEventsIsShownByDefault() {
     setContent(withRepository = EventsRepositoryImpl(listOf(upcomingEvent, pastEvent)))
@@ -267,7 +292,7 @@ class EventsOverviewScreenTest {
     composeTestRule.onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY).assertDoesNotExist()
   }
 
-  /** Test that the ongoing events are shown by default. */
+  /** Breaks if the ongoing events are not the ones shown by default. */
   @Test
   fun ongoingEventsAreShownByDefault() {
     setContent(
@@ -283,7 +308,7 @@ class EventsOverviewScreenTest {
         .assertDoesNotExist()
   }
 
-  /** Test that clicking on the upcoming chip shows only the upcoming events. */
+  /** Breaks if the upcoming chip does not show only the upcoming events. */
   @Test
   fun upcomingChipShowsUpcomingEvents() {
     setContent(
@@ -298,7 +323,7 @@ class EventsOverviewScreenTest {
         .assertDoesNotExist()
   }
 
-  /** Test that clicking on the past chip shows only the past events. */
+  /** Breaks if the past chip does not show only the past events. */
   @Test
   fun pastChipShowsPastEvents() {
     setContent(
@@ -314,9 +339,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Test that the ongoing and the upcoming categories show their own message when they have no
-   * event while another category has one, instead of the empty state, and that the "+" button is
-   * still there.
+   * Breaks if an empty ongoing or upcoming category does not show its own message, shows the empty
+   * state, or hides the + button.
    */
   @Test
   fun emptyOngoingAndUpcomingCategoriesShowAMessage() {
@@ -335,7 +359,7 @@ class EventsOverviewScreenTest {
         .assertIsDisplayed()
   }
 
-  /** Test that the past category shows its own message when only the other ones have events. */
+  /** Breaks if an empty past category does not show its own message. */
   @Test
   fun emptyPastCategoryShowsAMessage() {
     setContent(withRepository = EventsRepositoryImpl(listOf(ongoingEvent)))
@@ -349,8 +373,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Test that a user without any event sees the empty state with its "Join" and "Create" buttons,
-   * instead of the "+" button.
+   * Breaks if a user without events does not get the empty state with Join and Create, or still
+   * gets the + button.
    */
   @Test
   fun emptyStateIsShownWhenTheUserHasNoEvent() {
@@ -375,7 +399,7 @@ class EventsOverviewScreenTest {
         .assertDoesNotExist()
   }
 
-  /** Test that an event ending on its starting day shows this day only, then its location. */
+  /** Breaks if an event ending on its start day does not show this day only, then its location. */
   @Test
   fun sameDayEventShowsItsDayAndLocation() {
     setContent(withRepository = EventsRepositoryImpl(listOf(ongoingEvent)))
@@ -384,8 +408,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Test that an event ending on another day of the same month shows both days with the month once,
-   * and that an event without location shows only its days.
+   * Breaks if an event over days of one month does not show the month once, or an event without
+   * location shows one.
    */
   @Test
   fun multiDayEventShowsEndDayAndNoLocationIfBlank() {
@@ -395,7 +419,7 @@ class EventsOverviewScreenTest {
     onEventItem(pastEvent, hasText("Fri 8 to Sat 9 May", substring = false))
   }
 
-  /** Test that an event ending in another month shows the month of both its days. */
+  /** Breaks if an event ending in another month does not show both months. */
   @Test
   fun eventEndingInAnotherMonthShowsBothMonths() {
     val event =
@@ -409,7 +433,7 @@ class EventsOverviewScreenTest {
     onEventItem(event, hasText("Sat 31 Oct to Sun 1 Nov · Satellite", substring = false))
   }
 
-  /** Test that an event ending in another year shows the year of both its days. */
+  /** Breaks if an event ending in another year does not show both years. */
   @Test
   fun eventEndingInAnotherYearShowsBothYears() {
     val event =
@@ -423,7 +447,7 @@ class EventsOverviewScreenTest {
     onEventItem(event, hasText("Thu 31 Dec 2026 to Sat 2 Jan 2027 · Satellite", substring = false))
   }
 
-  /** Test that switching filter shows the new list from its top, whatever the previous scroll. */
+  /** Breaks if switching the filter keeps the previous scroll instead of starting at the top. */
   @Test
   fun switchingFilterStartsBackAtTheTopOfTheList() {
     val ongoingEvents = (1..30).map { i -> ongoingEvent.copy(eventId = "ongoing$i") }
@@ -443,7 +467,7 @@ class EventsOverviewScreenTest {
         .assertIsDisplayed()
   }
 
-  /** Test that the loading indicator is shown while the events are fetched, then the events. */
+  /** Breaks if the spinner is not shown until the events are fetched, or stays after. */
   @Test
   fun loadingIndicatorIsShownUntilEventsAreFetched() {
     val gate = CompletableDeferred<Unit>()
@@ -459,8 +483,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Test that a failed first fetch shows the error with its cause, keeps the "+" button to join or
-   * create an event, and that the retry fetches the events again and shows them.
+   * Breaks if a failed first fetch does not show our sentence alone, without the text of the
+   * exception, hides the + button, or Retry does not fetch and show the events.
    */
   @Test
   fun fetchFailureShowsTheErrorUntilARetrySucceeds() {
@@ -471,7 +495,7 @@ class EventsOverviewScreenTest {
     composeTestRule
         .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
-        .assertTextEquals("Failed to load events: Network down")
+        .assertTextEquals("Failed to load events.")
     composeTestRule
         .onNodeWithTag(EventsOverviewScreenTestTags.EVENT_ACTIONS_BUTTON)
         .assertIsDisplayed()
@@ -484,10 +508,7 @@ class EventsOverviewScreenTest {
     assertEquals(2, repository.fetches.get())
   }
 
-  /**
-   * Test that pulling the empty state down fetches the events again, so that an event joined
-   * elsewhere since appears.
-   */
+  /** Breaks if pulling the empty state down does not fetch the events again. */
   @Test
   fun pullingTheEmptyStateDownFetchesTheEventsAgain() {
     val repository = EventsRepositoryImpl()
@@ -504,19 +525,9 @@ class EventsOverviewScreenTest {
     composeTestRule.onNodeWithTag(EmptyStateTestTags.TITLE).assertDoesNotExist()
   }
 
-  /** Test that the error state of an error without cause is still worded. */
-  @Test
-  fun errorWithoutCauseIsStillWorded() {
-    setContent(uiState = EventsOverviewUIState(hasError = true))
-
-    composeTestRule
-        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
-        .assertTextEquals("Failed to load events.")
-  }
-
   /**
-   * Test that the events are fetched again each time the screen comes back to the front, e.g. after
-   * creating an event, and not while it stays behind another screen.
+   * Breaks if the events are not fetched again when the screen comes back to the front, or are
+   * fetched while it is behind.
    */
   @Test
   fun eventsAreFetchedAgainWhenTheScreenIsResumed() {
@@ -541,7 +552,7 @@ class EventsOverviewScreenTest {
     assertEquals(2, repository.fetches.get())
   }
 
-  /** Test that clicking on an event card gives the clicked event. */
+  /** Breaks if tapping an event card does not give that event to onSelectEvent. */
   @Test
   fun clickingAnEventCallsOnSelectEvent() {
     var selected: Event? = null
@@ -558,8 +569,8 @@ class EventsOverviewScreenTest {
   }
 
   /**
-   * Test that the "+" button turns into a close button showing the "Join" and "Create" buttons, and
-   * that clicking on it again hides them.
+   * Breaks if the + button does not turn into Close showing Join and Create, or a second tap does
+   * not hide them.
    */
   @Test
   fun actionsButtonShowsThenHidesJoinAndCreateButtons() {
@@ -586,7 +597,7 @@ class EventsOverviewScreenTest {
     assertJoinAndCreateButtonsDoNotExist()
   }
 
-  /** Test that the back button of the device hides the "Join" and "Create" buttons again. */
+  /** Breaks if the back button does not hide Join and Create, or leaves the screen instead. */
   @Test
   fun backButtonHidesJoinAndCreateButtons() {
     setContent(withRepository = EventsRepositoryImpl(listOf(ongoingEvent)))
@@ -605,7 +616,9 @@ class EventsOverviewScreenTest {
         .assert(hasContentDescription("Join or create an event"))
   }
 
-  /** Test that the "Join" button of the "+" button calls onJoinEvent only, then hides again. */
+  /**
+   * Breaks if Join under the + button does not call only onJoinEvent, or the buttons stay shown.
+   */
   @Test
   fun clickingJoinButtonCallsOnJoinEventAndHidesTheButtons() {
     var joins = 0
@@ -624,7 +637,9 @@ class EventsOverviewScreenTest {
     assertJoinAndCreateButtonsDoNotExist()
   }
 
-  /** Test that the "Create" button of the "+" button calls onAddEvent only, then hides again. */
+  /**
+   * Breaks if Create under the + button does not call only onAddEvent, or the buttons stay shown.
+   */
   @Test
   fun clickingCreateButtonCallsOnAddEventAndHidesTheButtons() {
     var joins = 0
@@ -643,7 +658,7 @@ class EventsOverviewScreenTest {
     assertJoinAndCreateButtonsDoNotExist()
   }
 
-  /** Test that the "Join" button of the empty state calls onJoinEvent only. */
+  /** Breaks if Join of the empty state does not call only onJoinEvent. */
   @Test
   fun clickingJoinButtonOfTheEmptyStateCallsOnJoinEvent() {
     var joins = 0
@@ -660,7 +675,7 @@ class EventsOverviewScreenTest {
     assertEquals(0, adds)
   }
 
-  /** Test that the "Create" button of the empty state calls onAddEvent only. */
+  /** Breaks if Create of the empty state does not call only onAddEvent. */
   @Test
   fun clickingCreateButtonOfTheEmptyStateCallsOnAddEvent() {
     var joins = 0
@@ -677,7 +692,7 @@ class EventsOverviewScreenTest {
     assertEquals(1, adds)
   }
 
-  /** Breaks if an event with an image URL fails to display in the event overview screen. */
+  /** Breaks if an event that has an image URL is not listed on the overview with its title. */
   @Test
   fun eventItem_displaysImageWhenImageUrlIsPresent() {
     val eventWithImage =
@@ -727,5 +742,138 @@ class EventsOverviewScreenTest {
     composeTestRule
         .onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
         .assertDoesNotExist()
+  }
+
+  /** Breaks if an anonymous account without events gets no account-upgrade hint. */
+  @Test
+  fun anonymousAccountSeesUpgradeHintWithNoEvents() {
+    setContent(EventsOverviewUIState(canCreateEvent = false))
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if an anonymous account with events gets no account-upgrade hint. */
+  @Test
+  fun anonymousAccountSeesUpgradeHintWithEvents() {
+    setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent), canCreateEvent = false))
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if an account user sees an unnecessary account-upgrade hint. */
+  @Test
+  fun accountUserDoesNotSeeUpgradeHint() {
+    setContent(EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)))
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT)
+        .assertDoesNotExist()
+  }
+
+  /** Breaks if swiping down does not reload the events, or a failed reload drops them. */
+  @Test
+  fun aFailedSwipeReloadKeepsTheEvents() {
+    val repository = EventsRepositoryImpl(listOf(ongoingEvent))
+    setContent(withRepository = repository)
+
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = EventsOverviewScreenTestTags.getTestTagForEventItem(ongoingEvent),
+        loads = { repository.fetches.get() },
+        setFails = { repository.error = if (it) RuntimeException("Network down") else null },
+    )
+  }
+
+  /**
+   * Breaks if, offline, the empty state's Join can be tapped or has no message, Create is greyed
+   * out, or Join stays disabled once back online.
+   */
+  @Test
+  fun offlineTheEmptyStateJoinIsGreyedOutWithItsMessageUntilBackOnline() {
+    var joins = 0
+    var adds = 0
+    val online = mutableStateOf(false)
+    setContent(
+        EventsOverviewUIState(),
+        onJoinEvent = { joins++ },
+        onAddEvent = { adds++ },
+        online = online,
+    )
+    val join = composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON)
+    val create = composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
+    val message = OfflineTestTags.reason(OfflineReason.NEEDS_SERVER)
+
+    join.assertIsNotEnabled().performClick()
+    assertEquals(0, joins)
+    composeTestRule.onAllNodesWithTag(message).assertCountEquals(1)
+    composeTestRule.onNodeWithTag(message).assertIsDisplayed()
+    create.assertIsEnabled().performClick()
+    assertEquals(1, adds)
+
+    online.value = true
+    composeTestRule.onNodeWithTag(message).assertDoesNotExist()
+    join.assertIsEnabled().performClick()
+    assertEquals(1, joins)
+  }
+
+  /**
+   * Breaks if, offline, the floating menu's Join can be tapped or is not reported as disabled,
+   * Create or the round button are greyed out, or Join stays disabled once back online.
+   */
+  @Test
+  fun offlineTheFloatingMenuJoinIsGreyedOutUntilBackOnline() {
+    var joins = 0
+    val online = mutableStateOf(false)
+    setContent(
+        EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)),
+        onJoinEvent = { joins++ },
+        online = online,
+    )
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.EVENT_ACTIONS_BUTTON)
+        .assertIsEnabled()
+        .performClick()
+    val join = composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON)
+    join.assertIsNotEnabled().performClick()
+    assertEquals(0, joins)
+    join.assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
+        .assertIsEnabled()
+
+    online.value = true
+    join.assertIsEnabled().performClick()
+    assertEquals(1, joins)
+  }
+
+  /**
+   * Breaks if the overview does not fetch its events again when the connection comes back, or
+   * fetches them when it drops or twice on opening.
+   */
+  @Test
+  fun theEventsAreFetchedAgainWhenTheConnectionComesBack() {
+    val repository = EventsRepositoryImpl(listOf(ongoingEvent))
+    val online = mutableStateOf(true)
+    setContent(withRepository = repository, online = online)
+    onEventItem(ongoingEvent, hasText(ongoingEvent.title))
+    assertEquals(1, repository.fetches.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.fetches.get())
+    runBlocking { repository.addEvent(upcomingEvent) }
+
+    online.value = true
+    composeTestRule
+        .onNode(hasTestTag(EventsOverviewScreenTestTags.UPCOMING_CHIP).and(hasText("1")))
+        .assertIsDisplayed()
+    assertEquals(2, repository.fetches.get())
   }
 }

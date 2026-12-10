@@ -25,11 +25,27 @@ import org.w3c.dom.Element
 class MainActivityManifestTest {
 
   /**
-   * Without `adjustResize` the soft keyboard covers the bottom of a screen and a scrolling column
-   * has nothing to scroll, so the Join buttons of the join event screen cannot be reached.
+   * Breaks if the ACCESS_NETWORK_STATE permission leaves the manifest: the app then crashes at
+   * start when it follows the network to know whether it is online.
    */
+  @Test
+  fun theNetworkStatePermissionIsRequested() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val info =
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+
+    assertTrue(
+        info.requestedPermissions.orEmpty().contains(Manifest.permission.ACCESS_NETWORK_STATE)
+    )
+  }
+
   // The flag is deprecated from API 30 for edge-to-edge apps; this app targets SDK 34 and draws
   // behind no system bar, so the window manager still honours it.
+  /**
+   * Breaks if the main activity loses `adjustResize`: the soft keyboard then covers the bottom of a
+   * screen and a scrolling column has nothing to scroll, so the Join buttons of the join event
+   * screen cannot be reached.
+   */
   @Suppress("DEPRECATION")
   @Test
   fun theSoftKeyboardResizesTheMainActivityWindow() {
@@ -44,10 +60,10 @@ class MainActivityManifestTest {
   }
 
   /**
-   * Breaks if the Maps API key meta-data leaves the manifest or is left empty: the Maps SDK reads
-   * its key there, and a map crashes at start without it. The value is the key of local.properties
-   * when there is one and the placeholder DEFAULT_API_KEY otherwise, so this cannot tell whether
-   * the secrets plugin works; the APK workflow checks that.
+   * Breaks if the Maps API key meta-data, which the Maps SDK needs or a map crashes at start,
+   * leaves the manifest or is empty; as the value is the placeholder DEFAULT_API_KEY without
+   * local.properties, this cannot tell whether the secrets plugin works, which the APK workflow
+   * checks.
    */
   @Test
   fun theMapsApiKeyIsDeclaredInTheManifest() {
@@ -61,8 +77,8 @@ class MainActivityManifestTest {
 
   /**
    * Breaks if the app's own manifest stops declaring ARCore optional, or the merged manifest says
-   * anything else: with "required" the Play Store hides the app from every phone without AR. The
-   * SceneView manifest says "optional" today, so only the source check sees our entry go.
+   * anything else, which would make the Play Store hide the app from every phone without AR (the
+   * SceneView manifest also says "optional" today, so only the source check sees our entry go).
    */
   @Test
   fun arCoreIsDeclaredOptional() {

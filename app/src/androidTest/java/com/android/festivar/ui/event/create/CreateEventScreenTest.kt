@@ -5,6 +5,7 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
 import android.app.Activity
 import android.content.Intent
@@ -33,6 +34,8 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
@@ -41,16 +44,19 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.forms.checkTheOnlyCounterIsUnder
+import com.android.festivar.ui.event.EventFormTestTags
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +71,17 @@ class CreateEventScreenTest {
   private var dataRepository = DataRepositoryLocal(mockk())
   private val DEFAULT_PICKED_TIME = LocalTime.of(9, 0)
 
+  /** The tests type in the location: no real search, which would need the network. */
+  @Before
+  fun noPlaceSearch() {
+    LocationRepositoryProvider.repository = LocationRepository { emptyList() }
+  }
+
+  @After
+  fun restorePlaceSearch() {
+    LocationRepositoryProvider.reset()
+  }
+
   private class GatedRepository(val gate: CompletableDeferred<Unit>) :
       EventsRepository by EventsRepositoryLocal() {
     override suspend fun addEvent(event: Event) = gate.await()
@@ -74,83 +91,79 @@ class CreateEventScreenTest {
     override suspend fun addEvent(event: Event): Unit = throw IllegalStateException("offline")
   }
 
-  /** Red if the screen does not display non-error tagged elements. */
+  /** Breaks if the screen loses one of its fields or buttons. */
   @Test
   fun nonErrorTaggedElementsAreDisplayed() {
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
     listOf(
-            CreateEventScreenTestTags.NAVIGATION_BUTTON,
-            CreateEventScreenTestTags.TITLE,
-            CreateEventScreenTestTags.NAME_FIELD,
-            CreateEventScreenTestTags.DATES_FIELD,
-            CreateEventScreenTestTags.START_TIME_FIELD,
-            CreateEventScreenTestTags.END_TIME_FIELD,
-            CreateEventScreenTestTags.LOCATION_FIELD,
-            CreateEventScreenTestTags.DESCRIPTION_FIELD,
-            CreateEventScreenTestTags.CREATE_BUTTON,
-            CreateEventScreenTestTags.IMAGE_SELECT_BUTTON,
+            EventFormTestTags.BACK_BUTTON,
+            EventFormTestTags.TITLE,
+            EventFormTestTags.NAME_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.SUBMIT_BUTTON,
+            EventFormTestTags.IMAGE_SELECT_BUTTON,
         )
         .forEach { tag -> composeTestRule.onNodeWithTag(tag).assertIsDisplayed() }
   }
 
-  /** Red if the notes lose their long limit and counter, or if another field gets a counter too. */
+  /** Breaks if the notes lose their long limit and counter, or another field gets a counter too. */
   @Test
   fun onlyTheNotesShowACharacterCounter() {
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
     composeTestRule.checkTheOnlyCounterIsUnder(
-        CreateEventScreenTestTags.DESCRIPTION_FIELD,
+        EventFormTestTags.DESCRIPTION_FIELD,
         "0/$LONG_TEXT_MAX_LENGTH",
     )
   }
 
   /**
-   * Red if the fields do not respond to input or if the button is not enabled after all required
+   * Breaks if a field does not take and show the input, or Create is not enabled once the required
    * fields are filled.
    */
   @Test
   fun fieldsReceiveAndDisplayInput() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
+    // The location is left out: a text typed there without picking a place is cleared when the
+    // field loses the focus. CreateEventLocationScreenTest covers the location field.
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Summer festival")
     composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
-        .performTextInput("Summer festival")
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-        .performTextInput("Main square")
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DESCRIPTION_FIELD)
+        .onNodeWithTag(EventFormTestTags.DESCRIPTION_FIELD)
         .performTextInput("Bring the stage equipment")
 
     // The keyboard pans the window to keep the notes, the last field, above it, which pushes the
     // name off the top of a small screen. Hide it, as a user would to check the form.
     Espresso.closeSoftKeyboard()
     composeTestRule.onNodeWithText("Summer festival").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Main square").assertIsDisplayed()
     composeTestRule.onNodeWithText("Bring the stage equipment").assertIsDisplayed()
 
-    composeTestRule.pickDays(CreateEventScreenTestTags.DATES_FIELD, startDate, endDate)
+    composeTestRule.pickDays(EventFormTestTags.DATES_FIELD, startDate, endDate)
 
     assertEquals(startDate, viewModel.uiState.value.range.startDate)
     assertEquals(endDate, viewModel.uiState.value.range.endDate)
 
-    selectDefaultTime(CreateEventScreenTestTags.START_TIME_FIELD)
-    selectDefaultTime(CreateEventScreenTestTags.END_TIME_FIELD)
+    selectDefaultTime(EventFormTestTags.START_TIME_FIELD)
+    selectDefaultTime(EventFormTestTags.END_TIME_FIELD)
 
     composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.START_TIME_FIELD)
+        .onNodeWithTag(EventFormTestTags.START_TIME_FIELD)
         .assertTextContains(formatTime(DEFAULT_PICKED_TIME))
     composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.END_TIME_FIELD)
+        .onNodeWithTag(EventFormTestTags.END_TIME_FIELD)
         .assertTextContains(formatTime(DEFAULT_PICKED_TIME))
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsEnabled()
   }
 
   /** Breaks if an edited blank name, or an end that is not after the start, shows no error. */
@@ -159,24 +172,27 @@ class CreateEventScreenTest {
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).performTextInput("Festival")
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).performTextClearance()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Festival")
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextClearance()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_ERROR).assertIsDisplayed()
 
     viewModel.updateRange(
         DateTimeRange(inOneWeek, LocalTime.of(10, 0), inOneWeek, LocalTime.of(9, 0)),
     )
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.END_DATE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.END_DATE_ERROR).assertIsDisplayed()
   }
 
-  /** Breaks if leaving the dates picker without saving changes the days. */
+  /**
+   * Breaks if leaving the dates picker by its back arrow sets a start date or leaves the picker
+   * open.
+   */
   @Test
   fun cancellingDatePickerKeepsTheDateUnchanged() {
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DATES_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DATES_FIELD).performClick()
     composeTestRule.onNodeWithTag(DateRangePickerTestTags.BACK_BUTTON).performClick()
 
     assertNull(viewModel.uiState.value.range.startDate)
@@ -191,9 +207,9 @@ class CreateEventScreenTest {
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
     viewModel.updateRange(range)
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.START_TIME_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.START_TIME_FIELD).performClick()
     composeTestRule.onNodeWithText("Cancel").performClick()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.END_TIME_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.END_TIME_FIELD).performClick()
     composeTestRule.onNodeWithText("Cancel").performClick()
 
     composeTestRule.onNodeWithText("Cancel").assertDoesNotExist()
@@ -208,14 +224,14 @@ class CreateEventScreenTest {
 
     // The screen has no `today` parameter, so yesterday is taken from the real clock
     composeTestRule.pickDays(
-        CreateEventScreenTestTags.DATES_FIELD,
+        EventFormTestTags.DATES_FIELD,
         LocalDate.now().minusDays(1),
     )
 
     assertNull(viewModel.uiState.value.range.startDate)
   }
 
-  /** Red if an end date before the start date does not display an end-date error. */
+  /** Breaks if an end date before the start date shows no error or leaves Create enabled. */
   @Test
   fun endDateRangeErrorIsDisplayed() {
     val startDate = inOneWeek.plusDays(1)
@@ -227,18 +243,18 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.END_DATE_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.END_DATE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsNotEnabled()
   }
 
-  /** Red if clicking the navigation button on an untouched form does not call onBack. */
+  /** Breaks if the back arrow on an untouched form does not call onBack once. */
   @Test
   fun navigateButtonCallsOnBack() {
     val onBack = mockk<() -> Unit>(relaxed = true)
     viewModel = spyk(CreateEventViewModel(dataRepository))
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel, onBack = onBack) }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
     verify(exactly = 1) { onBack() }
   }
@@ -263,10 +279,13 @@ class CreateEventScreenTest {
 
     composeTestRule.waitForIdle()
     verify(exactly = 0) { onBack() }
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsDisplayed()
   }
 
-  /** Red if the back arrow skips confirmation or if either dialog choice behaves incorrectly. */
+  /**
+   * Breaks if the back arrow leaves an edited form without asking, or a choice of the dialog does
+   * the wrong thing.
+   */
   @Test
   fun backArrowAsksBeforeDiscardingEnteredDetails() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -274,26 +293,26 @@ class CreateEventScreenTest {
     viewModel.updateName("Summer festival")
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel, onBack = onBack) }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
     composeTestRule.onNodeWithText("Discard this event?").assertIsDisplayed()
     verify(exactly = 0) { onBack() }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
     assertTrue(
         composeTestRule
-            .onAllNodesWithTag(CreateEventScreenTestTags.DISCARD_DIALOG)
+            .onAllNodesWithTag(EventFormTestTags.DISCARD_DIALOG)
             .fetchSemanticsNodes()
             .isEmpty()
     )
     composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
+        .onNodeWithTag(EventFormTestTags.NAME_FIELD)
         .assertTextContains("Summer festival")
     verify(exactly = 0) { onBack() }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
     verify(exactly = 1) { onBack() }
   }
@@ -307,7 +326,7 @@ class CreateEventScreenTest {
       CreateEventScreen(viewModel = viewModel, launchPhotoPicker = launchPhotoPicker)
     }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.IMAGE_SELECT_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).performClick()
     verify(exactly = 1) { launchPhotoPicker("image/*") }
   }
 
@@ -331,7 +350,10 @@ class CreateEventScreenTest {
 
   private val activityResultRegistry = TestActivityResultRegistry()
 
-  /** Breaks if selecting an image via the photo picker contract fails to trigger image update. */
+  /**
+   * Breaks if a chosen image is not kept in the state, or the screen shows no delete image button
+   * for it.
+   */
   @Test
   fun photoPickerContractUpdatesImageWhenUriIsDispatched() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -351,12 +373,12 @@ class CreateEventScreenTest {
     composeTestRule.waitForIdle()
 
     assertNotNull(viewModel.uiState.value.imageUrl)
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON).assertIsDisplayed()
   }
 
   /**
-   * Breaks if clicking the delete image button when an image is present does not display the delete
-   * confirmation dialog and handle confirmation correctly.
+   * Breaks if the delete image button of a form with an image does not open the confirmation,
+   * dismissing it removes the image, or confirming it keeps the image.
    */
   @Test
   fun deleteImageButtonOpensConfirmationDialogAndConfirmsDeletion() {
@@ -366,34 +388,28 @@ class CreateEventScreenTest {
     composeTestRule.waitForIdle()
 
     composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_BUTTON)
+        .onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON)
         .assertIsDisplayed()
         .performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG).assertIsDisplayed()
 
     // Test dismiss/cancel first
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON)
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON).performClick()
     composeTestRule.waitForIdle()
     assertNotNull(viewModel.uiState.value.imageUrl)
 
     // Open dialog again and confirm deletion
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON).performClick()
     composeTestRule.waitForIdle()
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON)
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertNull(viewModel.uiState.value.imageUrl)
   }
 
-  /** Red if system back leaves an edited event without asking first. */
+  /** Breaks if system back leaves an edited form without asking first. */
   @Test
   fun systemBackAsksBeforeDiscardingEnteredDetails() {
     val onBack = mockk<() -> Unit>(relaxed = true)
@@ -404,39 +420,39 @@ class CreateEventScreenTest {
     pressSystemBack()
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
     verify(exactly = 0) { onBack() }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DISCARD_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
     verify(exactly = 1) { onBack() }
   }
 
-  /** Red if the create button is enabled even though the form is invalid. */
+  /** Breaks if Create is enabled while the form is invalid. */
   @Test
   fun createButtonIsDisabledWithInvalidForm() {
     viewModel = CreateEventViewModel(dataRepository)
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsNotEnabled()
 
     viewModel.updateName("Summer festival")
     viewModel.updateRange(DateTimeRange(startDate = inOneWeek))
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsNotEnabled()
   }
 
-  /** Red if clicking the create button with an invalid form invokes createEvent(). */
+  /** Breaks if tapping Create on an invalid form calls createEvent. */
   @Test
   fun createButtonDoesNotCallCreateEventWhenFieldsAreInvalid() {
     viewModel = spyk(CreateEventViewModel(dataRepository))
     composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
     verify(exactly = 0) { viewModel.createEvent() }
   }
 
-  /** Red if a valid event form leaves the create button disabled. */
+  /** Breaks if Create stays disabled on a valid form. */
   @Test
   fun createButtonIsEnabledWithValidForm() {
     viewModel = CreateEventViewModel(dataRepository)
@@ -448,10 +464,10 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsEnabled()
   }
 
-  /** Red if clicking create with a valid form does not call createEvent. */
+  /** Breaks if tapping Create on a valid form does not call createEvent once. */
   @Test
   fun createButtonCallsCreateEventWhenValid() {
     viewModel = spyk(CreateEventViewModel(dataRepository))
@@ -463,22 +479,22 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
     verify(exactly = 1) { viewModel.createEvent() }
   }
 
   /**
-   * Red if the button stays enabled or shows no spinner while the write runs, back leaves during
-   * the write, or the screen never reports the saved event.
+   * Breaks if the form stays enabled or shows no spinner while saving, back leaves during the save,
+   * or the saved event does not call onCreated with its id.
    */
   @Test
   fun savingDisablesTheButtonWithASpinnerAndASavedEventCallsOnCreated() {
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
     val gate = CompletableDeferred<Unit>()
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val onBack = mockk<() -> Unit>(relaxed = true)
     val creator = User("creator-123", "Alice", "AliceInWonderland")
     dataRepository =
@@ -504,36 +520,41 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
-    waitForTag(CreateEventScreenTestTags.SAVING_INDICATOR)
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.DATES_FIELD).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.START_TIME_FIELD).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.END_TIME_FIELD).assertIsNotEnabled()
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.IMAGE_SELECT_BUTTON)
-        .assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAVIGATION_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVING_INDICATOR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DATES_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.START_TIME_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.END_TIME_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DESCRIPTION_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
     pressSystemBack()
     composeTestRule.waitForIdle()
     assertTrue(
         composeTestRule
-            .onAllNodesWithTag(CreateEventScreenTestTags.DISCARD_DIALOG)
+            .onAllNodesWithTag(EventFormTestTags.DISCARD_DIALOG)
             .fetchSemanticsNodes()
             .isEmpty()
     )
     verify(exactly = 0) { onBack() }
-    verify(exactly = 0) { onCreated() }
+    verify(exactly = 0) { onCreated(any()) }
 
     gate.complete(Unit)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.createdEventId != null
+    }
     composeTestRule.waitForIdle()
-    verify(exactly = 1) { onCreated() }
+    verify(exactly = 1) { onCreated(viewModel.uiState.value.createdEventId!!) }
   }
 
-  /** Breaks if image picker remains enabled while saving. */
+  /**
+   * Breaks if the image picker is disabled before saving, or stays enabled while the event is
+   * saved.
+   */
   @Test
   fun savingDisablesImagePickerAndImageViewer() {
     val startDate = LocalDate.now()
@@ -557,13 +578,11 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.IMAGE_SELECT_BUTTON).assertIsEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
-    waitForTag(CreateEventScreenTestTags.SAVING_INDICATOR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVING_INDICATOR)
 
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.IMAGE_SELECT_BUTTON)
-        .assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).assertIsNotEnabled()
 
     gate.complete(Unit)
     composeTestRule.waitForIdle()
@@ -594,21 +613,21 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
-    waitForTag(CreateEventScreenTestTags.SAVING_INDICATOR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVING_INDICATOR)
 
-    composeTestRule
-        .onNodeWithTag(CreateEventScreenTestTags.DELETE_IMAGE_BUTTON)
-        .assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON).assertIsNotEnabled()
 
     gate.complete(Unit)
     composeTestRule.waitForIdle()
   }
 
-  /** Red if a failed write shows nothing, or leaves the button disabled so no retry is possible. */
+  /**
+   * Breaks if a failed save shows no error, or leaves the form disabled so no retry is possible.
+   */
   @Test
   fun aFailedSaveShowsTheErrorLineAndKeepsTheButtonEnabled() {
-    val onCreated = mockk<() -> Unit>(relaxed = true)
+    val onCreated = mockk<(String) -> Unit>(relaxed = true)
     val startDate = inOneWeek
     val endDate = startDate.plusDays(1)
     dataRepository = DataRepositoryLocal(mockk(), eventsRepository = FailingRepository())
@@ -619,16 +638,42 @@ class CreateEventScreenTest {
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
-    waitForTag(CreateEventScreenTestTags.SAVE_ERROR)
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.SAVE_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).assertIsEnabled()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD).assertIsEnabled()
-    verify(exactly = 0) { onCreated() }
+    waitForTag(EventFormTestTags.SAVE_ERROR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertIsEnabled()
+    verify(exactly = 0) { onCreated(any()) }
   }
 
-  /** Red if changing the form does not dismiss a stale save error. */
+  /** Breaks if the fields, the image picker or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theFieldsAndBackWorkAgain() {
+    dataRepository = DataRepositoryLocal(mockk(), eventsRepository = FailingRepository())
+    viewModel = CreateEventViewModel(dataRepository)
+    composeTestRule.setContent { CreateEventScreen(viewModel = viewModel) }
+    viewModel.updateName("Summer festival")
+    viewModel.updateRange(DateTimeRange(startDate = inOneWeek, endDate = inOneWeek.plusDays(1)))
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVE_ERROR)
+
+    listOf(
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.IMAGE_SELECT_BUTTON,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+  }
+
+  /** Breaks if editing the form keeps the error of a failed save. */
   @Test
   fun editingAfterAFailedSaveHidesTheErrorLine() {
     val startDate = inOneWeek
@@ -640,16 +685,16 @@ class CreateEventScreenTest {
     viewModel.updateName("Summer festival")
     viewModel.updateRange(DateTimeRange(startDate = startDate, endDate = endDate))
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
-    waitForTag(CreateEventScreenTestTags.SAVE_ERROR)
+    waitForTag(EventFormTestTags.SAVE_ERROR)
     viewModel.updateName("Updated festival")
     composeTestRule.waitForIdle()
 
     assertNull(viewModel.uiState.value.errorMsg)
     assertTrue(
         composeTestRule
-            .onAllNodesWithTag(CreateEventScreenTestTags.SAVE_ERROR)
+            .onAllNodesWithTag(EventFormTestTags.SAVE_ERROR)
             .fetchSemanticsNodes()
             .isEmpty()
     )

@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.overview
 
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
@@ -132,6 +133,8 @@ class EventsOverviewViewModelTest {
           roles = mapOf("other-owner" to Role.OWNER),
       )
 
+  private val loadFailed = R.string.events_overview_load_failed
+
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
@@ -178,8 +181,8 @@ class EventsOverviewViewModelTest {
   }
 
   /**
-   * Test that nothing is fetched until the screen refreshes the ViewModel, and that the UI state is
-   * already loading until then, so that the screen never shows its empty state too early.
+   * Breaks if events are fetched before the screen refreshes, or the state is not loading until
+   * then.
    */
   @Test
   fun nothingIsFetchedUntilRefreshed() = runTest {
@@ -191,7 +194,7 @@ class EventsOverviewViewModelTest {
     val state = viewModel.uiState.value
     assertTrue(state.isLoading)
     assertTrue(state.hasNoEvents)
-    assertFalse(state.hasError)
+    assertNull(state.errorMsg)
 
     viewModel.refreshUIState()
     advanceUntilIdle()
@@ -201,7 +204,7 @@ class EventsOverviewViewModelTest {
     assertEquals(listOf(ongoingEvent), viewModel.uiState.value.ongoingEvents)
   }
 
-  /** Test that the UI state is loading until the events are fetched, without any error. */
+  /** Breaks if the state stops loading before the events are fetched, or shows an error. */
   @Test
   fun isLoadingUntilEventsAreFetched() = runTest {
     val viewModel = createViewModel(RecordingEventsRepository(listOf(ongoingEvent)))
@@ -210,11 +213,10 @@ class EventsOverviewViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isLoading)
-    assertFalse(viewModel.uiState.value.hasError)
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
-  /** Test that each event lands in the category matching its dates: ongoing, upcoming or past. */
+  /** Breaks if an event is not in the category of its dates: ongoing, upcoming or past. */
   @Test
   fun eventsAreSplitIntoOngoingUpcomingAndPast() = runTest {
     val repository = RecordingEventsRepository(listOf(pastEvent, upcomingEvent, ongoingEvent))
@@ -228,8 +230,8 @@ class EventsOverviewViewModelTest {
   }
 
   /**
-   * Test that the events of each category are sorted: ongoing and upcoming ones by the soonest
-   * start first, past ones by the most recently ended first.
+   * Breaks if ongoing and upcoming events are not sorted by soonest start, or past ones by latest
+   * end.
    */
   @Test
   fun eventsAreSortedInEachCategory() = runTest {
@@ -266,10 +268,7 @@ class EventsOverviewViewModelTest {
     assertEquals(listOf(pastEvent, olderPast), state.pastEvents)
   }
 
-  /**
-   * Test that past events are sorted by their end, not their start: an event that started earlier
-   * but ended later comes first.
-   */
+  /** Breaks if past events are sorted by their start instead of their end. */
   @Test
   fun pastEventsAreSortedByTheirEnd() = runTest {
     val longPast =
@@ -290,14 +289,11 @@ class EventsOverviewViewModelTest {
     assertEquals(listOf(longPast, shortPast), viewModel.uiState.value.pastEvents)
   }
 
-  /**
-   * Test that a closed event is past, even if its end date is not reached yet, and is sorted with
-   * the other past events by its end date.
-   */
+  /** Breaks if a closed event that has not ended is not past, or not sorted by its end. */
   @Test
   fun closedEventIsPastEvenIfNotEnded() = runTest {
-    val closedOngoing = ongoingEvent.close()
-    val closedUpcoming = upcomingEvent.close()
+    val closedOngoing = ongoingEvent.copy(closed = true)
+    val closedUpcoming = upcomingEvent.copy(closed = true)
     val viewModel =
         createViewModel(RecordingEventsRepository(listOf(closedOngoing, closedUpcoming)))
     advanceUntilIdle()
@@ -308,10 +304,7 @@ class EventsOverviewViewModelTest {
     assertEquals(listOf(closedUpcoming, closedOngoing), state.pastEvents)
   }
 
-  /**
-   * Test the boundaries of the current time: an event ending right now is past, and an event
-   * starting right now is ongoing.
-   */
+  /** Breaks if an event ending right now is not past, or one starting right now is not ongoing. */
   @Test
   fun eventsAtTheCurrentTimeAreSplitCorrectly() = runTest {
     val endingNow = pastEvent.copy(startDate = getDate(2026, 10, 17, hour = 12), endDate = now)
@@ -326,7 +319,7 @@ class EventsOverviewViewModelTest {
     assertEquals(listOf(endingNow), state.pastEvents)
   }
 
-  /** Test that only the events the user is a member of are fetched, by its uid. */
+  /** Breaks if the events are not fetched for the user's uid, or an event of others is shown. */
   @Test
   fun onlyTheEventsOfTheUserAreFetched() = runTest {
     val repository =
@@ -349,28 +342,22 @@ class EventsOverviewViewModelTest {
   }
 
   /**
-   * Test that a failing repository stops the loading and sets the error, with the cause given by
-   * the repository as is, or without a cause if its exception has no message: the screen words the
-   * error itself.
+   * Breaks if a failed fetch keeps loading, sets no error, or sets anything but the overview's own
+   * load-failed sentence.
    */
   @Test
-  fun repositoryFailureSetsTheErrorAndItsCause() = runTest {
-    mapOf(RuntimeException("Network down") to "Network down", NoSuchElementException() to null)
-        .forEach { (error, cause) ->
-          val viewModel = createViewModel(RecordingEventsRepository(error = error))
-          advanceUntilIdle()
+  fun repositoryFailureSetsTheLoadFailedMessage() = runTest {
+    val viewModel =
+        createViewModel(RecordingEventsRepository(error = RuntimeException("Network down")))
+    advanceUntilIdle()
 
-          val state = viewModel.uiState.value
-          assertFalse(state.isLoading)
-          assertTrue(state.hasError)
-          assertEquals(cause, state.errorMsg)
-          assertTrue(state.hasNoEvents)
-        }
+    val state = viewModel.uiState.value
+    assertFalse(state.isLoading)
+    assertEquals(loadFailed, state.errorMsg)
+    assertTrue(state.hasNoEvents)
   }
 
-  /**
-   * Test that a failed refresh keeps the events already shown, and their filter, with the error.
-   */
+  /** Breaks if a failed refresh loses the events shown or their filter. */
   @Test
   fun failedRefreshKeepsTheEventsShown() = runTest {
     val repository = RecordingEventsRepository(listOf(ongoingEvent, upcomingEvent))
@@ -384,17 +371,13 @@ class EventsOverviewViewModelTest {
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertTrue(state.hasError)
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(loadFailed, state.errorMsg)
     assertEquals(listOf(ongoingEvent), state.ongoingEvents)
     assertEquals(EventsFilter.UPCOMING, state.selectedFilter)
     assertEquals(listOf(upcomingEvent), state.shownEvents)
   }
 
-  /**
-   * Test that the error stays while a retry loads, so that the screen keeps showing it, and is
-   * still there if the retry fails too.
-   */
+  /** Breaks if a retry clears the error while it loads, or after it fails too. */
   @Test
   fun errorStaysWhileRetrying() = runTest {
     val repository = RecordingEventsRepository(error = RuntimeException("Network down"))
@@ -403,18 +386,16 @@ class EventsOverviewViewModelTest {
 
     viewModel.refreshUIState()
     assertTrue(viewModel.uiState.value.isLoading)
-    assertTrue(viewModel.uiState.value.hasError)
-    assertEquals("Network down", viewModel.uiState.value.errorMsg)
+    assertEquals(loadFailed, viewModel.uiState.value.errorMsg)
     advanceUntilIdle()
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertTrue(state.hasError)
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(loadFailed, state.errorMsg)
     assertEquals(listOf(sara.uid, sara.uid), repository.requestedUserIds)
   }
 
-  /** Test that the ongoing events are shown by default, and that each filter shows its events. */
+  /** Breaks if ongoing is not the default filter, or a filter does not show its events. */
   @Test
   fun selectFilterChangesTheShownEvents() = runTest {
     val repository = RecordingEventsRepository(listOf(ongoingEvent, upcomingEvent, pastEvent))
@@ -434,8 +415,8 @@ class EventsOverviewViewModelTest {
   }
 
   /**
-   * Test that refreshing fetches the events of the user again, including the ones it joined since
-   * but not the ones of others, and keeps the filter.
+   * Breaks if a refresh does not fetch the user's new events, shows others' events, or resets the
+   * filter.
    */
   @Test
   fun refreshFetchesNewEventsAndKeepsTheFilter() = runTest {
@@ -460,8 +441,7 @@ class EventsOverviewViewModelTest {
   }
 
   /**
-   * Test that refreshing after the repository recovers shows the events and removes the error and
-   * its cause, and that the failed first load left the choice of the filter to this successful one.
+   * Breaks if a successful refresh after a failure keeps the error, or does not select the filter.
    */
   @Test
   fun refreshAfterFailureShowsTheEventsWithoutErrorAndSelectsTheFilter() = runTest {
@@ -469,7 +449,7 @@ class EventsOverviewViewModelTest {
         RecordingEventsRepository(listOf(upcomingEvent), error = RuntimeException("Network down"))
     val viewModel = createViewModel(withRepository = repository)
     advanceUntilIdle()
-    assertTrue(viewModel.uiState.value.hasError)
+    assertEquals(loadFailed, viewModel.uiState.value.errorMsg)
     assertEquals(EventsFilter.ONGOING, viewModel.uiState.value.selectedFilter)
 
     repository.error = null
@@ -478,15 +458,14 @@ class EventsOverviewViewModelTest {
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertFalse(state.hasError)
     assertNull(state.errorMsg)
     assertEquals(listOf(upcomingEvent), state.upcomingEvents)
     assertEquals(EventsFilter.UPCOMING, state.selectedFilter)
   }
 
   /**
-   * Test that the first load selects the first category with events, among ongoing, upcoming and
-   * past, and the ongoing one if there is no event at all.
+   * Breaks if the first load does not select the first category with events, or ongoing when there
+   * is none.
    */
   @Test
   fun firstLoadSelectsTheFirstCategoryWithEvents() = runTest {
@@ -503,10 +482,7 @@ class EventsOverviewViewModelTest {
         }
   }
 
-  /**
-   * Test that the filter selected by the first load is kept by a refresh, even if a category before
-   * it has events since.
-   */
+  /** Breaks if a refresh changes the filter the first load selected. */
   @Test
   fun refreshKeepsTheFilterOfTheFirstLoad() = runTest {
     val repository = RecordingEventsRepository(listOf(pastEvent))
@@ -522,7 +498,7 @@ class EventsOverviewViewModelTest {
     assertEquals(EventsFilter.PAST, viewModel.uiState.value.selectedFilter)
   }
 
-  /** Test that a filter selected by the user before the first load ends is not overridden by it. */
+  /** Breaks if the first load overrides a filter the user selected before it ended. */
   @Test
   fun filterSelectedBeforeTheFirstLoadIsKept() = runTest {
     val repository = GatedEventsRepository()
@@ -537,10 +513,7 @@ class EventsOverviewViewModelTest {
     assertEquals(EventsFilter.PAST, viewModel.uiState.value.selectedFilter)
   }
 
-  /**
-   * Test that, when a refresh starts before the previous fetch ends, the older fetch never
-   * overwrites the newer one, even if it ends after it.
-   */
+  /** Breaks if an older fetch ending after a newer one overwrites its events. */
   @Test
   fun olderFetchDoesNotOverwriteANewerOne() = runTest {
     val repository = GatedEventsRepository()
@@ -558,10 +531,7 @@ class EventsOverviewViewModelTest {
     assertTrue(state.pastEvents.isEmpty())
   }
 
-  /**
-   * Test that the UI state stays loading until the latest fetch ends, even if an older fetch ends
-   * before it.
-   */
+  /** Breaks if the state stops loading when an older fetch ends before the latest one. */
   @Test
   fun isLoadingUntilTheLatestFetchEnds() = runTest {
     val repository = GatedEventsRepository()
@@ -581,24 +551,23 @@ class EventsOverviewViewModelTest {
     assertTrue(state.pastEvents.isEmpty())
   }
 
-  /** Test that a fetch cancelled by a newer refresh does not show an error message. */
+  /** Breaks if a fetch cancelled by a newer refresh shows an error. */
   @Test
   fun cancelledFetchDoesNotShowAnError() = runTest {
     val repository = GatedEventsRepository()
     val viewModel = refreshDuringTheFirstFetch(repository)
-    assertFalse(viewModel.uiState.value.hasError)
+    assertNull(viewModel.uiState.value.errorMsg)
     assertTrue(viewModel.uiState.value.isLoading)
 
     repository.fetches.last().complete(listOf(ongoingEvent))
     advanceUntilIdle()
 
-    assertFalse(viewModel.uiState.value.hasError)
+    assertNull(viewModel.uiState.value.errorMsg)
     assertEquals(listOf(ongoingEvent), viewModel.uiState.value.ongoingEvents)
   }
 
   /**
-   * Test that a cancelled fetch that still returns, because the repository ignores cancellation,
-   * neither shows its stale events nor an error message, and leaves the newer fetch to end the
+   * Breaks if a cancelled fetch that still returns shows its events or an error, or ends the
    * loading.
    */
   @Test
@@ -611,18 +580,21 @@ class EventsOverviewViewModelTest {
     advanceUntilIdle()
     assertTrue(viewModel.uiState.value.isLoading)
     assertTrue(viewModel.uiState.value.hasNoEvents)
-    assertFalse(viewModel.uiState.value.hasError)
+    assertNull(viewModel.uiState.value.errorMsg)
 
     newerFetch.complete(listOf(upcomingEvent))
     advanceUntilIdle()
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertFalse(state.hasError)
+    assertNull(state.errorMsg)
     assertEquals(listOf(upcomingEvent), state.upcomingEvents)
     assertTrue(state.pastEvents.isEmpty())
   }
 
-  /** Test that there are no events only when every category is empty. */
+  /**
+   * Breaks if the state has no events while one category has an event, or has some when all are
+   * empty.
+   */
   @Test
   fun hasNoEventsOnlyWhenEveryCategoryIsEmpty() = runTest {
     val emptyViewModel = createViewModel(RecordingEventsRepository())
@@ -670,11 +642,11 @@ class EventsOverviewViewModelTest {
     viewModel.refreshUIState()
     advanceUntilIdle()
 
-    assertTrue(viewModel.uiState.value.hasError)
+    assertEquals(loadFailed, viewModel.uiState.value.errorMsg)
     assertTrue(viewModel.uiState.value.canCreateEvent)
   }
 
-  /** Test that, with the default clock, the events of the user are split with the real time. */
+  /** Breaks if the default clock does not split the events with the real time. */
   @Test
   fun defaultClockSplitsEventsWithTheRealTime() = runTest {
     val realNow = ZonedDateTime.now()

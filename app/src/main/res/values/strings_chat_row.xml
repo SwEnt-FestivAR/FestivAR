@@ -1,0 +1,9 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <!-- Sender of a last message written by the user, e.g. "You: On my way" -->
+    <string name="chat_row_sender_you">You</string>
+    <!-- Last message of a chat after its sender, e.g. "Léa: Doors open at 18:00" -->
+    <string name="chat_row_last_message">%1$s: %2$s</string>
+    <string name="chat_row_voice_message">Voice message</string>
+    <string name="chat_row_no_messages">No messages yet</string>
+</resources>

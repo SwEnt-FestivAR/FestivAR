@@ -1,0 +1,7 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="chat_row_sender_you">Vous</string>
+    <string name="chat_row_last_message">%1$s : %2$s</string>
+    <string name="chat_row_voice_message">Message vocal</string>
+    <string name="chat_row_no_messages">Aucun message</string>
+</resources>

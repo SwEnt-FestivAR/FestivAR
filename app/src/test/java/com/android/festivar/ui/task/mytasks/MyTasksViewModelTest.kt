@@ -8,6 +8,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
@@ -109,7 +110,7 @@ class MyTasksViewModelTest {
   /** The ids of every visible row, in section then row order. */
   private fun MyTasksUiState.visibleIds() = rows().map { it.task.taskId }
 
-  /** Turns red when a task the user created without taking it shows, or the load reports one. */
+  /** Breaks if a task the user created without taking it is shown, or the load reports an error. */
   @Test
   fun onlyTheTasksTheUserTookAreShown() {
     val state = myTasks().uiState.value
@@ -121,8 +122,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when the days are out of order, the tasks without a start do not come last, or the
-   * rows of a day are not sorted by start then title with done and to do mixed.
+   * Breaks if the days are out of order, tasks without a start are not last, or a day's rows are
+   * not sorted by start then title.
    */
   @Test
   fun tasksAreGroupedByDayAndSortedByStartThenTitle() {
@@ -136,8 +137,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when a row loses its event title or start, or counts down to a task that is done,
-   * already started or more than an hour away. An event that no longer exists gives a null title.
+   * Breaks if a row loses its event title or start, or counts down to a task done, started or over
+   * an hour away.
    */
   @Test
   fun aRowCarriesItsEventStartAndCountdown() {
@@ -155,8 +156,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when the hour stops including its last minute: power, at 10:30, counts down from
-   * 09:30 and not from 09:29.
+   * Breaks if the countdown does not start exactly one hour before the task, its last minute
+   * included.
    */
   @Test
   fun theCountdownStartsExactlyOneHourBefore() {
@@ -172,7 +173,7 @@ class MyTasksViewModelTest {
     assertNull(powerCountdownAt(9, 29))
   }
 
-  /** Turns red when a task is grouped or shown in the zone it was saved in, not the viewer's. */
+  /** Breaks if a task is grouped or shown in the zone it was saved in instead of the viewer's. */
   @Test
   fun tasksAreGroupedAndShownInTheViewersZone() {
     // 08:00 in Zurich is 23:00 the day before in Los Angeles, where the viewer is.
@@ -184,8 +185,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when the values of one group stop adding up (OR) or the groups stop narrowing each
-   * other (AND), when a second toggle does not unselect, or when the events count as filters.
+   * Breaks if the values of a group do not add up, the groups do not narrow each other, or a second
+   * toggle does not unselect.
    */
   @Test
   fun filtersAreOrWithinAGroupAndAndAcrossGroups() {
@@ -205,9 +206,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when a chip's count depends on the other chips of its own group, so that the
-   * unselected ones drop to 0, or when the events filter loses its order by title, its missing
-   * event last, a count or a checked box.
+   * Breaks if a chip's count depends on its own group, or the events filter loses its order,
+   * missing event last, a count or a check.
    */
   @Test
   fun eachCountFollowsTheOtherGroupsButNotItsOwn() {
@@ -238,7 +238,7 @@ class MyTasksViewModelTest {
     )
   }
 
-  /** Turns red when the search stops narrowing the rows and the counts, or survives its closing. */
+  /** Breaks if the search does not narrow the rows and the counts, or survives closing it. */
   @Test
   fun theSearchNarrowsRowsAndCountsAndClosingItClearsIt() {
     val viewModel = myTasks()
@@ -258,8 +258,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when clearing the events or the chips touches the other filters, or when clearing all
-   * misses one.
+   * Breaks if clearing the events or the chips touches the other filters, or clearing all misses
+   * one.
    */
   @Test
   fun eachClearDropsOnlyWhatItNames() {
@@ -295,9 +295,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when "no tasks yet" and "nothing matches" are mixed up, or when a failed refresh
-   * after an empty load stops saying "no tasks yet", the last thing known, or calls itself a failed
-   * first load.
+   * Breaks if no tasks yet and nothing matches are mixed up, or a failed refresh after an empty
+   * load stops saying no tasks yet.
    */
   @Test
   fun noTasksAtAllAndNothingMatchingAreTwoStates() {
@@ -320,8 +319,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when a refresh resets the filters, or keeps checked an event the user no longer has
-   * any task in, which would hide every task behind an invisible box.
+   * Breaks if a refresh resets the filters, or keeps checked an event the user has no task in
+   * anymore.
    */
   @Test
   fun aRefreshKeepsTheFiltersButUnchecksTheEventsThatAreGone() {
@@ -343,10 +342,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when a failed load keeps loading, shows the exception text instead of a fixed
-   * message, tells a failed first load and a failed refresh apart wrongly, claims the user has no
-   * tasks once its error is dismissed, or drops the rows of the last load, or when the error does
-   * not go once the snackbar is dismissed or a load succeeds.
+   * Breaks if a failed load keeps loading, shows the wrong message, drops the last rows, or the
+   * error survives a dismiss or a success.
    */
   @Test
   fun aFailedLoadSetsTheErrorAndKeepsTheLastRows() {
@@ -374,7 +371,10 @@ class MyTasksViewModelTest {
     assertEquals(loaded, state.sections)
   }
 
-  /** Turns red when any event read failure is taken for a missing event instead of an error. */
+  /**
+   * Breaks if an event that cannot be read is taken for a missing event instead of failing the
+   * load.
+   */
   @Test
   fun anEventThatCannotBeReadFailsTheLoad() {
     val broken =
@@ -387,8 +387,7 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when a task still listed in tasksAssigned but deleted fails the load, which would
-   * hide the tasks that do exist behind an error no refresh can clear.
+   * Breaks if a deleted task still listed in tasksAssigned fails the load instead of being skipped.
    */
   @Test
   fun aTaskThatNoLongerExistsIsSkipped() {
@@ -403,7 +402,57 @@ class MyTasksViewModelTest {
     assertEquals(6, state.totalTasks)
   }
 
-  /** Turns red when the ViewModel swallows a cancellation and reports it as an error. */
+  /**
+   * Breaks if the next refresh keeps a row that changed on another phone: a task marked done there
+   * stays to do, a task given back there or handed to someone else stays listed, or the tasks of a
+   * deleted event stay listed with their event in the filter.
+   */
+  @Test
+  fun whatChangedOnAnotherPhoneShowsOnTheNextRefresh() {
+    val viewModel = myTasks()
+    val otherPhone = DataRepositoryLocal(FakeAuthRepository(), tasks, events, users)
+    runBlocking {
+      users.addUser(User(OWNER, joinedEvents = listOf(NOEL)))
+      otherPhone.joinEvent(NOEL, me.uid)
+      otherPhone.markTaskDone(power.taskId, "colleague")
+      otherPhone.quitTask(tents.taskId, me.uid)
+      tasks.editTask(amps.taskId, amps.copy(assignees = listOf(User("colleague"))))
+      otherPhone.deleteEvent(NOEL)
+    }
+
+    viewModel.refresh()
+
+    val state = viewModel.uiState.value
+    assertNull(state.errorMsg)
+    assertEquals(listOf("bar", "power", "litter"), state.visibleIds())
+    assertTrue(state.rows().single { it.task.taskId == "power" }.task.completed)
+    assertEquals(listOf(FETE, GONE), state.events.map { it.eventId })
+  }
+
+  /**
+   * Breaks if a member kicked from an event, or given a role that cannot hold tasks, still sees the
+   * tasks of that event or its title after the next refresh.
+   */
+  @Test
+  fun aMemberKickedOrMadeVisitorNoLongerSeesThoseTasks() {
+    val viewModel = myTasks()
+    val organiser = DataRepositoryLocal(FakeAuthRepository(), tasks, events, users)
+    runBlocking {
+      organiser.joinEvent(NOEL, me.uid)
+      organiser.joinEvent(FETE, me.uid)
+      organiser.kickMember(NOEL, OWNER, me.uid)
+      organiser.changeRole(FETE, OWNER, me.uid, Role.VISITOR)
+    }
+
+    viewModel.refresh()
+
+    val state = viewModel.uiState.value
+    assertNull(state.errorMsg)
+    assertEquals(listOf("litter"), state.visibleIds())
+    assertEquals(listOf(GONE), state.events.map { it.eventId })
+  }
+
+  /** Breaks if a cancelled load is reported as an error. */
   @Test
   fun aCancelledLoadIsNotReportedAsAnError() {
     val cancelling =
@@ -416,8 +465,8 @@ class MyTasksViewModelTest {
   }
 
   /**
-   * Turns red when the ViewModel loads at construction, when a refresh does not show it is loading,
-   * or when an older load that answers late overwrites a newer one.
+   * Breaks if the ViewModel loads at creation, a refresh does not show loading, or an older load
+   * answering late overwrites a newer one.
    */
   @Test
   fun theNewestRefreshWinsOverAnOlderLoadThatAnswersLate() {
@@ -484,7 +533,7 @@ class MyTasksViewModelTest {
   private fun event(id: String, title: String) =
       Event(
           eventId = id,
-          ownerId = "owner",
+          ownerId = OWNER,
           title = title,
           startDate = at(0, 0),
           endDate = at(0, 0).plusDays(3),
@@ -494,6 +543,7 @@ class MyTasksViewModelTest {
     const val FETE = "fete"
     const val NOEL = "noel"
     const val GONE = "gone"
+    const val OWNER = "owner"
     val DAY: LocalDate = LocalDate.of(2026, 7, 1)
     val ZONE: ZoneId = ZoneId.of("Europe/Zurich")
 

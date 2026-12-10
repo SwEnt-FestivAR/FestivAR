@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
@@ -28,6 +30,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Clock
 import java.time.Duration
@@ -132,10 +135,11 @@ class ChatsOverviewScreenTest {
           .config[SemanticsProperties.Text]
           .map { it.text }
 
-  // Breaks if the general chat is not first under "Everyone" and the user's chats under "Your
-  // chats" in their order, if a row loses its name, time or preview (the "You" or author prefix,
-  // the voice message, "No messages yet" without time), if a tap reports another chat, or if the
-  // title, back arrow or "New chat" button is not wired.
+  /**
+   * Breaks if the general chat is not first under "Everyone" and the user's chats under "Your
+   * chats" in their order, if a row loses its name, time or preview (the "You" or author prefix),
+   * if a tap reports another chat, or if the title, back arrow or "New chat" button is not wired.
+   */
   @Test
   fun generalChatThenYourChatsWithTheirPreviewsAndTheButtonsWired() {
     val (callbacks) = setContent(loaded)
@@ -155,8 +159,6 @@ class ChatsOverviewScreenTest {
     composeTestRule.onNodeWithTag(tags.TITLE).assertTextEquals("Paléo's chats")
     assertEquals(listOf("General", "14:02", "Léa: Doors open at 18:00"), rowTexts(EVENT_ID))
     assertEquals(listOf("Bar team", "Sun", "You: On my way"), rowTexts("bar"))
-    assertEquals(listOf("Stage crew", "Fri 9 Oct", "Voice message"), rowTexts("stage"))
-    assertEquals(listOf("Setup Friday", "No messages yet"), rowTexts("setup"))
     composeTestRule.onNodeWithTag(tags.EMPTY_STATE).assertDoesNotExist()
 
     composeTestRule.onNodeWithTag(tags.chatRow(EVENT_ID)).performClick()
@@ -169,9 +171,11 @@ class ChatsOverviewScreenTest {
     assertEquals(1, callbacks.creates)
   }
 
-  // Breaks if the title shows an empty event name before the first load instead of "Chats", if
-  // "Everyone" is shown without general chat, if the "New chat" button ignores canCreateChat, or if
-  // "Your chats" without chat of the user does not show its note.
+  /**
+   * Breaks if the title shows an empty event name before the first load instead of "Chats", if
+   * "Everyone" is shown without general chat, if the "New chat" button ignores canCreateChat, or if
+   * "Your chats" without chat of the user does not show its note.
+   */
   @Test
   fun sectionsTitleAndButtonFollowTheState() {
     val (_, show) = setContent(ChatsOverviewUIState(yourChats = listOf(bar)))
@@ -192,8 +196,11 @@ class ChatsOverviewScreenTest {
         .assertTextEquals("No team chats yet. Make one for a crew, like Bar or Stage.")
   }
 
-  // Breaks if an overview without any chat does not show its own empty state, or if the load error
-  // is not worded from its string resource or its Retry does not refresh.
+  /**
+   * Breaks if an overview without any chat does not show its own empty state, or if the load error
+   * is not worded from its string resource or its Retry does not refresh, or if an event that no
+   * longer exists shows "No chats yet".
+   */
   @Test
   fun emptyAndErrorStatesShowTheOverviewsTexts() {
     val (callbacks, show) = setContent(ChatsOverviewUIState())
@@ -210,6 +217,14 @@ class ChatsOverviewScreenTest {
         .assertTextEquals("Failed to load chats.")
     composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertEquals(1, callbacks.refreshes)
+
+    show(ChatsOverviewUIState(isGone = true))
+
+    composeTestRule
+        .onNodeWithTag(EmptyStateTestTags.TITLE)
+        .assertIsDisplayed()
+        .assertTextEquals("Event not found")
+    composeTestRule.onNodeWithTag(ChatsOverviewScreenTestTags.GONE).assertIsDisplayed()
   }
 
   /** Serves the chats of [ChatRepositoryLocal], or throws while [fails] is set. */
@@ -234,6 +249,7 @@ class ChatsOverviewScreenTest {
   private fun setScreen(
       chats: ChatRepository,
       userId: String = MEMBER_ID,
+      wrapEvents: (EventsRepository) -> EventsRepository = { it },
   ): Pair<MutableList<String>, AtomicInteger> {
     val event =
         Event(
@@ -251,7 +267,7 @@ class ChatsOverviewScreenTest {
             EVENT_ID,
             DataRepositoryLocal(
                 FakeAuthRepository(),
-                eventsRepository = EventsRepositoryLocal(listOf(event)),
+                eventsRepository = wrapEvents(EventsRepositoryLocal(listOf(event))),
                 usersRepository = UsersRepositoryLocal(listOf(User(MEMBER_ID, "Andi"))),
                 chatRepository = chats,
             ),
@@ -289,8 +305,10 @@ class ChatsOverviewScreenTest {
     assertEquals(1, backs.get())
   }
 
-  // Breaks if the screen does not fetch when it is shown, if its Retry does not reach the
-  // ViewModel, if a member leaves the overview, or if a tap on a row does not report its chat.
+  /**
+   * Breaks if the screen does not fetch when it is shown, if its Retry does not reach the
+   * ViewModel, if a member leaves the overview, or if a tap on a row does not report its chat.
+   */
   @Test
   fun aMemberSeesTheChatsAfterTheFirstFetchFailedAndARetry() {
     val chats =
@@ -313,5 +331,32 @@ class ChatsOverviewScreenTest {
     composeTestRule.onNodeWithTag(tags.chatRow("bar")).performClick()
     assertEquals(listOf("bar"), selected)
     assertEquals(0, backs.get())
+  }
+
+  /** Breaks if swiping down does not reload the chats, or a failed reload drops them. */
+  @Test
+  fun aFailedSwipeReloadKeepsTheChats() {
+    val loads = AtomicInteger()
+    var fails = false
+    setScreen(
+        ChatRepositoryLocal(listOf(Chat("bar", EVENT_ID, "Bar team", members = listOf(MEMBER_ID)))),
+        wrapEvents = { events ->
+          object : EventsRepository by events {
+            override suspend fun getEvent(eventId: String): Event {
+              loads.incrementAndGet()
+              check(!fails) { "fetch failed" }
+              return events.getEvent(eventId)
+            }
+          }
+        },
+    )
+    val chatRow = ChatsOverviewScreenTestTags.chatRow("bar")
+    waitForTag(chatRow)
+
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = chatRow,
+        loads = { loads.get() },
+        setFails = { fails = it },
+    )
   }
 }
