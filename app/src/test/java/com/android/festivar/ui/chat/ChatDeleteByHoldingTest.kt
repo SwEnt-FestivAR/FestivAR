@@ -190,6 +190,18 @@ class ChatDeleteByHoldingTest {
     assertNoSheet()
   }
 
+  /** Breaks if a play button still plays while the sheet is open. */
+  @Test
+  fun tappingPlayWhileHoldingOnlyClosesTheSheet() {
+    show(text("mine", ME, "Mine"), voice)
+
+    hold("Mine")
+    sheetButton(VoiceNoteTestTags.VOICE_NOTE_PLAY).performClick()
+
+    assertNoSheet()
+    assertEquals(emptyList<String>(), played)
+  }
+
   /** Breaks if a voice message cannot be deleted by holding it. */
   @Test
   fun holdingAVoiceMessageOffersToDeleteIt() {
