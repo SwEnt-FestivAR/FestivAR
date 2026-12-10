@@ -471,6 +471,8 @@ private fun ChatErrorMessage(
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
       RetryButton(
+          // Offline, an image cannot be uploaded: its send waits until back online.
+          enabled = selectedImageUri == null || LocalIsOnline.current,
           onClick = {
             if (selectedImageUri != null) {
               setPendingImageSend(true)
@@ -645,9 +647,16 @@ private fun ChatInputBar(
     onRemoveSelectedImage: () -> Unit,
     onMicClick: () -> Unit,
 ) {
-  val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  val isOnline = LocalIsOnline.current
+  // A text message is kept offline, but an image or a voice note needs a connection to be uploaded:
+  // offline, an image already chosen stays but cannot be sent, and none can be attached.
+  val sendEnabled =
+      canSend &&
+          (textInput.isNotBlank() || selectedImageUri != null) &&
+          (selectedImageUri == null || isOnline)
+  val canAttach = canSend && isOnline
   // Offline, a voice note cannot be uploaded, so the voice mode does not open.
-  val canRecord = canSend && LocalIsOnline.current
+  val canRecord = canSend && isOnline
   val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
@@ -690,14 +699,14 @@ private fun ChatInputBar(
     ) {
       IconButton(
           onClick = onAttachImageClick,
-          enabled = canSend,
+          enabled = canAttach,
           modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
       ) {
         Icon(
             imageVector = Icons.Default.Image,
             contentDescription = stringResource(R.string.chat_attach_image),
             tint =
-                if (canSend) {
+                if (canAttach) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
