@@ -159,7 +159,8 @@ private fun Modifier.seekGesture(
           // scrolls.
           val up = currentEvent.changes.firstOrNull { it.id == down.id && it.changedToUp() }
           val isTap =
-              up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
+              up != null &&
+                  up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
           onRelease(if (isTap) fraction else null)
           return@awaitEachGesture
         }

@@ -87,7 +87,9 @@ class ChatDeleteByHoldingTest {
   private fun assertNoSheet() = sheetButton(ChatDeleteSheetTestTags.CONFIRM).assertDoesNotExist()
 
   private fun waveform() =
-      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+      composeTestRule.onNode(
+          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+      )
 
   private fun rows() = composeTestRule.onAllNodesWithTag(ChatMessageTestTags.MESSAGE_ROW)
 
