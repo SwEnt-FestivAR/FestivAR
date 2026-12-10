@@ -1,6 +1,7 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.content.ContentResolver
@@ -61,6 +62,9 @@ import kotlinx.coroutines.withContext
 
 private const val LOG_TAG = "ChatViewModel"
 private const val MAX_CHAT_IMAGE_SIZE_BYTES = 10L * 1024L * 1024L
+
+/** Time between two polls for new messages while the chat is open. */
+private val PollInterval = 3.seconds
 
 private class ChatImageTooLargeException : IOException()
 
@@ -418,7 +422,7 @@ class ChatViewModel(
     if (pollJob?.isActive == true) return
     pollJob = viewModelScope.launch {
       while (!_uiState.value.isChatUnavailable) {
-        delay(3.seconds)
+        delay(PollInterval)
         pollChatUpdate()
       }
     }
