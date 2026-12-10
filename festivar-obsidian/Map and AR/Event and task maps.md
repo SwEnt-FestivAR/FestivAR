@@ -68,6 +68,8 @@ Callers outside this area (owned by other notes):
 
 The shared composables are stateless and receive `GeoPosition` values. The full-screen map of an event has `EventMapViewModel(dataRepository, eventId, currentUserId)`: its state holds the location, the tasks, whether the user can see them, which are theirs and the selected chip (`EventMapFilter`), which survives a configuration change and a reload. It reloads on each resume, and a failed reload keeps what is shown.
 
+`TaskLocationViewModel(taskId, userId, dataRepository)` starts the map on the location of the event, or on EPFL when it has none, and does not prefill a location the task already has. It checks `Event.canEditTask` when loading and again when saving; saving reads the latest task, changes only its location, and reads the task back when the write fails or takes more than 15 seconds.
+
 `PositionChoice(position, name)` (`PositionChoice.kt`) is the place being chosen, for a position screen to keep in its UI state: `placeAt` moves the pin, `rename` cuts the name at `PLACE_NAME_MAX_LENGTH` (200), and `location` is `null` until there is a position and a name which is not blank, then holds the trimmed name.
 
 ## Model
@@ -88,6 +90,7 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
 - `app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`, `PositionChoice.kt`
+- `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationViewModel.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`
