@@ -352,7 +352,8 @@ fun ChatContent(
     }
   }
   var heldMessageId by rememberSaveable { mutableStateOf<String?>(null) }
-  // Only one of the user's messages that is still there can be held.
+  // Only one of the user's messages that is still there can be held. The rows already offer it on
+  // those alone: checking the author here is only a safety net.
   val held =
       state.chat?.messages?.firstOrNull {
         it.messageId == heldMessageId && it.authorId == currentUserId
