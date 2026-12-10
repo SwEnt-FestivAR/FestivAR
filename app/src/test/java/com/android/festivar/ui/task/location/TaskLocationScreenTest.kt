@@ -19,6 +19,7 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.task.Task
+import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
@@ -172,8 +173,11 @@ class TaskLocationScreenTest {
     node(TaskLocationScreenTestTags.SAVE_ERROR).assertIsDisplayed()
   }
 
-  /** A ViewModel for "lead", who can edit the task, or for "staff", who cannot. */
-  private fun viewModel(userId: String): TaskLocationViewModel {
+  /**
+   * A ViewModel for "lead", who can edit the task, or for "staff", who cannot. Its first
+   * [failedReads] reads of the task fail.
+   */
+  private fun viewModel(userId: String, failedReads: Int = 0): TaskLocationViewModel {
     val start = ZonedDateTime.now().plusDays(1)
     val event =
         Event(
@@ -191,12 +195,20 @@ class TaskLocationScreenTest {
           Task(taskId = "task-1", eventId = "event-1", title = "Run power", ownerId = "lead")
       )
     }
+    var failures = failedReads
+    val unreliable =
+        object : TasksRepository by tasks {
+          override suspend fun getTask(taskId: String): Task {
+            if (failures-- > 0) throw IllegalStateException("offline")
+            return tasks.getTask(taskId)
+          }
+        }
     return TaskLocationViewModel(
         "task-1",
         userId,
         DataRepositoryLocal(
             FakeAuthRepository(),
-            tasksRepository = tasks,
+            tasksRepository = unreliable,
             eventsRepository = EventsRepositoryLocal(listOf(event)),
         ),
     )
@@ -219,6 +231,22 @@ class TaskLocationScreenTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.runOnIdle { assertEquals(1, saved) }
+  }
+
+  /** Breaks if the retry of the screen does not load the task again. */
+  @Test
+  fun screen_afterAFailedLoad_retryShowsTheMap() {
+    val viewModel = viewModel("lead", failedReads = 1)
+    composeTestRule.setContent {
+      AppTheme { TaskLocationScreen(viewModel, onBack = {}, onSaved = {}) }
+    }
+    composeTestRule.waitForIdle()
+
+    node(MapStateScreenTestTags.RETRY).performClick()
+    composeTestRule.waitForIdle()
+
+    node(MapStateScreenTestTags.RETRY).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(EPFL_LOCATION, viewModel.uiState.value.cameraCenter) }
   }
 
   /** Breaks if a member who cannot edit the task stays on the screen, or is sent back twice. */

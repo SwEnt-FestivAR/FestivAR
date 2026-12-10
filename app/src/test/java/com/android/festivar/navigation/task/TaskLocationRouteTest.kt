@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -15,11 +16,13 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
+import com.android.festivar.ui.task.location.TaskLocationViewModel
 import com.android.festivar.ui.theme.AppTheme
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.every
@@ -35,12 +38,8 @@ import org.junit.runner.RunWith
 class TaskLocationRouteTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /**
-   * Breaks if the position screen of a task has no route, does not load the task of the route for
-   * the signed-in user, or its back button does not return to the previous screen.
-   */
-  @Test
-  fun taskLocationRoute_showsTheMapOfTheTaskAndBackReturns() {
+  /** Opens the position screen of "task-1", as its owner, from a start screen. */
+  private fun openRoute(): NavHostController {
     val user = mockk<FirebaseUser>(relaxed = true) { every { uid } returns "owner-1" }
     val start = ZonedDateTime.now().plusDays(1)
     val event =
@@ -81,8 +80,41 @@ class TaskLocationRouteTest {
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
+    return navController
+  }
+
+  /**
+   * Breaks if the position screen of a task has no route, does not load the task of the route for
+   * the signed-in user, or its back button does not return to the previous screen.
+   */
+  @Test
+  fun taskLocationRoute_showsTheMapOfTheTaskAndBackReturns() {
+    val navController = openRoute()
 
     composeTestRule.onNodeWithTag(TaskLocationScreenTestTags.BACK).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
+  }
+
+  /** Breaks if saving the place on the route does not return to the previous screen. */
+  @Test
+  fun taskLocationRoute_afterASaveReturns() {
+    val navController = openRoute()
+    // The map cannot be tapped here, so the place is chosen on the ViewModel of the route.
+    val viewModel = composeTestRule.runOnIdle {
+      ViewModelProvider(navController.currentBackStackEntry!!)
+          .get("task-1:owner-1", TaskLocationViewModel::class.java)
+    }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      viewModel.uiState.value.cameraCenter != null
+    }
+    composeTestRule.runOnIdle {
+      viewModel.placeAt(EPFL_LOCATION)
+      viewModel.rename("Stage")
+    }
+
+    composeTestRule.onNodeWithTag(TaskLocationScreenTestTags.PLACE_HERE).performClick()
     composeTestRule.waitForIdle()
 
     assertEquals("start", navController.currentBackStackEntry?.destination?.route)
