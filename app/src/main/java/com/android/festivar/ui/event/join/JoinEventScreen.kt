@@ -33,7 +33,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,6 +58,10 @@ import com.android.festivar.R
 import com.android.festivar.model.event.JOIN_CODE_LENGTH
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -88,7 +94,7 @@ object JoinEventScreenTestTags {
  * Joins an event by the six character code its organizer shared.
  *
  * Collects the state of [viewModel], hands it to [JoinEventContent], and calls [onOpenEvent] with
- * the event id once the join succeeded.
+ * the event id once the join succeeded. Back does nothing while a join runs.
  */
 @Composable
 fun JoinEventScreen(
@@ -103,13 +109,18 @@ fun JoinEventScreen(
       viewModel.onEventOpened()
     }
   }
-  JoinEventContent(
-      state = uiState,
-      onBack = onBack,
-      onCode = viewModel::setCode,
-      onJoin = viewModel::join,
-      requestFocusOnEntry = true,
-  )
+  // Back does nothing while a join runs: leaving would not stop it.
+  FormBackHandling(isSaving = { viewModel.uiState.value.isJoining }, onBack = onBack) { requestBack
+    ->
+    JoinEventContent(
+        state = uiState,
+        onBack = requestBack,
+        onCode = viewModel::setCode,
+        onJoin = viewModel::join,
+        requestFocusOnEntry = true,
+        onBackOnline = viewModel::lookUpAgain,
+    )
+  }
 }
 
 /**
@@ -117,6 +128,12 @@ fun JoinEventScreen(
  * code matched (or a not found line), each with its own Join button since two events can share a
  * code. [onJoin] gets the id of the tapped card. The code field takes focus on entry only when
  * [requestFocusOnEntry] is set, which [JoinEventScreen] does.
+ *
+ * Offline, the code field, its cells and the card buttons are disabled, with one "Needs a
+ * connection." under the code; the typed code and the cards already found stay, but the progress
+ * mark, the not found line and the lookup error are hidden, since offline they would be wrong or
+ * meaningless. [onBackOnline] is called when the connection comes back after the app went offline
+ * while the screen was open; the code field then gets its focus and the keyboard back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,14 +143,30 @@ fun JoinEventContent(
     onCode: (String) -> Unit,
     onJoin: (eventId: String) -> Unit,
     requestFocusOnEntry: Boolean = false,
+    onBackOnline: () -> Unit = {},
 ) {
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (requestFocusOnEntry) focus.requestFocus() }
   val keyboard = LocalSoftwareKeyboardController.current
+  val isOnline = LocalIsOnline.current
   // A failed join leaves the field disabled then enabled again, which drops its focus and closes
-  // the keyboard; give both back so the person can retry without tapping a cell.
+  // the keyboard; give both back so the person can retry without tapping a cell. Not offline: the
+  // field stays greyed out, and the reconnection below gives them back.
   LaunchedEffect(state.isJoining, state.errorRes) {
-    if (!state.isJoining && state.errorRes != null) {
+    if (!state.isJoining && state.errorRes != null && isOnline) {
+      focus.requestFocus()
+      keyboard?.show()
+    }
+  }
+  // Offline greys the code field out, which drops its focus. Back online, the code is looked up
+  // again and the field gets its focus and the keyboard back. Keyed on isOnline, so it runs once
+  // the field is enabled again; not at a first composition online, which is no reconnection.
+  var wentOffline by remember { mutableStateOf(false) }
+  LaunchedEffect(isOnline) {
+    if (!isOnline) {
+      wentOffline = true
+    } else if (wentOffline) {
+      onBackOnline()
       focus.requestFocus()
       keyboard?.show()
     }
@@ -179,62 +212,70 @@ fun JoinEventContent(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Spacer(Modifier.height(24.dp))
-      Box {
-        BasicTextField(
-            value = state.code,
-            onValueChange = onCode,
-            enabled = !state.isJoining,
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    keyboardType = KeyboardType.Ascii,
-                    autoCorrectEnabled = false,
-                ),
-            modifier =
-                Modifier.matchParentSize()
-                    .alpha(0f)
-                    .focusRequester(focus)
-                    .semantics { contentDescription = codeFieldLabel }
-                    .testTag(JoinEventScreenTestTags.CODE_INPUT),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.semantics { contentDescription = codeSoFar },
-        ) {
-          for (i in 0 until JOIN_CODE_LENGTH) {
-            val active = i == state.code.length
-            val cellLabel = stringResource(R.string.join_event_code_cell, i + 1)
-            Box(
-                Modifier.weight(1f)
-                    .height(60.dp)
-                    .border(
-                        if (active) 2.dp else 1.dp,
-                        if (active) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.outline,
-                        RoundedCornerShape(12.dp),
-                    )
-                    .clickable {
-                      focus.requestFocus()
-                      keyboard?.show()
-                    }
-                    .semantics {
-                      role = Role.Button
-                      contentDescription = cellLabel
-                    }
-                    .testTag(JoinEventScreenTestTags.cell(i)),
-                contentAlignment = Alignment.Center,
-            ) {
-              Text(
-                  state.code.getOrNull(i)?.toString().orEmpty(),
-                  style = MaterialTheme.typography.headlineMedium,
-              )
+      OnlineOnly(
+          modifier = Modifier.fillMaxWidth(),
+          reason = OfflineReason.NEEDS_SERVER,
+      ) { online ->
+        Box {
+          BasicTextField(
+              value = state.code,
+              onValueChange = onCode,
+              enabled = !state.isJoining && online,
+              singleLine = true,
+              keyboardOptions =
+                  KeyboardOptions(
+                      capitalization = KeyboardCapitalization.Characters,
+                      keyboardType = KeyboardType.Ascii,
+                      autoCorrectEnabled = false,
+                  ),
+              modifier =
+                  Modifier.matchParentSize()
+                      .alpha(0f)
+                      .focusRequester(focus)
+                      .semantics { contentDescription = codeFieldLabel }
+                      .testTag(JoinEventScreenTestTags.CODE_INPUT),
+          )
+          Row(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              modifier =
+                  Modifier.semantics { contentDescription = codeSoFar }
+                      // 0.38 is the opacity Material gives to disabled content (as EventLinkRow).
+                      .alpha(if (online) 1f else 0.38f),
+          ) {
+            for (i in 0 until JOIN_CODE_LENGTH) {
+              val active = i == state.code.length
+              val cellLabel = stringResource(R.string.join_event_code_cell, i + 1)
+              Box(
+                  Modifier.weight(1f)
+                      .height(60.dp)
+                      .border(
+                          if (active) 2.dp else 1.dp,
+                          if (active) MaterialTheme.colorScheme.onSurface
+                          else MaterialTheme.colorScheme.outline,
+                          RoundedCornerShape(12.dp),
+                      )
+                      .clickable(enabled = !state.isJoining && online) {
+                        focus.requestFocus()
+                        keyboard?.show()
+                      }
+                      .semantics {
+                        role = Role.Button
+                        contentDescription = cellLabel
+                      }
+                      .testTag(JoinEventScreenTestTags.cell(i)),
+                  contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                    state.code.getOrNull(i)?.toString().orEmpty(),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+              }
             }
           }
         }
       }
       Spacer(Modifier.height(16.dp))
-      if (state.isLookingUp) {
+      if (state.isLookingUp && isOnline) {
         val lookingUp = stringResource(R.string.join_event_looking_up)
         CircularProgressIndicator(
             modifier =
@@ -255,10 +296,10 @@ fun JoinEventContent(
         Spacer(Modifier.height(8.dp))
       }
       state.matches.forEach { found ->
-        FoundCard(found, enabled = !state.isJoining, onJoin = { onJoin(found.id) })
+        FoundCard(found, enabled = !state.isJoining && isOnline, onJoin = { onJoin(found.id) })
         Spacer(Modifier.height(12.dp))
       }
-      if (state.notFound) {
+      if (state.notFound && isOnline) {
         Text(
             stringResource(R.string.join_event_not_found),
             style = MaterialTheme.typography.bodySmall,
@@ -266,15 +307,17 @@ fun JoinEventContent(
             modifier = Modifier.testTag(JoinEventScreenTestTags.NOT_FOUND),
         )
       }
-      state.errorRes?.let {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(it),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag(JoinEventScreenTestTags.ERROR_MESSAGE),
-        )
-      }
+      state.errorRes
+          ?.takeIf { isOnline }
+          ?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag(JoinEventScreenTestTags.ERROR_MESSAGE),
+            )
+          }
     }
   }
 }

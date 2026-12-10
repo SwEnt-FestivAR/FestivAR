@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import java.time.ZoneOffset
@@ -77,13 +78,13 @@ class ChatRepositoryLocalTest {
   }
 
   /**
-   * Breaks if editChat does not replace the chat, or accepts a new chat whose id differs from the
-   * edited one.
+   * Breaks if editChat does not change the name and the members, or accepts a new chat whose id
+   * differs from the edited one.
    */
   @Test
   fun editChatSucceedsAndValidatesId() = runTest {
     repository.addChat(chat)
-    val updated = chat.copy(eventId = "e3")
+    val updated = chat.copy(name = "Bar", members = listOf("u1", "u2"))
 
     repository.editChat(chat.chatId, updated)
 
@@ -91,6 +92,21 @@ class ChatRepositoryLocalTest {
     assertThrows(IllegalArgumentException::class.java) {
       kotlinx.coroutines.runBlocking { repository.editChat(chat.chatId, otherChat) }
     }
+  }
+
+  /** Breaks if an edit made from an old copy of a chat erases a message or moves its event. */
+  @Test
+  fun editChatKeepsTheStoredEventAndMessages() = runTest {
+    repository.addChat(chat)
+    val sentMeanwhile = ChatMessage("m2", "u2", sentAt.plusMinutes(1), MessageContent.Text("Hi"))
+    repository.addMessage(chat.chatId, sentMeanwhile)
+
+    repository.editChat(chat.chatId, chat.copy(eventId = "e3", name = "Bar"))
+
+    assertEquals(
+        chat.copy(name = "Bar", messages = listOf(message, sentMeanwhile)),
+        repository.getChat(chat.chatId),
+    )
   }
 
   /** Breaks if editing or deleting an unknown chat does not throw NoSuchElementException. */

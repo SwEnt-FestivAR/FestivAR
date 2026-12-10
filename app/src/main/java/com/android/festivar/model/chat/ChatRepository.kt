@@ -47,12 +47,19 @@ interface ChatRepository {
   suspend fun addChat(chat: Chat)
 
   /**
-   * Edits an existing chat.
+   * Edits the name and the members of an existing chat. Its event and its messages are kept as
+   * stored: the messages change only through [addMessage] and [deleteMessage], so that a message
+   * sent while the chat is edited is not erased.
+   *
+   * Offline, the edit may be kept and sent on reconnect, only if the chat has not changed on the
+   * server in the meantime.
    *
    * @param chatId The unique identifier of the chat to edit.
    * @param newValue The new value for the chat. Its [Chat.chatId] must equal [chatId].
    * @throws IllegalArgumentException if [newValue] does not keep [chatId].
    * @throws NoSuchElementException if the chat is not found.
+   * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
+   *   chat was never loaded.
    */
   suspend fun editChat(chatId: String, newValue: Chat)
 
@@ -67,10 +74,15 @@ interface ChatRepository {
   /**
    * Adds a message to a chat.
    *
+   * Offline, the message may be kept and sent on reconnect, in the order the messages were sent,
+   * only if its author can still write in the chat.
+   *
    * @param chatId The unique identifier of the chat.
    * @param message The message to add. Its [ChatMessage.messageId] must be unique in the chat.
    * @throws IllegalArgumentException if the message ID is duplicated.
    * @throws NoSuchElementException if the chat is not found.
+   * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
+   *   chat was never loaded.
    */
   suspend fun addMessage(chatId: String, message: ChatMessage)
 

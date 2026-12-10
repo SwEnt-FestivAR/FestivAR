@@ -203,6 +203,9 @@ internal fun MapPinContent(kind: MapPinKind, title: String?, modifier: Modifier 
 /** The position of this location on the map, with the latitude first. */
 internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
 
+/** The position on the map as a [GeoPosition]. */
+internal fun LatLng.toGeoPosition(): GeoPosition = GeoPosition(latitude, longitude)
+
 /**
  * A marker with the pin of the given [kind] on [location], to be put in the content of a
  * `FestivarMap`. The ring at the foot of the pin is on the location. With a [title], the title is
@@ -217,6 +220,7 @@ internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
  *   draw the marker again.
  * @param title Text shown at the right of the pin, also read by screen readers, or null for a pin
  *   alone.
+ * @param centersOnTap Whether a tap on the pin moves the camera to it, as Google Maps does.
  */
 @Composable
 fun MapPin(
@@ -224,6 +228,7 @@ fun MapPin(
     kind: MapPinKind,
     modifier: Modifier = Modifier,
     title: String? = null,
+    centersOnTap: Boolean = true,
 ) {
   val anchor = if (title == null) MapPinAnchor else titledMapPinAnchor(kind, title)
   MarkerComposable(
@@ -234,6 +239,8 @@ fun MapPin(
       contentDescription = title.orEmpty(),
       // The task pins and their titles stay above the event pin, which would hide them
       zIndex = if (kind == MapPinKind.TASK) 1f else 0f,
+      // A consumed tap does not move the camera.
+      onClick = { !centersOnTap },
   ) {
     MapPinContent(kind, title, modifier)
   }

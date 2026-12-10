@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.theme.AppTheme
 
 internal object ForgotPasswordScreenTestTags {
@@ -70,13 +74,15 @@ fun ForgotPasswordScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
 
-  ForgotPasswordScreenContent(
-      uiState = uiState,
-      onEmailChange = viewModel::updateEmail,
-      onSendResetEmail = viewModel::sendPasswordResetEmail,
-      onReturnToLogin = onReturnToLogin,
-      modifier = modifier,
-  )
+  FormBackHandling(isSaving = { uiState.isLoading }, onBack = onReturnToLogin) { requestBack ->
+    ForgotPasswordScreenContent(
+        uiState = uiState,
+        onEmailChange = viewModel::updateEmail,
+        onSendResetEmail = viewModel::sendPasswordResetEmail,
+        onReturnToLogin = requestBack,
+        modifier = modifier,
+    )
+  }
 }
 
 @Composable
@@ -87,6 +93,7 @@ private fun ForgotPasswordScreenContent(
     onReturnToLogin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+  val isOnline = LocalIsOnline.current
   Scaffold(modifier = modifier) { padding ->
     Column(
         modifier =
@@ -131,31 +138,42 @@ private fun ForgotPasswordScreenContent(
                   imeAction = ImeAction.Done,
               ),
           modifier = Modifier.height(56.dp).testTag(ForgotPasswordScreenTestTags.EMAIL_INPUT),
+          enabled = !uiState.isLoading,
       )
 
-      Button(
-          onClick = onSendResetEmail,
-          enabled =
-              uiState.email.isNotBlank() && !uiState.isLoading && !uiState.isRequestSuccessful,
-          shape = RoundedCornerShape(8.dp),
-          contentPadding = PaddingValues(0.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-          modifier =
-              Modifier.fillMaxWidth()
-                  .height(44.dp)
-                  .testTag(ForgotPasswordScreenTestTags.SEND_BUTTON),
-      ) {
-        if (uiState.isLoading) {
-          CircularProgressIndicator(
-              modifier = Modifier.size(18.dp),
-              color = LocalContentColor.current,
-              strokeWidth = 2.dp,
-          )
-        } else {
-          Text(
-              text = stringResource(R.string.forgot_password_send),
-              style = MaterialTheme.typography.labelLarge,
-          )
+      OnlineOnly(
+          modifier = Modifier.fillMaxWidth(),
+          reason = OfflineReason.NEEDS_SERVER,
+          isOnline = isOnline,
+      ) { online ->
+        Button(
+            onClick = onSendResetEmail,
+            enabled =
+                uiState.email.isNotBlank() &&
+                    !uiState.isLoading &&
+                    !uiState.isRequestSuccessful &&
+                    online,
+            shape = RoundedCornerShape(8.dp),
+            contentPadding = PaddingValues(0.dp),
+            colors =
+                ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(44.dp)
+                    .testTag(ForgotPasswordScreenTestTags.SEND_BUTTON),
+        ) {
+          if (uiState.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = LocalContentColor.current,
+                strokeWidth = 2.dp,
+            )
+          } else {
+            Text(
+                text = stringResource(R.string.forgot_password_send),
+                style = MaterialTheme.typography.labelLarge,
+            )
+          }
         }
       }
 
@@ -185,6 +203,7 @@ private fun ForgotPasswordScreenContent(
 
       TextButton(
           onClick = onReturnToLogin,
+          enabled = !uiState.isLoading,
           modifier = Modifier.testTag(ForgotPasswordScreenTestTags.RETURN_BUTTON),
       ) {
         Text(

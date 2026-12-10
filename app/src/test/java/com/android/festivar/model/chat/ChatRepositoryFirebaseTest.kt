@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SnapshotMetadata
+import com.google.firebase.firestore.Transaction
 import io.mockk.*
 import java.lang.reflect.InvocationTargetException
 import java.time.ZoneOffset
@@ -169,6 +170,26 @@ class ChatRepositoryFirebaseTest {
   fun editChat_rejectsMismatchedId() {
     assertThrows(IllegalArgumentException::class.java) {
       runBlocking { repository.editChat("c1", chat.copy(chatId = "c2")) }
+    }
+  }
+
+  /** Breaks if an edit writes the messages or the event of the chat, not only what it changes. */
+  @Test
+  fun editChat_writesOnlyTheNameAndTheMembers() {
+    val stored = mockk<DocumentSnapshot>()
+    val transaction = mockk<Transaction>(relaxed = true)
+    val write = slot<Transaction.Function<Any>>()
+    every { db.collection(any()) } returns collectionRef
+    every { collectionRef.document("c1") } returns documentRef
+    every { db.runTransaction(capture(write)) } returns Tasks.forResult(null)
+    every { stored.exists() } returns true
+    every { transaction.get(documentRef) } returns stored
+
+    runBlocking { repository.editChat("c1", chat.copy(name = "Bar")) }
+    write.captured.apply(transaction)
+
+    verify(exactly = 1) {
+      transaction.update(documentRef, mapOf("name" to "Bar", "members" to listOf("u1", "u2")))
     }
   }
 

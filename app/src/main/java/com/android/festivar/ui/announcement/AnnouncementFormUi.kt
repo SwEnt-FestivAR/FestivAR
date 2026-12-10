@@ -3,7 +3,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,8 +30,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,11 +41,14 @@ import com.android.festivar.R
 import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
 import com.android.festivar.model.event.announcement.ANNOUNCEMENT_TITLE_MAX_LENGTH
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.DiscardDialogTags
 import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FormDiscard
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 
 /**
  * The texts that differ between the forms built on [AnnouncementFormContent].
@@ -100,57 +100,29 @@ data class AnnouncementFormTags(
 )
 
 /**
- * Back handling of the announcement forms: going back, by the system or by the top bar button
- * passed to [content] as `requestBack`, asks first in the discard dialog when [needsConfirmation].
+ * The discard dialog of an announcement form, with the tags of [tags].
  *
- * @param isSaving Gives whether a save is running, asked when back is pressed. Back does nothing
- *   meanwhile.
- * @param needsConfirmation Gives whether leaving would lose something, asked when back is pressed.
- * @param onBack Called when the user leaves, at once or after confirming the discard.
- * @param dialogTitle The question the discard dialog asks.
- * @param tags Gives the tags of the discard dialog and of its two buttons.
- * @param dialogMessage What the discard dialog says is lost.
+ * @param title The question asked.
+ * @param needsConfirmation Gives whether leaving would lose something.
+ * @param message What the dialog says is lost.
  */
-@Composable
-internal fun AnnouncementFormBackHandling(
-    isSaving: () -> Boolean,
-    needsConfirmation: () -> Boolean,
-    onBack: () -> Unit,
-    @StringRes dialogTitle: Int,
+internal fun announcementDiscard(
+    @StringRes title: Int,
     tags: AnnouncementFormTags,
-    @StringRes dialogMessage: Int = R.string.discard_message,
-    content: @Composable (requestBack: () -> Unit) -> Unit,
-) {
-  var askToDiscard by rememberSaveable { mutableStateOf(false) }
-  // Back does nothing during a save: leaving would not undo a write that has started, so the
-  // announcement could still be published after the user chose to discard it.
-  // Both are read when back is pressed, not at composition: a back that comes right after a state
-  // change, before the next recomposition, would otherwise act on the old values.
-  val requestBack: () -> Unit = {
-    if (!isSaving()) {
-      if (needsConfirmation()) askToDiscard = true else onBack()
-    }
-  }
-  // Stays enabled during a save, as a disabled handler would let system back close the screen.
-  BackHandler(onBack = requestBack)
-
-  content(requestBack)
-
-  if (askToDiscard) {
-    FestivarDiscardDialog(
-        title = stringResource(dialogTitle),
-        message = stringResource(dialogMessage),
-        onConfirm = {
-          askToDiscard = false
-          onBack()
-        },
-        onDismiss = { askToDiscard = false },
-        modifier = Modifier.testTag(tags.discardDialog),
-        confirmModifier = Modifier.testTag(tags.discardButton),
-        dismissModifier = Modifier.testTag(tags.keepEditingButton),
+    @StringRes message: Int = R.string.discard_message,
+    needsConfirmation: () -> Boolean = { true },
+) =
+    FormDiscard(
+        needsConfirmation = needsConfirmation,
+        title = title,
+        tags =
+            DiscardDialogTags(
+                dialog = tags.discardDialog,
+                discardButton = tags.discardButton,
+                keepEditingButton = tags.keepEditingButton,
+            ),
+        message = message,
     )
-  }
-}
 
 /** The top bar of the announcement forms: the back button and the [title]. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -209,7 +181,8 @@ class AnnouncementFormActions(
  * @param isSaving Whether a save is running. The button then shows a spinner described by
  *   [AnnouncementFormLabels.submitting].
  * @param isEditable Whether the inputs can be changed.
- * @param canSubmit Whether the button at the bottom can be pressed.
+ * @param canSubmit Whether the button at the bottom can be pressed. It is greyed out anyway while
+ *   the app is offline, with the typed texts kept.
  * @param errorMsg The save error shown above the button, or null when there is none.
  * @param actions What the user can do on the form.
  * @param labels The top bar title, the button text and the description of its spinner.
@@ -288,7 +261,10 @@ fun AnnouncementFormContent(
   }
 }
 
-/** The bottom of the form: the save error, when there is one, above the submit button. */
+/**
+ * The bottom of the form: the save error, when there is one, above the submit button. The button is
+ * greyed out while the app is offline, with a message under it.
+ */
 @Composable
 private fun AnnouncementFormSubmitBar(
     isSaving: Boolean,
@@ -305,35 +281,38 @@ private fun AnnouncementFormSubmitBar(
           modifier = Modifier.padding(horizontal = 20.dp).testTag(tags.saveError),
       )
     }
-    Button(
-        onClick = onSubmit,
-        enabled = canSubmit,
-        shape = RoundedCornerShape(12.dp),
-        // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
-        // would draw it grey with faded text.
-        colors =
-            ButtonDefaults.buttonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+    OnlineOnly(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp)
-                .height(52.dp)
-                .testTag(tags.submitButton),
-    ) {
-      if (isSaving) {
-        val submitting = stringResource(labels.submitting)
-        CircularProgressIndicator(
-            modifier =
-                Modifier.size(16.dp)
-                    .semantics { contentDescription = submitting }
-                    .testTag(tags.savingIndicator),
-            color = MaterialTheme.colorScheme.onSurface,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
+                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp),
+        reason = OfflineReason.NEEDS_SERVER,
+    ) { online ->
+      Button(
+          onClick = onSubmit,
+          enabled = canSubmit && online,
+          shape = RoundedCornerShape(12.dp),
+          // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
+          // would draw it grey with faded text.
+          colors =
+              ButtonDefaults.buttonColors(
+                  disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                  disabledContentColor = MaterialTheme.colorScheme.onSurface,
+              ),
+          modifier = Modifier.fillMaxWidth().height(52.dp).testTag(tags.submitButton),
+      ) {
+        if (isSaving) {
+          val submitting = stringResource(labels.submitting)
+          CircularProgressIndicator(
+              modifier =
+                  Modifier.size(16.dp)
+                      .semantics { contentDescription = submitting }
+                      .testTag(tags.savingIndicator),
+              color = MaterialTheme.colorScheme.onSurface,
+              strokeWidth = 2.dp,
+          )
+        } else {
+          Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
+        }
       }
     }
   }

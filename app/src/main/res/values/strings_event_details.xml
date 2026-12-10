@@ -48,6 +48,7 @@
     <string name="event_details_kick">Kick</string>
     <string name="event_details_change_role_title">Change the role of %1$s</string>
     <string name="event_details_current_role">Current</string>
+    <string name="event_details_roles_link">Learn what each role can do</string>
     <string name="event_details_change_role_confirm_title">Make %1$s %2$s?</string>
     <string name="event_details_change_role_confirm_message">%1$s will get the permissions of this role in %2$s.</string>
     <string name="event_details_change_role_confirm_message_loses_tasks">%1$s will get the permissions of this role in %2$s and lose its tasks.</string>

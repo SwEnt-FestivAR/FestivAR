@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
@@ -178,7 +180,8 @@ internal fun ImagePlaceholderPicker(
  * image replaces it.
  *
  * @param url Where the image is loaded from.
- * @param isSaving Whether the form is saving: the image and its button are then disabled.
+ * @param isSaving Whether the image cannot be changed (the form is saving, or the app is offline):
+ *   the image and its button are then disabled.
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -246,7 +249,8 @@ internal fun ImageViewer(
  * one, then the space before the fields.
  *
  * @param imageUrl The image of the form, or null without one.
- * @param isSaving Whether the form is saving: the image area is then disabled.
+ * @param isSaving Whether the form is saving: the image area is then disabled. It is disabled
+ *   offline too, since an image cannot be uploaded or deleted without a connection.
  * @param onPickImage Opens the image picker.
  * @param onDeleteImage Asks to delete the image.
  */
@@ -257,6 +261,9 @@ internal fun EventFormImage(
     onPickImage: () -> Unit,
     onDeleteImage: () -> Unit,
 ) {
+  // Offline, the image is locked as while saving: choosing one uploads it, and removing one
+  // deletes it from the storage (at once when creating, on save when editing).
+  val locked = isSaving || !LocalIsOnline.current
   if (imageUrl.isNullOrEmpty()) {
     ImagePlaceholderPicker(
         modifier =
@@ -264,7 +271,7 @@ internal fun EventFormImage(
                 .testTag(EventFormTestTags.IMAGE_SELECT_BUTTON),
         icon = IconsType.CAM,
         text = stringResource(R.string.create_event_image_add),
-        enabled = !isSaving,
+        enabled = !locked,
         onEditImageClick = onPickImage,
     )
   } else {
@@ -272,7 +279,7 @@ internal fun EventFormImage(
         url = imageUrl,
         onEditImageClick = onPickImage,
         onDeleteImageClick = onDeleteImage,
-        isSaving = isSaving,
+        isSaving = locked,
     )
   }
   Spacer(modifier = Modifier.height(ImageAreaBottomSpace))

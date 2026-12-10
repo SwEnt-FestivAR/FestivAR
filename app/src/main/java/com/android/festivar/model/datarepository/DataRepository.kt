@@ -1,10 +1,19 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
+import android.util.Log
+import com.android.festivar.model.audio.AudioRepository
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.MessageContent
+import com.android.festivar.model.chat.waitingMessages
+import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.MemberAction
@@ -12,6 +21,7 @@ import com.android.festivar.model.event.MemberActionType
 import com.android.festivar.model.event.canKick
 import com.android.festivar.model.event.isMemberActionWaitingOn
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.event.toCreation
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.offline.PendingChangesStore
@@ -24,6 +34,7 @@ import com.android.festivar.model.task.isActionWaitingOn
 import com.android.festivar.model.task.toStoredData
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
+import java.io.IOException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -43,7 +54,10 @@ import kotlinx.coroutines.withContext
  * inconsistent and a [DataInconsistencyException] is thrown.
  *
  * Offline, the task actions, kicks and role changes are checked on the data the phone has, then
- * kept in [pendingChanges]: they are done again on the latest data of the server on reconnect.
+ * kept in [pendingChanges]: they are done again on the latest data of the server on reconnect. They
+ * are kept online too while an edit or the creation of their event waits, since an edit does not
+ * send the fields they write, and an event created offline is not on the server yet. The other
+ * writes of an event are refused then (see [checkEventCanBeWritten]).
  *
  * @property authRepository The repository handling the authentication.
  * @property tasksRepository The repository storing the [Task]s.
@@ -52,6 +66,8 @@ import kotlinx.coroutines.withContext
  * @property chatRepository The repository storing the chats, when configured.
  * @property placedObjectsRepository The repository storing the objects placed on the site of each
  *   event, when configured.
+ * @property audioRepository The storage of the audio files, used to remove the voice notes of the
+ *   [Task]s and the voice messages of the chats that are deleted.
  */
 interface DataRepository {
 
@@ -60,6 +76,7 @@ interface DataRepository {
   val eventsRepository: EventsRepository
   val usersRepository: UsersRepository
   val chatRepository: ChatRepository?
+  val audioRepository: AudioRepository
   val imageStorage: ImageStorage
   val placedObjectsRepository: PlacedObjectsRepository?
 
@@ -72,40 +89,90 @@ interface DataRepository {
   /**
    * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action or
    * an edit of the same task still waits: so that the changes of a task are sent in the order they
-   * were made, and the action is not written in part while the task waits behind an edit.
+   * were made, and the action is not written in part while the task waits behind an edit. An action
+   * that writes the event [eventId] waits behind an edit or the creation of it too.
    *
+   * @param eventId the event the action writes, or null if it writes only the task.
    * @return true if the action was kept, and must not be written now.
    */
-  private suspend fun keptForLater(action: TaskAction): Boolean {
+  private suspend fun keptForLater(action: TaskAction, eventId: String?): Boolean {
     val store = pendingChanges ?: return false
     val waits =
         store.isActionWaitingOn(action.taskId) ||
-            store.isWaiting(TASK_COLLECTION_PATH, action.taskId)
+            store.isWaiting(TASK_COLLECTION_PATH, action.taskId) ||
+            (eventId != null && isEventChangeWaiting(eventId))
     if (isOnline() && !waits) return false
     store.add(action.toPendingChange())
     return true
   }
 
   /**
-   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action on
-   * its event or a change of one of the [changedTasks] it writes waits, so that it is sent after
-   * them.
+   * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action, an
+   * edit or the creation of its event, a change of one of the [changedTasks] or an edit of one of
+   * the [changedChats] it writes waits, so that it is sent after them.
    *
    * @return true if the action was kept, and must not be written now.
    */
-  private suspend fun keptForLater(action: MemberAction, changedTasks: List<String>): Boolean {
+  private suspend fun keptForLater(
+      action: MemberAction,
+      changedTasks: List<String>,
+      changedChats: List<String> = emptyList(),
+  ): Boolean {
     val store = pendingChanges ?: return false
     val waits =
-        store.isMemberActionWaitingOn(action.eventId) || changedTasks.any { isTaskWaiting(it) }
+        store.isMemberActionWaitingOn(action.eventId) ||
+            isEventChangeWaiting(action.eventId) ||
+            changedTasks.any { isTaskWaiting(it) } ||
+            isChatEditWaiting(changedChats)
     if (isOnline() && !waits) return false
     store.add(action.toPendingChange())
     return true
+  }
+
+  /**
+   * Whether an edit of one of the chats [chatIds] still waits to be sent: until then, the phone
+   * shows their members as the edit leaves them, not as the server has them.
+   */
+  private fun isChatEditWaiting(chatIds: List<String>): Boolean {
+    val store = pendingChanges ?: return false
+    return chatIds.any { store.isWaiting(CHAT_COLLECTION_PATH, it) }
+  }
+
+  /** Whether a message of [userId] to one of the chats [chatIds] still waits to be sent. */
+  private fun isMessageOfWaiting(userId: String, chatIds: List<String>): Boolean {
+    val store = pendingChanges ?: return false
+    return chatIds.any { chatId -> store.waitingMessages(chatId).any { it.authorId == userId } }
   }
 
   /** Whether an action or an edit of the task [taskId] still waits to be sent. */
   private fun isTaskWaiting(taskId: String): Boolean {
     val store = pendingChanges ?: return false
     return store.isActionWaitingOn(taskId) || store.isWaiting(TASK_COLLECTION_PATH, taskId)
+  }
+
+  /**
+   * Whether an edit or the creation of the event [eventId] still waits to be sent: until then, the
+   * server does not have the event as the phone shows it.
+   */
+  private fun isEventChangeWaiting(eventId: String): Boolean {
+    val store = pendingChanges ?: return false
+    return store.isWaiting(EVENT_COLLECTION_PATH, eventId) ||
+        store.isWaiting(EVENT_CREATIONS_COLLECTION, eventId)
+  }
+
+  /**
+   * Checks that the event [eventId] can be written at once, for the writes that cannot wait in
+   * [pendingChanges]: offline, [EventsRepository.editEvent] keeps an edit, which does not send the
+   * members, the tasks or the chats, and online an edit or the creation of the event may still
+   * wait, which the write must not overtake. Without a store, the event is always written at once.
+   *
+   * @throws IllegalStateException if the app is offline or an edit or the creation of the event
+   *   still waits. Nothing is written then.
+   */
+  private fun checkEventCanBeWritten(eventId: String) {
+    if (pendingChanges == null) return
+    check(isOnline()) { "This change of the event needs the connection." }
+    check(!isEventChangeWaiting(eventId)) { "A change of this event is still being sent." }
   }
 
   /** The ids of the tasks that [old] and [new], in the same order, tell apart. */
@@ -167,7 +234,7 @@ interface DataRepository {
     val newUsers = users.map { it.addAssignedTask(task.taskId) }
 
     val creation = TaskAction(TaskActionType.CREATE, task.taskId, task.ownerId, task.toStoredData())
-    if (keptForLater(creation)) return
+    if (keptForLater(creation, task.eventId)) return
 
     // Store the changes.
     val undoProcess = ArrayDeque<suspend () -> Unit>()
@@ -190,13 +257,25 @@ interface DataRepository {
    * and of each of its assignees. If the owner no longer lists the task (for example after
    * [quitTask] or [quitEvent]), their [User.tasksAssigned] is left unchanged.
    *
+   * If the task has a voice note, it is removed first: the task is stored without it and its audio
+   * file is deleted. If either fails, the other is undone and nothing else is deleted, so the task
+   * keeps its voice note.
+   *
+   * A [Task] cannot be deleted offline: its audio file can only be deleted with a connection.
+   *
    * @param taskId The identifier of the [Task] to delete.
    * @throws NoSuchElementException If the task, its event, its owner or an assignee does not exist.
    * @throws IllegalArgumentException If the event does not contain the task, or if an assignee who
    *   is not the owner does not list it in [User.tasksAssigned].
+   * @throws IllegalStateException If the event cannot be written now (see
+   *   [checkEventCanBeWritten]). Nothing is written then.
+   * @throws java.io.IOException If the audio file of its voice note could not be deleted or the
+   *   task could not be stored without it.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun deleteTask(taskId: String) {
+    checkOnline()
+
     // Get the necessary objects.
     val task = tasksRepository.getTask(taskId)
     val event = eventsRepository.getEvent(task.eventId)
@@ -214,13 +293,16 @@ interface DataRepository {
         } else {
           ownerUser
         }
+    checkEventCanBeWritten(event.eventId)
 
     // Store the changes.
+    checkNoVoiceNoteWaits(listOf(task))
+    val unlinkedTask = removeVoiceNotes(listOf(task)).single()
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
 
       tasksRepository.deleteTask(taskId)
-      undoProcess.addFirst { tasksRepository.addTask(task) }
+      undoProcess.addFirst { tasksRepository.addTask(unlinkedTask) }
 
       eventsRepository.editEvent(event.eventId, newEvent)
       undoProcess.addFirst { eventsRepository.editEvent(event.eventId, event) }
@@ -236,7 +318,66 @@ interface DataRepository {
   }
 
   /**
+   * Removes the voice note of each of [tasks] that has one, one task after the other: the task is
+   * stored without the voice note, then its audio file is deleted. Both must succeed: if the file
+   * cannot be deleted, the task gets its voice note back and the failure is thrown.
+   *
+   * The task is unlinked first because the deletion of a file cannot be undone while a write can.
+   * This runs before the tasks are deleted, because the storage rules read the task and its event
+   * to check who may delete the file (see issue #302).
+   *
+   * Once a task is handled it stays handled: if a later step fails, its file is gone and it stays
+   * without its voice note, so no task lists a voice note whose file is gone. Deleting a file that
+   * is already gone is not an error, so deleting again is safe.
+   *
+   * @return The tasks as stored now, in the same order.
+   * @throws java.io.IOException If a task cannot be stored, or if the storage cannot be reached or
+   *   refuses a deletion.
+   * @throws DataInconsistencyException If the voice note of a task could not be given back.
+   */
+  private suspend fun removeVoiceNotes(tasks: List<Task>): List<Task> = tasks.map { task ->
+    val voiceNote = task.voiceNote ?: return@map task
+    val unlinked = task.removeVoiceNote()
+    // Not cancellable: a cancelled deletion may still reach the server, so giving the link back
+    // then could point to a file that is gone.
+    withContext(NonCancellable) {
+      tasksRepository.editTask(task.taskId, unlinked)
+      try {
+        audioRepository.delete(voiceNote.audioUrl)
+      } catch (e: Exception) {
+        rollback(listOf { tasksRepository.editTask(task.taskId, task) }, e)
+        throw e
+      }
+    }
+    unlinked
+  }
+
+  /**
+   * Refuses a deletion made offline: an audio file can only be deleted with a connection, and a
+   * write kept for later would unlink it without deleting it.
+   *
+   * @throws java.io.IOException If the app is offline.
+   */
+  private fun checkOnline() {
+    if (!isOnline()) throw IOException("Deleting needs a connection.")
+  }
+
+  /**
+   * Checks that no change of a task of [tasks] with a voice note still waits to be sent: its voice
+   * note would be unlinked later, while its audio file is deleted now.
+   *
+   * @throws IllegalStateException if one does. Nothing is written then.
+   */
+  private fun checkNoVoiceNoteWaits(tasks: List<Task>) {
+    val withNote = tasks.filter { it.voiceNote != null }
+    checkNoChangeWaits(withNote, withNote.map { it.removeVoiceNote() })
+  }
+
+  /**
    * Stores a new [Event] and adds it to the [User.joinedEvents] of each of its members.
+   *
+   * Offline, it is checked on the data the phone has, then kept in [pendingChanges]: the event, its
+   * chats and its members are written on reconnect.
    *
    * @param event The new [Event]. It must not contain any task yet: tasks are added afterwards with
    *   [addTask].
@@ -254,6 +395,12 @@ interface DataRepository {
 
     // Compute the new versions that have to be stored.
     val newUsers = users.map { it.addJoinedEvent(event.eventId) }
+
+    val store = pendingChanges
+    if (store != null && !isOnline()) {
+      store.add(event.toCreation())
+      return
+    }
 
     // Store the changes.
     val undoProcess = ArrayDeque<suspend () -> Unit>()
@@ -283,13 +430,19 @@ interface DataRepository {
    * Only the members are updated: a user assigned to one of the tasks without being a member of the
    * event keeps the deleted task in [User.tasksAssigned].
    *
+   * The voice notes of the tasks are removed first, as in [deleteTask]. The audio files of the
+   * chats are removed last, as in [deleteChat]. An [Event] cannot be deleted offline.
+   *
    * @param eventId The identifier of the [Event] to delete.
    * @throws NoSuchElementException If the event does not exist.
    * @throws IllegalStateException If the event lists a task or a member that does not exist.
    * @throws IllegalArgumentException If a member does not list the event in [User.joinedEvents].
+   * @throws java.io.IOException If the audio file of a voice note could not be deleted or its task
+   *   could not be stored without it. The tasks handled before it stay without their voice note.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun deleteEvent(eventId: String) {
+    checkOnline()
 
     // Get the necessary objects.
     val event = eventsRepository.getEvent(eventId)
@@ -311,13 +464,16 @@ interface DataRepository {
     }
 
     // Store the changes.
+    checkNoVoiceNoteWaits(tasks)
+    val unlinkedTasks = removeVoiceNotes(tasks)
+    val deletedChats = mutableListOf<Chat>()
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
 
       eventsRepository.deleteEvent(eventId)
       undoProcess.addFirst { eventsRepository.addEvent(event) }
 
-      for (task in tasks) {
+      for (task in unlinkedTasks) {
         tasksRepository.deleteTask(task.taskId)
         undoProcess.addFirst { tasksRepository.addTask(task) }
       }
@@ -328,6 +484,7 @@ interface DataRepository {
             val chat = it.getChat(chatId)
             it.deleteChat(chatId)
             undoProcess.addFirst { it.addChat(chat) }
+            deletedChats.add(chat)
           } catch (_: NoSuchElementException) {
             // Events stored before chatIds existed may have no linked chat.
           }
@@ -346,6 +503,7 @@ interface DataRepository {
       rollback(undoProcess, e)
       throw e
     }
+    deleteVoiceMessageFiles(deletedChats)
   }
 
   /**
@@ -354,7 +512,8 @@ interface DataRepository {
    * Every chat member must belong to the event.
    *
    * @param chat The chat to create. Its event must already exist.
-   * @throws IllegalStateException If no chat repository is configured.
+   * @throws IllegalStateException If no chat repository is configured, or if the event cannot be
+   *   written now (see [checkEventCanBeWritten]).
    * @throws NoSuchElementException If the event does not exist.
    * @throws IllegalArgumentException If a member is not in the event or the chat ID is already
    *   linked.
@@ -368,6 +527,7 @@ interface DataRepository {
       "Every chat member must belong to its event."
     }
     val newEvent = event.addChatId(chat.chatId)
+    checkEventCanBeWritten(event.eventId)
 
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
@@ -383,20 +543,98 @@ interface DataRepository {
   }
 
   /**
+   * Deletes a message of a chat. For a voice message, the message is deleted first, then its audio
+   * file: if the file cannot be deleted, the message is put back and the failure is thrown. The
+   * message goes first because the deletion of a file cannot be undone. A voice message cannot be
+   * deleted offline.
+   *
+   * @param chatId The identifier of the chat.
+   * @param messageId The identifier of the message to delete.
+   * @throws IllegalStateException If no chat repository is configured.
+   * @throws IllegalArgumentException If the message is not in the chat.
+   * @throws NoSuchElementException If the chat does not exist.
+   * @throws java.io.IOException If the app is offline or the audio file of the voice message could
+   *   not be deleted.
+   * @throws DataInconsistencyException If the message could not be put back.
+   */
+  suspend fun deleteMessage(chatId: String, messageId: String) {
+    val repository =
+        chatRepository ?: throw IllegalStateException("Chat repository is not configured.")
+
+    val message = repository.getChat(chatId).messages.firstOrNull { it.messageId == messageId }
+    val content = message?.content
+    if (content is MessageContent.Voice) {
+      checkOnline()
+      removeVoiceMessage(repository, chatId, message, content)
+    } else {
+      repository.deleteMessage(chatId, messageId)
+    }
+  }
+
+  /** Deletes the voice message [message], then its audio file, or neither (see [deleteMessage]). */
+  private suspend fun removeVoiceMessage(
+      repository: ChatRepository,
+      chatId: String,
+      message: ChatMessage,
+      content: MessageContent.Voice,
+  ) =
+      // Not cancellable, as in [removeVoiceNotes].
+      withContext(NonCancellable) {
+        repository.deleteMessage(chatId, message.messageId)
+        try {
+          audioRepository.delete(content.voiceNote.audioUrl)
+        } catch (e: Exception) {
+          rollback(listOf { repository.addMessage(chatId, message) }, e)
+          throw e
+        }
+      }
+
+  /**
+   * Deletes the audio files of the voice messages of [chats], once the chats are deleted. A file
+   * that cannot be deleted is left in the storage and does not fail the operation: the chats are
+   * already gone, so nothing links to it.
+   */
+  private suspend fun deleteVoiceMessageFiles(chats: List<Chat>) =
+      withContext(NonCancellable) {
+        chats
+            .flatMap { it.messages }
+            .mapNotNull { (it.content as? MessageContent.Voice)?.voiceNote?.audioUrl }
+            .forEach { url ->
+              try {
+                audioRepository.delete(url)
+              } catch (e: Exception) {
+                // Neither the URL nor the error is logged: a download URL carries an access token.
+                Log.w(
+                    "DataRepository",
+                    "Could not delete the audio of a deleted chat (${e.javaClass.simpleName})",
+                )
+              }
+            }
+      }
+
+  /**
    * Deletes a chat and removes its identifier from the event that owns it.
    *
+   * The audio files of its voice messages are deleted once the chat is: no message is lost if the
+   * deletion fails, and a file that cannot be deleted is left in the storage. A chat cannot be
+   * deleted offline.
+   *
    * @param chatId The identifier of the chat to delete.
-   * @throws IllegalStateException If no chat repository is configured.
+   * @throws IllegalStateException If no chat repository is configured, or if the event cannot be
+   *   written now (see [checkEventCanBeWritten]).
    * @throws NoSuchElementException If the chat or its event does not exist.
+   * @throws java.io.IOException If the app is offline.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun deleteChat(chatId: String) {
+    checkOnline()
     val repository =
         chatRepository ?: throw IllegalStateException("Chat repository is not configured.")
 
     val chat = repository.getChat(chatId)
     val event = eventsRepository.getEvent(chat.eventId)
     val newEvent = event.removeChatId(chatId)
+    checkEventCanBeWritten(event.eventId)
 
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
@@ -409,6 +647,7 @@ interface DataRepository {
       rollback(undoProcess, e)
       throw e
     }
+    deleteVoiceMessageFiles(listOf(chat))
   }
 
   /**
@@ -418,6 +657,8 @@ interface DataRepository {
    * @param userId The [User.uid] of the user joining it.
    * @throws NoSuchElementException If the event or the user does not exist.
    * @throws IllegalArgumentException If the user is already a member of the event.
+   * @throws IllegalStateException If the event cannot be written now (see
+   *   [checkEventCanBeWritten]). Nothing is written then.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun joinEvent(eventId: String, userId: String) {
@@ -429,6 +670,7 @@ interface DataRepository {
     // Compute the new versions that have to be stored.
     val newUser = user.addJoinedEvent(eventId)
     val newEvent = event.addMember(newUser)
+    checkEventCanBeWritten(eventId)
 
     // Store the changes.
     val undoProcess = ArrayDeque<suspend () -> Unit>()
@@ -459,8 +701,9 @@ interface DataRepository {
    * @param userId The [User.uid] of the user quitting it.
    * @throws NoSuchElementException If the event or the user does not exist.
    * @throws IllegalArgumentException If the user is not a member of the event or is its owner.
-   * @throws IllegalStateException If a change of a task the user is assigned to is still waiting to
-   *   be sent. Nothing is written then.
+   * @throws IllegalStateException If a change of a task the user is assigned to, an edit of a chat
+   *   of the event or a message of the user to one of its chats is still waiting to be sent, or if
+   *   the event cannot be written now (see [checkEventCanBeWritten]). Nothing is written then.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun quitEvent(eventId: String, userId: String) {
@@ -492,8 +735,19 @@ interface DataRepository {
       }
     }
     val newEvent = event.copy(tasks = newTasks).removeMember(userId)
-    if (kick == null) checkNoChangeWaits(tasks, newTasks)
-    else if (keptForLater(kick, changedTaskIds(tasks, newTasks))) return
+    // The member leaves every chat of the event they are in: a chat edit still waiting would show
+    // members the server does not have yet.
+    if (kick == null) {
+      checkNoChangeWaits(tasks, newTasks)
+      checkEventCanBeWritten(eventId)
+      check(!isChatEditWaiting(event.chatIds)) {
+        "A change of a chat of this event is still being sent."
+      }
+      // Sent after the member left, these messages would be refused.
+      check(!isMessageOfWaiting(userId, event.chatIds)) {
+        "A message to a chat of this event is still being sent."
+      }
+    } else if (keptForLater(kick, changedTaskIds(tasks, newTasks), event.chatIds)) return
 
     // Read the rest only now, since the phone may not have it offline.
     val leaving = user ?: usersRepository.getUser(userId)
@@ -535,8 +789,9 @@ interface DataRepository {
    * their [com.android.festivar.model.event.role.Role] must have the permission to kick and be
    * strictly above the one of [userId]. The Firestore rules check it again on the server.
    *
-   * Offline, or behind a waiting action on the event or change of the tasks of [userId], the kick
-   * is kept in [pendingChanges] once checked on the data the phone has (see [MemberAction]).
+   * Offline, or behind a waiting action on the event or change of the tasks of [userId] or edit of
+   * a chat of the event, the kick is kept in [pendingChanges] once checked on the data the phone
+   * has (see [MemberAction]).
    *
    * @param eventId The identifier of the [Event].
    * @param actorId The [User.uid] of the member who kicks.
@@ -654,7 +909,7 @@ interface DataRepository {
 
     val newEvent = event.copy(tasks = event.tasks.map { if (it.taskId == taskId) newTask else it })
 
-    if (keptForLater(TaskAction(TaskActionType.TAKE, taskId, userId))) return
+    if (keptForLater(TaskAction(TaskActionType.TAKE, taskId, userId), task.eventId)) return
 
     // Store the changes.
     changeAssignment(event, newEvent, task, newTask, user, newUser)
@@ -685,7 +940,7 @@ interface DataRepository {
     val newUser = user.removeAssignedTask(taskId)
     val newEvent = event.copy(tasks = event.tasks.map { if (it.taskId == taskId) newTask else it })
 
-    if (keptForLater(TaskAction(TaskActionType.GIVE_BACK, taskId, userId))) return
+    if (keptForLater(TaskAction(TaskActionType.GIVE_BACK, taskId, userId), task.eventId)) return
 
     // Store the changes.
     changeAssignment(event, newEvent, task, newTask, user, newUser)
@@ -705,7 +960,8 @@ interface DataRepository {
    */
   suspend fun markTaskDone(taskId: String, userId: String) {
     val task = tasksRepository.getTask(taskId)
-    if (keptForLater(TaskAction(TaskActionType.MARK_DONE, taskId, userId))) return
+    // Only the task is written, so a change of its event does not hold it back.
+    if (keptForLater(TaskAction(TaskActionType.MARK_DONE, taskId, userId), eventId = null)) return
     if (!task.completed) tasksRepository.editTask(taskId, task.complete())
   }
 
