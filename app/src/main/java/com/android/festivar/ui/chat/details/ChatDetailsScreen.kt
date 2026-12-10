@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -50,6 +51,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.people.UserList
 import com.android.festivar.ui.components.people.defaultUserListName
 import com.android.festivar.ui.components.states.EmptyState
@@ -57,6 +59,10 @@ import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.event.details.labelRes
 import com.android.festivar.ui.theme.AppTheme
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 object ChatDetailsScreenTestTags {
   const val BACK_BUTTON = "chatDetailsBackButton"
@@ -79,7 +85,8 @@ object ChatDetailsScreenTestTags {
  * Screen showing a chat: "Chat details" in the top bar, a header with the chat icon, its name and
  * its event title, the number of its members and the members with their role. A user whose role may
  * edit the chat gets a menu to edit or delete it. The chat is fetched again every time the screen
- * comes back to the front, e.g. after editing it, and when the user swipes the screen down.
+ * comes back to the front, e.g. after editing it, when the user swipes the screen down, and again
+ * when the connection comes back.
  *
  * A user who may not see the chat leaves the screen, and so does everyone once the chat is deleted.
  * A chat or event that no longer exists shows a "Chat not found" state instead, with no menu.
@@ -102,6 +109,20 @@ fun ChatDetailsScreen(
   val currentOnChatDeleted by rememberUpdatedState(onChatDeleted)
 
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  // Back online, the chat is read again, as it may have changed meanwhile. drop(1) skips the value
+  // at the first composition, where ON_RESUME already loads. A chat edit still waiting to be sent
+  // is shown online too (ChatRepositoryFirebase overlays it until the sync has sent it).
+  // Keyed on Unit, the ViewModel read through rememberUpdatedState: the current one is always
+  // called. launchIn makes the effect body return at once.
+  val isOnline by rememberUpdatedState(LocalIsOnline.current)
+  val currentViewModel by rememberUpdatedState(viewModel)
+  LaunchedEffect(Unit) {
+    snapshotFlow { isOnline }
+        .drop(1)
+        .filter { it }
+        .onEach { currentViewModel.load() }
+        .launchIn(this)
+  }
   LaunchedEffect(uiState.isDeleted) { if (uiState.isDeleted) currentOnChatDeleted() }
   val canSeeChat = uiState.permissions.canSeeChat
   LaunchedEffect(canSeeChat) { if (!canSeeChat) onBack() }

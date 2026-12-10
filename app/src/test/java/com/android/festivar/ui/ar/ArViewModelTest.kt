@@ -1529,4 +1529,99 @@ class ArViewModelTest {
     assertTrue(state.realigning)
     assertEquals(GroundTap.PLACE_ANCHOR, state.groundTap)
   }
+
+  // An event deleted meanwhile.
+
+  /**
+   * Breaks if an event that is no longer stored when the screen opens is not said to be gone: the
+   * user would get an empty layout and an error at each tap. It also breaks if the hint and the
+   * controls stay over the message.
+   */
+  @Test
+  fun anEventDeletedBeforeTheScreenOpensIsGone() {
+    runBlocking { events.deleteEvent(EVENT) }
+
+    show(OWNER)
+
+    assertTrue(state.isGone)
+    assertFalse(state.showsHint)
+  }
+
+  /**
+   * Breaks if an event deleted while the screen is open is not noticed when its objects leave, as
+   * they do one by one after the event, or if the adding started before goes on.
+   */
+  @Test
+  fun anEventDeletedWhileShownIsGoneOnceItsObjectsLeave() {
+    store(stage)
+    show(OWNER)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    assertFalse(state.isGone)
+
+    runBlocking {
+      events.deleteEvent(EVENT)
+      objects.deleteObject(EVENT, stage.objectId)
+    }
+
+    assertTrue(state.isGone)
+    assertFalse(state.canEditLayout)
+    assertNull(state.addingKind)
+  }
+
+  /**
+   * Breaks if an add on an event deleted while the screen was open is reported as a failed write
+   * the user is told to try again, instead of an event that is gone, or if it stores anything.
+   */
+  @Test
+  fun anAddOnAnEventDeletedMeanwhileSaysItIsGone() {
+    show(OWNER)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    runBlocking { events.deleteEvent(EVENT) }
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertTrue(state.isGone)
+    assertFalse(state.writeFailed)
+    assertNull(state.lastChange)
+    assertTrue(runBlocking { objects.getObjects(EVENT) }.isEmpty())
+  }
+
+  /**
+   * Breaks if a delete whose object another phone already removed is taken for an event that is
+   * gone: the repositories throw the same exception for both, and the event is still there.
+   */
+  @Test
+  fun anObjectDeletedElsewhereIsAFailedWriteNotAnEventGone() {
+    store(stage)
+    val removedElsewhere =
+        object : PlacedObjectsRepository by objects {
+          override suspend fun deleteObject(eventId: String, objectId: String) {
+            throw NoSuchElementException("Object '$objectId' does not exist")
+          }
+        }
+    show(OWNER, placedObjects = removedElsewhere)
+    viewModel.onObjectTapped(stage.objectId)
+
+    viewModel.onDeleteSelected()
+
+    assertFalse(state.isGone)
+    assertTrue(state.writeFailed)
+  }
+
+  /**
+   * Breaks if a role changed while the screen is open is only read again at the next write: an
+   * admin demoted meanwhile would keep the Add button until a tap fails.
+   */
+  @Test
+  fun aRoleChangedMeanwhileIsReadAgainWhenTheObjectsChange() {
+    show(ADMIN)
+    assertTrue(state.canEditLayout)
+
+    runBlocking { events.editEvent(EVENT, eventWith(roles + (ADMIN to Role.STAFF))) }
+    store(tent)
+
+    assertFalse(state.canEditLayout)
+  }
 }
