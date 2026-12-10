@@ -143,15 +143,16 @@ fun JoinEventContent(
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { if (requestFocusOnEntry) focus.requestFocus() }
   val keyboard = LocalSoftwareKeyboardController.current
+  val isOnline = LocalIsOnline.current
   // A failed join leaves the field disabled then enabled again, which drops its focus and closes
-  // the keyboard; give both back so the person can retry without tapping a cell.
+  // the keyboard; give both back so the person can retry without tapping a cell. Not offline: the
+  // field stays greyed out, and the reconnection below gives them back.
   LaunchedEffect(state.isJoining, state.errorRes) {
-    if (!state.isJoining && state.errorRes != null) {
+    if (!state.isJoining && state.errorRes != null && isOnline) {
       focus.requestFocus()
       keyboard?.show()
     }
   }
-  val isOnline = LocalIsOnline.current
   // Offline greys the code field out, which drops its focus. Back online, the code is looked up
   // again and the field gets its focus and the keyboard back. Keyed on isOnline, so it runs once
   // the field is enabled again; not at a first composition online, which is no reconnection.
