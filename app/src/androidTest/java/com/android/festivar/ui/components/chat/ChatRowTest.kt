@@ -5,11 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
@@ -49,7 +54,7 @@ class ChatRowTest {
    * row without message, if the preview loses its sender, shows nothing for a voice message or
    * without message, if a tap is not reported once and only to its own row, or if a row composed
    * with the default modifier, icon and highlight, or a highlighted one, is not drawn or not
-   * clickable.
+   * clickable, or if a row no longer says it is a button to a screen reader.
    */
   @Test
   fun rowShowsItsNameTimeAndPreviewForEachKindOfLastMessage() {
@@ -88,6 +93,9 @@ class ChatRowTest {
       }
     }
 
+    composeTestRule
+        .onNodeWithTag("own")
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     part("own", ChatRowTestTags.NAME).assertTextEquals("Bar team")
     part("own", ChatRowTestTags.TIME).assertTextEquals("14:02")
     part("own", ChatRowTestTags.PREVIEW).assertTextEquals("You: On my way")

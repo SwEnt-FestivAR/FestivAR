@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
@@ -96,7 +97,11 @@ fun ChatRow(
   Row(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
-      modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .clickable(role = Role.Button, onClick = onClick)
+              .padding(vertical = 12.dp),
   ) {
     if (highlighted) {
       ChatIcon(

@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -23,6 +24,8 @@ Validation:
 
 Bottom bar: when a save failed, the error of the screen is shown above the button. While a save runs, the button shows a spinner instead of its text, and the inputs are disabled.
 
+Keyboard: the title starts with a capital letter and its "Next" key moves to the description. The description starts with a capital letter and its "Done" key closes the keyboard. "Done" does not publish; the priority comes after.
+
 Going back (system back or the arrow of the top bar):
 - during a save, back does nothing;
 - if the screen says leaving would lose something, a discard dialog opens with the screen's title, the message "What you typed will be lost." (or the screen's own message), and the buttons "Discard" (leaves) and "Keep editing" (closes the dialog);
@@ -39,6 +42,7 @@ Going back (system back or the arrow of the top bar):
 - `AnnouncementFormActions`: the callbacks of the form: `onBack`, `onTitleChange`, `onContentChange`, `onPriorityChange`, `onSubmit` (all default to no-ops).
 - `AnnouncementFormLabels`: the string resources that differ per screen: `title` (top bar), `submit` (button), `submitting` (spinner description).
 - `AnnouncementFormTags`: the test tags of every node of the form. Each screen passes its own set.
+- `AnnouncementFormKeyboard`: the `KeyboardOptions` of the fields, `title` (capital letter, "Next") and `description` (capital letter, "Done").
 
 Shared components used (see [[Shared components]]): `FestivarTextField`, `FestivarFieldWithError`, `FestivarFieldError`, `FestivarChipSelector`, `FestivarDiscardDialog`.
 

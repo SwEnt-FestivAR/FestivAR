@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -39,6 +40,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
@@ -200,6 +203,28 @@ class AnnouncementFormActions(
     val onSubmit: () -> Unit = {},
 )
 
+/** The keyboards of the text fields of the announcement form. */
+internal object AnnouncementFormKeyboard {
+  /** Starts with a capital letter; its action, "Next", moves to the description. */
+  val title: KeyboardOptions =
+      KeyboardOptions(
+          capitalization = KeyboardCapitalization.Sentences,
+          imeAction = ImeAction.Next,
+      )
+
+  /**
+   * The last field: starts sentences with a capital letter; its action, "Done", closes the
+   * keyboard.
+   */
+  val description: KeyboardOptions =
+      KeyboardOptions(
+          capitalization = KeyboardCapitalization.Sentences,
+          // The only place that decides how the form ends. Without this line, Enter breaks the
+          // line.
+          imeAction = ImeAction.Done,
+      )
+}
+
 /**
  * Stateless announcement form, shared by the create and edit screens: the top bar, the title and
  * description fields, the priority chips and the submit button. It draws [form] and reports user
@@ -259,6 +284,7 @@ fun AnnouncementFormContent(
             maxLength = ANNOUNCEMENT_TITLE_MAX_LENGTH,
             isError = form.titleError != null,
             modifier = Modifier.testTag(tags.titleField),
+            keyboardOptions = AnnouncementFormKeyboard.title,
         )
       }
       FestivarFieldWithError(form.contentError, tags.descriptionError) {
@@ -272,6 +298,7 @@ fun AnnouncementFormContent(
             showCounter = true,
             isError = form.contentError != null,
             modifier = Modifier.heightIn(min = 96.dp).testTag(tags.descriptionField),
+            keyboardOptions = AnnouncementFormKeyboard.description,
         )
       }
       FestivarChipSelector(
