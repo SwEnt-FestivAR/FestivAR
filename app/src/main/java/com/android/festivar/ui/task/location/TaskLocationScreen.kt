@@ -1,16 +1,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.location
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -28,11 +19,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
-import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.forms.FormBarTags
+import com.android.festivar.ui.components.forms.FormSaveBar
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapErrorScreen
 import com.android.festivar.ui.components.map.MapLoadingScreen
 import com.android.festivar.ui.components.map.MapPinKind
+import com.android.festivar.ui.components.map.MapSheetTestTags
 import com.android.festivar.ui.components.map.PositionChoice
 import com.android.festivar.ui.components.map.PositionContent
 import com.android.festivar.ui.components.map.PositionContentTestTags
@@ -46,6 +39,19 @@ object TaskLocationScreenTestTags {
   const val SAVING_INDICATOR = "task_location_saving_indicator"
   const val SAVE_ERROR = "task_location_save_error"
 }
+
+/** The space between the error of a failed save and the button. */
+private val ErrorGap = 8.dp
+
+/** The tags of the save bar. It reads no title or back button tag: the map has its own. */
+private val saveBarTags =
+    FormBarTags(
+        title = MapSheetTestTags.TITLE,
+        backButton = TaskLocationScreenTestTags.BACK,
+        submitButton = TaskLocationScreenTestTags.PLACE_HERE,
+        saveError = TaskLocationScreenTestTags.SAVE_ERROR,
+        savingIndicator = TaskLocationScreenTestTags.SAVING_INDICATOR,
+    )
 
 /**
  * The screen where a member pins a task on the map.
@@ -111,13 +117,16 @@ internal fun TaskLocationContent(
             onNameChange = onNameChange,
             modifier = modifier.fillMaxSize(),
         ) {
-          state.errorMsg?.let {
-            FestivarFieldError(
-                message = stringResource(it),
-                modifier = Modifier.testTag(TaskLocationScreenTestTags.SAVE_ERROR),
-            )
-          }
-          PlaceHereButton(state.canSave, state.isSaving, onSave)
+          FormSaveBar(
+              submit = R.string.task_location_save,
+              canSubmit = state.canSave,
+              errorMsg = state.errorMsg,
+              tags = saveBarTags,
+              onSubmit = onSave,
+              isSaving = state.isSaving,
+              // The sheet has margins of its own: only an error needs to be kept off the button
+              buttonPadding = PaddingValues(top = if (state.errorMsg == null) 0.dp else ErrorGap),
+          )
         }
     else ->
         MapErrorScreen(
@@ -128,37 +137,6 @@ internal fun TaskLocationContent(
             onRetry = onRetry,
             modifier = modifier,
         )
-  }
-}
-
-/** The button which saves the place, with a spinner while it is saved. */
-@Composable
-private fun PlaceHereButton(enabled: Boolean, isSaving: Boolean, onClick: () -> Unit) {
-  Button(
-      onClick = onClick,
-      enabled = enabled,
-      modifier =
-          Modifier.fillMaxWidth().height(52.dp).testTag(TaskLocationScreenTestTags.PLACE_HERE),
-      shape = RoundedCornerShape(12.dp),
-      // The disabled colours of the save button of the forms
-      colors =
-          ButtonDefaults.buttonColors(
-              disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-              disabledContentColor = MaterialTheme.colorScheme.onSurface,
-          ),
-  ) {
-    if (isSaving) {
-      CircularProgressIndicator(
-          modifier = Modifier.size(16.dp).testTag(TaskLocationScreenTestTags.SAVING_INDICATOR),
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          strokeWidth = 2.dp,
-      )
-    } else {
-      Text(
-          text = stringResource(R.string.task_location_save),
-          style = MaterialTheme.typography.labelLarge,
-      )
-    }
   }
 }
 
