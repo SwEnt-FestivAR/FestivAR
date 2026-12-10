@@ -1,4 +1,5 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.tasks
 
 import androidx.compose.foundation.clickable
@@ -15,7 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+
+private const val TASK_ROW_TEXT_MAX_LINES = 2
 
 /**
  * One task in a list: the pin of the task as a bullet, title, where and what is needed, the time
@@ -48,13 +52,20 @@ fun TaskRow(
     )
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.titleSmall)
+      Text(
+          title,
+          style = MaterialTheme.typography.titleSmall,
+          maxLines = TASK_ROW_TEXT_MAX_LINES,
+          overflow = TextOverflow.Ellipsis,
+      )
       if (subtitle.isNotEmpty()) {
         Spacer(Modifier.height(2.dp))
         Text(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = TASK_ROW_TEXT_MAX_LINES,
+            overflow = TextOverflow.Ellipsis,
         )
       }
     }
