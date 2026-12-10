@@ -139,7 +139,8 @@ private fun Duration.at(fraction: Float): Duration =
 /**
  * Follows the finger on the waveform. [onMove] gets where it is, between 0 and 1, as soon as it
  * touches and while it slides. [onRelease] gets where it was lifted, or `null` if the page took the
- * gesture to scroll.
+ * gesture to scroll, or if the finger stayed still as long as a long press, which holds a chat
+ * message to delete it.
  */
 private fun Modifier.seekGesture(
     onMove: (Float) -> Unit,
@@ -154,9 +155,12 @@ private fun Modifier.seekGesture(
         onMove(fraction)
         val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
         if (drag == null) {
-          // The finger was lifted without sliding (a tap), or the page scrolls.
-          val lifted = currentEvent.changes.any { it.id == down.id && it.changedToUp() }
-          onRelease(if (lifted) fraction else null)
+          // The finger was lifted without sliding (a tap), held still (a long press), or the page
+          // scrolls.
+          val up = currentEvent.changes.firstOrNull { it.id == down.id && it.changedToUp() }
+          val isTap =
+              up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
+          onRelease(if (isTap) fraction else null)
           return@awaitEachGesture
         }
         fraction = fractionAt(drag.position.x)
