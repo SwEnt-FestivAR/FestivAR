@@ -165,6 +165,40 @@ class ArLayoutOverlayTest {
     node(ArLayoutTestTags.TRACKING_PROBLEM).assertDoesNotExist()
   }
 
+  // The compass.
+
+  /**
+   * Breaks if an unsure compass is not said while the anchor is still to be placed, or not with
+   * what to do about it: the anchor would take a wrong heading without a word.
+   */
+  @Test
+  fun anUnsureCompassIsSaidBeforeTheAnchor() {
+    setContent(anchoring.copy(compassUnreliable = true))
+
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE)
+        .assertIsDisplayed()
+        .assertTextEquals(text(R.string.ar_compass_unreliable))
+  }
+
+  /**
+   * Breaks if an unsure compass is still said once the anchor is placed, whose heading is kept and
+   * no longer read from the compass, or if it is said while the compass is sure.
+   */
+  @Test
+  fun theCompassIsOnlySaidWhileItMattersAndIsUnsure() {
+    var state by mutableStateOf(placed.copy(compassUnreliable = true))
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state, actions) } }
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE).assertDoesNotExist()
+
+    state = placed.copy(compassUnreliable = true, realigning = true)
+    composeTestRule.waitForIdle()
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE).assertIsDisplayed()
+
+    state = anchoring
+    composeTestRule.waitForIdle()
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE).assertDoesNotExist()
+  }
+
   // The selected object.
 
   /** Breaks if the card of the selected object does not give its name and its size. */

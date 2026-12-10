@@ -1,9 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.model.task
+package com.android.festivar.model.offline
 
-import com.android.festivar.model.offline.PendingChange
-import com.android.festivar.model.offline.PendingChangeKind
-import com.android.festivar.model.offline.ReplayResult
+import com.android.festivar.model.task.TASK_ACTION_FIELDS
+import com.android.festivar.model.task.TASK_COLLECTION_PATH
+import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -24,10 +24,11 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * The rules of the replayer, with a fake Firestore whose answers are ready at once. The
- * instrumented tests of [TaskRepositoryFirebase] check the same rules with the Firebase emulator.
+ * The rules of the replayer, on the task edits, with a fake Firestore whose answers are ready at
+ * once. The instrumented tests of [TaskRepositoryFirebase] check the same rules with the Firebase
+ * emulator.
  */
-class TaskPendingChangeReplayerTest {
+class EditReplayerTest {
   private val base = mapOf("title" to "Before", "maxAssign" to 2L)
   private val change =
       PendingChange(
@@ -65,7 +66,7 @@ class TaskPendingChangeReplayerTest {
         Tasks.forException(error)
   }
 
-  private fun replayer() = TaskPendingChangeReplayer(db)
+  private fun replayer() = EditReplayer(db, TASK_COLLECTION_PATH, TASK_ACTION_FIELDS, "task")
 
   /**
    * Breaks if an edit is written over a task deleted or changed since the phone had it, or if an

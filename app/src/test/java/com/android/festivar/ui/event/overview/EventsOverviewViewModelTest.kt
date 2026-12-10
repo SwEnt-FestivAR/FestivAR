@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.overview
 
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
@@ -132,6 +133,8 @@ class EventsOverviewViewModelTest {
           roles = mapOf("other-owner" to Role.OWNER),
       )
 
+  private val loadFailed = R.string.events_overview_load_failed
+
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
@@ -191,7 +194,7 @@ class EventsOverviewViewModelTest {
     val state = viewModel.uiState.value
     assertTrue(state.isLoading)
     assertTrue(state.hasNoEvents)
-    assertFalse(state.hasError)
+    assertNull(state.errorMsg)
 
     viewModel.refreshUIState()
     advanceUntilIdle()
@@ -210,7 +213,6 @@ class EventsOverviewViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isLoading)
-    assertFalse(viewModel.uiState.value.hasError)
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
@@ -340,22 +342,19 @@ class EventsOverviewViewModelTest {
   }
 
   /**
-   * Breaks if a failed fetch keeps loading, shows no error, or does not give the repository's
-   * message as is.
+   * Breaks if a failed fetch keeps loading, sets no error, or sets anything but the overview's own
+   * load-failed sentence.
    */
   @Test
-  fun repositoryFailureSetsTheErrorAndItsCause() = runTest {
-    mapOf(RuntimeException("Network down") to "Network down", NoSuchElementException() to null)
-        .forEach { (error, cause) ->
-          val viewModel = createViewModel(RecordingEventsRepository(error = error))
-          advanceUntilIdle()
+  fun repositoryFailureSetsTheLoadFailedMessage() = runTest {
+    val viewModel =
+        createViewModel(RecordingEventsRepository(error = RuntimeException("Network down")))
+    advanceUntilIdle()
 
-          val state = viewModel.uiState.value
-          assertFalse(state.isLoading)
-          assertTrue(state.hasError)
-          assertEquals(cause, state.errorMsg)
-          assertTrue(state.hasNoEvents)
-        }
+    val state = viewModel.uiState.value
+    assertFalse(state.isLoading)
+    assertEquals(loadFailed, state.errorMsg)
+    assertTrue(state.hasNoEvents)
   }
 
   /** Breaks if a failed refresh loses the events shown or their filter. */
@@ -372,8 +371,7 @@ class EventsOverviewViewModelTest {
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertTrue(state.hasError)
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(loadFailed, state.errorMsg)
     assertEquals(listOf(ongoingEvent), state.ongoingEvents)
     assertEquals(EventsFilter.UPCOMING, state.selectedFilter)
     assertEquals(listOf(upcomingEvent), state.shownEvents)
@@ -388,14 +386,12 @@ class EventsOverviewViewModelTest {
 
     viewModel.refreshUIState()
     assertTrue(viewModel.uiState.value.isLoading)
-    assertTrue(viewModel.uiState.value.hasError)
-    assertEquals("Network down", viewModel.uiState.value.errorMsg)
+    assertEquals(loadFailed, viewModel.uiState.value.errorMsg)
     advanceUntilIdle()
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertTrue(state.hasError)
-    assertEquals("Network down", state.errorMsg)
+    assertEquals(loadFailed, state.errorMsg)
     assertEquals(listOf(sara.uid, sara.uid), repository.requestedUserIds)
   }
 
@@ -453,7 +449,7 @@ class EventsOverviewViewModelTest {
         RecordingEventsRepository(listOf(upcomingEvent), error = RuntimeException("Network down"))
     val viewModel = createViewModel(withRepository = repository)
     advanceUntilIdle()
-    assertTrue(viewModel.uiState.value.hasError)
+    assertEquals(loadFailed, viewModel.uiState.value.errorMsg)
     assertEquals(EventsFilter.ONGOING, viewModel.uiState.value.selectedFilter)
 
     repository.error = null
@@ -462,7 +458,6 @@ class EventsOverviewViewModelTest {
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertFalse(state.hasError)
     assertNull(state.errorMsg)
     assertEquals(listOf(upcomingEvent), state.upcomingEvents)
     assertEquals(EventsFilter.UPCOMING, state.selectedFilter)
@@ -561,13 +556,13 @@ class EventsOverviewViewModelTest {
   fun cancelledFetchDoesNotShowAnError() = runTest {
     val repository = GatedEventsRepository()
     val viewModel = refreshDuringTheFirstFetch(repository)
-    assertFalse(viewModel.uiState.value.hasError)
+    assertNull(viewModel.uiState.value.errorMsg)
     assertTrue(viewModel.uiState.value.isLoading)
 
     repository.fetches.last().complete(listOf(ongoingEvent))
     advanceUntilIdle()
 
-    assertFalse(viewModel.uiState.value.hasError)
+    assertNull(viewModel.uiState.value.errorMsg)
     assertEquals(listOf(ongoingEvent), viewModel.uiState.value.ongoingEvents)
   }
 
@@ -585,13 +580,13 @@ class EventsOverviewViewModelTest {
     advanceUntilIdle()
     assertTrue(viewModel.uiState.value.isLoading)
     assertTrue(viewModel.uiState.value.hasNoEvents)
-    assertFalse(viewModel.uiState.value.hasError)
+    assertNull(viewModel.uiState.value.errorMsg)
 
     newerFetch.complete(listOf(upcomingEvent))
     advanceUntilIdle()
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
-    assertFalse(state.hasError)
+    assertNull(state.errorMsg)
     assertEquals(listOf(upcomingEvent), state.upcomingEvents)
     assertTrue(state.pastEvents.isEmpty())
   }
@@ -647,7 +642,7 @@ class EventsOverviewViewModelTest {
     viewModel.refreshUIState()
     advanceUntilIdle()
 
-    assertTrue(viewModel.uiState.value.hasError)
+    assertEquals(loadFailed, viewModel.uiState.value.errorMsg)
     assertTrue(viewModel.uiState.value.canCreateEvent)
   }
 

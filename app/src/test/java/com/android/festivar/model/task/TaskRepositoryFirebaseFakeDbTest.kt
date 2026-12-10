@@ -3,8 +3,10 @@ package com.android.festivar.model.task
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.MemberAction
 import com.android.festivar.model.event.MemberActionType
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
@@ -111,6 +113,18 @@ class TaskRepositoryFirebaseFakeDbTest {
     every { query.get() } returns Tasks.forResult(result)
     every { query.get(any<Source>()) } returns Tasks.forResult(result)
     every { result.documents } returns documents
+  }
+
+  /** The tasks of event [eventId] are read as not cached, as Firestore does offline for none. */
+  private fun nothingCachedFor(eventId: String) {
+    val query = mockk<Query>(relaxed = true)
+    val result = mockk<QuerySnapshot>(relaxed = true)
+    every { tasks.whereEqualTo("eventId", eventId) } returns query
+    every { query.get() } returns Tasks.forResult(result)
+    every { query.get(any<Source>()) } returns Tasks.forResult(result)
+    every { result.documents } returns emptyList()
+    every { result.isEmpty } returns true
+    every { result.metadata.isFromCache } returns true
   }
 
   /** The creation of [created], kept offline by its owner. */
@@ -357,5 +371,25 @@ class TaskRepositoryFirebaseFakeDbTest {
       documentHolds("t1", data)
       assertThrows<IllegalArgumentException> { repository().getTask("t1") }
     }
+  }
+
+  /**
+   * Breaks if, offline, the tasks of an event created offline give an error instead of the tasks
+   * created in it, or if the tasks of another event not cached stop giving the error.
+   */
+  @Test
+  fun getAllTasks_offline_anEventCreatedOffline_listsItsTasksCreatedOffline() = runTest {
+    nothingCachedFor("e2")
+    nothingCachedFor("e3")
+    userExists("owner-1")
+    store.add(
+        PendingChange("c", EVENT_CREATIONS_COLLECTION, "e2", PendingChangeKind.ACTION, mapOf())
+    )
+
+    assertEquals(emptyList<Task>(), repository(online = false).getAllTasks("e2"))
+    val created = Task(taskId = "t2", eventId = "e2", title = "Clean up", ownerId = "owner-1")
+    keepCreation(created)
+    assertEquals(listOf(created), repository(online = false).getAllTasks("e2"))
+    assertThrows<NotCachedException> { repository(online = false).getAllTasks("e3") }
   }
 }

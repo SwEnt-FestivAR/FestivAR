@@ -4,11 +4,22 @@ package com.android.festivar.model.offline
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.MEMBER_ACTIONS_COLLECTION
 import com.android.festivar.model.task.TASK_ACTIONS_COLLECTION
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
+import com.android.festivar.model.user.USER_COLLECTION_PATH
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.Transaction
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -107,18 +118,87 @@ class PendingChangesSyncProviderTest {
 
   /**
    * Breaks if the sync of the app stops sending the task edits or the task actions, or does not
-   * send the actions on members.
+   * send the event and user edits, the events created offline or the actions on members.
    */
   @Test
-  fun theReplayersOfTheApp_sendTheTaskEditsAndTheActions() {
+  fun theReplayersOfTheApp_sendTheEditsAndTheActions() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
 
     val replayers = PendingChangesSyncProvider.replayersOf(mockk(relaxed = true))
 
     assertEquals(
-        listOf(TASK_COLLECTION_PATH, TASK_ACTIONS_COLLECTION, MEMBER_ACTIONS_COLLECTION),
+        listOf(
+            TASK_COLLECTION_PATH,
+            EVENT_COLLECTION_PATH,
+            USER_COLLECTION_PATH,
+            EVENT_CREATIONS_COLLECTION,
+            TASK_ACTIONS_COLLECTION,
+            MEMBER_ACTIONS_COLLECTION,
+        ),
         replayers.map { it.collection },
     )
+  }
+
+  /**
+   * Breaks if the app sends a task edit with the fields only the task actions change, writing back
+   * the assignees the phone had over a task taken since.
+   */
+  @Test
+  fun theTaskEditsOfTheApp_leaveTheFieldsOfTheActions() = runTest {
+    sendsOnlyTheEditedFields(TASK_COLLECTION_PATH, actionField = "assignees")
+  }
+
+  /**
+   * Breaks if the app sends an event edit with the fields only actions change, writing back the
+   * members the phone had over a member who joined since.
+   */
+  @Test
+  fun theEventEditsOfTheApp_leaveTheFieldsOfTheActions() = runTest {
+    sendsOnlyTheEditedFields(EVENT_COLLECTION_PATH, actionField = "members")
+  }
+
+  /**
+   * Breaks if the app sends a profile edit with the lists only the actions change, writing back the
+   * events the phone had over an event joined since.
+   */
+  @Test
+  fun theUserEditsOfTheApp_leaveTheFieldsOfTheActions() = runTest {
+    sendsOnlyTheEditedFields(USER_COLLECTION_PATH, actionField = "joinedEvents")
+  }
+
+  /**
+   * Replays, with the replayer the app has for [collection], an edit of the title made while the
+   * server got another value of [actionField], and checks that only the title is written.
+   */
+  private suspend fun sendsOnlyTheEditedFields(collection: String, actionField: String) {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
+    val db = mockk<FirebaseFirestore>(relaxed = true)
+    val document = mockk<DocumentReference>(relaxed = true)
+    val transaction = mockk<Transaction>(relaxed = true)
+    val server = mockk<DocumentSnapshot>(relaxed = true)
+    every { db.collection(collection).document("d1") } returns document
+    every { document.get(Source.SERVER) } returns Tasks.forResult(mockk(relaxed = true))
+    every { server.data } returns mapOf("title" to "Before", actionField to listOf("u1", "u2"))
+    every { transaction.get(document) } returns server
+    every { db.runTransaction(any<Transaction.Function<ReplayResult>>()) } answers
+        {
+          Tasks.forResult(firstArg<Transaction.Function<ReplayResult>>().apply(transaction))
+        }
+    val edit =
+        PendingChange(
+            "c1",
+            collection,
+            "d1",
+            PendingChangeKind.EDIT,
+            data = mapOf("title" to "After", actionField to listOf("u1")),
+            baseData = mapOf("title" to "Before", actionField to listOf("u1")),
+        )
+
+    val replayer = PendingChangesSyncProvider.replayersOf(db).first { it.collection == collection }
+
+    assertEquals(ReplayResult.Applied, replayer.replay(edit))
+    verify(exactly = 1) { transaction.update(document, mapOf("title" to "After")) }
   }
 }
