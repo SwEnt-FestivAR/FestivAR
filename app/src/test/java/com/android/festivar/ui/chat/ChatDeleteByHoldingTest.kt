@@ -138,6 +138,18 @@ class ChatDeleteByHoldingTest {
     assertEquals(emptyList<String>(), deleted)
   }
 
+  /** Breaks if a tap on another of my messages does not keep the held one. */
+  @Test
+  fun tappingAnotherOfMyMessagesClosesTheSheet() {
+    show(text("first", ME, "First"), text("second", ME, "Second"))
+
+    hold("First")
+    composeTestRule.onNodeWithText("Second").performClick()
+
+    assertNoSheet()
+    assertEquals(emptyList<String>(), deleted)
+  }
+
   /** Breaks if the message of someone else can be held or offers to delete it. */
   @Test
   fun someoneElsesMessageCannotBeDeleted() {
