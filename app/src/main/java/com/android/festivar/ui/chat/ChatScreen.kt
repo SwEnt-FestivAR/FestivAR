@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
@@ -79,9 +78,11 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
@@ -352,15 +353,11 @@ fun ChatContent(
               )
             },
             navigationIcon = {
-              IconButton(
-                  onClick = ::requestBack,
+              FestivarBackButton(
+                  onBack = ::requestBack,
+                  contentDescription = stringResource(R.string.chat_back),
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
-              ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.chat_back),
-                )
-              }
+              )
             },
             colors =
                 TopAppBarDefaults.topAppBarColors(
@@ -377,6 +374,7 @@ fun ChatContent(
         } else {
           ChatInputBar(
               canSend = state.canSend,
+              isSending = state.isSending,
               selectedImageUri = selectedImageUri,
               textInput = textInput,
               onTextInputChange = ::updateMessageDraft,
@@ -618,6 +616,7 @@ private fun ChatMessagesList(
 @OptIn(ExperimentalGlideComposeApi::class)
 private fun ChatInputBar(
     canSend: Boolean,
+    isSending: Boolean,
     selectedImageUri: Uri?,
     textInput: String,
     onTextInputChange: (String) -> Unit,
@@ -627,6 +626,7 @@ private fun ChatInputBar(
     onMicClick: () -> Unit,
 ) {
   val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
       modifier = Modifier.fillMaxWidth(),
@@ -724,11 +724,7 @@ private fun ChatInputBar(
               ),
           trailingIcon = {
             IconButton(
-                onClick = {
-                  if (sendEnabled) {
-                    onSendMessage(textInput)
-                  }
-                },
+                onClick = guardedSend,
                 enabled = sendEnabled,
                 modifier = Modifier.testTag(ChatScreenTestTags.SEND_BUTTON),
             ) {
