@@ -1,8 +1,11 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,23 +16,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
@@ -38,6 +47,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.thinBorderWidth
 import com.android.festivar.ui.voicenote.VoiceNotePlayer
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
@@ -46,6 +56,22 @@ import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
+/** The width of a voice message and of an image message. */
+private val ATTACHMENT_WIDTH = 220.dp
+private val IMAGE_HEIGHT = 160.dp
+private val IMAGE_CORNER = 12.dp
+
+/** The bubble is rounded, with a smaller corner on the side of its author. */
+private val BUBBLE_CORNER = 16.dp
+private val BUBBLE_TAIL_CORNER = 4.dp
+
+private val ROW_PADDING = 4.dp
+private val AVATAR_GAP = 8.dp
+private val AUTHOR_GAP = 2.dp
+private val TEXT_PADDING = 12.dp
+private val IMAGE_PADDING = 8.dp
+private val CAPTION_GAP = 8.dp
+
 object ChatMessageTestTags {
   const val MESSAGE_ROW = "chatMessageRow"
   const val MESSAGE_TEXT = "chatMessageText"
@@ -53,7 +79,6 @@ object ChatMessageTestTags {
   const val MESSAGE_IMAGE_FAILURE = "chatMessageImageFailure"
   const val AUTHOR_TIME = "chatMessageAuthorTime"
   const val AVATAR = "chatMessageAvatar"
-  const val DELETE = "chatMessageDelete"
 }
 
 /**
@@ -64,7 +89,8 @@ object ChatMessageTestTags {
  * @param authorUser The [User] object of the author (used for avatar rendering).
  * @param isCurrentUser Whether the message was sent by the current user.
  * @param formattedTime The formatted timestamp string (e.g., "13:58").
- * @param onDelete Invoked when the current user deletes their own message.
+ * @param onHold Invoked when the user holds the message, or asks to delete it with a screen reader.
+ *   `null` for a message the user may not delete.
  * @param modifier The [Modifier] applied to this component.
  * @param isPlaying Whether the voice message plays now.
  * @param onTogglePlay Plays the voice message, or pauses/resumes it.
@@ -80,7 +106,7 @@ fun ChatMessageRow(
     isCurrentUser: Boolean,
     formattedTime: String,
     modifier: Modifier = Modifier,
-    onDelete: (() -> Unit)? = null,
+    onHold: (() -> Unit)? = null,
     isPlaying: Boolean = false,
     onTogglePlay: () -> Unit = {},
     position: Duration? = null,
@@ -91,84 +117,90 @@ fun ChatMessageRow(
 
   val bubbleColor =
       if (isCurrentUser) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.primaryContainer
       } else {
         MaterialTheme.colorScheme.surfaceContainerLow
       }
 
-  val textColor =
-      if (isCurrentUser) {
-        MaterialTheme.colorScheme.onPrimary
-      } else {
-        MaterialTheme.colorScheme.onSurface
-      }
-
   val shape =
       RoundedCornerShape(
-          topStart = 16.dp,
-          topEnd = 16.dp,
-          bottomStart = if (isCurrentUser) 16.dp else 4.dp,
-          bottomEnd = if (isCurrentUser) 4.dp else 16.dp,
+          topStart = BUBBLE_CORNER,
+          topEnd = BUBBLE_CORNER,
+          bottomStart = if (isCurrentUser) BUBBLE_CORNER else BUBBLE_TAIL_CORNER,
+          bottomEnd = if (isCurrentUser) BUBBLE_TAIL_CORNER else BUBBLE_CORNER,
       )
+
+  val bubbleModifier = Modifier.holdToDelete(onHold)
+  val messageColumn =
+      @Composable {
+        MessageContentColumn(
+            authorName = authorName,
+            formattedTime = formattedTime,
+            text = textContent,
+            imageUrl = imageUrl,
+            voiceContent = voiceContent,
+            bubbleColor = bubbleColor,
+            shape = shape,
+            modifier = bubbleModifier,
+            isCurrentUser = isCurrentUser,
+            isPlaying = isPlaying,
+            onTogglePlay = onTogglePlay,
+            position = position,
+        )
+      }
 
   Row(
       modifier =
-          modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(ChatMessageTestTags.MESSAGE_ROW),
+          modifier
+              .fillMaxWidth()
+              .padding(vertical = ROW_PADDING)
+              .testTag(ChatMessageTestTags.MESSAGE_ROW),
       horizontalArrangement = if (isCurrentUser) Arrangement.End else Arrangement.Start,
       verticalAlignment = Alignment.Top,
   ) {
-    if (!isCurrentUser) {
-      if (authorUser != null) {
-        Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
-        Spacer(Modifier.width(8.dp))
-      }
-      MessageContentColumn(
-          authorName = authorName,
-          formattedTime = formattedTime,
-          text = textContent,
-          imageUrl = imageUrl,
-          voiceContent = voiceContent,
-          bubbleColor = bubbleColor,
-          textColor = textColor,
-          shape = shape,
-          isCurrentUser = false,
-          isPlaying = isPlaying,
-          onTogglePlay = onTogglePlay,
-          position = position,
-      )
-    } else {
-      MessageContentColumn(
-          authorName = authorName,
-          formattedTime = formattedTime,
-          text = textContent,
-          imageUrl = imageUrl,
-          voiceContent = voiceContent,
-          bubbleColor = bubbleColor,
-          textColor = textColor,
-          shape = shape,
-          isCurrentUser = true,
-          isPlaying = isPlaying,
-          onTogglePlay = onTogglePlay,
-          position = position,
-      )
-      if (onDelete != null) {
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier.testTag(ChatMessageTestTags.DELETE),
-        ) {
-          Icon(
-              imageVector = Icons.Default.Delete,
-              contentDescription = stringResource(R.string.chat_delete_message),
-              tint = MaterialTheme.colorScheme.error,
-          )
-        }
-      }
-      if (authorUser != null) {
-        Spacer(Modifier.width(8.dp))
-        Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
-      }
+    if (!isCurrentUser && authorUser != null) {
+      Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
+      Spacer(Modifier.width(AVATAR_GAP))
+    }
+    messageColumn()
+    if (isCurrentUser && authorUser != null) {
+      Spacer(Modifier.width(AVATAR_GAP))
+      Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
     }
   }
+}
+
+/**
+ * Lets the user hold a message to delete it. Screen readers get the same as an action named "Delete
+ * message", so a long press is not the only way. Does nothing when [onHold] is `null`.
+ */
+@Composable
+private fun Modifier.holdToDelete(onHold: (() -> Unit)?): Modifier {
+  if (onHold == null) return this
+  val label = stringResource(R.string.chat_delete_message)
+  val haptics = LocalHapticFeedback.current
+  val currentOnHold by rememberUpdatedState(onHold)
+  return pointerInput(Unit) {
+        detectTapGestures(
+            onLongPress = {
+              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+              currentOnHold()
+            }
+        )
+      }
+      .semantics(mergeDescendants = true) {
+        onLongClick(label) {
+          currentOnHold()
+          true
+        }
+        customActions =
+            listOf(
+                CustomAccessibilityAction(label) {
+                  currentOnHold()
+                  true
+                }
+            )
+      }
 }
 
 /** A UI component representing a chat message with an image in a conversation. */
@@ -200,14 +232,15 @@ private fun MessageContentColumn(
     imageUrl: String?,
     voiceContent: MessageContent.Voice?,
     bubbleColor: Color,
-    textColor: Color,
     shape: RoundedCornerShape,
+    modifier: Modifier,
     isCurrentUser: Boolean,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
     position: Duration?,
 ) {
   val isPreview = LocalInspectionMode.current
+  val textColor = MaterialTheme.colorScheme.onSurface
   Column(
       horizontalAlignment = if (isCurrentUser) Alignment.End else Alignment.Start,
   ) {
@@ -215,74 +248,75 @@ private fun MessageContentColumn(
         text = "$authorName · $formattedTime".uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 2.dp).testTag(ChatMessageTestTags.AUTHOR_TIME),
+        modifier = Modifier.padding(bottom = AUTHOR_GAP).testTag(ChatMessageTestTags.AUTHOR_TIME),
     )
-    Surface(
-        color = bubbleColor,
-        shape = shape,
-    ) {
-      if (imageUrl != null) {
-        Column(
-            modifier = Modifier.width(220.dp).padding(8.dp),
-        ) {
-          GlideImage(
-              model = imageUrl,
-              contentDescription = stringResource(R.string.chat_image_content_description),
-              contentScale = ContentScale.Fit,
-              failure =
-                  placeholder {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .height(160.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                                .testTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                      Icon(
-                          painter = painterResource(R.drawable.ic_event),
-                          contentDescription = null,
-                          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  },
-              loading = if (isPreview) placeholder(R.drawable.app_logo) else null,
-              modifier =
-                  Modifier.fillMaxWidth()
-                      .height(160.dp)
-                      .clip(RoundedCornerShape(12.dp))
-                      .testTag(ChatMessageTestTags.MESSAGE_IMAGE),
-          )
-          if (text.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = textColor,
-                modifier = Modifier.testTag(ChatMessageTestTags.MESSAGE_TEXT),
+    if (voiceContent != null) {
+      // A voice note is its own card: no bubble around it.
+      VoiceNotePlayer(
+          duration = voiceContent.voiceNote.duration,
+          isPlaying = isPlaying,
+          onTogglePlay = onTogglePlay,
+          modifier = modifier.width(ATTACHMENT_WIDTH).testTag("chatMessageVoicePlayer"),
+          waveform = voiceContent.voiceNote.waveform,
+          position = position,
+      )
+    } else {
+      Surface(
+          color = bubbleColor,
+          shape = shape,
+          border = BorderStroke(thinBorderWidth, MaterialTheme.colorScheme.outline),
+          modifier = modifier,
+      ) {
+        if (imageUrl != null) {
+          Column(
+              modifier = Modifier.width(ATTACHMENT_WIDTH).padding(IMAGE_PADDING),
+          ) {
+            GlideImage(
+                model = imageUrl,
+                contentDescription = stringResource(R.string.chat_image_content_description),
+                contentScale = ContentScale.Fit,
+                failure =
+                    placeholder {
+                      Box(
+                          modifier =
+                              Modifier.fillMaxWidth()
+                                  .height(IMAGE_HEIGHT)
+                                  .background(MaterialTheme.colorScheme.outlineVariant)
+                                  .testTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE),
+                          contentAlignment = Alignment.Center,
+                      ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_event),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    },
+                loading = if (isPreview) placeholder(R.drawable.app_logo) else null,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(IMAGE_HEIGHT)
+                        .clip(RoundedCornerShape(IMAGE_CORNER))
+                        .testTag(ChatMessageTestTags.MESSAGE_IMAGE),
             )
+            if (text.isNotBlank()) {
+              Spacer(Modifier.height(CAPTION_GAP))
+              Text(
+                  text = text,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = textColor,
+                  modifier = Modifier.testTag(ChatMessageTestTags.MESSAGE_TEXT),
+              )
+            }
           }
-        }
-      } else if (voiceContent != null) {
-        Box(
-            modifier = Modifier.width(220.dp).padding(8.dp),
-        ) {
-          VoiceNotePlayer(
-              duration = voiceContent.voiceNote.duration,
-              isPlaying = isPlaying,
-              onTogglePlay = onTogglePlay,
-              modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
-              waveform = voiceContent.voiceNote.waveform,
-              position = position,
+        } else {
+          Text(
+              text = text,
+              style = MaterialTheme.typography.bodyMedium,
+              color = textColor,
+              modifier = Modifier.padding(TEXT_PADDING).testTag(ChatMessageTestTags.MESSAGE_TEXT),
           )
         }
-      } else {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor,
-            modifier = Modifier.padding(12.dp).testTag(ChatMessageTestTags.MESSAGE_TEXT),
-        )
       }
     }
   }
