@@ -27,6 +27,15 @@ import com.android.festivar.ui.theme.priorityLowContainer
 import com.android.festivar.ui.theme.priorityMediumContainer
 import com.android.festivar.ui.theme.priorityUrgentContainer
 
+/** The height of a pill. */
+private val PillHeight = 24.dp
+
+/** The border width of an outlined pill. */
+private val PillBorderWidth = 1.dp
+
+/** The horizontal padding of a pill. */
+private val PillHorizontalPadding = 8.dp
+
 /** Look of a [StatusPill], from the status pills of the design. */
 enum class PillStyle {
   /** White with a thin border, e.g. "Closed". */
@@ -77,14 +86,14 @@ fun StatusPill(label: String, style: PillStyle, modifier: Modifier = Modifier) {
       contentAlignment = Alignment.Center,
       modifier =
           modifier
-              .height(24.dp)
+              .height(PillHeight)
               .background(container, CircleShape)
               .then(
                   if (style == PillStyle.OUTLINED)
-                      Modifier.border(1.dp, colors.outlineVariant, CircleShape)
+                      Modifier.border(PillBorderWidth, colors.outlineVariant, CircleShape)
                   else Modifier
               )
-              .padding(horizontal = 8.dp),
+              .padding(horizontal = PillHorizontalPadding),
   ) {
     Text(
         text = label,

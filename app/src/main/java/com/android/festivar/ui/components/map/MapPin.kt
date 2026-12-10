@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
 import androidx.annotation.DrawableRes
@@ -57,9 +58,9 @@ object MapPinTestTags {
  */
 enum class MapPinKind(@DrawableRes val drawable: Int, val size: Dp, val testTag: String) {
   /** The location of an event: a red flag. */
-  EVENT(R.drawable.ic_map_pin_event, size = 56.dp, testTag = MapPinTestTags.EVENT),
+  EVENT(R.drawable.ic_map_pin_event, size = EventPinSize, testTag = MapPinTestTags.EVENT),
   /** The location of a task: a lime flag with an ink outline. */
-  TASK(R.drawable.ic_map_pin_task, size = 40.dp, testTag = MapPinTestTags.TASK),
+  TASK(R.drawable.ic_map_pin_task, size = TaskPinSize, testTag = MapPinTestTags.TASK),
 }
 
 /** Side of the square in which the pins are drawn, in the units of the drawables. */
@@ -111,6 +112,15 @@ private val TitleMaxWidth = 120.dp
 /** Space between the sides of the title pill and its text. */
 private val TitleHorizontalPadding = 8.dp
 
+/** Width and height of the event pin. */
+private val EventPinSize = 56.dp
+
+/** Width and height of the task pin. */
+private val TaskPinSize = 40.dp
+
+/** Space between the top and bottom of the title pill and its text. */
+private val TitleVerticalPadding = 2.dp
+
 /**
  * The anchor of a marker whose pin, [pinWidth] wide, is at the left of an image [totalWidth] wide:
  * the ring stays on the location whatever is drawn at the right of the pin.
@@ -158,7 +168,7 @@ internal fun TitledMapPinImage(kind: MapPinKind, title: String, modifier: Modifi
           modifier =
               Modifier.width(titlePillWidth(title))
                   .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
-                  .padding(horizontal = TitleHorizontalPadding, vertical = 2.dp)
+                  .padding(horizontal = TitleHorizontalPadding, vertical = TitleVerticalPadding)
                   .testTag(MapPinTestTags.TITLE),
       )
     }

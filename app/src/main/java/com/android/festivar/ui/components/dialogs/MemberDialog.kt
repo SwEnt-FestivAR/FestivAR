@@ -28,6 +28,45 @@ import androidx.compose.ui.window.Dialog
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.people.Avatar
 
+/** The gap between the avatar, the texts and the close button. */
+private val HeaderSpacing = 12.dp
+
+/** The size of the member's avatar. */
+private val AvatarSize = 56.dp
+
+/** The top padding that lines the texts up with the avatar. */
+private val TextsTopPadding = 4.dp
+
+/** The gap between the name and the badge line. */
+private val TextsSpacing = 6.dp
+
+/** The horizontal gap between the badge and the supporting text. */
+private val BadgeLineHorizontalSpacing = 8.dp
+
+/** The vertical gap between the lines of the badge line when it wraps. */
+private val BadgeLineVerticalSpacing = 4.dp
+
+/** The gap above the action buttons. */
+private val ActionsTopPadding = 16.dp
+
+/** The end padding of the action buttons row. */
+private val ActionsEndPadding = 8.dp
+
+/** The gap between the action buttons. */
+private val ActionsSpacing = 8.dp
+
+/** The minimum height of an action button. */
+private val ActionButtonMinHeight = 48.dp
+
+/** The corner radius of an action button. */
+private val ActionButtonCornerRadius = 12.dp
+
+/** The border width of a destructive action button. */
+private val ActionButtonBorderWidth = 1.dp
+
+/** The most lines an action label takes before it ends with an ellipsis. */
+private const val ACTION_LABEL_MAX_LINES = 2
+
 /** Test tags of [MemberDialog]. */
 object MemberDialogTestTags {
   const val DIALOG = "memberDialog"
@@ -64,19 +103,19 @@ fun MemberDialog(
 ) {
   Dialog(onDismissRequest = onDismiss) {
     DialogSurface(modifier.testTag(MemberDialogTestTags.DIALOG)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Avatar(user = user, modifier = Modifier.size(56.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(HeaderSpacing)) {
+        Avatar(user = user, modifier = Modifier.size(AvatarSize))
         Column(
-            modifier = Modifier.weight(1f).padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f).padding(top = TextsTopPadding),
+            verticalArrangement = Arrangement.spacedBy(TextsSpacing),
         ) {
           Text(
               text = "${user.name} ${user.surname}".trim(),
               style = MaterialTheme.typography.titleLarge,
           )
           FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+              horizontalArrangement = Arrangement.spacedBy(BadgeLineHorizontalSpacing),
+              verticalArrangement = Arrangement.spacedBy(BadgeLineVerticalSpacing),
               itemVerticalAlignment = Alignment.CenterVertically,
           ) {
             badge?.invoke()
@@ -93,8 +132,10 @@ fun MemberDialog(
       }
       if (actions.isNotEmpty()) {
         Row(
-            modifier = Modifier.padding(top = 16.dp, end = 8.dp).height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier.padding(top = ActionsTopPadding, end = ActionsEndPadding)
+                    .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(ActionsSpacing),
         ) {
           actions.forEach { ActionButton(it, Modifier.weight(1f).fillMaxHeight()) }
         }
@@ -112,10 +153,15 @@ private fun ActionButton(action: MemberDialogAction, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
   Button(
       onClick = action.onClick,
-      modifier = modifier.heightIn(min = 48.dp).testTag(MemberDialogTestTags.action(action.label)),
+      modifier =
+          modifier
+              .heightIn(min = ActionButtonMinHeight)
+              .testTag(MemberDialogTestTags.action(action.label)),
       enabled = action.enabled,
-      shape = RoundedCornerShape(12.dp),
-      border = if (action.destructive) BorderStroke(1.dp, colors.outlineVariant) else null,
+      shape = RoundedCornerShape(ActionButtonCornerRadius),
+      border =
+          if (action.destructive) BorderStroke(ActionButtonBorderWidth, colors.outlineVariant)
+          else null,
       colors =
           if (action.destructive)
               ButtonDefaults.buttonColors(
@@ -132,7 +178,7 @@ private fun ActionButton(action: MemberDialogAction, modifier: Modifier) {
         text = action.label,
         textAlign = TextAlign.Center,
         overflow = TextOverflow.Ellipsis,
-        maxLines = 2,
+        maxLines = ACTION_LABEL_MAX_LINES,
     )
   }
 }
