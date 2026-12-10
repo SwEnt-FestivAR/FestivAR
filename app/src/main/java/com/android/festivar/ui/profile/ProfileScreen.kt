@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.FestivarPrimaryButton
 import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarTextField
@@ -380,23 +382,17 @@ internal fun ProfileScreenContent(
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    Button(
-        onClick = onSaveClick,
+    val guardedSave = rememberActionGuard(uiState.isSaving, onSaveClick)
+    FestivarPrimaryButton(
+        text =
+            stringResource(
+                if (uiState.isSaved) R.string.profile_saved else R.string.profile_save,
+            ),
+        onClick = guardedSave,
         enabled = uiState.canSave,
-        shape = RoundedCornerShape(12.dp),
+        isLoading = uiState.isSaving,
         modifier = Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
-    ) {
-      if (uiState.isSaving) {
-        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-      } else {
-        Text(
-            text =
-                if (uiState.isSaved) stringResource(R.string.profile_saved)
-                else stringResource(R.string.profile_save),
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+    )
     Spacer(modifier = Modifier.height(12.dp))
 
     SignOutButton(

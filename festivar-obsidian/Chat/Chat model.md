@@ -136,7 +136,7 @@ An in-memory list. `getNewUid()` returns `UUID.randomUUID().toString()`. The con
 ### `ImageStorageFirebase(storageRef: StorageReference)` (`model/images/ImageStorageFirebase.kt`)
 
 - **Path:** `image/<subFolder>/<uuid><extension>` under the given root reference. The sub-folder is trimmed of `/`. The extension is the file's own, or `.png` if the file has none.
-- `upload`: content type is `storedImage.mimeType`, else the type guessed from the file name, else `image/png`. Calls `putFile` with that metadata, then returns the download URL as a string. A blank URL throws `IOException("Image upload did not return a valid download URL.")`. Any other failure is wrapped in `IOException("Failed to upload image file.", e)`; cancellation is rethrown unchanged.
+- `upload`: content type is `storedImage.mimeType`, else the type guessed from the file name, else `image/png`. Calls `putFile` with that metadata, then returns the download URL as a string. A blank URL throws `IOException("Image upload did not return a valid download URL.")`. Any other failure is wrapped in `IOException("Failed to upload image file.", e)`; cancellation is rethrown unchanged, after cancelling the Firebase `UploadTask` if the upload was still in flight.
 - `delete`: does nothing for a blank URL. Resolves the reference with `getReferenceFromUrl`; if that rejects the URL (the case of emulator URLs), it takes the object path between `/o/` and `?`, URL-decodes it and requires it to start with `image/`. Then deletes the object. `ERROR_OBJECT_NOT_FOUND` is ignored. Any other failure is wrapped in `IOException("Failed to delete image from storage.", e)`; cancellation is rethrown.
 - Images are displayed with Glide's `GlideImage(model = imageUrl)`; the storage class has no display method.
 

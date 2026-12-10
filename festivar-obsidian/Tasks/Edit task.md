@@ -24,9 +24,9 @@ The form of [[Create task]], filled with an existing task. A member of the task'
    - If the write fails or times out, the task is read back: if the stored task equals the new one, the save counts as done. Otherwise "Unable to save the task." is shown.
 9. Going back with unsaved changes asks "Discard your changes?".
 
-What is saved: title, description, start, end, estimated time, priority and people needed come from the form. Assignees, `takenAt`, `spot`, `completed`, `voiceNote`, owner and event are kept from the task as it was loaded. The location is kept, with its coordinates, only if the Location text still equals the stored name (ignoring surrounding spaces); if the text was changed, the saved task has `location = null`. A code comment says the place search (issue 709) is meant to replace this.
+What is saved: title, description, start, end, estimated time, priority and people needed come from the form. Assignees, `takenAt`, `spot`, `completed`, `voiceNote`, owner and event are kept from the task as it was loaded. The Location field starts with the stored place, seeded in the form (`seedLocation`) before it is filled. The saved `location` is the place the field holds: the stored one while the text still equals its name (ignoring surrounding spaces), a place picked from the suggestions with its new coordinates, or `null` when the text was changed and no place was picked.
 
-While a save runs, the screen's `isSaving` is given to the form (`state.form.copy(errorMsg = state.errorMsg, isSaving = state.isSaving)`), so every field is disabled as on the Create screen, and going back does nothing: `FormBackHandling` is given `isSaving = { state.isSaving }`. After a failed save the fields and back work again and the error is shown.
+While a save runs, the screen's `isSaving` is given to the form (`TaskFormContent(isSaving = state.isSaving)`), so every field is disabled as on the Create screen, and going back does nothing: `FormBackHandling` is given `isSaving = { state.isSaving }`. After a failed save the fields and back work again and the error is shown.
 
 `editTask` overwrites the whole task, so a take or a completion saved by someone else between the load and the save can be lost; the code links issue 186 for this.
 
@@ -34,19 +34,19 @@ While a save runs, the screen's `isSaving` is given to the form (`state.form.cop
 
 `ui/task/edit/EditTaskScreen.kt`
 
-- `EditTaskScreen(viewModel: EditTaskViewModel, onBack, onSaved, modifier)`: collects `uiState`, calls `viewModel.load()` in a `LaunchedEffect(Unit)`, calls `onSaved` when `isSaved`, calls `onBack` when `canEdit` is false, and wraps the content in `FormBackHandling(isSaving = { state.isSaving }, onBack = onBack, discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]). Actions come from `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save)`.
-- `EditTaskContent(state: EditTaskUiState, actions: CreateTaskActions, onRetry, modifier)`: stateless. When `state.task != null` it draws `CreateTaskContent` with `state.form.copy(errorMsg = state.errorMsg)`, `TaskFormLabels(R.string.edit_task, R.string.edit_task_save)`, `canSubmit = state.canSave` and `maxAssignError = state.maxAssignError`. When there is a load error and no load runs, it draws the private `LoadError` inside `NoForm`. Otherwise the spinner inside `NoForm`.
-- `EditTaskScreenTestTags`: `SCREEN`, `LOADING`, `LOAD_ERROR`. Retry carries `RetryButtonTestTags.BUTTON`. The fields keep the tags of `CreateTaskScreenTestTags`.
+- `EditTaskScreen(viewModel: EditTaskViewModel, onBack, onSaved, modifier)`: collects `uiState` and `locationSuggestions`, calls `viewModel.load()` in a `LaunchedEffect(Unit)`, calls `onSaved` when `isSaved`, calls `onBack` when `canEdit` is false, and wraps the content in the shared `FormBackHandling(isSaving = { state.isSaving }, onBack = onBack, discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]). Actions come from `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save)`.
+- `EditTaskContent(state: EditTaskUiState, actions: TaskFormActions, onRetry, modifier, locationSuggestions)`: stateless. When `state.task != null` it draws `TaskFormContent` with `state.form`, `isSaving = state.isSaving`, `errorMsg = state.errorMsg`, `TaskFormLabels(R.string.edit_task, R.string.edit_task_save)`, `canSubmit = state.canSave` and `maxAssignError = state.maxAssignError`. When there is a load error and no load runs, it draws the private `LoadError` inside `NoForm`. Otherwise the spinner inside `NoForm`.
+- `EditTaskScreenTestTags`: `SCREEN`, `LOADING`, `LOAD_ERROR`, `GONE`, `GONE_CLOSE`. Retry carries `RetryButtonTestTags.BUTTON`. The fields use `TaskFormTags`, the same as the create screen.
 - The file also holds five internal previews: `EditTaskLoadingPreview`, `EditTaskLoadErrorPreview`, `EditTaskLoadedPreview`, `EditTaskErrorsPreview` and `EditTaskDiscardDialogPreview`.
 
 ## ViewModel
 
-`EditTaskViewModel(taskId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/edit/EditTaskViewModel.kt`. It uses `dataRepository.tasksRepository` and `dataRepository.eventsRepository`, and implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `taskId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each save.
+`EditTaskViewModel(taskId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/edit/EditTaskViewModel.kt`. It uses `dataRepository.tasksRepository` and `dataRepository.eventsRepository`, and extends `TaskFormViewModel` (see [[Task form]]). It takes `locationRepository: LocationRepository = LocationRepositoryProvider.repository` for the places of the Location field. A blank `taskId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each save.
 
 `EditTaskUiState`:
 
 - `task: Task? = null`: the task as stored; null until loaded.
-- `form: CreateTaskUiState`: what the user edits.
+- `form: TaskFormState`: what the user edits (see [[Task form]]).
 - `canEdit: Boolean = true`: false once a check proves the user may not edit.
 - `isLoading: Boolean = false`, `isSaving: Boolean = false`, `isSaved: Boolean = false`.
 - `errorMsg: Int? = null`.
@@ -56,11 +56,11 @@ While a save runs, the screen's `isSaving` is given to the form (`state.form.cop
 Public functions:
 
 - `load()`: does nothing if a load is running or a task is already loaded, so a resume never wipes unsaved edits. Reads the task and its event without a timeout. Sets `R.string.edit_task_error_load_failed` on failure.
-- The form setters: ignored until a task is loaded and after the edit is saved.
+- The form setters and the location functions of the base: ignored until a task is loaded and after the edit is saved.
 - `save()`: described above.
 - `clearError()`: sets `errorMsg` to null. `EditTaskScreen` does not call it.
 
-Private helpers: `Event.allowsEditing(task)` (`userId in roles && canEditTask(userId, task)`), `canStillEdit(task): Boolean?` (null when the event cannot be read), `isStored(newTask, e)`, `Task.toForm(zone)`, `CreateTaskUiState.normalised()`.
+Private helpers: `Event.allowsEditing(task)` (`userId in roles && canEditTask(userId, task)`), `canStillEdit(task): Boolean?` (null when the event cannot be read), `isStored(newTask, e)`, `Task.toForm(zone)`, `TaskFormState.normalised()`.
 
 Coroutines: `viewModelScope.launch`, with `withTimeout(saveTimeoutMs)` around each step of the save.
 
@@ -80,9 +80,10 @@ Calls `TasksRepository.getTask`, `TasksRepository.editTask` and `EventsRepositor
 
 - `app/src/main/java/com/android/festivar/ui/task/edit/EditTaskScreen.kt`
 - `app/src/main/java/com/android/festivar/ui/task/edit/EditTaskViewModel.kt`
+- `app/src/main/java/com/android/festivar/ui/task/TaskForm.kt`, `TaskFields.kt` and `TaskFormHelpers.kt` ([[Task form]])
 - `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`
 
 ## Related
 
-- [[Task form]], [[Create task]], [[Task details]], [[Tasks model]], [[Tasks]]
+- [[Task form]], [[Location search]], [[Create task]], [[Task details]], [[Tasks model]], [[Tasks]]
 - [[Events]], [[Navigation and app shell]]
