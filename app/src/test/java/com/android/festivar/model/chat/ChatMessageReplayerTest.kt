@@ -112,6 +112,27 @@ class ChatMessageReplayerTest {
     assertTrue(chats.getChat("c2").messages.isEmpty())
   }
 
+  /**
+   * Breaks if a member who is not in the members of the general chat of the event cannot write in
+   * it, as the chat screen allows.
+   */
+  @Test
+  fun replay_theGeneralChat_doesNotNeedToListTheAuthor() = runTest {
+    chats.editChat("e1", chats.getChat("e1").copy(members = listOf("alice")))
+
+    assertEquals(ReplayResult.Applied, replayer().replay(sent("e1", "bob")))
+    assertEquals(listOf("m1"), chats.getChat("e1").messages.map { it.messageId })
+  }
+
+  /** Breaks if a message is sent to a chat that its event no longer lists. */
+  @Test
+  fun replay_aChatTheEventNoLongerLists_isRefused() = runTest {
+    events.editEvent("e1", e1.copy(chatIds = listOf("e1")))
+
+    assertTrue(replayer().replay(sent("c2", "alice")) is ReplayResult.Refused)
+    assertTrue(chats.getChat("c2").messages.isEmpty())
+  }
+
   /** Breaks if a message to a chat deleted meanwhile is sent or stops the sync. */
   @Test
   fun replay_aChatDeletedMeanwhile_isRefused() = runTest {

@@ -397,4 +397,25 @@ class ChatRepositoryFirebaseTest {
     assertTrue(replayer.replay(change) is ReplayResult.Refused)
     assertEquals("Bar", repository.getChat(stored.chatId).name)
   }
+
+  /**
+   * Breaks if an edit made while an earlier edit of the chat is being sent is refused once that one
+   * is written: it is then compared with what the earlier edit wrote.
+   */
+  @Test
+  fun replay_anEditMergedWhileTheFirstIsSent_isWrittenAfterIt() = runBlocking {
+    repository.addChat(stored)
+    repository.getChat(stored.chatId)
+    val store = PendingChangesStore()
+    val phone =
+        ChatRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+    whileOffline { phone.editChat(stored.chatId, stored.copy(name = "Stage")) }
+    val sent = store.changes.value.single()
+    whileOffline { phone.editChat(stored.chatId, stored.copy(name = "Bar")) }
+
+    assertEquals(ReplayResult.Applied, replayer.replay(sent))
+    store.markApplied(sent)
+    assertEquals(ReplayResult.Applied, replayer.replay(store.changes.value.single()))
+    assertEquals("Bar", repository.getChat(stored.chatId).name)
+  }
 }

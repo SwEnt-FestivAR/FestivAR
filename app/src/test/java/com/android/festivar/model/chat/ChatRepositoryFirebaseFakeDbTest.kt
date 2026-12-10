@@ -120,8 +120,8 @@ class ChatRepositoryFirebaseFakeDbTest {
   }
 
   /**
-   * Breaks if an edit made offline is written at once, or is not kept with the name and the members
-   * only, compared with the chat as the phone has it.
+   * Breaks if an edit made offline is written at once, or is not kept as the chat the phone has
+   * with only its name and its members changed and without its messages, compared with that chat.
    */
   @Test
   fun editChat_offline_keepsTheNameAndTheMembersWithTheStoredChat() = runTest {
@@ -133,7 +133,10 @@ class ChatRepositoryFirebaseFakeDbTest {
     assertEquals(CHAT_COLLECTION_PATH, edit.collection)
     assertEquals("c1", edit.documentId)
     assertEquals(PendingChangeKind.EDIT, edit.kind)
-    assertEquals(mapOf("name" to "Stage", "members" to listOf("alice", "bob")), edit.data)
+    assertEquals(
+        c1Fields - "messages" + mapOf("name" to "Stage", "members" to listOf("alice", "bob")),
+        edit.data,
+    )
     assertEquals(c1Fields, edit.baseData)
   }
 
