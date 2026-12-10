@@ -387,6 +387,39 @@ class MyTasksViewModelTest {
   }
 
   /**
+   * Breaks if a damaged event fails the load, hides its tasks or takes the titles of other events.
+   */
+  @Test
+  fun aDamagedEventLeavesItsTasksWithoutATitle() {
+    val damaged =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event =
+              if (eventId == FETE) throw IllegalStateException("Lists a task that does not exist")
+              else events.getEvent(eventId)
+        }
+
+    val state = myTasks(eventsRepo = damaged).uiState.value
+
+    assertNull(state.errorMsg)
+    assertEquals(6, state.totalTasks)
+    val titles = state.rows().associate { it.task.taskId to it.eventTitle }
+    assertNull(titles.getValue("power"))
+    assertEquals("Christmas market", titles.getValue("tables"))
+  }
+
+  /** Breaks if a cancelled event read is taken for a damaged event and the load succeeds. */
+  @Test
+  fun aCancelledEventReadIsNotTakenForADamagedEvent() {
+    val cancelling =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event =
+              throw CancellationException("Left the screen")
+        }
+
+    assertFalse(myTasks(eventsRepo = cancelling).uiState.value.hasLoaded)
+  }
+
+  /**
    * Breaks if a deleted task still listed in tasksAssigned fails the load instead of being skipped.
    */
   @Test
