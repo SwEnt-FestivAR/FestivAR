@@ -3,11 +3,12 @@ co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 tags: [festivar, map-and-ar]
 area: Map and AR
 ---
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Map geometry
 
 Pure Kotlin coordinate types and functions in `model/map/geometry`: no Android, Firebase or Google Maps type appears there. The design is that a site has one origin, a `GeoPosition`, and everything placed on the site is a `LocalPosition` in metres from that origin (x east, y north). Rotations are in degrees, clockwise from north, as on a compass.
 
-What production code uses today: `GeoPosition` (inside `Location`, built by `NominatimLocationRepository`, and as the parameter type of the map composables), `EPFL_LOCATION` and `barycenter` (the map camera, see [[Event and task maps]]). `LocalPosition`, `GpsSample`, `toLocal`, `toGeo`, both `distanceMeters`, `normalizeDegrees`, `distanceToSegment`, the polygon and rectangle functions, `simplifyPath` and `filterGpsSamples` have no caller outside this package: they are a library for site outlines, placed elements and GPS-recorded walks that no screen uses yet.
+What production code uses today: `GeoPosition` (inside `Location`, built by `NominatimLocationRepository`, and as the parameter type of the map composables), `EPFL_LOCATION` (the previews of the map composables, see [[Event and task maps]]), and `LocalPosition`, `toLocal` and `rotateClockwise` (`groupTaskPins`, which groups the task pins of the maps of an event, see [[Event and task maps]]). `GpsSample`, `toGeo`, both `distanceMeters`, `normalizeDegrees`, `distanceToSegment`, the polygon and rectangle functions, `simplifyPath` and `filterGpsSamples` have no caller outside this package: they are a library for site outlines, placed elements and GPS-recorded walks that no screen uses yet.
 
 ## Data classes
 
@@ -23,13 +24,9 @@ What production code uses today: `GeoPosition` (inside `Location`, built by `Nom
 `GpsSample(position: GeoPosition, accuracyMeters: Double)` in `GpsSample.kt`
 - One reading of the phone's position. `accuracyMeters` is the radius the real position is expected to be within; `init` requires it finite and not negative.
 
-`EPFL_LOCATION = GeoPosition(46.5191, 6.5668)` in `MapCenter.kt`: where the shared map looks when it has no location.
+`EPFL_LOCATION = GeoPosition(46.5191, 6.5668)` in `MapCenter.kt`: a default location for the previews and tests of the map.
 
 ## Functions
-
-### Map centre (`MapCenter.kt`)
-
-`barycenter(locations: List<GeoPosition>): GeoPosition`: the mean of the latitudes and the mean of the longitudes. One location gives that location; an empty list gives `EPFL_LOCATION`. It is a plain mean, so it is wrong across the 180th meridian (the mean of longitudes 179 and -179 is 0).
 
 ### Coordinates (`MapGeometry.kt`)
 

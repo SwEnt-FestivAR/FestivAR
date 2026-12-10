@@ -430,27 +430,39 @@ class LocationSearchFieldTest {
   }
 
   /**
-   * Breaks if a place name longer than 80 characters, e.g. a Nominatim name, is drawn as invalid or
-   * is cut when the field is tapped.
+   * Breaks if a chosen place name longer than LOCATION_FIELD_MAX_LENGTH is drawn as invalid or cut,
+   * or if it can still grow when the user types in it.
    */
   @Test
-  fun longPlaceName_isNotInvalidAndNotCutWhenTapped() {
-    setField({ LocationSearchState.Idle }, query = LONG_NAME)
+  fun chosenNameOverTheLimit_isShownWholeNotInvalidAndCannotGrow() {
+    val reported = mutableListOf<String>()
+    setField(
+        { LocationSearchState.Idle },
+        query = OVER_LIMIT_NAME,
+        onQueryChange = { reported += it },
+    )
 
     composeTestRule.onNodeWithTag(FIELD_TAG).performClick()
 
     composeTestRule
         .onNodeWithTag(FIELD_TAG)
         .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
-        .assertTextContains(LONG_NAME)
+        .assertTextContains(OVER_LIMIT_NAME)
+
+    composeTestRule.onNodeWithTag(FIELD_TAG).performTextInput("x")
+
+    assertEquals(listOf(OVER_LIMIT_NAME), reported)
   }
 
-  /** Breaks if the text typed past 80 characters is cut or the field turns invalid. */
+  /**
+   * Breaks if the text typed in the location field is not cut at LOCATION_FIELD_MAX_LENGTH: no
+   * limit at all, or the default limit of 80.
+   */
   @Test
-  fun typingPast80Characters_isNotCutNorInvalid() {
+  fun typingPastTheLimit_isCutAtTheLimit() {
+    var query by mutableStateOf("")
     composeTestRule.setContent {
       AppTheme {
-        var query by remember { mutableStateOf("") }
         LocationSearchField(
             query = query,
             state = LocationSearchState.Idle,
@@ -462,19 +474,20 @@ class LocationSearchFieldTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(FIELD_TAG).performClick().performTextInput(LONG_NAME)
+    composeTestRule
+        .onNodeWithTag(FIELD_TAG)
+        .performClick()
+        .performTextInput("a".repeat(LOCATION_FIELD_MAX_LENGTH + 5))
 
+    composeTestRule.runOnIdle { assertEquals(LOCATION_FIELD_MAX_LENGTH, query.length) }
     composeTestRule
         .onNodeWithTag(FIELD_TAG)
         .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
-        .assertTextContains(LONG_NAME)
   }
 
   private companion object {
-    /** A Nominatim display name of 111 characters, longer than the 80 of a default field. */
-    const val LONG_NAME =
-        "EPFL, Route de la Sorge, Le Motty, Quartier Sorge, Ecublens, District de l'Ouest lausannois, " +
-            "Vaud, 1015, Suisse"
+    /** A name longer than the limit, as a chosen place could have. */
+    val OVER_LIMIT_NAME = "Parc de Vidy, " + "a".repeat(LOCATION_FIELD_MAX_LENGTH)
 
     const val FIELD_TAG = "locationField"
     const val LABEL = "Location"

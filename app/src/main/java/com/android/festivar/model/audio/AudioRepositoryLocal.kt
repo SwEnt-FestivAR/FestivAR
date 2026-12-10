@@ -10,8 +10,8 @@ import java.util.UUID
 class AudioRepositoryLocal : AudioRepository {
   override fun getNewUid(): String = UUID.randomUUID().toString()
 
-  override suspend fun upload(audio: Audio, taskId: String): String =
-      "local://audio/$taskId/${getNewUid()}"
+  override suspend fun upload(audio: Audio, taskId: String, subFolder: String): String =
+      "local://audio/$subFolder/$taskId/${getNewUid()}"
 
   override suspend fun delete(audioUrl: String) = Unit
 }

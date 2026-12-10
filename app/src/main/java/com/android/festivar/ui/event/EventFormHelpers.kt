@@ -8,18 +8,15 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.datetime.END_OF_DAY
-import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationFormViewModel
 import java.io.File
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -29,7 +26,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeout
 
-abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
+/**
+ * The base of the create and edit event ViewModels: the form setters, the image and, from
+ * [LocationFormViewModel], the location field.
+ *
+ * @param initialState The state of the form when it opens.
+ * @param locationRepository Where the places suggested for the location are searched.
+ */
+abstract class EventFormViewModel<S : EventImageState<S>>(
+    initialState: S,
+    locationRepository: LocationRepository,
+) : LocationFormViewModel(locationRepository) {
   private val _uiState = MutableStateFlow(initialState)
   protected val formState: StateFlow<S> = _uiState.asStateFlow()
   protected val currentState: S
@@ -44,11 +51,11 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   protected abstract fun updateRangeState(state: S, range: DateTimeRange): S
 
-  protected abstract fun updateVenueState(state: S, newVenue: String): S
+  protected abstract fun updateLocationState(state: S, query: String, selectedPlace: Location?): S
 
   protected abstract fun updateNotesState(state: S, newNotes: String): S
 
-  protected fun updateState(change: (S) -> S) {
+  protected open fun updateState(change: (S) -> S) {
     _uiState.update(change)
   }
 
@@ -60,9 +67,11 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
 
   fun updateRange(range: DateTimeRange) = edit { updateRangeState(it, range) }
 
-  fun updateVenue(newVenue: String) = edit { updateVenueState(it, newVenue) }
-
   fun updateNotes(newNotes: String) = edit { updateNotesState(it, newNotes) }
+
+  override fun setLocation(query: String, selectedPlace: Location?) = edit {
+    updateLocationState(it, query, selectedPlace)
+  }
 
   internal fun deleteTemporaryImageForTesting(file: File) = imageHandler.deleteTemporaryImage(file)
 
@@ -97,18 +106,6 @@ abstract class EventFormViewModel<S>(initialState: S) : ViewModel() {
     )
   }
 }
-
-internal fun computeStartDateTime(
-    date: LocalDate?,
-    time: LocalTime?,
-    zone: ZoneId,
-): ZonedDateTime? = date?.atTime(time ?: START_OF_DAY)?.atZone(zone)
-
-internal fun computeEndDateTime(
-    date: LocalDate?,
-    time: LocalTime?,
-    zone: ZoneId,
-): ZonedDateTime? = date?.atTime(time ?: END_OF_DAY)?.atZone(zone)
 
 internal fun validateEventName(name: String, edited: Boolean): FieldError? =
     if (edited && name.isBlank()) FieldError.EMPTY_EVENT_NAME else null

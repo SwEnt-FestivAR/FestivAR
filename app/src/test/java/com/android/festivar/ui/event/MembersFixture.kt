@@ -39,7 +39,7 @@ internal object MembersFixture {
 
   /**
    * A [DataRepositoryLocal] where [eventsRepository] stores [event], and whose users are the
-   * members of [event] as having joined it, so that they can be kicked out of it.
+   * members of [event] as having joined it, so that they can be kicked out of it or demoted.
    */
   fun dataRepositoryWith(
       event: Event,

@@ -2,31 +2,19 @@ package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,47 +30,36 @@ import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
-import com.android.festivar.ui.components.forms.FestivarFieldError
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
-import com.android.festivar.ui.event.EventFieldsTestTags
+import com.android.festivar.ui.event.EventFormColumn
+import com.android.festivar.ui.event.EventFormDeleteImageDialog
+import com.android.festivar.ui.event.EventFormImage
+import com.android.festivar.ui.event.EventFormLabels
+import com.android.festivar.ui.event.EventFormSaveBar
+import com.android.festivar.ui.event.EventFormTestTags
+import com.android.festivar.ui.event.EventFormTopBar
+import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+/** The test tags of the Edit event screen only; those of its form are [EventFormTestTags]. */
 object EditEventScreenTestTags {
   const val SCREEN = "editEventScreen"
   const val LOADING = "editEventLoading"
-  const val BACK_BUTTON = "editEventBackButton"
-  const val TITLE = "editEventTitle"
-  const val NAME_FIELD = "editEventNameField"
-  const val DATES_FIELD = "editEventDatesField"
-  const val START_TIME_FIELD = "editEventStartTimeField"
-  const val END_TIME_FIELD = "editEventEndTimeField"
-  const val LOCATION_FIELD = "editEventLocationField"
-  const val DESCRIPTION_FIELD = "editEventDescriptionField"
-  const val NAME_ERROR = "editEventNameError"
-  const val END_DATE_ERROR = "editEventEndDateError"
-  const val SAVE_BUTTON = "editEventSaveButton"
-  const val SAVING_INDICATOR = "editEventSaving"
   const val FETCH_ERROR = "editEventFetchError"
-  const val FETCH_RETRY = "editEventFetchRetry"
-  const val SAVE_ERROR = "editEventSaveError"
-  const val DISCARD_CONFIRM = "editEventDiscardConfirm"
-  const val DISCARD_KEEP_EDITING = "editEventDiscardKeepEditing"
 }
 
-private val editEventFieldTags =
-    EventFieldsTestTags(
-        name = EditEventScreenTestTags.NAME_FIELD,
-        dates = EditEventScreenTestTags.DATES_FIELD,
-        startTime = EditEventScreenTestTags.START_TIME_FIELD,
-        endTime = EditEventScreenTestTags.END_TIME_FIELD,
-        venue = EditEventScreenTestTags.LOCATION_FIELD,
-        notes = EditEventScreenTestTags.DESCRIPTION_FIELD,
-        nameError = EditEventScreenTestTags.NAME_ERROR,
-        timesError = EditEventScreenTestTags.END_DATE_ERROR,
+private val editEventLabels =
+    EventFormLabels(
+        title = R.string.edit_event_title,
+        back = R.string.edit_event_back,
+        submit = R.string.edit_event_button_save,
     )
 
 /** Callbacks handled by the Edit event screen. */
@@ -91,11 +68,16 @@ class EditEventActions(
     val onRetry: () -> Unit = {},
     val onNameChange: (String) -> Unit = {},
     val onRangeChange: (DateTimeRange) -> Unit = {},
-    val onVenueChange: (String) -> Unit = {},
+    val onLocationChange: (String) -> Unit = {},
+    val onLocationSelect: (Location) -> Unit = {},
+    val onLocationFocusLost: () -> Unit = {},
     val onNotesChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onCancelDiscard: () -> Unit = {},
     val onConfirmDiscard: () -> Unit = {},
+    val onDeleteImageClick: () -> Unit = {},
+    val onCancelDeleteImage: () -> Unit = {},
+    val onConfirmDeleteImage: () -> Unit = {},
 )
 
 /**
@@ -109,8 +91,10 @@ fun EditEventScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val locationSuggestions by viewModel.locationSuggestions.collectAsState()
 
   LaunchedEffect(eventId) { viewModel.fetchEvent(eventId) }
   LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
@@ -119,73 +103,91 @@ fun EditEventScreen(
   val canEditEvent = uiState.canEditEvent
   LaunchedEffect(canEditEvent) { if (!canEditEvent) onBack() }
 
+  val launchPicker = rememberEventImagePicker(viewModel, launchPhotoPicker)
+
   EditEventContent(
       state = uiState,
+      locationSuggestions = locationSuggestions,
       actions =
           EditEventActions(
               onBack = viewModel::requestDiscard,
               onRetry = { viewModel.fetchEvent(eventId) },
               onNameChange = viewModel::updateName,
               onRangeChange = viewModel::updateRange,
-              onVenueChange = viewModel::updateVenue,
+              onLocationChange = viewModel::updateLocation,
+              onLocationSelect = viewModel::selectLocation,
+              onLocationFocusLost = viewModel::onLocationFocusLost,
               onNotesChange = viewModel::updateNotes,
               onSave = viewModel::saveChanges,
               onCancelDiscard = viewModel::cancelDiscard,
               onConfirmDiscard = viewModel::confirmDiscard,
+              onDeleteImageClick = viewModel::requestDeleteImage,
+              onCancelDeleteImage = viewModel::cancelDeleteImage,
+              onConfirmDeleteImage = viewModel::confirmDeleteImage,
           ),
       modifier = modifier,
+      launchPicker = launchPicker,
   )
 }
 
-/** Stateless edit form. All visible state and user actions come from [state] and [actions]. */
+/**
+ * Stateless edit form. All visible state and user actions come from [state], [locationSuggestions]
+ * (the places listed under the location) and [actions].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditEventContent(
     state: EditEventUIState,
     actions: EditEventActions,
     modifier: Modifier = Modifier,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
+    launchPicker: ((String) -> Unit) = {},
 ) {
   Scaffold(
       modifier = modifier.testTag(EditEventScreenTestTags.SCREEN),
       containerColor = MaterialTheme.colorScheme.background,
-      topBar = { EditEventTopBar(onBack = actions.onBack) },
+      topBar = { EventFormTopBar(editEventLabels, actions.onBack) },
       bottomBar = {
         if (state.event != null) {
-          EditEventSaveBar(
-              canSave = state.canSave,
+          EventFormSaveBar(
+              labels = editEventLabels,
+              canSubmit = state.canSave,
               isSaving = state.isSaving,
               errorMsg = state.errorMsg,
-              onSave = actions.onSave,
+              onSubmit = actions.onSave,
           )
         }
       },
   ) { padding ->
     when {
       state.event != null ->
-          Column(
-              modifier =
-                  Modifier.fillMaxSize()
-                      .padding(padding)
-                      .verticalScroll(rememberScrollState())
-                      .padding(horizontal = 12.dp),
-          ) {
+          EventFormColumn(padding) {
+            EventFormImage(
+                imageUrl = state.imageUrl,
+                isSaving = state.isSaving,
+                onPickImage = { launchPicker(EVENT_IMAGE_MIME_TYPE) },
+                onDeleteImage = actions.onDeleteImageClick,
+            )
             EventFields(
                 name = state.name,
                 nameError = state.nameError,
                 range = state.range,
                 timesError = state.endDateError,
-                venue = state.venue,
+                location = state.query,
                 notes = state.notes,
                 allowPast = true,
-                testTags = editEventFieldTags,
+                enabled = !state.isSaving,
                 onNameChange = actions.onNameChange,
                 onRangeChange = actions.onRangeChange,
-                onVenueChange = actions.onVenueChange,
+                onLocationChange = actions.onLocationChange,
+                locationSuggestions = locationSuggestions,
+                onLocationSelect = actions.onLocationSelect,
+                onLocationFocusLost = actions.onLocationFocusLost,
                 onNotesChange = actions.onNotesChange,
             )
           }
       state.isLoading ->
-          androidx.compose.foundation.layout.Box(
+          Box(
               modifier = Modifier.fillMaxSize().padding(padding),
               contentAlignment = Alignment.Center,
           ) {
@@ -194,11 +196,14 @@ fun EditEventContent(
             )
           }
       state.errorFetchMsg != null ->
-          androidx.compose.foundation.layout.Box(
+          Box(
               modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
               contentAlignment = Alignment.Center,
           ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
               Text(
                   text = stringResource(state.errorFetchMsg),
                   color = MaterialTheme.colorScheme.error,
@@ -206,12 +211,7 @@ fun EditEventContent(
                   textAlign = TextAlign.Center,
                   modifier = Modifier.testTag(EditEventScreenTestTags.FETCH_ERROR),
               )
-              TextButton(
-                  onClick = actions.onRetry,
-                  modifier = Modifier.testTag(EditEventScreenTestTags.FETCH_RETRY),
-              ) {
-                Text(stringResource(R.string.action_retry))
-              }
+              RetryButton(onClick = actions.onRetry)
             }
           }
     }
@@ -222,84 +222,18 @@ fun EditEventContent(
         title = stringResource(R.string.edit_event_discard_title),
         onConfirm = actions.onConfirmDiscard,
         onDismiss = actions.onCancelDiscard,
-        confirmModifier = Modifier.testTag(EditEventScreenTestTags.DISCARD_CONFIRM),
-        dismissModifier = Modifier.testTag(EditEventScreenTestTags.DISCARD_KEEP_EDITING),
+        modifier = Modifier.testTag(EventFormTestTags.DISCARD_DIALOG),
+        confirmModifier = Modifier.testTag(EventFormTestTags.DISCARD_BUTTON),
+        dismissModifier = Modifier.testTag(EventFormTestTags.KEEP_EDITING_BUTTON),
     )
   }
-}
 
-@Composable
-private fun EditEventSaveBar(
-    canSave: Boolean,
-    isSaving: Boolean,
-    errorMsg: Int?,
-    onSave: () -> Unit,
-) {
-  Column {
-    errorMsg?.let {
-      FestivarFieldError(
-          message = stringResource(it),
-          modifier = Modifier.testTag(EditEventScreenTestTags.SAVE_ERROR),
-      )
-    }
-    Button(
-        onClick = onSave,
-        enabled = canSave,
-        modifier =
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .height(48.dp)
-                .testTag(EditEventScreenTestTags.SAVE_BUTTON),
-        shape = RoundedCornerShape(8.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-    ) {
-      if (isSaving) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(16.dp).testTag(EditEventScreenTestTags.SAVING_INDICATOR),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(
-            text = stringResource(R.string.edit_event_button_save),
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
-    }
+  if (state.showDeleteImageConfirmation) {
+    EventFormDeleteImageDialog(
+        onConfirm = actions.onConfirmDeleteImage,
+        onDismiss = actions.onCancelDeleteImage,
+    )
   }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EditEventTopBar(onBack: () -> Unit) {
-  TopAppBar(
-      title = {
-        Text(
-            text = stringResource(R.string.edit_event_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.testTag(EditEventScreenTestTags.TITLE),
-        )
-      },
-      navigationIcon = {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(EditEventScreenTestTags.BACK_BUTTON),
-        ) {
-          Icon(
-              imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = stringResource(R.string.edit_event_back),
-          )
-        }
-      },
-      colors =
-          TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-  )
 }
 
 @Preview(showBackground = true)

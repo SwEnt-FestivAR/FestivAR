@@ -7,20 +7,18 @@ package com.android.festivar.ui.task.details
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -49,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.PillStyle
@@ -64,6 +64,10 @@ import com.android.festivar.ui.components.people.PeopleCard
 import com.android.festivar.ui.components.people.UserListBottomSheet
 import com.android.festivar.ui.components.people.UserTag
 import com.android.festivar.ui.components.people.peopleCount
+import com.android.festivar.ui.components.states.RefreshableStateList
+import com.android.festivar.ui.components.states.page
+import com.android.festivar.ui.task.priorityLabelRes
+import com.android.festivar.ui.task.taskPriorityPillStyle
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -73,6 +77,12 @@ import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.android.festivar.ui.voicenote.previewNote
 import java.time.ZoneId
 import java.time.ZonedDateTime
+
+/** The space between the parts of the page. */
+private val PageSpacing = 12.dp
+
+/** The space around the page. */
+private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
 
 /** Test tags named after the tags of the "Task details" frames in Figma. */
 object TaskDetailsScreenTestTags {
@@ -84,6 +94,7 @@ object TaskDetailsScreenTestTags {
   const val DELETE_CONFIRM_BUTTON = "detailsDeleteConfirmButton"
   const val DELETE_DISMISS_BUTTON = "detailsDeleteDismissButton"
   const val STATUS_BADGE = "detailsStatusBadge"
+  const val PRIORITY_BADGE = "detailsPriorityBadge"
   const val TITLE = "detailsTitle"
   const val EVENT_TITLE = "detailsEventTitle"
   const val WHEN = "detailsWhen"
@@ -100,7 +111,6 @@ object TaskDetailsScreenTestTags {
   const val MARK_DONE_DIALOG = "detailsMarkDoneDialog"
   const val MARK_DONE_CONFIRM_BUTTON = "detailsMarkDoneConfirmButton"
   const val MARK_DONE_DISMISS_BUTTON = "detailsMarkDoneDismissButton"
-  const val LOADING = "detailsLoading"
   const val ERROR_MESSAGE = "detailsError"
   const val ERROR_ACTION = "detailsErrorAction"
   const val FIXED_BOTTOM_BAR = "detailsFixedBottomBar"
@@ -110,12 +120,13 @@ object TaskDetailsScreenTestTags {
  * The details of a task, where the current user can take it, give it back (after a confirmation) or
  * finish it, listen to its voice note (a user who may edit the task can also record or delete it),
  * and everyone sees who took it in the read only "On this task" section. The task is loaded each
- * time the screen comes to the front, the first time included, so an edit shows on return. A user
- * who may not see the task is sent back.
+ * time the screen comes to the front, the first time included, so an edit shows on return. Swiping
+ * down reloads it too. A user who may not see the task is sent back.
  *
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
  * @param onEdit Called with the task id when a user who may edit it taps the edit button.
+ * @param onMapClicked Called with the task id when the map card is tapped, to open the full map.
  * @param onTaskDeleted Called after the task is deleted successfully.
  */
 @Composable
@@ -123,6 +134,7 @@ fun TaskDetailsScreen(
     viewModel: TaskDetailsViewModel,
     onBack: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onMapClicked: (String) -> Unit = {},
     onTaskDeleted: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -142,9 +154,10 @@ fun TaskDetailsScreen(
       onConfirmMarkDone = viewModel::markDone,
       onDismissMarkDone = viewModel::dismissMarkDoneConfirmation,
       onDeleteTask = { viewModel.deleteTask(onTaskDeleted) },
-      onRetry = viewModel::load,
+      onRefresh = viewModel::load,
       onDismissError = viewModel::clearError,
       onEdit = onEdit,
+      onMapClicked = onMapClicked,
   )
 }
 
@@ -165,9 +178,10 @@ fun TaskDetailsContent(
     onMarkDone: () -> Unit = {},
     onConfirmMarkDone: () -> Unit = onMarkDone,
     onDismissMarkDone: () -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onDismissError: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onMapClicked: (String) -> Unit = {},
     onDeleteTask: () -> Unit = {},
     voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
     voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
@@ -197,8 +211,10 @@ fun TaskDetailsContent(
               }
             },
             actions = {
+              // The menu is disabled while a load or a save runs, not removed: removing it gives
+              // its room to the event title, which is laid out again (issue 1266).
               state.task
-                  ?.takeIf { state.canEdit && !state.isLoading && !state.isUpdating }
+                  ?.takeIf { state.canEdit }
                   ?.let { task ->
                     EditDeleteMenu(
                         moreActionsDescription = stringResource(R.string.task_details_more_actions),
@@ -213,6 +229,7 @@ fun TaskDetailsContent(
                                     onClick = { showDeleteConfirmation = true },
                                 )
                                 .takeIf { state.canDelete },
+                        enabled = !state.isLoading && !state.isUpdating,
                     )
                   }
             },
@@ -229,35 +246,24 @@ fun TaskDetailsContent(
         }
       },
   ) { padding ->
-    Column(
-        Modifier.fillMaxSize()
-            .padding(padding)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    RefreshableStateList(
+        isLoading = state.isLoading,
+        hasNoItems = state.task == null,
+        errorMessage =
+            if (state.hasLoadError) stringResource(R.string.task_details_load_failed) else null,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PagePadding,
     ) {
-      state.errorMsg?.let {
-        ErrorLine(
-            stringResource(it),
-            retry = state.task == null,
-            onRetry = onRetry,
-            onDismiss = onDismissError,
-        )
-      }
-      if (state.isLoading && state.task == null) {
-        CircularProgressIndicator(
-            Modifier.align(Alignment.CenterHorizontally)
-                .padding(20.dp)
-                .size(32.dp)
-                .testTag(TaskDetailsScreenTestTags.LOADING)
-        )
-      }
-      val task = state.task
-      val status = state.status
-      if (task != null && status != null) {
-        Body(task, status) { showPeople = true }
-        VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
-        task.location?.let { TaskMapCard(it.position, it.name) }
+      page(state.task) { task ->
+        // The status is computed from the task, so it is there too
+        val status = checkNotNull(state.status)
+        Column(verticalArrangement = Arrangement.spacedBy(PageSpacing)) {
+          state.errorMsg?.let { ErrorLine(stringResource(it), onDismissError) }
+          Body(task, status) { showPeople = true }
+          VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
+          task.location?.let { TaskMapCard(it.position, it.name, { onMapClicked(task.taskId) }) }
+        }
       }
     }
   }
@@ -323,11 +329,23 @@ private val VoiceNoteUiState.hasBottomContent: Boolean
 
 @Composable
 private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
-  StatusPill(
-      label = stringResource(status.label()),
-      style = status.pillStyle(),
-      modifier = Modifier.testTag(TaskDetailsScreenTestTags.STATUS_BADGE),
-  )
+  Row(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    StatusPill(
+        label = stringResource(status.label()),
+        style = status.pillStyle(),
+        modifier = Modifier.testTag(TaskDetailsScreenTestTags.STATUS_BADGE),
+    )
+    taskPriorityPillStyle(task.priority)?.let { style ->
+      StatusPill(
+          label = stringResource(priorityLabelRes(task.priority)),
+          style = style,
+          modifier = Modifier.testTag(TaskDetailsScreenTestTags.PRIORITY_BADGE),
+      )
+    }
+  }
   Text(
       task.title,
       style = MaterialTheme.typography.displaySmall,
@@ -410,6 +428,13 @@ private fun SubtitleText(text: String, tag: String) {
   )
 }
 
+/**
+ * The side padding of the two buttons that share the bottom row. Material's 24dp leaves too little
+ * room on a narrow phone: the label wraps and its second line is cut by the button. 8dp is what the
+ * longest label, the French "Rendre la tâche", needs at 320dp.
+ */
+private val PairedButtonPadding = PaddingValues(horizontal = 8.dp)
+
 /** The buttons at the bottom: only the actions the current status allows. */
 @Composable
 private fun Actions(
@@ -436,33 +461,39 @@ private fun Actions(
           shape = MaterialTheme.shapes.medium,
           colors =
               ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+          contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON),
       ) {
         Text(
             stringResource(R.string.details_give_back),
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
       }
       Button(
           onClick = onMarkDone,
           enabled = state.canMarkDone,
           shape = MaterialTheme.shapes.medium,
+          contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON),
       ) {
-        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(24.dp))
+        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(
             stringResource(R.string.details_mark_done),
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = 10.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
         )
       }
     }
   }
 }
 
-/** The failure in the theme's error colour, with a retry when there is no task to show. */
+/** The failed save or deletion in the theme's error colour, until the user dismisses it. */
 @Composable
-private fun ErrorLine(message: String, retry: Boolean, onRetry: () -> Unit, onDismiss: () -> Unit) {
+private fun ErrorLine(message: String, onDismiss: () -> Unit) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text(
         message,
@@ -471,14 +502,10 @@ private fun ErrorLine(message: String, retry: Boolean, onRetry: () -> Unit, onDi
         modifier = Modifier.weight(1f).testTag(TaskDetailsScreenTestTags.ERROR_MESSAGE),
     )
     TextButton(
-        onClick = if (retry) onRetry else onDismiss,
-        colors =
-            ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
+        onClick = onDismiss,
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.ERROR_ACTION),
     ) {
-      Text(stringResource(if (retry) R.string.details_retry else R.string.details_dismiss))
+      Text(stringResource(R.string.details_dismiss))
     }
   }
 }
@@ -535,6 +562,7 @@ private val previewTask =
             ),
         maxAssign = 1,
         ownerId = previewUser.uid,
+        priority = Priority.HIGH,
     )
 
 private val previewOtherUser = User("u2", "Yasser", "Ameur")
@@ -622,7 +650,7 @@ internal fun TaskDetailsLoadErrorPreview() {
       TaskDetailsUiState(
           currentUserId = previewUser.uid,
           isLoading = false,
-          errorMsg = R.string.task_details_load_failed,
+          hasLoadError = true,
       )
   AppTheme { TaskDetailsContent(state) }
 }
@@ -632,5 +660,16 @@ internal fun TaskDetailsLoadErrorPreview() {
 @Composable
 internal fun TaskDetailsSaveErrorPreview() {
   val state = previewState(TaskStatus.YOURS).copy(errorMsg = R.string.task_details_save_failed)
+  AppTheme { TaskDetailsContent(state) }
+}
+
+/**
+ * The task changed meanwhile: its latest version is shown, here taken by someone else, and the
+ * error offers Dismiss.
+ */
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+internal fun TaskDetailsTaskChangedPreview() {
+  val state = previewState(TaskStatus.TAKEN).copy(errorMsg = R.string.task_details_task_changed)
   AppTheme { TaskDetailsContent(state) }
 }

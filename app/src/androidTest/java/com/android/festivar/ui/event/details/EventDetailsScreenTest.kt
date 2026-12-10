@@ -8,7 +8,10 @@ import android.annotation.SuppressLint
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -44,6 +47,8 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.ZoneId
@@ -126,13 +131,28 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("tasks still open").assertIsDisplayed()
   }
 
-  /** Breaks if the map card is missing from the screen, or exposes a click action. */
+  /** Breaks if the map card is missing from the screen, or is not clickable. */
   @Test
-  fun mapCardIsDisplayedAndNotClickable() {
+  fun mapCardIsDisplayedAndClickable() {
     setContent(eventSameMonth)
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasNoClickAction()
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertHasClickAction()
+  }
+
+  /** Breaks if tapping the map card does not call the map callback, once. */
+  @Test
+  fun tappingTheMapCardCallsOnMapClickedOnce() {
+    var mapClicks = 0
+    setContent(eventSameMonth, onMapClicked = { mapClicks++ })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, mapClicks)
   }
 
   /** Breaks if a member without any right does not see the map card. */
@@ -155,12 +175,41 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
   }
 
+  /** Breaks if a member without any right cannot open the full map from the map card. */
+  @Test
+  fun aMemberWithoutRightsCanOpenTheFullMap() {
+    var mapClicks = 0
+    val event =
+        Event(
+            eventId = EVENT_ID,
+            ownerId = "owner",
+            title = "Fête de l'Asso 2026",
+            members = listOf(User(uid = "owner"), User(uid = "user")),
+            startDate = eventStartDate,
+            endDate = eventEndDate,
+            location = eventSameMonth.location,
+        )
+    setContent(event, currentUserId = "user", onMapClicked = { mapClicks++ })
+
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .performScrollTo()
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+
+    assertEquals(1, mapClicks)
+  }
+
   /** Breaks if an event without a position still shows a map card. */
   @Test
   fun mapCardIsAbsentWithoutALocation() {
     setContent(eventSameMonth.copy(location = null))
 
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
+    // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertDoesNotExist()
   }
 
   /** Breaks if the dates and the place are not on one line under the title. */
@@ -318,7 +367,7 @@ class EventDetailsScreenTest {
   fun displaysErrorWhenEventCannotBeFetched() {
     setContentFailingToFetch()
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
     assertTrue(
@@ -332,6 +381,28 @@ class EventDetailsScreenTest {
             .onAllNodesWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON)
             .fetchSemanticsNodes()
             .isEmpty()
+    )
+  }
+
+  /** Breaks if swiping down does not reload, or a failed reload hides the event or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheEventWithARetry() {
+    val stored = EventsRepositoryLocal(listOf(eventSameMonth))
+    var loads = 0
+    var fails = false
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            loads++
+            check(!fails) { "fetch failed" }
+            return stored.getEvent(eventId)
+          }
+        }
+    setContent(eventSameMonth, dataRepository = dataRepositoryWith(repository))
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = EventDetailsScreenTestTags.EVENT_NAME,
+        loads = { loads },
+        setFails = { fails = it },
     )
   }
 
@@ -378,6 +449,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("AR view")
   }
@@ -458,8 +530,8 @@ class EventDetailsScreenTest {
   }
 
   /**
-   * Breaks if the announcements row is not directly under the join code and above the members row,
-   * as in Figma, for instance back above the join code.
+   * Breaks if the announcements row is not below the join code row and above the Members card, for
+   * instance back above the join code.
    */
   @Test
   fun announcementsRowSitsBetweenTheJoinCodeAndTheMembers() {
@@ -528,11 +600,9 @@ class EventDetailsScreenTest {
     assertTrue(label.right <= code.left)
   }
 
-  /**
-   * Breaks if the join code row, or anything in it, can be clicked, for instance a share button.
-   */
+  /** Breaks if the join code row, or anything in it other than the share button, can be clicked. */
   @Test
-  fun joinCodeIsPlainText() {
+  fun joinCodeRowOnlyClickIsTheShareButton() {
     setContent(eventSameMonth)
 
     composeTestRule
@@ -545,7 +615,43 @@ class EventDetailsScreenTest {
                 hasAnyAncestor(hasTestTag(EventDetailsScreenTestTags.JOIN_CODE_ROW)),
             useUnmergedTree = true,
         )
-        .assertCountEquals(0)
+        .assertCountEquals(1)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .assert(hasClickAction())
+  }
+
+  /** Breaks if the organizer does not see the share button of the join code. */
+  @Test
+  fun organizerSeesTheShareButton() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if a volunteer (a visitor) does not see the share button of the join code. */
+  @Test
+  fun volunteerSeesTheShareButton() {
+    val volunteer = User(uid = "volunteer", name = "Vera V.")
+    setContent(eventSameMonth.addMember(volunteer), volunteer.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if a screen reader cannot say what the share button of the join code does. */
+  @Test
+  fun shareButtonHasAContentDescription() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON)
+        .assertContentDescriptionEquals(string(R.string.event_details_share_join_code))
   }
 
   /** Breaks if a screen reader no longer reads the join code row as its label then its code. */
@@ -756,6 +862,7 @@ class EventDetailsScreenTest {
       dataRepository: DataRepository = dataRepositoryWith(EventsRepositoryLocal(listOf(event))),
       onEventDeleted: () -> Unit = {},
       onChatsClicked: () -> Unit = {},
+      onMapClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
       onArClicked: (String) -> Unit = {},
@@ -770,6 +877,7 @@ class EventDetailsScreenTest {
             onAnnouncementsClicked = onAnnouncementsClicked,
             onChatsClicked = onChatsClicked,
             onEditClicked = onEditClicked,
+            onMapClicked = onMapClicked,
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,

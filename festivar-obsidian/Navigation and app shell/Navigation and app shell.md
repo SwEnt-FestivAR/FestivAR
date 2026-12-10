@@ -5,13 +5,13 @@ area: Navigation and app shell
 ---
 # Navigation and app shell
 
-The app shell is everything that surrounds the feature screens: the launcher activity `MainActivity`, the root composable `FestivAR` that builds the single `NavHost`, the route names in `AppScreens`, the sign-in gate `RequireSignedIn`, the bottom bar logic (`bottomBarStateFor`, `BottomBarNavigator`) and the Compose theme `AppTheme`. The app has one Compose activity with one flat navigation graph of 22 destinations; the settings screen is a second, View-based activity (`SettingsActivity`).
+The app shell is everything that surrounds the feature screens: the launcher activity `MainActivity`, the root composable `FestivAR` that builds the single `NavHost`, the route names in `AppScreens`, the sign-in gate `RequireSignedIn`, the bottom bar logic (`bottomBarStateFor`, `BottomBarNavigator`) and the Compose theme `AppTheme`. The app has one Compose activity with one flat navigation graph of 23 destinations; the settings screen is a second, View-based activity (`SettingsActivity`).
 
 ## Notes
 
 - [[App startup]]: what `MainActivity` and `FestivAR` create, the start destination, the sign-in gate, the manifest and permissions.
 - [[Navigation graph]]: every route with its arguments, its screen and who navigates to it, and how the feature graphs are registered.
-- [[Bottom bar]]: the three tabs, how the selected tab is derived from the route, and when the bar is shown.
+- [[Bottom bar]]: the four tabs, how the selected tab is derived from the route, and when the bar is shown.
 - [[Theme]]: colours, typography, dark mode.
 - [[Leftover template files]]: `SecondActivity`, `SimpleData.kt`, `C.kt` and other unused shell code.
 

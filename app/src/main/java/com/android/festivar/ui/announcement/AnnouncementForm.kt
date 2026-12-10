@@ -1,6 +1,9 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_TITLE_MAX_LENGTH
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.forms.FieldError
@@ -41,9 +44,17 @@ data class AnnouncementFormState(
   val contentError: FieldError?
     get() = if (contentEdited && content.isBlank()) FieldError.EMPTY_ANNOUNCEMENT_CONTENT else null
 
-  /** Whether the form can be saved: the title and the content are both required. */
+  /**
+   * Whether the form can be saved: the title and the content are both required, and their trimmed
+   * texts, which are the ones saved, are within [ANNOUNCEMENT_TITLE_MAX_LENGTH] and
+   * [ANNOUNCEMENT_CONTENT_MAX_LENGTH].
+   */
   val isValid: Boolean
-    get() = title.isNotBlank() && content.isNotBlank()
+    get() =
+        title.isNotBlank() &&
+            content.isNotBlank() &&
+            trimmedTitle.length <= ANNOUNCEMENT_TITLE_MAX_LENGTH &&
+            trimmedContent.length <= ANNOUNCEMENT_CONTENT_MAX_LENGTH
 
   /** The title as it is saved, without the spaces around it. */
   val trimmedTitle: String
@@ -59,7 +70,7 @@ data class AnnouncementFormState(
    * @param announcementId The id of the new announcement.
    * @param authorId The uid of the user publishing the announcement, who becomes its author.
    * @param updatedAt The time the announcement is published.
-   * @throws IllegalArgumentException if the title or the content is blank, or if [announcementId]
+   * @throws IllegalArgumentException if the form is not valid ([isValid]), or if [announcementId]
    *   or [authorId] is blank.
    */
   fun toAnnouncement(

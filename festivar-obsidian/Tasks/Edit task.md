@@ -1,5 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, tasks]
 area: Tasks
 ---
@@ -11,7 +13,7 @@ The form of [[Create task]], filled with an existing task. A member of the task'
 
 1. The screen is opened with "Edit task" in the menu of [[Task details]], with the id of the task.
 2. The screen calls `load()` once it is composed. Until the task is loaded, the top bar "Edit task" is shown over a centred spinner.
-3. If the load fails, the text "Unable to load the task." is shown with a "Retry" button, which calls `load()` again.
+3. If the load fails, the text "Unable to load the task." is shown with the shared `RetryButton` (tag `RetryButtonTestTags.BUTTON`), which calls `load()` again.
 4. If the user is not a member of the event or may not edit the task, the form is never filled: `canEdit` becomes false and the screen calls `onBack`.
 5. Otherwise the form is filled from the task (see [[Task form]] for the fields). The stored start and end are shown in the device's time zone, always with an explicit time. The estimated time is shown in whole minutes. The form allows the past (`allowPast = true`): a task that has ended can be saved without changing its dates, and an upcoming task can be moved into the past.
 6. The top bar reads "Edit task" and the button "Save changes". The button is enabled when the user can edit, the form is valid, the people needed are not fewer than the people already assigned, something changed compared to the stored task, and no save is running. Adding spaces around a text, or touching the title without changing it, is not a change.
@@ -24,7 +26,7 @@ The form of [[Create task]], filled with an existing task. A member of the task'
 
 What is saved: title, description, start, end, estimated time, priority and people needed come from the form. Assignees, `takenAt`, `spot`, `completed`, `voiceNote`, owner and event are kept from the task as it was loaded. The location is kept, with its coordinates, only if the Location text still equals the stored name (ignoring surrounding spaces); if the text was changed, the saved task has `location = null`. A code comment says the place search (issue 709) is meant to replace this.
 
-Two differences with the Create screen: the fields are not disabled during a save (the form's own `isSaving` is never set here; only the button is disabled through `canSave`), and going back is not blocked while a save runs (`TaskFormBackHandling` is called without `isSaving`).
+Two differences with the Create screen: the fields are not disabled during a save (the form's own `isSaving` is never set here; only the button is disabled through `canSave`), and going back is not blocked while a save runs (`FormBackHandling` is given `isSaving = { false }`).
 
 `editTask` overwrites the whole task, so a take or a completion saved by someone else between the load and the save can be lost; the code links issue 186 for this.
 
@@ -32,14 +34,14 @@ Two differences with the Create screen: the fields are not disabled during a sav
 
 `ui/task/edit/EditTaskScreen.kt`
 
-- `EditTaskScreen(viewModel: EditTaskViewModel, onBack, onSaved, modifier)`: collects `uiState`, calls `viewModel.load()` in a `LaunchedEffect(Unit)`, calls `onSaved` when `isSaved`, calls `onBack` when `canEdit` is false, and wraps the content in `TaskFormBackHandling(needsConfirmation = state.needsDiscardConfirmation, dialogTitle = R.string.edit_task_discard_title)`. Actions come from `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save)`.
+- `EditTaskScreen(viewModel: EditTaskViewModel, onBack, onSaved, modifier)`: collects `uiState`, calls `viewModel.load()` in a `LaunchedEffect(Unit)`, calls `onSaved` when `isSaved`, calls `onBack` when `canEdit` is false, and wraps the content in `FormBackHandling(isSaving = { false }, onBack = onBack, discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]). Actions come from `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save)`.
 - `EditTaskContent(state: EditTaskUiState, actions: CreateTaskActions, onRetry, modifier)`: stateless. When `state.task != null` it draws `CreateTaskContent` with `state.form.copy(errorMsg = state.errorMsg)`, `TaskFormLabels(R.string.edit_task, R.string.edit_task_save)`, `canSubmit = state.canSave` and `maxAssignError = state.maxAssignError`. When there is a load error and no load runs, it draws the private `LoadError` inside `NoForm`. Otherwise the spinner inside `NoForm`.
-- `EditTaskScreenTestTags`: `SCREEN`, `LOADING`, `LOAD_ERROR`, `LOAD_RETRY`. The fields keep the tags of `CreateTaskScreenTestTags`.
+- `EditTaskScreenTestTags`: `SCREEN`, `LOADING`, `LOAD_ERROR`. Retry carries `RetryButtonTestTags.BUTTON`. The fields keep the tags of `CreateTaskScreenTestTags`.
 - The file also holds five internal previews: `EditTaskLoadingPreview`, `EditTaskLoadErrorPreview`, `EditTaskLoadedPreview`, `EditTaskErrorsPreview` and `EditTaskDiscardDialogPreview`.
 
 ## ViewModel
 
-`EditTaskViewModel(taskId: String, currentUserId: () -> String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/edit/EditTaskViewModel.kt`. It uses `dataRepository.tasksRepository` and `dataRepository.eventsRepository`, and implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `taskId` throws `IllegalArgumentException` in `init`.
+`EditTaskViewModel(taskId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/edit/EditTaskViewModel.kt`. It uses `dataRepository.tasksRepository` and `dataRepository.eventsRepository`, and implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `taskId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each save.
 
 `EditTaskUiState`:
 
@@ -70,7 +72,7 @@ Calls `TasksRepository.getTask`, `TasksRepository.editTask` and `EventsRepositor
 
 - Route: `"EditTask/{taskId}"`, built with `AppScreens.editTask(taskId)`. `taskId` is a required, non-blank string.
 - Reached from `TaskDetailsNavigator.onEdit` (with `launchSingleTop = true`).
-- The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `{ firebaseUser.uid }`.
+- The destination is wrapped in `RequireSignedIn`. The ViewModel is scoped to the back stack entry, without a key, and receives `firebaseUser.uid`.
 - Both `onBack` and `onSaved` pop the back stack, returning to [[Task details]].
 - The bottom bar is hidden on this screen.
 

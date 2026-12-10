@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -54,11 +55,11 @@ The composable holds no state of its own.
 
 ## ViewModel
 
-`AnnouncementFeedViewModel(eventId, dataRepository, currentUserId, clock)` in `ui/announcement/feed/AnnouncementFeedViewModel.kt`.
+`AnnouncementFeedViewModel(eventId, dataRepository, userId, clock)` in `ui/announcement/feed/AnnouncementFeedViewModel.kt`.
 
 - `eventId: String`: the event whose announcements are shown.
 - `dataRepository: DataRepository`: only `dataRepository.eventsRepository` (`EventsRepository`) is used.
-- `currentUserId: () -> String`: the uid of the signed-in user, asked at each fetch.
+- `userId: String`: the uid of the signed-in user. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each fetch.
 - `clock: Clock`: gives the time zone of the times and of the day sections. `Clock.systemDefaultZone()` by default.
 
 `AnnouncementFeedUIState`:
@@ -101,8 +102,8 @@ State is exposed as `uiState: StateFlow<AnnouncementFeedUIState>`.
 - The destination is wrapped in `RequireSignedIn`, which opens the login when nobody is signed in (see [[Authentication]]). The ViewModel is created with `viewModel { ... }`, scoped to the back stack entry.
 - `AnnouncementFeedNavigator(navController, backStackEntry)`:
   - `onBack`: pops the back stack only if the feed is the current entry, so a second tap during the exit transition does nothing.
-  - `onAddAnnouncement(eventId)`: navigates to `AppScreens.createAnnouncement(eventId)`.
-  - `onSelectAnnouncement(eventId, announcementId)`: navigates to `AppScreens.announcementDetails(eventId, announcementId)`.
+  - `onAddAnnouncement(eventId)`: navigates to `AppScreens.createAnnouncement(eventId)`, only while the feed is the current entry, so two taps handled before the next frame open one screen.
+  - `onSelectAnnouncement(eventId, announcementId)`: navigates to `AppScreens.announcementDetails(eventId, announcementId)`, only while the feed is the current entry.
 
 ## Files
 

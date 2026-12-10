@@ -35,6 +35,15 @@ class FormFieldsTest {
     )
   }
 
+  /** Breaks if PEOPLE_OUT_OF_RANGE is mapped to another message. */
+  @Test
+  fun peopleOutOfRangeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_people_out_of_range,
+        fieldErrorMessageRes(FieldError.PEOPLE_OUT_OF_RANGE),
+    )
+  }
+
   /** Breaks if EMPTY_TITLE is mapped to another message. */
   @Test
   fun emptyTitleMapsToItsString() {
@@ -86,6 +95,15 @@ class FormFieldsTest {
     assertEquals(
         R.string.field_error_invalid_estimated_time,
         fieldErrorMessageRes(FieldError.INVALID_ESTIMATED_TIME),
+    )
+  }
+
+  /** Breaks if TOO_LONG_ESTIMATED_TIME is mapped to another message. */
+  @Test
+  fun tooLongEstimatedTimeMapsToItsString() {
+    assertEquals(
+        R.string.field_error_too_long_estimated_time,
+        fieldErrorMessageRes(FieldError.TOO_LONG_ESTIMATED_TIME),
     )
   }
 
@@ -147,13 +165,5 @@ class FormFieldsTest {
   @Test
   fun limitEdit_emojiThatFits_isKept() {
     assertEquals("a😀", limitEdit(old = "a", new = "a😀b", maxLength = 3))
-  }
-
-  /** Breaks if a field without a limit cuts the text typed, however long it is. */
-  @Test
-  fun limitEdit_noMaxLength_keepsALongText() {
-    val long = "a".repeat(DEFAULT_MAX_LENGTH * 2)
-
-    assertEquals(long, limitEdit(old = "", new = long, maxLength = NO_MAX_LENGTH))
   }
 }

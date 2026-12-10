@@ -1,7 +1,14 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.chat
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,6 +34,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,22 +67,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.festivar.R
+import com.android.festivar.model.audio.PlayerState
+import com.android.festivar.model.chat.CHAT_MESSAGE_MAX_LENGTH
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
+import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
+import com.android.festivar.ui.voicenote.VoiceNoteRecordBar
+import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
@@ -80,7 +101,6 @@ object ChatScreenTestTags {
   const val TITLE = "chatScreenTitle"
   const val LOADING = "chatScreenLoading"
   const val ERROR = "chatScreenError"
-  const val RETRY = "chatScreenRetry"
   const val MESSAGE_LIST = "chatScreenMessageList"
   const val INPUT_FIELD = "chatScreenInputField"
   const val SEND_BUTTON = "chatScreenSendButton"
@@ -108,14 +128,35 @@ fun ChatScreen(
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val voiceNoteState by viewModel.voiceNoteUiState.collectAsStateWithLifecycle()
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadChat() }
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
+  LaunchedEffect(uiState.isChatUnavailable) {
+    if (uiState.isChatUnavailable) {
+      delay(1_500)
+      onBack()
+    }
+  }
 
   val context = LocalContext.current
   val computedTitle = uiState.chat?.name?.ifBlank { chatTitle } ?: chatTitle
 
+  val voiceNoteCallbacks =
+      rememberChatVoiceCallbacks(
+          onStartRecording = viewModel::startRecording,
+          onFinishRecording = viewModel::finishRecording,
+          onConfirmSend = viewModel::confirmSendVoice,
+          onCancelSend = viewModel::cancelSendVoice,
+          onRetry = viewModel::retryVoice,
+          onDismissRecordingFailed = viewModel::dismissRecordingFailed,
+          onMicPermissionResult = viewModel::onMicPermissionResult,
+          micDenied = voiceNoteState.micDenied,
+      )
+
   ChatContent(
       state = uiState,
+      voiceNoteState = voiceNoteState,
+      voiceNoteCallbacks = voiceNoteCallbacks,
       currentUserId = viewModel.currentUserId,
       modifier = modifier,
       chatTitle = computedTitle,
@@ -124,10 +165,65 @@ fun ChatScreen(
       onSendImageMessage = { uri, text ->
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
       },
+      onTogglePlay = viewModel::togglePlay,
       onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
+      messageDraft = uiState.messageDraft,
+      onMessageDraftChange = viewModel::updateMessageDraft,
+      onDeleteMessage = viewModel::deleteMessage,
   )
 }
+
+@Composable
+internal fun rememberChatVoiceCallbacks(
+    onStartRecording: () -> Unit,
+    onFinishRecording: () -> Unit,
+    onConfirmSend: () -> Unit,
+    onCancelSend: () -> Unit,
+    onRetry: () -> Unit,
+    onDismissRecordingFailed: () -> Unit,
+    onMicPermissionResult: (Boolean) -> Unit,
+    micDenied: Boolean,
+): VoiceNoteCallbacks {
+  val context = LocalContext.current
+  val request =
+      rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onMicPermissionResult(granted)
+      }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    if (micDenied) onMicPermissionResult(context.hasMicrophone())
+  }
+  return remember(context, request) {
+    VoiceNoteCallbacks(
+        onTogglePlay = {},
+        onDelete = {},
+        onConfirmDelete = {},
+        onDismissDelete = {},
+        onRecordStart = {
+          if (context.hasMicrophone()) onStartRecording()
+          else request.launch(Manifest.permission.RECORD_AUDIO)
+        },
+        onRecordRelease = onFinishRecording,
+        onConfirmSend = onConfirmSend,
+        onCancelSend = onCancelSend,
+        onDismissRecordingFailed = onDismissRecordingFailed,
+        onRetry = onRetry,
+        onOpenSettings = { context.openAppSettings() },
+    )
+  }
+}
+
+private fun Context.hasMicrophone() =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+private fun Context.openAppSettings() =
+    startActivity(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        )
+    )
 
 /**
  * Stateless content composable for [ChatScreen].
@@ -153,20 +249,85 @@ fun ChatContent(
     onBack: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
+    onTogglePlay: (String) -> Unit = {},
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
+    messageDraft: String? = null,
+    onMessageDraftChange: ((String) -> Unit)? = null,
+    onDeleteMessage: (String) -> Unit = {},
+    voiceNoteState: VoiceNoteUiState = VoiceNoteUiState(),
+    voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
 ) {
-  var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-  var textInput by remember { mutableStateOf("") }
+  var selectedImageUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+  var localMessageDraft by remember { mutableStateOf("") }
+  val textInput = messageDraft ?: localMessageDraft
+  var showLeaveConfirmation by remember { mutableStateOf(false) }
+  fun updateMessageDraft(value: String) {
+    val limitedValue = value.take(CHAT_MESSAGE_MAX_LENGTH)
+    if (onMessageDraftChange != null) {
+      onMessageDraftChange(limitedValue)
+    } else {
+      localMessageDraft = limitedValue
+    }
+  }
+  fun requestBack() {
+    if (textInput.isNotBlank() || selectedImageUri != null) {
+      showLeaveConfirmation = true
+    } else {
+      onBack()
+    }
+  }
+  BackHandler(enabled = !state.isChatUnavailable) { requestBack() }
+  if (showLeaveConfirmation) {
+    AlertDialog(
+        onDismissRequest = { showLeaveConfirmation = false },
+        title = { Text(stringResource(R.string.chat_unsent_exit_title)) },
+        text = { Text(stringResource(R.string.chat_unsent_exit_message)) },
+        confirmButton = {
+          TextButton(
+              onClick = {
+                showLeaveConfirmation = false
+                onBack()
+              },
+          ) {
+            Text(stringResource(R.string.chat_unsent_discard))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { showLeaveConfirmation = false }) {
+            Text(stringResource(R.string.chat_unsent_stay))
+          }
+        },
+    )
+  }
   var pendingImageSend by remember { mutableStateOf(false) }
+  var isVoiceRecordingMode by remember { mutableStateOf(false) }
+
+  val showVoiceBar =
+      isVoiceRecordingMode ||
+          voiceNoteState.isRecording ||
+          voiceNoteState.pending != null ||
+          voiceNoteState.sendFailed
+
+  BackHandler(enabled = showVoiceBar) {
+    isVoiceRecordingMode = false
+    voiceNoteCallbacks.onCancelSend()
+    voiceNoteCallbacks.onDismissRecordingFailed()
+  }
+
   LaunchedEffect(state.isSending, state.errorMsg) {
     if (pendingImageSend && !state.isSending) {
       pendingImageSend = false
       if (state.errorMsg == null) {
         selectedImageUri = null
-        textInput = ""
+        updateMessageDraft("")
       }
+    }
+  }
+  LaunchedEffect(voiceNoteState.pending) {
+    if (voiceNoteState.pending == null && !voiceNoteState.isRecording) {
+      isVoiceRecordingMode = false
     }
   }
   val photoPicker =
@@ -192,7 +353,7 @@ fun ChatContent(
             },
             navigationIcon = {
               IconButton(
-                  onClick = onBack,
+                  onClick = ::requestBack,
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
               ) {
                 Icon(
@@ -208,24 +369,31 @@ fun ChatContent(
         )
       },
       bottomBar = {
-        ChatInputBar(
-            canSend = state.canSend,
-            selectedImageUri = selectedImageUri,
-            textInput = textInput,
-            onTextInputChange = { textInput = it },
-            onSendMessage = { text ->
-              val imageUri = selectedImageUri
-              if (imageUri != null) {
-                pendingImageSend = true
-                onSendImageMessage(imageUri, text)
-              } else {
-                onSendMessage(text)
-                textInput = ""
-              }
-            },
-            onAttachImageClick = { launchPicker("image/*") },
-            onRemoveSelectedImage = { selectedImageUri = null },
-        )
+        if (showVoiceBar) {
+          FixedBottomBar {
+            VoiceNotePlaybackNotice(voiceNoteState, voiceNoteCallbacks)
+            VoiceNoteRecordBar(voiceNoteState, voiceNoteCallbacks)
+          }
+        } else {
+          ChatInputBar(
+              canSend = state.canSend,
+              selectedImageUri = selectedImageUri,
+              textInput = textInput,
+              onTextInputChange = ::updateMessageDraft,
+              onSendMessage = { text ->
+                val imageUri = selectedImageUri
+                if (imageUri != null) {
+                  pendingImageSend = true
+                  onSendImageMessage(imageUri, text.trim())
+                } else {
+                  onSendMessage(text.trim())
+                }
+              },
+              onAttachImageClick = { launchPicker("image/*") },
+              onRemoveSelectedImage = { selectedImageUri = null },
+              onMicClick = { isVoiceRecordingMode = true },
+          )
+        }
       },
   ) { innerPadding ->
     Column(
@@ -239,13 +407,27 @@ fun ChatContent(
           onRetry = onRetry,
           setPendingImageSend = { pendingImageSend = it },
       )
-
       ChatBodyContent(
           state = state,
+          voiceNoteState = voiceNoteState,
           currentUserId = currentUserId,
           clockToday = clockToday,
+          onDeleteMessage = onDeleteMessage,
+          onTogglePlay = onTogglePlay,
       )
     }
+  }
+
+  if (voiceNoteState.showSendDialog) {
+    FestivarConfirmDialog(
+        title = stringResource(R.string.voice_note_send_title),
+        message = stringResource(R.string.voice_note_send_body),
+        confirmText = stringResource(R.string.voice_note_send_confirm),
+        dismissText = stringResource(R.string.action_cancel),
+        onConfirm = voiceNoteCallbacks.onConfirmSend,
+        onDismiss = voiceNoteCallbacks.onCancelSend,
+        destructive = false,
+    )
   }
 }
 
@@ -261,7 +443,7 @@ private fun ChatErrorMessage(
   errorMsg?.let { errorRes ->
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -270,20 +452,17 @@ private fun ChatErrorMessage(
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
-      TextButton(
+      RetryButton(
           onClick = {
-            val imageUri = selectedImageUri
-            if (imageUri != null) {
+            if (selectedImageUri != null) {
               setPendingImageSend(true)
-              onSendImageMessage(imageUri, textInput)
+              onSendImageMessage(selectedImageUri, textInput)
             } else {
               onRetry()
             }
           },
-          modifier = Modifier.testTag(ChatScreenTestTags.RETRY),
-      ) {
-        Text(stringResource(R.string.chat_retry))
-      }
+          compact = true,
+      )
     }
   }
 }
@@ -291,8 +470,11 @@ private fun ChatErrorMessage(
 @Composable
 private fun ChatBodyContent(
     state: ChatUiState,
+    voiceNoteState: VoiceNoteUiState,
     currentUserId: String,
     clockToday: LocalDate,
+    onDeleteMessage: (String) -> Unit,
+    onTogglePlay: (String) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
     Box(
@@ -321,9 +503,12 @@ private fun ChatBodyContent(
       } else {
         ChatMessagesList(
             chat = chat,
+            voiceNoteState = voiceNoteState,
             currentUserId = currentUserId,
             authors = state.authors,
             clockToday = clockToday,
+            onDeleteMessage = onDeleteMessage,
+            onTogglePlay = onTogglePlay,
         )
       }
     }
@@ -333,13 +518,20 @@ private fun ChatBodyContent(
 @Composable
 private fun ChatMessagesList(
     chat: Chat,
+    voiceNoteState: VoiceNoteUiState,
     currentUserId: String,
     authors: Map<String, User>,
     clockToday: LocalDate,
+    onDeleteMessage: (String) -> Unit,
+    onTogglePlay: (String) -> Unit,
 ) {
   val listState = rememberLazyListState()
   val groupedMessages =
       remember(chat.messages) { chat.messages.groupBy { it.sentAt.toLocalDate() } }
+  LaunchedEffect(chat.messages) {
+    val lastIndex = groupedMessages.entries.sumOf { 1 + it.value.size } - 1
+    listState.animateScrollToItem(lastIndex)
+  }
 
   LazyColumn(
       state = listState,
@@ -384,6 +576,16 @@ private fun ChatMessagesList(
               authorUser?.name ?: message.authorId
             }
         val formattedTime = formatTime(message.sentAt.toLocalTime())
+        val voiceContent = message.content as? MessageContent.Voice
+        val isPlaying =
+            (voiceNoteState.player as? PlayerState.Playing)?.audioUrl ==
+                voiceContent?.voiceNote?.audioUrl
+        // Only the voice message that plays or is paused shows how far it was played.
+        val isPaused =
+            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl ==
+                voiceContent?.voiceNote?.audioUrl
+        val position =
+            voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
         ChatMessageRow(
             message = message,
@@ -391,6 +593,10 @@ private fun ChatMessagesList(
             authorUser = authorUser,
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
+            onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
+            isPlaying = isPlaying,
+            onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            position = position,
         )
       }
     }
@@ -418,6 +624,7 @@ private fun ChatInputBar(
     onSendMessage: (String) -> Unit,
     onAttachImageClick: () -> Unit,
     onRemoveSelectedImage: () -> Unit,
+    onMicClick: () -> Unit,
 ) {
   val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
 
@@ -475,14 +682,41 @@ private fun ChatInputBar(
                 },
         )
       }
-      Spacer(Modifier.width(8.dp))
+      Spacer(Modifier.width(4.dp))
+      IconButton(
+          onClick = onMicClick,
+          enabled = canSend,
+          modifier = Modifier.testTag("chatScreenMicButton"),
+      ) {
+        Icon(
+            imageVector = Icons.Default.Mic,
+            contentDescription = stringResource(R.string.voice_note_record),
+            tint =
+                if (canSend) {
+                  MaterialTheme.colorScheme.primary
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                },
+        )
+      }
+      Spacer(Modifier.width(4.dp))
       OutlinedTextField(
           value = textInput,
-          onValueChange = onTextInputChange,
+          onValueChange = { onTextInputChange(it.take(CHAT_MESSAGE_MAX_LENGTH)) },
+          enabled = canSend,
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
           shape = RoundedCornerShape(24.dp),
+          supportingText = {
+            Text(
+                stringResource(
+                    R.string.chat_input_character_count,
+                    textInput.length,
+                    CHAT_MESSAGE_MAX_LENGTH,
+                )
+            )
+          },
           colors =
               OutlinedTextFieldDefaults.colors(
                   unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -558,9 +792,12 @@ internal fun ChatScreenPreview() {
                 authors = mapOf("u1" to userCamille, "u2" to userManon),
                 isLoading = false,
             ),
+        voiceNoteState = VoiceNoteUiState(),
+        voiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
         currentUserId = "u2",
         chatTitle = "General",
         clockToday = LocalDate.of(2026, 10, 17),
+        onTogglePlay = {},
     )
   }
 }

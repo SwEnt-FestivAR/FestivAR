@@ -4,7 +4,6 @@ package com.android.festivar.ui.components.map
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +14,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
-import com.android.festivar.ui.theme.AppTheme
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraPositionState
@@ -34,39 +32,16 @@ class FestivarMapCameraTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** Breaks if the map no longer looks at EPFL when it is given no location. */
+  /** Breaks if the camera is centred anywhere but on the center it is given, for example EPFL. */
   @Test
-  fun cameraPosition_withoutLocation_looksAtEpfl() {
-    val target = cameraPositionFor(emptyList()).target
+  fun cameraState_isCentredOnTheCameraCenter() {
+    val center = GeoPosition(48.0, 7.0)
+    lateinit var state: CameraPositionState
+    composeTestRule.setContent { state = rememberFestivarCameraState(center) }
+    composeTestRule.waitForIdle()
 
-    assertEquals(EPFL_LOCATION.latitude, target.latitude, 0.0)
-    assertEquals(EPFL_LOCATION.longitude, target.longitude, 0.0)
-  }
-
-  /** Breaks if the map looks anywhere but at its only location, for example EPFL. */
-  @Test
-  fun cameraPosition_withOneLocation_looksAtIt() {
-    val target = cameraPositionFor(listOf(EPFL_LOCATION)).target
-
-    assertEquals(EPFL_LOCATION.latitude, target.latitude, 0.0)
-    assertEquals(EPFL_LOCATION.longitude, target.longitude, 0.0)
-  }
-
-  /**
-   * Breaks if the camera is put on the first, the last or the median location, not on the average
-   * of all of them.
-   */
-  @Test
-  fun cameraPosition_withSeveralLocations_looksAtTheirBarycenter() {
-    // The barycenter, (48.0, 7.0), is none of the three points.
-    val target =
-        cameraPositionFor(
-                listOf(GeoPosition(46.0, 6.0), GeoPosition(48.0, 8.0), GeoPosition(50.0, 7.0))
-            )
-            .target
-
-    assertEquals(48.0, target.latitude, 1e-9)
-    assertEquals(7.0, target.longitude, 1e-9)
+    assertEquals(center.latitude, state.position.target.latitude, 0.0)
+    assertEquals(center.longitude, state.position.target.longitude, 0.0)
   }
 
   /** Breaks if the dark map style is not valid JSON, which Google Maps ignores without a word. */
@@ -124,46 +99,19 @@ class FestivarMapCameraTest {
     }
   }
 
-  /** Breaks if the map no longer reads a dark theme as dark. */
-  @Test
-  fun colorScheme_ofTheDarkTheme_isDark() {
-    var isDark = false
-    composeTestRule.setContent {
-      AppTheme(darkTheme = true) { isDark = MaterialTheme.colorScheme.isDark() }
-    }
-
-    composeTestRule.waitForIdle()
-
-    assertTrue(isDark)
-  }
-
-  /** Breaks if the map reads a light theme as dark. */
-  @Test
-  fun colorScheme_ofTheLightTheme_isNotDark() {
-    var isDark = true
-    composeTestRule.setContent {
-      AppTheme(darkTheme = false) { isDark = MaterialTheme.colorScheme.isDark() }
-    }
-
-    composeTestRule.waitForIdle()
-
-    assertFalse(isDark)
-  }
-
   /**
-   * Breaks if the camera stays where it was when the locations change after the first display, for
-   * example when an event is loaded after its screen is shown (empty list, so EPFL, then the
-   * event).
+   * Breaks if the camera stays where it was when the camera center changes after the first display,
+   * for example when an event is loaded after its screen is shown (EPFL, then the event).
    */
   @Test
-  fun cameraState_whenTheLocationsChange_movesToTheNewBarycenter() {
-    var locations by mutableStateOf(emptyList<GeoPosition>())
+  fun cameraState_whenTheCameraCenterChanges_movesToTheNewCenter() {
+    var center by mutableStateOf(EPFL_LOCATION)
     lateinit var state: CameraPositionState
-    composeTestRule.setContent { state = rememberFestivarCameraState(locations) }
+    composeTestRule.setContent { state = rememberFestivarCameraState(center) }
     composeTestRule.waitForIdle()
     assertEquals(EPFL_LOCATION.latitude, state.position.target.latitude, 0.0)
 
-    composeTestRule.runOnIdle { locations = listOf(GeoPosition(46.0, 6.0), GeoPosition(48.0, 8.0)) }
+    composeTestRule.runOnIdle { center = GeoPosition(47.0, 7.0) }
     composeTestRule.waitForIdle()
 
     assertEquals(47.0, state.position.target.latitude, 1e-9)
@@ -171,21 +119,17 @@ class FestivarMapCameraTest {
   }
 
   /**
-   * Breaks if the camera is put back on the barycenter each time the caller recomposes with the
-   * same locations in a new list, which undoes the user's panning.
+   * Breaks if the camera is put back on the center each time the caller recomposes with the same
+   * center in a new object, which undoes the user's panning.
    */
   @Test
-  fun cameraState_withTheSameLocationsInANewList_staysWhereTheUserLeftIt() {
+  fun cameraState_withTheSameCenterInANewObject_staysWhereTheUserLeftIt() {
     var recompositions by mutableIntStateOf(0)
     lateinit var state: CameraPositionState
     composeTestRule.setContent {
       // Reading `recompositions` makes this block recompose each time it changes. `* 0.0` keeps
-      // the value at 46.0: the points stay the same and only the list is a new object, as
-      // `listOf(...)` is in a caller.
-      state =
-          rememberFestivarCameraState(
-              listOf(GeoPosition(46.0 + recompositions * 0.0, 6.0), GeoPosition(48.0, 8.0))
-          )
+      // the value at 46.0: the point stays the same and only the object is new.
+      state = rememberFestivarCameraState(GeoPosition(46.0 + recompositions * 0.0, 6.0))
     }
     composeTestRule.waitForIdle()
     val movedByTheUser = CameraPosition.fromLatLngZoom(LatLng(10.0, 20.0), 5f)

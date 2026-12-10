@@ -3,10 +3,13 @@ package com.android.festivar.ui.components.map
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -17,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
@@ -28,6 +32,7 @@ import com.android.festivar.model.map.Location
  *
  * @property list The menu under the field, whatever it holds.
  * @property result Each suggestion of the menu.
+ * @property divider Each line between two suggestions.
  * @property attribution The "© OpenStreetMap contributors" credit.
  * @property noResult The "No place found" message.
  * @property error The "Search is not available" message.
@@ -38,9 +43,26 @@ data class LocationSearchTags(
     val attribution: String = "locationSearchAttribution",
     val noResult: String = "locationSearchNoResult",
     val error: String = "locationSearchError",
+    val divider: String = "locationSearchDivider",
 )
 
-private val MessageVerticalPadding = 8.dp
+/** Above and below each line of the menu, so that a name that wraps stays clear of the dividers. */
+private val LineVerticalPadding = 8.dp
+
+/** The padding the menu already puts at each side of its items. */
+private val ItemHorizontalPadding =
+    MenuDefaults.DropdownMenuItemContentPadding.calculateStartPadding(LayoutDirection.Ltr)
+
+/**
+ * The width of the icon of a suggestion, and the gap between it and the name. Material 3 keeps
+ * these two values private in `DropdownMenuItem` (a 24dp icon, then 12dp), so they are copied here.
+ * If a Material update changes them, the divider drifts from the name: check the previews.
+ */
+private val ItemIconSize = 24.dp
+private val ItemIconGap = 12.dp
+
+/** Where the name of a suggestion starts, and so the divider above it. */
+private val DividerStartPadding = ItemHorizontalPadding + ItemIconSize + ItemIconGap
 
 /** The corners of the menu, as in the Figma frames: rounder than the default menu. */
 internal val locationMenuShape: Shape
@@ -65,8 +87,9 @@ internal fun LocationSearchState.hasSuggestions(): Boolean =
     }
 
 /**
- * What a menu under a location field holds for [state]: the places found, then the credit, or the
- * message that none was found or that the search failed. It is meant for the content of the menu.
+ * What a menu under a location field holds for [state]: the places found, a line between each, then
+ * the credit, or the message that none was found or that the search failed. It is meant for the
+ * content of the menu.
  *
  * It shows nothing for [LocationSearchState.Idle] and [LocationSearchState.Searching], which have
  * no frame in Figma.
@@ -84,13 +107,16 @@ internal fun LocationSuggestions(
     LocationSearchState.Idle,
     LocationSearchState.Searching -> Unit
     is LocationSearchState.Results -> {
-      state.locations.forEach { location ->
+      state.locations.forEachIndexed { index, location ->
+        if (index > 0) SuggestionDivider(Modifier.testTag(tags.divider))
         DropdownMenuItem(
             text = { Text(location.name) },
             onClick = { onSelect(location) },
             // Decorative: the name next to it already says what the line is.
             leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
             modifier = Modifier.testTag(tags.result),
+            contentPadding =
+                PaddingValues(horizontal = ItemHorizontalPadding, vertical = LineVerticalPadding),
         )
       }
       // The credit the Nominatim usage policy requires.
@@ -116,9 +142,18 @@ internal fun LocationSuggestions(
   }
 }
 
+/** The line that tells two suggestions apart, since long addresses wrap over several lines. */
+@Composable
+private fun SuggestionDivider(modifier: Modifier = Modifier) {
+  HorizontalDivider(
+      modifier = modifier.padding(start = DividerStartPadding),
+      color = MaterialTheme.colorScheme.outlineVariant,
+  )
+}
+
 /** The padding of the lines of a menu that are not items, aligned with the text of the items. */
 private fun Modifier.messagePadding(): Modifier =
-    padding(MenuDefaults.DropdownMenuItemContentPadding).padding(vertical = MessageVerticalPadding)
+    padding(MenuDefaults.DropdownMenuItemContentPadding).padding(vertical = LineVerticalPadding)
 
 /** A title and a hint, for a search that has no place to offer. */
 @Composable

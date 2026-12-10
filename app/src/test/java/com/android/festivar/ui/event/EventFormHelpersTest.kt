@@ -110,15 +110,6 @@ class EventFormHelpersTest {
     val zone = ZoneId.of("Europe/Zurich")
 
     assertEquals(
-        ZonedDateTime.of(date, time.plusHours(2), zone),
-        computeEndDateTime(date, time.plusHours(2), zone),
-    )
-    assertEquals(
-        ZonedDateTime.of(date, time, zone),
-        computeStartDateTime(date, time, zone),
-    )
-    assertNull(computeStartDateTime(null, null, zone))
-    assertEquals(
         com.android.festivar.ui.components.forms.FieldError.EMPTY_EVENT_NAME,
         validateEventName(" ", true),
     )

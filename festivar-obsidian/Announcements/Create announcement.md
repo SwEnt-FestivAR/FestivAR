@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -12,10 +13,9 @@ The form that publishes a new announcement in an event: a title, a description a
 1. The screen opens from the "Add announcement" button of the [[Announcement feed]], which is shown only to users who may create.
 2. The form (see [[Announcement form]]) starts empty with the priority "Info". The top bar reads "Create announcement" and the button reads "Publish".
 3. When the screen opens, the ViewModel loads the event to check the user's role. If the user is not a member or their role cannot create announcements, the screen leaves (`onBack`). If this load fails, nothing changes and the form stays open.
-4. "Publish" is enabled when the title and the description are both not blank, no save is running, nothing was published yet and the user may create. Field errors: "Give the announcement a title" and "Write the announcement", each shown once its field was edited and is blank. Limits: title 80 characters, description 500 characters.
+4. "Publish" is enabled when the title and the description are both not blank and within their limits, no save is running, nothing was published yet and the user may create. Field errors: "Give the announcement a title" and "Write the announcement", each shown once its field was edited and is blank. Limits: title 80 characters, description 500 characters.
 5. Tapping "Publish":
-   - if nobody is signed in (blank uid), nothing is saved and "Unable to publish the announcement." is shown;
-   - otherwise the inputs lock and the button shows a spinner (content description "Publishing");
+   - the inputs lock and the button shows a spinner (content description "Publishing");
    - the event is read again and the role checked again. If the role no longer allows it, nothing is saved and the screen leaves;
    - otherwise the announcement is added to the event with the trimmed title and description, the chosen priority, no links, not pinned, and `updatedAt` = the time of the first "Publish" tap;
    - on success the screen leaves (`onPublished`) back to the feed, which reloads on resume.
@@ -24,7 +24,7 @@ The form that publishes a new announcement in an event: a title, a description a
    - if it is not stored, or the check fails, "Unable to publish the announcement." is shown above the button and the user can tap "Publish" again. A retry reuses the same announcement id and the same time, so it cannot create a duplicate or move the announcement in the feed.
 7. Going back with something typed (a non-empty title or description, or a priority other than "Info") opens the discard dialog "Discard this announcement?" / "What you typed will be lost." with "Discard" and "Keep editing". With nothing typed, back leaves at once. During a save, back does nothing.
 
-An event can hold at most 100 announcements (`MAX_ANNOUNCEMENTS_PER_EVENT`). Adding one more is refused by the repository and ends as "Unable to publish the announcement."
+An event can hold at most 100 announcements (`MAX_ANNOUNCEMENTS_PER_EVENT`). Adding one more is refused by the repository and ends as "Unable to publish the announcement." A title over 80 or a description over 500 characters cannot even be built (`Announcement.init`), and the form never offers one (`isValid`).
 
 There is no offline handling in this code beyond the timeout above.
 
@@ -43,10 +43,10 @@ The only state held in composables is the `askToDiscard` flag of `AnnouncementFo
 
 ## ViewModel
 
-`CreateAnnouncementViewModel(eventId, currentUserId, dataRepository, clock, saveTimeoutMs)` in `ui/announcement/create/CreateAnnouncementViewModel.kt`. It implements `AnnouncementFormEditor`.
+`CreateAnnouncementViewModel(eventId, userId, dataRepository, clock, saveTimeoutMs)` in `ui/announcement/create/CreateAnnouncementViewModel.kt`. It implements `AnnouncementFormEditor`.
 
 - `eventId: String`: must not be blank (`init` throws `IllegalArgumentException`).
-- `currentUserId: () -> String`: asked when the role is loaded and again at each "Publish".
+- `userId: String`: the uid of the signed-in user, who becomes the author. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each "Publish".
 - `dataRepository: DataRepository`: only `eventsRepository` (`EventsRepository`) is used.
 - `clock: Clock`: gives the publication time, `Clock.systemDefaultZone()` by default.
 - `saveTimeoutMs: Long`: `ANNOUNCEMENT_SAVE_TIMEOUT_MS` (15 000 ms) by default.
@@ -66,7 +66,7 @@ Computed: `hasChanges` (title or content not empty, or priority not `INFO`), `ne
 Functions:
 - `init`: launches `loadPermission()` in `viewModelScope`: `eventsRepository.getEvent(eventId)`, then sets `canCreateAnnouncement` to `userId in event.roles && event.canAct(userId, Permission.CAN_CREATE_ANNOUNCEMENT)`. A failed load is logged and changes nothing.
 - `applyEdit(change)`: applies a form change unless `isPublished`. `updateTitle`, `updateContent` and `updatePriority` come from `AnnouncementFormEditor`.
-- `publish()`: returns if `!canPublish`. Takes a snapshot of the form. A blank uid sets the save error and returns. Picks `pendingId` (or `eventsRepository.getNewUid()`) and `pendingUpdatedAt` (or `ZonedDateTime.now(clock)`) and keeps both for retries. Builds the announcement with `form.toAnnouncement(id, authorId, updatedAt)`. Sets `isSaving = true`, `errorMsg = null`, then launches in `viewModelScope` inside `withTimeout(saveTimeoutMs)`: `getEvent`, role check, then either `addAnnouncement(eventId, announcement)` and `isPublished = true`, or `canCreateAnnouncement = false`. A timeout or any other exception goes to `onPublishFailed`; a plain `CancellationException` resets `isSaving` and is rethrown.
+- `publish()`: returns if `!canPublish`. Takes a snapshot of the form. Picks `pendingId` (or `eventsRepository.getNewUid()`) and `pendingUpdatedAt` (or `ZonedDateTime.now(clock)`) and keeps both for retries. Builds the announcement with `form.toAnnouncement(id, userId, updatedAt)`. Sets `isSaving = true`, `errorMsg = null`, then launches in `viewModelScope` inside `withTimeout(saveTimeoutMs)`: `getEvent`, role check, then either `addAnnouncement(eventId, announcement)` and `isPublished = true`, or `canCreateAnnouncement = false`. A timeout or any other exception goes to `onPublishFailed`; a plain `CancellationException` resets `isSaving` and is rethrown.
 - `onPublishFailed` (private): inside a second `withTimeout(saveTimeoutMs)`, reads the event and looks for the announcement with `announcementOrNull`. If it is stored and `!form.matches(stored)`, calls `editAnnouncement(eventId, announcement.copy(authorId = stored.authorId))`. The state becomes `isPublished = true` when it is stored, otherwise `errorMsg = SAVE_FAILED_MESSAGE`. `isSaving` is reset in both cases.
 
 State is exposed as `uiState: StateFlow<CreateAnnouncementUiState>`.

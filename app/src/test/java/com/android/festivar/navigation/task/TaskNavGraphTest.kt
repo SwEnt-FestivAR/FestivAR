@@ -2,8 +2,10 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +23,9 @@ import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.task.TasksRepositoryProvider
@@ -28,7 +33,10 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.TaskOrigin
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.FakeAudioRepository
 import com.android.festivar.ui.task.details.FakeVoicePlayer
 import com.android.festivar.ui.task.details.FakeVoiceRecorder
@@ -50,12 +58,19 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+// How long a test waits for the screen or the back stack to settle
+private const val UI_TIMEOUT_MS = 5_000L
+
 /**
- * The create and edit task routes, opened through the navigation graph with a fake signed-in user.
+ * The create and edit task routes, opened through the navigation graph with a fake signed-in user:
+ * a new task opens its details and back skips the form.
  */
 @RunWith(AndroidJUnit4::class)
 class TaskNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  private val overviewRoute = "${AppScreens.TaskOverview.name}/{eventId}"
+  private val detailsRoute = "${AppScreens.TaskDetails.name}/{taskId}?from={from}"
 
   private val repository = TasksRepositoryLocal()
 
@@ -103,18 +118,17 @@ class TaskNavGraphTest {
         }
       }
     }
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Run power to stage")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Run power to stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
   }
 
   /** Breaks if creating a task from the route does not assign the signed-in user as its owner. */
   @Test
   fun createTaskRoute_makesTheSignedInUserTheOwnerOfTheTask() {
-    val user = mockk<FirebaseUser> { every { uid } returns "owner-1" }
+    // Relaxed: the details that open after the save read the user's name and email too
+    val user = mockk<FirebaseUser>(relaxed = true) { every { uid } returns "owner-1" }
     openCreateTaskRoute(FakeAuthRepository(currentUser = user))
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       runBlocking { repository.getAllTasks("event-1") }.isNotEmpty()
     }
 
@@ -139,7 +153,7 @@ class TaskNavGraphTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
     assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
   }
 
@@ -150,7 +164,9 @@ class TaskNavGraphTest {
   fun createTaskRoute_whenTheUserSignsOutOnTheScreen_sendsTheUserToTheLoginAndRemovesTheForm() {
     lateinit var navController: NavHostController
     val authRepository =
-        FakeAuthRepository(currentUser = mockk<FirebaseUser> { every { uid } returns "owner-1" })
+        FakeAuthRepository(
+            currentUser = mockk<FirebaseUser>(relaxed = true) { every { uid } returns "owner-1" }
+        )
     composeTestRule.setContent {
       AppTheme {
         navController = rememberNavController()
@@ -160,30 +176,30 @@ class TaskNavGraphTest {
         }
       }
     }
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Run power to stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Run power to stage")
 
     composeTestRule.runOnUiThread { authRepository.setCurrentUser(null) }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
     assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertDoesNotExist()
   }
 
-  // The [route] is opened on top of a "start" screen, to see where leaving goes back to.
+  // The [route] is opened on top of [start], a blank "start" screen by default, to see where
+  // leaving goes back to.
   private fun openOnTopOfStart(
       route: String,
       authRepository: AuthRepository,
       ownerTasks: List<String> = emptyList(),
       voiceNoteServices: () -> VoiceNoteServices? = { null },
+      start: String = "start",
   ): NavHostController {
     lateinit var navController: NavHostController
     composeTestRule.setContent {
       AppTheme {
         navController = rememberNavController()
-        NavHost(navController, startDestination = "start") {
+        NavHost(navController, startDestination = start) {
           composable("start") {}
           taskGraph(navController, dataRepository(authRepository, ownerTasks), voiceNoteServices)
         }
@@ -195,7 +211,8 @@ class TaskNavGraphTest {
   }
 
   private fun signedInAs(userId: String): AuthRepository {
-    val user = mockk<FirebaseUser> { every { uid } returns userId }
+    // Relaxed: the task details read the user's name and email too
+    val user = mockk<FirebaseUser>(relaxed = true) { every { uid } returns userId }
     return FakeAuthRepository(currentUser = user)
   }
 
@@ -220,12 +237,180 @@ class TaskNavGraphTest {
         }
     val auth = FakeAuthRepository(currentUser = user)
     openOnTopOfStart(AppScreens.taskDetails("task-1"), auth, voiceNoteServices = voiceNoteServices)
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
+  }
+
+  // The details of a task of "event-1", opened as [userId], who is a member of the event.
+  private fun openDetailsOf(task: Task, userId: String): NavHostController {
+    runBlocking { repository.addTask(task) }
+    val user =
+        mockk<FirebaseUser> {
+          every { uid } returns userId
+          every { displayName } returns "Member"
+          every { email } returns "member@festivar.ch"
+        }
+    val owner = User("owner-1", joinedEvents = listOf("event-1"))
+    val member = User("member-1", joinedEvents = listOf("event-1"))
+    val start = ZonedDateTime.now().plusDays(1)
+    val event =
+        Event(
+                eventId = "event-1",
+                ownerId = owner.uid,
+                title = "Summer festival",
+                members = listOf(owner),
+                startDate = start,
+                endDate = start.plusDays(2),
+            )
+            // A visitor cannot see tasks: the member is staff, who can
+            .addMember(member)
+            .let { it.copy(roles = it.roles + (member.uid to Role.STAFF)) }
+    val dataRepository =
+        DataRepositoryLocal(
+            authRepository = FakeAuthRepository(currentUser = user),
+            tasksRepository = repository,
+            eventsRepository = EventsRepositoryLocal(listOf(event)),
+            usersRepository = UsersRepositoryLocal(listOf(owner, member)),
+        )
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.taskDetails(task.taskId)) {
+          taskGraph(navController, dataRepository)
+        }
+      }
+    }
+    return navController
+  }
+
+  private fun waitForTaskMapRoute(navController: NavHostController) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route ==
+          "${AppScreens.TaskMap.name}/{taskId}"
+    }
+  }
+
+  private fun waitForTaskDetailsRoute(navController: NavHostController) {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route ==
+          "${AppScreens.TaskDetails.name}/{taskId}?from={from}"
+    }
+  }
+
+  private fun locatedTask(location: Location?) =
+      Task(
+          taskId = "task-1",
+          eventId = "event-1",
+          title = "Run power",
+          ownerId = "owner-1",
+          location = location,
+      )
+
+  private fun tapTheMapOfTheCard() {
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      // The icon is merged into the clickable card, so only the unmerged tree has it as a node.
+      composeTestRule
+          .onAllNodesWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true).performClick()
+  }
+
+  /**
+   * Breaks if tapping the map card of a task with a location does not open the full map of that
+   * task, or if its back button does not return to the details of the task.
+   */
+  @Test
+  fun mapCard_opensTheFullMapAndBackReturnsToTheDetails() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "owner-1")
+
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+
+    assertEquals("task-1", navController.currentBackStackEntry?.arguments?.getString("taskId"))
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    waitForTaskDetailsRoute(navController)
+  }
+
+  /** Breaks if double tapping the back button of the full map also leaves the task details. */
+  @Test
+  fun taskMapRoute_doubleTapBackPopsOnlyOnce() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "owner-1")
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.advanceTimeBy(100L)
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.mainClock.autoAdvance = true
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "${AppScreens.TaskDetails.name}/{taskId}?from={from}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+  }
+
+  /** Breaks if a member who is not the owner of the task cannot open the full map. */
+  @Test
+  fun mapCard_opensTheFullMapForAMemberWhoIsNotTheOwner() {
+    val navController =
+        openDetailsOf(locatedTask(Location("Stage", GeoPosition(46.52, 6.56))), "member-1")
+
+    tapTheMapOfTheCard()
+    waitForTaskMapRoute(navController)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(FullScreenMapTestTags.BACK_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+  }
+
+  /**
+   * Breaks if the map route of a task without a location shows a map of nowhere, or leaves without
+   * a word instead of explaining, and keeps the user from going back to the details.
+   */
+  @Test
+  fun taskMapRoute_withoutLocationExplainsAndBackReturnsToTheDetails() {
+    val navController = openDetailsOf(locatedTask(null), "owner-1")
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.taskMap("task-1")) }
+    waitForTaskMapRoute(navController)
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(MapStateScreenTestTags.ERROR)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).performClick()
+
+    waitForTaskDetailsRoute(navController)
   }
 
   /** Breaks if the details route does not give its screen the services of the voice note. */
@@ -237,7 +422,7 @@ class TaskNavGraphTest {
       VoiceNoteServices(FakeVoiceRecorder(), FakeAudioRepository(), FakeVoicePlayer())
     }
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) { hasRecordButton() }
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) { hasRecordButton() }
     assertEquals(1, built)
   }
 
@@ -249,83 +434,169 @@ class TaskNavGraphTest {
     assertTrue(!hasRecordButton())
   }
 
-  /**
-   * Breaks if tapping the back button on the create task screen fails to return to the previous
-   * screen.
-   */
+  /** Breaks if back from the form does not return to the task overview that opened it. */
   @Test
-  fun createTaskRoute_backButton_returnsToThePreviousScreen() {
-    // The owner of the event, whose role can create a task: any other user leaves at once.
-    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
+  fun createTaskRoute_backButton_returnsToTheTaskOverview() {
+    val navController = openCreateTaskFromTheOverview()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
   }
 
   /**
-   * Breaks if double tapping the back button on the create task screen pops more than once from the
-   * back stack.
+   * Breaks if back from a form opened twice by a double tap on Add task shows the other copy of the
+   * form instead of the task overview.
    */
   @Test
-  fun createTaskRoute_doubleTapBackPopsOnlyOnce() {
-    // The owner of the event, whose role can create a task: any other user leaves at once.
-    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
+  fun createTaskRoute_backFromAFormOpenedTwice_landsOnTheOverview() {
+    val navController = openCreateTaskTwiceFromTheOverview()
 
-    composeTestRule.mainClock.autoAdvance = false
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.mainClock.advanceTimeBy(100L)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
-    composeTestRule.mainClock.autoAdvance = true
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
-    assertTrue(navController.previousBackStackEntry == null)
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
   }
 
-  /**
-   * Breaks if successfully creating a task does not return to the previous screen or assign the
-   * owner.
-   */
-  @Test
-  fun createTaskRoute_afterTheTaskIsCreated_returnsToThePreviousScreen() {
-    val navController = openOnTopOfStart(AppScreens.createTask("event-1"), signedInAs("owner-1"))
-
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextInput("Run power to stage")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      navController.currentBackStackEntry?.destination?.route == "start"
+  // The form opened twice, as a double tap on Add task does: [overview, form, form].
+  private fun openCreateTaskTwiceFromTheOverview(): NavHostController {
+    val navController = openCreateTaskFromTheOverview()
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.createTask("event-1")) }
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      navController.previousBackStackEntry?.destination?.route ==
+          "${AppScreens.CreateTask.name}/{eventId}"
     }
-    val saved = runBlocking { repository.getAllTasks("event-1") }.single()
-    assertEquals("owner-1", saved.ownerId)
+    return navController
   }
 
-  // Opens the edit of task "t1", owned by the signed-in "owner-1", once its form is loaded.
-  private fun openEditTaskOnTopOfStart(): NavHostController {
-    runBlocking { repository.addTask(Task("t1", "event-1", "Old title", ownerId = "owner-1")) }
-    val navController = openOnTopOfStart(AppScreens.editTask("t1"), signedInAs("owner-1"))
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+  // The form opened from the real task overview of the event, as Add task does: [overview, form].
+  private fun openCreateTaskFromTheOverview(): NavHostController {
+    val navController =
+        openOnTopOfStart(
+            AppScreens.createTask("event-1"),
+            signedInAs("owner-1"),
+            start = AppScreens.taskOverview("event-1"),
+        )
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      composeTestRule.onAllNodesWithTag(TaskFormTags.TITLE_FIELD).fetchSemanticsNodes().isNotEmpty()
+    }
+    return navController
+  }
+
+  // Creates a task on the form opened from the overview, and waits for the details that open.
+  private fun createATaskAndWaitForItsDetails(
+      navController: NavHostController = openCreateTaskFromTheOverview()
+  ): NavHostController {
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput("Run power to stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      navController.currentBackStackEntry?.destination?.route == detailsRoute
+    }
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
-          .onAllNodesWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
+          .onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
     return navController
   }
 
-  /** Breaks if the edit route does not save as the signed-in owner or does not leave once saved. */
+  /**
+   * Breaks if saving a new task does not open the details of the task that was stored (it returns
+   * to the previous screen, or opens the details with another id).
+   */
+  @Test
+  fun createTaskRoute_afterTheTaskIsCreated_opensTheDetailsOfThatTask() {
+    val navController = createATaskAndWaitForItsDetails()
+
+    val saved = runBlocking { repository.getAllTasks("event-1") }.single()
+    val arguments = navController.currentBackStackEntry?.arguments
+    assertEquals(saved.taskId, arguments?.getString("taskId"))
+    assertEquals(TaskOrigin.EVENT.name, arguments?.getString("from"))
+    assertEquals("owner-1", saved.ownerId)
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.TITLE)
+        .assertTextEquals("Run power to stage")
+  }
+
+  // Checks that the entry under the details is the task overview, and that going back lands on it
+  // with no form left, whatever [goBack] does.
+  private fun assertBackFromTheDetailsLandsOnTheOverview(
+      navController: NavHostController,
+      goBack: () -> Unit,
+  ) {
+    assertEquals(overviewRoute, navController.previousBackStackEntry?.destination?.route)
+
+    goBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(overviewRoute, navController.currentBackStackEntry?.destination?.route)
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if back from the details of a new task returns to the form, or does not land on the task
+   * overview.
+   */
+  @Test
+  fun createTaskRoute_backFromTheDetailsOfTheNewTask_landsOnTheOverviewNotTheForm() {
+    val navController = createATaskAndWaitForItsDetails()
+
+    assertBackFromTheDetailsLandsOnTheOverview(navController) {
+      composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
+    }
+  }
+
+  /**
+   * Breaks if the system back from the details of a new task returns to the form, or does not land
+   * on the task overview.
+   */
+  @Test
+  fun createTaskRoute_systemBackFromTheDetailsOfTheNewTask_landsOnTheOverviewNotTheForm() {
+    val navController = createATaskAndWaitForItsDetails()
+
+    assertBackFromTheDetailsLandsOnTheOverview(navController) { Espresso.pressBack() }
+  }
+
+  /**
+   * Breaks if a form opened twice by a double tap on Add task leaves a copy of it under the details
+   * of the new task, so back from the details returns to an empty form.
+   */
+  @Test
+  fun createTaskRoute_aFormOpenedTwiceLeavesNoFormUnderTheNewTask() {
+    val navController = openCreateTaskTwiceFromTheOverview()
+
+    createATaskAndWaitForItsDetails(navController)
+
+    assertBackFromTheDetailsLandsOnTheOverview(navController) {
+      composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.BACK_BUTTON).performClick()
+    }
+  }
+
+  // Opens the edit of task "t1", owned by the signed-in "owner-1", once its form is loaded.
+  private fun openEditTaskOnTopOfStart(): NavHostController {
+    runBlocking { repository.addTask(Task("t1", "event-1", "Old title", ownerId = "owner-1")) }
+    val navController = openOnTopOfStart(AppScreens.editTask("t1"), signedInAs("owner-1"))
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      composeTestRule.onAllNodesWithTag(TaskFormTags.TITLE_FIELD).fetchSemanticsNodes().isNotEmpty()
+    }
+    return navController
+  }
+
+  /**
+   * Breaks if saving the edit route does not store the new title of task t1, or does not go back to
+   * the previous screen.
+   */
   @Test
   fun editTaskRoute_afterTheEditIsSaved_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()
 
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-        .performTextReplacement("New title")
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextReplacement("New title")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       navController.currentBackStackEntry?.destination?.route == "start"
     }
     assertEquals("New title", runBlocking { repository.getTask("t1") }.title)
@@ -354,7 +625,7 @@ class TaskNavGraphTest {
       }
     }
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
       composeTestRule
           .onAllNodesWithTag(TaskDetailsScreenTestTags.TITLE)
           .fetchSemanticsNodes()
@@ -366,6 +637,29 @@ class TaskNavGraphTest {
     )
   }
 
+  /** Breaks if a signed-out task details route does not use its navigator to reach login. */
+  @Test
+  fun taskDetailsRoute_withNobodySignedIn_sendsTheUserToLogin() {
+    val authRepository = FakeAuthRepository(currentUser = null)
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = "start") {
+          composable("start") {}
+          composable(AppScreens.Login.name) {}
+          taskGraph(navController, dataRepository(authRepository))
+        }
+      }
+    }
+
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.taskDetails("task-1")) }
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppScreens.Login.name, navController.currentDestination?.route)
+    assertTrue(navController.previousBackStackEntry == null)
+  }
+
   /**
    * Breaks if back from an unchanged edit form does not return to the previous screen, or saves the
    * task.
@@ -374,7 +668,7 @@ class TaskNavGraphTest {
   fun editTaskRoute_back_returnsToThePreviousScreen() {
     val navController = openEditTaskOnTopOfStart()
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertEquals("start", navController.currentBackStackEntry?.destination?.route)
@@ -411,7 +705,7 @@ class TaskNavGraphTest {
     val route = { navController.currentBackStackEntry?.destination?.route }
     // Waits for the row, taps it, and checks the details of t1 opened
     val openTheTask = {
-      composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
         composeTestRule
             .onAllNodesWithTag(MyTasksScreenTestTags.row("t1"))
             .fetchSemanticsNodes()
@@ -419,7 +713,7 @@ class TaskNavGraphTest {
       }
       composeTestRule.onNodeWithTag(MyTasksScreenTestTags.row("t1")).performClick()
       composeTestRule.waitForIdle()
-      assertEquals("${AppScreens.TaskDetails.name}/{taskId}?from={from}", route())
+      assertEquals(detailsRoute, route())
       val arguments = navController.currentBackStackEntry?.arguments
       assertEquals("t1", arguments?.getString("taskId"))
       assertEquals(TaskOrigin.MY_TASKS.name, arguments?.getString("from"))
