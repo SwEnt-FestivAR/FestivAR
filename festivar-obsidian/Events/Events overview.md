@@ -25,22 +25,25 @@ The events overview lists the events the signed-in user is a member of, split in
 - Error: when the fetch throws, the exception is logged (`Log.e`) and `errorMsg` is set to `R.string.events_overview_load_failed`, the one sentence "Failed to load events.". The text of the exception is never shown. The error stays until a fetch succeeds. Events already loaded are kept in the state. `RefreshableStateList` shows the error in two ways: with no event at all, a centred error state with the message and "Retry"; with events already loaded, the list stays and an error line with "Retry" is added above it.
 - Floating "+" button (shown when `errorMsg` is set or at least one event): tapping it turns it into a close button and reveals two extended buttons above it, "Join" and "Create" ("Create" only if `canCreateEvent`). Tapping either collapses the menu and navigates. The system back button collapses an expanded menu instead of leaving the screen. The expanded flag survives rotation (`rememberSaveable`).
 - Tapping an event card opens [[Event details]] for that event. "Join" opens [[Join event]]. "Create" opens [[Create event]]. A double tap on a card, on "Join" or on "Create" opens one screen, not two (`launchSingleTop`).
+- Notice: when Event details sends the user back because they were removed from the event or the event cannot be found, a `NoticeSnackbar` is shown at the bottom of the screen until the user taps "Dismiss". It reads "You are no longer a member of this event." (`REMOVED_FROM_EVENT`) or "This event cannot be found. It may have been deleted." (`EVENT_GONE`). The notice is not ViewModel state: it arrives as a parameter of the screen, read by the navigation graph from the saved state of the overview's back stack entry (key `EVENTS_OVERVIEW_NOTICE_KEY`), and "Dismiss" clears it there. The graph also clears it once the user leaves the overview for another screen, so it is not shown again on the way back, while a rotation keeps it. After a deletion or a leave nothing is shown.
 - Offline: the "Join" button of the empty state is greyed out and cannot be tapped, with "Needs a connection." under it, because joining looks the event up on the server. The "Join" button of the floating menu is greyed out too, with no message and no click; tapping it leaves the menu open. "Create" and the round "+" button stay enabled. When the connection comes back, the events are fetched again without any action. A storage failure is still reported as the error above. An event document that cannot be read is left out of the list by the repository and does not fail the fetch.
 
 ## Screen
 
 File `ui/event/overview/EventsOverviewScreen.kt`.
 
-- `EventsOverviewScreen(eventsOverviewViewModel, onSelectEvent, onJoinEvent, onAddEvent)`: collects `uiState`, registers `LifecycleEventEffect(Lifecycle.Event.ON_RESUME)` to refresh, also refreshes when the connection comes back (`snapshotFlow` on `LocalIsOnline`, `drop(1)`), and delegates to `EventsOverviewContent`.
-- `EventsOverviewContent(uiState, onSelectFilter, onRefresh, onSelectEvent, onJoinEvent, onAddEvent)`: stateless. A `Scaffold` with:
+- `EventsOverviewScreen(eventsOverviewViewModel, onSelectEvent, onJoinEvent, onAddEvent, notice, onNoticeDismissed)`: collects `uiState`, registers `LifecycleEventEffect(Lifecycle.Event.ON_RESUME)` to refresh, also refreshes when the connection comes back (`snapshotFlow` on `LocalIsOnline`, `drop(1)`), and delegates to `EventsOverviewContent`.
+- `EventsOverviewContent(uiState, onSelectFilter, onRefresh, onSelectEvent, onJoinEvent, onAddEvent, notice, onNoticeDismissed)`: stateless. A `Scaffold` with:
   - a `TopAppBar` titled "Events overview";
   - a row of three `FilterChip` (from `ui/components/states`) with label, count and selected flag;
   - a `RefreshableStateList` (from `ui/components/states`) given `isLoading`, `hasNoItems`, the error message (`errorMsg` resolved with `stringResource`, `null` without error), `onRefresh`, a `filterEmptyState` (a `FilterEmptyMessage` when the selected filter has no event), the `emptyState` slot, `listKey = selectedFilter` and the list test tag; its items are `EventItem` keyed by `eventId`;
-  - the `floatingActionButton` slot holding `EventActionsMenu`.
+  - the `floatingActionButton` slot holding `EventActionsMenu`;
+  - a `snackbarHost` drawing, when `notice` is not null, a `NoticeSnackbar` (from `ui/components/states`) with the text of the notice, the action "Dismiss" (`R.string.action_dismiss`, calling `onNoticeDismissed`) and 20 dp horizontal padding.
+- `EventsOverviewNotice(message)` (public enum, same file): `REMOVED_FROM_EVENT` and `EVENT_GONE`, each with its string resource. `notice` is `null` by default.
 - `EmptyEventsState` (private): `EmptyState` from `ui/components/states` with icon `R.drawable.ic_event` and the two buttons sharing the width equally; the Join button is wrapped in `OnlineOnly` (reason `NEEDS_SERVER`).
 - `EventActionsMenu` (private): holds `expanded` in `rememberSaveable`, an `AnimatedVisibility` column of `EventActionButton(..., enabled = true)` (an `ExtendedFloatingActionButton`, greyed out and ignoring clicks when not enabled; Join is disabled offline) and the round `FloatingActionButton`. It uses `Modifier.floatingShadow` from `ui/components/layout` instead of Material elevation. Content descriptions: "Close" when expanded, otherwise "Join or create an event" or, without create rights, "Join an event".
 - `EventItem` (private): a rounded clickable card. If `event.imageUrl` is not blank, a `GlideImage` at the top (cropped, at most 200 dp high, with a spinner placeholder while loading and a warning icon on failure). Below it the title and the text from `formatEventDateAndLocation(event)` (days, then " · " and the location name when the event has a location).
-- Test tags are in `EventsOverviewScreenTestTags`; a card is tagged `"eventItem" + eventId`.
+- Test tags are in `EventsOverviewScreenTestTags`; a card is tagged `"eventItem" + eventId`, the notice `"eventsOverviewNotice"` (`NOTICE`) and its button `"eventsOverviewNoticeDismiss"` (`NOTICE_DISMISS`).
 
 ## ViewModel
 
@@ -77,7 +80,7 @@ The state is a `MutableStateFlow` exposed as `StateFlow`.
 
 - Route: `AppScreens.EventsOverview.name`, no arguments. Registered in `eventGraph`; the ViewModel is created with `firebaseUser.uid` and `isAnonymous = { dataRepository.authRepository.currentUser?.isAnonymous == true }`.
 - `EventsOverviewNavigator`: `onSelectEvent` navigates to `AppScreens.eventDetails(event.eventId)`, `onJoinEvent` to `AppScreens.JoinEvent.name`, `onAddEvent` to `AppScreens.CreateEvent.name`, each with `launchSingleTop = true`.
-- Screens that return here: create event (back and discard pop back to the overview; saving opens the new event on top of it), event details after a deletion or after the user was removed, and the back arrow of the details and join screens.
+- Screens that return here: create event (back and discard pop back to the overview; saving opens the new event on top of it), event details after a deletion or a leave (no notice) and after a removal or an event that cannot be found (with the notice, set in this entry's saved state under `EVENTS_OVERVIEW_NOTICE_KEY` by `EventDetailsNavigator.onKicked` / `onEventGone`, read in `EventNavGraph.kt`), and the back arrow of the details and join screens.
 
 ## Files
 

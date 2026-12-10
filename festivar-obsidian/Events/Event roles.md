@@ -39,7 +39,7 @@ Rules:
 
 Where the Events screens check permissions:
 
-- [[Event details]]: `CAN_EDIT_EVENT` (menu), `CAN_DELETE_EVENT` (delete), `CAN_SEE_MEMBERS` (members row), `CAN_SEE_TASK` (task count and "See tasks"), `CAN_SEE_CHAT` (chats row), `canSetRole` and `canKick` per member. `CAN_MANAGE_ROLES` is computed into `canManageRoles` but the screen relies on the per-member results.
+- [[Event details]]: `CAN_EDIT_EVENT` ("Edit event" menu item), `CAN_DELETE_EVENT` (delete), `CAN_SEE_MEMBERS` (members row), `CAN_SEE_TASK` (task count and "See tasks"), `CAN_SEE_CHAT` (chats row), leaving (no permission: every member but the owner, `canLeaveEvent = event.ownerId != currentUserId`, because `Event.removeMember` refuses the owner), `canSetRole` and `canKick` per member. `CAN_MANAGE_ROLES` is computed into `canManageRoles` but the screen relies on the per-member results.
 - [[Edit event]]: `CAN_EDIT_EVENT`, at load and again before saving.
 - Creating an event does not use roles: it is refused only for anonymous accounts ([[Create event]]).
 - The task, announcement and chat permissions are checked by the screens of [[Tasks]], [[Announcements]] and [[Chat]].
