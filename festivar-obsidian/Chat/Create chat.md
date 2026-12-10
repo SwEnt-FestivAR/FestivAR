@@ -23,15 +23,15 @@ On this screen a user creates a named chat inside one event and chooses which ev
    - Under the card, the hint is shown while nobody else is selected. Once at least one other member is selected, the selected members (including the current user) are listed with avatar, full name and role label, separated by dividers.
    - The full name is `name` and `surname` joined by a space, or the user's `email` if both are blank.
 8. **Submit.** The "Create chat" button is enabled only when `canCreate` is true: the event is loaded, the user is authorized, the name is valid, the current user is one of the event's members, at least one other member is selected, every selected id is an event member other than the current user, and nothing is loading, being created or already created.
-9. While the chat is being created the button shows a spinner in the content colour of the button, and the name field, the members card and the back arrow are disabled.
+9. While the chat is being created the button shows a spinner in the content colour of the button, and the name field, the members card and the back arrow are disabled. The rows of the member sheet are disabled too, should it be open. System back does nothing either, with no dialog, so the screen cannot be left until the save ends (see [[Form back handling]]).
 10. **Result.** On success `isCreated` becomes `true` and the screen calls `onChatCreated()`, which pops back to the overview; the overview fetches again on resume and shows the new chat. On failure the message "Unable to create the chat." (`create_chat_error_save_failed`) is shown above the button and the form becomes editable again. Any edit of the name or of the selection clears the error message.
 
 No offline handling is implemented on this screen.
 
 ## Screen
 
-- `CreateChatScreen(viewModel, onBack, onChatCreated, modifier)` in `ui/chat/create/CreateChatScreen.kt`. It collects `viewModel.uiState`, runs three `LaunchedEffect`s (`viewModel.load()` once per ViewModel; `onChatCreated()` when `state.isCreated`; `onBack()` when `state.isAuthorized == false`) and renders `ChatFormContent`. It passes `selectedMemberIds = state.selectedMemberIds.toSet() + state.currentUserId`, `pinnedMemberIds = setOf(state.currentUserId)`, `isSaving = state.isCreating`, `canSubmit = state.canCreate`, and `showRetry = state.errorMsg == R.string.create_chat_error_load_failed && state.event == null`.
-- `ChatFormContent(...)` in `ui/chat/ChatFormContent.kt` is the stateless form. Its KDoc says it is shared by create and edit screens; only the create screen uses it, there is no edit chat screen in the code. Parameters: `form`, `event`, `members`, `selectedMemberIds`, `pinnedMemberIds`, `isLoading`, `isEditable`, `isSaving`, `canSubmit`, `errorMessage`, `showRetry`, `labels`, the callbacks `onBack`, `onNameChange`, `onToggleMember`, `onRetryLoad`, `onSubmit`, and `modifier`.
+- `CreateChatScreen(viewModel, onBack, onChatCreated, modifier)` in `ui/chat/create/CreateChatScreen.kt`. It collects `viewModel.uiState`, runs three `LaunchedEffect`s (`viewModel.load()` once per ViewModel; `onChatCreated()` when `state.isCreated`; `onBack()` when `state.isAuthorized == false`) and renders `ChatFormContent` inside `FormBackHandling` (no discard dialog), whose `requestBack` is the back arrow's `onBack` and which also handles system back; both do nothing while `state.isCreating`. It passes `selectedMemberIds = state.selectedMemberIds.toSet() + state.currentUserId`, `pinnedMemberIds = setOf(state.currentUserId)`, `isSaving = state.isCreating`, `canSubmit = state.canCreate`, and `showRetry = state.errorMsg == R.string.create_chat_error_load_failed && state.event == null`.
+- `ChatFormContent(...)` in `ui/chat/ChatFormContent.kt` is the stateless form. Its KDoc says it is shared by create and edit screens; [[Edit chat]] uses it too. Parameters: `form`, `event`, `members`, `selectedMemberIds`, `pinnedMemberIds`, `isLoading`, `isEditable`, `isSaving`, `canSubmit`, `errorMessage`, `showRetry`, `labels`, the callbacks `onBack`, `onNameChange`, `onToggleMember`, `onRetryLoad`, `onSubmit`, and `modifier`.
   - `Scaffold` with a `TopAppBar` (title from `labels.title`, back arrow disabled while saving) and a bottom bar holding the optional error (`FestivarFieldError`) and the submit `Button` (52dp high, spinner while saving).
   - Scrollable column with the content described above.
   - It holds one piece of state: `showMemberSheet`.
@@ -112,4 +112,5 @@ Functions:
 - [[Events]]
 - [[Data repository]]
 - [[Shared components]]
+- [[Form back handling]]
 - [[Navigation and app shell]]
