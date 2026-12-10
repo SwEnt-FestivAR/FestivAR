@@ -608,12 +608,10 @@ private fun ChatMessagesList(
         val voiceContent = message.content as? MessageContent.Voice
         val audioUrl = voiceContent?.voiceNote?.audioUrl
         val isPlaying =
-            (voiceNoteState.player as? PlayerState.Playing)?.audioUrl ==
-                voiceContent?.voiceNote?.audioUrl
+            (voiceNoteState.player as? PlayerState.Playing)?.audioUrl == audioUrl
         // Only the voice message that plays or is paused shows how far it was played.
         val isPaused =
-            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl ==
-                voiceContent?.voiceNote?.audioUrl
+            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl == audioUrl
         val position =
             voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
@@ -625,7 +623,7 @@ private fun ChatMessagesList(
             formattedTime = formattedTime,
             onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
             isPlaying = isPlaying,
-            onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            onTogglePlay = { audioUrl?.let { url -> onTogglePlay(url) } },
             onSeek = { to -> audioUrl?.let { url -> onSeek(url, to) } },
             position = position,
         )
