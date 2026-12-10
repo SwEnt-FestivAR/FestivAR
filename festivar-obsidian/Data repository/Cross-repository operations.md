@@ -46,7 +46,7 @@ Every operation follows the same structure:
 | `createChat(chat)` | the event `chat.eventId` | `chatRepository.addChat`; `editEvent` with `event.addChatId(chat.chatId)` | `CreateChatViewModel` |
 | `deleteChat(chatId)` | the chat; its event | `chatRepository.deleteChat`; `editEvent` with `event.removeChatId(chatId)` | no caller in `app/src/main` |
 | `joinEvent(eventId, userId)` | the event; the user | `editEvent` with `event.addMember(newUser)`; `editUser` with `user.addJoinedEvent(eventId)` | `JoinEventViewModel` (2 call sites) |
-| `quitEvent(eventId, userId)` | the event; the user; all tasks of the event | `editEvent`; `editTask` for each task that changed; `editUser` (the last two through `editTasksAndUser`) | only through `kickMember` |
+| `quitEvent(eventId, userId)` | the event; the user; all tasks of the event | `editEvent`; `editTask` for each task that changed; `editUser` (the last two through `editTasksAndUser`) | `EventDetailsViewModel.leaveEvent` (a member leaving), and `kickMember` |
 | `kickMember(eventId, actorId, userId)` | the event | calls `quitEvent(eventId, userId)` after the permission check | `EventDetailsViewModel` |
 | `changeRole(eventId, actorId, userId, newRole)` | the event; if `newRole` loses the task permissions, the user and all tasks of the event | `editEvent` with `event.setRole(...)`; if `newRole` loses the task permissions, also `editTask` for each task that changed and `editUser` (through `editTasksAndUser`) | `EventDetailsViewModel` |
 | `joinTask(taskId, userId)` | the task; the user; the task's event | `editEvent`; `editTask`; `editUser` (through `changeAssignment`) | `TaskDetailsViewModel` |

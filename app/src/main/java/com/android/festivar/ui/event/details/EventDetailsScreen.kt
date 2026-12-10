@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -77,6 +78,7 @@ import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.page
@@ -116,6 +118,10 @@ object EventDetailsScreenTestTags {
   const val CHANGE_ROLE_CONFIRM = "changeRoleConfirmButton"
   const val KICK_CONFIRM = "kickConfirmButton"
   const val ROLES_LINK = "rolesLink"
+  const val LEAVE_MENU_ITEM = "eventLeaveMenuItem"
+  const val LEAVE_DIALOG = "eventLeaveDialog"
+  const val LEAVE_CONFIRM_BUTTON = "eventLeaveConfirmButton"
+  const val LEAVE_DISMISS_BUTTON = "eventLeaveDismissButton"
 }
 
 /** Callbacks handled by the Event Details screen. */
@@ -132,6 +138,7 @@ class EventDetailsActions(
     val onKick: (userId: String) -> Unit = {},
     val onErrorShown: () -> Unit = {},
     val onRefresh: () -> Unit = {},
+    val onLeaveEvent: () -> Unit = {},
 )
 
 /**
@@ -153,6 +160,9 @@ class EventDetailsActions(
  * @param onKicked called once a reload finds that the current user is no longer a member of the
  *   event (e.g. they were kicked), to leave the screen.
  * @param onArClicked called with the title of the event when the "AR view" row is clicked.
+ * @param onEventGone called once a load finds that the event cannot be found (e.g. it was deleted),
+ *   to leave the screen.
+ * @param onEventLeft called once the current user has left the event, to leave the screen.
  */
 @Composable
 fun EventDetailsScreen(
@@ -167,15 +177,27 @@ fun EventDetailsScreen(
     onEventDeleted: () -> Unit = {},
     onKicked: () -> Unit = {},
     onArClicked: (title: String) -> Unit = {},
+    onEventGone: () -> Unit = {},
+    onEventLeft: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsState()
   // Reloads each time the screen comes back, so a change made elsewhere (e.g. a kick) shows up.
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.fetchEvent() }
   // The latest callback is called, even if the caller passed a new one during the deletion.
+  // Each flag is read once here, as the key and in the body: an effect starts after the
+  // composition, so reading the state inside it could call a callback twice.
   val currentOnEventDeleted by rememberUpdatedState(onEventDeleted)
-  LaunchedEffect(uiState.isDeleted) { if (uiState.isDeleted) currentOnEventDeleted() }
+  val isDeleted = uiState.isDeleted
+  LaunchedEffect(isDeleted) { if (isDeleted) currentOnEventDeleted() }
   val currentOnKicked by rememberUpdatedState(onKicked)
-  LaunchedEffect(uiState.isKicked) { if (uiState.isKicked) currentOnKicked() }
+  val isKicked = uiState.isKicked
+  LaunchedEffect(isKicked) { if (isKicked) currentOnKicked() }
+  val currentOnEventGone by rememberUpdatedState(onEventGone)
+  val isGone = uiState.isGone
+  LaunchedEffect(isGone) { if (isGone) currentOnEventGone() }
+  val currentOnEventLeft by rememberUpdatedState(onEventLeft)
+  val hasLeft = uiState.hasLeft
+  LaunchedEffect(hasLeft) { if (hasLeft) currentOnEventLeft() }
 
   EventDetailsContent(
       state = uiState,
@@ -193,6 +215,7 @@ fun EventDetailsScreen(
               onKick = viewModel::kickMember,
               onErrorShown = viewModel::clearError,
               onRefresh = viewModel::fetchEvent,
+              onLeaveEvent = viewModel::leaveEvent,
           ),
       modifier = modifier,
   )
@@ -201,7 +224,7 @@ fun EventDetailsScreen(
 /**
  * The stateless details screen: everything it shows comes from [state]. Deleting the event first
  * asks for a confirmation; [EventDetailsActions.onDeleteEvent] is called only once the organizer
- * confirms.
+ * confirms. Leaving the event does the same with [EventDetailsActions.onLeaveEvent].
  */
 @Composable
 private fun EventDetailsContent(
@@ -211,14 +234,18 @@ private fun EventDetailsContent(
 ) {
   val event = state.event
   var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
+  var showLeaveConfirmation by rememberSaveable { mutableStateOf(false) }
+  val showEdit = state.permissions.canEditEvent
   Scaffold(
       containerColor = MaterialTheme.colorScheme.background,
       topBar = {
         EventDetailsTopBar(
             onBack = actions.onBack,
-            showMenu = state.permissions.canEditEvent && !state.isDeleting,
+            showMenu = !state.isDeleting && (showEdit || state.canDelete || state.canLeave),
+            showEdit = showEdit,
             onEditClicked = actions.onEditClicked,
             onDeleteClicked = { showDeleteConfirmation = true }.takeIf { state.canDelete },
+            onLeaveClicked = { showLeaveConfirmation = true }.takeIf { state.canLeave },
         )
       },
       bottomBar = {
@@ -265,6 +292,22 @@ private fun EventDetailsContent(
         modifier = Modifier.testTag(EventDetailsScreenTestTags.DELETE_DIALOG),
         confirmModifier = Modifier.testTag(EventDetailsScreenTestTags.DELETE_CONFIRM_BUTTON),
         dismissModifier = Modifier.testTag(EventDetailsScreenTestTags.DELETE_DISMISS_BUTTON),
+    )
+  }
+  if (showLeaveConfirmation && event != null) {
+    FestivarConfirmDialog(
+        title = stringResource(R.string.event_details_leave_confirm_title, event.title),
+        message = stringResource(R.string.event_details_leave_confirm_message),
+        confirmText = stringResource(R.string.event_details_leave_confirm),
+        dismissText = stringResource(R.string.event_details_leave_stay),
+        onConfirm = {
+          showLeaveConfirmation = false
+          actions.onLeaveEvent()
+        },
+        onDismiss = { showLeaveConfirmation = false },
+        modifier = Modifier.testTag(EventDetailsScreenTestTags.LEAVE_DIALOG),
+        confirmModifier = Modifier.testTag(EventDetailsScreenTestTags.LEAVE_CONFIRM_BUTTON),
+        dismissModifier = Modifier.testTag(EventDetailsScreenTestTags.LEAVE_DISMISS_BUTTON),
     )
   }
 }
@@ -553,15 +596,18 @@ internal fun shareJoinCodeIntent(text: String): Intent {
 
 /**
  * Top app bar containing the navigation button for leaving the details screen and, when [showMenu]
- * is true, the menu to edit the event. The menu offers to delete it only with an [onDeleteClicked].
+ * is true, the menu of the event: the edit item when [showEdit], and one red item, to delete the
+ * event with an [onDeleteClicked] or else to leave it with an [onLeaveClicked].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EventDetailsTopBar(
     onBack: () -> Unit,
     showMenu: Boolean,
+    showEdit: Boolean,
     onEditClicked: () -> Unit,
     onDeleteClicked: (() -> Unit)?,
+    onLeaveClicked: (() -> Unit)?,
 ) {
   TopAppBar(
       title = {},
@@ -590,13 +636,24 @@ private fun EventDetailsTopBar(
               editTag = EventDetailsScreenTestTags.EDIT_MENU_ITEM,
               onEdit = onEditClicked,
               delete =
-                  onDeleteClicked?.let {
+                  if (onDeleteClicked != null) {
                     DeleteMenuItem(
                         label = stringResource(R.string.event_details_delete_event),
                         testTag = EventDetailsScreenTestTags.DELETE_MENU_ITEM,
-                        onClick = it,
+                        onClick = onDeleteClicked,
                     )
+                  } else if (onLeaveClicked != null) {
+                    DeleteMenuItem(
+                        label = stringResource(R.string.event_details_leave_event),
+                        testTag = EventDetailsScreenTestTags.LEAVE_MENU_ITEM,
+                        icon = Icons.AutoMirrored.Filled.Logout,
+                        offlineReason = OfflineReason.LEAVE,
+                        onClick = onLeaveClicked,
+                    )
+                  } else {
+                    null
                   },
+              showEdit = showEdit,
           )
         }
       },

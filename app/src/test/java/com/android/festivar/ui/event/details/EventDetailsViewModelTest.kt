@@ -250,13 +250,14 @@ class EventDetailsViewModelTest {
             canSeeTasks = true,
             canSeeChats = true,
             canSeeAr = true,
+            canLeaveEvent = true,
         )
     val managerView = staffView.copy(canEditEvent = true, canManageRoles = true)
     mapOf(
-            owner to managerView.copy(canDeleteEvent = true),
+            owner to managerView.copy(canDeleteEvent = true, canLeaveEvent = false),
             manager to managerView,
             staff to staffView,
-            visitor to EventDetailsPermissions(),
+            visitor to EventDetailsPermissions(canLeaveEvent = true),
         )
         .forEach { (user, expected) ->
           val permissions = loadedViewModel(user.uid).uiState.value.permissions
@@ -530,23 +531,6 @@ class EventDetailsViewModelTest {
   }
 
   /**
-   * Breaks if a reload that finds the event was deleted elsewhere keeps the old event, its actions
-   * and a loading error instead of only [EventDetailsUIState.isDeleted], which makes the screen
-   * leave.
-   */
-  @Test
-  fun aReloadFindingTheEventDeletedElsewhereOnlySetsIsDeleted() = runTest {
-    val stored = EventsRepositoryLocal(listOf(rolesEvent))
-    val viewModel = loadedViewModel(owner.uid, stored)
-    stored.deleteEvent(rolesEvent.eventId)
-
-    viewModel.fetchEvent()
-    advanceUntilIdle()
-
-    assertEquals(EventDetailsUIState(isDeleted = true), viewModel.uiState.value)
-  }
-
-  /**
    * Breaks if a reload still running when a change of role, the deletion or a newer reload starts
    * is not cancelled, still writes its late event or its loading error over their result, or keeps
    * the loading indicator on after a change of role or a deletion stopped it.
@@ -607,17 +591,99 @@ class EventDetailsViewModelTest {
     return before to viewModel.uiState.value
   }
 
+  /**
+   * Breaks if an event that cannot be found is reported as a load to retry, or keeps the event, its
+   * permissions or an error, so the screen does not leave.
+   */
+  @Test
+  fun anEventThatCannotBeFoundOnlyGetsIsGone() = runTest {
+    val repository = EventsRepositoryLocal(listOf(rolesEvent))
+    val viewModel = loadedViewModel(staff.uid, repository)
+    repository.deleteEvent(rolesEvent.eventId)
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(EventDetailsUIState(isGone = true), viewModel.uiState.value)
+  }
+
+  /** Breaks if a leave by the owner reaches the repository or changes what the screen shows. */
+  @Test
+  fun theOwnerCannotLeave() = runTest {
+    var quits = 0
+    val viewModel = loadedViewModel(owner.uid, quittingWith { _, _ -> quits++ })
+    val before = viewModel.uiState.value
+
+    viewModel.leaveEvent()
+    advanceUntilIdle()
+
+    assertEquals(0, quits)
+    assertEquals(before, viewModel.uiState.value)
+  }
+
+  /**
+   * Breaks if a second tap leaves twice, a failed leave leaves the screen, hides the event or its
+   * actions or says nothing, or a leave removes somebody else or does not make the screen leave.
+   */
+  @Test
+  fun aLeaveRunsOnceFailsVisiblyThenLeavesOnTheNextTry() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val quits = mutableListOf<Pair<String, String>>()
+    val viewModel =
+        loadedViewModel(
+            staff.uid,
+            quittingWith { eventId, userId ->
+              quits += eventId to userId
+              if (quits.size == 1) {
+                gate.await()
+                throw IllegalStateException("leave failed")
+              }
+            },
+        )
+    val loaded = viewModel.uiState.value
+    assertTrue(loaded.canLeave)
+
+    viewModel.leaveEvent()
+    advanceUntilIdle()
+    viewModel.leaveEvent()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.canLeave)
+    assertEquals(1, quits.size)
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(
+        loaded.copy(errorMsg = R.string.event_details_leave_failed),
+        viewModel.uiState.value,
+    )
+    viewModel.leaveEvent()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.hasLeft)
+    assertEquals(List(2) { rolesEvent.eventId to staff.uid }, quits)
+  }
+
+  /** A [DataRepository] of [rolesEvent] whose `quitEvent` runs [onQuit] instead. */
+  private fun quittingWith(onQuit: suspend (String, String) -> Unit): DataRepository {
+    val base = MembersFixture.dataRepositoryWith(rolesEvent)
+    return object : DataRepository by base {
+      override suspend fun quitEvent(eventId: String, userId: String) = onQuit(eventId, userId)
+    }
+  }
+
   /** An [EventDetailsViewModel] of [rolesEvent], stored in [repository], loaded for [userId]. */
   private fun TestScope.loadedViewModel(
       userId: String,
       repository: EventsRepository = EventsRepositoryLocal(listOf(rolesEvent)),
+  ): EventDetailsViewModel =
+      loadedViewModel(userId, MembersFixture.dataRepositoryWith(rolesEvent, repository))
+
+  private fun TestScope.loadedViewModel(
+      userId: String,
+      dataRepository: DataRepository,
   ): EventDetailsViewModel {
-    val viewModel =
-        EventDetailsViewModel(
-            MembersFixture.dataRepositoryWith(rolesEvent, repository),
-            rolesEvent.eventId,
-            userId,
-        )
+    val viewModel = EventDetailsViewModel(dataRepository, rolesEvent.eventId, userId)
     viewModel.fetchEvent()
     advanceUntilIdle()
     return viewModel
