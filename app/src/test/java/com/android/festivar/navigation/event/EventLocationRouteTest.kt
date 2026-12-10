@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -19,6 +20,7 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.user.User
 import com.android.festivar.navigation.AppScreens
+import com.android.festivar.ui.components.states.EmptyStateCardTestTags
 import com.android.festivar.ui.event.location.EventLocationScreenTestTags
 import com.android.festivar.ui.event.location.EventLocationViewModel
 import com.android.festivar.ui.theme.AppTheme
@@ -35,8 +37,8 @@ import org.junit.runner.RunWith
 class EventLocationRouteTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** Opens the position screen of "event-1", as its owner, from a start screen. */
-  private fun openRoute(): NavHostController {
+  /** Opens [route] on "event-1", which has no location, as its owner, from a start screen. */
+  private fun open(route: String, shownTag: String): NavHostController {
     val user = mockk<FirebaseUser>(relaxed = true) { every { uid } returns "owner-1" }
     val start = ZonedDateTime.now().plusDays(1)
     val event =
@@ -63,15 +65,15 @@ class EventLocationRouteTest {
         }
       }
     }
-    composeTestRule.runOnIdle { navController.navigate(AppScreens.eventLocation("event-1")) }
+    composeTestRule.runOnIdle { navController.navigate(route) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(EventLocationScreenTestTags.BACK)
-          .fetchSemanticsNodes()
-          .isNotEmpty()
+      composeTestRule.onAllNodesWithTag(shownTag).fetchSemanticsNodes().isNotEmpty()
     }
     return navController
   }
+
+  private fun openRoute() =
+      open(AppScreens.eventLocation("event-1"), EventLocationScreenTestTags.BACK)
 
   /**
    * Breaks if the position screen of an event has no route, does not load the event of the route
@@ -108,5 +110,18 @@ class EventLocationRouteTest {
     composeTestRule.waitForIdle()
 
     assertEquals("start", navController.currentBackStackEntry?.destination?.route)
+  }
+
+  /** Breaks if "Set position" on the event details does not open the position screen. */
+  @Test
+  fun setPositionOnTheDetails_opensThePositionScreenOfTheEvent() {
+    val navController = open(AppScreens.eventDetails("event-1"), EmptyStateCardTestTags.ACTION)
+
+    composeTestRule.onNodeWithTag(EmptyStateCardTestTags.ACTION).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    val entry = navController.currentBackStackEntry
+    assertEquals("EventLocation/{eventId}", entry?.destination?.route)
+    assertEquals("event-1", entry?.arguments?.getString("eventId"))
   }
 }
