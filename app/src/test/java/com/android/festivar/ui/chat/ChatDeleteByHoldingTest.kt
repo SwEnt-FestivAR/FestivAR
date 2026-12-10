@@ -1,6 +1,9 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -51,13 +54,16 @@ class ChatDeleteByHoldingTest {
           MessageContent.Voice(VoiceNote("n", VOICE_URL, VOICE_LENGTH, sentAt, WAVEFORM)),
       )
 
+  private var shown by mutableStateOf(emptyList<ChatMessage>())
+
   private fun show(vararg messages: ChatMessage) {
+    shown = messages.toList()
     composeTestRule.setContent {
       AppTheme {
         ChatContent(
             state =
                 ChatUiState(
-                    chat = Chat("c1", "e1", messages = messages.toList(), members = listOf(ME)),
+                    chat = Chat("c1", "e1", messages = shown, members = listOf(ME)),
                     isLoading = false,
                     isMember = true,
                 ),
@@ -220,6 +226,19 @@ class ChatDeleteByHoldingTest {
     show(*Array(MORE_THAN_A_SCREEN) { text("m$it", ME, "Message $it") })
 
     hold(LAST_MESSAGE)
+
+    composeTestRule.onNodeWithText(LAST_MESSAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if a message that arrives scrolls the held one out of sight. */
+  @Test
+  fun anArrivingMessageDoesNotScrollTheHeldOneAway() {
+    show(*Array(MORE_THAN_A_SCREEN) { text("m$it", ME, "Message $it") })
+
+    hold(LAST_MESSAGE)
+    composeTestRule.runOnIdle {
+      shown += List(MORE_THAN_A_SCREEN) { text("new$it", OTHER, "New $it") }
+    }
 
     composeTestRule.onNodeWithText(LAST_MESSAGE).assertIsDisplayed()
   }
