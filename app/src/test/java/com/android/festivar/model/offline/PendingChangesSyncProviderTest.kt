@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.MEMBER_ACTIONS_COLLECTION
 import com.android.festivar.model.task.TASK_ACTIONS_COLLECTION
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
@@ -116,7 +117,7 @@ class PendingChangesSyncProviderTest {
 
   /**
    * Breaks if the sync of the app stops sending the task edits or the task actions, or does not
-   * send the event edits or the actions on members.
+   * send the event edits, the events created offline or the actions on members.
    */
   @Test
   fun theReplayersOfTheApp_sendTheEditsAndTheActions() {
@@ -129,6 +130,7 @@ class PendingChangesSyncProviderTest {
         listOf(
             TASK_COLLECTION_PATH,
             EVENT_COLLECTION_PATH,
+            EVENT_CREATIONS_COLLECTION,
             TASK_ACTIONS_COLLECTION,
             MEMBER_ACTIONS_COLLECTION,
         ),
