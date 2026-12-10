@@ -13,6 +13,7 @@ import com.android.festivar.model.event.MemberActionType
 import com.android.festivar.model.event.canKick
 import com.android.festivar.model.event.isMemberActionWaitingOn
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.event.toCreation
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.offline.PendingChangesStore
@@ -268,6 +269,9 @@ interface DataRepository {
   /**
    * Stores a new [Event] and adds it to the [User.joinedEvents] of each of its members.
    *
+   * Offline, it is checked on the data the phone has, then kept in [pendingChanges]: the event, its
+   * chats and its members are written on reconnect.
+   *
    * @param event The new [Event]. It must not contain any task yet: tasks are added afterwards with
    *   [addTask].
    * @throws IllegalArgumentException If the event already contains tasks, if it already exists, or
@@ -284,6 +288,12 @@ interface DataRepository {
 
     // Compute the new versions that have to be stored.
     val newUsers = users.map { it.addJoinedEvent(event.eventId) }
+
+    val store = pendingChanges
+    if (store != null && !isOnline()) {
+      store.add(event.toCreation())
+      return
+    }
 
     // Store the changes.
     val undoProcess = ArrayDeque<suspend () -> Unit>()

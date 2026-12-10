@@ -8,6 +8,7 @@ import android.util.Log
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
 import com.android.festivar.model.offline.PendingChange
@@ -66,6 +67,9 @@ class EventRepositoryFirebase(
   }
 
   override suspend fun getEvent(eventId: String): Event {
+    waitingCreations()[eventId]?.let {
+      return readWithWaitingEdit(eventId, it)
+    }
     val document = eventCollection.document(eventId).getOrThrowIfNotCached()
     if (!document.exists()) {
       throw NoSuchElementException("Event '$eventId' does not exist.")
@@ -74,12 +78,36 @@ class EventRepositoryFirebase(
   }
 
   override suspend fun getEventsForUser(userId: String): List<Event> {
-    return eventCollection
-        .whereArrayContains("members", userId)
-        .getOrThrowIfNotCached()
-        .documents
-        .map { documentToEvent(it) }
+    val created =
+        waitingCreations().filterValues { userId in (it["members"] as? List<*>).orEmpty() }
+    val stored =
+        try {
+          eventCollection
+              .whereArrayContains("members", userId)
+              .getOrThrowIfNotCached()
+              .documents
+              .map { documentToEvent(it) }
+        } catch (e: NotCachedException) {
+          // Offline, a user whose only events were created offline has none in the cache.
+          if (created.isEmpty()) throw e else emptyList()
+        }
+    // A creation just written may still wait: its event is then shown once, as stored.
+    val storedIds = stored.map { it.eventId }.toSet()
+    val notStoredYet = created.filterKeys { it !in storedIds }
+    return stored + notStoredYet.map { (id, fields) -> readWithWaitingEdit(id, fields) }
   }
+
+  /**
+   * The stored fields of the events created offline and still waiting, by event, in the order they
+   * were made. A creation is read like a stored event, so that its waiting edit and, offline, the
+   * actions on its members are shown too.
+   */
+  private fun waitingCreations(): Map<String, Map<String, Any?>> =
+      pendingChanges()
+          .changes
+          .value
+          .filter { it.collection == EVENT_CREATIONS_COLLECTION }
+          .associate { it.documentId to it.data }
 
   /**
    * Firestore stores the code on each document, so a change to [joinCodeOf] or [JOIN_CODE_LENGTH]
@@ -105,7 +133,7 @@ class EventRepositoryFirebase(
           require(!transaction.get(document).exists()) {
             "An Event with eventId '${event.eventId}' already exists."
           }
-          transaction.set(document, toFirestoreData(event))
+          transaction.set(document, event.toStoredData())
         }
         .await()
   }
@@ -123,7 +151,7 @@ class EventRepositoryFirebase(
           if (!transaction.get(document).exists()) {
             throw NoSuchElementException("Event '$eventId' does not exist.")
           }
-          transaction.update(document, toFirestoreData(newValue))
+          transaction.update(document, newValue.toStoredData())
         }
         .await()
   }
@@ -148,7 +176,7 @@ class EventRepositoryFirebase(
                 collection = EVENT_COLLECTION_PATH,
                 documentId = eventId,
                 kind = PendingChangeKind.EDIT,
-                data = toFirestoreData(newValue) - EVENT_ACTION_FIELDS,
+                data = newValue.toStoredData() - EVENT_ACTION_FIELDS,
                 // Not used when an edit of the event already waits: the store keeps the base of
                 // that one, the event as the phone had it before the first edit.
                 baseData = stored.data,
@@ -295,27 +323,6 @@ class EventRepositoryFirebase(
     }
   }
 
-  private fun toFirestoreData(event: Event): Map<String, Any?> {
-    return mapOf(
-        "eventId" to event.eventId,
-        "chatIds" to event.chatIds,
-        "ownerId" to event.ownerId,
-        "title" to event.title,
-        "description" to event.description,
-        "members" to event.members.map { it.uid },
-        ROLES_FIELD to event.roles.mapValues { it.value.name },
-        "startDate" to event.startDate.toString(),
-        "endDate" to event.endDate.toString(),
-        LOCATION_FIELD to event.location?.toMap(),
-        "tasks" to event.tasks.map { it.taskId },
-        "closed" to event.closed,
-        // Stored so a join can be a single query instead of a download of the whole collection
-        "joinCode" to joinCodeOf(event),
-        ANNOUNCEMENTS_FIELD to event.announcements.map { it.toMap() },
-        "imageUrl" to event.imageUrl,
-    )
-  }
-
   /**
    * Reads a task or a member the event [eventId] lists. One that no longer exists makes the event
    * unreadable, so it is rethrown as an [IllegalStateException]: a [NoSuchElementException] means
@@ -397,3 +404,43 @@ class EventRepositoryFirebase(
     )
   }
 }
+
+/** Where the events created offline wait, by event, until they are created on the server. */
+const val EVENT_CREATIONS_COLLECTION = "event-creations"
+
+/**
+ * The creation of [this] event, kept until it is sent: it holds the stored fields of the event, and
+ * is done again on reconnect with its chats and its members.
+ */
+internal fun Event.toCreation(): PendingChange =
+    PendingChange(
+        id = UUID.randomUUID().toString(),
+        collection = EVENT_CREATIONS_COLLECTION,
+        documentId = eventId,
+        kind = PendingChangeKind.ACTION,
+        data = toStoredData(),
+    )
+
+/**
+ * The fields [this] event is stored with in Firestore. They hold only strings, numbers, booleans,
+ * lists and maps, so that they can also be kept in a pending change.
+ */
+internal fun Event.toStoredData(): Map<String, Any?> =
+    mapOf(
+        "eventId" to eventId,
+        "chatIds" to chatIds,
+        "ownerId" to ownerId,
+        "title" to title,
+        "description" to description,
+        "members" to members.map { it.uid },
+        ROLES_FIELD to roles.mapValues { it.value.name },
+        "startDate" to startDate.toString(),
+        "endDate" to endDate.toString(),
+        LOCATION_FIELD to location?.toMap(),
+        "tasks" to tasks.map { it.taskId },
+        "closed" to closed,
+        // Stored so a join can be a single query instead of a download of the whole collection
+        "joinCode" to joinCodeOf(this),
+        ANNOUNCEMENTS_FIELD to announcements.map { it.toMap() },
+        "imageUrl" to imageUrl,
+    )
