@@ -8,10 +8,10 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.junit.Test
 
-class TaskMapNavigatorTest {
+class TaskMapsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val mapEntry = mockk<NavBackStackEntry>()
-  private val navigator = TaskMapNavigator(navController, mapEntry)
+  private val navigator = TaskMapsNavigator(navController, mapEntry)
 
   /** Breaks if back from the task map does not pop the back stack. */
   @Test

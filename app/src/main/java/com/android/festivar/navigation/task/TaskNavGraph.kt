@@ -144,7 +144,7 @@ fun NavGraphBuilder.taskGraph(
       route = "${AppScreens.TaskMap.name}/{taskId}",
       arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val navigator = TaskMapNavigator(navController, backStackEntry)
+    val navigator = TaskMapsNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) {
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val taskId = requireTaskId(backStackEntry.arguments)
