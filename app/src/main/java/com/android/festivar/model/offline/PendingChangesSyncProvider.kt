@@ -13,6 +13,8 @@ import com.android.festivar.model.task.TASK_ACTION_FIELDS
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
 import com.android.festivar.model.task.TaskActionReplayer
 import com.android.festivar.model.task.TaskRepositoryFirebase
+import com.android.festivar.model.user.USER_ACTION_FIELDS
+import com.android.festivar.model.user.USER_COLLECTION_PATH
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
@@ -59,11 +61,11 @@ object PendingChangesSyncProvider {
   }
 
   /**
-   * The replayers of the app on [db]: the task and event edits, and the event creations and the
-   * task and member actions done on the server as it is. Their repositories have no change waiting
-   * and are always online, so that an action replayed is not read as already done, and is written
-   * at once. They all use [db], the chats too: a kick reads them, and the app-wide chat repository
-   * may hold another instance.
+   * The replayers of the app on [db]: the task, event and user edits, and the event creations and
+   * the task and member actions done on the server as it is. Their repositories have no change
+   * waiting and are always online, so that an action replayed is not read as already done, and is
+   * written at once. They all use [db], the chats too: a kick reads them, and the app-wide chat
+   * repository may hold another instance.
    */
   internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
     val none = PendingChangesStore()
@@ -82,6 +84,7 @@ object PendingChangesSyncProvider {
     return listOf(
         EditReplayer(db, TASK_COLLECTION_PATH, TASK_ACTION_FIELDS, "task"),
         EditReplayer(db, EVENT_COLLECTION_PATH, EVENT_ACTION_FIELDS, "event"),
+        EditReplayer(db, USER_COLLECTION_PATH, USER_ACTION_FIELDS, "user"),
         EventCreationReplayer(server, events::readStoredEvent),
         TaskActionReplayer(server, tasks::readStoredTask),
         MemberActionReplayer(server),
