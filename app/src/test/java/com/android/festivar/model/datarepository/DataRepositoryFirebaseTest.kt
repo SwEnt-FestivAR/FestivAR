@@ -8,6 +8,8 @@ import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.EventsRepositoryProvider
+import com.android.festivar.model.map.area.SiteAreasRepositoryLocal
+import com.android.festivar.model.map.area.SiteAreasRepositoryProvider
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryProvider
 import com.android.festivar.model.offline.PendingChangesStore
@@ -39,6 +41,7 @@ class DataRepositoryFirebaseTest {
     UsersRepositoryProvider.reset()
     ChatRepositoryProvider.reset()
     PlacedObjectsRepositoryProvider.reset()
+    SiteAreasRepositoryProvider.reset()
     PendingChangesStoreProvider.reset()
     ConnectivityRepositoryProvider.reset()
   }
@@ -61,6 +64,8 @@ class DataRepositoryFirebaseTest {
     ChatRepositoryProvider.repository = chats
     val placedObjects = PlacedObjectsRepositoryLocal()
     PlacedObjectsRepositoryProvider.repository = placedObjects
+    val areas = SiteAreasRepositoryLocal()
+    SiteAreasRepositoryProvider.repository = areas
     // The default AuthRepositoryFirebase needs Firebase.auth, which is unavailable here.
     val auth = mockk<AuthRepository>()
 
@@ -72,6 +77,7 @@ class DataRepositoryFirebaseTest {
     assertSame(users, repository.usersRepository)
     assertSame(chats, repository.chatRepository)
     assertSame(placedObjects, repository.placedObjectsRepository)
+    assertSame(areas, repository.siteAreasRepository)
   }
 
   /**
@@ -89,6 +95,7 @@ class DataRepositoryFirebaseTest {
     UsersRepositoryProvider.repository = UsersRepositoryLocal()
     ChatRepositoryProvider.repository = mockk()
     PlacedObjectsRepositoryProvider.repository = PlacedObjectsRepositoryLocal()
+    SiteAreasRepositoryProvider.repository = SiteAreasRepositoryLocal()
 
     val repository = DataRepositoryFirebase(authRepository = mockk())
 

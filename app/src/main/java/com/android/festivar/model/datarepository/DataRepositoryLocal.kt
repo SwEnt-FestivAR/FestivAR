@@ -9,6 +9,8 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.images.ImageStorage
 import com.android.festivar.model.images.ImageStorageLocal
+import com.android.festivar.model.map.area.SiteAreasRepository
+import com.android.festivar.model.map.area.SiteAreasRepositoryLocal
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.offline.PendingChangesStore
@@ -31,6 +33,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
  * @param chatRepository The repository storing the chats.
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
+ * @param siteAreasRepository The repository storing the areas of the sites.
  * @param pendingChanges where the actions made offline are kept; none by default.
  * @param online tells whether the app is online; always by default.
  */
@@ -42,6 +45,7 @@ class DataRepositoryLocal(
     override val chatRepository: ChatRepository? = ChatRepositoryLocal(),
     override val imageStorage: ImageStorage = ImageStorageLocal(),
     override val placedObjectsRepository: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
+    override val siteAreasRepository: SiteAreasRepository? = SiteAreasRepositoryLocal(),
     override val pendingChanges: PendingChangesStore? = null,
     private val online: () -> Boolean = { true },
 ) : DataRepository {
