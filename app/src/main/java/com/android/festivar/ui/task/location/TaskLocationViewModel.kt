@@ -123,8 +123,7 @@ class TaskLocationViewModel(
    */
   fun save() {
     val state = _uiState.value
-    val location = state.choice.location
-    if (!state.canSave || location == null) return
+    val location = state.choice.location?.takeIf { state.canSave } ?: return
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
       try {
