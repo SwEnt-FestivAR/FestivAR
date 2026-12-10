@@ -61,7 +61,8 @@ internal fun Modifier.taskGroupTag(count: Int): Modifier =
 /**
  * The markers of the [pins] on a map of the event whose pin is on [event], with their labels only
  * when [showTitles]. The pins that would overlap at the zoom of the map are drawn as one: see
- * [groupTaskPins].
+ * [groupTaskPins]. A tap on a pin gives [onPinTap] the ids of its tasks; with none, a pin behaves
+ * as any marker of Google Maps.
  */
 @Composable
 @GoogleMapComposable
@@ -69,6 +70,7 @@ internal fun EventTaskPinMarkers(
     pins: List<EventTaskPin>,
     event: GeoPosition,
     showTitles: Boolean,
+    onPinTap: ((taskIds: Set<String>) -> Unit)? = null,
 ) {
   val camera = currentCameraPositionState
   // Derived, so that moving the map without zooming or turning it does not group the pins again
@@ -90,6 +92,7 @@ internal fun EventTaskPinMarkers(
           MapPinKind.TASK,
           modifier = Modifier.taskGroupTag(group.pins.size),
           title = taskPinLabel(group.pins, showTitles),
+          onClick = onPinTap?.let { { it(group.taskIds) } },
       )
     }
   }

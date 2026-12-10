@@ -2,16 +2,21 @@
 package com.android.festivar.ui.event.map
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -19,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.FullScreenMap
 import com.android.festivar.ui.components.map.MapErrorScreen
@@ -34,11 +40,14 @@ import com.android.festivar.ui.theme.AppTheme
  *
  * @param viewModel gives the location and the tasks of the event.
  * @param onBack called when the user taps the back button.
+ * @param onOpenTask called with the id of the task whose "Open" button was tapped in the task
+ *   sheet.
  */
 @Composable
 fun EventMapScreen(
     viewModel: EventMapViewModel,
     onBack: () -> Unit,
+    onOpenTask: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsState()
@@ -49,6 +58,9 @@ fun EventMapScreen(
       onBack,
       onRetry = viewModel::fetchEvent,
       onSelectFilter = viewModel::selectFilter,
+      onSelectTasks = viewModel::selectTasks,
+      onClearSelection = viewModel::clearSelection,
+      onOpenTask = onOpenTask,
       modifier = modifier,
   )
 }
@@ -59,13 +71,17 @@ fun EventMapScreen(
  * - once it has loaded with a location, the map centred on it with the pin of the event and the
  *   pins of the tasks that the selected chip keeps: a task alone has its title, and tasks whose
  *   pins would overlap are one pin labelled with their count. The chips are under the back button,
- *   when the user can see the tasks and one of them has a location;
+ *   when the user can see the tasks and one of them has a location. While a task pin is selected, a
+ *   sheet at the bottom lists its tasks, and the map stays usable above it;
  * - once it has loaded with none, or failed to load, a message and a button to try again.
  *
  * @param state what to show.
  * @param onBack Called when the user taps the back button, whatever is shown.
  * @param onRetry Called when the user taps the retry button of the error.
  * @param onSelectFilter Called when the user taps a chip.
+ * @param onSelectTasks Called with the ids of the tasks of a tapped task pin.
+ * @param onClearSelection Called when the user taps the map.
+ * @param onOpenTask Called with the id of the task whose "Open" button was tapped.
  */
 @Composable
 internal fun EventMapContent(
@@ -73,6 +89,9 @@ internal fun EventMapContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onSelectFilter: (EventMapFilter) -> Unit,
+    onSelectTasks: (taskIds: Set<String>) -> Unit,
+    onClearSelection: () -> Unit,
+    onOpenTask: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val location = state.location
@@ -80,12 +99,24 @@ internal fun EventMapContent(
     state.isLoading -> MapLoadingScreen(stringResource(R.string.event_map_title), onBack, modifier)
     location != null -> {
       val pin = eventMapPin(location)
+      val selectedTasks = state.selectedTasks
+      // The sheet covers the bottom of the map: the Google logo stays above it
+      var sheetHeight by remember { mutableIntStateOf(0) }
+      val coveredBottom =
+          if (selectedTasks.isEmpty()) 0.dp else with(LocalDensity.current) { sheetHeight.toDp() }
       Box(modifier.fillMaxSize()) {
-        FullScreenMap(pin.position, onBack, Modifier.fillMaxSize()) {
+        FullScreenMap(
+            pin.position,
+            onBack,
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = coveredBottom),
+            onMapClick = { onClearSelection() },
+        ) {
           EventTaskPinMarkers(
               state.taskPins(),
               event = pin.position,
               showTitles = true,
+              onPinTap = onSelectTasks,
           )
           MapPin(pin.position, pin.kind)
         }
@@ -95,6 +126,13 @@ internal fun EventMapContent(
               onSelectFilter,
               // Under the back button of FullScreenMap, 8dp from the top and 48dp high, as in Figma
               Modifier.align(Alignment.TopStart).padding(top = 66.dp),
+          )
+        }
+        if (selectedTasks.isNotEmpty()) {
+          SelectedTaskSheet(
+              selectedTasks,
+              onOpenTask = onOpenTask,
+              Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetHeight = it.height },
           )
         }
       }
@@ -109,6 +147,22 @@ internal fun EventMapContent(
             modifier = modifier,
         )
   }
+}
+
+/** The sheet of the [tasks] of the selected pin, under the number of them. */
+@Composable
+internal fun SelectedTaskSheet(
+    tasks: List<Task>,
+    onOpenTask: (taskId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  TaskSheet(
+      pluralStringResource(R.plurals.event_map_tasks_here, tasks.size, tasks.size),
+      tasks,
+      onTaskClick = {},
+      onOpenTask = onOpenTask,
+      modifier = modifier,
+  )
 }
 
 /** The task pins that the map shows: those of the tasks that the selected chip keeps. */
@@ -142,6 +196,9 @@ internal fun EventMapPreview() {
         onBack = {},
         onRetry = {},
         onSelectFilter = { filter = it },
+        onSelectTasks = {},
+        onClearSelection = {},
+        onOpenTask = {},
     )
   }
 }
