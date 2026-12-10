@@ -70,7 +70,11 @@
     <string name="ar_area_rename">Renommer %1$s</string>
     <string name="ar_area_delete">Supprimer %1$s</string>
     <string name="ar_area_name_blank">Donnez un nom à la zone.</string>
-    <string name="ar_area_name_too_long">Utilisez au plus %1$d caractères.</string>
+    <plurals name="ar_area_name_too_long">
+        <item quantity="one">Utilisez au plus %d caractère.</item>
+        <item quantity="many">Utilisez au plus %d caractères.</item>
+        <item quantity="other">Utilisez au plus %d caractères.</item>
+    </plurals>
     <string name="ar_area_name_taken">Une autre zone porte déjà ce nom.</string>
     <string name="ar_area_delete_empty">Elle n’a aucun objet. Elle est retirée pour tout le monde dans cet événement.</string>
     <plurals name="ar_area_delete_objects">

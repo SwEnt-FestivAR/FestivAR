@@ -101,7 +101,11 @@ private fun AreaNameError.message(): String =
     when (this) {
       AreaNameError.BLANK -> stringResource(R.string.ar_area_name_blank)
       AreaNameError.TOO_LONG ->
-          stringResource(R.string.ar_area_name_too_long, SITE_AREA_NAME_MAX_LENGTH)
+          pluralStringResource(
+              R.plurals.ar_area_name_too_long,
+              SITE_AREA_NAME_MAX_LENGTH,
+              SITE_AREA_NAME_MAX_LENGTH,
+          )
       AreaNameError.TAKEN -> stringResource(R.string.ar_area_name_taken)
     }
 

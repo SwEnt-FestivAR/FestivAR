@@ -70,7 +70,10 @@
     <string name="ar_area_rename">Rename %1$s</string>
     <string name="ar_area_delete">Delete %1$s</string>
     <string name="ar_area_name_blank">Give the area a name.</string>
-    <string name="ar_area_name_too_long">Use at most %1$d characters.</string>
+    <plurals name="ar_area_name_too_long">
+        <item quantity="one">Use at most %d character.</item>
+        <item quantity="other">Use at most %d characters.</item>
+    </plurals>
     <string name="ar_area_name_taken">Another area already has this name.</string>
     <string name="ar_area_delete_empty">It has no objects. It is removed for everyone at this event.</string>
     <plurals name="ar_area_delete_objects">
