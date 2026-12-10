@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Gemini -->
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="chat_load_failed">Impossible de charger le chat. Réessayez.</string>
     <string name="chat_send_failed">Impossible d\'envoyer le message. Réessayez.</string>
@@ -24,5 +25,11 @@
     <string name="chat_unsent_exit_message">Quitter cette discussion et perdre votre message non envoyé ?</string>
     <string name="chat_unsent_discard">Quitter</string>
     <string name="chat_unsent_stay">Rester</string>
+    <string name="chat_delete_confirm_title">Supprimer ce message ?</string>
+    <string name="chat_delete_confirm_body">Il est retiré pour tout le monde dans la discussion. Cette action est irréversible.</string>
+    <string name="chat_delete_keep">Le garder</string>
+    <string name="chat_delete_confirm">Supprimer</string>
+    <string name="chat_voice_send_title">Envoyer ce message vocal ?</string>
+    <string name="chat_voice_send_body">Tout le monde dans la discussion pourra l’écouter.</string>
 </resources>
 

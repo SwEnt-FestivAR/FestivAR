@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 
 // Light
 private val lightScheme =
@@ -274,6 +275,9 @@ val unspecified_scheme =
         Color.Unspecified,
         Color.Unspecified,
     )
+
+/** The width of the very thin outline around chat messages and voice notes. */
+val thinBorderWidth = 0.5.dp
 
 @Composable
 fun AppTheme(
