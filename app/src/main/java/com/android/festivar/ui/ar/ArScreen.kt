@@ -78,9 +78,10 @@ object ArScreenTestTags {
 }
 
 /**
- * AR from the first tap to the camera: [ArEntryRoute] checks the phone and the camera permission,
- * then [ArScreen] takes over. When the AR view fails, "Retry" goes through the checks again, so
- * that AR services removed meanwhile, or a camera taken back, get their own screen.
+ * AR from the first tap to the camera: [ArEntryRoute] checks the role of the user, the phone and
+ * the camera permission, then [ArScreen] takes over. When the AR view fails, "Retry" goes through
+ * the checks again, so that AR services removed meanwhile, or a camera taken back, get their own
+ * screen.
  *
  * @param eventId the event whose objects are drawn around the anchor.
  * @param userId the signed-in user, whose role in the event decides whether they may edit them.
@@ -90,7 +91,8 @@ object ArScreenTestTags {
  * @param onOpenMap called when AR is not available and the user takes the map instead, or `null`
  *   when there is no map to offer.
  * @param modifier applied to the screens of the checks and to the AR screen.
- * @param entry the checks before AR, by default the ones of this phone.
+ * @param entry the checks before AR, by default the role of [userId] in [eventId] and the ones of
+ *   this phone.
  * @param viewModel the state of the AR view, by default the one of the route's owner, with the
  *   compass of this phone.
  * @param camera the camera view of [ArScreen], by default [ArCamera].
@@ -104,7 +106,7 @@ fun ArRoute(
     onBack: () -> Unit,
     onOpenMap: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    entry: ArEntryViewModel = arEntryViewModel(),
+    entry: ArEntryViewModel = arEntryViewModel(eventId, userId, dataRepository.eventsRepository),
     viewModel: ArViewModel = arViewModel(eventId, userId, dataRepository),
     camera: @Composable (ArViewModel) -> Unit = { ArCamera(it) },
 ) {
