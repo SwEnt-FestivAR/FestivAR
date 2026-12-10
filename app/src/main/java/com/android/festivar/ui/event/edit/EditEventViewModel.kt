@@ -71,10 +71,6 @@ data class EditEventUIState(
     override val isSaving: Boolean = false,
     /** Event id returned after a successful save, used to prevent duplicate saves. */
     val savedEventId: String? = null,
-    /** True when the discard confirmation dialog should be shown. */
-    val showDiscardConfirmation: Boolean = false,
-    /** True when the user has confirmed the form should be discarded. */
-    val isDiscarded: Boolean = false,
     /** True when the delete image confirmation dialog should be shown. */
     override val showDeleteImageConfirmation: Boolean = false,
     /**
@@ -183,8 +179,6 @@ data class EditEventUIState(
           isLoading = false,
           isSaving = false,
           savedEventId = null,
-          showDiscardConfirmation = false,
-          isDiscarded = false,
           showDeleteImageConfirmation = false,
           errorFetchMsg = null,
           zone = event.startDate.zone,
@@ -308,30 +302,15 @@ class EditEventViewModel(
     }
   }
 
-  /** Starts discard confirmation when the form has changes; otherwise discards immediately. */
-  fun requestDiscard() {
-    updateState {
-      if (it.hasChanges) it.copy(showDiscardConfirmation = true) else it.copy(isDiscarded = true)
-    }
-  }
-
-  /** Closes discard confirmation without changing the current draft. */
-  fun cancelDiscard() {
-    updateState { it.copy(showDiscardConfirmation = false) }
-  }
-
-  /** Discards the draft and restores the loaded event, or marks an unloaded form as discarded. */
-  fun confirmDiscard() {
+  /**
+   * Deletes the images uploaded for the form, except the stored one, and restores the loaded event,
+   * when the user leaves without saving.
+   */
+  fun discardChanges() {
     val urlsToDelete = uploadedImageUrls.filter { it != originalImageUrl }
     uploadedImageUrls.clear()
     deleteImagesFromStorage(urlsToDelete, "discard")
-
-    val original = currentState.event
-    if (original == null) {
-      updateState { it.copy(showDiscardConfirmation = false, isDiscarded = true) }
-    } else {
-      loadStoredEvent(original) { it.copy(isDiscarded = true) }
-    }
+    currentState.event?.let { loadStoredEvent(it) }
   }
 
   /**
