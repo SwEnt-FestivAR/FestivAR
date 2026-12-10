@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
+import com.android.festivar.model.offline.PendingChangesStore
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
@@ -11,6 +12,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SnapshotMetadata
+import com.google.firebase.firestore.Source
 import io.mockk.*
 import java.lang.reflect.InvocationTargetException
 import java.time.ZoneOffset
@@ -23,7 +25,10 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class ChatRepositoryFirebaseTest {
   private val db = mockk<FirebaseFirestore>()
   private val collectionRef = mockk<CollectionReference>()
@@ -198,5 +203,49 @@ class ChatRepositoryFirebaseTest {
           runBlocking { repository.addMessage("c1", message) }
         }
     assertEquals(FirebaseFirestoreException.Code.ABORTED, ex.code)
+  }
+
+  /** Breaks if calling addMessage offline fails to add a ChatAction to pending changes store. */
+  @Test
+  fun addMessage_offline_queuesPendingChange() = runTest {
+    val store = PendingChangesStore()
+    val repo = ChatRepositoryFirebase(db, pendingChanges = { store }, isOnline = { false })
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Offline message"))
+
+    repo.addMessage("c1", message)
+
+    val actions = store.waitingChatActions()
+    assertEquals(1, actions.size)
+    assertEquals("c1", actions[0].chatId)
+    assertEquals("m1", actions[0].message.messageId)
+    assertTrue(actions[0].message.isPending)
+  }
+
+  /** Breaks if getChat offline fails to merge waiting pending messages into the retrieved chat. */
+  @Test
+  fun getChat_offline_mergesWaitingMessages() = runTest {
+    val store = PendingChangesStore()
+    val pendingMessage =
+        ChatMessage("m_pending", "u1", sentAt.plusMinutes(5), MessageContent.Text("Pending"))
+    store.add(ChatAction(ChatActionType.SEND_MESSAGE, "c1", pendingMessage).toPendingChange())
+
+    val docSnap = mockk<DocumentSnapshot>()
+    every { db.collection(any()) } returns collectionRef
+    every { collectionRef.document("c1") } returns documentRef
+    every { documentRef.get(Source.CACHE) } returns Tasks.forResult(docSnap)
+    every { docSnap.exists() } returns true
+    every { docSnap.id } returns "c1"
+    every { docSnap.get("eventId") } returns "e1"
+    every { docSnap.get("name") } returns "General"
+    every { docSnap.get("members") } returns listOf("u1")
+    every { docSnap.get("messages") } returns emptyList<Any>()
+    every { docSnap.getString("chatId") } returns "c1"
+
+    val repo = ChatRepositoryFirebase(db, pendingChanges = { store }, isOnline = { false })
+    val res = repo.getChat("c1")
+
+    assertEquals(1, res.messages.size)
+    assertEquals("m_pending", res.messages[0].messageId)
+    assertTrue(res.messages[0].isPending)
   }
 }
