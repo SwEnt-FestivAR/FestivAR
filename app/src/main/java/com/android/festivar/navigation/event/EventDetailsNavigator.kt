@@ -30,6 +30,10 @@ class EventDetailsNavigator(private val navController: NavHostController) {
   val onMapClicked: (String) -> Unit = { eventId ->
     navController.navigate(AppScreens.eventMap(eventId))
   }
+  /** Opens the position screen of the event, once even if "Set position" is tapped twice. */
+  val onSetPositionClicked: (String) -> Unit = { eventId ->
+    navController.navigate(AppScreens.eventLocation(eventId)) { launchSingleTop = true }
+  }
   val onEdit: (String) -> Unit = { eventId ->
     navController.navigate(AppScreens.editEvent(eventId))
   }
