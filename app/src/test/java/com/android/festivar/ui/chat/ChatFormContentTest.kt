@@ -405,7 +405,9 @@ class ChatFormContentTest {
     memberRow.assertIsNotEnabled()
   }
 
-  /** Breaks if a member can still be ticked in the open picker once the form stops being editable. */
+  /**
+   * Breaks if a member can still be ticked in the open picker once the form stops being editable.
+   */
   @Test
   fun onceNotEditable_theOpenPickerRowsAreDisabled() {
     var isEditable by mutableStateOf(true)
@@ -416,7 +418,9 @@ class ChatFormContentTest {
     memberRow.assertIsNotEnabled()
   }
 
-  /** Opens the member picker of an editable form and returns the row of [member1], still enabled. */
+  /**
+   * Opens the member picker of an editable form and returns the row of [member1], still enabled.
+   */
   private fun openMemberPicker(
       isEditable: () -> Boolean = { true },
       isSaving: () -> Boolean = { false },
