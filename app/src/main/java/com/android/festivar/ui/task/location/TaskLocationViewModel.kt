@@ -12,7 +12,7 @@ import com.android.festivar.model.event.canEditTask
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
-import com.android.festivar.ui.components.map.PositionChoice
+import com.android.festivar.ui.components.map.LocationChoice
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -40,7 +40,7 @@ private const val SAVE_TIMEOUT_MS = 15_000L
  * @property errorMsg The string resource of the last failed save, or null.
  */
 data class TaskLocationUiState(
-    val choice: PositionChoice = PositionChoice(),
+    val choice: LocationChoice = LocationChoice(),
     val cameraCenter: GeoPosition? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
@@ -112,7 +112,7 @@ class TaskLocationViewModel(
   /** Names the place [name]. Ignored while a save runs and once it has succeeded. */
   fun rename(name: String) = edit { it.rename(name) }
 
-  private fun edit(change: (PositionChoice) -> PositionChoice) = _uiState.update {
+  private fun edit(change: (LocationChoice) -> LocationChoice) = _uiState.update {
     if (it.isSaving || it.isSaved) it else it.copy(choice = change(it.choice))
   }
 

@@ -7,7 +7,7 @@
     <string name="task_map_title">Task map</string>
     <string name="map_error">The map couldn\'t be loaded.</string>
     <string name="map_error_hint">Check your connection, then try again.</string>
-    <string name="position_name_label">Name of the place</string>
+    <string name="location_name_label">Name of the place</string>
     <string name="event_map_chip_open">Open</string>
     <string name="event_map_chip_mine">My tasks</string>
     <string name="event_map_chip_all">All</string>

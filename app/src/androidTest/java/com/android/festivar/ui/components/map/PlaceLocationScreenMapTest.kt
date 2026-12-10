@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 
 /** The taps on the map of the position content, which only a device can make. */
 @RunWith(AndroidJUnit4::class)
-class PositionContentMapTest {
+class PlaceLocationScreenMapTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
@@ -31,8 +31,8 @@ class PositionContentMapTest {
     var tapped: GeoPosition? = null
     composeTestRule.setContent {
       AppTheme {
-        PositionContent(
-            choice = PositionChoice(),
+        PlaceLocationScreen(
+            choice = LocationChoice(),
             cameraCenter = EPFL_LOCATION,
             pinKind = MapPinKind.EVENT,
             title = "Title",

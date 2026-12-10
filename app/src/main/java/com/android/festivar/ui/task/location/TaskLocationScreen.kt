@@ -27,15 +27,15 @@ import com.android.festivar.ui.components.map.MapErrorScreen
 import com.android.festivar.ui.components.map.MapLoadingScreen
 import com.android.festivar.ui.components.map.MapPinKind
 import com.android.festivar.ui.components.map.MapSheetTestTags
-import com.android.festivar.ui.components.map.PositionChoice
-import com.android.festivar.ui.components.map.PositionContent
-import com.android.festivar.ui.components.map.PositionContentTestTags
+import com.android.festivar.ui.components.map.LocationChoice
+import com.android.festivar.ui.components.map.PlaceLocationScreen
+import com.android.festivar.ui.components.map.PlaceLocationScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 
 /** Test tags of the position screen of a task, as written under its Figma frames. */
 object TaskLocationScreenTestTags {
   const val BACK = FullScreenMapTestTags.BACK_BUTTON
-  const val NAME_FIELD = PositionContentTestTags.NAME_FIELD
+  const val NAME_FIELD = PlaceLocationScreenTestTags.NAME_FIELD
   const val PLACE_HERE = "task_location_place_here"
   const val SAVING_INDICATOR = "task_location_saving_indicator"
   const val SAVE_ERROR = "task_location_save_error"
@@ -110,7 +110,7 @@ internal fun TaskLocationContent(
   when {
     state.isLoading -> MapLoadingScreen(title, onBack, modifier)
     cameraCenter != null ->
-        PositionContent(
+        PlaceLocationScreen(
             choice = state.choice,
             cameraCenter = cameraCenter,
             pinKind = MapPinKind.TASK,
@@ -147,7 +147,7 @@ internal fun TaskLocationContent(
 /** A loaded screen with a chosen place, for the previews. */
 private val previewState =
     TaskLocationUiState(
-        choice = PositionChoice(EPFL_LOCATION, "Stage, north corner"),
+        choice = LocationChoice(EPFL_LOCATION, "Stage, north corner"),
         cameraCenter = EPFL_LOCATION,
         isLoading = false,
     )

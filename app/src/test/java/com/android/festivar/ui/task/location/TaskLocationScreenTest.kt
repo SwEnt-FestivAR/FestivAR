@@ -25,7 +25,7 @@ import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
-import com.android.festivar.ui.components.map.PositionChoice
+import com.android.festivar.ui.components.map.LocationChoice
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -45,7 +45,7 @@ class TaskLocationScreenTest {
 
   private val chosen =
       TaskLocationUiState(
-          choice = PositionChoice(EPFL_LOCATION, "Stage"),
+          choice = LocationChoice(EPFL_LOCATION, "Stage"),
           cameraCenter = EPFL_LOCATION,
           isLoading = false,
       )
@@ -89,7 +89,7 @@ class TaskLocationScreenTest {
   /** Breaks if "Place here" is offered before a place is chosen. */
   @Test
   fun withoutPlace_hasNoButton() {
-    setContent(chosen.copy(choice = PositionChoice()))
+    setContent(chosen.copy(choice = LocationChoice()))
 
     node(TaskLocationScreenTestTags.BACK).assertIsDisplayed()
     node(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
@@ -98,7 +98,7 @@ class TaskLocationScreenTest {
   /** Breaks if "Place here" can be pressed with a blank name. */
   @Test
   fun withABlankName_theButtonIsDisabled() {
-    setContent(chosen.copy(choice = PositionChoice(EPFL_LOCATION, " ")))
+    setContent(chosen.copy(choice = LocationChoice(EPFL_LOCATION, " ")))
 
     node(TaskLocationScreenTestTags.PLACE_HERE).assertIsNotEnabled()
   }

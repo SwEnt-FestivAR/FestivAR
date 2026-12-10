@@ -25,19 +25,19 @@ import org.junit.runner.RunWith
 
 /** Unit tests of the content of the position screens. The map itself cannot be tapped here. */
 @RunWith(AndroidJUnit4::class)
-class PositionContentTest {
+class PlaceLocationScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val actionTag = "action"
-  private val chosen = PositionChoice(EPFL_LOCATION, "Parc de Vidy")
+  private val chosen = LocationChoice(EPFL_LOCATION, "Parc de Vidy")
 
   private fun setContent(
-      choice: PositionChoice,
+      choice: LocationChoice,
       onBack: () -> Unit = {},
       onNameChange: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
-      PositionContent(
+      PlaceLocationScreen(
           choice = choice,
           cameraCenter = EPFL_LOCATION,
           pinKind = MapPinKind.EVENT,
@@ -55,11 +55,11 @@ class PositionContentTest {
   /** Breaks if the sheet asks for a name, or shows the slot, before a place is chosen. */
   @Test
   fun withoutPlace_showsTheTitleAndTheHintOnly() {
-    setContent(PositionChoice())
+    setContent(LocationChoice())
 
     composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("Title")
     composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertTextEquals("Hint")
-    composeTestRule.onNodeWithTag(PositionContentTestTags.NAME_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(PlaceLocationScreenTestTags.NAME_FIELD).assertDoesNotExist()
     composeTestRule.onNodeWithTag(actionTag).assertDoesNotExist()
   }
 
@@ -71,7 +71,7 @@ class PositionContentTest {
     composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("Title")
     composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertDoesNotExist()
     composeTestRule
-        .onNodeWithTag(PositionContentTestTags.NAME_FIELD)
+        .onNodeWithTag(PlaceLocationScreenTestTags.NAME_FIELD)
         .assertIsDisplayed()
         .assertTextContains("Parc de Vidy")
     composeTestRule.onNodeWithTag(actionTag).assertIsDisplayed()
@@ -84,7 +84,7 @@ class PositionContentTest {
     setContent(chosen.copy(name = ""), onNameChange = { name = it })
 
     composeTestRule
-        .onNodeWithTag(PositionContentTestTags.NAME_FIELD)
+        .onNodeWithTag(PlaceLocationScreenTestTags.NAME_FIELD)
         .performTextInput("a".repeat(250))
 
     composeTestRule.runOnIdle { assertEquals("a".repeat(PLACE_NAME_MAX_LENGTH), name) }
@@ -106,13 +106,13 @@ class PositionContentTest {
   fun previews_showTheContentWithAndWithoutPlace() {
     composeTestRule.setContent {
       Column {
-        Column(Modifier.height(300.dp)) { PositionContentEmptyPreview() }
-        Column(Modifier.height(300.dp)) { PositionContentChosenPreview() }
+        Column(Modifier.height(300.dp)) { PlaceLocationScreenEmptyPreview() }
+        Column(Modifier.height(300.dp)) { PlaceLocationScreenChosenPreview() }
       }
     }
 
     composeTestRule.onAllNodesWithTag(MapSheetTestTags.SHEET).assertCountEquals(2)
     composeTestRule.onAllNodesWithTag(MapSheetTestTags.TEXT).assertCountEquals(1)
-    composeTestRule.onAllNodesWithTag(PositionContentTestTags.NAME_FIELD).assertCountEquals(1)
+    composeTestRule.onAllNodesWithTag(PlaceLocationScreenTestTags.NAME_FIELD).assertCountEquals(1)
   }
 }

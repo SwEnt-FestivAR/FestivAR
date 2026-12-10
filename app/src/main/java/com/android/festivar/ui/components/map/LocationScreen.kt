@@ -31,11 +31,11 @@ import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.theme.AppTheme
 
 /**
- * Test tags of [PositionContent]. The back button, the sheet and the pin have those of
+ * Test tags of [PlaceLocationScreen]. The back button, the sheet and the pin have those of
  * [FullScreenMapTestTags], [MapSheetTestTags] and [MapPinKind.testTag].
  */
-object PositionContentTestTags {
-  const val NAME_FIELD = "position_name_field"
+object PlaceLocationScreenTestTags {
+  const val NAME_FIELD = "location_name_field"
 }
 
 /**
@@ -57,8 +57,8 @@ object PositionContentTestTags {
  * @param action Shown under the name field, for example the button that saves the place.
  */
 @Composable
-fun PositionContent(
-    choice: PositionChoice,
+fun PlaceLocationScreen(
+    choice: LocationChoice,
     cameraCenter: GeoPosition,
     pinKind: MapPinKind,
     title: String,
@@ -92,8 +92,8 @@ fun PositionContent(
         FestivarTextField(
             value = choice.name,
             onValueChange = onNameChange,
-            label = stringResource(R.string.position_name_label),
-            modifier = Modifier.testTag(PositionContentTestTags.NAME_FIELD),
+            label = stringResource(R.string.location_name_label),
+            modifier = Modifier.testTag(PlaceLocationScreenTestTags.NAME_FIELD),
             maxLength = PLACE_NAME_MAX_LENGTH,
         )
         action()
@@ -105,23 +105,23 @@ fun PositionContent(
 /** Preview before a place is chosen: use "Run Preview on Device" to see the map. */
 @Preview(showBackground = true)
 @Composable
-internal fun PositionContentEmptyPreview() {
-  PreviewPositionContent(PositionChoice())
+internal fun PlaceLocationScreenEmptyPreview() {
+  PreviewPlaceLocationScreen(LocationChoice())
 }
 
 /** Preview with a chosen place: use "Run Preview on Device" to see the map and the pin. */
 @Preview(showBackground = true)
 @Composable
-internal fun PositionContentChosenPreview() {
-  PreviewPositionContent(PositionChoice(EPFL_LOCATION, "Parc de Vidy"))
+internal fun PlaceLocationScreenChosenPreview() {
+  PreviewPlaceLocationScreen(LocationChoice(EPFL_LOCATION, "Parc de Vidy"))
 }
 
 /** Keeps the choice as a screen would, so the pin and the name can be tried on a device. */
 @Composable
-private fun PreviewPositionContent(initialChoice: PositionChoice) {
+private fun PreviewPlaceLocationScreen(initialChoice: LocationChoice) {
   var choice by remember { mutableStateOf(initialChoice) }
   AppTheme {
-    PositionContent(
+    PlaceLocationScreen(
         choice = choice,
         cameraCenter = EPFL_LOCATION,
         pinKind = MapPinKind.EVENT,
