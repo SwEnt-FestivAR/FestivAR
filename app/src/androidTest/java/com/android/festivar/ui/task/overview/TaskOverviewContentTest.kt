@@ -3,18 +3,24 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.overview
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.task.Task
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -72,17 +78,17 @@ class TaskOverviewContentTest {
     composeTestRule.setContent { TaskOverviewContent(state) }
   }
 
-  /** Turns red when the length stops reading "<m> min", "<h> h" or "<h> h <m> min". */
+  /** Breaks if a length stops reading <m> min, <h> h or <h> h <m> min. */
   @Test
   fun lengthsAreWordedInMinutesHoursOrBoth() {
-    setContent(TaskOverviewUiState(isLoading = false, sections = rows))
+    setContent(TaskOverviewUiState(isLoading = false, sections = rows, counts = SOME_TASKS))
 
     composeTestRule.onNodeWithText("20 min").assertIsDisplayed()
     composeTestRule.onNodeWithText("1 h").assertIsDisplayed()
     composeTestRule.onNodeWithText("1 h 30 min").assertIsDisplayed()
   }
 
-  /** Turns red when a zero estimate shows as "0 min" or an odd one stops reading "1 h 1 min". */
+  /** Breaks if a zero estimate shows as 0 min, or an odd one stops reading 1 h 1 min. */
   @Test
   fun aZeroEstimateIsHiddenAndAnOddOneReadsHoursAndMinutes() {
     val sections =
@@ -92,13 +98,13 @@ class TaskOverviewContentTest {
                 listOf(row("zero", 0), row("odd", 61)),
             )
         )
-    setContent(TaskOverviewUiState(isLoading = false, sections = sections))
+    setContent(TaskOverviewUiState(isLoading = false, sections = sections, counts = SOME_TASKS))
 
     composeTestRule.onNodeWithText("0 min").assertDoesNotExist()
     composeTestRule.onNodeWithText("1 h 1 min").assertIsDisplayed()
   }
 
-  /** Turns red when the pin precedence (done, then mine, then taken, then open) changes. */
+  /** Breaks if the spoken pin stops putting done over mine over taken over open. */
   @Test
   fun thePinSpeaksDoneOverMineOverTakenOverOpen() {
     val sections =
@@ -113,7 +119,7 @@ class TaskOverviewContentTest {
                 ),
             )
         )
-    setContent(TaskOverviewUiState(isLoading = false, sections = sections))
+    setContent(TaskOverviewUiState(isLoading = false, sections = sections, counts = SOME_TASKS))
 
     mapOf(
             "done" to "Done task",
@@ -130,12 +136,12 @@ class TaskOverviewContentTest {
         }
   }
 
-  /** Turns red when a dated section stops naming its day beside the part of the day. */
+  /** Breaks if a dated section stops naming its day beside the part of the day. */
   @Test
   fun aDatedSectionShowsItsDay() {
     val day = LocalDate.of(2026, 10, 11)
     val sections = listOf(OverviewSectionUi(OverviewGroup.MORNING, listOf(row("a")), day))
-    setContent(TaskOverviewUiState(isLoading = false, sections = sections))
+    setContent(TaskOverviewUiState(isLoading = false, sections = sections, counts = SOME_TASKS))
 
     composeTestRule
         .onNodeWithTag(TaskOverviewScreenTestTags.section(OverviewGroup.MORNING, day))
@@ -143,10 +149,10 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithText("MORNING · SUN 11 OCT").assertIsDisplayed()
   }
 
-  /** Turns red when a done, mine, full or open row, or a section, stops rendering. */
+  /** Breaks if a done, mine, full or open row, or a section, stops rendering. */
   @Test
   fun everyKindOfRowAndEverySectionRenders() {
-    setContent(TaskOverviewUiState(isLoading = false, sections = rows))
+    setContent(TaskOverviewUiState(isLoading = false, sections = rows, counts = SOME_TASKS))
 
     rows.forEach { section ->
       composeTestRule
@@ -160,48 +166,113 @@ class TaskOverviewContentTest {
     }
   }
 
-  /** Turns red when the error message or its retry stops showing, or retry stops calling back. */
+  /**
+   * Breaks if the error message or its retry stops showing, the empty line shows, or retry stops
+   * calling back.
+   */
   @Test
   fun anErrorShowsItsMessageAndRetryCallsBack() {
     var retried = false
     composeTestRule.setContent {
       TaskOverviewContent(
-          TaskOverviewUiState(isLoading = false, errorMsg = "Network down"),
-          onRetry = { retried = true },
+          TaskOverviewUiState(isLoading = false, errorMsg = R.string.overview_load_failed),
+          onRefresh = { retried = true },
       )
     }
 
     composeTestRule
-        .onNodeWithTag(TaskOverviewScreenTestTags.ERROR_MESSAGE)
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
-        .assertTextContains("Network down")
+        .assertTextContains("Could not load the tasks. Try again.")
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertTrue(retried)
   }
 
-  /** Turns red when the first load shows the empty line or rows instead of the spinner. */
+  /** Breaks if the first load shows the empty line or rows instead of the spinner. */
   @Test
   fun loadingShowsTheSpinnerAndNeitherTheEmptyLineNorRows() {
     setContent(TaskOverviewUiState(isLoading = true))
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(TaskOverviewScreenTestTags.section(OverviewGroup.NOW))
         .assertDoesNotExist()
   }
 
-  /** Turns red when a refresh over existing rows hides them behind the spinner. */
+  /** Breaks if a refresh over existing rows hides them behind the spinner. */
   @Test
   fun aRefreshKeepsTheRowsAndHidesTheSpinner() {
-    setContent(TaskOverviewUiState(isLoading = true, sections = rows))
+    setContent(TaskOverviewUiState(isLoading = true, sections = rows, counts = SOME_TASKS))
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertDoesNotExist()
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row("open")).assertIsDisplayed()
   }
 
-  /** Turns red when the open search field stops showing the state's query. */
+  /** Breaks if a failed reload under a filter showing nothing replaces it with the error state. */
+  @Test
+  fun aFailedReloadOfAnEmptyFilterKeepsItsLineUnderTheError() {
+    setContent(
+        TaskOverviewUiState(
+            isLoading = false,
+            errorMsg = R.string.overview_load_failed,
+            counts = SOME_TASKS,
+        )
+    )
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.INLINE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_STATE).assertDoesNotExist()
+  }
+
+  /** Breaks if a search finding nothing among existing tasks stops naming its query. */
+  @Test
+  fun aSearchFindingNothingAmongTasksNamesItsQuery() {
+    setContent(TaskOverviewUiState(isLoading = false, counts = SOME_TASKS, noResultsFor = "zzz"))
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    composeTestRule
+        .onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY)
+        .assertTextContains(context.getString(R.string.overview_no_results, "zzz"))
+  }
+
+  /** Breaks if a chip showing none of the existing tasks loses the filter hint. */
+  @Test
+  fun aChipShowingNoneOfTheTasksSaysToTryAnother() {
+    setContent(TaskOverviewUiState(isLoading = false, counts = SOME_TASKS))
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    composeTestRule
+        .onNodeWithTag(RefreshableListTestTags.FILTER_EMPTY)
+        .assertTextContains(context.getString(R.string.overview_empty))
+  }
+
+  /** Breaks if switching the chip keeps the previous scroll instead of starting at the top. */
+  @Test
+  fun switchingChipStartsBackAtTheTopOfTheList() {
+    val manyRows = listOf(OverviewSectionUi(OverviewGroup.ANYTIME, (1..30).map { row("task$it") }))
+    var filter by mutableStateOf(OverviewFilter.OPEN)
+    composeTestRule.setContent {
+      TaskOverviewContent(
+          TaskOverviewUiState(
+              filter = filter,
+              isLoading = false,
+              sections = manyRows,
+              counts = SOME_TASKS,
+          )
+      )
+    }
+    composeTestRule
+        .onNode(hasScrollToNodeAction())
+        .performScrollToNode(hasTestTag(TaskOverviewScreenTestTags.row("task30")))
+
+    filter = OverviewFilter.ALL
+
+    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.row("task1")).assertIsDisplayed()
+  }
+
+  /** Breaks if the open search field stops showing the state's query. */
   @Test
   fun anOpenSearchShowsTheQuery() {
     setContent(TaskOverviewUiState(isLoading = false, searchOpen = true, query = "bunt"))
@@ -212,7 +283,7 @@ class TaskOverviewContentTest {
         .assertTextContains("bunt")
   }
 
-  /** Turns red when a search that finds nothing shows the filter hint instead of its own query. */
+  /** Breaks if a search finding nothing shows the empty line instead of naming its query. */
   @Test
   fun aSearchThatFindsNothingNamesItsQueryInsteadOfTheEmptyLine() {
     setContent(
@@ -235,7 +306,7 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
   }
 
-  /** Turns red when the screen shows the no-results line without the ViewModel asking for it. */
+  /** Breaks if the no results line shows without the ViewModel asking for it. */
   @Test
   fun anEmptyListWithoutNoResultsShowsTheEmptyLine() {
     setContent(TaskOverviewUiState(isLoading = false, searchOpen = true, query = "   "))
@@ -251,6 +322,7 @@ class TaskOverviewContentTest {
         TaskOverviewUiState(
             isLoading = false,
             sections = rows,
+            counts = SOME_TASKS,
             permissions = TaskOverviewPermissions(canSeeTasks = true, canCreateTask = false),
         )
     )
@@ -285,5 +357,8 @@ class TaskOverviewContentTest {
 
   private companion object {
     const val EVENT = "fete"
+
+    /** The counts of an event that has tasks, whether or not the chip and the search show them. */
+    val SOME_TASKS = mapOf(OverviewFilter.ALL to 1)
   }
 }

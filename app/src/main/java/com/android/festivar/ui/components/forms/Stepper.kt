@@ -58,7 +58,7 @@ private val LabelFontSize = 12.sp
  * Number stepper in the FestivAR style, as in the Figma "Stepper": the same outlined surface and
  * floating label as [FestivarTextField], with the number between a minus and a plus button. The
  * number can only change by one at a time, so it is never empty or invalid, and it never goes below
- * [minValue]: the minus button is disabled there.
+ * [minValue] or above [maxValue]: the minus and the plus button are disabled there.
  *
  * Pass a test tag through [modifier]; its semantics carry the [value] as state description. The
  * buttons take their own tags through [decreaseModifier] and [increaseModifier].
@@ -66,12 +66,15 @@ private val LabelFontSize = 12.sp
  * @param value The current number.
  * @param label The label sitting on the border, e.g. "People needed".
  * @param onDecrease Called when the minus button is tapped. It is never called at [minValue].
- * @param onIncrease Called when the plus button is tapped.
+ * @param onIncrease Called when the plus button is tapped. It is never called at [maxValue].
  * @param decreaseDescription Accessibility description of the minus button.
  * @param increaseDescription Accessibility description of the plus button.
  * @param minValue The lowest number, where the minus button is disabled.
+ * @param maxValue The highest number, where the plus button is disabled. Typed digits are cut to
+ *   the number of digits it has.
  * @param typeable Whether the number can be entered with the keyboard.
- * @param onValueChange Called with typed digits.
+ * @param onValueChange Called with typed digits, which can be empty. An owner that cannot use them
+ *   sets [value] below [minValue]: the field then keeps what was typed.
  */
 @Composable
 fun FestivarStepper(
@@ -84,13 +87,19 @@ fun FestivarStepper(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     minValue: Int = 1,
+    maxValue: Int = Int.MAX_VALUE,
     typeable: Boolean = false,
     onValueChange: (String) -> Unit = {},
     decreaseModifier: Modifier = Modifier,
     increaseModifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
-  var typedValue by remember(value) { mutableStateOf(value.toString()) }
+  var typedValue by remember { mutableStateOf(value.toString()) }
+  // What is typed stays while it stands for the value, an empty field for a value below the
+  // minimum: the field is not filled again under the fingers. A value changed from outside (a
+  // button, a reload) shows instead.
+  val shownValue =
+      if ((typedValue.toIntOrNull() ?: (minValue - 1)) == value) typedValue else value.toString()
   Box(
       modifier =
           modifier.fillMaxWidth().semantics {
@@ -117,9 +126,11 @@ fun FestivarStepper(
         )
         if (typeable) {
           BasicTextField(
-              value = typedValue,
+              value = shownValue,
               onValueChange = {
-                val digits = it.filter(Char::isDigit)
+                // Cutting by length is exact only while the maximum is all nines (9, 99, 999): with
+                // another maximum the number itself must be compared as well.
+                val digits = it.filter(Char::isDigit).take(maxValue.toString().length)
                 typedValue = digits
                 onValueChange(digits)
               },
@@ -144,7 +155,7 @@ fun FestivarStepper(
         StepperButton(
             icon = Icons.Rounded.Add,
             description = increaseDescription,
-            enabled = enabled,
+            enabled = enabled && value < maxValue,
             onClick = onIncrease,
             modifier = increaseModifier,
         )

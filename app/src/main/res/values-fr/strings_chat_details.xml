@@ -1,0 +1,18 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="chat_details_load_failed">Impossible de charger la discussion.</string>
+    <string name="chat_details_delete_failed">Impossible de supprimer la discussion. Réessayez.</string>
+    <string name="chat_details_gone_title">Discussion introuvable</string>
+    <string name="chat_details_gone_subtitle">Cette discussion n’existe plus. Elle a peut-être été supprimée.</string>
+    <string name="chat_details_title">Détails de la discussion</string>
+    <string name="chat_details_navigate_back">Retour</string>
+    <string name="chat_details_more_actions">Plus d’actions pour la discussion</string>
+    <string name="chat_details_edit_chat">Modifier la discussion</string>
+    <string name="chat_details_delete_chat">Supprimer la discussion</string>
+    <string name="chat_details_delete_confirmation_title">Supprimer %1$s ?</string>
+    <string name="chat_details_delete_confirmation_message">Ses messages partent avec elle. Cette action est irréversible.</string>
+    <string name="chat_details_delete_confirm">Supprimer</string>
+    <string name="chat_details_keep_chat">Garder la discussion</string>
+    <!-- Name line of the signed-in member, e.g. Léa Martin (you) -->
+    <string name="chat_details_member_you">%1$s (vous)</string>
+</resources>

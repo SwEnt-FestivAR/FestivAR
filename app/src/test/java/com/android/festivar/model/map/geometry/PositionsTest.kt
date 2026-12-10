@@ -12,7 +12,7 @@ class PositionsTest {
     assertEquals(expectedMessage, exception.message)
   }
 
-  // Breaks if a valid position is refused, the bounds included.
+  /** Breaks if a valid position, the bounds included, is refused or changes its coordinates. */
   @Test
   fun aGeoPositionOnEarthIsValid() {
     val lausanne = GeoPosition(46.5191, 6.5668)
@@ -23,7 +23,7 @@ class PositionsTest {
     GeoPosition(-90.0, -180.0)
   }
 
-  // Breaks if a latitude beyond a pole is accepted.
+  /** Breaks if a latitude beyond a pole is accepted. */
   @Test
   fun aLatitudeOutOfRangeIsRefused() {
     val message = "The latitude must be between -90 and 90."
@@ -31,7 +31,7 @@ class PositionsTest {
     assertInvalid(message) { GeoPosition(-90.1, 0.0) }
   }
 
-  // Breaks if a longitude beyond the antimeridian is accepted.
+  /** Breaks if a longitude beyond the antimeridian is accepted. */
   @Test
   fun aLongitudeOutOfRangeIsRefused() {
     val message = "The longitude must be between -180 and 180."
@@ -39,7 +39,7 @@ class PositionsTest {
     assertInvalid(message) { GeoPosition(0.0, -180.1) }
   }
 
-  // Breaks if NaN or an infinity gets into a position, where every later computation would be NaN.
+  /** Breaks if a GeoPosition accepts NaN or an infinity as latitude or longitude. */
   @Test
   fun aGeoPositionThatIsNotFiniteIsRefused() {
     val message = "The latitude and the longitude must be finite."
@@ -49,7 +49,10 @@ class PositionsTest {
     assertInvalid(message) { GeoPosition(0.0, Double.NEGATIVE_INFINITY) }
   }
 
-  // Breaks if a local position refuses a point west or south of the origin.
+  /**
+   * Breaks if a local position changes its coordinates or refuses a point west or south of the
+   * origin.
+   */
   @Test
   fun aLocalPositionKeepsItsMetres() {
     val position = LocalPosition(-12.5, 40.0)
@@ -58,7 +61,7 @@ class PositionsTest {
     assertEquals(40.0, position.y, 0.0)
   }
 
-  // Breaks if NaN or an infinity gets into a local position.
+  /** Breaks if a LocalPosition accepts NaN or an infinity as x or y. */
   @Test
   fun aLocalPositionThatIsNotFiniteIsRefused() {
     val message = "x and y must be finite."

@@ -31,23 +31,28 @@ object TaskMapCardTestTags {
 internal data class TaskMapPin(val kind: MapPinKind, val position: GeoPosition)
 
 /**
- * What the task map draws for a task at [location]: one task pin on it, and nothing else. The map
- * looks at the position of the pins, so the camera is on the pin.
+ * What the task map draws for a task at [location]: one task pin on it, and nothing else. The
+ * camera is centred on that pin. It is a pure function because no UI test sees the pins of a map.
  */
-internal fun taskMapPins(location: GeoPosition): List<TaskMapPin> =
-    listOf(TaskMapPin(MapPinKind.TASK, location))
+internal fun taskMapPin(location: GeoPosition): TaskMapPin = TaskMapPin(MapPinKind.TASK, location)
 
 /**
  * The where card of a task, as in the "Task details" frames of Figma: a map centred on [location]
- * with the pin of the task on it, and the [address] of the task under the map. The card does not
- * react to touches.
+ * with the pin of the task on it, and the [address] of the task under the map. The map is clickable
+ * and opens the full-screen map, with an expand icon; the address does not react to touches.
  *
  * @param location Where the task is on the map.
  * @param address The place of the task, as text. With a blank one, the card is the map alone.
+ * @param onClick Called when the map is tapped.
  */
 @Composable
-fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Modifier) {
-  val pins = taskMapPins(location)
+fun TaskMapCard(
+    location: GeoPosition,
+    address: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val pin = taskMapPin(location)
   val shape = MaterialTheme.shapes.large
   Column(
       modifier
@@ -56,11 +61,12 @@ fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Mod
           .background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
   ) {
     MapCard(
-        locations = pins.map { it.position },
+        cameraCenter = pin.position,
         modifier = Modifier.fillMaxWidth().height(123.dp),
         shape = RectangleShape,
+        onClick = onClick,
     ) {
-      pins.forEach { MapPin(it.position, it.kind) }
+      MapPin(pin.position, pin.kind)
     }
     if (address.isNotBlank()) {
       Text(
@@ -81,6 +87,11 @@ fun TaskMapCard(location: GeoPosition, address: String, modifier: Modifier = Mod
 @Composable
 internal fun TaskMapCardPreview() {
   AppTheme {
-    TaskMapCard(EPFL_LOCATION, "Parc de Vidy, Lausanne, Vaud, Switzerland", Modifier.padding(20.dp))
+    TaskMapCard(
+        EPFL_LOCATION,
+        "Parc de Vidy, Lausanne, Vaud, Switzerland",
+        onClick = {},
+        modifier = Modifier.padding(20.dp),
+    )
   }
 }

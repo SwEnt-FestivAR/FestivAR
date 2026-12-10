@@ -65,7 +65,7 @@ class FloatingShadowTest {
     pixels = composeTestRule.onNodeWithTag("canvas").captureToImage().toPixelMap()
   }
 
-  /** Test that the shadow darkens the canvas just below the button, and not far away from it. */
+  /** Breaks if the shadow is not drawn just below the button, or darkens the canvas far from it. */
   @Test
   fun shadowIsDrawnAroundTheButtonOnly() {
     assertTrue(pixels[80, 104].red < 1f)
@@ -74,7 +74,7 @@ class FloatingShadowTest {
     assertEquals(Color.White, pixels[160, 80])
   }
 
-  /** Test that the shadow is offset downwards: it is darker below the button than above it. */
+  /** Breaks if the shadow is not darker below the button than above it. */
   @Test
   fun shadowIsOffsetDownwards() {
     val above = pixels[80, 56]
@@ -83,10 +83,7 @@ class FloatingShadowTest {
     assertTrue("Expected $below to be darker than $above", below.red < above.red)
   }
 
-  /**
-   * Test that the shadow follows the shape of the button: a square one darkens the corner below the
-   * button more than a circle one, whose shape leaves that corner out.
-   */
+  /** Breaks if the shadow does not follow the shape of the button. */
   @Test
   fun shadowFollowsTheShapeOfTheButton() {
     val circleCorner = pixels[102, 106]

@@ -65,13 +65,13 @@ class EventImageHandlerTest {
   @Test
   fun cancelDeleteImageHidesConfirmation() {
     var state = CreateEventUIState(showDeleteImageConfirmation = true)
-    imageHandler.cancelDeleteImage { update -> state = update(state) }
+    imageHandler.cancelDeleteImage<CreateEventUIState> { update -> state = update(state) }
     assertFalse(state.showDeleteImageConfirmation)
   }
 
   /**
-   * Breaks if confirmDeleteImage does not clear image URL without deleting from storage immediately
-   * for edit state.
+   * Breaks if confirming the deletion on the edit form does not clear the image and close the
+   * dialog, or deletes the image from the storage before the event is saved.
    */
   @Test
   fun confirmDeleteImageClearsUrlWithoutImmediateStorageDeletion() = runTest {
@@ -88,7 +88,10 @@ class EventImageHandlerTest {
     coVerify(exactly = 0) { imageStorage.delete(any()) }
   }
 
-  /** Breaks if confirmDeleteImage deletes image from storage immediately for create state. */
+  /**
+   * Breaks if confirming the deletion on the create form does not clear the image, close the dialog
+   * and delete the image from the storage.
+   */
   @Test
   fun confirmDeleteImageDeletesFromStorageForCreateState() = runTest {
     var state =
@@ -114,7 +117,7 @@ class EventImageHandlerTest {
     assertFalse(tempFile.exists())
   }
 
-  /** Breaks if updateImage ignores an already saving state or accepts a non-image state. */
+  /** Breaks if a new image is read while the form is already saving. */
   @Test
   fun updateImageIgnoresSavingState() = runTest {
     val uri = mockk<Uri>()
@@ -135,7 +138,10 @@ class EventImageHandlerTest {
     verify(exactly = 0) { resolver.openInputStream(any()) }
   }
 
-  /** Breaks if updateImage uploads a selected image but fails to update CreateEvent state. */
+  /**
+   * Breaks if an uploaded image is not set on the create form, or the form stays saving or shows an
+   * error.
+   */
   @Test
   fun updateImageUploadsAndUpdatesCreateState() = runTest {
     val cacheDir = File(requireNotNull(System.getProperty("java.io.tmpdir")))
@@ -162,7 +168,10 @@ class EventImageHandlerTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if updateImage reports read failure instead of reverting CreateEvent saving state. */
+  /**
+   * Breaks if an image that cannot be read leaves the form saving, or does not show the given
+   * error.
+   */
   @Test
   fun updateImageReportsReadFailure() = runTest {
     val uri = mockk<Uri>()
@@ -191,7 +200,10 @@ class EventImageHandlerTest {
     assertEquals(1, state.errorMsg)
   }
 
-  /** Breaks if updateImage replaces an edit image or clears edit state on upload failure. */
+  /**
+   * Breaks if an uploaded image is not set on the edit form, or a failed upload sets an image,
+   * leaves the form saving or shows no error.
+   */
   @Test
   fun updateImageUpdatesEditStateAndHandlesUploadFailure() = runTest {
     val uri = mockk<Uri>()
@@ -269,7 +281,7 @@ class EventImageHandlerTest {
     assertNull(state.errorMsg)
   }
 
-  /** Breaks if setImageUrl does not update image URL for different state types or default. */
+  /** Breaks if setImageUrl does not set the URL on a create or edit form. */
   @Test
   fun setImageUrlUpdatesStateCorrectly() {
     val createState = CreateEventUIState()
@@ -279,19 +291,19 @@ class EventImageHandlerTest {
     val editState = EditEventUIState()
     val updatedEdit = imageHandler.setImageUrl(editState, "url2")
     assertEquals("url2", updatedEdit.imageUrl)
-
-    val unknownState = "SomeOtherState"
-    assertEquals("SomeOtherState", imageHandler.setImageUrl(unknownState, "url3"))
   }
 
-  /** Breaks if edit-image confirmation helpers fail for EditEvent state. */
+  /**
+   * Breaks if the deletion dialog of the edit form does not open, close on cancel, or clear the
+   * image on confirm.
+   */
   @Test
   fun editImageConfirmationHelpersUpdateState() = runTest {
     var state = EditEventUIState(imageUrl = "https://example.com/edit.png")
 
     imageHandler.requestDeleteImage(state) { update -> state = update(state) }
     assertTrue(state.showDeleteImageConfirmation)
-    imageHandler.cancelDeleteImage { update -> state = update(state) }
+    imageHandler.cancelDeleteImage<EditEventUIState> { update -> state = update(state) }
     assertFalse(state.showDeleteImageConfirmation)
 
     imageHandler.requestDeleteImage(state) { update -> state = update(state) }
@@ -300,42 +312,10 @@ class EventImageHandlerTest {
     assertFalse(state.showDeleteImageConfirmation)
   }
 
-  /** Breaks if image operations do not safely no-op for unsupported UI state types. */
-  @Test
-  fun unsupportedStateTypesUseSafeDefaults() = runTest {
-    val uri = mockk<Uri>()
-    val resolver = mockk<ContentResolver>()
-    val mimeTypeMap = mockk<MimeTypeMap>()
-    mockkStatic(MimeTypeMap::class)
-    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
-    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
-    every { resolver.getType(uri) } returns "image/png"
-    every { resolver.openInputStream(uri) } returns
-        ByteArrayInputStream("image bytes".toByteArray())
-    coEvery { imageStorage.upload(any(), "events") } returns "https://example.com/new.png"
-    var unknownState = "unknown"
-
-    imageHandler.requestDeleteImage(unknownState) { update -> unknownState = update(unknownState) }
-    imageHandler.cancelDeleteImage { update -> unknownState = update(unknownState) }
-    imageHandler.confirmDeleteImage(unknownState, this) { update ->
-      unknownState = update(unknownState)
-    }
-    imageHandler.updateImage(
-        uri,
-        resolver,
-        File(requireNotNull(System.getProperty("java.io.tmpdir"))),
-        unknownState,
-        this,
-        1,
-    ) { update ->
-      unknownState = update(unknownState)
-    }
-
-    advanceUntilIdle()
-    assertEquals("unknown", unknownState)
-  }
-
-  /** Breaks if updateImage does not reject an unreadable selected stream. */
+  /**
+   * Breaks if an image whose stream cannot be opened leaves the form saving, or does not show the
+   * given error.
+   */
   @Test
   fun updateImageRejectsMissingInputStream() = runTest {
     val uri = mockk<Uri>()
@@ -392,5 +372,98 @@ class EventImageHandlerTest {
     advanceUntilIdle()
     assertFalse(state.isSaving)
     assertEquals(com.android.festivar.R.string.profile_picture_too_large, state.errorMsg)
+  }
+
+  /** Breaks if replacing the image of a new event leaves the old one in storage. */
+  @Test
+  fun updateImageDeletesReplacedImageForCreateState() = runTest {
+    var state = CreateEventUIState(imageUrl = OLD_IMAGE_URL)
+    val (uri, resolver) = selectedImage()
+
+    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
+      state = update(state)
+    }
+    advanceUntilIdle()
+
+    coVerify { imageStorage.delete(OLD_IMAGE_URL) }
+  }
+
+  /** Breaks if replacing an image deletes the one the stored event still points to. */
+  @Test
+  fun updateImageKeepsReplacedImageForEditState() = runTest {
+    var state = EditEventUIState(imageUrl = OLD_IMAGE_URL)
+    val (uri, resolver) = selectedImage()
+
+    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
+      state = update(state)
+    }
+    advanceUntilIdle()
+
+    assertEquals(NEW_IMAGE_URL, state.imageUrl)
+    coVerify(exactly = 0) { imageStorage.delete(any()) }
+  }
+
+  /** Breaks if failing to delete the replaced image drops the new one or hides the error. */
+  @Test
+  fun updateImageKeepsNewImageWhenOldDeletionFails() = runTest {
+    coEvery { imageStorage.delete(OLD_IMAGE_URL) } throws IOException("delete failed")
+    var state = CreateEventUIState(imageUrl = OLD_IMAGE_URL)
+    val (uri, resolver) = selectedImage()
+
+    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
+      state = update(state)
+    }
+    advanceUntilIdle()
+
+    assertEquals(NEW_IMAGE_URL, state.imageUrl)
+    assertEquals(1, state.errorMsg)
+  }
+
+  /** Breaks if changing the image fields of a form state loses or ignores a field. */
+  @Test
+  fun withImageFieldsChangesOnlyTheImageFields() {
+    val create = CreateEventUIState(name = "Concert")
+    val edit = EditEventUIState(name = "Concert")
+
+    assertEquals(
+        create.copy(
+            imageUrl = NEW_IMAGE_URL,
+            isSaving = true,
+            errorMsg = 1,
+            showDeleteImageConfirmation = true,
+        ),
+        create.withImageFields(NEW_IMAGE_URL, true, 1, true),
+    )
+    assertEquals(
+        edit.copy(
+            imageUrl = NEW_IMAGE_URL,
+            isSaving = true,
+            errorMsg = 1,
+            showDeleteImageConfirmation = true,
+        ),
+        edit.withImageFields(NEW_IMAGE_URL, true, 1, true),
+    )
+  }
+
+  private fun temporaryDirectory() = File(requireNotNull(System.getProperty("java.io.tmpdir")))
+
+  /** A readable PNG picked by the user, which the storage uploads to [NEW_IMAGE_URL]. */
+  private fun selectedImage(): Pair<Uri, ContentResolver> {
+    val uri = mockk<Uri>()
+    val resolver = mockk<ContentResolver>()
+    val mimeTypeMap = mockk<MimeTypeMap>()
+    mockkStatic(MimeTypeMap::class)
+    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
+    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } returns
+        ByteArrayInputStream("image bytes".toByteArray())
+    coEvery { imageStorage.upload(any(), "events") } returns NEW_IMAGE_URL
+    return uri to resolver
+  }
+
+  private companion object {
+    const val OLD_IMAGE_URL = "https://example.com/old.png"
+    const val NEW_IMAGE_URL = "https://example.com/new.png"
   }
 }

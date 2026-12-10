@@ -17,12 +17,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.model.audio.WAVEFORM_BAR_COUNT
+import com.android.festivar.model.audio.resampledTo
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.theme.voiceNoteThumb
 
-private val BAR_WIDTH = 3.dp
-private val BAR_GAP = 3.dp
-private val MAX_BAR_HEIGHT = 22.dp
+internal val BAR_WIDTH = 3.dp
+internal val BAR_GAP = 3.dp
+internal val MAX_BAR_HEIGHT = 22.dp
 private val THUMB_RADIUS = 6.dp
 private val PRESSED_THUMB_RADIUS = 9.dp
 
@@ -51,7 +52,9 @@ internal fun VoiceWaveform(
     val gap = BAR_GAP.toPx()
     // The last bar has no gap after it.
     val count = ((size.width + gap) / (barWidth + gap)).toInt()
-    fitBars(bars, count).forEachIndexed { index, level ->
+    // Without any bar, the waveform is a flat line that fills its room.
+    val fitted = if (bars.isEmpty()) List(count) { 0f } else bars.resampledTo(count)
+    fitted.forEachIndexed { index, level ->
       // A silent bar is still drawn, as a dot.
       val barHeight = maxOf(level * size.height, barWidth)
       drawRoundRect(
@@ -65,19 +68,6 @@ internal fun VoiceWaveform(
       val thumbX = progress.coerceIn(0f, 1f) * size.width
       drawCircle(voiceNoteThumb, thumbRadius.toPx(), Offset(thumbX, size.height / 2))
     }
-  }
-}
-
-/**
- * Fits [bars] into exactly [count] bars. With less room, neighbours are grouped and the loudest one
- * is kept; with more room, bars are repeated. Without any bar, the result is flat.
- */
-internal fun fitBars(bars: List<Float>, count: Int): List<Float> {
-  if (bars.isEmpty()) return List(count) { 0f }
-  return List(count) { index ->
-    val from = index * bars.size / count
-    val to = maxOf(from + 1, (index + 1) * bars.size / count)
-    bars.subList(from, to).max()
   }
 }
 

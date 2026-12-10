@@ -1,20 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <!-- Copies of backgroundLight and backgroundDark in ui/theme/Color.kt -->
     <color name="background_light">#FFFBFBF7</color>
     <color name="background_dark">#FF121410</color>
-    <color name="settings_primary_light">#FFD9FF3D</color>
+    <!-- Copy of primaryLight in ui/theme/Color.kt: ink, so the category title is not lime on off-white -->
+    <color name="settings_primary_light">#FF17180F</color>
     <color name="settings_on_background_light">#FF17180F</color>
     <color name="settings_on_surface_light">#FF17180F</color>
     <color name="settings_primary_dark">#FFD9FF3D</color>
     <color name="settings_on_background_dark">#FFF2F4EC</color>
     <color name="settings_on_surface_dark">#FFF2F4EC</color>
 
-    <!-- Splash icon colours, overridden in values-night. Copies of onBackgroundLight and
-         onPrimaryContainerLight in ui/theme/Color.kt, since the system draws the splash before
-         Compose starts. -->
-    <color name="splash_ink">#FF17180F</color>
-    <color name="splash_accent">#FF4A6600</color>
+    <!-- Logo colours. None of them has a night value: the burst is lime in both modes, and the
+         start screen takes the _light colours in splash_icon and the _dark ones in
+         splash_icon_night, which Theme.App.Starting names like it names the background. Copies of
+         ui/theme/Color.kt (brandLime for the burst, onBackgroundLight/Dark for "Festiv",
+         primaryLight/Dark for the box, onPrimaryLight/Dark for "AR"), since the system draws the
+         start screen before Compose starts. -->
+    <color name="logo_burst">#FFD9FF3D</color>
+    <color name="splash_festiv_light">#FF17180F</color>
+    <color name="splash_festiv_dark">#FFF2F4EC</color>
+    <color name="splash_ar_box_light">#FF17180F</color>
+    <color name="splash_ar_box_dark">#FFD9FF3D</color>
+    <color name="splash_ar_light">#FFD9FF3D</color>
+    <color name="splash_ar_dark">#FF17180F</color>
 </resources>

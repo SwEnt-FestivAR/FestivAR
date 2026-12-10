@@ -1,12 +1,16 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 
 package com.android.festivar.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+/** The lime of the brand, for a mark drawn over the camera, where no theme surface is behind it. */
+val brandLime = Color(0xFFD9FF3D)
+
 // Light
-val primaryLight = Color(0xFFD9FF3D)
-val onPrimaryLight = Color(0xFF17180F)
+val primaryLight = Color(0xFF17180F)
+val onPrimaryLight = Color(0xFFD9FF3D)
 val primaryContainerLight = Color(0xFFECFFB3)
 val onPrimaryContainerLight = Color(0xFF4A6600)
 val secondaryLight = Color(0xFF5B5E4F)
@@ -270,3 +274,29 @@ val tertiaryFixedDark = Color(0xFFFFF1D6)
 val onTertiaryFixedDark = Color(0xFF2E1D00)
 val tertiaryFixedDimDark = Color(0xFFFFE0A8)
 val onTertiaryFixedVariantDark = Color(0xFF8A5A00)
+
+// Task priority pills: a background and its text for each priority, light then dark
+val priorityLowContainerLight = Color(0xFFE3EEFF)
+val onPriorityLowContainerLight = Color(0xFF1F5AA6)
+val priorityMediumContainerLight = Color(0xFFFFF6C2)
+val onPriorityMediumContainerLight = Color(0xFF7A6400)
+val priorityHighContainerLight = Color(0xFFFFE6D1)
+val onPriorityHighContainerLight = Color(0xFFA84B00)
+val priorityUrgentContainerLight = Color(0xFFFDE7E5)
+val onPriorityUrgentContainerLight = Color(0xFFB3261E)
+val priorityLowContainerDark = Color(0xFF16263D)
+val onPriorityLowContainerDark = Color(0xFF8DB8FF)
+val priorityMediumContainerDark = Color(0xFF332D0A)
+val onPriorityMediumContainerDark = Color(0xFFF2D64B)
+val priorityHighContainerDark = Color(0xFF3A2210)
+val onPriorityHighContainerDark = Color(0xFFFF9F57)
+val priorityUrgentContainerDark = Color(0xFF3A1A17)
+val onPriorityUrgentContainerDark = Color(0xFFFF7A6E)
+
+// Task pin chips: the bright background of a taken and of a done pin, light then dark, and the ink
+// of the mark on them, the same in both themes. pinTakenContainerDark is the amber of tertiaryDark.
+val pinTakenContainerLight = Color(0xFFFFAA1F)
+val pinDoneContainerLight = Color(0xFF2FC46B)
+val pinTakenContainerDark = Color(0xFFFFB955)
+val pinDoneContainerDark = Color(0xFF4ADE80)
+val onPinContainer = Color(0xFF17180F)

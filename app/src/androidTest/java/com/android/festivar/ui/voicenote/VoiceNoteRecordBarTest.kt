@@ -107,7 +107,7 @@ class VoiceNoteRecordBarTest {
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
-  /** Breaks if the bar shows next to a note, or to somebody who cannot record. */
+  /** Breaks if the record bar shows while the task already has a note. */
   @Test
   fun barIsHiddenWhenANoteExists() {
     show(VoiceNoteUiState(note = note, canManage = true))

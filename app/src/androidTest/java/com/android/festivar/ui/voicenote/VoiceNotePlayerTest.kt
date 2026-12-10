@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -101,21 +101,14 @@ class VoiceNotePlayerTest {
     return position.captured
   }
 
-  /** The waveform, the only node of the card that gives a progress. */
-  private fun waveform() =
-      composeTestRule.onNode(
-          SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-      )
-
-  private fun hasProgress(progress: Float) =
-      SemanticsMatcher.expectValue(
-          SemanticsProperties.ProgressBarRangeInfo,
-          ProgressBarRangeInfo(progress, 0f..1f),
-      )
+  private fun waveform() = composeTestRule.waveform()
 
   private fun tag(tag: String) = composeTestRule.onNodeWithTag(tag)
 
-  /** Breaks if the play button or the duration is drawn outside the card. */
+  /**
+   * Breaks if the play button or the duration is drawn outside the card, or the play button is not
+   * left of the duration.
+   */
   @Test
   fun playButtonAndDurationAreInsideTheCard() {
     show()
@@ -314,6 +307,36 @@ class VoiceNotePlayerTest {
 
     verify(exactly = 0) { onSeek(any()) }
     waveform().assert(hasProgress(0f))
+  }
+
+  /**
+   * Breaks if a player that reads the file a bit past the recorded duration shows a time after the
+   * end of the note.
+   */
+  @Test
+  fun positionPastTheEndStaysAtTheEndOfTheNote() {
+    show(isPlaying = true, position = Duration.ofSeconds(15))
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+    waveform().assert(hasProgress(1f))
+  }
+
+  /**
+   * Breaks if the waveform grows or shrinks while the time counts, because the digits of the time
+   * are not all as wide (a 1 is narrower than a 0).
+   */
+  @Test
+  fun waveformKeepsItsWidthWhileTheTimeCounts() {
+    var position by mutableStateOf(Duration.ZERO)
+    composeTestRule.setContent {
+      AppTheme { PlayerCard(CARD, isPlaying = true, position = position) }
+    }
+    val width = waveform().getBoundsInRoot().let { it.right - it.left }.value
+
+    position = Duration.ofSeconds(11)
+
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:11")
+    assertEquals(width, waveform().getBoundsInRoot().let { it.right - it.left }.value, 0f)
   }
 
   private companion object {

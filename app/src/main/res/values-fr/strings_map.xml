@@ -2,4 +2,17 @@
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="full_screen_map_back">Retour</string>
+    <string name="map_card_open">Ouvrir la carte en plein écran</string>
+    <string name="event_map_title">Carte de l\'événement</string>
+    <string name="task_map_title">Carte de la tâche</string>
+    <string name="map_error">La carte n\'a pas pu être chargée.</string>
+    <string name="map_error_hint">Vérifiez votre connexion, puis réessayez.</string>
+    <string name="event_map_chip_open">Ouvertes</string>
+    <string name="event_map_chip_mine">Mes tâches</string>
+    <string name="event_map_chip_all">Toutes</string>
+    <plurals name="event_map_task_group">
+        <item quantity="one">%d tâche</item>
+        <item quantity="many">%d tâches</item>
+        <item quantity="other">%d tâches</item>
+    </plurals>
 </resources>

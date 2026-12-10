@@ -48,11 +48,11 @@ class BottomNavigationBarTest {
   private fun text(id: Int): String =
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-  /** Breaks if a tab or its label goes missing, or a fourth tab comes back. */
+  /** Breaks if a tab or its label goes missing, or a fifth tab appears. */
   @Test
-  fun showsThreeTabsWithTheirLabels() {
+  fun showsFourTabsWithTheirLabels() {
     setBar()
-    assertEquals(3, NavigationTab.entries.size)
+    assertEquals(4, NavigationTab.entries.size)
     composeTestRule
         .onNodeWithTag(BottomNavigationBarTestTags.BOTTOM_NAVIGATION_BAR)
         .assertIsDisplayed()
@@ -62,7 +62,9 @@ class BottomNavigationBarTest {
     }
   }
 
-  /** Breaks if the selected state is wrong for any tab. */
+  /**
+   * Breaks if a tab other than the selected one is shown as selected, or the selected one is not.
+   */
   @Test
   fun onlySelectedTabIsSelected() {
     var selectedTab by mutableStateOf(NavigationTab.EVENTS)
@@ -78,7 +80,7 @@ class BottomNavigationBarTest {
     }
   }
 
-  /** Breaks if an item is wired to the wrong tab. */
+  /** Breaks if tapping a tab does not report that same tab to onTabSelected. */
   @Test
   fun clickOnTabCallsOnTabSelectedWithIt() {
     val clicked = mutableListOf<NavigationTab>()

@@ -3,12 +3,16 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +28,7 @@ import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +40,10 @@ class LoginScreenTest {
 
   private val viewModel = LoginViewModel(DataRepositoryLocal(FakeAuthRepository()))
 
+  /**
+   * Breaks if the login screen loses its title, logo, texts, fields or sign-in buttons, or shows
+   * the password.
+   */
   @Test
   fun displaysLoginFieldsAndMasksPassword() {
     composeTestRule.setContent {
@@ -64,6 +73,7 @@ class LoginScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if typing does not reach the ViewModel, or a refused sign-in shows no error. */
   @Test
   fun textInputUpdatesViewModelAndRejectedSignInShowsError() {
     composeTestRule.setContent {
@@ -90,6 +100,7 @@ class LoginScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if the Done key on the password field does not try to sign in. */
   @Test
   fun passwordDoneImeActionSignsIn() {
     val loginViewModel = LoginViewModel(DataRepositoryLocal(FakeAuthRepository()))
@@ -111,6 +122,7 @@ class LoginScreenTest {
         .assertIsDisplayed()
   }
 
+  /** Breaks if Create account is not a button or does not call onSignUpClick. */
   @Test
   fun createAccountFooterUsesButtonAndNavigatesOnClick() {
     var signUpClicked = false
@@ -131,6 +143,7 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { assertTrue(signUpClicked) }
   }
 
+  /** Breaks if Forgot password does not call onForgotPasswordClick. */
   @Test
   fun forgotPasswordButtonInvokesCallback() {
     var forgotPasswordClicked = false
@@ -148,6 +161,7 @@ class LoginScreenTest {
     composeTestRule.runOnIdle { assertTrue(forgotPasswordClicked) }
   }
 
+  /** Breaks if the Google button can be tapped while another sign-in is running. */
   @Test
   fun googleSignInButtonIsDisabledWhileAnotherSignInIsLoading() {
     val authRepository = FakeAuthRepository(signInDeferred = CompletableDeferred())
@@ -171,6 +185,10 @@ class LoginScreenTest {
     )
   }
 
+  /**
+   * Breaks if cancelling the anonymous warning signs in, or continuing does not sign in and call
+   * onSignedIn.
+   */
   @Test
   fun anonymousSignInButtonSignsIn() {
     val user = mockk<FirebaseUser>()
@@ -205,8 +223,10 @@ class LoginScreenTest {
     }
   }
 
-  // An email or a generated password can be much longer than the 80 default: both fields take up
-  // to CREDENTIAL_MAX_LENGTH characters. Breaks if either keeps the default or loses its limit.
+  /**
+   * Breaks if the email or password field keeps the default limit of 80 or loses its limit of
+   * CREDENTIAL_MAX_LENGTH.
+   */
   @Test
   fun emailAndPasswordTakeUpToTheCredentialLimit() {
     composeTestRule.setContent { LoginScreen(viewModel = viewModel, onSignUpClick = {}) }
@@ -219,5 +239,122 @@ class LoginScreenTest {
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.email.length)
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.password.length)
     }
+  }
+
+  /**
+   * Breaks if the login sent here by an unexpected sign-out does not explain it in a snackbar, does
+   * not tell the caller once to forget it, or hides the snackbar when the caller forgets it.
+   */
+  @Test
+  fun anUnexpectedSignOutShowsTheMessageAndIsForgottenOnce() {
+    // Plays the caller: the flag is forgotten as soon as the login says it was shown.
+    var unexpectedSignOut by mutableStateOf(true)
+    var shown = 0
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          unexpectedSignOut = unexpectedSignOut,
+          onUnexpectedSignOutShown = {
+            shown++
+            unexpectedSignOut = false
+          },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(1, shown)
+      assertFalse(unexpectedSignOut)
+    }
+  }
+
+  /** Breaks if the login shows the unexpected sign-out message when nobody asked for it. */
+  @Test
+  fun withoutAnUnexpectedSignOutNoMessageIsShown() {
+    var shown = 0
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          onUnexpectedSignOutShown = { shown++ },
+      )
+    }
+
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(0, shown) }
+  }
+
+  /**
+   * Breaks if the unexpected sign-out message comes back when the login is recreated (a rotation)
+   * after it was shown.
+   */
+  @Test
+  fun theMessageDoesNotComeBackAfterARecreation() {
+    var unexpectedSignOut by mutableStateOf(true)
+    var shown = 0
+    val restorationTester = StateRestorationTester(composeTestRule)
+    restorationTester.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          unexpectedSignOut = unexpectedSignOut,
+          onUnexpectedSignOutShown = {
+            shown++
+            unexpectedSignOut = false
+          },
+      )
+    }
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertIsDisplayed()
+
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, shown) }
+  }
+
+  /** Breaks if the login screen invokes onSignedIn when the user is not signed in. */
+  @Test
+  fun onSignedInNotCalledWhenNotSignedIn() {
+    var signedInCalled = false
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          onSignedIn = { signedInCalled = true },
+      )
+    }
+
+    composeTestRule.runOnIdle { assertFalse(signedInCalled) }
+  }
+
+  /**
+   * Breaks if the login screen does not invoke onSignedIn when composed with an already signed-in
+   * state.
+   */
+  @Test
+  fun onSignedInInvokedWhenAlreadySignedIn() {
+    val user = mockk<FirebaseUser>()
+    val authRepository = FakeAuthRepository(signInAnonymousResult = Result.success(user))
+    val signedInViewModel = LoginViewModel(DataRepositoryLocal(authRepository))
+    signedInViewModel.anonymousAuth()
+    composeTestRule.waitForIdle()
+
+    var signedInCalled = false
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = signedInViewModel,
+          onSignUpClick = {},
+          onSignedIn = { signedInCalled = true },
+      )
+    }
+
+    composeTestRule.runOnIdle { assertTrue(signedInCalled) }
+  }
+
+  private companion object {
+    const val UNEXPECTED_SIGN_OUT_MESSAGE =
+        "An unexpected error happened and you have been signed out. Please sign in again."
   }
 }

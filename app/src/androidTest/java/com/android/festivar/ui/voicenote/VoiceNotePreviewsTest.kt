@@ -1,8 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -32,9 +30,7 @@ class VoiceNotePreviewsTest {
   fun waveformPreview_drawsTheWaveform() {
     composeTestRule.setContent { VoiceWaveformPreview() }
 
-    composeTestRule
-        .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-        .assertIsDisplayed()
+    composeTestRule.waveform().assertIsDisplayed()
   }
 
   /** Breaks if the owner preview no longer shows the note with its author line and the trash. */
@@ -88,7 +84,7 @@ class VoiceNotePreviewsTest {
     composeTestRule.onNodeWithTag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertExists()
   }
 
-  /** Breaks if the sending preview no longer shows the greyed-out bar with the recording length. */
+  /** Breaks if the sending preview no longer shows the sending bar. */
   @Test
   fun sendingPreview_showsTheSendingBar() {
     composeTestRule.setContent { VoiceNoteSendingPreview() }
@@ -96,7 +92,7 @@ class VoiceNotePreviewsTest {
     composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.VOICE_NOTE_SENDING).assertIsDisplayed()
   }
 
-  /** Breaks if the recording failed preview no longer shows the notice with its Dismiss action. */
+  /** Breaks if the recording failed preview no longer shows the failure notice. */
   @Test
   fun recordingFailedPreview_showsTheNotice() {
     composeTestRule.setContent { VoiceNoteRecordingFailedPreview() }

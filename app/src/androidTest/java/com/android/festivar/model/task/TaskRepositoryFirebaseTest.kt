@@ -5,14 +5,21 @@ package com.android.festivar.model.task
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangeKind
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.ReplayResult
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import java.time.Duration
 import java.time.ZoneId
@@ -61,6 +68,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getNewUid returns an empty id or the same id twice. */
   @Test
   fun getNewUid_returnsNonEmptyUniqueIds() {
     val first = repository.getNewUid()
@@ -70,6 +78,7 @@ class TaskRepositoryFirebaseTest {
     assertNotEquals(first, second)
   }
 
+  /** Breaks if a field of the task is not written, or is written in another format. */
   @Test
   fun toFirestoreData_serializesTaskFields() {
     val data = invokeToFirestoreData(task)
@@ -88,6 +97,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task.completed, data["completed"])
   }
 
+  /** Breaks if missing times or estimate are not written as null. */
   @Test
   fun toFirestoreData_serializesOptionalFieldsAsNull() {
     val taskWithoutOptionalFields =
@@ -157,6 +167,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals("Invalid voice note data for task ${task.taskId}.", error.message)
   }
 
+  /** Breaks if a task written to Firestore is not read back the same. */
   @Test
   fun documentToTask_deserializesStoredTask() = runBlocking {
     val data = invokeToFirestoreData(task)
@@ -166,6 +177,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task, invokeDocumentToTask(document.get().await()))
   }
 
+  /** Breaks if a document missing optional fields is not read with their default values. */
   @Test
   fun documentToTask_usesDefaultsForMissingOptionalFields() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
@@ -198,7 +210,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
-  // Breaks if takenAt is not written, or comes back with another instant or zone.
+  /** Breaks if takenAt is not written, or comes back with another instant or zone. */
   @Test
   fun takenAt_survivesTheRoundTrip() = runBlocking {
     val at = ZonedDateTime.parse("2037-05-12T09:12:00+02:00[Europe/Zurich]")
@@ -212,8 +224,10 @@ class TaskRepositoryFirebaseTest {
     assertEquals(taken, repository.getTask(taken.taskId))
   }
 
-  // Breaks if a takenAt entry that is not a uid to ISO string pair loads silently instead of
-  // failing.
+  /**
+   * Breaks if a takenAt entry that is not a uid to ISO string pair loads silently instead of
+   * failing.
+   */
   @Test
   fun documentToTask_withABadTakenAtEntry_fails() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
@@ -275,7 +289,7 @@ class TaskRepositoryFirebaseTest {
     assertNull(invokeToFirestoreData(task.copy(location = null))["location"])
   }
 
-  // Breaks if the structure of a spot is not written, or comes back changed.
+  /** Breaks if the structure of a spot is not written, or comes back changed. */
   @Test
   fun spotOnAStructure_survivesTheRoundTrip() = runBlocking {
     val pinned = task.copy(spot = TaskSpot.onStructure("stage"))
@@ -284,7 +298,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(pinned, repository.getTask(pinned.taskId))
   }
 
-  // Breaks if the coordinates of a free point are not written, or lose their sign or decimals.
+  /** Breaks if the coordinates of a free point are not written, or lose their sign or decimals. */
   @Test
   fun spotAtAFreePoint_survivesTheRoundTrip() = runBlocking {
     val pinned = task.copy(spot = TaskSpot.at(2.5, -7.0))
@@ -293,6 +307,7 @@ class TaskRepositoryFirebaseTest {
     assertEquals(TaskSpot.at(2.5, -7.0), repository.getTask(pinned.taskId).spot)
   }
 
+  /** Breaks if a document without an owner loads instead of failing with a clear message. */
   @Test
   fun documentToTask_failsWhenTheOwnerIsMissing() = runBlocking {
     val documentId = "task-${UUID.randomUUID()}"
@@ -311,6 +326,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getAllTasks misses a stored task of the event. */
   @Test
   fun getAllTasks_returnsStoredTasks() = runBlocking {
     repository.addTask(task)
@@ -318,11 +334,13 @@ class TaskRepositoryFirebaseTest {
     assertEquals(listOf(task), repository.getAllTasks(task.eventId))
   }
 
+  /** Breaks if getAllTasks returns tasks for an event without any. */
   @Test
   fun getAllTasks_returnsEmptyListWhenNoTasksExist() = runBlocking {
     assertTrue(repository.getAllTasks(task.eventId).isEmpty())
   }
 
+  /** Breaks if getAllTasks returns a task of another event. */
   @Test
   fun getAllTasks_filtersByEventId() = runBlocking {
     val otherTask = task.copy(taskId = "task-${UUID.randomUUID()}", eventId = "event-2")
@@ -340,6 +358,7 @@ class TaskRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if getTask does not return the task stored under its id. */
   @Test
   fun getTask_returnsTaskById() = runBlocking {
     repository.addTask(task)
@@ -347,11 +366,13 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task, repository.getTask(task.taskId))
   }
 
+  /** Breaks if getTask does not throw for an unknown id. */
   @Test
   fun getTask_throwsWhenTaskDoesNotExist() = runBlocking {
     assertThrows { repository.getTask(task.taskId) }
   }
 
+  /** Breaks if addTask does not store the task, or accepts an id already stored. */
   @Test
   fun addTask_storesTaskAndThrowsWhenTaskIdAlreadyExists() = runBlocking {
     repository.addTask(task)
@@ -361,6 +382,7 @@ class TaskRepositoryFirebaseTest {
     assertThrows { repository.addTask(task) }
   }
 
+  /** Breaks if editTask does not replace the stored task. */
   @Test
   fun editTask_updatesExistingTask() = runBlocking {
     repository.addTask(task)
@@ -371,16 +393,19 @@ class TaskRepositoryFirebaseTest {
     assertEquals(updatedTask, repository.getTask(task.taskId))
   }
 
+  /** Breaks if editTask accepts a new value with another id. */
   @Test
   fun editTask_throwsWhenTaskIdDiffers() = runBlocking {
     assertThrows { repository.editTask(task.taskId, task.copy(taskId = "other-task")) }
   }
 
+  /** Breaks if editTask does not throw NoSuchElementException for an unknown id. */
   @Test
   fun editTask_throwsWhenTaskDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.editTask(task.taskId, task) }
   }
 
+  /** Breaks if editing an unknown task creates it. */
   @Test
   fun editTask_doesNotCreateTaskWhenTaskDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.editTask(task.taskId, task) }
@@ -388,6 +413,7 @@ class TaskRepositoryFirebaseTest {
     assertThrowsOfType<NoSuchElementException> { repository.getTask(task.taskId) }
   }
 
+  /** Breaks if deleteTask keeps the task. */
   @Test
   fun deleteTask_removesTask() = runBlocking {
     repository.addTask(task)
@@ -397,11 +423,13 @@ class TaskRepositoryFirebaseTest {
     assertThrows { repository.getTask(task.taskId) }
   }
 
+  /** Breaks if deleteTask does not throw NoSuchElementException for an unknown id. */
   @Test
   fun deleteTask_throwsWhenTaskDoesNotExist() = runBlocking {
     assertThrowsOfType<NoSuchElementException> { repository.deleteTask(task.taskId) }
   }
 
+  /** Breaks if deleting a task already deleted does not throw NoSuchElementException. */
   @Test
   fun deleteTask_throwsWhenTaskWasAlreadyDeleted() = runBlocking {
     repository.addTask(task)
@@ -410,6 +438,7 @@ class TaskRepositoryFirebaseTest {
     assertThrowsOfType<NoSuchElementException> { repository.deleteTask(task.taskId) }
   }
 
+  /** Breaks if two concurrent deletes of the same task both succeed. */
   @Test
   fun deleteTask_concurrentDeletesOnlySucceedOnce() = runBlocking {
     repository.addTask(task)
@@ -423,6 +452,293 @@ class TaskRepositoryFirebaseTest {
 
     assertEquals(1, results.count { it.isSuccess })
     assertTrue(results.single { it.isFailure }.exceptionOrNull() is NoSuchElementException)
+  }
+
+  /** Breaks if a task read online cannot be read again offline. */
+  @Test
+  fun getTask_offline_returnsTheTaskReadBefore() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+
+    assertEquals(task, whileOffline { repository.getTask(task.taskId) })
+  }
+
+  /** Breaks if a task never read fails offline with another error than not cached. */
+  @Test
+  fun getTask_offline_throwsNotCachedForATaskNeverRead() = runBlocking {
+    whileOffline { assertThrowsOfType<NotCachedException> { repository.getTask(task.taskId) } }
+  }
+
+  /** Breaks if the tasks of an event read online cannot be read again offline. */
+  @Test
+  fun getAllTasks_offline_returnsTheTasksReadBefore() = runBlocking {
+    // An event of its own, so that no task cached by another test is listed with it.
+    task = task.copy(eventId = "event-${UUID.randomUUID()}")
+    repository.addTask(task)
+    repository.getAllTasks(task.eventId)
+
+    assertEquals(listOf(task), whileOffline { repository.getAllTasks(task.eventId) })
+  }
+
+  /** Breaks if the tasks of an event never read are shown offline as an empty list. */
+  @Test
+  fun getAllTasks_offline_throwsNotCachedForAnEventNeverRead() = runBlocking {
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        repository.getAllTasks("event-${UUID.randomUUID()}")
+      }
+    }
+  }
+
+  /** A repository that counts as offline, with its own pending changes [store]. */
+  private fun offlineRepository(store: PendingChangesStore) =
+      TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+
+  /** The task as the server holds it, read past the cache. */
+  private suspend fun serverData(taskId: String): Map<String, Any?>? =
+      Firebase.firestore
+          .collection(TASK_COLLECTION_PATH)
+          .document(taskId)
+          .get(Source.SERVER)
+          .await()
+          .data
+
+  /**
+   * Breaks if an edit made offline is written instead of kept, or is kept without its data or the
+   * task as the phone had it.
+   */
+  @Test
+  fun editTask_offline_keepsTheEditWithTheCachedTask() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val before = serverData(task.taskId)
+    val store = PendingChangesStore()
+    val edited = task.copy(title = "Edited offline")
+
+    whileOffline { offlineRepository(store).editTask(task.taskId, edited) }
+
+    val kept = store.changes.value.single()
+    assertEquals(TASK_COLLECTION_PATH, kept.collection)
+    assertEquals(task.taskId, kept.documentId)
+    assertEquals(PendingChangeKind.EDIT, kept.kind)
+    assertEquals(invokeToFirestoreData(edited), kept.data)
+    assertEquals(before, kept.baseData)
+    assertEquals(before, serverData(task.taskId))
+  }
+
+  /**
+   * Breaks if a second edit made offline is kept apart from the first, or loses the task as the
+   * phone had it before the first one.
+   */
+  @Test
+  fun editTask_offline_twice_keepsOneEditOnTheFirstBase() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val before = serverData(task.taskId)
+    val store = PendingChangesStore()
+    val last = task.copy(title = "Second edit")
+
+    whileOffline {
+      offlineRepository(store).editTask(task.taskId, task.copy(title = "First edit"))
+      offlineRepository(store).editTask(task.taskId, last)
+    }
+
+    val kept = store.changes.value.single()
+    assertEquals(invokeToFirestoreData(last), kept.data)
+    assertEquals(before, kept.baseData)
+  }
+
+  /**
+   * Breaks if an edit made online while an edit of the task waits is written before the waiting
+   * one, instead of being kept behind it.
+   */
+  @Test
+  fun editTask_online_whileAnEditWaits_keepsItBehind() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val before = serverData(task.taskId)
+    val store = PendingChangesStore()
+    whileOffline {
+      offlineRepository(store).editTask(task.taskId, task.copy(title = "Offline edit"))
+    }
+    val online =
+        TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { true })
+    val last = task.copy(title = "Online edit")
+
+    online.editTask(task.taskId, last)
+
+    assertEquals(invokeToFirestoreData(last), store.changes.value.single().data)
+    assertEquals(before, serverData(task.taskId))
+  }
+
+  /** Breaks if an edit made online with nothing waiting is kept instead of written. */
+  @Test
+  fun editTask_online_withNothingWaiting_writesAtOnce() = runBlocking {
+    repository.addTask(task)
+    val store = PendingChangesStore()
+    val online =
+        TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { true })
+    val edited = task.copy(title = "Online edit")
+
+    online.editTask(task.taskId, edited)
+
+    assertTrue(store.changes.value.isEmpty())
+    assertEquals(edited, repository.getTask(task.taskId))
+  }
+
+  /** Breaks if an edit of a task never loaded is kept offline without its base. */
+  @Test
+  fun editTask_offline_throwsNotCachedForATaskNeverRead() = runBlocking {
+    val store = PendingChangesStore()
+
+    whileOffline {
+      assertThrowsOfType<NotCachedException> {
+        offlineRepository(store).editTask(task.taskId, task)
+      }
+    }
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /**
+   * Breaks if an edit of a task deleted online is kept offline. The phone does not keep the
+   * deletion, which is written in a transaction, so the task reads as never loaded.
+   */
+  @Test
+  fun editTask_offline_throwsForATaskDeletedOnline() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    repository.deleteTask(task.taskId)
+    assertThrowsOfType<NoSuchElementException> { repository.getTask(task.taskId) }
+    val store = PendingChangesStore()
+
+    whileOffline { assertThrows { offlineRepository(store).editTask(task.taskId, task) } }
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /**
+   * Breaks if a task edited offline is read back offline as it was before the edit, or with the
+   * completion of the edit, which only an action changes.
+   */
+  @Test
+  fun getTask_offline_showsTheEditMadeOffline() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val offline = offlineRepository(PendingChangesStore())
+    val edited = task.copy(title = "Edited offline")
+
+    val read = whileOffline {
+      offline.editTask(task.taskId, edited.copy(completed = true))
+      offline.getTask(task.taskId)
+    }
+
+    assertEquals(edited, read)
+  }
+
+  /**
+   * Breaks if the tasks of an event read offline do not show the edit made offline, or show it on
+   * another task of the event.
+   */
+  @Test
+  fun getAllTasks_offline_showsTheEditMadeOfflineOnItsTaskOnly() = runBlocking {
+    // An event of its own, so that no task cached by another test is listed with it.
+    task = task.copy(eventId = "event-${UUID.randomUUID()}")
+    val other = newTask().copy(eventId = task.eventId, title = "Other task")
+    repository.addTask(task)
+    repository.addTask(other)
+    try {
+      repository.getAllTasks(task.eventId)
+      val offline = offlineRepository(PendingChangesStore())
+      val edited = task.copy(title = "Edited offline")
+
+      val read = whileOffline {
+        offline.editTask(task.taskId, edited)
+        offline.getAllTasks(task.eventId)
+      }
+
+      assertEquals(setOf(edited, other), read.toSet())
+    } finally {
+      Firebase.firestore.collection(TASK_COLLECTION_PATH).document(other.taskId).delete().await()
+    }
+  }
+
+  /**
+   * Breaks if, once online again, a task is read as the server has it while its edit made offline
+   * is not sent yet.
+   */
+  @Test
+  fun getTask_online_showsTheEditStillWaiting() = runBlocking {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val store = PendingChangesStore()
+    val edited = task.copy(title = "Edited offline")
+    whileOffline { offlineRepository(store).editTask(task.taskId, edited) }
+    val online =
+        TaskRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { true })
+
+    assertEquals(edited, online.getTask(task.taskId))
+    assertEquals(task, repository.getTask(task.taskId))
+  }
+
+  /** Adds the task, then keeps [edited] offline, as the app does, and returns the kept edit. */
+  private suspend fun keptEdit(edited: Task): PendingChange {
+    repository.addTask(task)
+    repository.getTask(task.taskId)
+    val store = PendingChangesStore()
+    whileOffline { offlineRepository(store).editTask(task.taskId, edited) }
+    return store.changes.value.single()
+  }
+
+  private val replayer by lazy { TaskPendingChangeReplayer(Firebase.firestore) }
+
+  /** Breaks if an edit made offline is not written on reconnect when no one changed the task. */
+  @Test
+  fun replay_unchangedTask_writesTheEdit() = runBlocking {
+    val edited = task.copy(title = "Edited offline")
+    val change = keptEdit(edited)
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+    assertEquals(edited, repository.getTask(task.taskId))
+  }
+
+  /** Breaks if, once an edit is sent, the phone reads the task offline as it was before it. */
+  @Test
+  fun replay_thenOffline_readsTheTaskAsWritten() = runBlocking {
+    val edited = task.copy(title = "Edited offline")
+    val change = keptEdit(edited)
+
+    replayer.replay(change)
+
+    assertEquals(edited, whileOffline { repository.getTask(task.taskId) })
+  }
+
+  /** Breaks if an edit made offline erases a change someone made on the server since. */
+  @Test
+  fun replay_taskChangedOnTheServer_refusesTheEdit() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+    val other = task.copy(title = "Edited by someone else")
+    repository.editTask(task.taskId, other)
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertEquals(other, repository.getTask(task.taskId))
+  }
+
+  /** Breaks if an edit made offline brings back a task deleted since. */
+  @Test
+  fun replay_deletedTask_refusesTheEdit() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+    repository.deleteTask(task.taskId)
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertNull(serverData(task.taskId))
+  }
+
+  /** Breaks if an edit the server already has, as when it is sent twice, is refused. */
+  @Test
+  fun replay_editTheServerAlreadyHas_countsAsWritten() = runBlocking {
+    val change = keptEdit(task.copy(title = "Edited offline"))
+    replayer.replay(change)
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
   }
 
   private fun voiceNote() =
@@ -473,13 +789,7 @@ class TaskRepositoryFirebaseTest {
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
   }
 
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(task: Task): Map<String, Any?> {
-    val method =
-        TaskRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Task::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, task) as Map<String, Any?>
-  }
+  private fun invokeToFirestoreData(task: Task): Map<String, Any?> = task.toStoredData()
 
   private suspend fun invokeDocumentToTaskSuspend(document: DocumentSnapshot): Task {
     val method =

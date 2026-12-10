@@ -1,4 +1,5 @@
 <!-- Co-authored-by: Gemini -->
+<!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
 <resources>
     <string name="chat_load_failed">Impossible de charger le chat. Réessayez.</string>
     <string name="chat_send_failed">Impossible d\'envoyer le message. Réessayez.</string>
@@ -6,12 +7,22 @@
     <string name="chat_default_title">Général</string>
     <string name="chat_today">AUJOURD’HUI</string>
     <string name="chat_input_placeholder">Écrire un message…</string>
+    <string name="chat_input_character_count">%1$d/%2$d</string>
     <string name="chat_send">Envoyer</string>
     <string name="chat_author_you">Vous</string>
-    <string name="chat_retry">Réessayer</string>
     <string name="chat_empty">Aucun message pour l\'instant. Commencez la discussion !</string>
     <string name="chat_attach_image">Joindre une image</string>
     <string name="chat_selected_image_description">Aperçu de l’image sélectionnée</string>
     <string name="chat_image_too_large">L’image doit faire 10 Mo ou moins.</string>
+    <string name="chat_access_lost">Vous n’avez plus accès à cette discussion.</string>
+    <string name="chat_refresh_failed">Impossible d’actualiser la discussion. Réessayez.</string>
+    <string name="chat_delete_message_failed">Impossible de supprimer le message. Réessayez.</string>
+    <string name="chat_document_full">Cette discussion est pleine. Demandez à un organisateur d’en créer une nouvelle.</string>
+    <string name="chat_delete_message">Supprimer le message</string>
+    <string name="chat_empty_message">Saisissez un message avant de l’envoyer.</string>
+    <string name="chat_unsent_exit_title">Message non envoyé</string>
+    <string name="chat_unsent_exit_message">Quitter cette discussion et perdre votre message non envoyé ?</string>
+    <string name="chat_unsent_discard">Quitter</string>
+    <string name="chat_unsent_stay">Rester</string>
 </resources>
 

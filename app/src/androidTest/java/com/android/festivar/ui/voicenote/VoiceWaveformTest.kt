@@ -13,9 +13,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -32,8 +29,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * How the waveform is drawn, at a density of 1 so that a dp is a pixel: a bar is 3 pixels wide with
- * 3 pixels after it, so the bar number i starts at x = 6i, and the waveform is 22 pixels high.
+ * How the waveform is drawn, at a density of 1 so that a dp is a pixel: the bar number i starts at
+ * x = i * [STEP]. The sizes are read from [BAR_WIDTH], [BAR_GAP] and [MAX_BAR_HEIGHT], so that a
+ * change of the look does not break the tests.
  */
 @RunWith(AndroidJUnit4::class)
 class VoiceWaveformTest {
@@ -79,20 +77,23 @@ class VoiceWaveformTest {
   private fun isDrawn(x: Int, y: Int) = pixels[x, y] != Color.White
 
   /** The colour of the bar number [bar], read in its middle. */
-  private fun colourOf(bar: Int) = pixels[bar * STEP + 1, pixels.height / 2]
+  private fun colourOf(bar: Int) = pixels[middleOf(bar), pixels.height / 2]
 
   /** How many pixels high the bar number [bar] is, measured in its middle column. */
-  private fun heightOf(bar: Int) = (0 until pixels.height).count { isDrawn(bar * STEP + 1, it) }
+  private fun heightOf(bar: Int) = (0 until pixels.height).count { isDrawn(middleOf(bar), it) }
+
+  /** The middle column of the bar number [bar]. */
+  private fun middleOf(bar: Int) = bar * STEP + BAR_PX / 2
 
   /** How many bars are drawn: every bar, even a silent one, crosses the middle line. */
   private fun drawnBars() =
-      (0 until pixels.width).count { it % STEP == 1 && isDrawn(it, pixels.height / 2) }
+      (0 until pixels.width).count { it % STEP == BAR_PX / 2 && isDrawn(it, pixels.height / 2) }
 
   /** Breaks if the bars of the note are not drawn, each with its own height. */
   @Test
   fun noteWithBarsIsDrawnWithItsBars() {
-    // 237 pixels hold exactly 40 bars: loud and silent in turn.
-    draw(List(40) { if (it % 2 == 0) 1f else 0f }, width = 237)
+    // Room for exactly 40 bars: loud and silent in turn.
+    draw(List(40) { if (it % 2 == 0) 1f else 0f }, width = widthFor(40))
 
     assertTrue(heightOf(0) >= FULL_HEIGHT)
     assertTrue(heightOf(1) <= DOT_HEIGHT)
@@ -103,7 +104,7 @@ class VoiceWaveformTest {
   /** Breaks if a note without bars is not drawn as a flat line of dots. */
   @Test
   fun noteWithoutBarsIsFlat() {
-    draw(emptyList(), width = 237)
+    draw(emptyList(), width = widthFor(40))
 
     assertEquals(40, drawnBars())
     (0 until 40).forEach { assertTrue(heightOf(it) <= DOT_HEIGHT) }
@@ -112,8 +113,8 @@ class VoiceWaveformTest {
   /** Breaks if a narrow waveform does not group the bars to fit, keeping the loudest one. */
   @Test
   fun narrowWaveformGroupsTheBars() {
-    // 57 pixels hold 10 bars, so the last one sums up the last 4 bars of the note.
-    draw(List(40) { if (it == 39) 1f else 0f }, width = 57)
+    // Room for 10 bars, so the last one sums up the last 4 bars of the note.
+    draw(List(40) { if (it == 39) 1f else 0f }, width = widthFor(10))
 
     assertEquals(10, drawnBars())
     assertTrue(heightOf(9) >= FULL_HEIGHT)
@@ -123,8 +124,8 @@ class VoiceWaveformTest {
   /** Breaks if a wide waveform leaves empty room on the right instead of filling its width. */
   @Test
   fun wideWaveformFillsItsWidth() {
-    // 300 pixels hold 50 bars, so the bars of the note are repeated up to the last one.
-    draw(List(40) { if (it == 39) 1f else 0f }, width = 300)
+    // Room for 50 bars, so the bars of the note are repeated up to the last one.
+    draw(List(40) { if (it == 39) 1f else 0f }, width = widthFor(50))
 
     assertEquals(50, drawnBars())
     assertTrue(heightOf(49) >= FULL_HEIGHT)
@@ -133,7 +134,7 @@ class VoiceWaveformTest {
   /** Breaks if bars are drawn as played before anything of the note was played. */
   @Test
   fun nothingPlayedDrawsNoBarAsPlayed() {
-    draw(LOUD_BARS, width = 237)
+    draw(LOUD_BARS, width = widthFor(40))
 
     (0 until 40).forEach { assertEquals(remaining, colourOf(it)) }
   }
@@ -144,7 +145,7 @@ class VoiceWaveformTest {
    */
   @Test
   fun halfPlayedWithoutThumbDarkensTheFirstHalfAndGivesTheProgress() {
-    draw(LOUD_BARS, width = 237, progress = 0.5f)
+    draw(LOUD_BARS, width = widthFor(40), progress = 0.5f)
 
     assertTrue(played.luminance() < remaining.luminance())
     (0 until 20).forEach { assertEquals(played, colourOf(it)) }
@@ -156,7 +157,7 @@ class VoiceWaveformTest {
   /** Breaks if the last bars stay light when the whole note was played. */
   @Test
   fun fullyPlayedDrawsEveryBarAsPlayed() {
-    draw(LOUD_BARS, width = 237, progress = 1f)
+    draw(LOUD_BARS, width = widthFor(40), progress = 1f)
 
     (0 until 40).forEach { assertEquals(played, colourOf(it)) }
   }
@@ -177,6 +178,14 @@ class VoiceWaveformTest {
     assertFalse(isThumb(125))
   }
 
+  /** Breaks if accessibility services cannot read how much of the note was played. */
+  @Test
+  fun progressIsGivenToAccessibilityServices() {
+    draw(LOUD_BARS, width = widthFor(40), progress = 0.5f)
+
+    composeTestRule.onNodeWithTag(WAVEFORM).assert(hasProgress(0.5f))
+  }
+
   /** Breaks if the thumb does not grow while it is held. */
   @Test
   fun heldThumbIsBigger() {
@@ -186,21 +195,22 @@ class VoiceWaveformTest {
     assertTrue(isThumb(125))
   }
 
-  private fun hasProgress(progress: Float) =
-      SemanticsMatcher.expectValue(
-          SemanticsProperties.ProgressBarRangeInfo,
-          ProgressBarRangeInfo(progress, 0f..1f),
-      )
-
   private companion object {
     const val WAVEFORM = "waveform"
     /** 40 loud bars, so that the colour of every bar can be read in its middle. */
     val LOUD_BARS = List(40) { 1f }
-    /** The room of a bar: 3 pixels for the bar, 3 for the gap after it. */
-    const val STEP = 6
-    /** A loud bar is 22 pixels high; one pixel is left for the antialiasing of its ends. */
-    const val FULL_HEIGHT = 21
-    /** A silent bar is a dot 3 pixels high; two pixels are left for the antialiasing. */
-    const val DOT_HEIGHT = 5
+    /** The width of a bar, in pixels. */
+    val BAR_PX = BAR_WIDTH.value.toInt()
+    /** The room of a bar: the bar and the gap after it. */
+    val STEP = (BAR_WIDTH + BAR_GAP).value.toInt()
+    /**
+     * A loud bar is as high as the waveform; one pixel is left for the antialiasing of its ends.
+     */
+    val FULL_HEIGHT = MAX_BAR_HEIGHT.value.toInt() - 1
+    /** A silent bar is a dot as high as a bar is wide; two pixels are left for the antialiasing. */
+    val DOT_HEIGHT = BAR_PX + 2
+
+    /** The width that holds exactly [bars] bars: the last bar has no gap after it. */
+    fun widthFor(bars: Int) = bars * STEP - BAR_GAP.value.toInt()
   }
 }

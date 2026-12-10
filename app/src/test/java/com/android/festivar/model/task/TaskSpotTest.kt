@@ -15,7 +15,7 @@ class TaskSpotTest {
     assertEquals(expectedMessage, exception.message)
   }
 
-  // Breaks if a spot on a structure is refused.
+  /** Breaks if a spot on a structure alone is refused or gets coordinates. */
   @Test
   fun aStructureAloneIsValid() {
     val spot = TaskSpot(structureId = "stage")
@@ -25,7 +25,7 @@ class TaskSpotTest {
     assertNull(spot.y)
   }
 
-  // Breaks if a free point is refused, or a negative coordinate with it.
+  /** Breaks if a free point is refused, a negative coordinate with it, or gets a structure. */
   @Test
   fun aPointAloneIsValid() {
     val spot = TaskSpot(x = 2.5, y = -7.0)
@@ -35,32 +35,32 @@ class TaskSpotTest {
     assertEquals(-7.0, spot.y!!, 0.0)
   }
 
-  // Breaks if a spot can be on a structure and at a point at once.
+  /** Breaks if a spot can be on a structure and at a point at once. */
   @Test
   fun aStructureAndAPointAreRefused() {
     assertInvalid(eitherMessage) { TaskSpot(structureId = "stage", x = 1.0, y = 2.0) }
   }
 
-  // Breaks if a spot can name nothing.
+  /** Breaks if a spot with neither a structure nor a point is accepted. */
   @Test
   fun neitherIsRefused() {
     assertInvalid(eitherMessage) { TaskSpot() }
   }
 
-  // Breaks if a point with only one coordinate is accepted.
+  /** Breaks if a spot with only one of its two coordinates is accepted. */
   @Test
   fun xWithoutYIsRefused() {
     assertInvalid("x and y go together.") { TaskSpot(structureId = "stage", x = 1.0) }
     assertInvalid(eitherMessage) { TaskSpot(x = 1.0) }
   }
 
-  // Breaks if a blank structure id is accepted.
+  /** Breaks if a blank structure id is accepted. */
   @Test
   fun aBlankStructureIdIsRefused() {
     assertInvalid("The structureId cannot be blank.") { TaskSpot(structureId = " ") }
   }
 
-  // Breaks if the factories build another spot than the constructor.
+  /** Breaks if onStructure or at builds another spot than the constructor. */
   @Test
   fun theFactoriesBuildTheMatchingSpots() {
     assertEquals(TaskSpot(structureId = "bar"), TaskSpot.onStructure("bar"))

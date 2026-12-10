@@ -1,7 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.event.role
 
-import com.android.festivar.model.event.role.Permission.CAN_ASSIGN_TASK
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_ANNOUNCEMENT
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_CREATE_TASK
@@ -66,7 +65,6 @@ class RoleTest {
                 CAN_CREATE_TASK,
                 CAN_EDIT_TASK,
                 CAN_DELETE_TASK,
-                CAN_ASSIGN_TASK,
                 CAN_EDIT_OWN_ANNOUNCEMENT,
                 CAN_DELETE_OWN_ANNOUNCEMENT,
                 CAN_CREATE_ANNOUNCEMENT,
@@ -92,7 +90,7 @@ class RoleTest {
     )
   }
 
-  /** Red if a permission is added to or removed from a role, or if a role is added. */
+  /** Breaks if a permission is added to or removed from a role, or if a role is added. */
   @Test
   fun everyRoleHasExactlyItsExpectedPermissions() {
     assertEquals(Role.entries.toSet(), expectedPermissions.keys)
@@ -111,12 +109,12 @@ class RoleTest {
   }
 
   // ---------------------------------------------------------------------------------------- //
-  // dominates and comparable
+  // dominates
   // ---------------------------------------------------------------------------------------- //
 
   /**
-   * Red if the roles stop forming a strict chain: a role dominates exactly the roles below it,
-   * never itself nor a role above it.
+   * Breaks if a role does not dominate exactly the roles below it, or dominates itself or a role
+   * above it.
    */
   @Test
   fun aRoleDominatesExactlyTheRolesBelowIt() {
@@ -128,23 +126,12 @@ class RoleTest {
     }
   }
 
-  /** Every two different roles are comparable, but a role is not comparable with itself. */
-  @Test
-  fun everyTwoDifferentRolesAreComparable() {
-    for (role in Role.entries) {
-      for (that in Role.entries) {
-        assertEquals("$role comparable to $that", role != that, role.comparable(that))
-      }
-    }
-  }
-
   // ---------------------------------------------------------------------------------------- //
   // canManageTo and canKick
   // ---------------------------------------------------------------------------------------- //
 
   /**
-   * A role manages a member from one role to another only if it has CAN_MANAGE_ROLES and is
-   * strictly above both roles, checked for every combination of roles.
+   * Breaks if canManageTo allows a role without CAN_MANAGE_ROLES or not strictly above both roles.
    */
   @Test
   fun canManageToNeedsThePermissionAndToBeAboveBothRoles() {
@@ -162,8 +149,8 @@ class RoleTest {
   }
 
   /**
-   * A role kicks a member only if it has CAN_KICK_MEMBER and is strictly above the member's role,
-   * checked for every pair of roles.
+   * Breaks if canKick allows a role without CAN_KICK_MEMBER or not strictly above the member's
+   * role.
    */
   @Test
   fun canKickNeedsThePermissionAndToBeAboveTheRole() {
@@ -175,5 +162,19 @@ class RoleTest {
         assertEquals("$kicker kicks $that", expected, kicker.canKick(that))
       }
     }
+  }
+
+  /**
+   * Breaks if canHoldTasks is true for a role that cannot both see and take tasks, or false
+   * otherwise.
+   */
+  @Test
+  fun canHoldTasksNeedsToSeeAndTakeTasks() {
+    for (role in Role.entries) {
+      val expected = role.hasPermission(CAN_SEE_TASK) && role.hasPermission(CAN_TAKE_TASK)
+
+      assertEquals("$role holds tasks", expected, role.canHoldTasks)
+    }
+    assertEquals(listOf(VISITOR), Role.entries.filterNot { it.canHoldTasks })
   }
 }

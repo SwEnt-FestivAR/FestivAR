@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +71,7 @@ import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
 import com.android.festivar.ui.components.layout.floatingShadow
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.FilterChip
+import com.android.festivar.ui.components.states.FilterEmptyMessage
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.theme.AppTheme
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
@@ -85,6 +87,7 @@ object EventsOverviewScreenTestTags {
   const val PAST_CHIP = "pastEventsChip"
   const val EVENT_LIST = "eventList"
   const val EVENT_ACTIONS_BUTTON = "eventActionsFab"
+  const val CONNECT_ACCOUNT_HINT = "connectAccountHint"
   const val JOIN_EVENT_BUTTON = "joinEventFab"
   const val CREATE_EVENT_BUTTON = "createEventFab"
 
@@ -196,20 +199,23 @@ fun EventsOverviewContent(
         )
       }
 
+      if (!uiState.canCreateEvent) {
+        Text(
+            text = stringResource(R.string.events_overview_connect_account_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                Modifier.padding(horizontal = 20.dp)
+                    .testTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT),
+        )
+      }
+
       RefreshableStateList(
           isLoading = uiState.isLoading,
           hasNoItems = uiState.hasNoEvents,
-          hasNoShownItems = uiState.shownEvents.isEmpty(),
           errorMessage = if (uiState.hasError) errorMessage(uiState) else null,
           onRefresh = onRefresh,
-          filterEmptyMessage =
-              stringResource(
-                  when (uiState.selectedFilter) {
-                    EventsFilter.ONGOING -> R.string.events_overview_no_ongoing
-                    EventsFilter.UPCOMING -> R.string.events_overview_no_upcoming
-                    EventsFilter.PAST -> R.string.events_overview_no_past
-                  }
-              ),
+          filterEmptyState = filterEmptyState(uiState),
           emptyState = {
             EmptyEventsState(
                 canCreateEvent = uiState.canCreateEvent,
@@ -235,6 +241,20 @@ fun EventsOverviewContent(
 private fun errorMessage(uiState: EventsOverviewUIState): String =
     uiState.errorMsg?.let { stringResource(R.string.events_overview_error, it) }
         ?: stringResource(R.string.events_overview_error_no_cause)
+
+/** The state shown when the selected tab has no event; null when it has some. */
+private fun filterEmptyState(
+    uiState: EventsOverviewUIState
+): (@Composable LazyItemScope.() -> Unit)? {
+  if (uiState.shownEvents.isNotEmpty()) return null
+  val message =
+      when (uiState.selectedFilter) {
+        EventsFilter.ONGOING -> R.string.events_overview_no_ongoing
+        EventsFilter.UPCOMING -> R.string.events_overview_no_upcoming
+        EventsFilter.PAST -> R.string.events_overview_no_past
+      }
+  return { FilterEmptyMessage(stringResource(message)) }
+}
 
 /**
  * Empty state of the [EventsOverviewScreen], shown when the user has no [Event] at all. It offers

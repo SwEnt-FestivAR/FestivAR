@@ -15,7 +15,7 @@ class TaskOverviewNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val navigator = TaskOverviewNavigator(navController)
 
-  /** Turns red when back pops to a fixed route, which strands a user who came another way. */
+  /** Breaks if back pops to a fixed route, which strands a user who came another way. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
@@ -23,6 +23,7 @@ class TaskOverviewNavigatorTest {
     verify { navController.popBackStack() }
   }
 
+  /** Breaks if tapping a task does not open its details route. */
   @Test
   fun openTaskNavigatesToTaskDetails() {
     navigator.onOpenTask("task-123")
@@ -30,6 +31,7 @@ class TaskOverviewNavigatorTest {
     verify { navController.navigate(AppScreens.taskDetails("task-123")) }
   }
 
+  /** Breaks if Add task does not open the Create task route of that event. */
   @Test
   fun addTaskNavigatesToCreateTaskOfThatEvent() {
     navigator.onAddTask("e1")

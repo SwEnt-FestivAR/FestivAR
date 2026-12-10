@@ -1,8 +1,11 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
@@ -55,7 +58,10 @@ class ChatRepositoryFirebaseTest {
     assertNotEquals(first, second)
   }
 
-  /** Breaks if chat CRUD loses fields or does not validate duplicate and missing chats. */
+  /**
+   * Breaks if a chat is not read back as it was added or edited, an edit with another id or a
+   * second add is accepted, or a deleted chat can still be read, edited or deleted.
+   */
   @Test
   fun chatCrud_roundTripsAndValidates() {
     runBlocking {
@@ -110,7 +116,10 @@ class ChatRepositoryFirebaseTest {
     assertEquals(setOf(first.chatId, second.chatId), found.map { it.chatId }.toSet())
   }
 
-  /** Breaks if message operations lose ordering or allow invalid message changes. */
+  /**
+   * Breaks if messages are not read back in the order they were added, a deleted message stays,
+   * deleting an unknown message is accepted, or a message is added to an unknown chat.
+   */
   @Test
   fun messageOperations_roundTripChronologicallyAndValidate() {
     runBlocking {
@@ -135,7 +144,10 @@ class ChatRepositoryFirebaseTest {
     }
   }
 
-  /** Breaks if member operations do not persist or validate chat membership. */
+  /**
+   * Breaks if an added member is not saved at the end, a removed member stays, or adding a member
+   * twice is accepted.
+   */
   @Test
   fun memberOperations_roundTripAndValidate() {
     runBlocking {
@@ -154,7 +166,10 @@ class ChatRepositoryFirebaseTest {
     }
   }
 
-  /** Breaks if corrupt chat fields are read silently instead of named with the chat ID. */
+  /**
+   * Breaks if a chat whose messages are not maps is read instead of refused with an error naming
+   * the chat.
+   */
   @Test
   fun getChat_rejectsCorruptMessageData() = runBlocking {
     val chatId = "chat-corrupt-${UUID.randomUUID()}"
@@ -178,7 +193,10 @@ class ChatRepositoryFirebaseTest {
     assertTrue(error.message!!.contains(chatId))
   }
 
-  /** Breaks if missing optional fields or chat IDs do not use their defaults. */
+  /**
+   * Breaks if a chat stored with only its eventId does not take its document id as chatId and the
+   * defaults for the other fields.
+   */
   @Test
   fun getChat_defaultsMissingOptionalFieldsAndChatId() = runBlocking {
     val chatId = "chat-corrupt-${UUID.randomUUID()}"
@@ -201,17 +219,22 @@ class ChatRepositoryFirebaseTest {
     assertEquals(chat, repository.getChat(chatId))
   }
 
-  /** Breaks if missing or malformed stored fields are silently accepted or lose chat context. */
+  /**
+   * Breaks if a chat stored without eventId, or with an eventId, name, members or messages of the
+   * wrong type, is read instead of refused with an error naming the chat.
+   */
   @Test
   fun getChat_rejectsMissingEventAndInvalidMemberOrMessageData() = runBlocking {
     val chats = Firebase.firestore.collection(CHAT_COLLECTION_PATH)
     val missingEventChatId = "chat-corrupt-${UUID.randomUUID()}"
+    val invalidEventChatId = "chat-corrupt-${UUID.randomUUID()}"
     val invalidNameChatId = "chat-corrupt-${UUID.randomUUID()}"
     val memberChatId = "chat-corrupt-${UUID.randomUUID()}"
     val invalidMemberChatId = "chat-corrupt-${UUID.randomUUID()}"
     val messageChatId = "chat-corrupt-${UUID.randomUUID()}"
     val malformedMessageChatId = "chat-corrupt-${UUID.randomUUID()}"
     chats.document(missingEventChatId).set(mapOf("members" to emptyList<String>())).await()
+    chats.document(invalidEventChatId).set(mapOf("eventId" to 42)).await()
     chats.document(invalidNameChatId).set(mapOf("eventId" to "event-test", "name" to 42)).await()
     chats.document(memberChatId).set(mapOf("eventId" to "event-test", "members" to "u1")).await()
     chats
@@ -230,6 +253,7 @@ class ChatRepositoryFirebaseTest {
     for (chatId in
         listOf(
             missingEventChatId,
+            invalidEventChatId,
             invalidNameChatId,
             memberChatId,
             invalidMemberChatId,
@@ -242,5 +266,60 @@ class ChatRepositoryFirebaseTest {
           }
       assertTrue(error.message!!.contains(chatId))
     }
+  }
+
+  /** Breaks if a chat read online cannot be read again offline. */
+  @Test
+  fun getChat_offline_returnsTheChatReadBefore() = runBlocking {
+    val chat = Chat("chat-test-${UUID.randomUUID()}", "event-test", members = listOf("u1"))
+    repository.addChat(chat)
+    repository.getChat(chat.chatId)
+
+    assertEquals(chat, whileOffline { repository.getChat(chat.chatId) })
+  }
+
+  /** Breaks if a chat never read fails offline with another error than not cached. */
+  @Test
+  fun getChat_offline_throwsNotCachedForAChatNeverRead() {
+    runBlocking {
+      whileOffline {
+        assertThrows(NotCachedException::class.java) {
+          runBlocking { repository.getChat("chat-test-${UUID.randomUUID()}") }
+        }
+      }
+    }
+  }
+
+  /** Breaks if the chats of an event read online cannot be read again offline. */
+  @Test
+  fun getChatsForEvent_offline_returnsTheChatsReadBefore() = runBlocking {
+    val chat = Chat("chat-test-${UUID.randomUUID()}", "event-${UUID.randomUUID()}")
+    repository.addChat(chat)
+    repository.getChatsForEvent(chat.eventId)
+
+    assertEquals(listOf(chat), whileOffline { repository.getChatsForEvent(chat.eventId) })
+  }
+
+  /** Breaks if the chats of an event never read are shown offline as an empty list. */
+  @Test
+  fun getChatsForEvent_offline_throwsNotCachedForAnEventNeverRead() {
+    runBlocking {
+      whileOffline {
+        assertThrows(NotCachedException::class.java) {
+          runBlocking { repository.getChatsForEvent("event-${UUID.randomUUID()}") }
+        }
+      }
+    }
+  }
+
+  /** Breaks if the chats read online are not listed again offline. */
+  @Test
+  fun getAllChats_offline_returnsTheChatsReadBefore() = runBlocking {
+    val chat = Chat("chat-test-${UUID.randomUUID()}", "event-test")
+    repository.addChat(chat)
+    repository.getAllChats()
+
+    // Other tests may have cached other chats, so only this one is looked for.
+    assertTrue(whileOffline { repository.getAllChats() }.contains(chat))
   }
 }

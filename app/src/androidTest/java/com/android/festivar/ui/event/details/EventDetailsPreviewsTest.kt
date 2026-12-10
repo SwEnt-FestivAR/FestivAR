@@ -11,9 +11,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
+import com.android.festivar.ui.components.map.FestivarMapTestTags
+import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +30,25 @@ import org.junit.runner.RunWith
 class EventDetailsPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  /** Breaks if the preview of the map card stops showing the card, its map or its expand icon. */
+  @Test
+  fun eventLocationCardPreview_showsTheCardWithItsMap() {
+    composeTestRule.setContent { EventLocationCardPreview() }
+
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertIsDisplayed()
+    // The clickable card merges its children into itself
+    composeTestRule
+        .onNodeWithTag(FestivarMapTestTags.MAP, useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(MapCardTestTags.OPEN_MAP, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the preview loses the event's name, subtitle, description, See tasks button or
+   * Announcements row.
+   */
   @Test
   fun eventDetailsScreenPreview_showsEventInformation() {
     composeTestRule.setContent { EventDetailsScreenPreview() }
@@ -35,7 +58,7 @@ class EventDetailsPreviewsTest {
     composeTestRule.onNodeWithText("Fête de l'Asso 2026").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextEquals("Fri 16 to Sun 18 Oct · Parc de Vidy, Lausanne")
+        .assertTextEquals("Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy, Lausanne")
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).assertIsDisplayed()
     composeTestRule
@@ -50,7 +73,11 @@ class EventDetailsPreviewsTest {
     composeTestRule.setContent { EventDetailsScreenPreview() }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.MEMBERS_CARD).assertIsDisplayed()
+    // The card sits at the bottom of the screen: scroll to it, as small screens hide it
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.MEMBERS_CARD)
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText("12 members").assertIsDisplayed()
   }
 
@@ -88,6 +115,7 @@ class EventDetailsPreviewsTest {
         .assertTextEquals("Closed")
   }
 
+  /** Breaks if the fetch error preview does not show the error, or still shows the event. */
   @Test
   fun fetchErrorPreview_showsFetchError() {
     composeTestRule.setContent { FetchErrorPreview() }
@@ -98,7 +126,7 @@ class EventDetailsPreviewsTest {
             .targetContext
             .getString(R.string.event_details_fetch_error)
     composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR)
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertIsDisplayed()
         .assertTextEquals(errorMessage)
     assertTrue(

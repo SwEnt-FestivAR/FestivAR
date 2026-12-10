@@ -35,6 +35,9 @@ class ForgotPasswordScreenTest {
     viewModel = ForgotPasswordViewModel(DataRepositoryLocal(authRepository))
   }
 
+  /**
+   * Breaks if the screen loses its prompt, email field or return button, or Send starts enabled.
+   */
   @Test
   fun screenDisplaysPromptInputAndReturnButton() {
     composeTestRule.setContent { ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = {}) }
@@ -47,6 +50,10 @@ class ForgotPasswordScreenTest {
     composeTestRule.onNodeWithTag(ForgotPasswordScreenTestTags.RETURN_BUTTON).assertIsDisplayed()
   }
 
+  /**
+   * Breaks if typing an email does not enable Send, the email is sent untrimmed, or the success is
+   * not shown with Send disabled.
+   */
   @Test
   fun enteringEmailEnablesButtonAndShowsSuccessAfterRequest() {
     composeTestRule.setContent { ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = {}) }
@@ -68,6 +75,7 @@ class ForgotPasswordScreenTest {
     composeTestRule.onNodeWithTag(ForgotPasswordScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
+  /** Breaks if a failed request does not show its error. */
   @Test
   fun failedRequestDisplaysError() {
     authRepository.resetResult = Result.failure(IllegalArgumentException("Request failed"))
@@ -85,6 +93,10 @@ class ForgotPasswordScreenTest {
         .assertIsDisplayed()
   }
 
+  /**
+   * Breaks if Send can be tapped while a request is running, or the success is not shown once it
+   * ends.
+   */
   @Test
   fun pendingRequestDisablesButtonUntilRequestCompletes() {
     val result = CompletableDeferred<Result<Unit>>()
@@ -102,6 +114,7 @@ class ForgotPasswordScreenTest {
     composeTestRule.onNodeWithTag(ForgotPasswordScreenTestTags.SUCCESS_MESSAGE).assertIsDisplayed()
   }
 
+  /** Breaks if the return button does not call onReturnToLogin. */
   @Test
   fun returnButtonInvokesCallback() {
     var returnedToLogin = false
@@ -114,8 +127,26 @@ class ForgotPasswordScreenTest {
     assertTrue(returnedToLogin)
   }
 
-  // An email address can be up to 320 characters, far over the 80 default. Breaks if the field
-  // keeps the default or loses its limit.
+  /** Breaks if the forgot-password back arrow is missing or does not return to login. */
+  @Test
+  fun backButtonInvokesReturnCallback() {
+    var returnedToLogin = false
+    composeTestRule.setContent {
+      ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = { returnedToLogin = true })
+    }
+
+    composeTestRule
+        .onNodeWithTag(ForgotPasswordScreenTestTags.BACK_BUTTON)
+        .assertIsDisplayed()
+        .performClick()
+
+    assertTrue(returnedToLogin)
+  }
+
+  /**
+   * Breaks if the email field keeps the default limit of 80 or loses its limit of
+   * CREDENTIAL_MAX_LENGTH.
+   */
   @Test
   fun emailTakesUpToTheCredentialLimit() {
     composeTestRule.setContent { ForgotPasswordScreen(viewModel = viewModel, onReturnToLogin = {}) }

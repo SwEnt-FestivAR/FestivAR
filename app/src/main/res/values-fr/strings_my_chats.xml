@@ -1,0 +1,7 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<resources>
+    <string name="my_chats_load_failed">Impossible de charger les discussions.</string>
+    <string name="my_chats_title">Mes discussions</string>
+    <string name="my_chats_empty_title">Aucune discussion</string>
+    <string name="my_chats_empty_subtitle">Rejoignez ou créez un événement et ses discussions apparaîtront ici.</string>
+</resources>

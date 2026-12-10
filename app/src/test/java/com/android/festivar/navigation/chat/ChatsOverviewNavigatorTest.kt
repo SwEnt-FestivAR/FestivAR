@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.navigation.chat
 
 import androidx.navigation.NavBackStackEntry
@@ -13,7 +14,7 @@ import org.junit.Test
 class ChatsOverviewNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val backStackEntry = mockk<NavBackStackEntry>()
-  private val navigator = ChatsOverviewNavigator(navController, backStackEntry)
+  private val navigator = ChatsOverviewNavigator(navController, backStackEntry, "event-1")
 
   /** Breaks if the back arrow of the overview does not pop it while it is on top. */
   @Test
@@ -59,19 +60,18 @@ class ChatsOverviewNavigatorTest {
   @Test
   fun selectChatClickNavigatesWhenAtCurrentEntry() {
     every { navController.currentBackStackEntry } returns backStackEntry
-
     navigator.onSelectChat("chat-1")
 
-    verify { navController.navigate(AppScreens.chat("chat-1")) }
+    verify { navController.navigate(AppScreens.chat("event-1", "chat-1")) }
   }
 
-  /** Breaks if selecting a chat during transition opens another chat route. */
+  /** Breaks if a tap on a chat during the overview exit transition opens another chat route. */
   @Test
   fun selectChatClickDoesNotNavigateWhenNotAtCurrentEntry() {
     every { navController.currentBackStackEntry } returns mockk()
 
     navigator.onSelectChat("chat-1")
 
-    verify(exactly = 0) { navController.navigate(AppScreens.chat("chat-1")) }
+    verify(exactly = 0) { navController.navigate(AppScreens.chat("event-1", "chat-1")) }
   }
 }

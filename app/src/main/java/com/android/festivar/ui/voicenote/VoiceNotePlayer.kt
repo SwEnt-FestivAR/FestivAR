@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Duration
 
@@ -60,7 +61,7 @@ import java.time.Duration
  *   on the right without it (14dp instead of 8dp), as in the design.
  */
 @Composable
-internal fun VoiceNotePlayer(
+fun VoiceNotePlayer(
     duration: Duration,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
@@ -78,8 +79,10 @@ internal fun VoiceNotePlayer(
   val currentOnSeek by rememberUpdatedState(onSeek)
   val currentIsPlaying by rememberUpdatedState(isPlaying)
   val currentOnTogglePlay by rememberUpdatedState(onTogglePlay)
-  val playedProgress =
-      if (position == null) 0f else position.toMillis().toFloat() / duration.toMillis()
+  // The duration is timed by the recorder and the position read by the player from the file, which
+  // can be a bit longer: the time never goes past the end of the note.
+  val played = position?.coerceAtMost(duration)
+  val progress = if (played == null) 0f else played.toMillis().toFloat() / duration.toMillis()
   // A card with nothing to play cannot be moved in.
   val seek =
       if (enabled) {
@@ -110,12 +113,12 @@ internal fun VoiceNotePlayer(
     VoiceWaveform(
         waveform,
         Modifier.weight(1f).then(seek),
-        progress = heldAt ?: playedProgress,
+        progress = heldAt ?: progress,
         showThumb = enabled,
         isPressed = heldAt != null,
     )
     Text(
-        formatVoiceDuration(heldAt?.let { duration.at(it) } ?: position ?: duration),
+        formatVoiceDuration(heldAt?.let { duration.at(it) } ?: played ?: duration),
         // Digits of the same width, so that the waveform keeps its width while the time counts.
         style =
             MaterialTheme.typography.bodySmall.copy(
@@ -169,11 +172,18 @@ private fun Modifier.seekGesture(
       }
     }
 
-/** The trash of the owner, 40dp like the play button, to put at the end of the player. */
+/**
+ * The trash of the owner, 40dp like the play button, to put at the end of the player.
+ *
+ * While the app is offline ([LocalIsOnline]), it is greyed out and does nothing, as the other
+ * deletes: the audio file could not be deleted, and the others would not know yet. There is no room
+ * to say why under it.
+ */
 @Composable
 internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   IconButton(
       onClick = onClick,
+      enabled = LocalIsOnline.current,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_DELETE),
   ) {
     Icon(
@@ -183,17 +193,20 @@ internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   }
 }
 
-/** The lime round button that plays, pauses or resumes the note. */
+/** The primary round button that plays, pauses or resumes the note. */
 @Composable
 private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit) {
   FilledIconButton(
       onClick = onClick,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
       enabled = enabled,
-      // A player with nothing to play yet keeps the lime button of the design (the "send confirm"
-      // frame), it is only not pressable.
+      // A player with nothing to play yet keeps the primary button of the design (the "send
+      // confirm" frame), it is only not pressable. The enabled colours are named too: left out,
+      // Material draws the icon in the content colour around the button instead of `onPrimary`.
       colors =
           IconButtonDefaults.filledIconButtonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
               disabledContainerColor = MaterialTheme.colorScheme.primary,
               disabledContentColor = MaterialTheme.colorScheme.onPrimary,
           ),

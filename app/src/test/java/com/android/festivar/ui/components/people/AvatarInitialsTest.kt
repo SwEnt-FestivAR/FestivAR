@@ -12,32 +12,32 @@ import org.junit.Test
  */
 class AvatarInitialsTest {
 
-  /** A hyphen or an apostrophe before the first letter is skipped. */
+  /** Breaks if a hyphen or an apostrophe before the first letter ends up in the initials. */
   @Test
   fun skipsNonLettersAtTheStart() {
     assertEquals("AL", initials(User("u1", name = "-Ana", surname = "'Lou")))
   }
 
-  /** Digits are not letters, so the initials are the first two letters after them. */
+  /** Breaks if a digit ends up in the initials instead of the first two letters after it. */
   @Test
   fun skipsDigits() {
     assertEquals("EV", initials(User("u1", name = "4ever")))
   }
 
-  /** A name without any letter counts as no name, so the surname gives both initials. */
+  /** Breaks if a name without letters is used instead of taking both initials from the surname. */
   @Test
   fun aNameWithoutLettersFallsBackToTheSurname() {
     assertEquals("KE", initials(User("u1", name = "123", surname = "Keller")))
   }
 
-  /** Punctuation or an emoji alone gives no initials, so the avatar shows the person icon. */
+  /** Breaks if a name of only punctuation or an emoji gives initials instead of none. */
   @Test
   fun noLetterAtAllGivesNoInitials() {
     assertNull(initials(User("u1", name = "!!")))
     assertNull(initials(User("u1", name = "😀")))
   }
 
-  /** Accented letters are letters, and they are kept and uppercased. */
+  /** Breaks if accented letters are dropped from the initials or not uppercased. */
   @Test
   fun keepsAccentedLetters() {
     assertEquals("ÉL", initials(User("u1", name = "élodie")))

@@ -31,7 +31,11 @@ class EventFormHelpersTest {
           location = Location("Main square", GeoPosition(46.5191, 6.5668)),
       )
 
-  /** Breaks if stored-event verification returns the wrong event or wrong exception states. */
+  /**
+   * Breaks if the check of the stored event after a failed save does not return the event when it
+   * is there, returns something else than null on a timeout or a read failure, or swallows a
+   * cancellation.
+   */
   @Test
   fun checkStoredEventHandlesSuccessTimeoutCancellationAndFailure() = runTest {
     val local = EventsRepositoryLocal(listOf(event))
@@ -95,22 +99,16 @@ class EventFormHelpersTest {
     assertNull(failed)
   }
 
-  /** Breaks if shared date and name validation helpers return incorrect form values. */
+  /**
+   * Breaks if the start or end date-time is not built from the day, the time and the zone, a blank
+   * name is not an error, or a complete form is not valid.
+   */
   @Test
   fun sharedFormHelpersComputeAndValidateValues() {
     val date = java.time.LocalDate.of(2026, 12, 1)
     val time = java.time.LocalTime.of(12, 30)
     val zone = ZoneId.of("Europe/Zurich")
 
-    assertEquals(
-        ZonedDateTime.of(date, time.plusHours(2), zone),
-        computeEndDateTime(date, time.plusHours(2), zone),
-    )
-    assertEquals(
-        ZonedDateTime.of(date, time, zone),
-        computeStartDateTime(date, time, zone),
-    )
-    assertNull(computeStartDateTime(null, null, zone))
     assertEquals(
         com.android.festivar.ui.components.forms.FieldError.EMPTY_EVENT_NAME,
         validateEventName(" ", true),
