@@ -33,6 +33,16 @@ class TaskDetailsScreenHelpersTest {
     assertEquals("Sat 17 Oct, 09:30", whenLine(task(start), RANGE))
   }
 
+  /** Breaks if a task ending on another day does not show the end date next to its end time. */
+  @Test
+  fun whenLine_onAnotherDayShowsBothDates() {
+    val evening = start.withHour(22).withMinute(0)
+    assertEquals(
+        "Sat 17 Oct, 22:00 to Sun 18 Oct, 02:00",
+        whenLine(task(evening, evening.plusHours(4)), RANGE),
+    )
+  }
+
   /** Breaks if a task without a start gets a when line. */
   @Test
   fun whenLine_isNullWithoutAStart() {
