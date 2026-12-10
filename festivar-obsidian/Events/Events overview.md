@@ -71,7 +71,7 @@ The state is a `MutableStateFlow` exposed as `StateFlow`.
 
 - `Event` fields read here: `eventId`, `title`, `imageUrl`, `startDate`, `endDate`, `closed`, `location`. See [[Events model]].
 - `Event.isPast(at)` decides the Past group.
-- Repository call: `EventsRepository.getEventsForUser(userId)`. The Firestore implementation queries `events` with `whereArrayContains("members", userId)` and rebuilds each event, reading every member and every task of every event. An event document that cannot be read is logged and left out of the result. A storage failure (`FirebaseFirestoreException`) and a cancellation are rethrown, and the screen shows the storage failure as its load error.
+- Repository call: `EventsRepository.getEventsForUser(userId)`. The Firestore implementation queries `events` with `whereArrayContains("members", userId)` and rebuilds each event, reading every member and every task of every event. An event document that cannot be read is logged and left out of the result. A storage failure (`FirebaseFirestoreException`), a `NotCachedException` (offline, with the list never loaded) and a cancellation are rethrown, and the screen shows the storage failure and the `NotCachedException` as its load error.
 
 ## Navigation
 
