@@ -169,6 +169,17 @@ class TaskLocationViewModelTest {
     assertNull(viewModel.uiState.value.cameraCenter)
   }
 
+  /** Breaks if a load refused for lack of permission never ends. */
+  @Test
+  fun load_withoutPermission_stopsLoading() = runTest {
+    val viewModel = viewModel("staff")
+
+    viewModel.load()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
   /** Breaks if a failed load stays loading, or cannot be run again. */
   @Test
   fun load_afterAFailure_canBeRetried() = runTest {
