@@ -510,13 +510,15 @@ class DataRepositoryOfflineTest {
 
   /**
    * Breaks if a write of the event that cannot wait is done offline, where the event would be kept
-   * as an edit without the members, the tasks or the chats it changes.
+   * as an edit without the members, the tasks or the chats it changes, or if a chat is created
+   * offline, which its event could not list until it is sent.
    */
   @Test
   fun offline_theWritesThatCannotWait_throw() = runTest {
     users.addUser(User("carol"))
     val before = snapshot()
-    val repository = repository()
+    val chats = ChatRepositoryLocal()
+    val repository = repository(chats = chats)
 
     assertThrows(IllegalStateException::class.java) {
       runBlocking { repository.joinEvent("e1", "carol") }
@@ -524,8 +526,12 @@ class DataRepositoryOfflineTest {
     assertThrows(IllegalStateException::class.java) {
       runBlocking { repository.quitEvent("e1", "bob") }
     }
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { repository.createChat(Chat(chatId = "c2", eventId = "e1")) }
+    }
 
     assertEquals(before, snapshot())
+    assertTrue(chats.getAllChats().isEmpty())
     assertTrue(store.changes.value.isEmpty())
   }
 

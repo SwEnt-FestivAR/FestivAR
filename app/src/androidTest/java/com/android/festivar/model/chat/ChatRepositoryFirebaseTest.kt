@@ -5,6 +5,10 @@ package com.android.festivar.model.chat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.firestore.NotCachedException
+import com.android.festivar.model.offline.EditReplayer
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.ReplayResult
 import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -342,5 +346,55 @@ class ChatRepositoryFirebaseTest {
 
     // Other tests may have cached other chats, so only this one is looked for.
     assertTrue(whileOffline { repository.getAllChats() }.contains(chat))
+  }
+
+  private val replayer by lazy {
+    EditReplayer(Firebase.firestore, CHAT_COLLECTION_PATH, CHAT_ACTION_FIELDS, "chat")
+  }
+
+  /** A chat of `event-test` with u1, stored and read before going offline. */
+  private val stored =
+      Chat(
+          chatId = "chat-test-${UUID.randomUUID()}",
+          eventId = "event-test",
+          members = listOf("u1"),
+      )
+
+  /** The edit of [stored] into [edited] made offline. */
+  private suspend fun keptEdit(edited: Chat): PendingChange {
+    repository.addChat(stored)
+    repository.getChat(stored.chatId)
+    val store = PendingChangesStore()
+    whileOffline {
+      ChatRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+          .editChat(stored.chatId, edited)
+    }
+    return store.changes.value.single()
+  }
+
+  /**
+   * Breaks if a chat edit made offline is not written on reconnect, or erases a message sent since.
+   */
+  @Test
+  fun replay_chatEdit_writesTheNameAndTheMembersAndKeepsTheMessages() = runBlocking {
+    val change = keptEdit(stored.copy(name = "Stage", members = listOf("u1", "u2")))
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hello"))
+    repository.addMessage(stored.chatId, message)
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+    assertEquals(
+        stored.copy(name = "Stage", members = listOf("u1", "u2"), messages = listOf(message)),
+        repository.getChat(stored.chatId),
+    )
+  }
+
+  /** Breaks if a chat edit made offline erases a name changed on the server since. */
+  @Test
+  fun replay_chatChangedOnTheServer_refusesTheEdit() = runBlocking {
+    val change = keptEdit(stored.copy(name = "Stage"))
+    repository.editChat(stored.chatId, stored.copy(name = "Bar"))
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertEquals("Bar", repository.getChat(stored.chatId).name)
   }
 }

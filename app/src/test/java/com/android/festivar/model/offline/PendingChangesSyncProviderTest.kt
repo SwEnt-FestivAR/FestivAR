@@ -3,6 +3,7 @@ package com.android.festivar.model.offline
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
 import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
@@ -118,7 +119,7 @@ class PendingChangesSyncProviderTest {
 
   /**
    * Breaks if the sync of the app stops sending the task edits or the task actions, or does not
-   * send the event and user edits, the events created offline or the actions on members.
+   * send the event, user and chat edits, the events created offline or the actions on members.
    */
   @Test
   fun theReplayersOfTheApp_sendTheEditsAndTheActions() {
@@ -132,6 +133,7 @@ class PendingChangesSyncProviderTest {
             TASK_COLLECTION_PATH,
             EVENT_COLLECTION_PATH,
             USER_COLLECTION_PATH,
+            CHAT_COLLECTION_PATH,
             EVENT_CREATIONS_COLLECTION,
             TASK_ACTIONS_COLLECTION,
             MEMBER_ACTIONS_COLLECTION,
@@ -165,6 +167,15 @@ class PendingChangesSyncProviderTest {
   @Test
   fun theUserEditsOfTheApp_leaveTheFieldsOfTheActions() = runTest {
     sendsOnlyTheEditedFields(USER_COLLECTION_PATH, actionField = "joinedEvents")
+  }
+
+  /**
+   * Breaks if the app sends a chat edit with the messages, writing back the messages the phone had
+   * over a message sent since.
+   */
+  @Test
+  fun theChatEditsOfTheApp_leaveTheMessages() = runTest {
+    sendsOnlyTheEditedFields(CHAT_COLLECTION_PATH, actionField = "messages")
   }
 
   /**
