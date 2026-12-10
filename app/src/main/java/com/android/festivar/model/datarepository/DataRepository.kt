@@ -23,6 +23,9 @@ import com.android.festivar.model.event.isMemberActionWaitingOn
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.event.toCreation
 import com.android.festivar.model.images.ImageStorage
+import com.android.festivar.model.map.area.SiteArea
+import com.android.festivar.model.map.area.SiteAreasRepository
+import com.android.festivar.model.map.area.areaNameKey
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
@@ -66,6 +69,8 @@ import kotlinx.coroutines.withContext
  * @property chatRepository The repository storing the chats, when configured.
  * @property placedObjectsRepository The repository storing the objects placed on the site of each
  *   event, when configured.
+ * @property siteAreasRepository The repository storing the areas of the site of each event, when
+ *   configured.
  * @property audioRepository The storage of the audio files, used to remove the voice notes of the
  *   [Task]s and the voice messages of the chats that are deleted.
  */
@@ -79,6 +84,7 @@ interface DataRepository {
   val audioRepository: AudioRepository
   val imageStorage: ImageStorage
   val placedObjectsRepository: PlacedObjectsRepository?
+  val siteAreasRepository: SiteAreasRepository?
 
   /** Where the actions made offline are kept until they are sent; null to always write at once. */
   val pendingChanges: PendingChangesStore?
@@ -423,9 +429,9 @@ interface DataRepository {
   }
 
   /**
-   * Deletes an [Event], all its [Task]s, its chats and the objects placed on its site, then removes
-   * the event from the [User.joinedEvents] of each member and its tasks from their
-   * [User.tasksAssigned].
+   * Deletes an [Event], all its [Task]s, its chats, the objects placed on its site and the areas of
+   * the site, then removes the event from the [User.joinedEvents] of each member and its tasks from
+   * their [User.tasksAssigned].
    *
    * Only the members are updated: a user assigned to one of the tasks without being a member of the
    * event keeps the deleted task in [User.tasksAssigned].
@@ -450,6 +456,7 @@ interface DataRepository {
     val userIds = event.members.map { it.uid }
     val users = usersRepository.getListUsers(userIds)
     val placedObjects = placedObjectsRepository?.getObjects(eventId).orEmpty()
+    val areas = siteAreasRepository?.getAreas(eventId).orEmpty()
 
     // Compute the new versions that have to be stored.
     val newUsers = users.map {
@@ -498,12 +505,94 @@ interface DataRepository {
         }
       }
 
+      siteAreasRepository?.let {
+        for (area in areas) {
+          it.deleteArea(eventId, area.areaId)
+          undoProcess.addFirst { it.addArea(area) }
+        }
+      }
+
       editUsers(users, newUsers, undoProcess)
     } catch (e: Exception) {
       rollback(undoProcess, e)
       throw e
     }
     deleteVoiceMessageFiles(deletedChats)
+  }
+
+  /**
+   * Stores a new area of the site of an event. Two areas of one event never share a name, compared
+   * by [SiteArea.nameKey]. The check is made here, where every writer of areas passes, on the areas
+   * stored now: Firestore cannot query in a transaction, so two phones adding the same name at the
+   * same moment can still both succeed.
+   *
+   * @param area The new area.
+   * @throws IllegalStateException If no areas repository is configured.
+   * @throws IllegalArgumentException If the event already has an area of that name or identifier.
+   */
+  suspend fun addArea(area: SiteArea) {
+    val repository = checkNotNull(siteAreasRepository) { "No areas repository is configured." }
+    checkAreaNameFree(repository.getAreas(area.eventId), area.name, areaId = area.areaId)
+    repository.addArea(area)
+  }
+
+  /**
+   * Gives an area a new name, which no other area of the event has, as for [addArea]. The area may
+   * keep its own name with another case.
+   *
+   * @throws IllegalStateException If no areas repository is configured.
+   * @throws IllegalArgumentException If another area of the event has that name, or if [name]
+   *   breaks the rules of [SiteArea].
+   * @throws NoSuchElementException If the event has no area [areaId].
+   */
+  suspend fun renameArea(eventId: String, areaId: String, name: String) {
+    val repository = checkNotNull(siteAreasRepository) { "No areas repository is configured." }
+    checkAreaNameFree(repository.getAreas(eventId), name, areaId = areaId)
+    repository.renameArea(eventId, areaId, name)
+  }
+
+  /**
+   * Deletes an area of an event and every object placed in it, so that no object is left in an area
+   * that no longer exists. If a write fails, the objects already deleted are put back.
+   *
+   * @throws IllegalStateException If no areas repository is configured.
+   * @throws NoSuchElementException If the event has no area [areaId]. Nothing is deleted then.
+   * @throws DataInconsistencyException If a write failed and could not be fully undone.
+   */
+  suspend fun deleteArea(eventId: String, areaId: String) {
+    val repository = checkNotNull(siteAreasRepository) { "No areas repository is configured." }
+    if (repository.getAreas(eventId).none { it.areaId == areaId }) {
+      throw NoSuchElementException("Area '$areaId' does not exist in event '$eventId'.")
+    }
+    val objects =
+        placedObjectsRepository?.getObjects(eventId).orEmpty().filter { it.areaId == areaId }
+
+    val undoProcess = ArrayDeque<suspend () -> Unit>()
+    try {
+      placedObjectsRepository?.let {
+        for (placedObject in objects) {
+          it.deleteObject(eventId, placedObject.objectId)
+          undoProcess.addFirst { it.addObject(placedObject) }
+        }
+      }
+      repository.deleteArea(eventId, areaId)
+    } catch (e: Exception) {
+      rollback(undoProcess, e)
+      throw e
+    }
+  }
+
+  /**
+   * Checks that no area of [areas] but [areaId] has the name [name], compared by
+   * [SiteArea.nameKey].
+   *
+   * @throws IllegalArgumentException If one has.
+   */
+  private fun checkAreaNameFree(areas: List<SiteArea>, name: String, areaId: String) {
+    val key = areaNameKey(name)
+    require(areas.none { it.areaId != areaId && it.nameKey == key }) {
+      "The event already has an area named '$name'."
+    }
   }
 
   /**

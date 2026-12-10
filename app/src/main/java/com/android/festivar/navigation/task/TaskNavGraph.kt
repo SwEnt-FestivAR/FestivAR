@@ -26,6 +26,8 @@ import com.android.festivar.ui.task.details.TaskDetailsViewModel
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.task.edit.EditTaskScreen
 import com.android.festivar.ui.task.edit.EditTaskViewModel
+import com.android.festivar.ui.task.location.TaskLocationScreen
+import com.android.festivar.ui.task.location.TaskLocationViewModel
 import com.android.festivar.ui.task.map.TaskMapScreen
 import com.android.festivar.ui.task.map.TaskMapViewModel
 import com.android.festivar.ui.task.mytasks.MyTasksScreen
@@ -61,7 +63,7 @@ fun NavGraphBuilder.taskGraph(
       route = "${AppScreens.TaskOverview.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val navigator = TaskOverviewNavigator(navController)
+    val navigator = TaskOverviewNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val eventId =
@@ -112,7 +114,7 @@ fun NavGraphBuilder.taskGraph(
               },
           ),
   ) { backStackEntry ->
-    val navigator = TaskDetailsNavigator(navController)
+    val navigator = TaskDetailsNavigator(navController, backStackEntry)
     RequireSignedIn(
         navController,
         dataRepository,
@@ -135,6 +137,7 @@ fun NavGraphBuilder.taskGraph(
           onBack = navigator.onBack,
           onEdit = navigator.onEdit,
           onMapClicked = navigator.onMapClicked,
+          onPinLocation = navigator.onPinLocation,
           onTaskDeleted = navigator.onTaskDeleted,
       )
     }
@@ -144,13 +147,32 @@ fun NavGraphBuilder.taskGraph(
       route = "${AppScreens.TaskMap.name}/{taskId}",
       arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val navigator = TaskMapNavigator(navController, backStackEntry)
+    val navigator = TaskMapsNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) {
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val taskId = requireTaskId(backStackEntry.arguments)
       TaskMapScreen(
           viewModel(key = taskId) { TaskMapViewModel(dataRepository, taskId) },
           onBack = navigator.onBack,
+      )
+    }
+  }
+  // Reached through AppScreens.taskLocation(taskId), from the "Pin it" of the task details.
+  composable(
+      route = "${AppScreens.TaskLocation.name}/{taskId}",
+      arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
+  ) { backStackEntry ->
+    val navigator = TaskMapsNavigator(navController, backStackEntry)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      // Checked once signed in, so a signed-out user on a blank route still reaches the login
+      val taskId = requireTaskId(backStackEntry.arguments)
+      TaskLocationScreen(
+          viewModel =
+              viewModel(key = "$taskId:${firebaseUser.uid}") {
+                TaskLocationViewModel(taskId, firebaseUser.uid, dataRepository)
+              },
+          onBack = navigator.onBack,
+          onSaved = navigator.onBack,
       )
     }
   }

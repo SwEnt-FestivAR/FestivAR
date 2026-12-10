@@ -29,5 +29,8 @@
     </plurals>
     <!-- The start time of a task, then who is on it, e.g. "09:30 · with Sami K." -->
     <string name="task_sheet_time_crew" translatable="false">%1$s · %2$s</string>
+    <string name="task_location_title">Where is this task?</string>
+    <string name="task_location_hint">Tap the map where the task is done.</string>
+    <string name="task_location_save">Place here</string>
     <string name="task_location_save_failed">Couldn\'t save the place. Try again.</string>
 </resources>

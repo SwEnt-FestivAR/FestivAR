@@ -17,6 +17,7 @@ import com.android.festivar.model.event.role.Permission.CAN_KICK_MEMBER
 import com.android.festivar.model.event.role.Permission.CAN_MANAGE_ROLES
 import com.android.festivar.model.event.role.Permission.CAN_MARK_TAKEN_TASK_DONE
 import com.android.festivar.model.event.role.Permission.CAN_SEE_ANNOUNCEMENT
+import com.android.festivar.model.event.role.Permission.CAN_SEE_AR
 import com.android.festivar.model.event.role.Permission.CAN_SEE_CHAT
 import com.android.festivar.model.event.role.Permission.CAN_SEE_MEMBERS
 import com.android.festivar.model.event.role.Permission.CAN_SEE_TASK
@@ -46,7 +47,7 @@ class RoleTest {
   private val expectedPermissions: Map<Role, Set<Permission>> = run {
     val visitor = setOf(CAN_SEE_ANNOUNCEMENT)
     // Seeing the members starts at STAFF on purpose: a visitor cannot see who is in the event.
-    // Seeing the chats too: they are for the staff, not for the visitors.
+    // Seeing the chats too: they are for the staff, not for the visitors. And the AR view.
     val staff =
         visitor +
             setOf(
@@ -55,6 +56,7 @@ class RoleTest {
                 CAN_MARK_TAKEN_TASK_DONE,
                 CAN_SEE_MEMBERS,
                 CAN_SEE_CHAT,
+                CAN_SEE_AR,
             )
     // Creating tasks starts at TEAM_LEAD on purpose: the staff only take and complete them.
     val teamLead =

@@ -11,8 +11,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,6 +29,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.chat.ChatRow
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.TouchingRowsSpacing
@@ -34,6 +38,10 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 object MyChatsScreenTestTags {
   const val TITLE = "myChatsTitle"
@@ -46,7 +54,7 @@ object MyChatsScreenTestTags {
 /**
  * Screen listing the events of the user that have a chat they can see, each with the preview of its
  * last message, the most recent first. The chats are fetched again every time the screen comes back
- * to the front and when the user pulls the list down.
+ * to the front, when the user pulls the list down, and again when the connection comes back.
  *
  * The bottom bar is not part of this screen: the nav graph places it around it.
  *
@@ -61,6 +69,19 @@ fun MyChatsScreen(
   val uiState by viewModel.uiState.collectAsState()
 
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshUIState() }
+  // Back online, the chats are fetched again, as they may have changed meanwhile. drop(1) skips the
+  // value at the first composition, where ON_RESUME already fetches.
+  // Keyed on Unit, the ViewModel read through rememberUpdatedState: the current one is always
+  // called. launchIn makes the effect body return at once.
+  val isOnline by rememberUpdatedState(LocalIsOnline.current)
+  val currentViewModel by rememberUpdatedState(viewModel)
+  LaunchedEffect(Unit) {
+    snapshotFlow { isOnline }
+        .drop(1)
+        .filter { it }
+        .onEach { currentViewModel.refreshUIState() }
+        .launchIn(this)
+  }
 
   MyChatsContent(
       uiState = uiState,

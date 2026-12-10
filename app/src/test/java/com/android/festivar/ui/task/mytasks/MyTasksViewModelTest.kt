@@ -9,6 +9,7 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
@@ -380,10 +381,43 @@ class MyTasksViewModelTest {
     val broken =
         object : EventsRepository by events {
           override suspend fun getEvent(eventId: String): Event =
-              throw IllegalStateException("Network down")
+              throw NotCachedException("Offline")
         }
 
     assertEquals(R.string.mytasks_load_failed, myTasks(eventsRepo = broken).uiState.value.errorMsg)
+  }
+
+  /**
+   * Breaks if a damaged event fails the load, hides its tasks or takes the titles of other events.
+   */
+  @Test
+  fun aDamagedEventLeavesItsTasksWithoutATitle() {
+    val damaged =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event =
+              if (eventId == FETE) throw IllegalStateException("Lists a task that does not exist")
+              else events.getEvent(eventId)
+        }
+
+    val state = myTasks(eventsRepo = damaged).uiState.value
+
+    assertNull(state.errorMsg)
+    assertEquals(6, state.totalTasks)
+    val titles = state.rows().associate { it.task.taskId to it.eventTitle }
+    assertNull(titles.getValue("power"))
+    assertEquals("Christmas market", titles.getValue("tables"))
+  }
+
+  /** Breaks if a cancelled event read is taken for a damaged event and the load succeeds. */
+  @Test
+  fun aCancelledEventReadIsNotTakenForADamagedEvent() {
+    val cancelling =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event =
+              throw CancellationException("Left the screen")
+        }
+
+    assertFalse(myTasks(eventsRepo = cancelling).uiState.value.hasLoaded)
   }
 
   /**
