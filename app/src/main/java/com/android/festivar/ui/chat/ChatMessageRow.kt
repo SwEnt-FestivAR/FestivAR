@@ -68,10 +68,10 @@ object ChatMessageTestTags {
  * @param modifier The [Modifier] applied to this component.
  * @param isPlaying Whether the voice message plays now.
  * @param onTogglePlay Plays the voice message, or pauses/resumes it.
- * @param onSeek Moves the voice message to a position, when the user lifts the finger from its
- *   waveform.
  * @param position How far the voice message was played, or `null` if it is neither playing nor
  *   paused.
+ * @param onSeek Moves the voice message to a position, when the user lifts the finger from its
+ *   waveform.
  */
 @Composable
 @OptIn(ExperimentalGlideComposeApi::class)
