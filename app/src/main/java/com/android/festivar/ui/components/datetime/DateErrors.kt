@@ -22,8 +22,8 @@ fun endDateError(
     endZone: ZoneId = zone,
     allowPast: Boolean = false,
 ): FieldError? {
-  val start = range.startDate?.atTime(range.startTime ?: START_OF_DAY)?.atZone(zone)
-  val end = range.endDate?.atTime(range.endTime ?: END_OF_DAY)?.atZone(endZone)
+  val start = range.startAt(zone)
+  val end = range.endAt(endZone)
 
   return if (end != null) {
     when {

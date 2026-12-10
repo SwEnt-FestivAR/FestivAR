@@ -41,7 +41,7 @@ What `CreateTaskUiState.toTask` saves: the title and the description are trimmed
 
 - `taskFormActions(editor: TaskFormEditor, onBack, onSubmit): CreateTaskActions`: wires the setters of a `TaskFormEditor` to the actions.
 - `taskDiscard(title, needsConfirmation = { true })` (`internal`): the `FormDiscard` of the task forms, with the task test tags. The screens pass it to the shared `FormBackHandling`, which installs the `BackHandler`, does nothing while a save runs, opens the discard dialog when `needsConfirmation`, or leaves. See [[Form back handling]].
-- `TaskFormTopBar(title, onBack)`: a `TopAppBar` with the title and a back arrow (content description "Back").
+- `TaskFormTopBar(title, onBack)`: the shared `FormTopBar` with the task tags and the content description "Back".
 - `TaskFormLabels(title, submit)`: the two string resources that differ between the screens.
 
 `ui/task/TaskPriorityUi.kt`: `priorityLabelRes(priority)` maps a `Priority` to its string resource. It is also used by [[My tasks]] and by the preview of `FestivarChipSelector` in `ui/components/forms/ChipSelector.kt`.

@@ -4,38 +4,24 @@
 package com.android.festivar.ui.task
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.DiscardDialogTags
-import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormDiscard
+import com.android.festivar.ui.components.forms.FormSaveBar
+import com.android.festivar.ui.components.forms.FormTopBar
+import com.android.festivar.ui.components.forms.formColumn
 
 /** The test tags of the task forms, the same on the create and the edit screen. */
 object TaskFormTags {
@@ -62,6 +48,15 @@ object TaskFormTags {
   const val KEEP_EDITING_BUTTON = "taskFormKeepEditingButton"
   const val DISCARD_BUTTON = "taskFormDiscardButton"
 }
+
+/** The tags of the bars of the task forms. */
+private val taskFormBarTags =
+    FormBarTags(
+        title = TaskFormTags.TITLE,
+        backButton = TaskFormTags.BACK_BUTTON,
+        submitButton = TaskFormTags.SUBMIT_BUTTON,
+        saveError = TaskFormTags.SAVE_ERROR,
+    )
 
 /** What the user can do on a task form. Lets [TaskFormContent] stay stateless. */
 class TaskFormActions(
@@ -106,33 +101,13 @@ fun TaskFormContent(
       containerColor = MaterialTheme.colorScheme.background,
       topBar = { TaskFormTopBar(labels.title, actions.onBack) },
       bottomBar = {
-        Column {
-          errorMsg?.let {
-            FestivarFieldError(
-                message = stringResource(it),
-                modifier = Modifier.testTag(TaskFormTags.SAVE_ERROR),
-            )
-          }
-          Button(
-              onClick = actions.onSubmit,
-              enabled = canSubmit,
-              shape = RoundedCornerShape(12.dp),
-              // As in Figma, the disabled button is the beige of the hairlines with dark text;
-              // Material would draw it grey with faded text.
-              colors =
-                  ButtonDefaults.buttonColors(
-                      disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                      disabledContentColor = MaterialTheme.colorScheme.onSurface,
-                  ),
-              modifier =
-                  Modifier.fillMaxWidth()
-                      .padding(horizontal = 16.dp, vertical = 12.dp)
-                      .height(52.dp)
-                      .testTag(TaskFormTags.SUBMIT_BUTTON),
-          ) {
-            Text(stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
-          }
-        }
+        FormSaveBar(
+            submit = labels.submit,
+            canSubmit = canSubmit,
+            errorMsg = errorMsg,
+            tags = taskFormBarTags,
+            onSubmit = actions.onSubmit,
+        )
       },
   ) { padding ->
     TaskFields(
@@ -141,10 +116,7 @@ fun TaskFormContent(
         enabled = !isSaving,
         maxAssignError = maxAssignError,
         modifier =
-            Modifier.fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, top = 8.dp, end = 16.dp),
+            Modifier.formColumn(padding, PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp)),
     )
   }
 }
@@ -188,33 +160,9 @@ internal fun taskDiscard(@StringRes title: Int, needsConfirmation: () -> Boolean
     )
 
 /** The top bar of the task forms: the back button and the [title]. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TaskFormTopBar(@StringRes title: Int, onBack: () -> Unit) {
-  TopAppBar(
-      title = {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.testTag(TaskFormTags.TITLE),
-        )
-      },
-      navigationIcon = {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(TaskFormTags.BACK_BUTTON),
-        ) {
-          Icon(
-              Icons.AutoMirrored.Rounded.ArrowBack,
-              contentDescription = stringResource(R.string.create_task_back),
-          )
-        }
-      },
-      colors =
-          TopAppBarDefaults.topAppBarColors(
-              containerColor = MaterialTheme.colorScheme.background,
-          ),
-  )
+  FormTopBar(title, R.string.create_task_back, taskFormBarTags, onBack)
 }
 
 /**

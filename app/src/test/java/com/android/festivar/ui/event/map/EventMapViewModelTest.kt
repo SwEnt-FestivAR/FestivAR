@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -381,5 +382,162 @@ class EventMapViewModelTest {
 
     assertEquals(listOf(task), viewModel.uiState.value.tasks)
     assertTrue(viewModel.uiState.value.canSeeTasks)
+  }
+
+  /** A task of the event with a location, assigned to the [assignees]. */
+  private fun placedTask(id: String, vararg assignees: String, completed: Boolean = false) =
+      task.copy(
+          taskId = id,
+          location = Location(id, position),
+          maxAssign = 2,
+          assignees = assignees.map { User(it) },
+          completed = completed,
+      )
+
+  /** The event whose tasks differ in what each chip keeps, one of them without a location. */
+  private fun eventWithTasksToFilter() =
+      eventWithATask()
+          .copy(
+              tasks =
+                  listOf(
+                      placedTask("free"),
+                      placedTask("mine", "owner"),
+                      placedTask("full", "visitor", "other"),
+                      placedTask("done", "owner", completed = true),
+                      task.copy(taskId = "unplaced", assignees = listOf(User("owner"))),
+                  )
+          )
+
+  private fun EventMapViewModel.shownTaskIds() = uiState.value.taskPins().map { it.taskId }
+
+  private fun TestScope.loadedViewModel(
+      eventsRepository: EventsRepository = EventsRepositoryLocal(listOf(eventWithTasksToFilter()))
+  ): EventMapViewModel {
+    val viewModel = viewModelWith(eventsRepository)
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+    return viewModel
+  }
+
+  /** Breaks if the map does not open with every task that has a location, under "All". */
+  @Test
+  fun allIsSelectedAtFirst() = runTest {
+    val viewModel = loadedViewModel()
+
+    assertEquals(EventMapFilter.ALL, viewModel.uiState.value.filter)
+    assertEquals(listOf("free", "mine", "full", "done"), viewModel.shownTaskIds())
+  }
+
+  /** Breaks if "Open" keeps a completed task, a full one or one without a location. */
+  @Test
+  fun openKeepsTheTasksThatCanStillBeTaken() = runTest {
+    val viewModel = loadedViewModel()
+
+    viewModel.selectFilter(EventMapFilter.OPEN)
+
+    assertEquals(listOf("free", "mine"), viewModel.shownTaskIds())
+  }
+
+  /** Breaks if "My tasks" keeps the task of someone else, or one without a location. */
+  @Test
+  fun myTasksKeepsTheTasksAssignedToTheUser() = runTest {
+    val viewModel = loadedViewModel()
+
+    viewModel.selectFilter(EventMapFilter.MINE)
+
+    assertEquals(listOf("mine", "done"), viewModel.shownTaskIds())
+  }
+
+  /** Breaks if going back to "All" leaves out a task that another chip had hidden. */
+  @Test
+  fun selectingAllAgainKeepsEveryTask() = runTest {
+    val viewModel = loadedViewModel()
+    viewModel.selectFilter(EventMapFilter.MINE)
+
+    viewModel.selectFilter(EventMapFilter.ALL)
+
+    assertEquals(listOf("free", "mine", "full", "done"), viewModel.shownTaskIds())
+  }
+
+  /** Breaks if a user who cannot see the tasks gets their pins. */
+  @Test
+  fun withoutThePermissionToSeeTasks_thereIsNoPin() = runTest {
+    val viewModel =
+        viewModelWith(EventsRepositoryLocal(listOf(eventWithTasksToFilter())), "visitor")
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.shownTaskIds().isEmpty())
+  }
+
+  /** Breaks if coming back to the screen resets the selected chip. */
+  @Test
+  fun aReloadKeepsTheSelectedChip() = runTest {
+    val viewModel = loadedViewModel()
+    viewModel.selectFilter(EventMapFilter.MINE)
+
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(EventMapFilter.MINE, viewModel.uiState.value.filter)
+  }
+
+  /** Breaks if a load puts back the chip that was selected when it started. */
+  @Test
+  fun aChipSelectedDuringAReloadStaysSelected() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val local = EventsRepositoryLocal(listOf(eventWithTasksToFilter()))
+    var calls = 0
+    val viewModel =
+        loadedViewModel(
+            object : EventsRepository by local {
+              override suspend fun getEvent(eventId: String): Event {
+                if (calls++ > 0) gate.await()
+                return local.getEvent(eventId)
+              }
+            }
+        )
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    viewModel.selectFilter(EventMapFilter.OPEN)
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(EventMapFilter.OPEN, viewModel.uiState.value.filter)
+  }
+
+  /**
+   * Breaks if an older load that fails after its cancellation ends the loading of the newer one,
+   * which would show the error while the event is still loading.
+   */
+  @Test
+  fun anOlderFailureNeverEndsANewerLoad() = runTest {
+    val first = CompletableDeferred<Unit>()
+    val second = CompletableDeferred<Unit>()
+    var calls = 0
+    val viewModel =
+        viewModelWith(
+            object : EventsRepository by EventsRepositoryLocal() {
+              override suspend fun getEvent(eventId: String): Event {
+                if (calls++ == 0) {
+                  withContext(NonCancellable) { first.await() }
+                  throw IllegalStateException("fetch failed")
+                }
+                second.await()
+                return event(null)
+              }
+            }
+        )
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    first.complete(Unit)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isLoading)
   }
 }
