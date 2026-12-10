@@ -22,6 +22,12 @@ internal val BAR_WIDTH = 3.dp
 internal val BAR_GAP = 3.dp
 internal val MAX_BAR_HEIGHT = 22.dp
 
+/** Where the middle of a bar is, as a fraction of a bar: it counts as played once passed. */
+private const val BAR_MIDDLE_FRACTION = 0.5f
+
+/** A length divided by this gives its half: to centre a bar and to round its ends fully. */
+private const val HALF_DIVISOR = 2
+
 /**
  * The waveform of a voice note: as many bars as the width allows, centred vertically.
  *
@@ -47,10 +53,10 @@ internal fun VoiceWaveform(
       // A silent bar is still drawn, as a dot.
       val barHeight = maxOf(level * size.height, barWidth)
       drawRoundRect(
-          color = if ((index + 0.5f) / count < progress) played else remaining,
-          topLeft = Offset(index * (barWidth + gap), (size.height - barHeight) / 2),
+          color = if ((index + BAR_MIDDLE_FRACTION) / count < progress) played else remaining,
+          topLeft = Offset(index * (barWidth + gap), (size.height - barHeight) / HALF_DIVISOR),
           size = Size(barWidth, barHeight),
-          cornerRadius = CornerRadius(barWidth / 2),
+          cornerRadius = CornerRadius(barWidth / HALF_DIVISOR),
       )
     }
   }

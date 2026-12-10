@@ -40,6 +40,21 @@ import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
+/** The space between the author line and the player of a note. */
+private val NoteRowSpacing = 6.dp
+
+/** The space inside the empty voice note row. */
+private val EmptyRowPadding = 12.dp
+
+/** The space between the disc and the texts of the empty voice note row. */
+private val EmptyRowSpacing = 12.dp
+
+/** The size of the round disc behind the microphone of the empty voice note row. */
+private val EmptyIconDiscSize = 48.dp
+
+/** The space between the title and the hint of the empty voice note row. */
+private val EmptyTextSpacing = 2.dp
+
 /**
  * The voice note section of a task, for the owner and for the volunteers: the label, then the note
  * or the empty state, and the dialogs to confirm the deletion of the note and the sending of a
@@ -115,7 +130,7 @@ private fun VoiceNoteRow(
     ownerName: String,
     clock: Clock,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(NoteRowSpacing)) {
     // The date is there because a task can last several days
     val recordedAt =
         formatRecordedAt(note.createdAt, clock, stringResource(R.string.voice_note_today))
@@ -150,12 +165,12 @@ private fun EmptyVoiceNote() {
       color = MaterialTheme.colorScheme.surfaceContainerLow,
   ) {
     Row(
-        Modifier.padding(12.dp),
+        Modifier.padding(EmptyRowPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(EmptyRowSpacing),
     ) {
       Box(
-          Modifier.size(48.dp)
+          Modifier.size(EmptyIconDiscSize)
               .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
           contentAlignment = Alignment.Center,
       ) {
@@ -165,7 +180,7 @@ private fun EmptyVoiceNote() {
             tint = MaterialTheme.colorScheme.onSurface,
         )
       }
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(EmptyTextSpacing)) {
         Text(
             stringResource(R.string.voice_note_empty_title),
             style = MaterialTheme.typography.titleSmall,

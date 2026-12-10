@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.background
@@ -30,6 +31,21 @@ import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.theme.thinBorderWidth
 import java.time.Duration
+
+/** The space inside the card at its start, top and bottom. */
+private val CardPadding = 10.dp
+
+/** The space inside the card at its end, when an action ends it. */
+private val CardEndPaddingWithTrailing = 8.dp
+
+/** The space inside the card at its end, when no action ends it. */
+private val CardEndPadding = 14.dp
+
+/** The space between the items of the card. */
+private val CardContentSpacing = 12.dp
+
+/** The size of the round buttons of the card: play and delete. */
+private val ButtonSize = 40.dp
 
 /**
  * A voice note as the design shows it: the play button, a waveform, the duration and, if there is
@@ -68,13 +84,13 @@ fun VoiceNotePlayer(
           .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
           .border(thinBorderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
           .padding(
-              start = 10.dp,
-              top = 10.dp,
-              end = if (trailing != null) 8.dp else 14.dp,
-              bottom = 10.dp,
+              start = CardPadding,
+              top = CardPadding,
+              end = if (trailing != null) CardEndPaddingWithTrailing else CardEndPadding,
+              bottom = CardPadding,
           ),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(CardContentSpacing),
   ) {
     PlayButton(isPlaying, enabled, onTogglePlay)
     VoiceWaveform(waveform, Modifier.weight(1f), progress)
@@ -105,7 +121,7 @@ internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   IconButton(
       onClick = onClick,
       enabled = LocalIsOnline.current,
-      modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_DELETE),
+      modifier = Modifier.size(ButtonSize).testTag(VoiceNoteTestTags.VOICE_NOTE_DELETE),
   ) {
     Icon(
         Icons.Outlined.DeleteOutline,
@@ -119,7 +135,7 @@ internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
 private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit) {
   FilledIconButton(
       onClick = onClick,
-      modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
+      modifier = Modifier.size(ButtonSize).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
       enabled = enabled,
       // A player with nothing to play yet keeps the lime button of the design (the "send
       // confirm" frame), it is only not pressable. The enabled colours are named too: left out,
