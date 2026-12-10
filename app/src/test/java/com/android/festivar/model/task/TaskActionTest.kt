@@ -4,6 +4,7 @@ package com.android.festivar.model.task
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.sameValues
 import java.io.File
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
