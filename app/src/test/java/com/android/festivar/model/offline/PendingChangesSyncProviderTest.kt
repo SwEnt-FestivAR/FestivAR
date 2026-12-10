@@ -9,6 +9,7 @@ import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.MEMBER_ACTIONS_COLLECTION
 import com.android.festivar.model.task.TASK_ACTIONS_COLLECTION
 import com.android.festivar.model.task.TASK_COLLECTION_PATH
+import com.android.festivar.model.user.USER_COLLECTION_PATH
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentReference
@@ -117,7 +118,7 @@ class PendingChangesSyncProviderTest {
 
   /**
    * Breaks if the sync of the app stops sending the task edits or the task actions, or does not
-   * send the event edits, the events created offline or the actions on members.
+   * send the event and user edits, the events created offline or the actions on members.
    */
   @Test
   fun theReplayersOfTheApp_sendTheEditsAndTheActions() {
@@ -130,6 +131,7 @@ class PendingChangesSyncProviderTest {
         listOf(
             TASK_COLLECTION_PATH,
             EVENT_COLLECTION_PATH,
+            USER_COLLECTION_PATH,
             EVENT_CREATIONS_COLLECTION,
             TASK_ACTIONS_COLLECTION,
             MEMBER_ACTIONS_COLLECTION,
@@ -154,6 +156,15 @@ class PendingChangesSyncProviderTest {
   @Test
   fun theEventEditsOfTheApp_leaveTheFieldsOfTheActions() = runTest {
     sendsOnlyTheEditedFields(EVENT_COLLECTION_PATH, actionField = "members")
+  }
+
+  /**
+   * Breaks if the app sends a profile edit with the lists only the actions change, writing back the
+   * events the phone had over an event joined since.
+   */
+  @Test
+  fun theUserEditsOfTheApp_leaveTheFieldsOfTheActions() = runTest {
+    sendsOnlyTheEditedFields(USER_COLLECTION_PATH, actionField = "joinedEvents")
   }
 
   /**
