@@ -1,12 +1,17 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar
 
 import android.util.Log
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,12 +20,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
+import com.android.festivar.model.chat.ChatRepositoryFirebase
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.joinCodeOf
@@ -35,22 +45,27 @@ import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryProvider
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.signup.SignUpScreenTestTags
+import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationTab
+import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
-import com.android.festivar.ui.event.edit.EditEventScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags
+import com.android.festivar.ui.event.map.EventMapTestTags
 import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
 import com.android.festivar.ui.task.details.TaskMapCardTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
 import java.io.IOException
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -66,11 +81,10 @@ import org.junit.runner.RunWith
  * The end-to-end journeys of the venue map (epic E3), on the real [MainActivity] with the real
  * Firebase repositories talking to the emulators.
  *
- * What main offers of the epic today: an event and a task stored with a place show it on their
- * details, as a line of text and a map card, and editing them without touching the place keeps it.
- * The forms do not search places yet, so the place is seeded in [seedTheEvent] the way the search
- * will store it. The place search is replaced by a fake that fails, so no journey can reach the
- * real Nominatim service whatever screen ends up calling it.
+ * An organizer types the place of a new event and of a new task, meets a failed search and a search
+ * that finds nothing on the way, and finds both places on the details and on the event map. A staff
+ * member sees the places the organizer stored, and an edit that leaves a place alone keeps it. The
+ * place search is replaced by one with fixed answers, so no journey reaches Nominatim.
  *
  * The rule launches the activity before any `@Before`, so the emulators are configured and the
  * event is seeded at class level, and everything is removed in [cleanUp]. Each journey ends signed
@@ -98,19 +112,13 @@ class EndToEndVenueMapTest {
       promoteTo(Role.STAFF)
       openTheBoard()
 
-      waitUntilTextExists(PLACED_TASK_TITLE)
-      composeTestRule.onNodeWithText(PLACED_TASK_TITLE).performClick()
+      openTaskFromTheBoard(placedTask)
       assertTheTaskShowsItsPlace()
 
       // A task stored without a place has neither the line nor the map
       Espresso.pressBack()
       waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
-      waitUntilTextExists(UNPLACED_TASK_TITLE)
-      composeTestRule.onNodeWithText(UNPLACED_TASK_TITLE).performClick()
-      waitUntilTagExists(TaskDetailsScreenTestTags.TITLE)
-      composeTestRule
-          .onNodeWithTag(TaskDetailsScreenTestTags.TITLE)
-          .assertTextEquals(UNPLACED_TASK_TITLE)
+      openTaskFromTheBoard(unplacedTask)
       composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.PLACE).assertDoesNotExist()
       composeTestRule.onNodeWithTag(MapCardTestTags.CARD).assertDoesNotExist()
 
@@ -136,17 +144,17 @@ class EndToEndVenueMapTest {
       composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
       waitUntilTagExists(EventDetailsScreenTestTags.EDIT_MENU_ITEM)
       composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EDIT_MENU_ITEM).performClick()
-      waitUntilTagExists(EditEventScreenTestTags.LOCATION_FIELD)
+      waitUntilTagExists(EventFormTestTags.LOCATION_FIELD)
       composeTestRule
-          .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+          .onNodeWithTag(EventFormTestTags.LOCATION_FIELD)
           .assertTextContains(EVENT_PLACE.name)
       composeTestRule
-          .onNodeWithTag(EditEventScreenTestTags.DESCRIPTION_FIELD)
+          .onNodeWithTag(EventFormTestTags.DESCRIPTION_FIELD)
           .performScrollTo()
           .performTextInput(EVENT_NOTES)
       Espresso.closeSoftKeyboard()
       composeTestRule
-          .onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON)
+          .onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON)
           .assertIsEnabled()
           .performClick()
       waitUntilTagExists(EventDetailsScreenTestTags.DESCRIPTION)
@@ -157,24 +165,19 @@ class EndToEndVenueMapTest {
 
       // The same for a task: its form shows the place, and the save keeps it
       openTheBoard()
-      waitUntilTextExists(PLACED_TASK_TITLE)
-      composeTestRule.onNodeWithText(PLACED_TASK_TITLE).performClick()
+      openTaskFromTheBoard(placedTask)
       waitUntilTagExists(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
       composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
       waitUntilTagExists(TaskDetailsScreenTestTags.EDIT_MENU_ITEM)
       composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.EDIT_MENU_ITEM).performClick()
-      waitUntilTagExists(CreateTaskScreenTestTags.LOCATION_FIELD)
+      waitUntilTagExists(TaskFormTags.LOCATION_FIELD)
+      composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).assertTextContains(TASK_PLACE.name)
       composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD)
-          .assertTextContains(TASK_PLACE.name)
-      composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.DESCRIPTION_FIELD)
+          .onNodeWithTag(TaskFormTags.DESCRIPTION_FIELD)
+          .performScrollTo()
           .performTextInput(TASK_NOTES)
       Espresso.closeSoftKeyboard()
-      composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
-          .assertIsEnabled()
-          .performClick()
+      composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
       waitUntilTagExists(TaskDetailsScreenTestTags.DESCRIPTION)
       composeTestRule
           .onNodeWithTag(TaskDetailsScreenTestTags.DESCRIPTION)
@@ -197,28 +200,177 @@ class EndToEndVenueMapTest {
     }
   }
 
+  /**
+   * Breaks if the event form does not say that a place search failed or found nothing, if a place
+   * typed and chosen in the event or the task form is not saved with its name and position, if the
+   * event details do not show it and open the event map from their map card, if the task details do
+   * not show the chosen place, or if the event map does not offer the task chips once a task of the
+   * event has a place.
+   */
+  @Test
+  fun theOrganizerPlacesANewEventAndATaskByTypingTheirPlace() {
+    try {
+      logIn(EVENT_OWNER_EMAIL)
+      // The owner already has the seeded event, so Create sits in the menu of the floating button
+      waitUntilTagExists(EventsOverviewScreenTestTags.EVENT_ACTIONS_BUTTON)
+      composeTestRule
+          .onNodeWithTag(EventsOverviewScreenTestTags.EVENT_ACTIONS_BUTTON)
+          .performClick()
+      waitUntilTagExists(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
+      composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON).performClick()
+      waitUntilTagExists(EventFormTestTags.NAME_FIELD)
+      composeTestRule
+          .onNodeWithTag(EventFormTestTags.NAME_FIELD)
+          .performTextInput(CREATED_EVENT_TITLE)
+      Espresso.closeSoftKeyboard()
+      val today = LocalDate.now()
+      composeTestRule.pickDays(EventFormTestTags.DATES_FIELD, today.plusDays(1), today.plusDays(2))
+
+      val locationField = composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD)
+      locationField.performScrollTo().performTextInput(FAILED_QUERY)
+      assertSearchMessage(EventFormTestTags.LOCATION_ERROR, R.string.location_search_error_title)
+      composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_RESULT).assertDoesNotExist()
+
+      locationField.performTextReplacement(EMPTY_QUERY)
+      assertSearchMessage(
+          EventFormTestTags.LOCATION_NO_RESULT,
+          R.string.location_search_no_result_title,
+      )
+      composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_ERROR).assertDoesNotExist()
+
+      chooseThePlace(locationField, EventFormTestTags.LOCATION_RESULT, EVENT_QUERY, SEARCHED_PLACE)
+      composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_NO_RESULT).assertDoesNotExist()
+
+      Espresso.closeSoftKeyboard()
+      composeTestRule
+          .onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON)
+          .assertIsEnabled()
+          .performClick()
+      waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
+      composeTestRule
+          .onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME)
+          .assertTextEquals(CREATED_EVENT_TITLE)
+      assertTheEventShowsItsPlace(SEARCHED_PLACE)
+
+      // The map card opens the event map, loaded once its back button shows; no task has a place
+      // yet, so it offers no task chips
+      openTheEventMap()
+      composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_ALL).assertDoesNotExist()
+      leaveTheEventMap()
+
+      // A task gets its place the same way, and its details show it
+      openTheBoard()
+      waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
+      composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
+      waitUntilTagExists(TaskFormTags.TITLE_FIELD)
+      composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput(CREATED_TASK_TITLE)
+      chooseThePlace(
+          composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).performScrollTo(),
+          TaskFormTags.LOCATION_RESULT,
+          TASK_QUERY,
+          SEARCHED_TASK_PLACE,
+      )
+      // The create button sits in the bottom bar, outside the scrolling form
+      Espresso.closeSoftKeyboard()
+      composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
+      waitUntil("the details of the task $CREATED_TASK_TITLE", TIMEOUT) {
+        composeTestRule.taskDetailsShow(CREATED_TASK_TITLE)
+      }
+      assertTheTaskShowsItsPlace(SEARCHED_TASK_PLACE)
+
+      // Back on the event, its map now offers the chips of the tasks placed on it
+      Espresso.pressBack()
+      waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
+      Espresso.pressBack()
+      waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
+      openTheEventMap()
+      waitUntilTagExists(EventMapTestTags.CHIP_ALL)
+      leaveTheEventMap()
+
+      // Both places are stored with the name and the position that the search gave
+      val ownerId = checkNotNull(Firebase.auth.currentUser?.uid)
+      runBlocking {
+        val saved =
+            EventRepositoryFirebase(Firebase.firestore).getEventsForUser(ownerId).single {
+              it.title == CREATED_EVENT_TITLE
+            }
+        assertEquals("The event lost its place", SEARCHED_PLACE, saved.location)
+        val task =
+            TaskRepositoryFirebase(Firebase.firestore).getAllTasks(saved.eventId).single {
+              it.title == CREATED_TASK_TITLE
+            }
+        assertEquals("The task lost its place", SEARCHED_TASK_PLACE, task.location)
+      }
+    } finally {
+      Firebase.auth.signOut()
+    }
+  }
+
+  /**
+   * Types [query] in the location field [field], waits for the result [place] tagged [resultTag]
+   * and chooses it, which writes its name in the field.
+   */
+  private fun chooseThePlace(
+      field: SemanticsNodeInteraction,
+      resultTag: String,
+      query: String,
+      place: Location,
+  ) {
+    // Typing focuses the field, and the results only show under a focused field
+    field.performTextClearance()
+    field.performTextInput(query)
+    val result = hasTestTag(resultTag) and hasText(place.name)
+    waitUntil("the place ${place.name} to be found", TIMEOUT) {
+      composeTestRule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNode(result).performClick()
+    field.assertTextContains(place.name)
+  }
+
+  /**
+   * From the event details, opens the full-screen event map from the map card. Its back button only
+   * shows once the event is loaded with a place, as loading and errors have their own screens.
+   */
+  private fun openTheEventMap() {
+    composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().performClick()
+    waitUntilTagExists(FullScreenMapTestTags.BACK_BUTTON)
+  }
+
+  /** Leaves the event map with its back button, back to the event details. */
+  private fun leaveTheEventMap() {
+    composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).performClick()
+    waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
+  }
+
+  /** Waits for the message [tag] under the location field and checks that it reads [textId]. */
+  private fun assertSearchMessage(tag: String, textId: Int) {
+    waitUntilTagExists(tag)
+    val text = InstrumentationRegistry.getInstrumentation().targetContext.getString(textId)
+    composeTestRule.onNode(hasTestTag(tag) and hasAnyDescendant(hasText(text))).assertIsDisplayed()
+  }
+
   /** The event details name the place of the event after its dates and draw its map card. */
-  private fun assertTheEventShowsItsPlace() {
+  private fun assertTheEventShowsItsPlace(place: Location = EVENT_PLACE) {
     waitUntilTagExists(EventDetailsScreenTestTags.SUBTITLE)
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.SUBTITLE)
-        .assertTextContains(EVENT_PLACE.name, substring = true)
+        .assertTextContains(place.name, substring = true)
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
   }
 
   /** The task details show the place line, and the map card with the address under it. */
-  private fun assertTheTaskShowsItsPlace() {
+  private fun assertTheTaskShowsItsPlace(place: Location = TASK_PLACE) {
     val line =
         InstrumentationRegistry.getInstrumentation()
             .targetContext
-            .getString(R.string.details_location, TASK_PLACE.name)
+            .getString(R.string.details_location, place.name)
     waitUntilTagExists(TaskDetailsScreenTestTags.PLACE)
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.PLACE).assertTextEquals(line)
     composeTestRule.onNodeWithTag(MapCardTestTags.CARD).performScrollTo().assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(TaskMapCardTestTags.ADDRESS)
         .performScrollTo()
-        .assertTextEquals(TASK_PLACE.name)
+        .assertTextEquals(place.name)
   }
 
   /** Creates the account [email] from the login screen and lands on the events overview. */
@@ -307,6 +459,15 @@ class EndToEndVenueMapTest {
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
   }
 
+  private fun openTaskFromTheBoard(task: Task) {
+    val row = TaskOverviewScreenTestTags.row(task.taskId)
+    waitUntilTagExists(row)
+    composeTestRule.onNodeWithTag(row).performClick()
+    waitUntil("the details of the task " + task.title, TIMEOUT) {
+      composeTestRule.taskDetailsShow(task.title)
+    }
+  }
+
   /**
    * Opens the profile of [email] from the Profile tab of the bottom bar and signs out, back to the
    * login screen.
@@ -337,12 +498,6 @@ class EndToEndVenueMapTest {
     }
   }
 
-  private fun waitUntilTextExists(text: String, timeout: Long = TIMEOUT) {
-    waitUntil("the text \"$text\" to exist", timeout) {
-      composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
   /**
    * Waits until [condition] holds. On a timeout the failure says what was awaited and prints what
    * is on screen, so that a flaky run shows whether the app was still loading, showed an error or
@@ -367,6 +522,17 @@ class EndToEndVenueMapTest {
     private const val UNPLACED_TASK_TITLE = "Count the badges"
     private const val EVENT_NOTES = "Bring water"
     private const val TASK_NOTES = "Bring the spare gels"
+    private const val FAILED_QUERY = "Search unavailable"
+    private const val EMPTY_QUERY = "Made-up venue"
+    private const val EVENT_QUERY = "Esplanade"
+    private const val TASK_QUERY = "Info desk"
+    private val SEEDED_EVENT_ID = "e2e-map-" + UUID.randomUUID()
+    private val CREATED_EVENT_TITLE = "Esplanade Festival " + UUID.randomUUID().toString().take(8)
+    private const val CREATED_TASK_TITLE = "Staff the info desk"
+    private val SEARCHED_PLACE =
+        Location("Esplanade de Montbenon, Lausanne", GeoPosition(46.5199, 6.6266))
+    private val SEARCHED_TASK_PLACE =
+        Location("Info desk, Esplanade de Montbenon", GeoPosition(46.5203, 6.6259))
     private val EVENT_PLACE = Location("Parc de Vidy, Lausanne, Vaud", GeoPosition(46.5137, 6.6012))
     private val TASK_PLACE = Location("Main stage, north corner", GeoPosition(46.514, 6.6005))
     private val MEMBER_EMAIL = "e2e-map-member-${UUID.randomUUID()}@festivar.test"
@@ -377,16 +543,8 @@ class EndToEndVenueMapTest {
     /** The task the organizer seeded with a place. */
     private lateinit var placedTask: Task
 
-    /** Runs [block] as a throwaway anonymous user, as the Firestore rules need a signed-in one. */
-    private fun asAnonymousUser(block: suspend () -> Unit) = runBlocking {
-      Firebase.auth.signInAnonymously().await()
-      try {
-        block()
-      } finally {
-        logged("delete the anonymous user") { Firebase.auth.currentUser?.delete()?.await() }
-        Firebase.auth.signOut()
-      }
-    }
+    /** The task the organizer seeded without a place. */
+    private lateinit var unplacedTask: Task
 
     /**
      * Signs in as the account [email] a journey created, straight through Firebase Auth so no
@@ -408,15 +566,28 @@ class EndToEndVenueMapTest {
       runCatching { action() }.onFailure { Log.w(TAG, "Could not $step", it) }
     }
 
-    /** Deletes the tasks of every event titled [EVENT_TITLE], then the events themselves. */
-    private suspend fun deleteTheTestEvents() {
+    /**
+     * Deletes the events of this run that [ownerId] owns: the seeded one and the one created
+     * through the form, with their tasks and their chats.
+     */
+    private suspend fun deleteTheTestEvents(ownerId: String) {
       val tasks = TaskRepositoryFirebase(Firebase.firestore)
-      val snapshots = Firebase.firestore.collection("events").get().await()
+      val chats = ChatRepositoryFirebase(Firebase.firestore)
+      val snapshots =
+          Firebase.firestore.collection("events").whereEqualTo("ownerId", ownerId).get().await()
       snapshots.documents
-          .filter { it.getString("title") == EVENT_TITLE }
+          .filter { it.id == SEEDED_EVENT_ID || it.getString("title") == CREATED_EVENT_TITLE }
           .forEach { document ->
-            runCatching { tasks.getAllTasks(document.id).forEach { tasks.deleteTask(it.taskId) } }
-            document.reference.delete().await()
+            logged("delete tasks of " + document.id) {
+              tasks.getAllTasks(document.id).forEach { task ->
+                logged("delete task " + task.taskId) { tasks.deleteTask(task.taskId) }
+              }
+            }
+            // Creating an event through the form also creates its default chat
+            logged("delete the chats of " + document.id) {
+              chats.getChatsForEvent(document.id).forEach { chats.deleteChat(it.chatId) }
+            }
+            logged("delete event " + document.id) { document.reference.delete().await() }
           }
     }
 
@@ -427,13 +598,16 @@ class EndToEndVenueMapTest {
       // Another test class may have left a fake users repository or a signed in user behind
       UsersRepositoryProvider.reset()
       Firebase.auth.signOut()
-      // No journey may reach the real place search: any screen that asks gets an error
-      LocationRepositoryProvider.repository = LocationRepository {
-        throw IOException("The place search is not called from an end-to-end test")
+      ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
+      // No journey may reach the real place search: it gets fixed answers instead
+      LocationRepositoryProvider.repository = LocationRepository { query ->
+        when (query.trim()) {
+          FAILED_QUERY -> throw IOException("Place search unavailable")
+          EVENT_QUERY -> listOf(SEARCHED_PLACE)
+          TASK_QUERY -> listOf(SEARCHED_TASK_PLACE)
+          else -> emptyList()
+        }
       }
-
-      // An earlier run that crashed may have left its event behind
-      asAnonymousUser { logged("delete leftover test events") { deleteTheTestEvents() } }
 
       val owner = runBlocking {
         val users = UsersRepositoryFirebase(Firebase.firestore)
@@ -445,7 +619,7 @@ class EndToEndVenueMapTest {
       val start = ZonedDateTime.now().plusDays(1)
       event =
           Event(
-              eventId = "e2e-map-${UUID.randomUUID()}",
+              eventId = SEEDED_EVENT_ID,
               ownerId = owner.uid,
               title = EVENT_TITLE,
               members = listOf(owner),
@@ -461,7 +635,7 @@ class EndToEndVenueMapTest {
               ownerId = owner.uid,
               location = TASK_PLACE,
           )
-      val unplacedTask =
+      unplacedTask =
           Task(
               taskId = "e2e-map-task-${UUID.randomUUID()}",
               eventId = event.eventId,
@@ -482,20 +656,28 @@ class EndToEndVenueMapTest {
     @JvmStatic
     @AfterClass
     fun cleanUp() {
-      LocationRepositoryProvider.reset()
-      // Tasks and events go first, so nothing is left pointing at a deleted member
-      asAnonymousUser { logged("delete the test events") { deleteTheTestEvents() } }
-      // An Auth account can only be deleted by itself, so each member signs in once more
-      for (email in listOf(MEMBER_EMAIL, EVENT_OWNER_EMAIL)) {
-        runCatching {
-          asTheUser(email) { uid ->
-            logged("delete the profile of $email") {
-              UsersRepositoryFirebase(Firebase.firestore).deleteUser(uid)
+      try {
+        // An Auth account can only be deleted by itself.
+        for (email in listOf(EVENT_OWNER_EMAIL, MEMBER_EMAIL)) {
+          runCatching {
+            asTheUser(email) { uid ->
+              if (email == EVENT_OWNER_EMAIL) {
+                logged("delete the test events") { deleteTheTestEvents(uid) }
+              }
+              logged("delete the profile of $email") {
+                UsersRepositoryFirebase(Firebase.firestore).deleteUser(uid)
+              }
+              logged("delete the account of $email") {
+                Firebase.auth.currentUser?.delete()?.await()
+              }
             }
-            logged("delete the account of $email") { Firebase.auth.currentUser?.delete()?.await() }
           }
+              .onFailure { Log.w(TAG, "$email could not sign in to clean up", it) }
         }
-            .onFailure { Log.w(TAG, "$email could not sign in to clean up", it) }
+      } finally {
+        LocationRepositoryProvider.reset()
+        ConnectivityRepositoryProvider.reset()
+        Firebase.auth.signOut()
       }
     }
   }
