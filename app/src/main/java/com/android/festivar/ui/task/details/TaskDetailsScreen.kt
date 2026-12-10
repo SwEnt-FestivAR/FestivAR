@@ -204,6 +204,8 @@ fun TaskDetailsContent(
                 Text(
                     text = state.eventTitle,
                     style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag(TaskDetailsScreenTestTags.EVENT_TITLE),
                 )
               }
