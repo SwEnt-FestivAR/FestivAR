@@ -3,6 +3,7 @@ package com.android.festivar.model.user
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.TaskAction
 import com.android.festivar.model.task.TaskActionType
@@ -15,11 +16,16 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.Transaction
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +56,7 @@ class UsersRepositoryFirebaseFakeDbTest {
     every { alice.getString(any()) } returns null
     every { alice.get(any<String>()) } returns null
     every { alice.get("tasksAssigned") } returns listOf("t1")
+    every { alice.data } returns mapOf("tasksAssigned" to listOf("t1"))
     val reference = mockk<DocumentReference>(relaxed = true)
     every { reference.get() } returns Tasks.forResult(alice)
     every { reference.get(any<Source>()) } returns Tasks.forResult(alice)
@@ -94,5 +101,71 @@ class UsersRepositoryFirebaseFakeDbTest {
 
     assertEquals(listOf("t1"), repository.getUser("alice").tasksAssigned)
     assertEquals(listOf("t1"), repository.getListUsers(listOf("alice")).single().tasksAssigned)
+  }
+
+  /** Breaks if a profile edit made offline is lost, or holds the lists only the actions change. */
+  @Test
+  fun editUser_offline_keepsTheEditWithoutTheActionFields() = runTest {
+    val alice =
+        User(
+            uid = "alice",
+            name = "Alice",
+            surname = "Martin",
+            joinedEvents = listOf("e1"),
+            tasksAssigned = listOf("t1"),
+        )
+
+    repository(online = false).editUser("alice", alice)
+
+    val edit = store.changes.value.single { it.collection == USER_COLLECTION_PATH }
+    assertEquals(PendingChangeKind.EDIT, edit.kind)
+    assertEquals("alice", edit.documentId)
+    assertEquals(
+        mapOf("name" to "Alice", "surname" to "Martin", "email" to "", "profilePictureUrl" to null),
+        edit.data,
+    )
+    verify(exactly = 0) { db.runTransaction(any<Transaction.Function<Any>>()) }
+  }
+
+  /**
+   * Breaks if a profile edit still waiting is not shown at once, online or offline, or changes the
+   * tasks the waiting actions leave the user.
+   */
+  @Test
+  fun aWaitingEdit_isShownAtOnce() = runTest {
+    repository(online = false).editUser("alice", User(uid = "alice", name = "Alice"))
+
+    val offline = repository(online = false)
+    assertEquals("Alice", offline.getUser("alice").name)
+    assertEquals(listOf("t2"), offline.getUser("alice").tasksAssigned)
+    assertEquals("Alice", repository(online = true).getUser("alice").name)
+    assertEquals("Alice", repository(online = true).getListUsers(listOf("alice")).single().name)
+  }
+
+  /** Breaks if a profile edit made online is kept for later instead of written at once. */
+  @Test
+  fun editUser_online_writesAtOnce() = runTest {
+    every { db.runTransaction(any<Transaction.Function<Any>>()) } returns Tasks.forResult(null)
+
+    repository(online = true).editUser("alice", User(uid = "alice", name = "Alice"))
+
+    assertTrue(store.changes.value.none { it.collection == USER_COLLECTION_PATH })
+    verify { db.runTransaction(any<Transaction.Function<Any>>()) }
+  }
+
+  /** Breaks if an edit of a user that does not exist is kept, to be refused only on reconnect. */
+  @Test
+  fun editUser_offline_aUserThatDoesNotExist_throwsAndIsNotKept() = runTest {
+    val carol = mockk<DocumentSnapshot>(relaxed = true)
+    every { carol.exists() } returns false
+    val reference = mockk<DocumentReference>(relaxed = true)
+    every { reference.get() } returns Tasks.forResult(carol)
+    every { reference.get(any<Source>()) } returns Tasks.forResult(carol)
+    every { users.document("carol") } returns reference
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository(online = false).editUser("carol", User(uid = "carol")) }
+    }
+    assertTrue(store.changes.value.none { it.collection == USER_COLLECTION_PATH })
   }
 }
