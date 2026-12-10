@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
@@ -57,7 +58,8 @@ private val saveBarTags =
  * The screen where a member pins a task on the map.
  *
  * @param viewModel Holds the chosen place and saves it.
- * @param onBack Called when the user taps back, or cannot edit the task.
+ * @param onBack Called when the user goes back, which does nothing while the place is saved, or
+ *   cannot edit the task.
  * @param onSaved Called once the place is stored.
  */
 @Composable
@@ -76,15 +78,17 @@ fun TaskLocationScreen(
   val canEdit = state.canEdit
   LaunchedEffect(isSaved) { if (isSaved) onSaved() }
   LaunchedEffect(canEdit) { if (!canEdit) onBack() }
-  TaskLocationContent(
-      state = state,
-      onBack = onBack,
-      onRetry = viewModel::load,
-      onMapClick = viewModel::placeAt,
-      onNameChange = viewModel::rename,
-      onSave = viewModel::save,
-      modifier = modifier,
-  )
+  FormBackHandling(isSaving = { state.isSaving }, onBack = onBack) { requestBack ->
+    TaskLocationContent(
+        state = state,
+        onBack = requestBack,
+        onRetry = viewModel::load,
+        onMapClick = viewModel::placeAt,
+        onNameChange = viewModel::rename,
+        onSave = viewModel::save,
+        modifier = modifier,
+    )
+  }
 }
 
 /**
