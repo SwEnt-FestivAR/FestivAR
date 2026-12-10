@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar
 
 import android.util.Log
@@ -6,7 +7,9 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -25,6 +28,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
 import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.chat.MessageContent
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.joinCodeOf
@@ -58,8 +63,10 @@ import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
+import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -81,7 +88,7 @@ class EndToEndCommunicationTest {
   /**
    * Breaks if a team lead cannot publish or edit their announcement, if the feed or the details do
    * not show what was published or edited, if another member does not see it, or if a visitor is
-   * offered to publish or to edit it.
+   * offered to publish, edit, or pin it.
    */
   @Test
   fun aTeamLeadPublishesAndEditsAnAnnouncementThatAVisitorReadsButCannotChange() {
@@ -136,15 +143,15 @@ class EndToEndCommunicationTest {
       composeTestRule
           .onNodeWithTag(AnnouncementDetailsScreenTestTags.TITLE)
           .assertTextEquals(EDITED_ANNOUNCEMENT_TITLE)
-      Espresso.pressBack()
+      composeTestRule.onNodeWithTag(AnnouncementDetailsScreenTestTags.BACK_BUTTON).performClick()
       waitUntilTagExists(AnnouncementFeedScreenTestTags.TITLE)
       waitUntilTextExists(EDITED_ANNOUNCEMENT_TITLE)
       composeTestRule.onNodeWithText(ANNOUNCEMENT_TITLE).assertDoesNotExist()
-      Espresso.pressBack()
+      composeTestRule.onNodeWithTag(AnnouncementFeedScreenTestTags.BACK_BUTTON).performClick()
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       signOutFromTheProfile(AUTHOR_EMAIL)
 
-      // A visitor of the same event reads the edited announcement, but may neither add nor edit
+      // A visitor of the same event reads the edited announcement without authoring actions
       signUp(READER_EMAIL)
       joinTheSeededEvent()
       openTheAnnouncements()
@@ -160,9 +167,12 @@ class EndToEndCommunicationTest {
       composeTestRule
           .onNodeWithTag(AnnouncementDetailsScreenTestTags.EDIT_BUTTON)
           .assertDoesNotExist()
-      Espresso.pressBack()
+      composeTestRule
+          .onNodeWithTag(AnnouncementDetailsScreenTestTags.PIN_BUTTON)
+          .assertDoesNotExist()
+      composeTestRule.onNodeWithTag(AnnouncementDetailsScreenTestTags.BACK_BUTTON).performClick()
       waitUntilTagExists(AnnouncementFeedScreenTestTags.TITLE)
-      Espresso.pressBack()
+      composeTestRule.onNodeWithTag(AnnouncementFeedScreenTestTags.BACK_BUTTON).performClick()
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       signOutFromTheProfile(READER_EMAIL)
 
@@ -195,10 +205,15 @@ class EndToEndCommunicationTest {
       openTheChats()
       // The empty list comes with the permissions of the member, so the button is decided by then
       waitUntilTagExists(EmptyStateTestTags.TITLE)
+      val emptyTitle =
+          InstrumentationRegistry.getInstrumentation()
+              .targetContext
+              .getString(R.string.chats_overview_empty_title)
+      composeTestRule.onNodeWithTag(EmptyStateTestTags.TITLE).assertTextEquals(emptyTitle)
       composeTestRule
           .onNodeWithTag(ChatsOverviewScreenTestTags.CREATE_CHAT_FAB)
           .assertDoesNotExist()
-      Espresso.pressBack()
+      composeTestRule.onNodeWithTag(ChatsOverviewScreenTestTags.BACK_BUTTON).performClick()
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       signOutFromTheProfile(STAFF_EMAIL)
 
@@ -217,10 +232,16 @@ class EndToEndCommunicationTest {
       waitUntilTagExists(ChatsOverviewScreenTestTags.TITLE)
       waitUntilTextExists(CHAT_NAME)
       composeTestRule.onNodeWithText(CHAT_NAME).performClick()
-      waitUntilTagExists(ChatScreenTestTags.INPUT_FIELD)
+      // The field takes input once the chat is loaded
+      waitUntil("the message field to be enabled", TIMEOUT) {
+        composeTestRule
+            .onAllNodes(hasTestTag(ChatScreenTestTags.INPUT_FIELD) and isEnabled())
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+      }
       composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput(MESSAGE)
       composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
-      waitUntilTextExists(MESSAGE)
+      assertMessageIsShownInTheChat()
       Espresso.closeSoftKeyboard()
       leaveTheChatToTheEvent()
       signOutFromTheProfile(MANAGER_EMAIL)
@@ -231,9 +252,7 @@ class EndToEndCommunicationTest {
       openTheChats()
       waitUntilTextExists(CHAT_NAME)
       composeTestRule.onNodeWithText(CHAT_NAME).performClick()
-      waitUntilTagExists(ChatScreenTestTags.MESSAGE_LIST)
-      waitUntilTextExists(MESSAGE)
-      composeTestRule.onNodeWithText(MESSAGE).assertIsDisplayed()
+      assertMessageIsShownInTheChat()
       leaveTheChatToTheEvent()
       signOutFromTheProfile(STAFF_EMAIL)
 
@@ -258,15 +277,32 @@ class EndToEndCommunicationTest {
 
   /** From the event details, opens the announcement feed of the event. */
   private fun openTheAnnouncements() {
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).performClick()
+    waitUntilTagExists(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+        .performScrollTo()
+        .performClick()
     waitUntilTagExists(AnnouncementFeedScreenTestTags.TITLE)
   }
 
   /** From the event details, opens the chats of the event, which only a staff member sees. */
   private fun openTheChats() {
     waitUntilTagExists(EventDetailsScreenTestTags.CHATS_ROW)
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).performClick()
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW)
+        .performScrollTo()
+        .performClick()
     waitUntilTagExists(ChatsOverviewScreenTestTags.TITLE)
+  }
+
+  /** Checks the conversation transcript, where the sent text must appear. */
+  private fun assertMessageIsShownInTheChat() {
+    val sentMessage =
+        hasText(MESSAGE) and hasAnyAncestor(hasTestTag(ChatScreenTestTags.MESSAGE_LIST))
+    waitUntil("the message in the conversation", TIMEOUT) {
+      composeTestRule.onAllNodes(sentMessage).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNode(sentMessage).assertIsDisplayed()
   }
 
   /** On the create chat form, picks the member [uid] in the members sheet and closes it. */
@@ -371,7 +407,7 @@ class EndToEndCommunicationTest {
       val stored = events.getEvent(event.eventId)
       events.editEvent(event.eventId, stored.setRole(stored.ownerId, uid, role))
     }
-    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).performClick()
     openTheEventFromTheOverview()
   }
 
@@ -432,6 +468,22 @@ class EndToEndCommunicationTest {
   }
 
   companion object {
+    /**
+     * Keeps the app online whatever the network of the emulator, since the Firebase emulators are
+     * reachable even when Android has no validated internet. It runs before the activity starts,
+     * since the app reads the connectivity state then.
+     */
+    @ClassRule
+    @JvmField
+    val online =
+        object : ExternalResource() {
+          override fun before() {
+            ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
+          }
+
+          override fun after() = ConnectivityRepositoryProvider.reset()
+        }
+
     private const val TAG = "EndToEndCommunicationTest"
     // A real sign up and the Firestore round trips are slower than the fake auth tests
     private const val TIMEOUT = 15_000L
@@ -442,26 +494,16 @@ class EndToEndCommunicationTest {
     private const val ANNOUNCEMENT_CONTENT = "Bring your badge to the north gate."
     private const val CHAT_NAME = "Stage crew"
     private const val MESSAGE = "Meet at the stage at noon"
+    private val EVENT_ID = "e2e-com-${UUID.randomUUID()}"
     private val AUTHOR_EMAIL = "e2e-com-author-${UUID.randomUUID()}@festivar.test"
     private val READER_EMAIL = "e2e-com-reader-${UUID.randomUUID()}@festivar.test"
     private val MANAGER_EMAIL = "e2e-com-manager-${UUID.randomUUID()}@festivar.test"
     private val STAFF_EMAIL = "e2e-com-staff-${UUID.randomUUID()}@festivar.test"
     private val EVENT_OWNER_EMAIL = "e2e-com-owner-${UUID.randomUUID()}@festivar.test"
     private val ALL_EMAILS =
-        listOf(AUTHOR_EMAIL, READER_EMAIL, MANAGER_EMAIL, STAFF_EMAIL, EVENT_OWNER_EMAIL)
+        listOf(EVENT_OWNER_EMAIL, AUTHOR_EMAIL, READER_EMAIL, MANAGER_EMAIL, STAFF_EMAIL)
 
     private lateinit var event: Event
-
-    /** Runs [block] as a throwaway anonymous user, as the Firestore rules need a signed-in one. */
-    private fun asAnonymousUser(block: suspend () -> Unit) = runBlocking {
-      Firebase.auth.signInAnonymously().await()
-      try {
-        block()
-      } finally {
-        logged("delete the anonymous user") { Firebase.auth.currentUser?.delete()?.await() }
-        Firebase.auth.signOut()
-      }
-    }
 
     /**
      * Signs in as the account [email] a journey created, straight through Firebase Auth so no
@@ -483,19 +525,13 @@ class EndToEndCommunicationTest {
       runCatching { action() }.onFailure { Log.w(TAG, "Could not $step", it) }
     }
 
-    /** Deletes the chats of every event titled [EVENT_TITLE], then the events themselves. */
-    private suspend fun deleteTheTestEvents() {
+    /** Deletes the chats belonging to this fixture, then its event and embedded announcements. */
+    private suspend fun deleteTheTestEvent() {
       val chats = ChatRepositoryFirebase(Firebase.firestore)
-      val snapshots = Firebase.firestore.collection("events").get().await()
-      snapshots.documents
-          .filter { it.getString("title") == EVENT_TITLE }
-          .forEach { document ->
-            logged("delete the chats of ${document.id}") {
-              chats.getChatsForEvent(document.id).forEach { chats.deleteChat(it.chatId) }
-            }
-            // The announcements live in the event document and go with it
-            document.reference.delete().await()
-          }
+      logged("delete the chats of $EVENT_ID") {
+        chats.getChatsForEvent(EVENT_ID).forEach { chats.deleteChat(it.chatId) }
+      }
+      Firebase.firestore.collection("events").document(EVENT_ID).delete().await()
     }
 
     @JvmStatic
@@ -505,9 +541,6 @@ class EndToEndCommunicationTest {
       // Another test class may have left a fake users repository or a signed in user behind
       UsersRepositoryProvider.reset()
       Firebase.auth.signOut()
-
-      // An earlier run that crashed may have left its event behind
-      asAnonymousUser { logged("delete leftover test events") { deleteTheTestEvents() } }
 
       val owner = runBlocking {
         val users = UsersRepositoryFirebase(Firebase.firestore)
@@ -519,7 +552,7 @@ class EndToEndCommunicationTest {
       val start = ZonedDateTime.now().plusDays(1)
       event =
           Event(
-              eventId = "e2e-com-${UUID.randomUUID()}",
+              eventId = EVENT_ID,
               ownerId = owner.uid,
               title = EVENT_TITLE,
               members = listOf(owner),
@@ -534,12 +567,13 @@ class EndToEndCommunicationTest {
     @JvmStatic
     @AfterClass
     fun cleanUp() {
-      // The chats and the event go first, so nothing is left pointing at a deleted member
-      asAnonymousUser { logged("delete the test events") { deleteTheTestEvents() } }
-      // An Auth account can only be deleted by itself, so each member signs in once more
+      // The owner removes the event and chats before the fixture accounts are removed.
       for (email in ALL_EMAILS) {
         runCatching {
           asTheUser(email) { uid ->
+            if (email == EVENT_OWNER_EMAIL) {
+              logged("delete the test event $EVENT_ID") { deleteTheTestEvent() }
+            }
             logged("delete the profile of $email") {
               UsersRepositoryFirebase(Firebase.firestore).deleteUser(uid)
             }
