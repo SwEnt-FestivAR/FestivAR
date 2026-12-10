@@ -32,8 +32,8 @@ val USER_ACTION_FIELDS = setOf("joinedEvents", "tasksAssigned")
  * read at once, online too until it is sent.
  *
  * Offline, a user is read as the task actions still waiting leave their tasks, so that a task
- * taken, given back or created offline is listed at once. Online, the users are read as stored, so
- * that a user written back never holds an action that is not sent yet.
+ * taken, given back or created offline is listed at once. Online, the actions are not read, so that
+ * a user written back never holds an action that is not sent yet.
  *
  * @param db the Firestore instance of the users.
  * @param pendingChanges gives the store of the changes made offline; the one of the app by default.
