@@ -2,10 +2,13 @@
 package com.android.festivar.model.event
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.ChatRepositoryFirebase
 import com.android.festivar.model.connectivity.ConnectivityRepository
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
 import com.android.festivar.model.map.Location
@@ -89,6 +92,9 @@ class EventCreationReplayerTest {
 
   @Before
   fun setUp() = runBlocking {
+    FirebaseEmulatorSetup.configure()
+    // The replay reads with the app connectivity: keep it online, whatever the emulator.
+    ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
     Firebase.auth.signInAnonymously().await()
     online.value = true
     server.usersRepository.addUser(User(alice))
@@ -110,6 +116,7 @@ class EventCreationReplayerTest {
     db.collection(CHAT_COLLECTION_PATH).document(e2).delete().await()
     listOf(alice, bob).forEach { db.collection(USER_COLLECTION_PATH).document(it).delete().await() }
     Firebase.auth.signOut()
+    ConnectivityRepositoryProvider.reset()
   }
 
   // The authentication is not used by any operation.
