@@ -84,6 +84,17 @@ class ArOverlayTest {
     node(ArLayoutTestTags.ANCHOR_HINT).assertDoesNotExist()
   }
 
+  /** Breaks if a tracking problem during scanning is hidden or shows the placement controls. */
+  @Test
+  fun aTrackingProblemIsVisibleWhileScanning() {
+    setContent(ArUiState(ArPhase.SCANNING, trackingProblem = ArTrackingProblem.TOO_DARK))
+
+    node(ArLayoutTestTags.TRACKING_PROBLEM)
+        .assertIsDisplayed()
+        .assertTextEquals(text(R.string.ar_tracking_too_dark))
+    node(ArLayoutTestTags.ANCHOR_HINT).assertDoesNotExist()
+  }
+
   /** Breaks if the scanning hint stays once the ground is found, or the tap is not asked for. */
   @Test
   fun aFoundPlaneAsksForATap() {

@@ -30,6 +30,18 @@ class MapPinTest {
     assertEquals(0.833f, MapPinAnchor.y, 0.001f)
   }
 
+  /**
+   * Breaks if the anchor of a titled pin is not on its ring: the title widens the image to the
+   * right, so the ring is at a smaller fraction of its width and at the same height.
+   */
+  @Test
+  fun mapPinAnchor_staysOnTheRingOfAWiderImage() {
+    val anchor = mapPinAnchor(pinWidth = 40f, totalWidth = 160f)
+
+    assertEquals(MapPinAnchor.x * 40f, anchor.x * 160f, 0.001f)
+    assertEquals(MapPinAnchor.y, anchor.y, 0f)
+  }
+
   /** Breaks if the latitude and the longitude are swapped or changed when placing a pin. */
   @Test
   fun toLatLng_keepsLatitudeFirstAndLongitudeSecond() {
