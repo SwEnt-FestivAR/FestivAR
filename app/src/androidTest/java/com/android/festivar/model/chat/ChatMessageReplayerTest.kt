@@ -112,9 +112,7 @@ class ChatMessageReplayerTest {
     scope.cancel()
     db.collection("events").document(e1).delete().await()
     db.collection(CHAT_COLLECTION_PATH).document(e1).delete().await()
-    listOf(alice, bob).forEach {
-      db.collection(USER_COLLECTION_PATH).document(it).delete().await()
-    }
+    listOf(alice, bob).forEach { db.collection(USER_COLLECTION_PATH).document(it).delete().await() }
     Firebase.auth.signOut()
     ConnectivityRepositoryProvider.reset()
   }

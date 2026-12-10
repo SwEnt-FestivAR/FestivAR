@@ -4,11 +4,11 @@ package com.android.festivar.model.datarepository
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.Chat
-import com.android.festivar.model.chat.WaitingMessage
-import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
+import com.android.festivar.model.chat.MessageContent
+import com.android.festivar.model.chat.WaitingMessage
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
 import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.Event

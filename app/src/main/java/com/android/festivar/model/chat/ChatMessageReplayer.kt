@@ -13,8 +13,8 @@ private const val TAG = "ChatMessageReplayer"
 /**
  * Sends the messages written offline, on reconnect, in the order they were written, on the latest
  * data of the server: one the server already has counts as sent, and one its author can no longer
- * write is refused, as the chat screen checks it online. The author must still see the chats of
- * the event, and be a member of the chat unless it is the general chat of the event.
+ * write is refused, as the chat screen checks it online. The author must still see the chats of the
+ * event, and be a member of the chat unless it is the general chat of the event.
  *
  * @param data sends the messages on the server as it is, without the changes still waiting:
  *   otherwise it would read its own message as already sent.

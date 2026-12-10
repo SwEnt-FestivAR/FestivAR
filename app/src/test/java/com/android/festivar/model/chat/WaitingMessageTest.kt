@@ -66,9 +66,7 @@ class WaitingMessageTest {
     val store = PendingChangesStore()
     store.add(WaitingMessage("c1", hello).toPendingChange())
     store.add(WaitingMessage("c2", hello).toPendingChange())
-    store.add(
-        PendingChange("edit", CHAT_COLLECTION_PATH, "c1", PendingChangeKind.EDIT, mapOf())
-    )
+    store.add(PendingChange("edit", CHAT_COLLECTION_PATH, "c1", PendingChangeKind.EDIT, mapOf()))
     store.add(WaitingMessage("c1", hi).toPendingChange())
 
     assertEquals(listOf(hello, hi), store.waitingMessages("c1"))
