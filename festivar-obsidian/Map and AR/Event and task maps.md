@@ -22,7 +22,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 9. No location permission is requested and the user's own position is never drawn (`FestivarMap` KDoc: "The map does not ask for the location permission"). No sensor is used.
 10. No loading, empty or error state is handled in these composables. The Google Maps SDK draws the tiles itself; the API key comes from the manifest meta-data `com.google.android.geo.API_KEY` = `${MAPS_API_KEY}` (filled by the secrets Gradle plugin from `local.properties`, with `local.defaults.properties` as fallback).
 
-Limit in the current code: only the event forms, from a place picked in the suggestions, and the position screen of a task can save a new location with coordinates. Nothing opens that screen yet. The task forms list no place yet: Create task saves `location = null`, and Edit task keeps the stored location only while the text is unchanged. See [[Location search]].
+Limit in the current code: only the event forms, from a place picked in the suggestions, and the position screen of a task can save a new location with coordinates. That screen is opened by "Pin it" on the details of a task without a location. The task forms list no place yet: Create task saves `location = null`, and Edit task keeps the stored location only while the text is unchanged. See [[Location search]].
 
 ## Screen
 
@@ -82,7 +82,7 @@ The shared composables are stateless and receive `GeoPosition` values. The full-
 
 ## Navigation
 
-The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph; nothing opens it yet.
+The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph, opened by the "Pin it" card of the task details.
 
 ## Files
 
