@@ -47,7 +47,9 @@ interface ChatRepository {
   suspend fun addChat(chat: Chat)
 
   /**
-   * Edits an existing chat.
+   * Edits the name and the members of an existing chat. Its event and its messages are kept as
+   * stored: the messages change only through [addMessage] and [deleteMessage], so that a message
+   * sent while the chat is edited is not erased.
    *
    * @param chatId The unique identifier of the chat to edit.
    * @param newValue The new value for the chat. Its [Chat.chatId] must equal [chatId].

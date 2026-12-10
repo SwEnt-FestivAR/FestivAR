@@ -85,9 +85,10 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
             )
             throw NoSuchElementException("Chat '$chatId' does not exist.")
           }
+          // Only what an edit changes: a message sent meanwhile is kept.
           transaction.update(
               document,
-              toFirestoreData(newValue),
+              mapOf("name" to newValue.name, "members" to newValue.members),
           )
         }
         .await()
