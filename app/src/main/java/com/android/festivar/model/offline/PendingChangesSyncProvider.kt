@@ -6,8 +6,9 @@ import com.android.festivar.model.connectivity.ConnectivityRepository
 import com.android.festivar.model.datarepository.DataRepositoryFirebase
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.MemberActionReplayer
+import com.android.festivar.model.task.TASK_ACTION_FIELDS
+import com.android.festivar.model.task.TASK_COLLECTION_PATH
 import com.android.festivar.model.task.TaskActionReplayer
-import com.android.festivar.model.task.TaskPendingChangeReplayer
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.Firebase
@@ -75,7 +76,7 @@ object PendingChangesSyncProvider {
             online = { true },
         )
     return listOf(
-        TaskPendingChangeReplayer(db),
+        EditReplayer(db, TASK_COLLECTION_PATH, TASK_ACTION_FIELDS, "task"),
         TaskActionReplayer(server, tasks::readStoredTask),
         MemberActionReplayer(server),
     )
