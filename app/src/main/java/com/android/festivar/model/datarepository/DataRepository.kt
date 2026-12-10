@@ -235,7 +235,6 @@ interface DataRepository {
         }
 
     // Store the changes.
-    checkNoVoiceNoteWaits(listOf(task))
     val unlinkedTask = removeVoiceNotes(listOf(task)).single()
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
@@ -299,17 +298,6 @@ interface DataRepository {
    */
   private fun checkOnline() {
     if (!isOnline()) throw IOException("Deleting needs a connection.")
-  }
-
-  /**
-   * Checks that no change of a task of [tasks] with a voice note still waits to be sent: its voice
-   * note would be unlinked later, while its audio file is deleted now.
-   *
-   * @throws IllegalStateException if one does. Nothing is written then.
-   */
-  private fun checkNoVoiceNoteWaits(tasks: List<Task>) {
-    val withNote = tasks.filter { it.voiceNote != null }
-    checkNoChangeWaits(withNote, withNote.map { it.removeVoiceNote() })
   }
 
   /**
@@ -394,7 +382,6 @@ interface DataRepository {
     }
 
     // Store the changes.
-    checkNoVoiceNoteWaits(tasks)
     val unlinkedTasks = removeVoiceNotes(tasks)
     val deletedChats = mutableListOf<Chat>()
     val undoProcess = ArrayDeque<suspend () -> Unit>()
