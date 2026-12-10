@@ -54,7 +54,7 @@ Main roles of the two schemes in use:
 
 Both schemes also set `surfaceTint`, `surfaceDim` and `surfaceBright`.
 
-Lime always sits on ink: in the light scheme `primary` is ink and `onPrimary` is lime, so a primary button is an ink button with lime content and the lime never lies on the off-white surface. The logo is the launcher icon look in both themes, an ink burst on a lime tile, so where lime lies on the off-white surface it is the tile with ink on it (start screen and Sign in). The dark scheme keeps lime as `primary`. `Color.kt` also has `brandLime` (`0xFFD9FF3D`), a constant outside the schemes for a mark drawn over the camera, where no theme surface is behind it (the AR marker).
+Lime always sits on ink: in the light scheme `primary` is ink and `onPrimary` is lime, so a primary button is an ink button with lime content and the lime never lies on the off-white surface. The one exception is the tile of the logo, which lies on the off-white surface with the ink burst on it (start screen and Sign in). The dark scheme keeps lime as `primary`. `Color.kt` also has `brandLime` (`0xFFD9FF3D`), a constant outside the schemes for a mark drawn over the camera, where no theme surface is behind it (the AR marker).
 
 Some colours live outside the schemes and follow the theme through `ColorScheme` extension properties (`if (isDark()) …Dark else …Light`; `ColorScheme.isDark()` is defined in `Theme.kt`, internal: a scheme is dark when the luminance of its background is under 0.5), with their constants in `Color.kt`:
 
