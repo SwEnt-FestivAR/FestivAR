@@ -403,9 +403,12 @@ class AnnouncementFeedScreenTest {
         .assertDoesNotExist()
 
     online.value = true
-    fab.assertIsEnabled().performClick()
-    assertEquals(1, callbacks.adds)
+    // The colour is read before the tap: a tap leaves a ripple of the content colour over the
+    // button, which fades on its own clock and tints a picture taken too early.
+    fab.assertIsEnabled()
     assertCloseTo(colors.primary, fabColor())
+    fab.performClick()
+    assertEquals(1, callbacks.adds)
   }
 
   /** The colour of the add button, left of its icon and inside its pill. */
