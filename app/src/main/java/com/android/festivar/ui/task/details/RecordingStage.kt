@@ -36,7 +36,7 @@ internal sealed interface RecordingStage {
 internal val RecordingStage.pending: PendingRecording?
   get() =
       when (this) {
-        is RecordingStage.Waiting -> PendingRecording.Waiting(audio.duration)
+        is RecordingStage.Waiting -> PendingRecording.Waiting(audio.duration, audio.waveform)
         is RecordingStage.Sending -> PendingRecording.Sending(audio.duration)
         else -> null
       }

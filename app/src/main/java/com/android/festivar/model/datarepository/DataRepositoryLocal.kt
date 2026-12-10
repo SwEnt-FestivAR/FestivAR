@@ -1,7 +1,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
+import com.android.festivar.model.audio.AudioRepository
+import com.android.festivar.model.audio.AudioRepositoryLocal
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
@@ -21,8 +24,8 @@ import com.android.festivar.model.user.UsersRepositoryLocal
  * A [DataRepository] that keeps its data in memory, meant for tests and previews.
  *
  * By default it uses the local repositories ([TasksRepositoryLocal], [EventsRepositoryLocal] and
- * [UsersRepositoryLocal]), all starting empty. Any of them can be replaced, for example by a
- * repository that fails on purpose to test the rollback.
+ * [UsersRepositoryLocal] and [AudioRepositoryLocal]), all starting empty. Any of them can be
+ * replaced, for example by a repository that fails on purpose to test the rollback.
  *
  * @param authRepository The repository handling the authentication.
  * @param tasksRepository The repository storing the tasks.
@@ -31,6 +34,7 @@ import com.android.festivar.model.user.UsersRepositoryLocal
  * @param chatRepository The repository storing the chats.
  * @param imageStorage The storage for uploaded images.
  * @param placedObjectsRepository The repository storing the objects placed on the sites.
+ * @param audioRepository The storage of the audio files of the voice notes and messages.
  * @param pendingChanges where the actions made offline are kept; none by default.
  * @param online tells whether the app is online; always by default.
  */
@@ -42,6 +46,7 @@ class DataRepositoryLocal(
     override val chatRepository: ChatRepository? = ChatRepositoryLocal(),
     override val imageStorage: ImageStorage = ImageStorageLocal(),
     override val placedObjectsRepository: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
+    override val audioRepository: AudioRepository = AudioRepositoryLocal(),
     override val pendingChanges: PendingChangesStore? = null,
     private val online: () -> Boolean = { true },
 ) : DataRepository {
