@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The taps on the map of the position content, which only a device can make. */
+/** The taps on the map of [PlaceLocationScreen], which only a device can make. */
 @RunWith(AndroidJUnit4::class)
 class PlaceLocationScreenMapTest {
   @get:Rule val composeTestRule = createComposeRule()
@@ -32,14 +32,13 @@ class PlaceLocationScreenMapTest {
     composeTestRule.setContent {
       AppTheme {
         PlaceLocationScreen(
-            choice = LocationChoice(),
+            state = LocationUiState(isLoading = false),
             cameraCenter = EPFL_LOCATION,
-            pinKind = MapPinKind.EVENT,
-            title = "Title",
-            hint = "Hint",
+            kind = LocationScreenKind.TASK,
             onBack = {},
             onMapClick = { tapped = it },
             onNameChange = {},
+            onSave = {},
             modifier = Modifier.fillMaxSize(),
         )
       }

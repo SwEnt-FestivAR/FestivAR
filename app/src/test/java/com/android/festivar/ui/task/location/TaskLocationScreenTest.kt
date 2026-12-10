@@ -24,8 +24,11 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.components.map.LocationChoice
+import com.android.festivar.ui.components.map.LocationContent
+import com.android.festivar.ui.components.map.LocationScreenKind
+import com.android.festivar.ui.components.map.LocationUiState
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -44,17 +47,18 @@ class TaskLocationScreenTest {
   private var retries = 0
 
   private val chosen =
-      TaskLocationUiState(
+      LocationUiState(
           choice = LocationChoice(EPFL_LOCATION, "Stage"),
           cameraCenter = EPFL_LOCATION,
           isLoading = false,
       )
 
-  private fun setContent(state: TaskLocationUiState) {
+  private fun setContent(state: LocationUiState) {
     composeTestRule.setContent {
       AppTheme {
-        TaskLocationContent(
+        LocationContent(
             state = state,
+            kind = LocationScreenKind.TASK,
             onBack = {},
             onRetry = { retries++ },
             onMapClick = {},
@@ -70,7 +74,7 @@ class TaskLocationScreenTest {
   /** Breaks if a loading screen has no spinner, or already shows the sheet. */
   @Test
   fun whileLoading_showsASpinner() {
-    setContent(TaskLocationUiState())
+    setContent(LocationUiState())
 
     node(MapStateScreenTestTags.LOADING).assertIsDisplayed()
     node(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
@@ -79,7 +83,7 @@ class TaskLocationScreenTest {
   /** Breaks if a failed load offers no way to try again. */
   @Test
   fun afterAFailedLoad_retryLoadsAgain() {
-    setContent(TaskLocationUiState(isLoading = false))
+    setContent(LocationUiState(isLoading = false))
 
     node(MapStateScreenTestTags.RETRY).performClick()
 
