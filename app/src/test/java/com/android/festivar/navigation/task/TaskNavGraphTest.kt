@@ -36,12 +36,14 @@ import com.android.festivar.navigation.TaskOrigin
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.components.states.EmptyStateCardTestTags
 import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.FakeAudioRepository
 import com.android.festivar.ui.task.details.FakeVoicePlayer
 import com.android.festivar.ui.task.details.FakeVoiceRecorder
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
 import com.android.festivar.ui.task.details.VoiceNoteServices
+import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
@@ -388,6 +390,37 @@ class TaskNavGraphTest {
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
+  }
+
+  /**
+   * Breaks if "Pin it" on the details of a task without a location does not open the position
+   * screen of that task, or if its back button does not return to the details.
+   */
+  @Test
+  fun pinIt_opensTheTaskLocationScreenAndBackReturnsToTheDetails() {
+    val navController = openDetailsOf(locatedTask(null), "owner-1")
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(EmptyStateCardTestTags.ACTION)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(EmptyStateCardTestTags.ACTION).performClick()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(TaskLocationScreenTestTags.BACK)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    assertEquals(
+        "${AppScreens.TaskLocation.name}/{taskId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+    assertEquals("task-1", navController.currentBackStackEntry?.arguments?.getString("taskId"))
+    composeTestRule.onNodeWithTag(TaskLocationScreenTestTags.BACK).performClick()
+    waitForTaskDetailsRoute(navController)
   }
 
   /**
