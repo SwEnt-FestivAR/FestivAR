@@ -195,7 +195,7 @@ class ChatViewModel(
     try {
       val audio = rec.stop()
       heldAudio = audio
-      _pendingRecording.value = PendingRecording.Waiting(audio.duration)
+      _pendingRecording.value = PendingRecording.Waiting(audio.duration, audio.waveform)
     } catch (e: Exception) {
       Log.e(LOG_TAG, "Error finishing voice recording", e)
       _recordingFailed.value = true
