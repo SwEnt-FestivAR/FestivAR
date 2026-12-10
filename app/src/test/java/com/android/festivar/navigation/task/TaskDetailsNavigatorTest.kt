@@ -4,10 +4,12 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.navOptions
 import com.android.festivar.navigation.AppScreens
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -17,14 +19,27 @@ import org.junit.Test
 
 class TaskDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
-  private val navigator = TaskDetailsNavigator(navController)
+  private val detailsEntry = mockk<NavBackStackEntry>()
+  private val navigator = TaskDetailsNavigator(navController, detailsEntry)
 
   /** Breaks if back from the task details does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
+    every { navController.currentBackStackEntry } returns detailsEntry
+
     navigator.onBack()
 
     verify { navController.popBackStack() }
+  }
+
+  /** Breaks if back from details that are already leaving pops the screen under them. */
+  @Test
+  fun backClickAfterTheDetailsWereLeftPopsNothing() {
+    every { navController.currentBackStackEntry } returns mockk()
+
+    navigator.onBack()
+
+    verify(exactly = 0) { navController.popBackStack() }
   }
 
   /** Breaks if a deleted task does not pop its details from the back stack. */

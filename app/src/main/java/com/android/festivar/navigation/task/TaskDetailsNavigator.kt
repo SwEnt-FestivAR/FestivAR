@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.android.festivar.navigation.AppScreens
 
@@ -11,8 +12,14 @@ import com.android.festivar.navigation.AppScreens
  * Where the task details can go: back to whatever opened them, to the edit of the task, to the
  * full-screen map of the task, or to the screen which places it on the map.
  */
-class TaskDetailsNavigator(private val navController: NavHostController) {
-  val onBack: () -> Unit = { navController.popBackStack() }
+class TaskDetailsNavigator(
+    private val navController: NavHostController,
+    private val backStackEntry: NavBackStackEntry,
+) {
+  /** Pops the details only while they are the current entry, so a double tap pops once. */
+  val onBack: () -> Unit = {
+    if (navController.currentBackStackEntry == backStackEntry) navController.popBackStack()
+  }
   val onTaskDeleted: () -> Unit = { navController.popBackStack() }
   val onSignedOut: () -> Unit = {
     navController.navigate(AppScreens.Login.name) {
