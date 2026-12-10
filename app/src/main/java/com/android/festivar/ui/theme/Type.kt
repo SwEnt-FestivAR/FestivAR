@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 package com.android.festivar.ui.theme
 
@@ -13,6 +14,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.android.festivar.R
+
+/** Optical size axis value applied to every Bricolage Grotesque weight, as set in Figma. */
+private const val BRICOLAGE_OPTICAL_SIZE = 14f
 
 /**
  * Builds one entry per weight from a variable font file. Extra axes (e.g. optical size) are applied
@@ -35,7 +39,7 @@ internal val BricolageGrotesqueFonts =
     variableFonts(
         R.font.bricolage_grotesque,
         listOf(FontWeight.SemiBold, FontWeight.Bold),
-        FontVariation.Setting("opsz", 14f),
+        FontVariation.Setting("opsz", BRICOLAGE_OPTICAL_SIZE),
     )
 
 internal val FigtreeFonts =
