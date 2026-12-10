@@ -33,6 +33,7 @@ enum class AppScreens {
   ChatsOverview,
   Chat,
   CreateChat,
+  EditChat,
   MyChats,
   Ar;
 
@@ -69,6 +70,8 @@ enum class AppScreens {
     fun chat(chatId: String) = "${Chat.name}/$chatId"
 
     fun createChat(eventId: String) = "${CreateChat.name}/$eventId"
+
+    fun editChat(chatId: String) = "${EditChat.name}/$chatId"
 
     /**
      * The AR view of the event [eventId]. [title], the name of the event, is shown at the top of
