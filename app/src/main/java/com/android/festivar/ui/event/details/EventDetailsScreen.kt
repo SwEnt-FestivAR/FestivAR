@@ -115,6 +115,7 @@ object EventDetailsScreenTestTags {
   const val ACTION_ERROR = "eventDetailsActionError"
   const val CHANGE_ROLE_CONFIRM = "changeRoleConfirmButton"
   const val KICK_CONFIRM = "kickConfirmButton"
+  const val ROLES_LINK = "rolesLink"
 }
 
 /** Callbacks handled by the Event Details screen. */
