@@ -587,6 +587,62 @@ class ProfileViewModelTest {
   }
 
   /**
+   * Breaks if a picture is uploaded while the profile failed to load, is loading again, another
+   * picture is still uploading, or the user is signing out or signed out.
+   */
+  @Test
+  fun aPictureIsIgnoredWhileTheProfileCannotTakeIt() = runTest {
+    val imageStorage = RecordingImageStorage()
+    val picture = StoredImage(File("new-picture.png"))
+
+    val notLoaded =
+        createViewModel(
+            repository = RecordingUsersRepository(listOf(sara), getError = RuntimeException()),
+            imageStorage = imageStorage,
+        )
+    advanceUntilIdle()
+    notLoaded.updateProfilePicture(picture)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+
+    val reloadGate = CompletableDeferred<Unit>()
+    val reloadingRepository = RecordingUsersRepository(listOf(sara))
+    val reloading = createViewModel(repository = reloadingRepository, imageStorage = imageStorage)
+    advanceUntilIdle()
+    reloadingRepository.getGate = reloadGate
+    reloading.getUserInformation()
+    advanceUntilIdle()
+    reloading.updateProfilePicture(picture)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+    reloadGate.complete(Unit)
+
+    val uploadGate = CompletableDeferred<Unit>()
+    val gatedStorage = RecordingImageStorage(uploadGate = uploadGate)
+    val uploading = createViewModel(imageStorage = gatedStorage)
+    advanceUntilIdle()
+    uploading.updateProfilePicture(picture)
+    advanceUntilIdle()
+    uploading.updateProfilePicture(StoredImage(File("second-picture.png")))
+    assertEquals(listOf(picture to "pfp"), gatedStorage.uploadedImages)
+    uploadGate.complete(Unit)
+    advanceUntilIdle()
+
+    val signOutGate = CompletableDeferred<Unit>()
+    val signingOut =
+        createViewModel(
+            authRepository = FakeAuthRepository(signOutGate = signOutGate),
+            imageStorage = imageStorage,
+        )
+    advanceUntilIdle()
+    signingOut.signOut()
+    signingOut.updateProfilePicture(picture)
+    signOutGate.complete(Unit)
+    advanceUntilIdle()
+    assertTrue(signingOut.uiState.value.signedOut)
+    signingOut.updateProfilePicture(picture)
+    assertTrue(imageStorage.uploadedImages.isEmpty())
+  }
+
+  /**
    * Breaks if an upload that never ends, as when the network drops during it, keeps the picture
    * button and the Save button blocked instead of failing with the picture error.
    */
