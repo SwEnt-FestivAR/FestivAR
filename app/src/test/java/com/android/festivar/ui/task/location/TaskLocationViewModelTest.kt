@@ -248,6 +248,33 @@ class TaskLocationViewModelTest {
     assertTrue(viewModel.uiState.value.isLoading)
   }
 
+  /** Breaks if a place can be saved without a pin. */
+  @Test
+  fun save_withoutAPin_writesNothing() = runTest {
+    val viewModel = viewModel()
+    viewModel.load()
+    advanceUntilIdle()
+    viewModel.rename("Stage")
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if a member who cannot edit the task can still save a place for it. */
+  @Test
+  fun save_whenLoadedWithoutPermission_writesNothing() = runTest {
+    val viewModel = chosen("staff")
+    assertFalse(viewModel.uiState.value.canSave)
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
+  }
+
   /** Breaks if the place can be saved without a pin or with a blank name. */
   @Test
   fun canSave_needsAPinAndAName() = runTest {
