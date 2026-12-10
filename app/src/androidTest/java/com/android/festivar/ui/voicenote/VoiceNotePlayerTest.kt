@@ -15,11 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -36,12 +38,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.voiceNoteThumb
 import io.mockk.confirmVerified
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -344,6 +348,22 @@ class VoiceNotePlayerTest {
     verify(exactly = 0) { onSeek(any()) }
     verify(exactly = 0) { onTogglePlay() }
     tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
+  }
+
+  /** Breaks if a card that has nothing to play draws the blue circle. */
+  @Test
+  fun disabledCardHidesTheThumb() {
+    var enabled by mutableStateOf(true)
+    composeTestRule.setContent { AppTheme { PlayerCard(CARD, enabled = enabled) } }
+    // A note not played yet has its circle at the very start of the waveform.
+    fun startPixel() = waveform().captureToImage().toPixelMap().let { it[1, it.height / 2] }
+
+    // The circle is seen first, so that the test reads the right pixel and can fail.
+    assertEquals(voiceNoteThumb, startPixel())
+
+    enabled = false
+
+    assertNotEquals(voiceNoteThumb, startPixel())
   }
 
   /** Breaks if a card that has nothing to play can be moved in. */
