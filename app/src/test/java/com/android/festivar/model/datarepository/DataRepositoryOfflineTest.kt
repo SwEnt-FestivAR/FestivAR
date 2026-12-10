@@ -6,11 +6,13 @@ import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.MemberAction
 import com.android.festivar.model.event.MemberActionType
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.event.toStoredData
 import com.android.festivar.model.event.waitingMemberActions
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
@@ -538,5 +540,71 @@ class DataRepositoryOfflineTest {
 
     assertEquals(listOf("alice", "carol"), events.getEvent("e1").members.map { it.uid })
     assertEquals(1, store.changes.value.size)
+  }
+
+  /** `e2`, a new event owned by alice, alone. */
+  private val e2 =
+      Event(
+          eventId = "e2",
+          ownerId = alice.uid,
+          title = "Night market",
+          members = listOf(alice),
+          startDate = start,
+          endDate = start.plusHours(4),
+      )
+
+  /**
+   * Breaks if an event created offline is written at once, or not kept with its fields to be
+   * created on reconnect.
+   */
+  @Test
+  fun offline_aCreatedEventIsKeptAndNothingIsWritten() = runTest {
+    repository().createEvent(e2)
+
+    assertThrows(NoSuchElementException::class.java) { runBlocking { events.getEvent("e2") } }
+    assertEquals(listOf("e1"), users.getUser("alice").joinedEvents)
+    val kept = store.changes.value.single()
+    assertEquals(EVENT_CREATIONS_COLLECTION, kept.collection)
+    assertEquals("e2", kept.documentId)
+    assertEquals(PendingChangeKind.ACTION, kept.kind)
+    assertEquals(e2.toStoredData(), kept.data)
+  }
+
+  /** Breaks if an event created offline is kept without being checked on the phone first. */
+  @Test
+  fun offline_anEventThatCannotBeCreated_throwsAndIsNotKept() = runTest {
+    val repository = repository()
+
+    // Alice has already joined e1.
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { repository.createEvent(e1.copy(tasks = emptyList())) }
+    }
+    // Carol is not stored.
+    val withCarol =
+        Event(
+            eventId = "e3",
+            ownerId = alice.uid,
+            title = "Market",
+            members = listOf(alice, User("carol")),
+            startDate = start,
+            endDate = start.plusHours(4),
+        )
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.createEvent(withCarol) }
+    }
+
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if an event created online is kept instead of being written at once. */
+  @Test
+  fun online_aCreatedEventIsWrittenAtOnce() = runTest {
+    online = true
+
+    repository().createEvent(e2)
+
+    assertEquals(e2, events.getEvent("e2"))
+    assertEquals(listOf("e1", "e2"), users.getUser("alice").joinedEvents)
+    assertTrue(store.changes.value.isEmpty())
   }
 }
