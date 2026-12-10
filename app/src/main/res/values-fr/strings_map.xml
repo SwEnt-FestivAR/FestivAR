@@ -16,4 +16,13 @@
         <item quantity="many">%d tâches</item>
         <item quantity="other">%d tâches</item>
     </plurals>
+    <!-- Task sheet of the event map -->
+    <string name="task_sheet_open">Ouvrir</string>
+    <string name="task_sheet_nobody">personne pour l\'instant</string>
+    <string name="task_sheet_with">avec %s</string>
+    <plurals name="task_sheet_people">
+        <item quantity="one">%1$d sur %2$d personne</item>
+        <item quantity="many">%1$d sur %2$d personnes</item>
+        <item quantity="other">%1$d sur %2$d personnes</item>
+    </plurals>
 </resources>

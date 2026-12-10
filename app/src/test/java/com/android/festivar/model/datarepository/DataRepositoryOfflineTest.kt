@@ -2,9 +2,14 @@
 package com.android.festivar.model.datarepository
 
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.ChatRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.MemberAction
+import com.android.festivar.model.event.MemberActionType
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.event.waitingMemberActions
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
@@ -30,11 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Tests the task actions of [DataRepository] offline, through [DataRepositoryLocal] with a store of
- * pending changes. Under Robolectric, since the store turns the changes into the JSON of Android.
- *
- * Every test starts from `e1`, with the members alice and bob, and its task `t1`, owned by alice,
- * assigned to bob and open to one more user.
+ * The task and member actions of [DataRepository] offline, through [DataRepositoryLocal] with a
+ * store, under Robolectric for its JSON. `e1` is owned by alice, with bob as a visitor; its task
+ * `t1`, owned by alice, is assigned to bob and open to one more user.
  */
 @RunWith(RobolectricTestRunner::class)
 class DataRepositoryOfflineTest {
@@ -83,12 +86,16 @@ class DataRepositoryOfflineTest {
     online = false
   }
 
-  private fun repository(tasksRepository: TasksRepository = tasks) =
+  private fun repository(
+      tasksRepository: TasksRepository = tasks,
+      chats: ChatRepository = ChatRepositoryLocal(),
+  ) =
       DataRepositoryLocal(
           mockk<AuthRepository>(),
           tasksRepository,
           events,
           users,
+          chatRepository = chats,
           pendingChanges = store,
           online = { online },
       )
@@ -202,28 +209,16 @@ class DataRepositoryOfflineTest {
     )
   }
 
-  /**
-   * Breaks if a member assigned to a task with a change still waiting can quit the event, be kicked
-   * or lose the right to hold tasks: the task waits behind that change and an edit does not send
-   * its assignees, so they would stay assigned.
-   */
+  /** Breaks if a member can quit the event while an action on one of their tasks waits. */
   @Test
-  fun online_leavingTheTasksWhileAChangeOfThemWaits_throwsAndWritesNothing() = runTest {
+  fun online_quittingWhileAnActionOfTheirTaskWaits_throwsAndWritesNothing() = runTest {
     online = true
-    val repository = repository()
     store.add(TaskAction(TaskActionType.MARK_DONE, "t1", "alice").toPendingChange())
     val before = snapshot()
 
     assertThrows(IllegalStateException::class.java) {
-      runBlocking { repository.changeRole("e1", "alice", "bob", Role.VISITOR) }
+      runBlocking { repository().quitEvent("e1", "bob") }
     }
-    assertThrows(IllegalStateException::class.java) {
-      runBlocking { repository.kickMember("e1", "alice", "bob") }
-    }
-    assertThrows(IllegalStateException::class.java) {
-      runBlocking { repository.quitEvent("e1", "bob") }
-    }
-
     assertEquals(before, snapshot())
   }
 
@@ -275,6 +270,133 @@ class DataRepositoryOfflineTest {
 
     assertEquals(emptyList<User>(), tasks.getTask("t1").assignees)
     assertEquals(t3, tasks.getTask("t3"))
+  }
+
+  /** Breaks if a kick or role change made offline is written, not kept, or reads the chats. */
+  @Test
+  fun offline_theMemberActionsAreKeptAndNothingIsWritten() = runTest {
+    val before = snapshot()
+    // Any call to these chats fails the test, since none is stubbed.
+    val repository = repository(chats = mockk())
+
+    repository.changeRole("e1", "alice", "bob", Role.STAFF)
+    repository.changeRole("e1", "alice", "bob", Role.VISITOR)
+    repository.kickMember("e1", "alice", "bob")
+
+    assertEquals(before, snapshot())
+    assertEquals(
+        listOf(
+            MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.STAFF),
+            MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.VISITOR),
+            MemberAction(MemberActionType.KICK, "e1", "alice", "bob"),
+        ),
+        store.waitingMemberActions(),
+    )
+  }
+
+  /** Breaks if a kick or role change made offline is kept without being checked first. */
+  @Test
+  fun offline_aMemberActionThatIsNotPossible_throwsAndIsNotKept() = runTest {
+    val repository = repository()
+
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { repository.kickMember("e1", "bob", "alice") }
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { repository.kickMember("e1", "alice", "carol") }
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { repository.changeRole("e1", "bob", "alice", Role.STAFF) }
+    }
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { repository.changeRole("missing", "alice", "bob", Role.STAFF) }
+    }
+
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if a kick made online is written or refused while a task of the member waits. */
+  @Test
+  fun online_aKickWaitsBehindAChangeOfATaskOfTheMember() = runTest {
+    online = true
+    store.add(TaskAction(TaskActionType.MARK_DONE, "t1", "alice").toPendingChange())
+    val before = snapshot()
+
+    repository().kickMember("e1", "alice", "bob")
+
+    assertEquals(before, snapshot())
+    assertEquals(
+        listOf(MemberAction(MemberActionType.KICK, "e1", "alice", "bob")),
+        store.waitingMemberActions(),
+    )
+  }
+
+  /** Breaks if making a member a visitor online is written or refused while their task waits. */
+  @Test
+  fun online_aRoleThatHoldsNoTaskWaitsBehindAChangeOfATaskOfTheMember() = runTest {
+    online = true
+    events.editEvent("e1", e1.copy(roles = e1.roles + ("bob" to Role.STAFF)))
+    store.add(
+        PendingChange("c1", TASK_COLLECTION_PATH, "t1", PendingChangeKind.EDIT, t1.toStoredData())
+    )
+    val before = snapshot()
+
+    repository().changeRole("e1", "alice", "bob", Role.VISITOR)
+
+    assertEquals(before, snapshot())
+    assertEquals(
+        listOf(MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.VISITOR)),
+        store.waitingMemberActions(),
+    )
+  }
+
+  /** Breaks if a member action waits behind a change of a task it leaves as it is. */
+  @Test
+  fun online_aMemberActionDoesNotWaitBehindTasksItLeavesAsTheyAre() = runTest {
+    online = true
+    val t3 = Task(taskId = "t3", eventId = "e1", title = "Bar", ownerId = "alice")
+    tasks.addTask(t3)
+    events.editEvent("e1", e1.copy(tasks = listOf(t1, t3)))
+    store.add(TaskAction(TaskActionType.MARK_DONE, "t1", "alice").toPendingChange())
+    val repository = repository()
+
+    repository.changeRole("e1", "alice", "bob", Role.STAFF)
+    assertEquals(Role.STAFF, events.getEvent("e1").roles["bob"])
+    assertEquals(t1, tasks.getTask("t1"))
+
+    store.add(TaskAction(TaskActionType.MARK_DONE, "t3", "alice").toPendingChange())
+    tasks.editTask("t1", t1.copy(assignees = emptyList()))
+    repository.kickMember("e1", "alice", "bob")
+
+    assertTrue("bob" !in events.getEvent("e1").roles)
+    assertTrue(store.waitingMemberActions().isEmpty())
+  }
+
+  /** Breaks if a member action skips one waiting on its event, or waits on another event. */
+  @Test
+  fun online_aMemberActionWaitsBehindTheActionsOnMembersOfItsEventOnly() = runTest {
+    val elsewhere = MemberAction(MemberActionType.KICK, "e2", "alice", "bob")
+    store.add(elsewhere.toPendingChange())
+    online = true
+    val repository = repository()
+
+    repository.changeRole("e1", "alice", "bob", Role.STAFF)
+    assertEquals(Role.STAFF, events.getEvent("e1").roles["bob"])
+
+    online = false
+    repository.changeRole("e1", "alice", "bob", Role.TEAM_LEAD)
+    online = true
+    repository.kickMember("e1", "alice", "bob")
+
+    assertEquals(Role.STAFF, events.getEvent("e1").roles["bob"])
+    assertEquals(
+        listOf(
+            elsewhere,
+            MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.TEAM_LEAD),
+            MemberAction(MemberActionType.KICK, "e1", "alice", "bob"),
+        ),
+        store.waitingMemberActions(),
+    )
   }
 
   /** Breaks if a repository without a store stops writing at once. */

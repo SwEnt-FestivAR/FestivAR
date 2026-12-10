@@ -15,4 +15,14 @@
         <item quantity="one">%d task</item>
         <item quantity="other">%d tasks</item>
     </plurals>
+    <!-- Task sheet of the event map -->
+    <string name="task_sheet_open">Open</string>
+    <string name="task_sheet_nobody">nobody yet</string>
+    <string name="task_sheet_with">with %s</string>
+    <plurals name="task_sheet_people">
+        <item quantity="one">%1$d of %2$d person</item>
+        <item quantity="other">%1$d of %2$d people</item>
+    </plurals>
+    <!-- The start time of a task, then who is on it, e.g. "09:30 · with Sami K." -->
+    <string name="task_sheet_time_crew" translatable="false">%1$s · %2$s</string>
 </resources>

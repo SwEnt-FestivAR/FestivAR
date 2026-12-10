@@ -4,6 +4,7 @@
 package com.android.festivar.model.task
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.event.withWaitingActions
 import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
@@ -107,8 +108,7 @@ class TaskRepositoryFirebase(
         if (edit == null) stored
         else edit.data - TASK_ACTION_FIELDS + stored.filterKeys { it in TASK_ACTION_FIELDS }
     val task = dataToTask(id, data)
-    return if (isOnline()) task
-    else task.withTaskActions(store.waitingTaskActions(), userRepo::getUser)
+    return if (isOnline()) task else task.withWaitingActions(store, userRepo::getUser)
   }
 
   override suspend fun addTask(task: Task) {

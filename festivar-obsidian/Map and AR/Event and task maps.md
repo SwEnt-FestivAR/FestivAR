@@ -49,6 +49,13 @@ Limit in the current code: no production form saves a location with coordinates 
 `app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`
 - `PositionContent(choice, cameraCenter, pinKind, title, hint, onBack, onMapClick, onNameChange, modifier, action)`: the stateless content of the position screens: a `FullScreenMap` with the pin of `choice`, and a `MapSheet` at the bottom. Without a position the sheet shows `title` and `hint`; with one, `title`, the name field (tag `PositionContentTestTags.NAME_FIELD`) and the `action` slot. The map is padded by the height of the sheet on top and bottom, so the Google credit stays visible and the camera center does not move. No screen uses it yet.
 
+`app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
+- `MapSheet(title, modifier, text: String? = null, content)`: the bottom sheet of the map screens, with a drag handle that is only drawn, a title, an optional line and a slot. It is not modal, and a touch on it does not reach the map. Tags `MapSheetTestTags.SHEET`, `TITLE` and `TEXT`.
+
+`app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
+- `TaskSheet(heading, tasks, onTaskClick: (taskId) -> Unit, onOpenTask: (taskId) -> Unit, modifier)`: a `MapSheet` listing tasks, each with its pin, title (two lines at most), start time in the phone's time zone and who is on it. A tap on a row and on its "Open" button are reported apart. The list scrolls past 280 dp and returns to the top when the task ids or their order change. Tags `TaskSheetTestTags.ROW` and `OPEN_TASK`. No production screen shows it yet.
+- Who is on a task (`taskCrew`, internal): "nobody yet"; "with Sami K." for a task of one person; otherwise "N of M people". A person without a name (blank or `UNKNOWN_NAME`) is counted.
+
 Callers outside this area (owned by other notes):
 - `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location, taskPins, onClick)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
 - `app/src/main/java/com/android/festivar/ui/event/map/EventTaskPins.kt`: `eventTaskPins(tasks, canSeeTasks)` returns one `EventTaskPin(taskId, title, position)` per task with a location, and none without the permission; `EventTaskPinMarkers(pins, event, showTitles)` draws them on both maps of an event, grouped by `groupTaskPins` from the zoom and bearing of the camera; the image of a group has the tag `EventMapTestTags.TASK_GROUP`.
@@ -78,6 +85,8 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/java/com/android/festivar/ui/components/map/MapCard.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/MapPin.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
+- `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
+- `app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`, `PositionChoice.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
