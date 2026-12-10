@@ -16,9 +16,6 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.components.map.LocationSearchTags
-import com.android.festivar.ui.task.create.CreateTaskActions
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskUiState
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -43,8 +40,8 @@ class TaskFieldsLocationTest {
     composeTestRule.setContent {
       AppTheme {
         TaskFields(
-            state = CreateTaskUiState(),
-            actions = CreateTaskActions(onLocationChange = { typed += it }),
+            state = TaskFormState(),
+            actions = TaskFormActions(onLocationChange = { typed += it }),
         )
       }
     }
@@ -53,25 +50,30 @@ class TaskFieldsLocationTest {
   /** Shows the fields as a form that passes its search, with the callbacks recorded. */
   private fun show(
       locationSuggestions: LocationSearchState,
-      state: CreateTaskUiState = CreateTaskUiState(),
+      state: TaskFormState = TaskFormState(),
       tags: LocationSearchTags = LocationSearchTags(),
+      enabled: Boolean = true,
   ) {
     composeTestRule.setContent {
       AppTheme {
         TaskFields(
             state = state,
-            actions = CreateTaskActions(onLocationChange = { typed += it }),
+            actions =
+                TaskFormActions(
+                    onLocationChange = { typed += it },
+                    onLocationSelect = { selected += it },
+                    onLocationFocusLost = { focusLost++ },
+                ),
             locationSuggestions = locationSuggestions,
-            onLocationSelect = { selected += it },
             locationSuggestionTags = tags,
-            onLocationFocusLost = { focusLost++ },
+            enabled = enabled,
         )
       }
     }
   }
 
   private fun focusLocation() {
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).performClick()
   }
 
   /** Breaks if a form that passes no search shows places or stops reporting the typed text. */
@@ -80,7 +82,7 @@ class TaskFieldsLocationTest {
     showWithoutSearch()
 
     focusLocation()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).performTextInput("Stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).performTextInput("Stage")
 
     assertEquals(listOf("Stage"), typed)
     composeTestRule.onAllNodesWithTag(LocationSearchTags().list).assertCountEquals(0)
@@ -92,7 +94,7 @@ class TaskFieldsLocationTest {
     show(LocationSearchState.Idle)
 
     focusLocation()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).performTextInput("Stage")
+    composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).performTextInput("Stage")
 
     assertEquals(listOf("Stage"), typed)
   }
@@ -124,25 +126,25 @@ class TaskFieldsLocationTest {
     show(LocationSearchState.Idle)
 
     focusLocation()
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performClick()
 
     assertEquals(1, focusLost)
   }
 
-  /** Breaks if the field can be edited while the task is being saved. */
+  /** Breaks if the field can be edited when the fields are disabled, as during a save. */
   @Test
   fun whileSaving_theFieldIsDisabled() {
-    show(LocationSearchState.Idle, CreateTaskUiState(isSaving = true))
+    show(LocationSearchState.Idle, enabled = false)
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).assertIsNotEnabled()
   }
 
-  /** Breaks if the field is disabled while the task is not being saved. */
+  /** Breaks if the field is disabled when the fields are enabled. */
   @Test
   fun whenNotSaving_theFieldIsEnabled() {
     show(LocationSearchState.Idle)
 
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.LOCATION_FIELD).assertIsEnabled()
+    composeTestRule.onNodeWithTag(TaskFormTags.LOCATION_FIELD).assertIsEnabled()
   }
 
   /** Breaks if the tags given for the menu do not reach it. */

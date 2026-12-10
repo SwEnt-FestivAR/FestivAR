@@ -19,6 +19,8 @@ import com.android.festivar.ui.chat.ChatScreen
 import com.android.festivar.ui.chat.ChatViewModel
 import com.android.festivar.ui.chat.create.CreateChatScreen
 import com.android.festivar.ui.chat.create.CreateChatViewModel
+import com.android.festivar.ui.chat.details.ChatDetailsScreen
+import com.android.festivar.ui.chat.details.ChatDetailsViewModel
 import com.android.festivar.ui.chat.edit.EditChatScreen
 import com.android.festivar.ui.chat.edit.EditChatViewModel
 import com.android.festivar.ui.chat.mychats.MyChatsScreen
@@ -54,7 +56,7 @@ fun NavGraphBuilder.chatGraph(
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
     val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
-    val navigator = ChatsOverviewNavigator(navController, backStackEntry)
+    val navigator = ChatsOverviewNavigator(navController, backStackEntry, eventId)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       ChatsOverviewScreen(
           viewModel =
@@ -66,17 +68,23 @@ fun NavGraphBuilder.chatGraph(
     }
   }
 
-  // Reached through AppScreens.chat(chatId). The route carries the id of the viewing chat.
+  // Reached through AppScreens.chat(eventId, chatId), which carries both authorization IDs.
   composable(
-      route = "${AppScreens.Chat.name}/{chatId}",
-      arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
+      route = "${AppScreens.Chat.name}/{eventId}/{chatId}",
+      arguments =
+          listOf(
+              navArgument("eventId") { type = NavType.StringType },
+              navArgument("chatId") { type = NavType.StringType },
+          ),
   ) { backStackEntry ->
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
     val chatId = requireChatId(backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       ChatScreen(
           viewModel =
               viewModel {
                 ChatViewModel(
+                    eventId,
                     chatId,
                     dataRepository,
                     firebaseUser.uid,
@@ -88,6 +96,37 @@ fun NavGraphBuilder.chatGraph(
               navController.popBackStack()
             }
           },
+          onOpenChatDetails = {
+            if (navController.currentBackStackEntry == backStackEntry) {
+              navController.navigate(AppScreens.chatDetails(eventId, chatId)) {
+                launchSingleTop = true
+              }
+            }
+          },
+      )
+    }
+  }
+
+  composable(
+      route = "${AppScreens.ChatDetails.name}/{eventId}/{chatId}",
+      arguments =
+          listOf(
+              navArgument("eventId") { type = NavType.StringType },
+              navArgument("chatId") { type = NavType.StringType },
+          ),
+  ) { backStackEntry ->
+    val eventId = requireNonBlankChatEventId(requireEventId(backStackEntry))
+    val chatId = requireChatId(backStackEntry)
+    val navigator = ChatDetailsNavigator(navController, backStackEntry, eventId)
+    RequireSignedIn(navController, dataRepository) { firebaseUser ->
+      ChatDetailsScreen(
+          viewModel =
+              viewModel(key = "$chatId:${firebaseUser.uid}") {
+                ChatDetailsViewModel(chatId, dataRepository, firebaseUser.uid)
+              },
+          onBack = navigator.onBack,
+          onEditChat = navigator.onEditChat,
+          onChatDeleted = navigator.onChatDeleted,
       )
     }
   }

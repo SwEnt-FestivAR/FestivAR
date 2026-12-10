@@ -5,6 +5,10 @@ package com.android.festivar.model.user
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.firestore.NotCachedException
+import com.android.festivar.model.offline.EditReplayer
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.ReplayResult
 import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -268,6 +272,49 @@ class UsersRepositoryFirebaseTest {
       thrown = exception
     }
     assertTrue("Expected ${T::class.java.simpleName}", thrown is T)
+  }
+
+  private val replayer by lazy {
+    EditReplayer(Firebase.firestore, USER_COLLECTION_PATH, USER_ACTION_FIELDS, "user")
+  }
+
+  /** The edit of [user] into [edited] made offline, with [user] stored and read before. */
+  private suspend fun keptEdit(edited: User): PendingChange {
+    repository.addUser(user)
+    repository.getUser(user.uid)
+    val store = PendingChangesStore()
+    whileOffline {
+      UsersRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+          .editUser(user.uid, edited)
+    }
+    return store.changes.value.single()
+  }
+
+  /**
+   * Breaks if a profile edit made offline is not written on reconnect, or writes back the joined
+   * events the phone had over an event joined since.
+   */
+  @Test
+  fun replay_profileEdit_writesTheNamesAndKeepsTheServerLists() = runBlocking {
+    val change = keptEdit(user.copy(name = "Sarah", surname = "Kellerman"))
+    val joined = user.joinedEvents + "event-3"
+    repository.editUser(user.uid, user.copy(joinedEvents = joined))
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+    assertEquals(
+        user.copy(name = "Sarah", surname = "Kellerman", joinedEvents = joined),
+        repository.getUser(user.uid),
+    )
+  }
+
+  /** Breaks if a profile edit made offline erases a name changed on the server since. */
+  @Test
+  fun replay_userChangedOnTheServer_refusesTheEdit() = runBlocking {
+    val change = keptEdit(user.copy(name = "Sarah"))
+    repository.editUser(user.uid, user.copy(name = "Sasha"))
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertEquals("Sasha", repository.getUser(user.uid).name)
   }
 
   @Suppress("UNCHECKED_CAST")

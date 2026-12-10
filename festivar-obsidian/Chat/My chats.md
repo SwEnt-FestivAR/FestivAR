@@ -11,7 +11,7 @@ The events of the signed-in user that have a chat they can see, each with the pr
 
 1. The screen is opened with the My chats tab of the bottom bar.
 2. Nothing is fetched when the ViewModel is created. The screen calls `refreshUIState()` on every `ON_RESUME`, so the list is fetched on opening and again each time the user comes back to it. The initial state has `isLoading = true`.
-3. Loading: the events of the user (`getEventsForUser`) are kept when the user's role has `CAN_SEE_CHAT`. For each, every chat of `Event.chatIds` is fetched in parallel; a missing chat is skipped. A chat is visible when it is the General chat (its id is the event id), whoever its members are, or when the user is one of its members. An event with no visible chat is left out.
+3. Loading: the events of the user (`getEventsForUser`) are kept when the user's role has `CAN_SEE_CHAT`. For each, every chat of `Event.chatIds` is fetched in parallel; a missing chat, or one that cannot be read (`IllegalArgumentException` of the repository), is skipped. A chat is visible when it is the General chat (its id is the event id), whoever its members are, or when the user is one of its members. An event with no visible chat is left out.
 4. Row: the event title, the most recent last message over the visible chats of the event, its time and a one-line preview, drawn by the shared `ChatRow` (see [[Shared components]]). The sender is "You" for the user's own message, else the stored author's first name. An event whose chats hold no message shows "No messages yet".
 5. Order: the most recent last message first, events without messages last.
 6. While loading with no row, a centred spinner is shown; a later refresh keeps the rows and shows the pull-to-refresh indicator.

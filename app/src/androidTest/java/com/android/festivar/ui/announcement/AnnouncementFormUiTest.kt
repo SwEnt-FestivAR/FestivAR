@@ -1,8 +1,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,9 +20,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.android.festivar.R
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
 import com.android.festivar.model.event.announcement.AnnouncementPriority
-import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
 import com.android.festivar.ui.components.forms.checkTheOnlyCounterIsUnder
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,6 +74,7 @@ class AnnouncementFormUiTest {
   private var isEditable by mutableStateOf(true)
   private var canSubmit by mutableStateOf(false)
   private var errorMsg by mutableStateOf<Int?>(null)
+  private var isOnline by mutableStateOf(true)
 
   private fun string(@StringRes id: Int) = composeTestRule.activity.getString(id)
 
@@ -81,17 +88,19 @@ class AnnouncementFormUiTest {
 
   private fun setForm(actions: AnnouncementFormActions = AnnouncementFormActions()) {
     composeTestRule.setContent {
-      AppTheme {
-        AnnouncementFormContent(
-            form = form,
-            isSaving = isSaving,
-            isEditable = isEditable,
-            canSubmit = canSubmit,
-            errorMsg = errorMsg,
-            actions = actions,
-            labels = labels,
-            tags = tags,
-        )
+      CompositionLocalProvider(LocalIsOnline provides isOnline) {
+        AppTheme {
+          AnnouncementFormContent(
+              form = form,
+              isSaving = isSaving,
+              isEditable = isEditable,
+              canSubmit = canSubmit,
+              errorMsg = errorMsg,
+              actions = actions,
+              labels = labels,
+              tags = tags,
+          )
+        }
       }
     }
   }
@@ -214,7 +223,8 @@ class AnnouncementFormUiTest {
 
   /**
    * Breaks if the content ignores the given labels or tags, if the counter leaves the description,
-   * if an input reaches the wrong callback, or if `canSubmit` does not enable the button.
+   * if an input reaches the wrong callback, if `canSubmit` does not enable the button, or if the
+   * description field's limit is not the model's content limit (500).
    */
   @Test
   fun showsTheGivenTextsAndTagsAndReportsEveryInput() {
@@ -238,7 +248,10 @@ class AnnouncementFormUiTest {
     )
 
     node(tags.title).assertTextEquals(string(R.string.edit_task))
-    composeTestRule.checkTheOnlyCounterIsUnder(tags.descriptionField, "0/$LONG_TEXT_MAX_LENGTH")
+    composeTestRule.checkTheOnlyCounterIsUnder(
+        tags.descriptionField,
+        "0/$ANNOUNCEMENT_CONTENT_MAX_LENGTH",
+    )
     node(tags.titleField).performTextInput("T")
     node(tags.descriptionField).performTextInput("C")
     node(tags.priorityChip(AnnouncementPriority.URGENT)).performClick()
@@ -269,6 +282,37 @@ class AnnouncementFormUiTest {
         .onNodeWithTag(tags.savingIndicator, useUnmergedTree = true)
         .assertContentDescriptionEquals(string(R.string.signup_signing_up))
     composeTestRule.onNodeWithText(string(R.string.edit_task_save)).assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if saving can be tapped offline, does not say it needs a connection, drops the typed
+   * text, or stays disabled once back online.
+   */
+  @Test
+  fun offlineSavingIsGreyedOutWithTheReasonAndTheTypedTextIsKept() {
+    var submits = 0
+    canSubmit = true
+    setForm(
+        AnnouncementFormActions(
+            onTitleChange = { form = form.copy(title = it) },
+            onSubmit = { submits++ },
+        )
+    )
+    val reason = node(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+    node(tags.titleField).performTextInput("Stage B")
+
+    isOnline = false
+
+    node(tags.submitButton).assertIsNotEnabled().performClick()
+    reason.assertIsDisplayed()
+    node(tags.titleField).assertTextContains("Stage B").assertIsEnabled()
+    assertEquals(0, submits)
+
+    isOnline = true
+
+    node(tags.submitButton).assertIsEnabled().performClick()
+    reason.assertDoesNotExist()
+    assertEquals(1, submits)
   }
 
   /**

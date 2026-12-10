@@ -211,8 +211,10 @@ fun TaskDetailsContent(
               }
             },
             actions = {
+              // The menu is disabled while a load or a save runs, not removed: removing it gives
+              // its room to the event title, which is laid out again (issue 1266).
               state.task
-                  ?.takeIf { state.canEdit && !state.isLoading && !state.isUpdating }
+                  ?.takeIf { state.canEdit }
                   ?.let { task ->
                     EditDeleteMenu(
                         moreActionsDescription = stringResource(R.string.task_details_more_actions),
@@ -227,6 +229,7 @@ fun TaskDetailsContent(
                                     onClick = { showDeleteConfirmation = true },
                                 )
                                 .takeIf { state.canDelete },
+                        enabled = !state.isLoading && !state.isUpdating,
                     )
                   }
             },
@@ -257,8 +260,9 @@ fun TaskDetailsContent(
         val status = checkNotNull(state.status)
         Column(verticalArrangement = Arrangement.spacedBy(PageSpacing)) {
           state.errorMsg?.let { ErrorLine(stringResource(it), onDismissError) }
-          Body(task, status) { showPeople = true }
+          Body(task, status)
           VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
+          PeopleOnTask(task) { showPeople = true }
           task.location?.let { TaskMapCard(it.position, it.name, { onMapClicked(task.taskId) }) }
         }
       }
@@ -325,7 +329,7 @@ private val VoiceNoteUiState.hasBottomContent: Boolean
   get() = playbackFailed || showRecordBar
 
 @Composable
-private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
+private fun Body(task: Task, status: TaskStatus) {
   Row(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -364,6 +368,11 @@ private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.DESCRIPTION),
     )
   }
+}
+
+/** The "On this task" card, only when someone took [task]. */
+@Composable
+private fun PeopleOnTask(task: Task, onOpenPeople: () -> Unit) {
   if (task.assignees.isNotEmpty()) {
     PeopleCard(
         stringResource(R.string.details_on_this_task),
@@ -657,5 +666,16 @@ internal fun TaskDetailsLoadErrorPreview() {
 @Composable
 internal fun TaskDetailsSaveErrorPreview() {
   val state = previewState(TaskStatus.YOURS).copy(errorMsg = R.string.task_details_save_failed)
+  AppTheme { TaskDetailsContent(state) }
+}
+
+/**
+ * The task changed meanwhile: its latest version is shown, here taken by someone else, and the
+ * error offers Dismiss.
+ */
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+internal fun TaskDetailsTaskChangedPreview() {
+  val state = previewState(TaskStatus.TAKEN).copy(errorMsg = R.string.task_details_task_changed)
   AppTheme { TaskDetailsContent(state) }
 }

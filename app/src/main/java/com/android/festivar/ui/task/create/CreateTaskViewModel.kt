@@ -4,25 +4,18 @@ package com.android.festivar.ui.task.create
 
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Permission
-import com.android.festivar.model.task.Priority
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
-import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.datetime.END_OF_DAY
-import com.android.festivar.ui.components.datetime.START_OF_DAY
-import com.android.festivar.ui.components.datetime.endDateError
-import com.android.festivar.ui.components.forms.FieldError
-import com.android.festivar.ui.task.TaskFormEditing
-import com.android.festivar.ui.task.TaskFormEditor
-import java.time.Duration
+import com.android.festivar.ui.task.TaskFormState
+import com.android.festivar.ui.task.TaskFormViewModel
 import java.time.ZoneId
-import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,95 +26,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * Everything the user typed in the Create task form, plus the rules that decide whether it can be
- * turned into a [Task]. It is a plain immutable value, so these rules are testable without any UI.
+ * State of the Create task screen.
  *
- * A date picked without a time covers the whole day: the start is at [START_OF_DAY] and the end at
- * [END_OF_DAY]. So a start on Saturday at 09:30 and an end date of Saturday is a valid task.
+ * @property form What the user typed, with the field rules.
+ * @property isSaving True while the task is being saved. It keeps a second tap on "Create task"
+ *   from saving the task twice (see [canCreate]).
+ * @property createdTaskId The id of the task once it is saved, or null. The form is then final, and
+ *   the screen leaves for the details of the task.
+ * @property canActTask False when the user is not a member of the event or their role lacks
+ *   CAN_CREATE_TASK, so the screen must leave. True until a check proves otherwise, even after a
+ *   failed check.
+ * @property errorMsg String resource of the error to show, or null.
  */
 data class CreateTaskUiState(
-    val title: String = "",
-    val description: String = "",
-    val location: String = "",
-    val range: DateTimeRange = DateTimeRange(),
-    val priority: Priority = Priority.NONE,
-    // How many people the task needs. A stepper changes it, so it is never below MIN_MAX_ASSIGN.
-    val maxAssign: Int = MIN_MAX_ASSIGN,
-    // The estimated time is kept as typed (digits only) so that an empty field stays empty.
-    val estimatedMinutes: String = "",
-    val titleEdited: Boolean = false,
-    // True while the task is being saved. It keeps a second tap on "Create task" from saving the
-    // task twice (see canCreate).
+    val form: TaskFormState = TaskFormState(),
     val isSaving: Boolean = false,
-    val isCreated: Boolean = false,
-    // The time zone of the picked dates and times; the device's one by default.
-    val zone: ZoneId = ZoneId.systemDefault(),
-    // Whether days that are over can be picked and an end in the past is accepted, as when editing
-    // a task that may have ended. A new task is refused both.
-    val allowPast: Boolean = false,
-    // False when the user is not a member of the event or their role lacks CAN_CREATE_TASK, so the
-    // screen must leave. True until a check proves otherwise, even after a failed check.
+    val createdTaskId: String? = null,
     val canActTask: Boolean = true,
-    // String resource of the error to show (see R.string.create_task_error_save_failed), or null.
     @StringRes val errorMsg: Int? = null,
 ) {
-  val startDateTime: ZonedDateTime?
-    get() = range.startDate?.atTime(range.startTime ?: START_OF_DAY)?.atZone(zone)
-
-  val endDateTime: ZonedDateTime?
-    get() = range.endDate?.atTime(range.endTime ?: END_OF_DAY)?.atZone(zone)
-
-  /**
-   * The title error. It only appears once the title has been edited, so that an untouched form does
-   * not start with an error.
-   */
-  val titleError: FieldError?
-    get() = if (titleEdited && title.isBlank()) FieldError.EMPTY_TITLE else null
-
-  /** The error shown under the times, or `null`. See [endDateError]. */
-  val endDateError: FieldError?
-    get() = endDateError(range, zone, allowPast = allowPast)
-
-  /**
-   * The error shown under the estimated time field, or `null`. It is optional, so empty is fine,
-   * but a duration of zero minutes is not, and neither is one above [MAX_ESTIMATED_MINUTES].
-   */
-  val estimatedTimeError: FieldError?
-    get() {
-      if (estimatedMinutes.isEmpty()) return null
-      val minutes = estimatedMinutes.toIntOrNull() ?: 0
-      return when {
-        minutes < 1 -> FieldError.INVALID_ESTIMATED_TIME
-        minutes > MAX_ESTIMATED_MINUTES -> FieldError.TOO_LONG_ESTIMATED_TIME
-        else -> null
-      }
-    }
-
-  /**
-   * The error shown under the people needed, or `null`. The form itself keeps the number within
-   * [MIN_MAX_ASSIGN] and [MAX_MAX_ASSIGN]; a task loaded for editing may hold another one.
-   */
-  val maxAssignError: FieldError?
-    get() =
-        if (maxAssign in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN) null else FieldError.PEOPLE_OUT_OF_RANGE
-
-  /**
-   * Whether the user changed anything in the form, so that leaving it would lose something. Keep it
-   * in sync with the form fields: a field missing here is lost without asking.
-   */
-  val hasChanges: Boolean
-    get() =
-        title.isNotEmpty() ||
-            description.isNotEmpty() ||
-            location.isNotEmpty() ||
-            range != DateTimeRange() ||
-            priority != Priority.NONE ||
-            maxAssign != MIN_MAX_ASSIGN ||
-            estimatedMinutes.isNotEmpty()
+  /** Whether the task is saved: a created form takes no change and cannot be created again. */
+  val isCreated: Boolean
+    get() = createdTaskId != null
 
   /** Whether going back must ask first: a created task has nothing left to lose. */
   val needsDiscardConfirmation: Boolean
-    get() = hasChanges && !isCreated
+    get() = form.hasChanges && !isCreated
 
   /**
    * Whether the "Create task" button can be pressed. It is false while a save is running and once
@@ -129,71 +59,8 @@ data class CreateTaskUiState(
    * the role of the user cannot create a task ([canActTask]).
    */
   val canCreate: Boolean
-    get() = isValid && canActTask && !isSaving && !isCreated
-
-  /** Whether it has a title and no field error; [canCreate] adds the saving and created flags. */
-  internal val isValid: Boolean
-    get() =
-        title.isNotBlank() &&
-            endDateError == null &&
-            estimatedTimeError == null &&
-            maxAssignError == null
-
-  /**
-   * Builds the [Task] described by this form.
-   *
-   * @param ownerId The uid of the user creating the task, who becomes its owner.
-   * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
-   *   before the start, or already in the past), a wrong estimated time or a number of people out
-   *   of range, or if [ownerId] is blank.
-   */
-  fun toTask(taskId: String, eventId: String, ownerId: String): Task {
-    require(isValid) { "The form is not valid." }
-    return Task(
-        taskId = taskId,
-        eventId = eventId,
-        title = title.trim(),
-        description = description.trim(),
-        // A location typed by hand has no coordinates: the search of the place (#708) sets them.
-        location = null,
-        startTime = startDateTime,
-        endTime = endDateTime,
-        estimatedTime = estimatedMinutes.toIntOrNull()?.let { Duration.ofMinutes(it.toLong()) },
-        priority = priority,
-        maxAssign = maxAssign,
-        ownerId = ownerId,
-    )
-  }
+    get() = form.isValid && canActTask && !isSaving && !isCreated
 }
-
-/** The most digits of the estimated time: 9 digits is always below `Int.MAX_VALUE`. */
-internal const val MAX_ESTIMATED_DIGITS = 9
-
-/**
- * The longest estimated time, in minutes: about 69 days. Without a limit the time could leave the
- * range of the nanoseconds it is stored in, and the save failed with no reason given.
- *
- * The number is also written in the text `field_error_too_long_estimated_time`, in English and in
- * French: change the three together.
- */
-const val MAX_ESTIMATED_MINUTES = 99_999
-
-/** The fewest people a task can need, and the number of people a new task starts with. */
-const val MIN_MAX_ASSIGN = 1
-
-/**
- * The number of people of a form whose field is empty or holds a number out of range. It is below
- * [MIN_MAX_ASSIGN], so the form reports it as an error and cannot be saved.
- */
-const val NO_PEOPLE = MIN_MAX_ASSIGN - 1
-
-/**
- * The most people a task can need. Without a limit the number could leave the range of `Int`.
- *
- * The number is also written in the text `field_error_people_out_of_range`, in English and in
- * French: change the three together.
- */
-const val MAX_MAX_ASSIGN = 999
 
 private const val TAG = "CreateTaskViewModel"
 
@@ -226,24 +93,16 @@ private val PERMISSION_CHECK_FAILED_MESSAGE = R.string.create_task_error_permiss
  *   the same timeout, so the saving state lasts at most twice this long. It also bounds the role
  *   check when the screen opens, and the one at the tap counts as part of the save.
  * @param zone The time zone of the created task's start and end. The device's one by default.
+ * @param locationRepository Where the places suggested for the location are searched.
  */
-class CreateTaskViewModel
-private constructor(
+class CreateTaskViewModel(
     private val eventId: String,
     private val userId: String,
     private val dataRepository: DataRepository,
-    private val saveTimeoutMs: Long,
-    zone: ZoneId,
-    private val formEditing: TaskFormEditing,
-) : ViewModel(), TaskFormEditor by formEditing {
-
-  constructor(
-      eventId: String,
-      userId: String,
-      dataRepository: DataRepository,
-      saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
-      zone: ZoneId = ZoneId.systemDefault(),
-  ) : this(eventId, userId, dataRepository, saveTimeoutMs, zone, TaskFormEditing())
+    private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
+) : TaskFormViewModel(locationRepository) {
 
   // Gives the new task id, and reads or edits the task after a failed save (see onSaveFailed).
   private val tasksRepository: TasksRepository = dataRepository.tasksRepository
@@ -253,19 +112,17 @@ private constructor(
   private var pendingTaskId: String? = null
 
   // Create task UI state
-  private val _uiState = MutableStateFlow(CreateTaskUiState(zone = zone))
+  private val _uiState = MutableStateFlow(CreateTaskUiState(TaskFormState(zone = zone)))
   val uiState: StateFlow<CreateTaskUiState> = _uiState.asStateFlow()
 
   // A finished form ignores every change, since the screen leaves on creation.
-  private fun edit(change: (CreateTaskUiState) -> CreateTaskUiState) = _uiState.update {
-    if (it.isCreated) it else change(it)
+  override fun edit(change: (TaskFormState) -> TaskFormState) = _uiState.update {
+    if (it.isCreated) it else it.copy(form = change(it.form))
   }
 
   init {
     // A Task needs an event: a blank one is a mistake of the caller.
     require(eventId.isNotBlank()) { "eventId must not be blank" }
-    // The form setters come from TaskFormEditing and follow the same guard as the fields.
-    formEditing.applyEdit = ::edit
     checkPermission()
   }
 
@@ -310,14 +167,14 @@ private constructor(
 
   /** Saves the task if the form is valid. Does nothing while a save is running. */
   fun createTask() {
-    val form = _uiState.value
-    if (!form.canCreate) return
+    val state = _uiState.value
+    if (!state.canCreate) return
     // The task is built from the copy of the form taken above, so typing during the save does not
     // change what is saved. It is built outside the try: the form was just checked, so a failure
     // here is a bug and must not be shown to the user as a failed save.
     val taskId = pendingTaskId ?: tasksRepository.getNewUid()
     pendingTaskId = taskId
-    val task = form.toTask(taskId, eventId, userId)
+    val task = state.form.toTask(taskId, eventId, userId)
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
       try {
@@ -329,7 +186,7 @@ private constructor(
               canCreateTaskIn(event, userId).also { if (it) dataRepository.addTask(task) }
             }
         _uiState.update {
-          if (allowed) it.copy(isSaving = false, isCreated = true)
+          if (allowed) it.copy(isSaving = false, createdTaskId = task.taskId)
           else it.copy(isSaving = false, canActTask = false)
         }
       } catch (e: TimeoutCancellationException) {
@@ -379,7 +236,7 @@ private constructor(
           false
         }
     _uiState.update {
-      if (alreadySaved) it.copy(isSaving = false, isCreated = true)
+      if (alreadySaved) it.copy(isSaving = false, createdTaskId = task.taskId)
       else it.copy(isSaving = false, errorMsg = SAVE_FAILED_MESSAGE)
     }
   }

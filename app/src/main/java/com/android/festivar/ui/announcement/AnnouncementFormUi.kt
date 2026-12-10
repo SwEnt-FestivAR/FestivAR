@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement
 
 import androidx.activity.compose.BackHandler
@@ -40,13 +41,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_CONTENT_MAX_LENGTH
+import com.android.festivar.model.event.announcement.ANNOUNCEMENT_TITLE_MAX_LENGTH
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
 import com.android.festivar.ui.components.forms.FestivarChipSelector
 import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
-import com.android.festivar.ui.components.forms.LONG_TEXT_MAX_LENGTH
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 
 /**
  * The texts that differ between the forms built on [AnnouncementFormContent].
@@ -207,7 +211,8 @@ class AnnouncementFormActions(
  * @param isSaving Whether a save is running. The button then shows a spinner described by
  *   [AnnouncementFormLabels.submitting].
  * @param isEditable Whether the inputs can be changed.
- * @param canSubmit Whether the button at the bottom can be pressed.
+ * @param canSubmit Whether the button at the bottom can be pressed. It is greyed out anyway while
+ *   the app is offline, with the typed texts kept.
  * @param errorMsg The save error shown above the button, or null when there is none.
  * @param actions What the user can do on the form.
  * @param labels The top bar title, the button text and the description of its spinner.
@@ -254,6 +259,7 @@ fun AnnouncementFormContent(
             onValueChange = actions.onTitleChange,
             label = stringResource(R.string.announcement_form_field_title),
             enabled = isEditable,
+            maxLength = ANNOUNCEMENT_TITLE_MAX_LENGTH,
             isError = form.titleError != null,
             modifier = Modifier.testTag(tags.titleField),
         )
@@ -265,7 +271,7 @@ fun AnnouncementFormContent(
             label = stringResource(R.string.announcement_form_field_description),
             enabled = isEditable,
             singleLine = false,
-            maxLength = LONG_TEXT_MAX_LENGTH,
+            maxLength = ANNOUNCEMENT_CONTENT_MAX_LENGTH,
             showCounter = true,
             isError = form.contentError != null,
             modifier = Modifier.heightIn(min = 96.dp).testTag(tags.descriptionField),
@@ -285,7 +291,10 @@ fun AnnouncementFormContent(
   }
 }
 
-/** The bottom of the form: the save error, when there is one, above the submit button. */
+/**
+ * The bottom of the form: the save error, when there is one, above the submit button. The button is
+ * greyed out while the app is offline, with a message under it.
+ */
 @Composable
 private fun AnnouncementFormSubmitBar(
     isSaving: Boolean,
@@ -302,35 +311,38 @@ private fun AnnouncementFormSubmitBar(
           modifier = Modifier.padding(horizontal = 20.dp).testTag(tags.saveError),
       )
     }
-    Button(
-        onClick = onSubmit,
-        enabled = canSubmit,
-        shape = RoundedCornerShape(12.dp),
-        // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
-        // would draw it grey with faded text.
-        colors =
-            ButtonDefaults.buttonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+    OnlineOnly(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp)
-                .height(52.dp)
-                .testTag(tags.submitButton),
-    ) {
-      if (isSaving) {
-        val submitting = stringResource(labels.submitting)
-        CircularProgressIndicator(
-            modifier =
-                Modifier.size(16.dp)
-                    .semantics { contentDescription = submitting }
-                    .testTag(tags.savingIndicator),
-            color = MaterialTheme.colorScheme.onSurface,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
+                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp),
+        reason = OfflineReason.NEEDS_SERVER,
+    ) { online ->
+      Button(
+          onClick = onSubmit,
+          enabled = canSubmit && online,
+          shape = RoundedCornerShape(12.dp),
+          // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
+          // would draw it grey with faded text.
+          colors =
+              ButtonDefaults.buttonColors(
+                  disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                  disabledContentColor = MaterialTheme.colorScheme.onSurface,
+              ),
+          modifier = Modifier.fillMaxWidth().height(52.dp).testTag(tags.submitButton),
+      ) {
+        if (isSaving) {
+          val submitting = stringResource(labels.submitting)
+          CircularProgressIndicator(
+              modifier =
+                  Modifier.size(16.dp)
+                      .semantics { contentDescription = submitting }
+                      .testTag(tags.savingIndicator),
+              color = MaterialTheme.colorScheme.onSurface,
+              strokeWidth = 2.dp,
+          )
+        } else {
+          Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
+        }
       }
     }
   }

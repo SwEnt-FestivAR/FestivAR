@@ -96,8 +96,8 @@ class EventRepositoryFirebaseTest {
    * roles as names.
    */
   @Test
-  fun toFirestoreData_serializesEventFields() {
-    val data = invokeToFirestoreData(event)
+  fun toStoredData_serializesEventFields() {
+    val data = event.toStoredData()
 
     assertEquals(event.eventId, data["eventId"])
     assertEquals(event.title, data["title"])
@@ -209,6 +209,26 @@ class EventRepositoryFirebaseTest {
     }
   }
 
+  /**
+   * Breaks if one malformed event of a user makes the whole fetch of their events fail, instead of
+   * being left out of the result.
+   */
+  @Test
+  fun getEventsForUser_skipsAMalformedDocumentAndReturnsTheGoodEventAlone() = runBlocking {
+    repository.addEvent(event)
+    val broken = Firebase.firestore.collection("events").document("${event.eventId}-broken")
+    // No title, so the mapper cannot build an event from it.
+    broken
+        .set(mapOf("eventId" to broken.id, "ownerId" to "user-1", "members" to listOf("user-1")))
+        .await()
+
+    try {
+      assertEquals(listOf(event), repository.getEventsForUser("user-1"))
+    } finally {
+      broken.delete().await()
+    }
+  }
+
   /** Breaks if editEvent does not replace the stored event. */
   @Test
   fun editEvent_updatesExistingEvent() = runBlocking {
@@ -302,6 +322,54 @@ class EventRepositoryFirebaseTest {
         listOf(User("user-1"), User("user-2", "Alex", "Lee")),
         repository.getEvent(event.eventId).members,
     )
+  }
+
+  /**
+   * Breaks if an event listing a task that does not exist is reported as a missing event: only the
+   * event itself missing may throw NoSuchElementException, since Event details leaves the screen on
+   * it.
+   */
+  @Test
+  fun getEvent_withAMissingTaskThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /** Breaks if an event listing a member that does not exist is reported as a missing event. */
+  @Test
+  fun getEvent_withAMissingMemberThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = listOf("user-1", "missing-user-${UUID.randomUUID()}"))
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /**
+   * Breaks if an event without a members field, whose owner has no document, is reported as a
+   * missing event: the owner is read in place of the members.
+   */
+  @Test
+  fun getEvent_withAMissingOwnerAndNoMembersThrowsIllegalStateNotNoSuchElement() = runBlocking {
+    storeEventListing(members = null, ownerId = "missing-owner-${UUID.randomUUID()}")
+
+    assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
+  }
+
+  /**
+   * Breaks if an event listing a task that does not exist makes the whole fetch of a user's events
+   * fail, instead of being left out while the other events are still returned.
+   */
+  @Test
+  fun getEventsForUser_leavesOutAnEventWithAMissingTask() = runBlocking {
+    val readable = event.copy(eventId = "${event.eventId}-readable")
+    repository.addEvent(readable)
+    storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
+
+    try {
+      assertEquals(listOf(readable), repository.getEventsForUser("user-1"))
+    } finally {
+      Firebase.firestore.collection("events").document(readable.eventId).delete().await()
+    }
   }
 
   /** Breaks if the location of an event is not saved with its coordinates and read back. */
@@ -687,6 +755,29 @@ class EventRepositoryFirebaseTest {
 
   private fun eventDocument() = Firebase.firestore.collection("events").document(event.eventId)
 
+  /**
+   * Stores the event with ids, which no document backs, as its tasks, members or owner. A null
+   * [members] leaves the field out, so the owner is read in its place.
+   */
+  private suspend fun storeEventListing(
+      tasks: List<String> = emptyList(),
+      members: List<String>? = listOf("user-1"),
+      ownerId: String = event.ownerId,
+  ) {
+    eventDocument()
+        .set(
+            mapOf(
+                "eventId" to event.eventId,
+                "ownerId" to ownerId,
+                "title" to event.title,
+                "tasks" to tasks,
+                "startDate" to event.startDate.toString(),
+                "endDate" to event.endDate.toString(),
+            ) + if (members == null) emptyMap() else mapOf("members" to members)
+        )
+        .await()
+  }
+
   /** Writes the event document by hand, with the given raw `announcements` and `roles` fields. */
   private suspend fun writeEventDocument(
       announcements: Any = emptyList<Any>(),
@@ -778,14 +869,6 @@ class EventRepositoryFirebaseTest {
     }
     assertTrue("Expected ${T::class.java.simpleName} but got $thrown", thrown is T)
     if (message != null) assertEquals(message, thrown?.message)
-  }
-
-  @Suppress("UNCHECKED_CAST")
-  private fun invokeToFirestoreData(event: Event): Map<String, Any?> {
-    val method =
-        EventRepositoryFirebase::class.java.getDeclaredMethod("toFirestoreData", Event::class.java)
-    method.isAccessible = true
-    return method.invoke(repository, event) as Map<String, Any?>
   }
 
   private companion object {

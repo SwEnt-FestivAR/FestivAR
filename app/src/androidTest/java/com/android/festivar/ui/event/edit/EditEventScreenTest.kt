@@ -28,6 +28,7 @@ import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.LocationRepository
@@ -36,6 +37,7 @@ import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.datetime.DateRangePickerTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.pickDays
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
 import io.mockk.verify
@@ -44,6 +46,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -64,7 +67,7 @@ class EditEventScreenTest {
   fun previewShowsTheFilledForm() {
     composeTestRule.setContent { EditEventScreenPreview() }
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertIsDisplayed()
   }
 
   /**
@@ -84,47 +87,20 @@ class EditEventScreenTest {
     }
 
     listOf(
-            EditEventScreenTestTags.BACK_BUTTON,
-            EditEventScreenTestTags.TITLE,
-            EditEventScreenTestTags.NAME_FIELD,
-            EditEventScreenTestTags.DATES_FIELD,
-            EditEventScreenTestTags.START_TIME_FIELD,
-            EditEventScreenTestTags.END_TIME_FIELD,
-            EditEventScreenTestTags.LOCATION_FIELD,
-            EditEventScreenTestTags.DESCRIPTION_FIELD,
-            EditEventScreenTestTags.SAVE_BUTTON,
+            EventFormTestTags.BACK_BUTTON,
+            EventFormTestTags.TITLE,
+            EventFormTestTags.NAME_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.SUBMIT_BUTTON,
         )
         .forEach { composeTestRule.onNodeWithTag(it).assertIsDisplayed() }
 
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON)
-        .assertIsEnabled()
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
     assertEquals(1, saveCount)
-  }
-
-  /** Breaks if the discard dialog is not shown, or Keep editing calls the wrong action. */
-  @Test
-  fun discardDialogButtonsCallTheirActions() {
-    var confirmCount = 0
-    var cancelCount = 0
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventContent(
-            state = testState().copy(showDiscardConfirmation = true),
-            actions =
-                EditEventActions(
-                    onConfirmDiscard = { confirmCount++ },
-                    onCancelDiscard = { cancelCount++ },
-                ),
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithText("Discard event edits?").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.DISCARD_KEEP_EDITING).performClick()
-    assertEquals(0, confirmCount)
-    assertEquals(1, cancelCount)
   }
 
   /**
@@ -140,7 +116,7 @@ class EditEventScreenTest {
     }
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.SCREEN).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOADING).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertDoesNotExist()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_ERROR).assertDoesNotExist()
 
     state.value = EditEventUIState(errorFetchMsg = R.string.edit_event_error_fetch_failed)
@@ -148,13 +124,13 @@ class EditEventScreenTest {
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_ERROR).assertIsDisplayed()
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsDisplayed().performClick()
     assertEquals(1, retryCount)
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertDoesNotExist()
 
     state.value = EditEventUIState()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(EditEventScreenTestTags.FETCH_ERROR).assertDoesNotExist()
     composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertDoesNotExist()
   }
 
   /**
@@ -175,14 +151,41 @@ class EditEventScreenTest {
         )
     composeTestRule.setContent { AppTheme { EditEventContent(state.value, EditEventActions()) } }
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.END_DATE_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.END_DATE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsNotEnabled()
 
     state.value = testState().copy(isSaving = true)
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVING_INDICATOR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVING_INDICATOR).assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if a field or the image picker stays enabled while the event saves, or stays disabled
+   * once the save has failed.
+   */
+  @Test
+  fun fieldsAreDisabledWhileSavingAndEnabledAfterAFailedSave() {
+    val state = mutableStateOf(testState().copy(isSaving = true))
+    composeTestRule.setContent { AppTheme { EditEventContent(state.value, EditEventActions()) } }
+    val tags =
+        listOf(
+            EventFormTestTags.NAME_FIELD,
+            EventFormTestTags.LOCATION_FIELD,
+            EventFormTestTags.DATES_FIELD,
+            EventFormTestTags.START_TIME_FIELD,
+            EventFormTestTags.END_TIME_FIELD,
+            EventFormTestTags.DESCRIPTION_FIELD,
+            EventFormTestTags.IMAGE_SELECT_BUTTON,
+        )
+
+    tags.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+
+    state.value = testState().copy(errorMsg = R.string.edit_event_error_save_failed)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SAVE_ERROR).assertIsDisplayed()
+    tags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
   }
 
   /** Breaks if the date picker of an event that already ended opens without its days selected. */
@@ -197,7 +200,7 @@ class EditEventScreenTest {
       }
     }
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.DATES_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DATES_FIELD).performClick()
 
     composeTestRule.onNodeWithTag(DateRangePickerTestTags.CLEAR_BUTTON).assertIsDisplayed()
   }
@@ -215,7 +218,7 @@ class EditEventScreenTest {
     val start = state.range.startDate!!.plusDays(1)
     val end = start.plusDays(2)
 
-    composeTestRule.pickDays(EditEventScreenTestTags.DATES_FIELD, start, end)
+    composeTestRule.pickDays(EventFormTestTags.DATES_FIELD, start, end)
 
     assertEquals(listOf(state.range.copy(startDate = start, endDate = end)), ranges)
   }
@@ -232,69 +235,72 @@ class EditEventScreenTest {
         )
       }
     }
-    composeTestRule.pickDays(EditEventScreenTestTags.DATES_FIELD, pastDay)
+    composeTestRule.pickDays(EventFormTestTags.DATES_FIELD, pastDay)
 
     assertEquals(pastDay, ranges.single().startDate)
   }
 
-  /** Breaks if confirming the discard dialog does not call onConfirmDiscard once. */
-  @Test
-  fun discardConfirmationCallsConfirmAction() {
-    var confirmCount = 0
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventContent(
-            state = testState().copy(showDiscardConfirmation = true),
-            actions = EditEventActions(onConfirmDiscard = { confirmCount++ }),
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.DISCARD_CONFIRM).performClick()
-    assertEquals(1, confirmCount)
-  }
-
   /**
-   * Breaks if back on a changed form does not ask to discard, or confirming does not call onBack
-   * once.
+   * Breaks if back on a changed form does not ask to discard, Keep editing leaves the form, or
+   * confirming does not call onBack once.
    */
   @Test
   fun screenCallsBackWhenDiscardIsConfirmed() {
-    val event = testState().event!!
-    val viewModel =
-        EditEventViewModel(
-            DataRepositoryLocal(
-                FakeAuthRepository(),
-                eventsRepository = EventsRepositoryLocal(listOf(event)),
-            ),
-            event.ownerId,
-        )
     var backCount = 0
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventScreen(
-            eventId = event.eventId,
-            viewModel = viewModel,
-            onBack = { backCount++ },
-            onSaved = {},
-        )
-      }
-    }
+    showScreen(testState().event!!, onBack = { backCount++ })
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextClearance()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Changed festival")
+    pressSystemBack()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.KEEP_EDITING_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertDoesNotExist()
+    assertEquals(0, backCount)
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performTextClearance()
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.NAME_FIELD)
-        .performTextInput("Changed festival")
-    composeTestRule.runOnUiThread {
-      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
-    }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.DISCARD_CONFIRM).assertIsDisplayed()
+    assertEquals(1, backCount)
+  }
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.DISCARD_CONFIRM).performClick()
+  /**
+   * Breaks if back, by the top bar or the system, leaves or asks to discard while the event saves,
+   * or stays blocked once the save has failed.
+   */
+  @Test
+  fun backDoesNothingWhileSavingAndWorksAgainAfterAFailedSave() {
+    val gate = CompletableDeferred<Unit>()
+    var backCount = 0
+    val event = testState().event!!
+    showScreen(event, repository = GatedFailingRepository(event, gate), onBack = { backCount++ })
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput(" updated")
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
+    waitForTag(EventFormTestTags.SAVING_INDICATOR)
+
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    pressSystemBack()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertDoesNotExist()
+    assertEquals(0, backCount)
+
+    gate.complete(Unit)
+    waitForTag(EventFormTestTags.SAVE_ERROR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertIsDisplayed()
+  }
+
+  /** Breaks if back on an unchanged form asks to discard instead of leaving at once. */
+  @Test
+  fun backOnAnUnchangedFormLeavesAtOnce() {
+    var backCount = 0
+    showScreen(testState().event!!, onBack = { backCount++ })
+
+    pressSystemBack()
     composeTestRule.waitForIdle()
 
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_DIALOG).assertDoesNotExist()
     assertEquals(1, backCount)
   }
 
@@ -329,17 +335,11 @@ class EditEventScreenTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performTextClearance()
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.NAME_FIELD)
-        .performTextInput("Updated festival")
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
-        .performTextInput(" entrance")
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.DESCRIPTION_FIELD)
-        .performTextInput(" details")
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextClearance()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performTextInput("Updated festival")
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput(" entrance")
+    composeTestRule.onNodeWithTag(EventFormTestTags.DESCRIPTION_FIELD).performTextInput(" details")
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertEquals(1, savedCount)
@@ -372,7 +372,7 @@ class EditEventScreenTest {
     composeTestRule.waitForIdle()
 
     assertEquals(1, backCount)
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).assertDoesNotExist()
   }
 
   /**
@@ -403,7 +403,7 @@ class EditEventScreenTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.IMAGE_SELECT_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.IMAGE_SELECT_BUTTON).performClick()
     verify(exactly = 1) { launchPhotoPicker("image/*") }
   }
 
@@ -435,28 +435,22 @@ class EditEventScreenTest {
     composeTestRule.waitForIdle()
 
     composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_BUTTON)
+        .onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON)
         .assertIsDisplayed()
         .performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_DIALOG)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_DIALOG).assertIsDisplayed()
 
     // Test dismiss/cancel first
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_DISMISS_BUTTON)
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_DISMISS_BUTTON).performClick()
     composeTestRule.waitForIdle()
     assertNotNull(viewModel.uiState.value.imageUrl)
 
     // Open dialog again and confirm deletion
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_BUTTON).performClick()
     composeTestRule.waitForIdle()
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.DELETE_IMAGE_CONFIRM_BUTTON)
-        .performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DELETE_IMAGE_CONFIRM_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertNull(viewModel.uiState.value.imageUrl)
@@ -466,13 +460,14 @@ class EditEventScreenTest {
 
   /**
    * Opens the edit screen of [event] with a ViewModel whose place search answers with [search], and
-   * returns the repository that holds the event.
+   * returns the [repository] that holds the event. Leaving the screen calls [onBack].
    */
   private fun showScreen(
       event: Event,
       search: suspend (String) -> List<Location> = { listOf(vidy) },
-  ): EventsRepositoryLocal {
-    val repository = EventsRepositoryLocal(listOf(event))
+      repository: EventsRepository = EventsRepositoryLocal(listOf(event)),
+      onBack: () -> Unit = {},
+  ): EventsRepository {
     val viewModel =
         EditEventViewModel(
             DataRepositoryLocal(FakeAuthRepository(), eventsRepository = repository),
@@ -481,7 +476,12 @@ class EditEventScreenTest {
         )
     composeTestRule.setContent {
       AppTheme {
-        EditEventScreen(eventId = event.eventId, viewModel = viewModel, onBack = {}, onSaved = {})
+        EditEventScreen(
+            eventId = event.eventId,
+            viewModel = viewModel,
+            onBack = onBack,
+            onSaved = {},
+        )
       }
     }
     composeTestRule.waitForIdle()
@@ -499,11 +499,11 @@ class EditEventScreenTest {
   fun typingTheLocationSuggestsPlaces() {
     showScreen(testState().event!!)
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" vidy")
-    waitForTag(EditEventScreenTestTags.LOCATION_RESULT)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput(" vidy")
+    waitForTag(EventFormTestTags.LOCATION_RESULT)
 
     composeTestRule.onNodeWithText(vidy.name).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_ATTRIBUTION).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_ATTRIBUTION).assertIsDisplayed()
   }
 
   /**
@@ -514,17 +514,15 @@ class EditEventScreenTest {
   fun choosingAPlaceFillsTheLocationClosesTheListAndSavesThePosition() {
     val event = testState().event!!
     val repository = showScreen(event)
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" vidy")
-    waitForTag(EditEventScreenTestTags.LOCATION_RESULT)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput(" vidy")
+    waitForTag(EventFormTestTags.LOCATION_RESULT)
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_RESULT).performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
-        .assertTextContains(vidy.name)
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertTextContains(vidy.name)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_RESULT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitForIdle()
     assertEquals(vidy, runBlocking { repository.getEvent(event.eventId) }.location)
   }
@@ -535,8 +533,8 @@ class EditEventScreenTest {
     val event = testState().event!!
     val repository = showScreen(event)
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" bis")
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput(" bis")
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     assertNull(runBlocking { repository.getEvent(event.eventId) }.location)
@@ -548,12 +546,12 @@ class EditEventScreenTest {
   @Test
   fun leavingTheLocationBlanksATextThatNamesNoPlace() {
     showScreen(testState().event!!)
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput(" bis")
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput(" bis")
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).assertLocationIsEmpty()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).assertLocationIsEmpty()
   }
 
   /** Breaks if the location the event already has is blanked when the focus passes through it. */
@@ -561,13 +559,13 @@ class EditEventScreenTest {
   fun leavingTheUntouchedLocationKeepsIt() {
     val event = testState().event!!
     showScreen(event)
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performClick()
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.NAME_FIELD).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.NAME_FIELD).performClick()
     composeTestRule.waitForIdle()
 
     composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .onNodeWithTag(EventFormTestTags.LOCATION_FIELD)
         .assertTextContains(event.location!!.name)
   }
 
@@ -576,11 +574,11 @@ class EditEventScreenTest {
   fun aSearchWithoutAPlaceShowsTheNoPlaceFoundMessage() {
     showScreen(testState().event!!, search = { emptyList() })
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput("zzz")
-    waitForTag(EditEventScreenTestTags.LOCATION_NO_RESULT)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("zzz")
+    waitForTag(EventFormTestTags.LOCATION_NO_RESULT)
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_NO_RESULT).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_RESULT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_NO_RESULT).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_RESULT).assertDoesNotExist()
   }
 
   /** Breaks if the search error message is not shown when the search service cannot be reached. */
@@ -588,10 +586,10 @@ class EditEventScreenTest {
   fun aFailedSearchShowsTheSearchErrorMessage() {
     showScreen(testState().event!!, search = { throw IOException("offline") })
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD).performTextInput("vidy")
-    waitForTag(EditEventScreenTestTags.LOCATION_ERROR)
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("vidy")
+    waitForTag(EventFormTestTags.LOCATION_ERROR)
 
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.LOCATION_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_ERROR).assertIsDisplayed()
   }
 
   /**
@@ -603,10 +601,10 @@ class EditEventScreenTest {
     showScreen(testState().event!!.copy(location = null))
 
     composeTestRule
-        .onNodeWithTag(EditEventScreenTestTags.LOCATION_FIELD)
+        .onNodeWithTag(EventFormTestTags.LOCATION_FIELD)
         .assertIsDisplayed()
         .assertLocationIsEmpty()
-    composeTestRule.onNodeWithTag(EditEventScreenTestTags.SAVE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).assertIsNotEnabled()
   }
 
   /** Asserts the text typed in the field is empty; its label is not part of what is typed. */
@@ -651,5 +649,20 @@ class EditEventScreenTest {
         zone = zone,
         endZone = zone,
     )
+  }
+
+  /** Holds [event]; saving it waits for [gate], then fails. */
+  private class GatedFailingRepository(event: Event, private val gate: CompletableDeferred<Unit>) :
+      EventsRepository by EventsRepositoryLocal(listOf(event)) {
+    override suspend fun editEvent(eventId: String, newValue: Event) {
+      gate.await()
+      throw IllegalStateException("offline")
+    }
+  }
+
+  private fun pressSystemBack() {
+    composeTestRule.runOnUiThread {
+      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+    }
   }
 }

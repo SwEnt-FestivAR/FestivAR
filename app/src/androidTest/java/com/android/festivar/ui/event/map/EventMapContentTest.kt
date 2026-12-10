@@ -2,7 +2,10 @@
 package com.android.festivar.ui.event.map
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +20,7 @@ import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,10 +35,18 @@ class EventMapContentTest {
   private val nothingToShow = EventMapUIState(isLoading = false, location = null)
 
   private var backCalls = 0
+  private val selected = mutableListOf<EventMapFilter>()
 
   private fun show(state: EventMapUIState) {
     composeTestRule.setContent {
-      AppTheme { EventMapContent(state, onBack = { backCalls++ }, onRetry = {}) }
+      AppTheme {
+        EventMapContent(
+            state,
+            onBack = { backCalls++ },
+            onRetry = {},
+            onSelectFilter = { selected += it },
+        )
+      }
     }
   }
 
@@ -106,5 +118,90 @@ class EventMapContentTest {
         .assertTextEquals(string(R.string.map_error))
     composeTestRule.onNodeWithText(string(R.string.map_error_hint)).assertIsDisplayed()
     assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.LOADING)
+  }
+
+  private val chips =
+      arrayOf(
+          EventMapTestTags.CHIP_OPEN,
+          EventMapTestTags.CHIP_MINE,
+          EventMapTestTags.CHIP_ALL,
+      )
+
+  /** Two tasks on the map, one of them completed and assigned to the user. */
+  private val withTasks =
+      loaded.copy(
+          tasks =
+              listOf(
+                  previewEventTasks[0],
+                  previewEventTasks[1].copy(completed = true),
+              ),
+          canSeeTasks = true,
+          myTaskIds = setOf(previewEventTasks[1].taskId),
+      )
+
+  /** Breaks if the chips are missing, or are not "Open", "My tasks" and "All" from the left. */
+  @Test
+  fun withTasksOnTheMap_showsTheChipsInOrder() {
+    show(withTasks)
+
+    val lefts = chips.map {
+      composeTestRule.onNodeWithTag(it).assertIsDisplayed().getUnclippedBoundsInRoot().left
+    }
+    assertTrue(lefts[0] < lefts[1] && lefts[1] < lefts[2])
+  }
+
+  /** Breaks if a chip has another label, or the number of tasks of another chip. */
+  @Test
+  fun eachChipShowsItsNumberOfTasks() {
+    show(withTasks.copy(tasks = withTasks.tasks + previewEventTasks[2]))
+
+    composeTestRule
+        .onNodeWithTag(EventMapTestTags.CHIP_OPEN)
+        .assertTextEquals(string(R.string.event_map_chip_open), "2")
+    composeTestRule
+        .onNodeWithTag(EventMapTestTags.CHIP_MINE)
+        .assertTextEquals(string(R.string.event_map_chip_mine), "1")
+    composeTestRule
+        .onNodeWithTag(EventMapTestTags.CHIP_ALL)
+        .assertTextEquals(string(R.string.event_map_chip_all), "3")
+  }
+
+  /** Breaks if another chip than the one of the state looks selected. */
+  @Test
+  fun onlyTheChipOfTheFilterIsSelected() {
+    show(withTasks.copy(filter = EventMapFilter.MINE))
+
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_MINE).assertIsSelected()
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_OPEN).assertIsNotSelected()
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_ALL).assertIsNotSelected()
+  }
+
+  /** Breaks if tapping a chip does not ask for its filter. */
+  @Test
+  fun tappingAChipSelectsItsFilter() {
+    show(withTasks)
+
+    chips.forEach { composeTestRule.onNodeWithTag(it).performClick() }
+
+    assertEquals(
+        listOf(EventMapFilter.OPEN, EventMapFilter.MINE, EventMapFilter.ALL),
+        selected,
+    )
+  }
+
+  /** Breaks if the chips are shown when no task has a location. */
+  @Test
+  fun withNoTaskOnTheMap_showsNoChip() {
+    show(withTasks.copy(tasks = withTasks.tasks.map { it.copy(location = null) }))
+
+    assertNotOnScreen(*chips)
+  }
+
+  /** Breaks if a user who cannot see the tasks sees the chips, with their numbers. */
+  @Test
+  fun withoutThePermissionToSeeTasks_showsNoChip() {
+    show(withTasks.copy(canSeeTasks = false))
+
+    assertNotOnScreen(*chips)
   }
 }

@@ -1,8 +1,11 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.login
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,10 +13,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +31,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -312,6 +322,145 @@ class LoginScreenTest {
 
     composeTestRule.onNodeWithText(UNEXPECTED_SIGN_OUT_MESSAGE).assertDoesNotExist()
     composeTestRule.runOnIdle { assertEquals(1, shown) }
+  }
+
+  /** Breaks if the login screen invokes onSignedIn when the user is not signed in. */
+  @Test
+  fun onSignedInNotCalledWhenNotSignedIn() {
+    var signedInCalled = false
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = viewModel,
+          onSignUpClick = {},
+          onSignedIn = { signedInCalled = true },
+      )
+    }
+
+    composeTestRule.runOnIdle { assertFalse(signedInCalled) }
+  }
+
+  /**
+   * Breaks if the login screen does not invoke onSignedIn when composed with an already signed-in
+   * state.
+   */
+  @Test
+  fun onSignedInInvokedWhenAlreadySignedIn() {
+    val user = mockk<FirebaseUser>()
+    val authRepository = FakeAuthRepository(signInAnonymousResult = Result.success(user))
+    val signedInViewModel = LoginViewModel(DataRepositoryLocal(authRepository))
+    signedInViewModel.anonymousAuth()
+    composeTestRule.waitForIdle()
+
+    var signedInCalled = false
+    composeTestRule.setContent {
+      LoginScreen(
+          viewModel = signedInViewModel,
+          onSignUpClick = {},
+          onSignedIn = { signedInCalled = true },
+      )
+    }
+
+    composeTestRule.runOnIdle { assertTrue(signedInCalled) }
+  }
+
+  /**
+   * Breaks if, offline, Sign in, Google or anonymous can be tapped, the Done key reaches the
+   * ViewModel, the message is missing or shown more than once, the links stop working or the typed
+   * text is lost, or if back online the buttons or the Done key stay disabled.
+   */
+  @Test
+  fun offlineTheSignInActionsAreGreyedOutAndComeBackOnline() {
+    val authRepository = FakeAuthRepository(signInDeferred = CompletableDeferred())
+    val loginViewModel = LoginViewModel(DataRepositoryLocal(authRepository))
+    val online = mutableStateOf(false)
+    var forgotClicks = 0
+    var signUpClicks = 0
+    setOnlineLogin(
+        online,
+        loginViewModel,
+        onSignUpClick = { signUpClicks++ },
+        onForgotPasswordClick = { forgotClicks++ },
+    )
+    val tags =
+        listOf(
+            LoginScreenTestTags.LOGIN_BUTTON,
+            LoginScreenTestTags.GOOGLE_BUTTON,
+            LoginScreenTestTags.ANONYMOUS_BUTTON,
+        )
+
+    composeTestRule
+        .onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT).performTextInput("secret")
+    tags.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    composeTestRule
+        .onAllNodesWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertCountEquals(1)
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT).performImeAction()
+    composeTestRule.runOnIdle { assertFalse(loginViewModel.uiState.value.isLoading) }
+    composeTestRule.onNodeWithText("Forgot password?").performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(LoginScreenTestTags.CREATE_ACC_BUTTON)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(1, forgotClicks)
+      assertEquals(1, signUpClicks)
+    }
+
+    composeTestRule.runOnIdle { online.value = true }
+    tags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT)
+        .assertTextContains("user@example.com")
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT).performImeAction()
+    composeTestRule.runOnIdle { assertTrue(loginViewModel.uiState.value.isLoading) }
+    authRepository.signInDeferred?.complete(Result.failure(UnsupportedOperationException("Unused")))
+  }
+
+  /**
+   * Breaks if the anonymous warning's "Continue anyway" can be tapped offline, or the warning does
+   * not come back once online.
+   */
+  @Test
+  fun theAnonymousWarningHidesOfflineAndComesBackOnline() {
+    val authRepository = FakeAuthRepository(signInAnonymousResult = Result.success(mockk()))
+    val loginViewModel = LoginViewModel(DataRepositoryLocal(authRepository))
+    val online = mutableStateOf(true)
+    setOnlineLogin(online, loginViewModel)
+
+    composeTestRule
+        .onNodeWithTag(LoginScreenTestTags.ANONYMOUS_BUTTON)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.onNodeWithText("Continue anyway").assertIsDisplayed()
+
+    composeTestRule.runOnIdle { online.value = false }
+    composeTestRule.onNodeWithText("Continue anyway").assertDoesNotExist()
+
+    composeTestRule.runOnIdle { online.value = true }
+    composeTestRule.onNodeWithText("Continue anyway").assertIsDisplayed().performClick()
+    composeTestRule.runOnIdle { assertTrue(loginViewModel.uiState.value.isSignedIn) }
+  }
+
+  private fun setOnlineLogin(
+      online: State<Boolean>,
+      loginViewModel: LoginViewModel,
+      onSignUpClick: () -> Unit = {},
+      onForgotPasswordClick: () -> Unit = {},
+  ) {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        LoginScreen(
+            viewModel = loginViewModel,
+            onSignUpClick = onSignUpClick,
+            onForgotPasswordClick = onForgotPasswordClick,
+        )
+      }
+    }
   }
 
   private companion object {

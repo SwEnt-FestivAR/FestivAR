@@ -3,20 +3,31 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.authentication.signup
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -88,8 +99,10 @@ class SignUpScreenTest {
   /** Breaks if a sign-up error is not shown in the snackbar, or OK does not clear it. */
   @Test
   fun signUpAuthError_isDisplayedInSnackbar() {
-    val errorMessage = "The email address is already in use."
-    authRepository.signUpErrorMessage = errorMessage
+    val errorMessage =
+        InstrumentationRegistry.getInstrumentation()
+            .targetContext
+            .getString(R.string.auth_signup_failed)
     composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
 
     composeTestRule
@@ -254,5 +267,84 @@ class SignUpScreenTest {
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.email.length)
       assertEquals(CREDENTIAL_MAX_LENGTH, viewModel.uiState.value.password.length)
     }
+  }
+
+  /** Breaks if pressing Done on the keyboard submits an invalid sign-up form. */
+  @Test
+  fun keyboardDoneActionDoesNotSignUpWhenCanSubmitIsFalse() {
+    composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput("password123")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("different")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD).performImeAction()
+
+    composeTestRule.runOnIdle { assertEquals(0, authRepository.signUpCallCount) }
+  }
+
+  /** Breaks if pressing Done on the keyboard does not submit a valid sign-up form. */
+  @Test
+  fun keyboardDoneActionSignsUpWhenCanSubmitIsTrue() {
+    composeTestRule.setContent { SignUpScreen(viewModel = viewModel) }
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput("password123")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("password123")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD).performImeAction()
+
+    composeTestRule.runOnIdle {
+      assertEquals("user@example.com" to "password123", authRepository.lastSignUpCredentials)
+    }
+  }
+
+  /**
+   * Breaks if, offline, the sign-up button can be tapped, the Done key signs up, the message is
+   * missing, Log in now stops working or the typed text is lost, or if back online the button stays
+   * disabled.
+   */
+  @Test
+  fun offlineSignUpIsGreyedOutAndComesBackOnline() {
+    val online = mutableStateOf(false)
+    var signInClicks = 0
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        SignUpScreen(viewModel = viewModel, onSignInClick = { signInClicks++ })
+      }
+    }
+    val message = OfflineTestTags.reason(OfflineReason.NEEDS_SERVER)
+
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .performTextInput("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_FIELD).performTextInput("password123")
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD)
+        .performTextInput("password123")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.PASS_CONFIRM_FIELD).performImeAction()
+    Espresso.closeSoftKeyboard()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(message).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.LOGIN_NOW_BUTTON).performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(0, authRepository.signUpCallCount)
+      assertEquals(1, signInClicks)
+    }
+
+    composeTestRule.runOnIdle { online.value = true }
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(message).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(SignUpScreenTestTags.EMAIL_FIELD)
+        .assertTextContains("user@example.com")
+    composeTestRule.onNodeWithTag(SignUpScreenTestTags.SIGNUP_BUTTON).performClick()
+    composeTestRule.runOnIdle { assertEquals(1, authRepository.signUpCallCount) }
   }
 }

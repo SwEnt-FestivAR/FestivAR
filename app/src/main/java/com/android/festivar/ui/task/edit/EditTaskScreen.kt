@@ -32,13 +32,15 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.task.DiscardTaskDialog
-import com.android.festivar.ui.task.TaskFormBackHandling
+import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.forms.FormDiscardDialog
+import com.android.festivar.ui.components.map.LocationSearchState
+import com.android.festivar.ui.task.TaskFormActions
+import com.android.festivar.ui.task.TaskFormContent
 import com.android.festivar.ui.task.TaskFormLabels
+import com.android.festivar.ui.task.TaskFormState
 import com.android.festivar.ui.task.TaskFormTopBar
-import com.android.festivar.ui.task.create.CreateTaskActions
-import com.android.festivar.ui.task.create.CreateTaskContent
-import com.android.festivar.ui.task.create.CreateTaskUiState
+import com.android.festivar.ui.task.taskDiscard
 import com.android.festivar.ui.task.taskFormActions
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -49,7 +51,7 @@ import java.time.ZonedDateTime
 /**
  * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error;
  * its retry is the shared [RetryButton], with its own tag. Everything else keeps its tag from
- * [com.android.festivar.ui.task.create.CreateTaskScreenTestTags], as the Figma legend says.
+ * [com.android.festivar.ui.task.TaskFormTags], as the Figma legend says.
  */
 object EditTaskScreenTestTags {
   const val SCREEN = "editTaskScreen"
@@ -75,6 +77,7 @@ fun EditTaskScreen(
     modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsState()
+  val locationSuggestions by viewModel.locationSuggestions.collectAsState()
   LaunchedEffect(Unit) { viewModel.load() }
 
   // The latest callback is called, even if the caller passed a new one during the save.
@@ -83,35 +86,39 @@ fun EditTaskScreen(
   val canEdit = state.canEdit
   LaunchedEffect(canEdit) { if (!canEdit) onBack() }
 
-  TaskFormBackHandling(
-      needsConfirmation = state.needsDiscardConfirmation,
+  FormBackHandling(
+      isSaving = { state.isSaving },
       onBack = onBack,
-      dialogTitle = R.string.edit_task_discard_title,
+      discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation },
   ) { requestBack ->
     EditTaskContent(
         state = state,
         actions = taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::save),
         onRetry = viewModel::load,
         modifier = modifier,
+        locationSuggestions = locationSuggestions,
     )
   }
 }
 
 /**
- * Stateless Edit task screen: the Create task form filled with the task once it is loaded, the load
- * error with a retry when a load failed, a sentence and a way out with no retry when the task
- * exists no more, and otherwise a spinner. A user who cannot edit the task never gets the form:
+ * Stateless Edit task screen: the task form filled with the task once it is loaded, the load error
+ * with a retry when a load failed, a sentence and a way out with no retry when the task exists no
+ * more, and otherwise a spinner. A user who cannot edit the task never gets the form:
  * [EditTaskScreen] leaves when [EditTaskUiState.canEdit] is false.
  *
- * @param actions The form's input; `onCreate` saves the edit.
+ * @param actions The form's input; `onSubmit` saves the edit.
  * @param onRetry Loads the task again after a failed load.
+ * @param locationSuggestions What the location field lists below the text. With the default, the
+ *   list stays closed.
  */
 @Composable
 fun EditTaskContent(
     state: EditTaskUiState,
-    actions: CreateTaskActions,
+    actions: TaskFormActions,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
 ) {
   Box(modifier = modifier.testTag(EditTaskScreenTestTags.SCREEN)) {
     val loadError = state.errorMsg
@@ -119,12 +126,15 @@ fun EditTaskContent(
       // First: a task deleted while its form is open leaves the form as well.
       state.isGone -> NoForm(actions.onBack) { Gone(actions.onBack) }
       state.task != null ->
-          CreateTaskContent(
-              state = state.form.copy(errorMsg = state.errorMsg),
+          TaskFormContent(
+              state = state.form,
               actions = actions,
               labels = TaskFormLabels(R.string.edit_task, R.string.edit_task_save),
               canSubmit = state.canSave,
+              isSaving = state.isSaving,
+              errorMsg = state.errorMsg,
               maxAssignError = state.maxAssignError,
+              locationSuggestions = locationSuggestions,
           )
       loadError != null && !state.isLoading ->
           NoForm(actions.onBack) { LoadError(loadError, onRetry) }
@@ -207,10 +217,10 @@ private val previewTask =
     )
 
 private val previewForm =
-    CreateTaskUiState(
+    TaskFormState(
         title = previewTask.title,
         description = previewTask.description,
-        location = previewTask.location?.name.orEmpty(),
+        query = previewTask.location?.name.orEmpty(),
         range =
             DateTimeRange(
                 LocalDate.of(2037, 10, 17),
@@ -227,7 +237,7 @@ private val previewLoaded = EditTaskUiState(task = previewTask, form = previewFo
 
 @Composable
 private fun EditTaskPreview(state: EditTaskUiState) {
-  AppTheme { EditTaskContent(state = state, actions = CreateTaskActions(), onRetry = {}) }
+  AppTheme { EditTaskContent(state = state, actions = TaskFormActions(), onRetry = {}) }
 }
 
 @Preview(showBackground = true, heightDp = 1000)
@@ -268,9 +278,13 @@ internal fun EditTaskDiscardDialogPreview() {
   AppTheme {
     EditTaskContent(
         state = previewLoaded.copy(form = previewForm.copy(title = "Run power to the stage")),
-        actions = CreateTaskActions(),
+        actions = TaskFormActions(),
         onRetry = {},
     )
-    DiscardTaskDialog(onConfirm = {}, onDismiss = {}, title = R.string.edit_task_discard_title)
+    FormDiscardDialog(
+        taskDiscard(R.string.edit_task_discard_title),
+        onConfirm = {},
+        onDismiss = {},
+    )
   }
 }

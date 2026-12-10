@@ -3,9 +3,9 @@
 package com.android.festivar.ui.chat.details
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,13 +47,14 @@ import com.android.festivar.R
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
-import com.android.festivar.ui.components.RetryButton
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.people.UserList
 import com.android.festivar.ui.components.people.defaultUserListName
+import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.NoticeSnackbar
+import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.event.details.labelRes
 import com.android.festivar.ui.theme.AppTheme
 
@@ -67,22 +67,22 @@ object ChatDetailsScreenTestTags {
   const val EDIT_CHAT = "chatDetailsEditChat"
   const val DELETE_CHAT = "chatDetailsDeleteChat"
   const val MEMBER_COUNT = "chatDetailsMemberCount"
-  const val LOADING = "chatDetailsLoading"
-  const val ERROR_MESSAGE = "chatDetailsErrorMessage"
   const val DELETE_DIALOG = "chatDetailsDeleteDialog"
   const val DELETE_CONFIRM_BUTTON = "chatDetailsDeleteConfirmButton"
   const val DELETE_DISMISS_BUTTON = "chatDetailsDeleteDismissButton"
   const val ACTION_ERROR = "chatDetailsActionError"
   const val ACTION_ERROR_DISMISS = "chatDetailsActionErrorDismiss"
+  const val GONE = "chatDetailsGone"
 }
 
 /**
  * Screen showing a chat: "Chat details" in the top bar, a header with the chat icon, its name and
  * its event title, the number of its members and the members with their role. A user whose role may
  * edit the chat gets a menu to edit or delete it. The chat is fetched again every time the screen
- * comes back to the front, e.g. after editing it.
+ * comes back to the front, e.g. after editing it, and when the user swipes the screen down.
  *
  * A user who may not see the chat leaves the screen, and so does everyone once the chat is deleted.
+ * A chat or event that no longer exists shows a "Chat not found" state instead, with no menu.
  *
  * @param viewModel The ViewModel providing the chat, its members and the user's permissions.
  * @param onBack Called when the user clicks on the back arrow, or when they may not see the chat.
@@ -112,7 +112,7 @@ fun ChatDetailsScreen(
       onBack = onBack,
       onEditChat = onEditChat,
       onDeleteChat = viewModel::deleteChat,
-      onRetry = viewModel::load,
+      onRefresh = viewModel::load,
       onErrorShown = viewModel::clearError,
   )
 }
@@ -120,14 +120,15 @@ fun ChatDetailsScreen(
 /**
  * Stateless content of the [ChatDetailsScreen], displaying the given [uiState]. The menu is shown
  * only if [ChatDetailsPermissions.canEditChat] of [uiState] is `true` and the chat is not being
- * deleted, and its delete item only if [ChatDetailsUIState.canDelete] is `true`.
+ * deleted, and its delete item only if [ChatDetailsUIState.canDelete] is `true`. When
+ * [ChatDetailsUIState.isGone] is `true`, the body is the "Chat not found" state.
  *
  * @param uiState The state to display.
  * @param modifier The [Modifier] applied to the screen.
  * @param onBack Called when the user clicks on the back arrow.
  * @param onEditChat Called with the identifier of the chat when the user picks "Edit chat".
  * @param onDeleteChat Called when the user confirms the deletion of the chat.
- * @param onRetry Called when the user clicks on "Retry" after the chat failed to load.
+ * @param onRefresh Called when the user swipes the screen down or clicks on "Retry".
  * @param onErrorShown Called when the user dismisses the notice of a failure.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +139,7 @@ fun ChatDetailsContent(
     onBack: () -> Unit = {},
     onEditChat: (chatId: String) -> Unit = {},
     onDeleteChat: () -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onErrorShown: () -> Unit = {},
 ) {
   val chat = uiState.chat
@@ -208,36 +209,36 @@ fun ChatDetailsContent(
         }
       },
   ) { padding ->
-    when {
-      chat != null ->
-          Column(Modifier.fillMaxSize().padding(padding)) {
+    RefreshableStateList(
+        isLoading = uiState.isLoading,
+        hasNoItems = chat == null,
+        errorMessage =
+            if (uiState.hasLoadError) stringResource(R.string.chat_details_load_failed) else null,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().padding(padding),
+        // The header and the member list bring their own padding
+        contentPadding = PaddingValues(),
+        emptyState = {
+          if (uiState.isGone) {
+            EmptyState(
+                icon = R.drawable.ic_groups,
+                title = stringResource(R.string.chat_details_gone_title),
+                subtitle = stringResource(R.string.chat_details_gone_subtitle),
+                modifier = Modifier.testTag(ChatDetailsScreenTestTags.GONE),
+            )
+          }
+        },
+    ) {
+      // The list calls this only with a chat shown: the check is for the smart cast
+      if (chat != null) {
+        // UserList scrolls its rows itself, so the page is as high as the list instead of page()
+        item {
+          Column(Modifier.fillParentMaxSize()) {
             ChatHeader(name = chat.name, eventTitle = uiState.eventTitle)
             Members(uiState.members, Modifier.weight(1f))
           }
-      uiState.errorMsg != null && !uiState.isLoading ->
-          Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            ) {
-              Text(
-                  text = stringResource(uiState.errorMsg),
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.error,
-                  textAlign = TextAlign.Center,
-                  modifier = Modifier.testTag(ChatDetailsScreenTestTags.ERROR_MESSAGE),
-              )
-              RetryButton(onClick = onRetry)
-            }
-          }
-      else ->
-          Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag(ChatDetailsScreenTestTags.LOADING),
-            )
-          }
+        }
+      }
     }
   }
 
@@ -259,7 +260,10 @@ fun ChatDetailsContent(
   }
 }
 
-/** The round chat icon, the [name] of the chat and the [eventTitle] of its event, centred. */
+/**
+ * The round chat icon, the [name] of the chat (two lines at most) and the [eventTitle] of its event
+ * (one line), centred, so that a very long name leaves room for the members.
+ */
 @Composable
 private fun ChatHeader(name: String, eventTitle: String) {
   Column(
@@ -285,6 +289,8 @@ private fun ChatHeader(name: String, eventTitle: String) {
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.testTag(ChatDetailsScreenTestTags.CHAT_NAME),
     )
     Spacer(Modifier.height(4.dp))
@@ -293,6 +299,8 @@ private fun ChatHeader(name: String, eventTitle: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.testTag(ChatDetailsScreenTestTags.EVENT_NAME),
     )
     // The member count adds 8dp of padding above itself
@@ -367,9 +375,5 @@ internal fun ChatDetailsVolunteerPreview() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 internal fun ChatDetailsLoadErrorPreview() {
-  AppTheme {
-    ChatDetailsContent(
-        ChatDetailsUIState(isLoading = false, errorMsg = R.string.chat_details_load_failed)
-    )
-  }
+  AppTheme { ChatDetailsContent(ChatDetailsUIState(isLoading = false, hasLoadError = true)) }
 }

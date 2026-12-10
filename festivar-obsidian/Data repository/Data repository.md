@@ -18,7 +18,7 @@ area: Data repository
 | `chatRepository` | `ChatRepository?` | Stored chats. Nullable: the chat operations throw `IllegalStateException` when it is null, and `createEvent` / `deleteEvent` skip the chat part. See [[Chat]]. |
 | `imageStorage` | `ImageStorage` | Uploaded images: chat images (sub-folder `"chat"`, `ChatViewModel`), profile pictures (`"pfp"`, `ProfileViewModel`) and event images (`"events"`, `EventImageHandler`, built by `CreateEventViewModel` and `EditEventViewModel`). |
 
-Not part of `DataRepository`: the audio storage for voice notes (`AudioStorageFirebase`, given to the task graph through `VoiceNoteServices`, see [[Voice notes and audio]]) and the location search (`LocationRepositoryProvider`, see [[Map and AR]]).
+Not part of `DataRepository`: the audio storage for voice notes (`AudioStorageFirebase`, given to the task graph through `VoiceNoteServices`, see [[Voice notes and audio]]) and the location search (`LocationRepositoryProvider`, see [[Map and AR]]), which the create and edit event and task ViewModels take as a constructor parameter, with the provider's repository as default.
 
 ViewModels use the properties for reads and for writes that touch one repository (for example `dataRepository.eventsRepository`), and the methods of `DataRepository` itself for writes that span several. The methods are described in [[Cross-repository operations]].
 
@@ -81,7 +81,7 @@ These `object`s are still in `app/src/main` next to `DataRepository`:
 | `TasksRepositoryProvider` | `TaskRepositoryFirebase(Firebase.firestore)` | default argument of `DataRepositoryFirebase` |
 | `UsersRepositoryProvider` | `UsersRepositoryFirebase(Firebase.firestore)` | default arguments of `DataRepositoryFirebase` and of `AuthRepositoryFirebase` |
 | `ChatRepositoryProvider` | `ChatRepositoryFirebase(Firebase.firestore)` | default argument of `DataRepositoryFirebase` |
-| `LocationRepositoryProvider` | `NominatimLocationRepository(OkHttpClient())` | `ui/components/map/LocationSearch.kt` and `FormLocationSearch.kt` (not through `DataRepository`) |
+| `LocationRepositoryProvider` | `NominatimLocationRepository(OkHttpClient())` | `ui/components/map/LocationSearch.kt` and `FormLocationSearch.kt`, and the default `locationRepository` argument of `CreateEventViewModel`, `EditEventViewModel`, `CreateTaskViewModel` and `EditTaskViewModel` (not through `DataRepository`) |
 
 Each one builds its default repository lazily, holds a `@Volatile` `override`, and offers `repository` (get and set) and `reset()`. There is no provider for `AuthRepository` or `ImageStorage`.
 
