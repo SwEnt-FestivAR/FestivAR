@@ -25,6 +25,12 @@ import com.android.festivar.ui.components.forms.FormTopBar
 import com.android.festivar.ui.components.forms.formColumn
 import com.android.festivar.ui.components.map.LocationSearchState
 
+/** The side padding of the form's fields. */
+private val FormSidePadding = 16.dp
+
+/** The space above the form's fields, under the top bar. */
+private val FormTopPadding = 8.dp
+
 /** The test tags of the task forms, the same on the create and the edit screen. */
 object TaskFormTags {
   const val BACK_BUTTON = "taskFormBackButton"
@@ -131,7 +137,10 @@ fun TaskFormContent(
         maxAssignError = maxAssignError,
         locationSuggestions = locationSuggestions,
         modifier =
-            Modifier.formColumn(padding, PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp)),
+            Modifier.formColumn(
+                padding,
+                PaddingValues(start = FormSidePadding, top = FormTopPadding, end = FormSidePadding),
+            ),
     )
   }
 }

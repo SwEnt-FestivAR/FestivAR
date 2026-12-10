@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.details
 
 import androidx.compose.foundation.background
@@ -21,6 +22,15 @@ import com.android.festivar.ui.components.map.MapCard
 import com.android.festivar.ui.components.map.MapPin
 import com.android.festivar.ui.components.map.MapPinKind
 import com.android.festivar.ui.theme.AppTheme
+
+/** The height of the map in the card. */
+private val MapHeight = 123.dp
+
+/** The padding before the address, on its leading side. */
+private val AddressStartPadding = 16.dp
+
+/** The padding around the address, on its other sides. */
+private val AddressPadding = 12.dp
 
 /** Test tags of [TaskMapCard]. */
 object TaskMapCardTestTags {
@@ -62,7 +72,7 @@ fun TaskMapCard(
   ) {
     MapCard(
         cameraCenter = pin.position,
-        modifier = Modifier.fillMaxWidth().height(123.dp),
+        modifier = Modifier.fillMaxWidth().height(MapHeight),
         shape = RectangleShape,
         onClick = onClick,
     ) {
@@ -75,7 +85,12 @@ fun TaskMapCard(
           color = MaterialTheme.colorScheme.onSurface,
           modifier =
               Modifier.fillMaxWidth()
-                  .padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+                  .padding(
+                      start = AddressStartPadding,
+                      top = AddressPadding,
+                      end = AddressPadding,
+                      bottom = AddressPadding,
+                  )
                   .testTag(TaskMapCardTestTags.ADDRESS),
       )
     }

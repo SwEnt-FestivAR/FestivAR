@@ -48,6 +48,12 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
+/** The side padding of the full-screen messages: load error and task gone. */
+private val MessageHorizontalPadding = 32.dp
+
+/** The space between a full-screen message and its button. */
+private val MessageSpacing = 8.dp
+
 /**
  * Test tags of the Edit task screen. The new ones are the screen, the spinner and the load error;
  * its retry is the shared [RetryButton], with its own tag. Everything else keeps its tag from
@@ -162,9 +168,9 @@ private fun NoForm(onBack: () -> Unit, content: @Composable () -> Unit) {
 @Composable
 private fun LoadError(@StringRes message: Int, onRetry: () -> Unit) {
   Column(
-      modifier = Modifier.padding(horizontal = 32.dp),
+      modifier = Modifier.padding(horizontal = MessageHorizontalPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(MessageSpacing),
   ) {
     Text(
         text = stringResource(message),
@@ -181,9 +187,9 @@ private fun LoadError(@StringRes message: Int, onRetry: () -> Unit) {
 @Composable
 private fun Gone(onClose: () -> Unit) {
   Column(
-      modifier = Modifier.padding(horizontal = 32.dp),
+      modifier = Modifier.padding(horizontal = MessageHorizontalPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(MessageSpacing),
   ) {
     Text(
         text = stringResource(R.string.edit_task_gone),
