@@ -24,5 +24,6 @@
     <string name="chat_unsent_exit_message">Leave this chat and lose your unsent message?</string>
     <string name="chat_unsent_discard">Leave</string>
     <string name="chat_unsent_stay">Stay</string>
+    <string name="chat_message_pending">Not synced yet</string>
 </resources>
 

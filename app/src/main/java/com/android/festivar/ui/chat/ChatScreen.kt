@@ -84,6 +84,7 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.OfflineBanner
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -397,6 +398,7 @@ fun ChatContent(
     Column(
         modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
     ) {
+      OfflineBanner()
       ChatErrorMessage(
           errorMsg = state.errorMsg,
           selectedImageUri = selectedImageUri,

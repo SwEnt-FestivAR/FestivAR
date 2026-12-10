@@ -446,7 +446,7 @@ class ChatViewModel(
 
   private fun canPollChatUpdate(): Boolean {
     val state = _uiState.value
-    return !state.isSending && !state.isChatUnavailable
+    return !state.isSending && !state.isChatUnavailable && dataRepository.isOnline()
   }
 
   private fun reducePollSuccessState(
@@ -634,18 +634,28 @@ class ChatViewModel(
     }
 
     try {
-      val refreshedChat = alreadyStored ?: getAuthorizedChat()
-      val userIds = (refreshedChat.members + refreshedChat.messages.map { it.authorId }).distinct()
-      val authors = usersRepository.getAuthorsSkippingMissing(userIds, LOG_TAG)
-      _uiState.update {
-        it.copy(
-            chat = refreshedChat,
-            authors = authors,
-            isSending = false,
-            isMember = currentUserId in refreshedChat.members,
-            canAccessChat = true,
-            errorMsg = null,
-        )
+      if (dataRepository.isOnline()) {
+        val refreshedChat = alreadyStored ?: getAuthorizedChat()
+        val userIds =
+            (refreshedChat.members + refreshedChat.messages.map { it.authorId }).distinct()
+        val authors = usersRepository.getAuthorsSkippingMissing(userIds, LOG_TAG)
+        _uiState.update {
+          it.copy(
+              chat = refreshedChat,
+              authors = authors,
+              isSending = false,
+              isMember = currentUserId in refreshedChat.members,
+              canAccessChat = true,
+              errorMsg = null,
+          )
+        }
+      } else {
+        _uiState.update {
+          it.copy(
+              isSending = false,
+              errorMsg = null,
+          )
+        }
       }
     } catch (e: ChatUnavailableException) {
       closeUnavailableChat()
@@ -795,9 +805,16 @@ class ChatViewModel(
         getAuthorizedChat()
         val (storedImage, file) = prepareStoredImage(uri, contentResolver, cacheDir)
         tempFile = file
-        uploadedImageUrl = imageStorage.upload(storedImage, "chat")
+        val imageUrl =
+            if (dataRepository.isOnline()) {
+              val url = imageStorage.upload(storedImage, "chat")
+              uploadedImageUrl = url
+              url
+            } else {
+              "file://${file.absolutePath}"
+            }
 
-        val posted = postImageMessage(uploadedImageUrl, text) { uploadedImageUrl = null }
+        val posted = postImageMessage(imageUrl, text) { uploadedImageUrl = null }
         if (posted) {
           uploadedImageUrl = null
         }
@@ -819,7 +836,9 @@ class ChatViewModel(
         Log.e(LOG_TAG, "Error sending image message to chat $chatId", e)
         handleImageSendException(uploadedImageUrl, R.string.chat_send_failed, retryImageSend = true)
       } finally {
-        deleteTempFile(tempFile)
+        if (dataRepository.isOnline()) {
+          deleteTempFile(tempFile)
+        }
       }
     }
   }

@@ -50,6 +50,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
+import com.android.festivar.ui.components.offline.OfflineBanner
 import com.android.festivar.ui.components.people.UserList
 import com.android.festivar.ui.components.people.defaultUserListName
 import com.android.festivar.ui.components.states.EmptyState
@@ -209,33 +210,36 @@ fun ChatDetailsContent(
         }
       },
   ) { padding ->
-    RefreshableStateList(
-        isLoading = uiState.isLoading,
-        hasNoItems = chat == null,
-        errorMessage =
-            if (uiState.hasLoadError) stringResource(R.string.chat_details_load_failed) else null,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize().padding(padding),
-        // The header and the member list bring their own padding
-        contentPadding = PaddingValues(),
-        emptyState = {
-          if (uiState.isGone) {
-            EmptyState(
-                icon = R.drawable.ic_groups,
-                title = stringResource(R.string.chat_details_gone_title),
-                subtitle = stringResource(R.string.chat_details_gone_subtitle),
-                modifier = Modifier.testTag(ChatDetailsScreenTestTags.GONE),
-            )
-          }
-        },
-    ) {
-      // The list calls this only with a chat shown: the check is for the smart cast
-      if (chat != null) {
-        // UserList scrolls its rows itself, so the page is as high as the list instead of page()
-        item {
-          Column(Modifier.fillParentMaxSize()) {
-            ChatHeader(name = chat.name, eventTitle = uiState.eventTitle)
-            Members(uiState.members, Modifier.weight(1f))
+    Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+      OfflineBanner()
+      RefreshableStateList(
+          isLoading = uiState.isLoading,
+          hasNoItems = chat == null,
+          errorMessage =
+              if (uiState.hasLoadError) stringResource(R.string.chat_details_load_failed) else null,
+          onRefresh = onRefresh,
+          modifier = Modifier.fillMaxSize(),
+          // The header and the member list bring their own padding
+          contentPadding = PaddingValues(),
+          emptyState = {
+            if (uiState.isGone) {
+              EmptyState(
+                  icon = R.drawable.ic_groups,
+                  title = stringResource(R.string.chat_details_gone_title),
+                  subtitle = stringResource(R.string.chat_details_gone_subtitle),
+                  modifier = Modifier.testTag(ChatDetailsScreenTestTags.GONE),
+              )
+            }
+          },
+      ) {
+        // The list calls this only with a chat shown: the check is for the smart cast
+        if (chat != null) {
+          // UserList scrolls its rows itself, so the page is as high as the list instead of page()
+          item {
+            Column(Modifier.fillParentMaxSize()) {
+              ChatHeader(name = chat.name, eventTitle = uiState.eventTitle)
+              Members(uiState.members, Modifier.weight(1f))
+            }
           }
         }
       }

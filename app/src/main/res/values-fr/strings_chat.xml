@@ -24,5 +24,6 @@
     <string name="chat_unsent_exit_message">Quitter cette discussion et perdre votre message non envoyé ?</string>
     <string name="chat_unsent_discard">Quitter</string>
     <string name="chat_unsent_stay">Rester</string>
+    <string name="chat_message_pending">Pas encore synchronisé</string>
 </resources>
 

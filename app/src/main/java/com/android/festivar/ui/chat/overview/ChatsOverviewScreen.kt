@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -38,6 +39,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.chat.ChatRow
 import com.android.festivar.ui.components.layout.SectionLabel
 import com.android.festivar.ui.components.layout.floatingShadow
+import com.android.festivar.ui.components.offline.OfflineBanner
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.theme.AppTheme
@@ -154,69 +156,72 @@ fun ChatsOverviewContent(
         if (uiState.permissions.canCreateChat) CreateChatButton(onClick = onCreateChat)
       },
   ) { pd ->
-    RefreshableStateList(
-        isLoading = uiState.isLoading,
-        hasNoItems = uiState.hasNoChats,
-        errorMessage = uiState.errorMsg?.let { stringResource(it) },
-        onRefresh = onRefresh,
-        emptyState = {
-          if (uiState.isGone) {
-            EmptyState(
-                icon = R.drawable.ic_forum,
-                title = stringResource(R.string.chats_overview_gone_title),
-                subtitle = stringResource(R.string.chats_overview_gone_subtitle),
-                modifier = Modifier.testTag(ChatsOverviewScreenTestTags.GONE),
-            )
-          } else {
-            EmptyState(
-                icon = R.drawable.ic_forum,
-                title = stringResource(R.string.chats_overview_empty_title),
-                subtitle = stringResource(R.string.chats_overview_no_team_chats),
+    Column(modifier = Modifier.fillMaxSize().padding(pd)) {
+      OfflineBanner()
+      RefreshableStateList(
+          isLoading = uiState.isLoading,
+          hasNoItems = uiState.hasNoChats,
+          errorMessage = uiState.errorMsg?.let { stringResource(it) },
+          onRefresh = onRefresh,
+          emptyState = {
+            if (uiState.isGone) {
+              EmptyState(
+                  icon = R.drawable.ic_forum,
+                  title = stringResource(R.string.chats_overview_gone_title),
+                  subtitle = stringResource(R.string.chats_overview_gone_subtitle),
+                  modifier = Modifier.testTag(ChatsOverviewScreenTestTags.GONE),
+              )
+            } else {
+              EmptyState(
+                  icon = R.drawable.ic_forum,
+                  title = stringResource(R.string.chats_overview_empty_title),
+                  subtitle = stringResource(R.string.chats_overview_no_team_chats),
+              )
+            }
+          },
+          modifier = Modifier.fillMaxSize().padding(top = 4.dp),
+          listTestTag = ChatsOverviewScreenTestTags.CHAT_LIST,
+      ) {
+        uiState.generalChat?.let { generalChat ->
+          item(key = "everyoneHeader") {
+            SectionLabel(
+                text = stringResource(R.string.chats_overview_everyone),
+                modifier = Modifier.testTag(ChatsOverviewScreenTestTags.EVERYONE_HEADER),
             )
           }
-        },
-        modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
-        listTestTag = ChatsOverviewScreenTestTags.CHAT_LIST,
-    ) {
-      uiState.generalChat?.let { generalChat ->
-        item(key = "everyoneHeader") {
+          item(key = "chat${generalChat.chatId}") {
+            OverviewChatRow(
+                item = generalChat,
+                isGeneral = true,
+                today = today,
+                onClick = { onSelectChat(generalChat.chatId) },
+            )
+          }
+        }
+        item(key = "yourChatsHeader") {
           SectionLabel(
-              text = stringResource(R.string.chats_overview_everyone),
-              modifier = Modifier.testTag(ChatsOverviewScreenTestTags.EVERYONE_HEADER),
+              text = stringResource(R.string.chats_overview_your_chats),
+              modifier = Modifier.testTag(ChatsOverviewScreenTestTags.YOUR_CHATS_HEADER),
           )
         }
-        item(key = "chat${generalChat.chatId}") {
-          OverviewChatRow(
-              item = generalChat,
-              isGeneral = true,
-              today = today,
-              onClick = { onSelectChat(generalChat.chatId) },
-          )
-        }
-      }
-      item(key = "yourChatsHeader") {
-        SectionLabel(
-            text = stringResource(R.string.chats_overview_your_chats),
-            modifier = Modifier.testTag(ChatsOverviewScreenTestTags.YOUR_CHATS_HEADER),
-        )
-      }
-      if (uiState.yourChats.isEmpty()) {
-        item(key = "noTeamChats") {
-          Text(
-              text = stringResource(R.string.chats_overview_no_team_chats),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.testTag(ChatsOverviewScreenTestTags.EMPTY_STATE),
-          )
-        }
-      } else {
-        items(uiState.yourChats, key = { "chat${it.chatId}" }) { chat ->
-          OverviewChatRow(
-              item = chat,
-              isGeneral = false,
-              today = today,
-              onClick = { onSelectChat(chat.chatId) },
-          )
+        if (uiState.yourChats.isEmpty()) {
+          item(key = "noTeamChats") {
+            Text(
+                text = stringResource(R.string.chats_overview_no_team_chats),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(ChatsOverviewScreenTestTags.EMPTY_STATE),
+            )
+          }
+        } else {
+          items(uiState.yourChats, key = { "chat${it.chatId}" }) { chat ->
+            OverviewChatRow(
+                item = chat,
+                isGeneral = false,
+                today = today,
+                onClick = { onSelectChat(chat.chatId) },
+            )
+          }
         }
       }
     }

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,7 @@ object ChatMessageTestTags {
   const val AUTHOR_TIME = "chatMessageAuthorTime"
   const val AVATAR = "chatMessageAvatar"
   const val DELETE = "chatMessageDelete"
+  const val PENDING_INDICATOR = "chatMessagePendingIndicator"
 }
 
 /**
@@ -132,6 +135,7 @@ fun ChatMessageRow(
           textColor = textColor,
           shape = shape,
           isCurrentUser = false,
+          isPending = message.isPending,
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
           position = position,
@@ -147,6 +151,7 @@ fun ChatMessageRow(
           textColor = textColor,
           shape = shape,
           isCurrentUser = true,
+          isPending = message.isPending,
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
           position = position,
@@ -203,6 +208,7 @@ private fun MessageContentColumn(
     textColor: Color,
     shape: RoundedCornerShape,
     isCurrentUser: Boolean,
+    isPending: Boolean,
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
     position: Duration?,
@@ -211,12 +217,30 @@ private fun MessageContentColumn(
   Column(
       horizontalAlignment = if (isCurrentUser) Alignment.End else Alignment.Start,
   ) {
-    Text(
-        text = "$authorName · $formattedTime".uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 2.dp).testTag(ChatMessageTestTags.AUTHOR_TIME),
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(bottom = 2.dp),
+    ) {
+      Text(
+          text =
+              if (isPending)
+                  "$authorName · $formattedTime · ${stringResource(R.string.chat_message_pending)}"
+                      .uppercase()
+              else "$authorName · $formattedTime".uppercase(),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag(ChatMessageTestTags.AUTHOR_TIME),
+      )
+      if (isPending) {
+        Icon(
+            imageVector = Icons.Outlined.Schedule,
+            contentDescription = stringResource(R.string.chat_message_pending),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(12.dp).testTag(ChatMessageTestTags.PENDING_INDICATOR),
+        )
+      }
+    }
     Surface(
         color = bubbleColor,
         shape = shape,

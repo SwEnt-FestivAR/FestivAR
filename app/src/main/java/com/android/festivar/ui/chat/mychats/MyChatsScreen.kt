@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.mychats
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.chat.ChatRow
+import com.android.festivar.ui.components.offline.OfflineBanner
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.TouchingRowsSpacing
@@ -98,35 +100,38 @@ fun MyChatsContent(
         )
       }
   ) { pd ->
-    RefreshableStateList(
-        isLoading = uiState.isLoading,
-        hasNoItems = uiState.hasNoChats,
-        errorMessage = uiState.errorMsg?.let { stringResource(it) },
-        onRefresh = onRefresh,
-        emptyState = {
-          EmptyState(
-              icon = R.drawable.ic_forum,
-              title = stringResource(R.string.my_chats_empty_title),
-              subtitle = stringResource(R.string.my_chats_empty_subtitle),
-              modifier = Modifier.testTag(MyChatsScreenTestTags.EMPTY_STATE),
+    Column(modifier = Modifier.fillMaxSize().padding(pd)) {
+      OfflineBanner()
+      RefreshableStateList(
+          isLoading = uiState.isLoading,
+          hasNoItems = uiState.hasNoChats,
+          errorMessage = uiState.errorMsg?.let { stringResource(it) },
+          onRefresh = onRefresh,
+          emptyState = {
+            EmptyState(
+                icon = R.drawable.ic_forum,
+                title = stringResource(R.string.my_chats_empty_title),
+                subtitle = stringResource(R.string.my_chats_empty_subtitle),
+                modifier = Modifier.testTag(MyChatsScreenTestTags.EMPTY_STATE),
+            )
+          },
+          modifier = Modifier.fillMaxSize().padding(top = 4.dp),
+          listTestTag = MyChatsScreenTestTags.CHAT_LIST,
+          // No floating button to scroll the last row above
+          contentPadding = PaddingValues(horizontal = 20.dp),
+          itemSpacing = TouchingRowsSpacing,
+      ) {
+        items(uiState.chats, key = { it.eventId }) { item ->
+          ChatRow(
+              name = item.eventTitle,
+              lastMessage = item.lastMessage,
+              lastMessageAuthor = item.lastMessageAuthor,
+              isLastMessageOwn = item.isLastMessageOwn,
+              today = today,
+              onClick = { onSelectEvent(item.eventId) },
+              modifier = Modifier.testTag(MyChatsScreenTestTags.chatRow(item.eventId)),
           )
-        },
-        modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
-        listTestTag = MyChatsScreenTestTags.CHAT_LIST,
-        // No floating button to scroll the last row above
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        itemSpacing = TouchingRowsSpacing,
-    ) {
-      items(uiState.chats, key = { it.eventId }) { item ->
-        ChatRow(
-            name = item.eventTitle,
-            lastMessage = item.lastMessage,
-            lastMessageAuthor = item.lastMessageAuthor,
-            isLastMessageOwn = item.isLastMessageOwn,
-            today = today,
-            onClick = { onSelectEvent(item.eventId) },
-            modifier = Modifier.testTag(MyChatsScreenTestTags.chatRow(item.eventId)),
-        )
+        }
       }
     }
   }
