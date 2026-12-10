@@ -77,6 +77,7 @@ private fun WaitingRecording(recording: PendingRecording.Waiting) {
       onTogglePlay = {},
       modifier = Modifier.fillMaxWidth(),
       enabled = false,
+      waveform = recording.waveform,
   )
 }
 
@@ -223,7 +224,10 @@ internal fun VoiceNoteRecordBarRecordingPreview() {
 @Composable
 internal fun VoiceNoteRecordBarWaitingPreview() {
   VoiceNoteBarPreviewScreen(
-      VoiceNoteUiState(canManage = true, pending = PendingRecording.Waiting(Duration.ofSeconds(7)))
+      VoiceNoteUiState(
+          canManage = true,
+          pending = PendingRecording.Waiting(Duration.ofSeconds(7), previewNote.waveform),
+      )
   )
 }
 
