@@ -141,7 +141,7 @@ Used in: `ui/announcement/AnnouncementForm.kt` ([[Announcements]]); `ui/chat/Cha
 File `ui/components/forms/FormBars.kt`: the bars that the event forms and the task forms share. Each form passes its own tags. The save button has one look for every form: the Figma one, with a beige disabled state.
 
 - `FormTopBar(title, backDescription, tags, onBack)`: a `TopAppBar` with the title and an outlined back arrow.
-- `FormSaveBar(submit, canSubmit, errorMsg, tags, onSubmit, isSaving = false)`: the error line above the save button. While `isSaving` the button shows a spinner instead of its text, only when the tags have a `savingIndicator`.
+- `FormSaveBar(submit, canSubmit, errorMsg, tags, onSubmit, isSaving = false, buttonPadding)`: the error line above the save button. While `isSaving` the button shows a spinner instead of its text, only when the tags have a `savingIndicator`. `buttonPadding` is the space around the button: the position screen of a task ([[Event and task maps]]) passes none, as its sheet has margins of its own.
 - `Modifier.formColumn(padding, fieldsPadding)`: fills the screen, scrolls, and keeps the fields `fieldsPadding` from the edges.
 - `FormBarTags(title, backButton, submitButton, saveError, savingIndicator = null)`: the test tags of the bars.
 
