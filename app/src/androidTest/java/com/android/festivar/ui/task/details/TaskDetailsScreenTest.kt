@@ -276,6 +276,27 @@ class TaskDetailsScreenTest {
         .assertIsDisplayed()
   }
 
+  /**
+   * Breaks if a tap on a task deleted while its details are open answers "save failed" with the old
+   * task and its buttons still shown, instead of saying it is gone with a Close that leaves once.
+   */
+  @Test
+  fun aTaskDeletedWhileOpenIsSaidToBeGoneAndCloseLeaves() {
+    var backs = 0
+    showScreen(onBack = { backs++ })
+    runBlocking { repository.deleteTask(task.taskId) }
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).performClick()
+    composeTestRule.waitUntil(5_000) { exists(TaskDetailsScreenTestTags.GONE) }
+
+    assertFalse(exists(TaskDetailsScreenTestTags.TITLE))
+    assertFalse(exists(TaskDetailsScreenTestTags.TAKE_BUTTON))
+    assertFalse(exists(TaskDetailsScreenTestTags.ERROR_MESSAGE))
+    assertEquals(0, backs)
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.GONE_CLOSE).performClick()
+    assertEquals(1, backs)
+  }
+
   /** Breaks if the back button does not call onBack once. */
   @Test
   fun backIsForwarded() {

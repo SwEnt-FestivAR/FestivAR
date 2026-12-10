@@ -352,7 +352,8 @@ fun ChatContent(
     }
   }
   var heldMessageId by rememberSaveable { mutableStateOf<String?>(null) }
-  // Only one of the user's messages that is still there can be held.
+  // Only one of the user's messages that is still there can be held. The rows already offer it on
+  // those alone: checking the author here is only a safety net.
   val held =
       state.chat?.messages?.firstOrNull {
         it.messageId == heldMessageId && it.authorId == currentUserId
@@ -671,9 +672,22 @@ private fun ChatMessagesList(
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
             modifier = if (message.messageId == heldMessageId) heldHighlight else fadedIfHolding,
-            onHold = if (isCurrentUser) ({ onHoldMessage(message.messageId) }) else null,
+            // While a message is held, a tap on any bubble reaches the list and keeps it.
+            onHold =
+                if (isCurrentUser && heldMessageId == null) {
+                  { onHoldMessage(message.messageId) }
+                } else {
+                  null
+                },
             isPlaying = isPlaying,
-            onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            onTogglePlay = {
+              // While a message is held, a tap only closes the sheet.
+              if (heldMessageId != null) {
+                onHoldMessage(null)
+              } else {
+                voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) }
+              }
+            },
             position = position,
         )
       }

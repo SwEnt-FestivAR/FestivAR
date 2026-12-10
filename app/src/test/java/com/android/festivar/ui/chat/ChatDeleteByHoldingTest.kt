@@ -2,7 +2,9 @@
 package com.android.festivar.ui.chat
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -60,18 +62,20 @@ class ChatDeleteByHoldingTest {
           MessageContent.Voice(VoiceNote("n", VOICE_URL, VOICE_LENGTH, sentAt, WAVEFORM)),
       )
 
+  private var shown by mutableStateOf(emptyList<ChatMessage>())
   private val isOnline = mutableStateOf(true)
   private val errorMsg = mutableStateOf<Int?>(null)
   private var retries = 0
 
   private fun show(vararg messages: ChatMessage) {
+    shown = messages.toList()
     composeTestRule.setContent {
       CompositionLocalProvider(LocalIsOnline provides isOnline.value) {
         AppTheme {
           ChatContent(
               state =
                   ChatUiState(
-                      chat = Chat("c1", "e1", messages = messages.toList(), members = listOf(ME)),
+                      chat = Chat("c1", "e1", messages = shown, members = listOf(ME)),
                       isLoading = false,
                       isMember = true,
                       errorMsg = errorMsg.value,
@@ -155,6 +159,18 @@ class ChatDeleteByHoldingTest {
     assertEquals(emptyList<String>(), deleted)
   }
 
+  /** Breaks if a tap on another of my messages does not keep the held one. */
+  @Test
+  fun tappingAnotherOfMyMessagesClosesTheSheet() {
+    show(text("first", ME, "First"), text("second", ME, "Second"))
+
+    hold("First")
+    composeTestRule.onNodeWithText("Second").performClick()
+
+    assertNoSheet()
+    assertEquals(emptyList<String>(), deleted)
+  }
+
   /** Breaks if the message of someone else can be held or offers to delete it. */
   @Test
   fun someoneElsesMessageCannotBeDeleted() {
@@ -195,6 +211,18 @@ class ChatDeleteByHoldingTest {
     assertNoSheet()
   }
 
+  /** Breaks if a play button still plays while the sheet is open. */
+  @Test
+  fun tappingPlayWhileHoldingOnlyClosesTheSheet() {
+    show(text("mine", ME, "Mine"), voice)
+
+    hold("Mine")
+    sheetButton(VoiceNoteTestTags.VOICE_NOTE_PLAY).performClick()
+
+    assertNoSheet()
+    assertEquals(emptyList<String>(), played)
+  }
+
   /** Breaks if a voice message cannot be deleted by holding it. */
   @Test
   fun holdingAVoiceMessageOffersToDeleteIt() {
@@ -213,6 +241,19 @@ class ChatDeleteByHoldingTest {
     show(*Array(MORE_THAN_A_SCREEN) { text("m$it", ME, "Message $it") })
 
     hold(LAST_MESSAGE)
+
+    composeTestRule.onNodeWithText(LAST_MESSAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if a message that arrives scrolls the held one out of sight. */
+  @Test
+  fun anArrivingMessageDoesNotScrollTheHeldOneAway() {
+    show(*Array(MORE_THAN_A_SCREEN) { text("m$it", ME, "Message $it") })
+
+    hold(LAST_MESSAGE)
+    composeTestRule.runOnIdle {
+      shown += List(MORE_THAN_A_SCREEN) { text("new$it", OTHER, "New $it") }
+    }
 
     composeTestRule.onNodeWithText(LAST_MESSAGE).assertIsDisplayed()
   }

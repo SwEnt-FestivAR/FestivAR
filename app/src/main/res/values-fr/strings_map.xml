@@ -25,5 +25,8 @@
         <item quantity="many">%1$d sur %2$d personnes</item>
         <item quantity="other">%1$d sur %2$d personnes</item>
     </plurals>
+    <string name="task_location_title">Où se trouve cette tâche ?</string>
+    <string name="task_location_hint">Touchez la carte là où se fait la tâche.</string>
+    <string name="task_location_save">Placer ici</string>
     <string name="task_location_save_failed">Impossible d\'enregistrer le lieu. Réessayez.</string>
 </resources>

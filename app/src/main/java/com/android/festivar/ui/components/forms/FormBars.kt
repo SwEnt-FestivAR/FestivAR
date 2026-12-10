@@ -102,6 +102,7 @@ fun FormTopBar(
  * @param submit The text of the button.
  * @param canSubmit Whether the button can be pressed.
  * @param errorMsg The string resource of the error shown above the button, or null for none.
+ * @param buttonPadding The space around the button. A parent with margins of its own passes none.
  */
 @Composable
 fun FormSaveBar(
@@ -111,6 +112,11 @@ fun FormSaveBar(
     tags: FormBarTags,
     onSubmit: () -> Unit,
     isSaving: Boolean = false,
+    buttonPadding: PaddingValues =
+        PaddingValues(
+            horizontal = SaveButtonHorizontalPadding,
+            vertical = SaveButtonVerticalPadding,
+        ),
 ) {
   Column {
     errorMsg?.let {
@@ -124,10 +130,7 @@ fun FormSaveBar(
         enabled = canSubmit,
         modifier =
             Modifier.fillMaxWidth()
-                .padding(
-                    horizontal = SaveButtonHorizontalPadding,
-                    vertical = SaveButtonVerticalPadding,
-                )
+                .padding(buttonPadding)
                 .height(SaveButtonHeight)
                 .testTag(tags.submitButton),
         shape = RoundedCornerShape(SaveButtonCornerRadius),
