@@ -94,7 +94,7 @@ class TaskLocationViewModel(
           if (event.allowsEditing(task)) {
             it.copy(cameraCenter = event.location?.position ?: EPFL_LOCATION, isLoading = false)
           } else {
-            it.copy(canEdit = false)
+            it.copy(canEdit = false, isLoading = false)
           }
         }
       } catch (e: CancellationException) {
