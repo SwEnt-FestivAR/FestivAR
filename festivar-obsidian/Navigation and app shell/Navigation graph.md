@@ -58,7 +58,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `JoinEvent` | none | `JoinEventScreen` (`JoinEventViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onJoinEvent` |
 | `EventDetails/{eventId}` | `eventId` | `EventDetailsScreen` (`EventDetailsViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onSelectEvent`; `JoinEventNavigator.onOpenEvent`; `CreateEventNavigator.onCreated` |
 | `EditEvent/{eventId}` | `eventId` | `EditEventScreen` (`EditEventViewModel`) | `eventGraph` | yes | `EventDetailsNavigator.onEdit` |
-| `EventLocation/{eventId}` | `eventId` | `EventLocationScreen` (`EventLocationViewModel`) | `eventGraph` | yes | Nothing yet: the "Set position" button of the event details is still to come |
+| `EventLocation/{eventId}` | `eventId` | `EventLocationScreen` (`EventLocationViewModel`) | `eventGraph` | yes | `EventDetailsNavigator.onSetPositionClicked` |
 | `Ar/{eventId}?title={title}` | `eventId`; `title`, default `""` | `ArRoute` (no ViewModel created in the graph) | `eventGraph` | yes | `EventDetailsNavigator.onArClicked` |
 | `TaskOverview/{eventId}` | `eventId` | `TaskOverviewScreen` (`TaskOverviewViewModel`) | `taskGraph` | yes | `EventDetailsNavigator.onTasksButtonClicked` |
 | `CreateTask/{eventId}` | `eventId` | `CreateTaskScreen` (`CreateTaskViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onAddTask` |
