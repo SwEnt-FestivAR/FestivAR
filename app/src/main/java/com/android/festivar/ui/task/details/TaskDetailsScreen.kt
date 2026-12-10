@@ -270,8 +270,9 @@ fun TaskDetailsContent(
         val status = checkNotNull(state.status)
         Column(verticalArrangement = Arrangement.spacedBy(PageSpacing)) {
           state.errorMsg?.let { ErrorLine(stringResource(it), onDismissError) }
-          Body(task, status) { showPeople = true }
+          Body(task, status)
           VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
+          PeopleOnTask(task) { showPeople = true }
           task.location?.let { TaskMapCard(it.position, it.name, { onMapClicked(task.taskId) }) }
         }
       }
@@ -338,7 +339,7 @@ private val VoiceNoteUiState.hasBottomContent: Boolean
   get() = playbackFailed || showRecordBar
 
 @Composable
-private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
+private fun Body(task: Task, status: TaskStatus) {
   Row(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -377,6 +378,11 @@ private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.DESCRIPTION),
     )
   }
+}
+
+/** The "On this task" card, only when someone took [task]. */
+@Composable
+private fun PeopleOnTask(task: Task, onOpenPeople: () -> Unit) {
   if (task.assignees.isNotEmpty()) {
     PeopleCard(
         stringResource(R.string.details_on_this_task),

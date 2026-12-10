@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<!-- The logo is the launcher icon look: an ink burst on a lime tile with corners of radius 22/96 of
+     the side, the same in both modes. The burst at 0.99 is the launcher's 0.66 x 108/72 (the
+     launcher shows 72 of its 108dp), centred on the hub of its rays (20.146, 20.160) like
+     ic_launcher_foreground. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="40dp"
     android:height="40dp"
     android:viewportWidth="40"
     android:viewportHeight="40">
   <path
-      android:pathData="@string/logo_burst_path"
-      android:fillColor="@color/logo_burst"/>
+      android:fillColor="@color/logo_tile"
+      android:pathData="@string/logo_tile_path"/>
+  <group
+      android:scaleX="0.99"
+      android:scaleY="0.99"
+      android:translateX="0.05546"
+      android:translateY="0.0416">
+    <path
+        android:fillColor="@color/logo_burst"
+        android:pathData="@string/logo_burst_path"/>
+  </group>
 </vector>

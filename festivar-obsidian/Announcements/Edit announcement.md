@@ -28,7 +28,7 @@ The form that changes the title, the description and the priority of an existing
 
 Because `updatedAt` changes on save, an edited announcement moves to the top of its day (or to today's section) in the [[Announcement feed]].
 
-There is no offline handling in this code beyond the timeout above.
+Offline, saving is greyed out and the typed text is kept: see [[Announcement form]].
 
 ## Screen
 

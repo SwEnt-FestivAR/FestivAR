@@ -3,7 +3,12 @@
 package com.android.festivar.model.chat
 
 import android.util.Log
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangeKind
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.PendingChangesStoreProvider
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -14,11 +19,27 @@ const val CHAT_COLLECTION_PATH = "chats"
 private const val TAG = "ChatRepositoryFirebase"
 
 /**
- * Firestore-backed [ChatRepository] that persists chats and their messages and members.
+ * The fields of a chat only the actions change, as sending a message: an edit neither sends nor
+ * compares them, so that a message sent since does not refuse it.
+ */
+val CHAT_ACTION_FIELDS = setOf("messages")
+
+/**
+ * Firestore-backed [ChatRepository] that persists chats and their messages and members. A chat is
+ * read with the edit and the messages still waiting for it in [pendingChanges], and offline an edit
+ * or a message is kept there until it is sent.
  *
  * @param db Firestore instance used to access chat documents.
+ * @param pendingChanges where the changes made offline wait; the store of the app by default.
+ * @param isOnline tells whether the app is online; the connectivity of the app by default.
  */
-class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository {
+class ChatRepositoryFirebase(
+    private val db: FirebaseFirestore,
+    private val pendingChanges: () -> PendingChangesStore = { PendingChangesStoreProvider.store },
+    private val isOnline: () -> Boolean = {
+      ConnectivityRepositoryProvider.repository.isOnline.value
+    },
+) : ChatRepository {
   private val chatCollection
     get() = db.collection(CHAT_COLLECTION_PATH)
 
@@ -28,7 +49,7 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
 
   override suspend fun getAllChats(): List<Chat> {
     val documents = chatCollection.getOrThrowIfNotCached().documents
-    val retVal = documents.map { documentToChat(it) }
+    val retVal = documents.map { withWaitingChanges(documentToChat(it)) }
     return retVal
   }
 
@@ -41,14 +62,14 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
       )
       throw NoSuchElementException("Chat '$chatId' does not exist.")
     }
-    val chat = documentToChat(document)
+    val chat = withWaitingChanges(documentToChat(document))
     return chat
   }
 
   override suspend fun getChatsForEvent(eventId: String): List<Chat> {
     val eventChatsDoc =
         chatCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents
-    val eventChats = eventChatsDoc.map { documentToChat(it) }
+    val eventChats = eventChatsDoc.map { withWaitingChanges(documentToChat(it)) }
     return eventChats
   }
 
@@ -76,6 +97,11 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
       )
       throw IllegalArgumentException("The edited Chat must keep its existing chatId.")
     }
+    // Behind an edit still waiting, the edit waits too, so that they are sent in order.
+    if (!isOnline() || pendingChanges().isWaiting(CHAT_COLLECTION_PATH, chatId)) {
+      keepEdit(chatId, newValue)
+      return
+    }
     val document = chatCollection.document(chatId)
     db.runTransaction { transaction ->
           if (!transaction.get(document).exists()) {
@@ -85,12 +111,69 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
             )
             throw NoSuchElementException("Chat '$chatId' does not exist.")
           }
+          // Only what an edit changes: a message sent meanwhile is kept.
           transaction.update(
               document,
-              toFirestoreData(newValue),
+              mapOf("name" to newValue.name, "members" to newValue.members),
           )
         }
         .await()
+  }
+
+  /**
+   * Keeps the edit of chat [chatId] until it is sent, with the chat as the phone has it, so that it
+   * is sent only if no one changed its name or its members since. Returns once it is kept, without
+   * the server.
+   *
+   * @throws NoSuchElementException if the chat does not exist.
+   * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
+   *   chat was never loaded.
+   */
+  private suspend fun keepEdit(chatId: String, newValue: Chat) {
+    val stored = chatCollection.document(chatId).getOrThrowIfNotCached()
+    if (!stored.exists()) throw NoSuchElementException("Chat '$chatId' does not exist.")
+    pendingChanges()
+        .add(
+            PendingChange(
+                id = UUID.randomUUID().toString(),
+                collection = CHAT_COLLECTION_PATH,
+                documentId = chatId,
+                kind = PendingChangeKind.EDIT,
+                // The whole chat but its messages, as for the other documents: once an edit is
+                // sent, an edit merged into it meanwhile is compared with these data.
+                data =
+                    stored.data.orEmpty() - CHAT_ACTION_FIELDS +
+                        mapOf("name" to newValue.name, "members" to newValue.members),
+                // Not used when an edit of the chat already waits: the store keeps the base of
+                // that one, the chat as the phone had it before the first edit.
+                baseData = stored.data,
+            )
+        )
+  }
+
+  /**
+   * [chat] as the changes still waiting for it leave it, so that what was done offline is shown at
+   * once. Only for the reads: a write made from it would send them before their turn.
+   */
+  private fun withWaitingChanges(chat: Chat): Chat = withWaitingMessages(withWaitingEdit(chat))
+
+  /** [chat] with the messages still waiting for it. One already stored is shown once. */
+  private fun withWaitingMessages(chat: Chat): Chat =
+      pendingChanges().waitingMessages(chat.chatId).fold(chat) { shown, message ->
+        if (shown.messages.any { it.messageId == message.messageId }) shown
+        else shown.addMessage(message)
+      }
+
+  /** [chat] as the edit still waiting for it leaves it. */
+  private fun withWaitingEdit(chat: Chat): Chat {
+    val edit =
+        pendingChanges().changes.value.firstOrNull {
+          it.collection == CHAT_COLLECTION_PATH && it.documentId == chat.chatId
+        } ?: return chat
+    return chat.copy(
+        name = edit.data["name"] as? String ?: chat.name,
+        members = (edit.data["members"] as? List<*>)?.filterIsInstance<String>() ?: chat.members,
+    )
   }
 
   override suspend fun deleteChat(chatId: String) {
@@ -110,6 +193,15 @@ class ChatRepositoryFirebase(private val db: FirebaseFirestore) : ChatRepository
   }
 
   override suspend fun addMessage(chatId: String, message: ChatMessage) {
+    // Behind a message of the chat still waiting, it waits too, so that they are sent in order.
+    val store = pendingChanges()
+    if (!isOnline() || store.waitingMessages(chatId).isNotEmpty()) {
+      // Checked on the chat as the phone has it: a chat that does not exist or a duplicated id
+      // throws, and nothing is kept.
+      getChat(chatId).addMessage(message)
+      store.add(WaitingMessage(chatId, message).toPendingChange())
+      return
+    }
     try {
       updateChat(chatId) { it.addMessage(message) }
     } catch (e: FirebaseFirestoreException) {
