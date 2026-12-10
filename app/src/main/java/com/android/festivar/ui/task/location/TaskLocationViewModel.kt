@@ -131,12 +131,12 @@ class TaskLocationViewModel(
         val task = withTimeout(saveTimeoutMs.milliseconds) { tasksRepository.getTask(taskId) }
         val event =
             withTimeout(saveTimeoutMs.milliseconds) { eventsRepository.getEvent(task.eventId) }
+        // editTask overwrites the whole task, so a take or a completion saved by someone else
+        // between the read above and the write can be lost:
+        // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
         if (!event.allowsEditing(task)) {
           Log.w(LOG_TAG, "The current user can no longer edit task $taskId")
           _uiState.update { it.copy(isSaving = false, canEdit = false) }
-          // editTask overwrites the whole task, so a take or a completion saved by someone else
-          // since
-          // the read above can be lost: https://github.com/SwEnt-FestivAR/FestivAR/issues/186
         } else if (store(task.copy(location = location))) {
           _uiState.update { it.copy(isSaving = false, isSaved = true) }
         } else {
