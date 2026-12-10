@@ -474,6 +474,21 @@ class TaskLocationViewModelTest {
     assertNull(viewModel.uiState.value.errorMsg)
   }
 
+  /** Breaks if a check of a write which gets no answer keeps the spinner for ever. */
+  @Test
+  fun save_whenTheCheckTakesTooLong_showsTheError() = runTest {
+    val viewModel = chosen()
+    tasks.editGate = CompletableDeferred()
+    viewModel.save()
+    runCurrent()
+    tasks.readGate = CompletableDeferred()
+
+    advanceUntilIdle()
+
+    assertEquals(R.string.task_location_save_failed, viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
   /** Breaks if a cancelled check of a write shows an error. */
   @Test
   fun save_whenTheCheckIsCancelled_showsNoError() = runTest {
