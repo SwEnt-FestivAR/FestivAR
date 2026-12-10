@@ -16,6 +16,7 @@ import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapSheetTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -36,6 +37,7 @@ class EventMapContentTest {
 
   private var backCalls = 0
   private val selected = mutableListOf<EventMapFilter>()
+  private val opened = mutableListOf<String>()
 
   private fun show(state: EventMapUIState) {
     composeTestRule.setContent {
@@ -45,6 +47,9 @@ class EventMapContentTest {
             onBack = { backCalls++ },
             onRetry = {},
             onSelectFilter = { selected += it },
+            onSelectTasks = {},
+            onClearSelection = {},
+            onOpenTask = { opened += it },
         )
       }
     }
@@ -203,5 +208,24 @@ class EventMapContentTest {
     show(withTasks.copy(canSeeTasks = false))
 
     assertNotOnScreen(*chips)
+  }
+
+  /** Breaks if the map has a task sheet before any pin is selected. */
+  @Test
+  fun withNoSelectedPin_showsNoTaskSheet() {
+    show(withTasks)
+
+    assertNotOnScreen(MapSheetTestTags.SHEET)
+  }
+
+  /** Breaks if the sheet of the selected pin is missing, or "Open" does not report its task. */
+  @Test
+  fun withASelectedPin_showsItsTasksAndOpensThem() {
+    show(withTasks.copy(selectedTaskIds = setOf(previewEventTasks[0].taskId)))
+
+    composeTestRule.onNodeWithTag(MapSheetTestTags.SHEET).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TaskSheetTestTags.OPEN_TASK).performClick()
+
+    assertEquals(listOf(previewEventTasks[0].taskId), opened)
   }
 }
