@@ -9,7 +9,7 @@ tags: [festivar]
 FestivAR (`com.android.festivar`) is a Kotlin/Android festival and event manager. In the code as
 it is, users create and join events, the members of an event get roles, create tasks and take them
 themselves, publish announcements and chat, and the location of an event or a task is shown on a
-map. No screen places elements on a map of the event site (`Task.spot` is stored but no screen sets it)
+map. No screen places elements on a plan of the event site (`Task.spot` is stored but no screen sets it)
 and no screen assigns a task to another user. The
 notes describe the production code as it is on `main` (commit `f7b09acd`, 2026-12-04; `git diff f7b09acd` shows what changed since). Tests are not covered.
 

@@ -4,8 +4,11 @@ package com.android.festivar.navigation.task
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 
-/** Where the full-screen map of a task can go: back to where it was opened from. */
-class TaskMapNavigator(
+/**
+ * Where the full-screen maps of a task, its map and its position screen, can go: back to where they
+ * were opened from.
+ */
+class TaskMapsNavigator(
     private val navController: NavHostController,
     private val backStackEntry: NavBackStackEntry,
 ) {

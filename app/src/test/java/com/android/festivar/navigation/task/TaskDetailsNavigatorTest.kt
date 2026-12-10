@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
 import androidx.navigation.NavHostController
@@ -68,6 +69,19 @@ class TaskDetailsNavigatorTest {
     navigator.onMapClicked("t1")
 
     verify { navController.navigate(AppScreens.taskMap("t1"), capture(options)) }
+    assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
+  }
+
+  /**
+   * Breaks if "Pin it" opens another screen than the one placing that task, or can open it twice.
+   */
+  @Test
+  fun pinOpensTheTaskLocationRouteSingleTop() {
+    val options = slot<NavOptionsBuilder.() -> Unit>()
+
+    navigator.onPinLocation("t1")
+
+    verify { navController.navigate(AppScreens.taskLocation("t1"), capture(options)) }
     assertTrue(navOptions(options.captured).shouldLaunchSingleTop())
   }
 }

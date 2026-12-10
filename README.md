@@ -149,13 +149,15 @@ The map needs a Google Maps key to show its tiles. The app builds, runs and pass
 
 ---
 
-## Code Review
+## Contribution Guidelines
+
+### Code Review
 Code reviews should follow these [guidelines](https://github.com/swent-epfl/public/blob/main/project/README.md#reviewing-code).
 Don't forget to delete branches after merging in main.
 
 ---
 
-## New branches should be named following these guidelines:
+### New branches should be named following these guidelines:
 - New feature: feature/feature-name (ex: feature/map-screen)
 - Bugfix: bugfix/short-desc (ex: bugfix/voice-notes-delete-with-tasks)
 - Improvements: improvement/short-desc (ex: improvement/refactor)
@@ -166,12 +168,12 @@ Don't forget to delete branches after merging in main.
 
 ---
 
-## Issues
+### Issues
 When creating an issue, make sure to clearly describe the issue and specify the correct labels/types/priority...
 
 ---
 
-## Pull requests
+### Pull requests
 Follow the usual commit conventions, as seen in [class](https://drive.google.com/file/d/1JjXkOzGVbd-3MIclaial4zcmi67X0BMc/view).
 Add labels as done with issues.
 

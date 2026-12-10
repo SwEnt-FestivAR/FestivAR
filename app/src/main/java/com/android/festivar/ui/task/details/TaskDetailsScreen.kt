@@ -64,6 +64,7 @@ import com.android.festivar.ui.components.people.PeopleCard
 import com.android.festivar.ui.components.people.UserListBottomSheet
 import com.android.festivar.ui.components.people.UserTag
 import com.android.festivar.ui.components.people.peopleCount
+import com.android.festivar.ui.components.states.EmptyStateCard
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.page
 import com.android.festivar.ui.task.priorityLabelRes
@@ -121,16 +122,18 @@ object TaskDetailsScreenTestTags {
 /**
  * The details of a task, where the current user can take it, give it back (after a confirmation) or
  * finish it, listen to its voice note (a user who may edit the task can also record or delete it),
- * and everyone sees who took it in the read only "On this task" section. The task is loaded each
- * time the screen comes to the front, the first time included, so an edit shows on return. Swiping
- * down reloads it too. A user who may not see the task is sent back. A task or event deleted
- * meanwhile is said to be gone, with a button to close the screen. Leaving the screen or the app
- * stops the voice note and keeps a running recording to be sent or dropped.
+ * and everyone sees who took it in the read only "On this task" section. A task with a location
+ * shows it on a map card; without one, a user who may edit the task is invited to place it. The
+ * task is loaded each time the screen comes to the front, the first time included, so an edit shows
+ * on return. Swiping down reloads it too. A user who may not see the task is sent back. A task or
+ * event deleted meanwhile is said to be gone, with a button to close the screen. Leaving the screen
+ * or the app stops the voice note and keeps a running recording to be sent or dropped.
  *
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
  * @param onEdit Called with the task id when a user who may edit it taps the edit button.
  * @param onMapClicked Called with the task id when the map card is tapped, to open the full map.
+ * @param onPinLocation Called with the task id when a user who may edit it asks to place it.
  * @param onTaskDeleted Called after the task is deleted successfully.
  */
 @Composable
@@ -139,6 +142,7 @@ fun TaskDetailsScreen(
     onBack: () -> Unit = {},
     onEdit: (String) -> Unit = {},
     onMapClicked: (String) -> Unit = {},
+    onPinLocation: (String) -> Unit = {},
     onTaskDeleted: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -164,6 +168,7 @@ fun TaskDetailsScreen(
       onDismissError = viewModel::clearError,
       onEdit = onEdit,
       onMapClicked = onMapClicked,
+      onPinLocation = onPinLocation,
   )
 }
 
@@ -188,6 +193,7 @@ fun TaskDetailsContent(
     onDismissError: () -> Unit = {},
     onEdit: (String) -> Unit = {},
     onMapClicked: (String) -> Unit = {},
+    onPinLocation: (String) -> Unit = {},
     onDeleteTask: () -> Unit = {},
     voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
     voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
@@ -273,7 +279,18 @@ fun TaskDetailsContent(
           Body(task, status)
           VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
           PeopleOnTask(task) { showPeople = true }
-          task.location?.let { TaskMapCard(it.position, it.name, { onMapClicked(task.taskId) }) }
+          val location = task.location
+          if (location != null) {
+            TaskMapCard(location.position, location.name, { onMapClicked(task.taskId) })
+          } else if (state.canEdit) {
+            EmptyStateCard(
+                title = stringResource(R.string.details_pin_title),
+                subtitle = stringResource(R.string.details_pin_subtitle),
+                actionLabel = stringResource(R.string.details_pin_action),
+                onAction = { onPinLocation(task.taskId) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+          }
         }
       }
     }
@@ -679,6 +696,14 @@ internal fun TaskDetailsVoiceNoteVolunteerPreview() {
         voiceNote = VoiceNoteUiState(note = previewNote),
     )
   }
+}
+
+/** A task without a location, seen by a user who may edit it: the invitation to place it. */
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+internal fun TaskDetailsNoLocationPreview() {
+  val state = previewState(TaskStatus.OPEN).copy(task = previewTask.copy(location = null))
+  AppTheme { TaskDetailsContent(state) }
 }
 
 /** The load failed: nothing to show, so the error offers Retry. */
