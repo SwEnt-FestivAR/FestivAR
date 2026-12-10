@@ -49,6 +49,7 @@
     <string name="event_details_kick">Exclure</string>
     <string name="event_details_change_role_title">Changer le rôle de %1$s</string>
     <string name="event_details_current_role">Actuel</string>
+    <string name="event_details_roles_link">Découvrir ce que fait chaque rôle</string>
     <string name="event_details_change_role_confirm_title">Nommer %1$s %2$s ?</string>
     <string name="event_details_change_role_confirm_message">%1$s recevra les permissions de ce rôle dans %2$s.</string>
     <string name="event_details_change_role_confirm_message_loses_tasks">%1$s recevra les permissions de ce rôle dans %2$s et perdra ses tâches.</string>
