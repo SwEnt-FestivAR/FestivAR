@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
 import org.junit.Assert.assertEquals
@@ -32,6 +33,12 @@ class AppScreensTest {
   @Test
   fun eventMapCarriesTheEventId() {
     assertEquals("EventMap/e1", AppScreens.eventMap("e1"))
+  }
+
+  /** Breaks if the event position route loses the event id that its screen reads. */
+  @Test
+  fun eventLocationCarriesTheEventId() {
+    assertEquals("EventLocation/e1", AppScreens.eventLocation("e1"))
   }
 
   /**
