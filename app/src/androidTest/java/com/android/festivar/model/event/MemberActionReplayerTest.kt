@@ -198,7 +198,10 @@ class MemberActionReplayerTest {
 
     assertTrue(bob in rolesOnTheServer())
     assertEquals(listOf(bob), assigneesOnTheServer())
-    assertEquals(1, sync.refused.value.size)
+    val refused = sync.refused.value
+    assertEquals(1, refused.size)
+    // Refused for the right, not for another failure of the replay.
+    assertTrue(refused.single().reason, "This member cannot kick" in refused.single().reason)
   }
 
   /** Breaks if a take made offline after a kick is not shown, or not sent after the kick. */
