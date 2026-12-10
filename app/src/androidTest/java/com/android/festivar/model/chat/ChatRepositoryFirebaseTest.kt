@@ -101,6 +101,27 @@ class ChatRepositoryFirebaseTest {
     }
   }
 
+  /** Breaks if an edit made from an old copy of a chat erases a message sent meanwhile. */
+  @Test
+  fun editChat_keepsAMessageSentMeanwhile() = runBlocking {
+    val chat =
+        Chat(
+            chatId = "chat-test-${UUID.randomUUID()}",
+            eventId = "event-test",
+            members = listOf("u1"),
+        )
+    repository.addChat(chat)
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hello"))
+    repository.addMessage(chat.chatId, message)
+
+    repository.editChat(chat.chatId, chat.copy(name = "Bar", members = listOf("u1", "u2")))
+
+    assertEquals(
+        chat.copy(name = "Bar", members = listOf("u1", "u2"), messages = listOf(message)),
+        repository.getChat(chat.chatId),
+    )
+  }
+
   /** Breaks if event lookup omits chats or includes chats from another event. */
   @Test
   fun getChatsForEvent_returnsEveryLinkedChatOnly() = runBlocking {
