@@ -674,7 +674,14 @@ private fun ChatMessagesList(
                   null
                 },
             isPlaying = isPlaying,
-            onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            onTogglePlay = {
+              // While a message is held, a tap only closes the sheet.
+              if (heldMessageId != null) {
+                onHoldMessage(null)
+              } else {
+                voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) }
+              }
+            },
             position = position,
         )
       }
