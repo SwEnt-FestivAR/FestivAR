@@ -24,8 +24,8 @@ import com.android.festivar.ui.theme.voiceNoteThumb
 internal val BAR_WIDTH = 3.dp
 internal val BAR_GAP = 3.dp
 internal val MAX_BAR_HEIGHT = 22.dp
-private val THUMB_RADIUS = 6.dp
-private val PRESSED_THUMB_RADIUS = 9.dp
+internal val THUMB_RADIUS = 6.dp
+internal val PRESSED_THUMB_RADIUS = 9.dp
 
 /**
  * The waveform of a voice note: as many bars as the width allows, centred vertically.
