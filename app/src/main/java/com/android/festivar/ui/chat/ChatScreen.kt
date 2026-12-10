@@ -586,6 +586,7 @@ private fun ChatMessagesList(
             }
         val formattedTime = formatTime(message.sentAt.toLocalTime())
         val voiceContent = message.content as? MessageContent.Voice
+        val audioUrl = voiceContent?.voiceNote?.audioUrl
         val isPlaying =
             (voiceNoteState.player as? PlayerState.Playing)?.audioUrl ==
                 voiceContent?.voiceNote?.audioUrl
@@ -605,7 +606,7 @@ private fun ChatMessagesList(
             onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
             isPlaying = isPlaying,
             onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
-            onSeek = { to -> voiceContent?.voiceNote?.audioUrl?.let { url -> onSeek(url, to) } },
+            onSeek = { to -> audioUrl?.let { url -> onSeek(url, to) } },
             position = position,
         )
       }
