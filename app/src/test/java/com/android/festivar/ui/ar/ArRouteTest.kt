@@ -58,6 +58,24 @@ private const val TITLE = "Summer festival"
 private const val EVENT = "event-1"
 private const val USER = "user-1"
 
+private const val OTHER_OWNER = "owner-1"
+
+/** The stored event [EVENT], where [USER] has [role]. Another member owns it unless [USER] does. */
+private fun eventOf(role: Role): Event {
+  val start = ZonedDateTime.now()
+  val owner = if (role == Role.OWNER) USER else OTHER_OWNER
+  val roles = mapOf(owner to Role.OWNER, USER to role)
+  return Event(
+      eventId = EVENT,
+      ownerId = owner,
+      title = TITLE,
+      members = roles.keys.map { User(it) },
+      roles = roles,
+      startDate = start,
+      endDate = start.plusHours(2),
+  )
+}
+
 @RunWith(AndroidJUnit4::class)
 class ArRouteTest {
   @get:Rule val composeTestRule = createComposeRule()
@@ -67,7 +85,12 @@ class ArRouteTest {
   private var backs = 0
   private var camerasBuilt = 0
   private lateinit var arViewModel: ArViewModel
-  private val data = DataRepositoryLocal(authRepository = mockk<AuthRepository>())
+  /** The event seen by a visitor, who may look at its layout but not change it. */
+  private val data =
+      DataRepositoryLocal(
+          authRepository = mockk<AuthRepository>(),
+          eventsRepository = EventsRepositoryLocal(listOf(eventOf(Role.VISITOR))),
+      )
   private val noCompass =
       object : HeadingSource {
         override val headings = emptyFlow<Double>()
@@ -355,17 +378,7 @@ class ArRouteTest {
 
   /** The AR view of the owner of an event that has a stage, as the app shows it. */
   private fun setRouteOfAnOwnerWithAStage(): ArViewModel {
-    val start = ZonedDateTime.now()
-    val event =
-        Event(
-            eventId = EVENT,
-            ownerId = USER,
-            title = TITLE,
-            members = listOf(User(USER)),
-            roles = mapOf(USER to Role.OWNER),
-            startDate = start,
-            endDate = start.plusHours(2),
-        )
+    val event = eventOf(Role.OWNER)
     val objects = PlacedObjectsRepositoryLocal()
     runBlocking { objects.addObject(stage) }
     val viewModel =
