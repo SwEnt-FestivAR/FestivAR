@@ -9,9 +9,10 @@ import com.google.firebase.storage.storage
 const val STORAGE_RETRY_LIMIT_MS = 30_000L
 
 /**
- * Makes a file sent while the connection drops fail after [STORAGE_RETRY_LIMIT_MS]. Firebase
- * Storage retries for 10 minutes by default, during which the screen stays on "Sending"; once the
- * upload fails, the screen shows its error and its Retry.
+ * Makes a file sent while the connection drops fail after [STORAGE_RETRY_LIMIT_MS]. By default,
+ * Firebase Storage retries an upload for 10 minutes and the other operations (the download URL, a
+ * deletion) for 2 minutes, during which the screen stays on "Sending"; once the upload fails, the
+ * screen shows its error and its Retry.
  */
 object StorageRetries {
   /** Sets the retry limits of [storage]. It runs once, when the app process starts. */
