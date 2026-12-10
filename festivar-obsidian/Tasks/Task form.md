@@ -23,7 +23,7 @@ Fields, from top to bottom:
 | People needed | "People needed" | A stepper, also typeable, from 1 (`MIN_MAX_ASSIGN`) to 999 (`MAX_MAX_ASSIGN`). The buttons stop at both ends and have the content descriptions "Fewer people" and "More people". An empty or out-of-range typed value is kept as 0 (`NO_PEOPLE`) and shows "Between 1 and 999 people", so the number of before does not stay behind a field that shows something else. The Edit form can show "Fewer than the people already assigned" under it. |
 | Estimated time | "Estimated time (minutes)" | Optional. Only digits are kept, at most 9 (`MAX_ESTIMATED_DIGITS`). A value of 0 shows "Enter at least 1 minute"; more than 99,999 (`MAX_ESTIMATED_MINUTES`) shows "At most 99,999 minutes". |
 
-A button at the bottom submits the form. Above it, a save or load error message is shown when there is one. While the screen is saving, every field is disabled.
+A button at the bottom submits the form. Above it, a save or load error message is shown when there is one. While the Create screen is saving, every field is disabled; the Edit screen only disables the button (see [[Edit task]]).
 
 Going back, with the system back or the top bar arrow, asks first when the form has unsaved changes: a discard dialog with the title given by the screen ("Discard this task?" by default). Confirming leaves; dismissing keeps editing.
 
