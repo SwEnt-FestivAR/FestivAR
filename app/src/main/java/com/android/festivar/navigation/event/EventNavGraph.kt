@@ -113,7 +113,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
     val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
-    val navigator = EventMapsNavigator(navController)
+    val navigator = EventMapsNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Keyed by user: what the map shows depends on their role in the event
       EventMapScreen(
@@ -129,7 +129,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
       route = "${AppScreens.EventLocation.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val navigator = EventMapsNavigator(navController)
+    val navigator = EventMapsNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val eventId = requireEventId(backStackEntry.arguments.textArgument("eventId"))
