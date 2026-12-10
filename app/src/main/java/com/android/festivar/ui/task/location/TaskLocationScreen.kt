@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -162,22 +165,29 @@ private fun PlaceHereButton(enabled: Boolean, isSaving: Boolean, onClick: () -> 
   }
 }
 
-/** Preview with a chosen place: use "Run Preview on Device" to see the map and the pin. */
+/**
+ * Preview with a chosen place, which can be moved and renamed as on the screen: use "Run Preview on
+ * Device" to see the map and the pin.
+ */
 @Preview(showBackground = true)
 @Composable
 internal fun TaskLocationContentPreview() {
+  var state by remember {
+    mutableStateOf(
+        TaskLocationUiState(
+            choice = PositionChoice(EPFL_LOCATION, "Stage, north corner"),
+            cameraCenter = EPFL_LOCATION,
+            isLoading = false,
+        )
+    )
+  }
   AppTheme {
     TaskLocationContent(
-        state =
-            TaskLocationUiState(
-                choice = PositionChoice(EPFL_LOCATION, "Stage, north corner"),
-                cameraCenter = EPFL_LOCATION,
-                isLoading = false,
-            ),
+        state = state,
         onBack = {},
         onRetry = {},
-        onMapClick = {},
-        onNameChange = {},
+        onMapClick = { state = state.copy(choice = state.choice.placeAt(it)) },
+        onNameChange = { state = state.copy(choice = state.choice.rename(it)) },
         onSave = {},
     )
   }
