@@ -91,6 +91,7 @@ class TaskLocationViewModelTest {
   private val tasks = ScriptedTasks(local)
   private val events = EventsRepositoryLocal(listOf(event))
   private var eventFailure: Exception? = null
+  private var eventGate: CompletableDeferred<Unit>? = null
   private val dataRepository =
       DataRepositoryLocal(
           FakeAuthRepository(),
@@ -98,6 +99,7 @@ class TaskLocationViewModelTest {
           eventsRepository =
               object : EventsRepository by events {
                 override suspend fun getEvent(eventId: String): Event {
+                  eventGate?.await()
                   eventFailure?.let { throw it }
                   return events.getEvent(eventId)
                 }
@@ -377,6 +379,20 @@ class TaskLocationViewModelTest {
   fun save_whenTheReadTakesTooLong_showsTheError() = runTest {
     val viewModel = chosen()
     tasks.readGate = CompletableDeferred()
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
+    assertEquals(R.string.task_location_save_failed, viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if an event which is never answered before saving keeps the spinner for ever. */
+  @Test
+  fun save_whenTheEventReadTakesTooLong_showsTheError() = runTest {
+    val viewModel = chosen()
+    eventGate = CompletableDeferred()
 
     viewModel.save()
     advanceUntilIdle()
