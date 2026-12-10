@@ -56,7 +56,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `EventsOverview` | none | `EventsOverviewScreen` (`EventsOverviewViewModel`) | `eventGraph` | yes | Start destination when signed in; `LoginNavigator.onSignedIn`; `SignUpNavigator.onSignUpSuccess`; Events tab (`BottomBarNavigator`) |
 | `CreateEvent` | none | `CreateEventScreen` (`CreateEventViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onAddEvent` |
 | `JoinEvent` | none | `JoinEventScreen` (`JoinEventViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onJoinEvent` |
-| `EventDetails/{eventId}` | `eventId` | `EventDetailsScreen` (`EventDetailsViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onSelectEvent`; `JoinEventNavigator.onOpenEvent` |
+| `EventDetails/{eventId}` | `eventId` | `EventDetailsScreen` (`EventDetailsViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onSelectEvent`; `JoinEventNavigator.onOpenEvent`; `CreateEventNavigator.onCreated` |
 | `EditEvent/{eventId}` | `eventId` | `EditEventScreen` (`EditEventViewModel`) | `eventGraph` | yes | `EventDetailsNavigator.onEdit` |
 | `Ar/{eventId}?title={title}` | `eventId`; `title`, default `""` | `ArRoute` (no ViewModel created in the graph) | `eventGraph` | yes | `EventDetailsNavigator.onArClicked` |
 | `TaskOverview/{eventId}` | `eventId` | `TaskOverviewScreen` (`TaskOverviewViewModel`) | `taskGraph` | yes | `EventDetailsNavigator.onTasksButtonClicked` |
@@ -98,7 +98,8 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `LoginNavigator` | `onReturnToLogin` | `popBackStack("Login", inclusive = false)`. Used by `ForgotPassword`. |
 | `SignUpNavigator` | `onSignInClick`, `onBackClick` | `popBackStack("Login", inclusive = false)`. |
 | `SignUpNavigator` | `onSignUpSuccess` | Navigates to `EventsOverview` and clears the whole back stack. |
-| `CreateEventNavigator` | `onBack`, `onCreated` | `popBackStack("EventsOverview", inclusive = false)`. In the graph both are wrapped in a `leave` lambda that only runs while this entry is the current one. |
+| `CreateEventNavigator` | `onBack` | `popBackStack("EventsOverview", inclusive = false)`. The navigator only acts while its entry (`backStackEntry`) is the current one. |
+| `CreateEventNavigator` | `onCreated(eventId)` | Navigates to the event details with `popUpTo("EventsOverview")` (not inclusive), so back from the event returns to the overview and skips the form, even one opened twice. The navigator only acts while its entry (`backStackEntry`) is the current one. |
 | `EventDetailsNavigator` | `onBack` | `popBackStack()`. |
 | `EventDetailsNavigator` | `onEventDeleted`, `onKicked` | `popBackStack("EventsOverview", inclusive = false)`. |
 | `EditEventNavigator` | `onBack`, `onSaved` | `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. |
@@ -109,6 +110,7 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `MyChatsNavigator` | `onSelectEvent(eventId)` | Navigates to `AppScreens.chatsOverview(eventId)` only while My chats is the current entry. |
 | `TaskOverviewNavigator`, `TaskDetailsNavigator`, `AnnouncementDetailsNavigator`, `ProfileNavigator`, `JoinEventNavigator` | `onBack` (`onTaskDeleted`) | Plain `popBackStack()`, without the guard. `EditTask` also uses a plain `popBackStack()` for `onBack` and `onSaved`. |
 | `TaskDetailsNavigator`, `AnnouncementDetailsNavigator` | `onEdit` | Navigate with `launchSingleTop = true`, so a double tap opens the edit screen once. |
+| `EventsOverviewNavigator` | `onSelectEvent`, `onJoinEvent`, `onAddEvent` | Navigate with `launchSingleTop = true`, so a double tap opens one destination. |
 | `ProfileNavigator` | `onSignedOut` | Navigates to `Login` and clears the whole back stack. |
 
 Tab navigation is described in [[Bottom bar]].

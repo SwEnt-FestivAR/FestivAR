@@ -47,6 +47,8 @@ import com.android.festivar.ui.components.forms.FestivarFieldError
 import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FormDiscard
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 
 /**
  * The texts that differ between the forms built on [AnnouncementFormContent].
@@ -179,7 +181,8 @@ class AnnouncementFormActions(
  * @param isSaving Whether a save is running. The button then shows a spinner described by
  *   [AnnouncementFormLabels.submitting].
  * @param isEditable Whether the inputs can be changed.
- * @param canSubmit Whether the button at the bottom can be pressed.
+ * @param canSubmit Whether the button at the bottom can be pressed. It is greyed out anyway while
+ *   the app is offline, with the typed texts kept.
  * @param errorMsg The save error shown above the button, or null when there is none.
  * @param actions What the user can do on the form.
  * @param labels The top bar title, the button text and the description of its spinner.
@@ -258,7 +261,10 @@ fun AnnouncementFormContent(
   }
 }
 
-/** The bottom of the form: the save error, when there is one, above the submit button. */
+/**
+ * The bottom of the form: the save error, when there is one, above the submit button. The button is
+ * greyed out while the app is offline, with a message under it.
+ */
 @Composable
 private fun AnnouncementFormSubmitBar(
     isSaving: Boolean,
@@ -275,35 +281,38 @@ private fun AnnouncementFormSubmitBar(
           modifier = Modifier.padding(horizontal = 20.dp).testTag(tags.saveError),
       )
     }
-    Button(
-        onClick = onSubmit,
-        enabled = canSubmit,
-        shape = RoundedCornerShape(12.dp),
-        // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
-        // would draw it grey with faded text.
-        colors =
-            ButtonDefaults.buttonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
+    OnlineOnly(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp)
-                .height(52.dp)
-                .testTag(tags.submitButton),
-    ) {
-      if (isSaving) {
-        val submitting = stringResource(labels.submitting)
-        CircularProgressIndicator(
-            modifier =
-                Modifier.size(16.dp)
-                    .semantics { contentDescription = submitting }
-                    .testTag(tags.savingIndicator),
-            color = MaterialTheme.colorScheme.onSurface,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
+                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp),
+        reason = OfflineReason.NEEDS_SERVER,
+    ) { online ->
+      Button(
+          onClick = onSubmit,
+          enabled = canSubmit && online,
+          shape = RoundedCornerShape(12.dp),
+          // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
+          // would draw it grey with faded text.
+          colors =
+              ButtonDefaults.buttonColors(
+                  disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                  disabledContentColor = MaterialTheme.colorScheme.onSurface,
+              ),
+          modifier = Modifier.fillMaxWidth().height(52.dp).testTag(tags.submitButton),
+      ) {
+        if (isSaving) {
+          val submitting = stringResource(labels.submitting)
+          CircularProgressIndicator(
+              modifier =
+                  Modifier.size(16.dp)
+                      .semantics { contentDescription = submitting }
+                      .testTag(tags.savingIndicator),
+              color = MaterialTheme.colorScheme.onSurface,
+              strokeWidth = 2.dp,
+          )
+        } else {
+          Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)
+        }
       }
     }
   }

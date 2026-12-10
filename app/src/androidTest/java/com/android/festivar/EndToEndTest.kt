@@ -354,10 +354,10 @@ class EndToEndTest {
   /**
    * Breaks if a new organizer, on the real app and the Firebase emulators, cannot sign up, open
    * Create from the empty events overview, fill the name, the days of tomorrow and the day after
-   * and the place, and create the event, or if the saved event does not return to the overview
-   * listed under the upcoming chip, does not open on its details with its title, or back from them
-   * does not return to the overview. It also breaks if, after signing out, the stored event does
-   * not list its creator as a member.
+   * and the place, and create the event, or if the saved event does not open on its details with
+   * its title, back from them returns to the form instead of the overview, or the overview does not
+   * list the event under the upcoming chip. It also breaks if, after signing out, the stored event
+   * does not list its creator as a member.
    */
   @Test
   fun aNewOrganizerSignsUpCreatesAnEventAndFindsIt() {
@@ -382,17 +382,16 @@ class EndToEndTest {
       Espresso.closeSoftKeyboard()
       composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
-      // A saved event returns to the overview and is listed under the upcoming chip
-      waitUntilTagExists(EventsOverviewScreenTestTags.UPCOMING_CHIP)
-      composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.UPCOMING_CHIP).performClick()
-      waitUntilTextExists(CREATED_EVENT_TITLE)
-      composeTestRule.onNodeWithText(CREATED_EVENT_TITLE).performClick()
+      // A saved event opens on its details, back skips the form, and the overview lists it
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       composeTestRule
           .onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME)
           .assertTextEquals(CREATED_EVENT_TITLE)
       Espresso.pressBack()
       waitUntilTagExists(EventsOverviewScreenTestTags.TITLE)
+      waitUntilTagExists(EventsOverviewScreenTestTags.UPCOMING_CHIP)
+      composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.UPCOMING_CHIP).performClick()
+      waitUntilTextExists(CREATED_EVENT_TITLE)
 
       signOutFromTheProfile(ORGANIZER_EMAIL)
 

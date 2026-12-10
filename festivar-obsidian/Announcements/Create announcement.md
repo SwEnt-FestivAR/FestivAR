@@ -2,6 +2,7 @@
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -27,7 +28,7 @@ The form that publishes a new announcement in an event: a title, a description a
 
 An event can hold at most 100 announcements (`MAX_ANNOUNCEMENTS_PER_EVENT`). Adding one more is refused by the repository and ends as "Unable to publish the announcement." A title over 80 or a description over 500 characters cannot even be built (`Announcement.init`), and the form never offers one (`isValid`).
 
-There is no offline handling in this code beyond the timeout above.
+Offline, saving is greyed out and the typed text is kept: see [[Announcement form]].
 
 ## Screen
 
