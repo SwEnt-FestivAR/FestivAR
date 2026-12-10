@@ -550,16 +550,22 @@ private fun TaskStatus.pillStyle(): PillStyle =
     }
 
 /**
- * "Sat 17 Oct, 09:30 to 09:50" ([rangeFormat] joins the times), or "Sat 17 Oct, 09:30" without an
- * end; null without a start.
+ * "Sat 17 Oct, 09:30 to 09:50" ([rangeFormat] joins the two), "Sat 17 Oct, 22:00 to Sun 18 Oct,
+ * 02:00" for an end on another day, or "Sat 17 Oct, 09:30" without an end; null without a start.
  */
 internal fun whenLine(task: Task, rangeFormat: String): String? {
   val start = task.startTime ?: return null
-  val end = task.endTime
-  val startText = formatTime(start.toLocalTime())
-  val times =
-      if (end != null) rangeFormat.format(startText, formatTime(end.toLocalTime())) else startText
-  return "${formatDate(start.toLocalDate())}, $times"
+  val startDate = formatDate(start.toLocalDate())
+  val startTime = formatTime(start.toLocalTime())
+  val end = task.endTime ?: return "$startDate, $startTime"
+  val endTime = formatTime(end.toLocalTime())
+  if (end.toLocalDate() == start.toLocalDate()) {
+    return "$startDate, ${rangeFormat.format(startTime, endTime)}"
+  }
+  return rangeFormat.format(
+      "$startDate, $startTime",
+      "${formatDate(end.toLocalDate())}, $endTime",
+  )
 }
 
 private val previewZone = ZoneId.of("Europe/Zurich")
