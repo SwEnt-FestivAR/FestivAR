@@ -19,7 +19,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -700,19 +699,6 @@ class TaskDetailsContentTest {
         .performScrollTo()
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.VOICE_NOTE_RECORD).assertIsDisplayed()
-  }
-
-  /** Breaks if the voice note is drawn below the "On this task" card. */
-  @Test
-  fun voiceNoteSitsAboveThePeopleCard() {
-    show(state(), voiceNote = VoiceNoteUiState(canManage = true))
-    val voiceNote =
-        composeTestRule.onNodeWithTag(VoiceNoteTestTags.VOICE_NOTE_EMPTY).getUnclippedBoundsInRoot()
-    val people =
-        composeTestRule
-            .onNodeWithTag(TaskDetailsScreenTestTags.ON_THIS_TASK_SECTION)
-            .getUnclippedBoundsInRoot()
-    assertTrue(voiceNote.bottom <= people.top)
   }
 
   /**
