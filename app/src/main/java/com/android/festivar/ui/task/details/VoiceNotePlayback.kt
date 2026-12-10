@@ -37,6 +37,11 @@ internal class VoiceNotePlayback(
     }
   }
 
+  /** Pauses the note if it is playing, so that it resumes where it was. */
+  fun pause() {
+    if (player.state.value is PlayerState.Playing) player.pause()
+  }
+
   /** Stops the note at [url] if the player is playing it or holding it paused. */
   fun stop(url: String) {
     if (isOn(url)) player.stop()

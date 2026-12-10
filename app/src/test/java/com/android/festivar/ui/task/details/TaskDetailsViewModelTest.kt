@@ -277,10 +277,11 @@ class TaskDetailsViewModelTest {
     assertEquals(TaskStatus.OPEN, vm.uiState.value.status)
   }
 
-  /** Breaks if a missing task is not reported as a load error, or dismissing clears it. */
+  /** Breaks if a failed load is not reported as a load error, or dismissing clears it. */
   @Test
-  fun missingTask_setsTheLoadErrorThatClearErrorKeeps() {
-    val vm = TaskDetailsViewModel("missing", me, dataRepository).also { it.load() }
+  fun failedLoad_setsTheLoadErrorThatClearErrorKeeps() {
+    repository.getFailure = IOException("offline")
+    val vm = viewModel(task())
     assertNull(vm.uiState.value.task)
     assertTrue(vm.uiState.value.hasLoadError)
     assertFalse(vm.uiState.value.isLoading)
@@ -1069,16 +1070,19 @@ class TaskDetailsViewModelTest {
     assertEquals(R.string.task_details_task_changed, vm.uiState.value.errorMsg)
   }
 
-  /** Breaks if taking a task deleted meanwhile keeps the screen open or shows an error. */
+  /**
+   * Breaks if taking a task deleted meanwhile keeps showing it, answers with the save error instead
+   * of saying it is gone, or writes.
+   */
   @Test
-  fun take_onATaskDeletedMeanwhile_leavesTheScreen() {
+  fun take_onATaskDeletedMeanwhile_saysItIsGone() {
     val vm = viewModel(task())
     runBlocking { repository.local.deleteTask("t1") }
 
     vm.take()
 
     assertNull(vm.uiState.value.task)
-    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertTrue(vm.uiState.value.isGone)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isUpdating)
     assertEquals(0, repository.editCalls)
@@ -1102,31 +1106,33 @@ class TaskDetailsViewModelTest {
     assertEquals(0, repository.editCalls)
   }
 
-  /** Breaks if giving back a task deleted meanwhile keeps the screen open or shows an error. */
+  /** Breaks if giving back a task deleted meanwhile keeps showing it, shows an error, or writes. */
   @Test
-  fun giveBack_onATaskDeletedMeanwhile_leavesTheScreen() {
+  fun giveBack_onATaskDeletedMeanwhile_saysItIsGone() {
     val vm = viewModel(task(assignees = listOf(me)))
     runBlocking { repository.local.deleteTask("t1") }
 
     vm.giveBack()
 
     assertNull(vm.uiState.value.task)
-    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertTrue(vm.uiState.value.isGone)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isUpdating)
     assertEquals(0, repository.editCalls)
   }
 
-  /** Breaks if marking done a task deleted meanwhile keeps the screen open or shows an error. */
+  /**
+   * Breaks if marking done a task deleted meanwhile keeps showing it, shows an error, or writes.
+   */
   @Test
-  fun markDone_onATaskDeletedMeanwhile_leavesTheScreen() {
+  fun markDone_onATaskDeletedMeanwhile_saysItIsGone() {
     val vm = viewModel(task(assignees = listOf(me)))
     runBlocking { repository.local.deleteTask("t1") }
 
     vm.markDone()
 
     assertNull(vm.uiState.value.task)
-    assertFalse(vm.uiState.value.permissions.seeTaskPermission)
+    assertTrue(vm.uiState.value.isGone)
     assertNull(vm.uiState.value.errorMsg)
     assertFalse(vm.uiState.value.isUpdating)
     assertEquals(0, repository.editCalls)

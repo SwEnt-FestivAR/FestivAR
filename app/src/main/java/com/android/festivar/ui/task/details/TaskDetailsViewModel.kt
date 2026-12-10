@@ -95,6 +95,8 @@ data class TaskDetailsPermissions(
  * @property showMarkDoneConfirmation true while asking for confirmation before marking the task
  *   done.
  * @property permissions what the current user can do on [task], updated by each load and save.
+ * @property isGone true once the task, or its event, was found to exist no more: [task] is dropped,
+ *   nothing can be done or loaded again, and the screen says so with a way out.
  */
 data class TaskDetailsUiState(
     val currentUserId: String,
@@ -107,6 +109,7 @@ data class TaskDetailsUiState(
     val showMarkDoneConfirmation: Boolean = false,
     val permissions: TaskDetailsPermissions = TaskDetailsPermissions(),
     val hasLoadError: Boolean = false,
+    val isGone: Boolean = false,
 ) {
   /** The badge of [task], computed from it so the two cannot differ; null while [task] is null. */
   val status: TaskStatus?
@@ -150,11 +153,11 @@ data class TaskDetailsUiState(
 /**
  * Holds the state of the Task details screen and applies its three actions: take the task, give it
  * back and mark it done. Each action saves its change through [dataRepository] and shows the task
- * only once saved. Each action first reads the latest stored task, and the screen leaves if it was
- * deleted. Taking and giving back also check it: if it changed so that the action no longer
- * applies, nothing is saved and its latest version is shown. They read the task again after saving,
- * since the stored assignee is the user's stored profile; marking done shows the completed task
- * directly.
+ * only once saved. Each action first reads the latest stored task, and the screen says the task is
+ * gone if it or its event was deleted. Taking and giving back also check it: if it changed so that
+ * the action no longer applies, nothing is saved and its latest version is shown. They read the
+ * task again after saving, since the stored assignee is the user's stored profile; marking done
+ * shows the completed task directly.
  *
  * It also gives the voice note of the task ([voiceNote]): everybody can play it, and only a user
  * who may edit the task can record, send and delete it.
@@ -198,11 +201,13 @@ class TaskDetailsViewModel(
    * Loads the task and its event, and the permissions of the current user in it; on failure
    * [TaskDetailsUiState.hasLoadError] is set and the version already shown, if any, stays shown
    * with its permissions. A user who may not see the task is not given it. A successful load clears
-   * a load error but keeps a save error. Does nothing while an action is saving or another load is
-   * running.
+   * a load error but keeps a save error. A task or event that exists no more sets
+   * [TaskDetailsUiState.isGone] instead of the load error. Does nothing while an action is saving,
+   * another load is running, or once the task is gone.
    */
   fun load() {
-    if (_uiState.value.isUpdating || loadJob?.isActive == true) return
+    val state = _uiState.value
+    if (state.isUpdating || state.isGone || loadJob?.isActive == true) return
     loadJob = viewModelScope.launch {
       _uiState.update { it.copy(isLoading = true) }
       try {
@@ -224,6 +229,8 @@ class TaskDetailsViewModel(
         }
       } catch (e: CancellationException) {
         throw e
+      } catch (e: NoSuchElementException) {
+        markGone(e)
       } catch (e: Exception) {
         Log.e(LOG_TAG, "Error loading task $taskId", e)
         _uiState.update { it.copy(isLoading = false, hasLoadError = true) }
@@ -308,8 +315,8 @@ class TaskDetailsViewModel(
   /**
    * Completes the latest stored task, so that what others changed in the meantime is kept. Does
    * nothing unless the task is yours, nothing is saved if the latest role of the user no longer
-   * lets them mark it done, and the screen leaves if the task was deleted. Offline, it is kept and
-   * done again on reconnect, and shown at once.
+   * lets them mark it done, and the screen says the task is gone if it was deleted. Offline, it is
+   * kept and done again on reconnect, and shown at once.
    */
   fun markDone() {
     _uiState.update { it.copy(showMarkDoneConfirmation = false) }
@@ -323,6 +330,7 @@ class TaskDetailsViewModel(
    * Deletes the task. Does nothing unless [TaskDetailsUiState.canDelete]. The permissions are read
    * again before deleting, as a role may have changed while the screen is open: if the latest role
    * no longer lets the user delete the task, nothing is deleted and the new permissions are shown.
+   * If the task or its event was deleted meanwhile, the screen says the task is gone.
    */
   fun deleteTask(onDeleted: () -> Unit = {}) {
     val before = _uiState.getAndUpdate {
@@ -336,7 +344,7 @@ class TaskDetailsViewModel(
 
     viewModelScope.launch {
       try {
-        val latest = latestPermissions(repository.getTask(taskId))
+        val latest = orGone { latestPermissions(repository.getTask(taskId)) } ?: return@launch
         if (!latest.deletePermission) {
           Log.w(LOG_TAG, "The current user can no longer delete task $taskId")
           _uiState.update { it.copy(permissions = latest, isUpdating = false) }
@@ -393,10 +401,10 @@ class TaskDetailsViewModel(
 
   /**
    * Reads the latest stored task once and checks that the action still applies on it. If the task
-   * was deleted, the screen leaves. If [stillStatus] is given and the task no longer has that
-   * badge, it is shown with a message saying that it changed. If [stillAllowed] is given and the
-   * latest role of the user no longer allows the action, the latest task is shown with the latest
-   * permissions, unless the user may no longer see it.
+   * or its event was deleted, the screen says the task is gone. If [stillStatus] is given and the
+   * task no longer has that badge, it is shown with a message saying that it changed. If
+   * [stillAllowed] is given and the latest role of the user no longer allows the action, the latest
+   * task is shown with the latest permissions, unless the user may no longer see it.
    *
    * @param stillStatus the badge the action needs, or null to not check it.
    * @param stillAllowed what the latest permissions must allow, or null to not check them.
@@ -409,13 +417,13 @@ class TaskDetailsViewModel(
       stillAllowed: ((TaskDetailsPermissions) -> Boolean)?,
   ): Boolean {
     if (stillStatus == null && stillAllowed == null) return true
-    val latestTask = readLatestTaskOrLeave() ?: return false
+    val latestTask = orGone { repository.getTask(taskId) } ?: return false
     if (stillStatus != null && _uiState.value.copy(task = latestTask).status != stillStatus) {
       showChangedTask(latestTask)
       return false
     }
     if (stillAllowed == null) return true
-    val latestPermissions = latestPermissions(latestTask)
+    val latestPermissions = orGone { latestPermissions(latestTask) } ?: return false
     if (stillAllowed(latestPermissions)) return true
     Log.w(LOG_TAG, "The latest role of the current user no longer allows this on $taskId")
     _uiState.update {
@@ -429,26 +437,35 @@ class TaskDetailsViewModel(
   }
 
   /**
-   * The task as it is stored now, or null if it was deleted meanwhile: it is then dropped and the
-   * right to see it taken away, so that the screen leaves.
+   * What [read] returns, or null if the task or its event it reads exists no more: the task is then
+   * marked gone ([markGone]).
    *
-   * @throws Exception If the task cannot be read for another reason: the action then fails as a
-   *   save.
+   * @throws Exception If [read] fails for another reason: the action then fails as a save.
    */
-  private suspend fun readLatestTaskOrLeave(): Task? =
+  private suspend fun <T : Any> orGone(read: suspend () -> T): T? =
       try {
-        repository.getTask(taskId)
+        read()
       } catch (e: NoSuchElementException) {
-        Log.w(LOG_TAG, "Task $taskId was deleted meanwhile", e)
-        _uiState.update {
-          it.copy(
-              task = null,
-              permissions = TaskDetailsPermissions(seeTaskPermission = false),
-              isUpdating = false,
-          )
-        }
+        markGone(e)
         null
       }
+
+  // The repositories throw NoSuchElementException for a task or an event that is not stored.
+  private fun markGone(e: NoSuchElementException) {
+    Log.w(LOG_TAG, "Task $taskId or its event exists no more", e)
+    _uiState.update {
+      it.copy(
+          task = null,
+          permissions = TaskDetailsPermissions(),
+          isLoading = false,
+          isUpdating = false,
+          errorMsg = null,
+          hasLoadError = false,
+          showMarkDoneConfirmation = false,
+          isGone = true,
+      )
+    }
+  }
 
   /**
    * Shows [latest], which changed so that the action no longer applies (e.g. done or full), with
@@ -518,6 +535,8 @@ class TaskDetailsViewModel(
       failed: Boolean = false,
       permissions: TaskDetailsPermissions? = null,
   ) = _uiState.update {
+    // A task that exists no more keeps the state markGone gave it, without the save error.
+    if (it.isGone) return@update it
     it.copy(
         task = updated ?: it.task,
         permissions = permissions ?: it.permissions,
@@ -536,7 +555,14 @@ class TaskDetailsViewModel(
     override fun startSaving(allowed: (TaskDetailsUiState) -> Boolean) =
         this@TaskDetailsViewModel.startSaving(allowed)
 
-    override suspend fun saveTask(updated: Task) = repository.editTask(taskId, updated)
+    // A task deleted meanwhile cannot take a voice note: the screen says it is gone.
+    override suspend fun saveTask(updated: Task) =
+        try {
+          repository.editTask(taskId, updated)
+        } catch (e: NoSuchElementException) {
+          markGone(e)
+          throw e
+        }
 
     override fun finishSaving(updated: Task?, failed: Boolean) =
         this@TaskDetailsViewModel.finishSaving(updated, failed)
