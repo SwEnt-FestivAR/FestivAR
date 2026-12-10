@@ -106,10 +106,10 @@ class TaskLocationViewModel(
     }
   }
 
-  /** Puts the pin on [position]. Ignored once a save has started. */
+  /** Puts the pin on [position]. Ignored while a save runs and once it has succeeded. */
   fun placeAt(position: GeoPosition) = edit { it.placeAt(position) }
 
-  /** Names the place [name]. Ignored once a save has started. */
+  /** Names the place [name]. Ignored while a save runs and once it has succeeded. */
   fun rename(name: String) = edit { it.rename(name) }
 
   private fun edit(change: (PositionChoice) -> PositionChoice) = _uiState.update {
