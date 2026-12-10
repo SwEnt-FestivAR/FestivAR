@@ -36,7 +36,9 @@ import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.event.JOIN_CODE_LENGTH
 import com.android.festivar.model.event.joinCodeOf
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
@@ -45,6 +47,7 @@ import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.offline.OfflineTestTags
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -99,10 +102,22 @@ class JoinEventScreenTest {
     }
   }
 
+  // FAKE: the in-memory events. STUB over it: getEvent, the first read of a join, waits for
+  // joinGate while it is not null, so a join can be kept running, and fails while joinFails.
+  private val localEvents = EventsRepositoryLocal(listOf(event))
+  private var joinGate: CompletableDeferred<Unit>? = null
+  private var joinFails = false
+  private val events =
+      object : EventsRepository by localEvents {
+        override suspend fun getEvent(eventId: String): Event {
+          joinGate?.await()
+          if (joinFails) throw IllegalStateException("offline")
+          return localEvents.getEvent(eventId)
+        }
+      }
+
   /** A view model joining [event] as a stored user who is not a member yet. */
-  private fun joinViewModel(
-      eventsRepository: EventsRepositoryLocal = EventsRepositoryLocal(listOf(event))
-  ): JoinEventViewModel {
+  private fun joinViewModel(eventsRepository: EventsRepository = events): JoinEventViewModel {
     val user = User(uid = "u1")
     return JoinEventViewModel(
         user.uid,
@@ -118,10 +133,11 @@ class JoinEventScreenTest {
       opened: MutableList<String>,
       online: State<Boolean> = mutableStateOf(true),
       viewModel: JoinEventViewModel = joinViewModel(),
+      onBack: () -> Unit = {},
   ) {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalIsOnline provides online.value) {
-        JoinEventScreen(viewModel = viewModel, onOpenEvent = { opened.add(it) })
+        JoinEventScreen(viewModel = viewModel, onBack = onBack, onOpenEvent = { opened.add(it) })
       }
     }
   }
@@ -132,6 +148,16 @@ class JoinEventScreenTest {
 
   private val needsServer
     get() = composeTestRule.onAllNodesWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+
+  /** Opens the screen, types the code of [event] and taps Join, with the join held by joinGate. */
+  private fun startAJoin(onBack: () -> Unit = {}) {
+    joinGate = CompletableDeferred()
+    screen(mutableListOf(), onBack = onBack)
+    composeTestRule
+        .onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT)
+        .performTextInput(joinCodeOf(event))
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.join(event.eventId)).performClick()
+  }
 
   /** Breaks if typing in the code field does not send the text to the ViewModel. */
   @Test
@@ -458,6 +484,50 @@ class JoinEventScreenTest {
     composeTestRule
         .onNode(hasContentDescription(string(R.string.join_event_code_so_far, "AB12")))
         .assertExists()
+  }
+
+  /** Breaks if a cell of the code can be tapped while a join is running. */
+  @Test
+  fun theCodeCellsAreDisabledWhileTheJoinIsRunning() {
+    content(JoinEventUIState(code = "VIDY26", matches = listOf(found), isJoining = true))
+
+    (0 until JOIN_CODE_LENGTH).forEach {
+      composeTestRule.onNodeWithTag(JoinEventScreenTestTags.cell(it)).assertIsNotEnabled()
+    }
+  }
+
+  /** Breaks if the user can leave while the join is still running. */
+  @Test
+  fun whileJoining_backDoesNothing() {
+    var backs = 0
+    startAJoin(onBack = { backs++ })
+
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.BACK).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(0, backs)
+  }
+
+  /** Breaks if the code, the cells, Join or back stay blocked once a join has failed. */
+  @Test
+  fun afterAFailedJoin_theFormAndBackWorkAgain() {
+    var backs = 0
+    joinFails = true
+    startAJoin(onBack = { backs++ })
+
+    joinGate?.complete(Unit)
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(JoinEventScreenTestTags.ERROR_MESSAGE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.CODE_INPUT).assertIsEnabled()
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.cell(0)).assertIsEnabled()
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.join(event.eventId)).assertIsEnabled()
+    composeTestRule.onNodeWithTag(JoinEventScreenTestTags.BACK).performClick()
+    assertEquals(1, backs)
   }
 
   /**
