@@ -4,6 +4,8 @@ package com.android.festivar.model.event
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.user.USER_COLLECTION_PATH
 import com.google.android.gms.tasks.Tasks
@@ -49,8 +51,8 @@ class EventRepositoryFirebaseFakeDbTest {
     ConnectivityRepositoryProvider.reset()
   }
 
-  /** Stores `e1`: any field not given here reads as absent. */
-  private fun eventIsStored() {
+  /** Stores `e1` with [extra] too: any field not given here reads as absent. */
+  private fun eventIsStored(extra: Map<String, Any?> = emptyMap()) {
     val fields =
         mapOf<String, Any?>(
             "eventId" to "e1",
@@ -61,13 +63,11 @@ class EventRepositoryFirebaseFakeDbTest {
             "tasks" to emptyList<String>(),
             "startDate" to "2026-07-01T14:00+02:00",
             "endDate" to "2026-07-02T00:00+02:00",
-        )
+        ) + extra
     val snapshot = mockk<DocumentSnapshot>(relaxed = true)
     every { snapshot.id } returns "e1"
     every { snapshot.exists() } returns true
-    every { snapshot.getString(any()) } answers { fields[firstArg()] as? String }
-    every { snapshot.get(any<String>()) } answers { fields[firstArg()] }
-    every { snapshot.getBoolean(any()) } returns null
+    every { snapshot.data } returns fields
     stores(events, "e1", snapshot)
   }
 
@@ -105,6 +105,84 @@ class EventRepositoryFirebaseFakeDbTest {
 
     store.add(MemberAction(MemberActionType.KICK, "e1", "alice", "bob").toPendingChange())
     assertEquals(stored.removeMember("bob"), repository(online = false).getEvent("e1"))
+    assertEquals(stored, repository(online = true).getEvent("e1"))
+  }
+
+  /** An edit of `e1` waiting in the store, with [data] as its new fields. */
+  private suspend fun editWaits(data: Map<String, Any?>) {
+    store.add(
+        PendingChange(
+            id = "edit",
+            collection = "events",
+            documentId = "e1",
+            kind = PendingChangeKind.EDIT,
+            data = data,
+            baseData = emptyMap(),
+        )
+    )
+  }
+
+  /**
+   * Breaks if a waiting edit is not shown, online or offline, or if it replaces the members, the
+   * roles, the tasks, the chats or the announcements of the server, which only actions change.
+   */
+  @Test
+  fun getEvent_showsTheWaitingEditWithoutItsActionFields() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    editWaits(
+        mapOf(
+            "title" to "Winter festival",
+            "description" to "Snow",
+            "members" to listOf("alice"),
+            "roles" to mapOf("alice" to "OWNER"),
+            "tasks" to listOf("t1"),
+            "chatIds" to listOf("other"),
+            "announcements" to listOf(mapOf("id" to "a1")),
+        )
+    )
+
+    val expected = stored.copy(title = "Winter festival", description = "Snow")
+    assertEquals(expected, repository(online = true).getEvent("e1"))
+    assertEquals(expected, repository(online = false).getEvent("e1"))
+  }
+
+  /** Breaks if, offline, a waiting edit hides a waiting kick, or the other way round. */
+  @Test
+  fun getEvent_offline_showsAWaitingEditAndAWaitingKickTogether() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    editWaits(mapOf("title" to "Winter festival"))
+    store.add(MemberAction(MemberActionType.KICK, "e1", "alice", "bob").toPendingChange())
+
+    assertEquals(
+        stored.copy(title = "Winter festival").removeMember("bob"),
+        repository(online = false).getEvent("e1"),
+    )
+  }
+
+  /** Breaks if a waiting edit drops a stored field it does not write, as the old `chatId`. */
+  @Test
+  fun getEvent_waitingEdit_keepsTheStoredFieldsItDoesNotWrite() = runTest {
+    eventIsStored(extra = mapOf("chatId" to "old-chat"))
+    editWaits(mapOf("title" to "Winter festival"))
+
+    assertEquals(listOf("old-chat"), repository(online = true).getEvent("e1").chatIds)
+  }
+
+  /** Breaks if an edit waiting for another event is shown on this one. */
+  @Test
+  fun getEvent_anEditOfAnotherEvent_isNotShown() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    store.add(
+        PendingChange(
+            id = "edit",
+            collection = "events",
+            documentId = "e2",
+            kind = PendingChangeKind.EDIT,
+            data = mapOf("title" to "Winter festival"),
+            baseData = emptyMap(),
+        )
+    )
+
     assertEquals(stored, repository(online = true).getEvent("e1"))
   }
 }
