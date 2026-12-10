@@ -3648,6 +3648,37 @@ class ChatViewModelTest {
     assertEquals(Duration.ofSeconds(7), vm.voiceNoteUiState.value.position)
   }
 
+  /** Breaks if moving the voice message that plays does not move the player to the position. */
+  @Test
+  fun seekToMovesThePlayingVoiceMessage() = runBlocking {
+    val player = FakeVoicePlayer()
+    val services = VoiceNoteServices(FakeVoiceRecorder(), FakeAudioRepository(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+
+    vm.togglePlay(FIRST_URL)
+    vm.seekTo(FIRST_URL, Duration.ofSeconds(7))
+
+    assertEquals(PlayerState.Playing(FIRST_URL), player.state.value)
+    assertEquals(Duration.ofSeconds(7), vm.voiceNoteUiState.value.position)
+  }
+
+  /**
+   * Breaks if moving a voice message that is not playing moves the one that plays instead, or
+   * starts it instead of loading it paused at the position.
+   */
+  @Test
+  fun seekToLoadsAnotherVoiceMessagePausedThere() = runBlocking {
+    val player = FakeVoicePlayer()
+    val services = VoiceNoteServices(FakeVoiceRecorder(), FakeAudioRepository(), player)
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = services)
+
+    vm.togglePlay(FIRST_URL)
+    vm.seekTo(SECOND_URL, Duration.ofSeconds(7))
+
+    assertEquals(PlayerState.Paused(SECOND_URL), player.state.value)
+    assertEquals(Duration.ofSeconds(7), vm.voiceNoteUiState.value.position)
+  }
+
   /**
    * A relaxed player that is at the start of its note: its position is a real flow, so that the
    * voice state of the chat, which combines it, is given.
@@ -3656,4 +3687,10 @@ class ChatViewModelTest {
       mockk<VoicePlayer>(relaxed = true).also {
         every { it.position } returns MutableStateFlow(Duration.ZERO)
       }
+
+  private companion object {
+    /** Two voice messages of the chat. */
+    const val FIRST_URL = "https://example.com/first.m4a"
+    const val SECOND_URL = "https://example.com/second.m4a"
+  }
 }

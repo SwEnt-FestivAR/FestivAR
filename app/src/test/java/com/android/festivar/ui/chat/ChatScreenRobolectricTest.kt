@@ -20,6 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -1505,10 +1509,32 @@ class ChatScreenRobolectricTest {
     durations()[1].assertTextEquals("0:14")
   }
 
-  /** Shows a chat with two voice messages of 14 s, the [player] being 5 s into one of them. */
-  private fun showVoiceMessages(player: PlayerState) {
+  /**
+   * Breaks if tapping the waveform of a voice message does not move that message, at the place
+   * tapped.
+   */
+  @Test
+  fun tappingTheWaveformOfAVoiceMessageMovesThatMessage() {
+    var seek: Pair<String, Duration>? = null
+    showVoiceMessages(PlayerState.Idle, onSeek = { url, to -> seek = url to to })
+
+    composeTestRule
+        .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))[1]
+        .performTouchInput { click(center) }
+
+    assertEquals(SECOND_VOICE_URL to Duration.ofSeconds(7), seek)
+  }
+
+  /**
+   * Shows a chat with two voice messages of 14 s, the [player] being 5 s into one of them, and
+   * gives their moves to [onSeek].
+   */
+  private fun showVoiceMessages(
+      player: PlayerState,
+      onSeek: (String, Duration) -> Unit = { _, _ -> },
+  ) {
     val voiceMessages =
-        listOf(FIRST_VOICE_URL, "https://x/second.m4a").mapIndexed { index, url ->
+        listOf(FIRST_VOICE_URL, SECOND_VOICE_URL).mapIndexed { index, url ->
           ChatMessage(
               messageId = "v$index",
               authorId = "u1",
@@ -1541,6 +1567,7 @@ class ChatScreenRobolectricTest {
                     player = player,
                     position = Duration.ofSeconds(5),
                 ),
+            onSeek = onSeek,
         )
       }
     }
@@ -1565,5 +1592,7 @@ class ChatScreenRobolectricTest {
   private companion object {
     /** The voice message that the player plays in the voice message tests. */
     const val FIRST_VOICE_URL = "https://x/first.m4a"
+    /** The other voice message of the voice message tests. */
+    const val SECOND_VOICE_URL = "https://x/second.m4a"
   }
 }
