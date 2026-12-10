@@ -17,7 +17,7 @@ Fields, from top to bottom:
 |---|---|---|
 | Title | "Title" | Required. Once the title was edited and is blank, the error "Give the task a title" is shown. Default maximum length of `FestivarTextField` (80). |
 | Description | "Description, optional" | Multi-line, at most 500 characters (`LONG_TEXT_MAX_LENGTH`), with a counter. |
-| Location | "Location" | A `LocationSearchField`. The typed text is searched on Nominatim, but the screens do not list the matches yet. See [[Location search]]. |
+| Location | "Location" | A `LocationSearchField`: the typed text is searched on Nominatim and the matches are listed under the field; tapping one stores the place with its coordinates. See [[Location search]]. |
 | Dates and times | `FestivarDatesAndTimes` | A date without a time covers the whole day: the start is at 00:00 (`START_OF_DAY`) and the end at 23:59 (`END_OF_DAY`). When an end is set: if it is not strictly after the start, "Ends before it starts"; if it is in the past and the form does not allow the past, "Ends in the past". |
 | Priority | "Priority" | Chips "None", "Low", "Medium", "High", "Urgent". Default "None". |
 | People needed | "People needed" | A stepper, also typeable, from 1 (`MIN_MAX_ASSIGN`) to 999 (`MAX_MAX_ASSIGN`). The buttons stop at both ends and have the content descriptions "Fewer people" and "More people". An empty or out-of-range typed value is kept as 0 (`NO_PEOPLE`) and shows "Between 1 and 999 people", so the number of before does not stay behind a field that shows something else. The Edit form can show "Fewer than the people already assigned" under it. |
@@ -27,7 +27,7 @@ A button at the bottom submits the form. Above it, a save or load error message 
 
 Going back, with the system back or the top bar arrow, asks first when the form has unsaved changes: a discard dialog with the title given by the screen ("Discard this task?" by default). Confirming leaves; dismissing keeps editing.
 
-What `TaskFormState.toTask` saves: the title and the description are trimmed; `startTime` and `endTime` come from the range in the form's zone; `estimatedTime` is the minutes as a `Duration`; `priority` and `maxAssign` are copied. `location` is `selectedPlace`, or `null` for a text that is not the name of a stored place. No place can be picked yet, so the create form saves no location.
+What `TaskFormState.toTask` saves: the title and the description are trimmed; `startTime` and `endTime` come from the range in the form's zone; `estimatedTime` is the minutes as a `Duration`; `priority` and `maxAssign` are copied. `location` is the place selected in the Location field (`selectedPlace`), with its coordinates, or `null` when the text was typed without picking a place. Picking a place and then changing the text drops the place; the text of a field that loses the focus without a pick is blanked (see [[Location search]]).
 
 ## Screen
 
@@ -35,7 +35,7 @@ What `TaskFormState.toTask` saves: the title and the description are trimmed; `s
 
 - `TaskFormContent(state: TaskFormState, actions: TaskFormActions, labels: TaskFormLabels, canSubmit: Boolean, modifier, isSaving = false, errorMsg: Int? = null, maxAssignError: FieldError? = null, locationSuggestions: LocationSearchState = Idle)`: the stateless form. A `Scaffold` with `TaskFormTopBar`, `TaskFields` in a scrolling column, and a bottom bar with the error (`FestivarFieldError`) and the submit button.
 - `TaskFormActions`: a class of callbacks (`onBack`, `onTitleChange`, `onDescriptionChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onPriorityChange`, `onMaxAssignDecrease`, `onMaxAssignIncrease`, `onMaxAssignChange`, `onEstimatedMinutesChange`, `onRangeChange`, `onSubmit`), all defaulting to no-ops.
-- `taskFormActions(viewModel: TaskFormViewModel, onBack, onSubmit): TaskFormActions`: wires the setters of the ViewModel to the actions. `onLocationFocusLost` is not wired yet, so a typed text stays.
+- `taskFormActions(viewModel: TaskFormViewModel, onBack, onSubmit): TaskFormActions`: wires the setters of the ViewModel to the actions.
 - `taskDiscard(title, needsConfirmation = { true })` (`internal`): the `FormDiscard` of the task forms, with the task test tags. The screens pass it to the shared `FormBackHandling`, which installs the `BackHandler`, does nothing while a save runs, opens the discard dialog when `needsConfirmation`, or leaves. See [[Form back handling]].
 - `TaskFormTopBar(title, onBack)`: the shared `FormTopBar` with the task tags and the content description "Back".
 - `TaskFormLabels(title, submit)`: the two string resources that differ between the screens.

@@ -10,18 +10,27 @@
     android:viewportWidth="288"
     android:viewportHeight="288">
   <group
-      android:scaleX="0.94"
-      android:scaleY="0.94"
-      android:translateX="73.376"
-      android:translateY="30.222">
+      android:scaleX="0.855"
+      android:scaleY="0.855"
+      android:translateX="79.762"
+      android:translateY="54.026">
     <group
         android:scaleX="3"
         android:scaleY="3"
         android:translateX="15.132"
         android:translateY="0">
       <path
-          android:fillColor="@color/logo_burst"
-          android:pathData="@string/logo_burst_path" />
+          android:fillColor="@color/logo_tile"
+          android:pathData="@string/logo_tile_path" />
+      <group
+          android:scaleX="0.99"
+          android:scaleY="0.99"
+          android:translateX="0.05546"
+          android:translateY="0.0416">
+        <path
+            android:fillColor="@color/logo_burst"
+            android:pathData="@string/logo_burst_path" />
+      </group>
     </group>
     <group android:translateX="-11">
       <path

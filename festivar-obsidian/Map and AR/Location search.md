@@ -7,7 +7,7 @@ area: Map and AR
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Location search
 
-A location field for forms: the user types the name of a place, the app searches it on Nominatim (the OpenStreetMap geocoder) and lists the matches in a menu under the field; tapping one stores the place with its coordinates. The event and task ViewModels extend `LocationFormViewModel`, which owns a `FormLocationSearch`. The event forms are fully wired; the task forms draw the field but do not list the matches yet.
+A location field for forms: the user types the name of a place, the app searches it on Nominatim (the OpenStreetMap geocoder) and lists the matches in a menu under the field; tapping one stores the place with its coordinates. The create and edit forms of events and tasks are wired: their ViewModels extend `LocationFormViewModel`, which owns a `FormLocationSearch`.
 
 ## Behaviour
 
@@ -38,7 +38,7 @@ What the component does when it is fully wired (a ViewModel owns a `LocationSear
 What happens in the app today:
 - `EventFields` (create and edit event forms) draws `LocationSearchField` with the label of `R.string.create_event_field_location`. `CreateEventScreen` and `EditEventScreen` pass `locationSuggestions` from their ViewModel, and `onLocationSelect` and `onLocationFocusLost` to `selectLocation` and `onLocationFocusLost`: the menu opens and a text never picked is blanked when the field loses the focus.
 - `CreateEventViewModel` and `EditEventViewModel` hold `query` (the text of the field) and `selectedPlace` (the place to save, from `FormLocationSearch.locationFor`) and save `selectedPlace` as the event's `location`. `EditEventViewModel` seeds the stored place when it loads the event: on the first load, after a discard and after a save.
-- `TaskFields` (create and edit task forms, see [[Task form]]) draws `LocationSearchField` labelled "Location" (`create_task_field_location`), with `TaskFormTags.LOCATION_*` for the suggestions. `CreateTaskScreen` and `EditTaskScreen` do not pass `locationSuggestions` or `onLocationFocusLost` yet: no place is listed and a typed text stays, although typing already starts a search.
+- `TaskFields` (create and edit task forms, see [[Task form]]) draws `LocationSearchField` labelled "Location" (`create_task_field_location`), with `TaskFormTags.LOCATION_*` for the suggestions. `CreateTaskScreen` and `EditTaskScreen` pass `locationSuggestions` from their ViewModel and the selection and focus-lost callbacks, as the event forms do.
 - `CreateTaskViewModel` and `EditTaskViewModel` extend `TaskFormViewModel`, which holds `query` and `selectedPlace` in `TaskFormState` and saves `selectedPlace` as the task's `location`. `EditTaskViewModel` seeds the stored place when it loads the task.
 
 ## Screen
