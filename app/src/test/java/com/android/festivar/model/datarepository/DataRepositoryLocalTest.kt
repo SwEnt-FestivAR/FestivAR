@@ -18,6 +18,7 @@ import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
@@ -28,6 +29,7 @@ import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.task.details.FakeAudioRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import java.io.IOException
@@ -35,6 +37,7 @@ import java.time.Duration
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -789,6 +792,29 @@ class DataRepositoryLocalTest {
     }
 
     assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a file is deleted while the unlink of its note would only be sent later. */
+  @Test
+  fun deleteTask_changeOfTheTaskStillWaiting_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    // A mock: the real store writes JSON, which a plain unit test cannot.
+    val waiting = mockk<PendingChangesStore>()
+    every { waiting.changes } returns MutableStateFlow(emptyList())
+    every { waiting.isWaiting(any(), "t1") } returns true
+    dataRepository =
+        DataRepositoryLocal(
+            mockk<AuthRepository>(),
+            tasksRepository,
+            eventsRepository,
+            usersRepository,
+            audioRepository = audioRepository,
+            pendingChanges = waiting,
+        )
+
+    assertFailsWithoutChanges(IllegalStateException::class.java) { dataRepository.deleteTask("t1") }
+
     assertTrue(audioRepository.deletions.isEmpty())
   }
 
