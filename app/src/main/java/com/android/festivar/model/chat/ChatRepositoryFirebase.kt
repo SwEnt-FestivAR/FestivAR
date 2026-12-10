@@ -139,7 +139,11 @@ class ChatRepositoryFirebase(
                 collection = CHAT_COLLECTION_PATH,
                 documentId = chatId,
                 kind = PendingChangeKind.EDIT,
-                data = mapOf("name" to newValue.name, "members" to newValue.members),
+                // The whole chat but its messages, as for the other documents: once an edit is
+                // sent, an edit merged into it meanwhile is compared with these data.
+                data =
+                    stored.data.orEmpty() - CHAT_ACTION_FIELDS +
+                        mapOf("name" to newValue.name, "members" to newValue.members),
                 // Not used when an edit of the chat already waits: the store keeps the base of
                 // that one, the chat as the phone had it before the first edit.
                 baseData = stored.data,
