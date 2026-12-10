@@ -140,18 +140,17 @@ class VoiceWaveformTest {
   }
 
   /**
-   * Breaks if the bars played are not darker, if the limit is not at the position, if a hidden
-   * thumb is drawn, or if accessibility services cannot read how much of the note was played.
+   * Breaks if the bars played are not darker, if the limit is not at the position, or if a hidden
+   * thumb is drawn.
    */
   @Test
-  fun halfPlayedWithoutThumbDarkensTheFirstHalfAndGivesTheProgress() {
+  fun halfPlayedWithoutThumbDrawsTheFirstHalfDarker() {
     draw(LOUD_BARS, width = widthFor(40), progress = 0.5f)
 
     assertTrue(played.luminance() < remaining.luminance())
     (0 until 20).forEach { assertEquals(played, colourOf(it)) }
     (20 until 40).forEach { assertEquals(remaining, colourOf(it)) }
-    assertFalse(isThumb(118))
-    composeTestRule.onNodeWithTag(WAVEFORM).assert(hasProgress(0.5f))
+    assertFalse(isThumb(MIDDLE))
   }
 
   /** Breaks if the last bars stay light when the whole note was played. */
@@ -168,14 +167,12 @@ class VoiceWaveformTest {
   /** Breaks if the thumb is not drawn where the note is, or is already big while not held. */
   @Test
   fun shownThumbIsDrawnSmallAtTheProgress() {
-    // The middle of the waveform, at half of the note, is the column 118; 7 pixels from it is
-    // outside a thumb of 6.
-    draw(emptyList(), width = 237, progress = 0.5f, showThumb = true)
+    draw(emptyList(), width = widthFor(40), progress = 0.5f, showThumb = true)
 
-    assertTrue(isThumb(118))
+    assertTrue(isThumb(MIDDLE))
     assertFalse(isThumb(10))
-    assertFalse(isThumb(230))
-    assertFalse(isThumb(125))
+    assertFalse(isThumb(widthFor(40) - 10))
+    assertFalse(isThumb(JUST_OUTSIDE_THE_THUMB))
   }
 
   /** Breaks if accessibility services cannot read how much of the note was played. */
@@ -189,10 +186,11 @@ class VoiceWaveformTest {
   /** Breaks if the thumb does not grow while it is held. */
   @Test
   fun heldThumbIsBigger() {
-    // 7 pixels from the middle of the thumb: outside a thumb of 6, inside a thumb of 9.
-    draw(emptyList(), width = 237, progress = 0.5f, showThumb = true, isPressed = true)
+    draw(emptyList(), width = widthFor(40), progress = 0.5f, showThumb = true, isPressed = true)
 
-    assertTrue(isThumb(125))
+    // Outside the thumb when it is not held, but inside it once it is held.
+    assertTrue(JUST_OUTSIDE_THE_THUMB - MIDDLE < PRESSED_THUMB_RADIUS.value)
+    assertTrue(isThumb(JUST_OUTSIDE_THE_THUMB))
   }
 
   private companion object {
@@ -212,5 +210,10 @@ class VoiceWaveformTest {
 
     /** The width that holds exactly [bars] bars: the last bar has no gap after it. */
     fun widthFor(bars: Int) = bars * STEP - BAR_GAP.value.toInt()
+
+    /** The middle column of a waveform of 40 bars, where the thumb is at half of the note. */
+    val MIDDLE = widthFor(40) / 2
+    /** The first column right of the middle that a thumb not held does not cover. */
+    val JUST_OUTSIDE_THE_THUMB = MIDDLE + THUMB_RADIUS.value.toInt() + 1
   }
 }
