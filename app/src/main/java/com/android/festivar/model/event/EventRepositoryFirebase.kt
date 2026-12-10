@@ -10,6 +10,8 @@ import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.offline.PendingChangesStoreProvider
 import com.android.festivar.model.task.TaskRepositoryFirebase
@@ -21,7 +23,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
-private const val EVENT_COLLECTION_PATH = "events"
+const val EVENT_COLLECTION_PATH = "events"
 private const val TAG = "EventRepositoryFirebase"
 private const val ANNOUNCEMENTS_FIELD = "announcements"
 private const val ROLES_FIELD = "roles"
@@ -30,13 +32,17 @@ private const val LOCATION_FIELD = "location"
 /**
  * The fields of an event that only actions change: joining, leaving, kicking, roles, tasks, chats
  * and announcements. An edit neither sends nor compares them, so that it does not undo an action
- * written since, and is not refused because of one.
+ * written since, and is not refused because of one. The old `chatId` of the events stored before
+ * `chatIds` is left the same way: nothing writes it anymore, so an edit kept after another one is
+ * sent, which no longer holds it, is not refused because of it.
  */
-val EVENT_ACTION_FIELDS = setOf("members", ROLES_FIELD, "tasks", "chatIds", ANNOUNCEMENTS_FIELD)
+val EVENT_ACTION_FIELDS =
+    setOf("members", ROLES_FIELD, "tasks", "chatIds", "chatId", ANNOUNCEMENTS_FIELD)
 
 /**
- * The [EventsRepository] stored in Firestore. Offline, an event, its tasks and its members are read
- * with the actions still waiting in [pendingChanges] (see [withMemberActions]).
+ * The [EventsRepository] stored in Firestore. An event is read with the edit still waiting for it
+ * in [pendingChanges], and offline its tasks and members are read with the actions still waiting
+ * too (see [withMemberActions]). Offline, an edit is kept there until it is sent.
  *
  * @param pendingChanges where the actions made offline wait; the store of the app by default.
  * @param isOnline tells whether the app is online; the connectivity of the app by default.
@@ -106,6 +112,12 @@ class EventRepositoryFirebase(
 
   override suspend fun editEvent(eventId: String, newValue: Event) {
     require(eventId == newValue.eventId) { "The edited Event must keep its existing eventId" }
+    // While an edit of the event waits, the next one waits behind it, so that they are sent in
+    // order.
+    if (!isOnline() || pendingChanges().isWaiting(EVENT_COLLECTION_PATH, eventId)) {
+      keepEdit(eventId, newValue)
+      return
+    }
     val document = eventCollection.document(eventId)
     db.runTransaction { transaction ->
           if (!transaction.get(document).exists()) {
@@ -114,6 +126,34 @@ class EventRepositoryFirebase(
           transaction.update(document, toFirestoreData(newValue))
         }
         .await()
+  }
+
+  /**
+   * Keeps the edit of event [eventId] until it is sent, with the event as the phone has it, so that
+   * it is sent only if no one changed the event since. The [EVENT_ACTION_FIELDS] are not kept: they
+   * change only through the actions, which a caller must keep or refuse themselves. Returns once it
+   * is kept, without the server.
+   *
+   * @throws NoSuchElementException if the event does not exist.
+   * @throws com.android.festivar.model.firestore.NotCachedException if the app is offline and the
+   *   event was never loaded.
+   */
+  private suspend fun keepEdit(eventId: String, newValue: Event) {
+    val stored = eventCollection.document(eventId).getOrThrowIfNotCached()
+    if (!stored.exists()) throw NoSuchElementException("Event '$eventId' does not exist.")
+    pendingChanges()
+        .add(
+            PendingChange(
+                id = UUID.randomUUID().toString(),
+                collection = EVENT_COLLECTION_PATH,
+                documentId = eventId,
+                kind = PendingChangeKind.EDIT,
+                data = toFirestoreData(newValue) - EVENT_ACTION_FIELDS,
+                // Not used when an edit of the event already waits: the store keeps the base of
+                // that one, the event as the phone had it before the first edit.
+                baseData = stored.data,
+            )
+        )
   }
 
   override suspend fun deleteEvent(eventId: String) {
