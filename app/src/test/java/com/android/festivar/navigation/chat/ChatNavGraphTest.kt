@@ -63,11 +63,29 @@ class ChatNavGraphTest {
       DataRepositoryLocal(
           authRepository =
               FakeAuthRepository(
-                  currentUser = mockk<FirebaseUser> { every { uid } returns userId }
+                  currentUser = mockk<FirebaseUser> { every { uid } returns userId },
               ),
           eventsRepository = EventsRepositoryLocal(listOf(event)),
           chatRepository = ChatRepositoryLocal(),
       )
+
+  private fun chatDataRepository(userId: String): DataRepositoryLocal {
+    val chat =
+        Chat(
+            chatId = "chat-1",
+            eventId = event.eventId,
+            name = "Bar Crew",
+            members = listOf(owner.uid, member.uid),
+        )
+    return DataRepositoryLocal(
+        authRepository =
+            FakeAuthRepository(
+                currentUser = mockk<FirebaseUser> { every { uid } returns userId },
+            ),
+        eventsRepository = EventsRepositoryLocal(listOf(event)),
+        chatRepository = ChatRepositoryLocal(listOf(chat)),
+    )
+  }
 
   /** A repository where [STAFF_ID], signed in, is a staff member of an event with its chat. */
   private fun staffDataRepository(): DataRepositoryLocal {
@@ -223,5 +241,86 @@ class ChatNavGraphTest {
       assertNull(navController.previousBackStackEntry)
     }
     composeTestRule.onNodeWithTag(MyChatsScreenTestTags.TITLE).assertIsDisplayed()
+  }
+
+  /** Breaks if an authorized user cannot navigate to edit chat and back. */
+  @Test
+  fun editChatRouteDisplaysEditScreenAndBackReturnsToPreviousScreen() {
+    lateinit var navController: NavHostController
+    val dataRepo = chatDataRepository(owner.uid)
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = "start") {
+          composable("start") {}
+          chatGraph(navController, dataRepo)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.editChat("chat-1")) }
+    composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).assertIsDisplayed()
+    assertEquals(
+        "${AppScreens.EditChat.name}/{chatId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+    assertEquals(
+        "chat-1",
+        navController.currentBackStackEntry?.arguments?.getString("chatId"),
+    )
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "start",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+  }
+
+  /** Breaks if a member without edit permissions can remain on the edit-chat route. */
+  @Test
+  fun editChatRouteReturnsToPreviousScreenWithoutPermission() {
+    lateinit var navController: NavHostController
+    val dataRepo = chatDataRepository(member.uid)
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = "start") {
+          composable("start") {}
+          chatGraph(navController, dataRepo)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.editChat("chat-1")) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentBackStackEntry?.destination?.route == "start"
+    }
+
+    assertEquals("start", navController.currentBackStackEntry?.destination?.route)
+  }
+
+  /** Breaks if saving an edit on the edit-chat route does not pop back to the previous screen. */
+  @Test
+  fun editChatRoutePopsOnSavedChat() {
+    lateinit var navController: NavHostController
+    val dataRepo = chatDataRepository(owner.uid)
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = "start") {
+          composable("start") {}
+          chatGraph(navController, dataRepo)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.editChat("chat-1")) }
+    composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatFormTestTags.SUBMIT).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "start",
+        navController.currentBackStackEntry?.destination?.route,
+    )
   }
 }
