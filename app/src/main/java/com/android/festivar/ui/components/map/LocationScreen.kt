@@ -1,16 +1,13 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,11 +21,154 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FormBackHandling
+import com.android.festivar.ui.components.forms.FormBarTags
+import com.android.festivar.ui.components.forms.FormSaveBar
+import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
+
+/**
+ * Which place a position screen is for, with what differs from one screen to another.
+ *
+ * @property title What the screen asks.
+ * @property hint How to choose, shown while there is no place.
+ * @property save The text of the button which saves the place.
+ * @property pinKind The kind of the pin of the place.
+ * @property saveTag The test tag of the button which saves.
+ * @property savingIndicatorTag The test tag of the spinner shown while saving.
+ * @property saveErrorTag The test tag of the error of a failed save.
+ */
+enum class LocationScreenKind(
+    @param:StringRes val title: Int,
+    @param:StringRes val hint: Int,
+    @param:StringRes val save: Int,
+    val pinKind: MapPinKind,
+    val saveTag: String,
+    val savingIndicatorTag: String,
+    val saveErrorTag: String,
+) {
+  /** The position screen of a task. */
+  TASK(
+      title = R.string.task_location_title,
+      hint = R.string.task_location_hint,
+      save = R.string.task_location_save,
+      pinKind = MapPinKind.TASK,
+      saveTag = TaskLocationScreenTestTags.PLACE_HERE,
+      savingIndicatorTag = TaskLocationScreenTestTags.SAVING_INDICATOR,
+      saveErrorTag = TaskLocationScreenTestTags.SAVE_ERROR,
+  )
+}
+
+/**
+ * A screen where a place is chosen on the map and saved.
+ *
+ * @param viewModel Holds the chosen place and saves it.
+ * @param kind Which place is chosen: it gives the texts, the pin and the test tags.
+ * @param onBack Called when the user goes back, which does nothing while the place is saved, or
+ *   cannot set the place.
+ * @param onSaved Called once the place is stored.
+ */
+@Composable
+fun LocationScreen(
+    viewModel: LocationViewModel,
+    kind: LocationScreenKind,
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val state by viewModel.uiState.collectAsState()
+  // Loading does nothing once loaded: resuming only retries a failed load.
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  // Read outside the effects: an effect which reads the state itself can see a newer value than its
+  // key, and would then leave twice.
+  val isSaved = state.isSaved
+  val canEdit = state.canEdit
+  LaunchedEffect(isSaved) { if (isSaved) onSaved() }
+  LaunchedEffect(canEdit) { if (!canEdit) onBack() }
+  FormBackHandling(isSaving = { state.isSaving }, onBack = onBack) { requestBack ->
+    LocationContent(
+        state = state,
+        kind = kind,
+        onBack = requestBack,
+        onRetry = viewModel::load,
+        onMapClick = viewModel::placeAt,
+        onNameChange = viewModel::rename,
+        onSave = viewModel::save,
+        modifier = modifier,
+    )
+  }
+}
+
+/** The space between the error of a failed save and the button. */
+private val ErrorGap = 8.dp
+
+/**
+ * The stateless content of a position screen: a spinner while it loads, an error with a retry if it
+ * could not be loaded, and otherwise the map where the place is chosen.
+ */
+@Composable
+internal fun LocationContent(
+    state: LocationUiState,
+    kind: LocationScreenKind,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onMapClick: (GeoPosition) -> Unit,
+    onNameChange: (String) -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val title = stringResource(kind.title)
+  val cameraCenter = state.cameraCenter
+  when {
+    state.isLoading -> MapLoadingScreen(title, onBack, modifier)
+    cameraCenter != null ->
+        PlaceLocationScreen(
+            state = state,
+            cameraCenter = cameraCenter,
+            kind = kind,
+            onBack = onBack,
+            onMapClick = onMapClick,
+            onNameChange = onNameChange,
+            onSave = onSave,
+            modifier = modifier.fillMaxSize(),
+        )
+    else ->
+        MapErrorScreen(
+            title = title,
+            message = stringResource(R.string.map_error),
+            hint = stringResource(R.string.map_error_hint),
+            onBack = onBack,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+  }
+}
+
+/**
+ * The preview of a position screen, from [initialState]. It keeps the place as the screen would, so
+ * the pin and the name can be tried on a device.
+ */
+@Composable
+internal fun PreviewLocationScreen(kind: LocationScreenKind, initialState: LocationUiState) {
+  var state by remember { mutableStateOf(initialState) }
+  AppTheme {
+    LocationContent(
+        state = state,
+        kind = kind,
+        onBack = {},
+        onRetry = {},
+        onMapClick = { state = state.copy(choice = state.choice.placeAt(it)) },
+        onNameChange = { state = state.copy(choice = state.choice.rename(it)) },
+        onSave = {},
+    )
+  }
+}
 
 /**
  * Test tags of [PlaceLocationScreen]. The back button, the sheet and the pin have those of
@@ -39,36 +179,34 @@ object PlaceLocationScreenTestTags {
 }
 
 /**
- * The content of the screens where a place is chosen on the map: a [FullScreenMap] that is tapped
- * to put the pin, and a [MapSheet] over it. Until a place is chosen, the sheet shows [title] and
- * [hint]. Then it shows [title], a field for the name of the place and the [action] slot.
+ * The map of a position screen: a [FullScreenMap] that is tapped to put the pin, and a [MapSheet]
+ * over it. Until a place is chosen, the sheet shows the title and the hint of the screen. Then it
+ * shows the title, a field for the name of the place and the button which saves it, with the error
+ * of a failed save above.
  *
- * It keeps no choice of its own: the screen gives the [choice] and updates it from the callbacks.
+ * It keeps no state of its own: the screen gives the [state] and updates it from the callbacks.
  *
- * @param choice The place being chosen.
+ * @param state The place being chosen, and how its save goes.
  * @param cameraCenter Where the camera starts. The camera moves back there when this changes, so it
- *   must not follow the [choice].
- * @param pinKind The kind of the pin of the place.
- * @param title What the screen asks, for example "Where is the event?".
- * @param hint How to choose, shown while there is no place.
+ *   must not follow the chosen place.
+ * @param kind Which place is chosen: it gives the texts, the pin and the test tags.
  * @param onBack Called when the user taps the back button.
  * @param onMapClick Called with the tapped position.
  * @param onNameChange Called with the text of the name field.
- * @param action Shown under the name field, for example the button that saves the place.
+ * @param onSave Called when the user saves the place.
  */
 @Composable
 fun PlaceLocationScreen(
-    choice: LocationChoice,
+    state: LocationUiState,
     cameraCenter: GeoPosition,
-    pinKind: MapPinKind,
-    title: String,
-    hint: String,
+    kind: LocationScreenKind,
     onBack: () -> Unit,
     onMapClick: (GeoPosition) -> Unit,
     onNameChange: (String) -> Unit,
+    onSave: () -> Unit,
     modifier: Modifier = Modifier,
-    action: @Composable ColumnScope.() -> Unit = {},
 ) {
+  val choice = state.choice
   var sheetHeight by remember { mutableIntStateOf(0) }
   val covered = with(LocalDensity.current) { sheetHeight.toDp() }
   Box(modifier) {
@@ -81,12 +219,12 @@ fun PlaceLocationScreen(
         contentPadding = PaddingValues(vertical = covered),
         onMapClick = onMapClick,
     ) {
-      choice.position?.let { MapPin(it, pinKind, centersOnTap = false) }
+      choice.position?.let { MapPin(it, kind.pinKind, centersOnTap = false) }
     }
     MapSheet(
-        title = title,
+        title = stringResource(kind.title),
         modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetHeight = it.height },
-        text = hint.takeIf { choice.position == null },
+        text = stringResource(kind.hint).takeIf { choice.position == null },
     ) {
       if (choice.position != null) {
         FestivarTextField(
@@ -96,7 +234,24 @@ fun PlaceLocationScreen(
             modifier = Modifier.testTag(PlaceLocationScreenTestTags.NAME_FIELD),
             maxLength = PLACE_NAME_MAX_LENGTH,
         )
-        action()
+        FormSaveBar(
+            submit = kind.save,
+            canSubmit = state.canSave,
+            errorMsg = state.errorMsg,
+            // The save bar reads no title or back button tag: the map has its own.
+            tags =
+                FormBarTags(
+                    title = MapSheetTestTags.TITLE,
+                    backButton = FullScreenMapTestTags.BACK_BUTTON,
+                    submitButton = kind.saveTag,
+                    saveError = kind.saveErrorTag,
+                    savingIndicator = kind.savingIndicatorTag,
+                ),
+            onSubmit = onSave,
+            isSaving = state.isSaving,
+            // The sheet has margins of its own: only an error needs to be kept off the button
+            buttonPadding = PaddingValues(top = if (state.errorMsg == null) 0.dp else ErrorGap),
+        )
       }
     }
   }
@@ -119,25 +274,18 @@ internal fun PlaceLocationScreenChosenPreview() {
 /** Keeps the choice as a screen would, so the pin and the name can be tried on a device. */
 @Composable
 private fun PreviewPlaceLocationScreen(initialChoice: LocationChoice) {
-  var choice by remember { mutableStateOf(initialChoice) }
+  var state by remember {
+    mutableStateOf(LocationUiState(choice = initialChoice, isLoading = false))
+  }
   AppTheme {
     PlaceLocationScreen(
-        choice = choice,
+        state = state,
         cameraCenter = EPFL_LOCATION,
-        pinKind = MapPinKind.EVENT,
-        title = "Where is the event?",
-        hint = "Tap the map to choose the place.",
+        kind = LocationScreenKind.TASK,
         onBack = {},
-        onMapClick = { choice = choice.placeAt(it) },
-        onNameChange = { choice = choice.rename(it) },
-    ) {
-      Button(
-          onClick = {},
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth().height(52.dp),
-      ) {
-        Text("Save position")
-      }
-    }
+        onMapClick = { state = state.copy(choice = state.choice.placeAt(it)) },
+        onNameChange = { state = state.copy(choice = state.choice.rename(it)) },
+        onSave = {},
+    )
   }
 }
