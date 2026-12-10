@@ -209,6 +209,26 @@ class EventRepositoryFirebaseTest {
     }
   }
 
+  /**
+   * Breaks if one malformed event of a user makes the whole fetch of their events fail, instead of
+   * being left out of the result.
+   */
+  @Test
+  fun getEventsForUser_skipsAMalformedDocumentAndReturnsTheGoodEventAlone() = runBlocking {
+    repository.addEvent(event)
+    val broken = Firebase.firestore.collection("events").document("${event.eventId}-broken")
+    // No title, so the mapper cannot build an event from it.
+    broken
+        .set(mapOf("eventId" to broken.id, "ownerId" to "user-1", "members" to listOf("user-1")))
+        .await()
+
+    try {
+      assertEquals(listOf(event), repository.getEventsForUser("user-1"))
+    } finally {
+      broken.delete().await()
+    }
+  }
+
   /** Breaks if editEvent does not replace the stored event. */
   @Test
   fun editEvent_updatesExistingEvent() = runBlocking {
@@ -335,12 +355,21 @@ class EventRepositoryFirebaseTest {
     assertThrowsOfType<IllegalStateException> { repository.getEvent(event.eventId) }
   }
 
-  /** Breaks if the events of a user report a damaged event differently from getEvent. */
+  /**
+   * Breaks if an event listing a task that does not exist makes the whole fetch of a user's events
+   * fail, instead of being left out while the other events are still returned.
+   */
   @Test
-  fun getEventsForUser_withAMissingTaskThrowsIllegalState() = runBlocking {
+  fun getEventsForUser_leavesOutAnEventWithAMissingTask() = runBlocking {
+    val readable = event.copy(eventId = "${event.eventId}-readable")
+    repository.addEvent(readable)
     storeEventListing(tasks = listOf("missing-task-${UUID.randomUUID()}"))
 
-    assertThrowsOfType<IllegalStateException> { repository.getEventsForUser("user-1") }
+    try {
+      assertEquals(listOf(readable), repository.getEventsForUser("user-1"))
+    } finally {
+      Firebase.firestore.collection("events").document(readable.eventId).delete().await()
+    }
   }
 
   /** Breaks if the location of an event is not saved with its coordinates and read back. */

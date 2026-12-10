@@ -23,7 +23,7 @@ A form that adds a task to an event. Only a member of the event whose role has `
 6. If the save fails or exceeds 15 seconds, the ViewModel checks whether the task was stored anyway: it reads the task by id; if the stored task differs from the form's task it is overwritten with `editTask`; then the event and the owner are repaired if the task is missing from them. If all of that succeeds the task counts as created and the details open too. Otherwise "Unable to create the task." is shown and the user can tap again; the retry reuses the same task id, so a second task is not created.
 7. Going back with unsaved input asks "Discard this task?". Going back is ignored while a save runs.
 
-The text typed in the Location field is not saved: `toTask` sets `location = null` (see [[Task form]]). The created task has no assignees.
+The text typed in the Location field is not saved: no place can be picked yet, so `location = null` (see [[Task form]]). The created task has no assignees.
 
 The code has no offline handling beyond the 15-second timeout.
 
@@ -31,16 +31,18 @@ The code has no offline handling beyond the 15-second timeout.
 
 `ui/task/create/CreateTaskScreen.kt`
 
-- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in `FormBackHandling(isSaving = { state.isSaving }, onBack = onBack, discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation })` ([[Form back handling]]) and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
-- The layout is `CreateTaskContent`, described in [[Task form]].
+- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in the shared `FormBackHandling(isSaving = { state.isSaving }, discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation })` and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
+- `CreateTaskContent(state: CreateTaskUiState, actions: TaskFormActions, modifier)`: stateless; draws `TaskFormContent` with the labels "Create task" and the state of the form.
+- `CreateTaskScreenTestTags`: the tag of the screen. The fields use `TaskFormTags`.
+- The layout is `TaskFormContent`, described in [[Task form]].
 - The file also holds four internal previews: `CreateTaskEmptyPreview`, `CreateTaskFilledPreview`, `CreateTaskErrorsPreview` and `CreateTaskDiscardDialogPreview`.
 
 ## ViewModel
 
-`CreateTaskViewModel(eventId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/create/CreateTaskViewModel.kt`. It implements `TaskFormEditor` by delegation to a `TaskFormEditing`. A blank `eventId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user, who becomes the owner. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each tap.
+`CreateTaskViewModel(eventId: String, userId: String, dataRepository: DataRepository, saveTimeoutMs: Long = 15_000, zone: ZoneId = ZoneId.systemDefault())` in `ui/task/create/CreateTaskViewModel.kt`. It extends `TaskFormViewModel` (see [[Task form]]) and takes `locationRepository: LocationRepository = LocationRepositoryProvider.repository` for the places of the Location field. A blank `eventId` throws `IllegalArgumentException` in `init`. `userId` is the uid of the signed-in user, who becomes the owner. The [[Signed-in gate]] closes the screen on sign-out, so it stays the same for the life of the ViewModel; the role is still read again at each tap.
 
-- `uiState: StateFlow<CreateTaskUiState>` (fields in [[Task form]]). `createdTaskId` holds the id of the stored task once it is saved; `isCreated` is derived from it (`createdTaskId != null`).
-- The form setters (`updateTitle`, …) apply their change unless `isCreated` is already true.
+- `uiState: StateFlow<CreateTaskUiState>` (`CreateTaskUiState(form: TaskFormState, isSaving, createdTaskId, canActTask, errorMsg)`; the fields of `form` are in [[Task form]]). `createdTaskId` holds the id of the stored task once it is saved; `isCreated` is derived from it (`createdTaskId != null`).
+- The form setters (`updateTitle`, …) and the location functions of the base apply their change unless `isCreated` is already true.
 - `createTask()`: described above. Does nothing unless `canCreate`.
 - Private: `checkPermission()` (run in `init`), `canCreateTaskIn(event, userId)` (`userId in event.roles && event.canAct(userId, Permission.CAN_CREATE_TASK)`), `onSaveFailed(task, e)`, `repairTaskSync(task)`.
 
@@ -67,9 +69,10 @@ See [[Tasks model]] and [[Data repository]].
 - `app/src/main/java/com/android/festivar/ui/task/create/CreateTaskScreen.kt`
 - `app/src/main/java/com/android/festivar/ui/task/create/CreateTaskViewModel.kt`
 - `app/src/main/java/com/android/festivar/navigation/task/CreateTaskNavigator.kt`
+- `app/src/main/java/com/android/festivar/ui/task/TaskForm.kt`, `TaskFields.kt` and `TaskFormHelpers.kt` ([[Task form]])
 - `app/src/main/java/com/android/festivar/navigation/task/TaskNavGraph.kt`
 
 ## Related
 
-- [[Task form]], [[Task details]], [[Edit task]], [[Tasks overview]], [[Tasks model]], [[Tasks]]
+- [[Task form]], [[Location search]], [[Task details]], [[Edit task]], [[Tasks overview]], [[Tasks model]], [[Tasks]]
 - [[Events]], [[Data repository]], [[Navigation and app shell]]

@@ -87,7 +87,7 @@ fun CreateEventScreen(
 
   // A created event also blocks back: the screen is already leaving through onCreated.
   FormBackHandling(
-      isSaving = { uiState.isSaving || uiState.createdEventId != null },
+      isSaving = { viewModel.isSavingEvent || uiState.createdEventId != null },
       onBack = {
         viewModel.discardUploadedImage()
         onBack()

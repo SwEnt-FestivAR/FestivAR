@@ -22,7 +22,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 9. No location permission is requested and the user's own position is never drawn (`FestivarMap` KDoc: "The map does not ask for the location permission"). No sensor is used.
 10. No loading, empty or error state is handled in these composables. The Google Maps SDK draws the tiles itself; the API key comes from the manifest meta-data `com.google.android.geo.API_KEY` = `${MAPS_API_KEY}` (filled by the secrets Gradle plugin from `local.properties`, with `local.defaults.properties` as fallback).
 
-Limit in the current code: no production form saves a location with coordinates (`CreateEventViewModel` and `CreateTaskViewModel` save `location = null`; the edit ViewModels keep the stored location only while the text is unchanged). The cards therefore only appear for documents that already hold a location map in Firestore. See [[Location search]].
+Limit in the current code: only the event forms can save a new location with coordinates, from a place picked in the suggestions. The task forms list no place yet: Create task saves `location = null`, and Edit task keeps the stored location only while the text is unchanged. See [[Location search]].
 
 ## Screen
 
@@ -45,6 +45,13 @@ Limit in the current code: no production form saves a location with coordinates 
 
 `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
 - `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. The full-screen map of an event uses it.
+
+`app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
+- `MapSheet(title, modifier, text: String? = null, content)`: the bottom sheet of the map screens, with a drag handle that is only drawn, a title, an optional line and a slot. It is not modal, and a touch on it does not reach the map. Tags `MapSheetTestTags.SHEET`, `TITLE` and `TEXT`.
+
+`app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
+- `TaskSheet(heading, tasks, onTaskClick: (taskId) -> Unit, onOpenTask: (taskId) -> Unit, modifier)`: a `MapSheet` listing tasks, each with its pin, title (two lines at most), start time in the phone's time zone and who is on it. A tap on a row and on its "Open" button are reported apart. The list scrolls past 280 dp and returns to the top when the task ids or their order change. Tags `TaskSheetTestTags.ROW` and `OPEN_TASK`. No production screen shows it yet.
+- Who is on a task (`taskCrew`, internal): "nobody yet"; "with Sami K." for a task of one person; otherwise "N of M people". A person without a name (blank or `UNKNOWN_NAME`) is counted.
 
 Callers outside this area (owned by other notes):
 - `app/src/main/java/com/android/festivar/ui/event/details/EventLocationCard.kt`: `EventLocationCard(location, taskPins, onClick)`, with the pure helper `eventMapPin(location)` returning `EventMapPin(MapPinKind.EVENT, location)`.
@@ -73,6 +80,8 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/java/com/android/festivar/ui/components/map/MapCard.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/MapPin.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
+- `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
+- `app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`

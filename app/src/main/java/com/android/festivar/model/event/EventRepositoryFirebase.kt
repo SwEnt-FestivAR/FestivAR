@@ -5,14 +5,19 @@
 package com.android.festivar.model.event
 
 import android.util.Log
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.PendingChangesStoreProvider
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -24,13 +29,26 @@ private const val ANNOUNCEMENTS_FIELD = "announcements"
 private const val ROLES_FIELD = "roles"
 private const val LOCATION_FIELD = "location"
 
-class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsRepository {
+/**
+ * The [EventsRepository] stored in Firestore. Offline, an event, its tasks and its members are read
+ * with the actions still waiting in [pendingChanges] (see [withMemberActions]).
+ *
+ * @param pendingChanges where the actions made offline wait; the store of the app by default.
+ * @param isOnline tells whether the app is online; the connectivity of the app by default.
+ */
+class EventRepositoryFirebase(
+    private val db: FirebaseFirestore,
+    private val pendingChanges: () -> PendingChangesStore = { PendingChangesStoreProvider.store },
+    private val isOnline: () -> Boolean = {
+      ConnectivityRepositoryProvider.repository.isOnline.value
+    },
+) : EventsRepository {
 
   private val eventCollection
     get() = db.collection(EVENT_COLLECTION_PATH)
 
-  private val taskRepository by lazy { TaskRepositoryFirebase(db) }
-  private val userRepo by lazy { UsersRepositoryFirebase(db) }
+  private val taskRepository by lazy { TaskRepositoryFirebase(db, pendingChanges, isOnline) }
+  private val userRepo by lazy { UsersRepositoryFirebase(db, pendingChanges, isOnline) }
 
   override fun getNewUid(): String {
     return UUID.randomUUID().toString()
@@ -45,11 +63,23 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
   }
 
   override suspend fun getEventsForUser(userId: String): List<Event> {
-    return eventCollection
-        .whereArrayContains("members", userId)
-        .getOrThrowIfNotCached()
-        .documents
-        .map { documentToEvent(it) }
+    // A malformed or damaged document yields no event instead of emptying the list. A
+    // cancellation and a failure of the storage itself, offline included, are rethrown: they are
+    // not about this one document.
+    val documents =
+        eventCollection.whereArrayContains("members", userId).getOrThrowIfNotCached().documents
+    return documents.mapNotNull {
+      try {
+        documentToEvent(it)
+      } catch (e: Exception) {
+        if (
+            e is CancellationException || e is FirebaseFirestoreException || e is NotCachedException
+        )
+            throw e
+        Log.w(TAG, "Skipping event ${it.id} that could not be read", e)
+        null
+      }
+    }
   }
 
   /**
@@ -282,29 +312,33 @@ class EventRepositoryFirebase(private val db: FirebaseFirestore) : EventsReposit
           readStored(document.id, "member $userId") { userRepo.getUser(userId) }
         } ?: listOf(readStored(document.id, "owner $ownerId") { userRepo.getUser(ownerId) })
 
-    return Event(
-        eventId = document.getString("eventId") ?: document.id,
-        chatIds =
-            document.get("chatIds")?.let { stored ->
-              (stored as? List<*>)?.map { value ->
-                value as? String ?: throw IllegalArgumentException("Invalid chatId data: $value")
-              }
-            } ?: listOf(document.getString("chatId") ?: document.id),
-        ownerId = ownerId,
-        title =
-            document.getString("title")
-                ?: throw IllegalArgumentException("Event '${document.id}' has missing title"),
-        description = document.getString("description") ?: "",
-        members = members,
-        // TEMPORARY repair, see repairRoles: `roles = readRoles(document)` once it is removed.
-        roles = repairRoles(readRoles(document), ownerId, members.map { it.uid }),
-        startDate = ZonedDateTime.parse(document.getString("startDate")),
-        endDate = ZonedDateTime.parse(document.getString("endDate")),
-        location = readStoredLocation(document.get(LOCATION_FIELD), "event ${document.id}"),
-        tasks = tasks,
-        closed = document.getBoolean("closed") ?: false,
-        announcements = readAnnouncements(document),
-        imageUrl = document.getString("imageUrl") ?: "",
-    )
+    val event =
+        Event(
+            eventId = document.getString("eventId") ?: document.id,
+            chatIds =
+                document.get("chatIds")?.let { stored ->
+                  (stored as? List<*>)?.map { value ->
+                    value as? String
+                        ?: throw IllegalArgumentException("Invalid chatId data: $value")
+                  }
+                } ?: listOf(document.getString("chatId") ?: document.id),
+            ownerId = ownerId,
+            title =
+                document.getString("title")
+                    ?: throw IllegalArgumentException("Event '${document.id}' has missing title"),
+            description = document.getString("description") ?: "",
+            members = members,
+            // TEMPORARY repair, see repairRoles: `roles = readRoles(document)` once it is removed.
+            roles = repairRoles(readRoles(document), ownerId, members.map { it.uid }),
+            startDate = ZonedDateTime.parse(document.getString("startDate")),
+            endDate = ZonedDateTime.parse(document.getString("endDate")),
+            location = readStoredLocation(document.get(LOCATION_FIELD), "event ${document.id}"),
+            tasks = tasks,
+            closed = document.getBoolean("closed") ?: false,
+            announcements = readAnnouncements(document),
+            imageUrl = document.getString("imageUrl") ?: "",
+        )
+    return if (isOnline()) event
+    else event.withMemberActions(pendingChanges().waitingMemberActions())
   }
 }
