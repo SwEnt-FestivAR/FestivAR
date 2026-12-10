@@ -79,7 +79,7 @@ class EndToEndArTest {
   @Test
   fun aStaffMemberRefusesTheCameraThenAllowsItAndOpensTheArViewAndComesBack() {
     try {
-      signInAsStaff()
+      signIn(MEMBER_EMAIL)
       openTheEventFromTheOverview()
       check(!cameraGranted()) { "The app kept the camera from an earlier install" }
 
@@ -115,6 +115,26 @@ class EndToEndArTest {
       composeTestRule
           .onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME)
           .assertTextEquals(event.title)
+    } finally {
+      Firebase.auth.signOut()
+    }
+  }
+
+  /**
+   * Breaks if the event details offer the AR view to a visitor of the event, whose role does not
+   * allow it.
+   */
+  @Test
+  fun aVisitorIsNotOfferedTheArView() {
+    try {
+      signIn(VISITOR_EMAIL)
+      openTheEventFromTheOverview()
+
+      composeTestRule
+          .onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+          .performScrollTo()
+          .assertIsDisplayed()
+      composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).assertDoesNotExist()
     } finally {
       Firebase.auth.signOut()
     }
@@ -218,10 +238,10 @@ class EndToEndArTest {
   private fun text(id: Int): String =
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-  /** Signs in through the app using the staff account seeded in the emulators. */
-  private fun signInAsStaff() {
+  /** Signs in through the app using the account [email] seeded in the emulators. */
+  private fun signIn(email: String) {
     waitUntilTagExists(LoginScreenTestTags.TITLE)
-    composeTestRule.onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT).performTextInput(MEMBER_EMAIL)
+    composeTestRule.onNodeWithTag(LoginScreenTestTags.EMAIL_INPUT).performTextInput(email)
     val passwordField = composeTestRule.onNodeWithTag(LoginScreenTestTags.PASSWORD_INPUT)
     passwordField.performTextInput(PASSWORD)
     passwordField.performImeAction()
@@ -272,6 +292,7 @@ class EndToEndArTest {
         "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
     private val MEMBER_EMAIL = "e2e-ar-member-${UUID.randomUUID()}@festivar.test"
     private val EVENT_OWNER_EMAIL = "e2e-ar-owner-${UUID.randomUUID()}@festivar.test"
+    private val VISITOR_EMAIL = "e2e-ar-visitor-${UUID.randomUUID()}@festivar.test"
 
     private lateinit var event: Event
 
@@ -316,6 +337,8 @@ class EndToEndArTest {
       Firebase.auth.signOut()
       val staff = seedUser(MEMBER_EMAIL)
       Firebase.auth.signOut()
+      val visitor = seedUser(VISITOR_EMAIL)
+      Firebase.auth.signOut()
       val start = ZonedDateTime.now().plusDays(1)
       val eventId = UUID.randomUUID().toString()
       event =
@@ -323,8 +346,13 @@ class EndToEndArTest {
               eventId = "e2e-ar-$eventId",
               ownerId = owner.uid,
               title = "AR Festival ${eventId.take(8)}",
-              members = listOf(owner, staff),
-              roles = mapOf(owner.uid to Role.OWNER, staff.uid to Role.STAFF),
+              members = listOf(owner, staff, visitor),
+              roles =
+                  mapOf(
+                      owner.uid to Role.OWNER,
+                      staff.uid to Role.STAFF,
+                      visitor.uid to Role.VISITOR,
+                  ),
               startDate = start,
               endDate = start.plusHours(5),
           )
@@ -337,7 +365,7 @@ class EndToEndArTest {
     fun cleanUp() {
       ArSupportProvider.override = null
       // An Auth account can only be deleted by itself, so each member signs in once more
-      for (email in listOf(EVENT_OWNER_EMAIL, MEMBER_EMAIL)) {
+      for (email in listOf(EVENT_OWNER_EMAIL, MEMBER_EMAIL, VISITOR_EMAIL)) {
         runCatching {
           asTheUser(email) { uid ->
             if (email == EVENT_OWNER_EMAIL && ::event.isInitialized) {
