@@ -1025,6 +1025,9 @@ class ChatScreenRobolectricTest {
           callbacks.onConfirmDelete()
           callbacks.onDismissDelete()
           callbacks.onOpenSettings()
+          // The record bar has no note to play or move: these do nothing.
+          callbacks.onTogglePlay()
+          callbacks.onSeek(Duration.ofSeconds(7))
         }
       }
     }

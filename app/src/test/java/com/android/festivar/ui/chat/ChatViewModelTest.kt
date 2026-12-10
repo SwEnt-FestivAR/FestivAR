@@ -1683,6 +1683,16 @@ class ChatViewModelTest {
     assertEquals(VoiceNoteUiState(canManage = true), vm.voiceNoteUiState.value)
   }
 
+  /** Breaks if moving a voice message crashes the chat when it has no player. */
+  @Test
+  fun seekToWithoutVoiceNoteServicesDoesNothing() {
+    val vm = ChatViewModel("e1", "c1", dataRepository(), "u2", voiceNoteServices = null)
+
+    vm.seekTo(FIRST_URL, Duration.ofSeconds(7))
+
+    assertEquals(VoiceNoteUiState(canManage = true), vm.voiceNoteUiState.value)
+  }
+
   /** Breaks if cancelSendVoice does not ignore when pending is not Waiting. */
   @Test
   fun cancelSendVoiceIgnoredWhenNotWaiting() = runBlocking {
