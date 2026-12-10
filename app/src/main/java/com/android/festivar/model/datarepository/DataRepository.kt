@@ -3,6 +3,7 @@
 package com.android.festivar.model.datarepository
 
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
@@ -97,20 +98,34 @@ interface DataRepository {
 
   /**
    * Keeps [action] in [pendingChanges] instead of doing it, if the app is offline or an action, an
-   * edit or the creation of its event or a change of one of the [changedTasks] it writes waits, so
-   * that it is sent after them.
+   * edit or the creation of its event, a change of one of the [changedTasks] or an edit of one of
+   * the [changedChats] it writes waits, so that it is sent after them.
    *
    * @return true if the action was kept, and must not be written now.
    */
-  private suspend fun keptForLater(action: MemberAction, changedTasks: List<String>): Boolean {
+  private suspend fun keptForLater(
+      action: MemberAction,
+      changedTasks: List<String>,
+      changedChats: List<String> = emptyList(),
+  ): Boolean {
     val store = pendingChanges ?: return false
     val waits =
         store.isMemberActionWaitingOn(action.eventId) ||
             isEventChangeWaiting(action.eventId) ||
-            changedTasks.any { isTaskWaiting(it) }
+            changedTasks.any { isTaskWaiting(it) } ||
+            isChatEditWaiting(changedChats)
     if (isOnline() && !waits) return false
     store.add(action.toPendingChange())
     return true
+  }
+
+  /**
+   * Whether an edit of one of the chats [chatIds] still waits to be sent: until then, the phone
+   * shows their members as the edit leaves them, not as the server has them.
+   */
+  private fun isChatEditWaiting(chatIds: List<String>): Boolean {
+    val store = pendingChanges ?: return false
+    return chatIds.any { store.isWaiting(CHAT_COLLECTION_PATH, it) }
   }
 
   /** Whether an action or an edit of the task [taskId] still waits to be sent. */
@@ -514,9 +529,9 @@ interface DataRepository {
    * @param userId The [User.uid] of the user quitting it.
    * @throws NoSuchElementException If the event or the user does not exist.
    * @throws IllegalArgumentException If the user is not a member of the event or is its owner.
-   * @throws IllegalStateException If a change of a task the user is assigned to is still waiting to
-   *   be sent, or if the event cannot be written now (see [checkEventCanBeWritten]). Nothing is
-   *   written then.
+   * @throws IllegalStateException If a change of a task the user is assigned to or an edit of a
+   *   chat of the event is still waiting to be sent, or if the event cannot be written now (see
+   *   [checkEventCanBeWritten]). Nothing is written then.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun quitEvent(eventId: String, userId: String) {
@@ -548,10 +563,15 @@ interface DataRepository {
       }
     }
     val newEvent = event.copy(tasks = newTasks).removeMember(userId)
+    // The member leaves every chat of the event they are in: a chat edit still waiting would show
+    // members the server does not have yet.
     if (kick == null) {
       checkNoChangeWaits(tasks, newTasks)
       checkEventCanBeWritten(eventId)
-    } else if (keptForLater(kick, changedTaskIds(tasks, newTasks))) return
+      check(!isChatEditWaiting(event.chatIds)) {
+        "A change of a chat of this event is still being sent."
+      }
+    } else if (keptForLater(kick, changedTaskIds(tasks, newTasks), event.chatIds)) return
 
     // Read the rest only now, since the phone may not have it offline.
     val leaving = user ?: usersRepository.getUser(userId)
@@ -593,8 +613,9 @@ interface DataRepository {
    * their [com.android.festivar.model.event.role.Role] must have the permission to kick and be
    * strictly above the one of [userId]. The Firestore rules check it again on the server.
    *
-   * Offline, or behind a waiting action on the event or change of the tasks of [userId], the kick
-   * is kept in [pendingChanges] once checked on the data the phone has (see [MemberAction]).
+   * Offline, or behind a waiting action on the event or change of the tasks of [userId] or edit of
+   * a chat of the event, the kick is kept in [pendingChanges] once checked on the data the phone
+   * has (see [MemberAction]).
    *
    * @param eventId The identifier of the [Event].
    * @param actorId The [User.uid] of the member who kicks.
