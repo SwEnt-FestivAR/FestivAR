@@ -306,12 +306,20 @@ class TaskOverviewContentTest {
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertDoesNotExist()
   }
 
-  /** Breaks if the no results line shows without the ViewModel asking for it. */
+  /**
+   * Breaks if an event with no task tells the user to try another filter, or the no results line
+   * shows without the ViewModel asking for it.
+   */
   @Test
-  fun anEmptyListWithoutNoResultsShowsTheEmptyLine() {
+  fun anEventWithNoTaskSaysItHasNoneYet() {
     setContent(TaskOverviewUiState(isLoading = false, searchOpen = true, query = "   "))
 
-    composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.EMPTY).assertIsDisplayed()
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    composeTestRule
+        .onNodeWithTag(TaskOverviewScreenTestTags.EMPTY)
+        .assertIsDisplayed()
+        .assertTextContains(context.getString(R.string.overview_no_tasks))
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.NO_RESULTS).assertDoesNotExist()
   }
 
