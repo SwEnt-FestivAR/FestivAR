@@ -12,6 +12,7 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.MemberAction
 import com.android.festivar.model.event.MemberActionType
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.event.toCreation
 import com.android.festivar.model.event.toStoredData
 import com.android.festivar.model.event.waitingMemberActions
 import com.android.festivar.model.offline.PendingChange
@@ -606,5 +607,34 @@ class DataRepositoryOfflineTest {
     assertEquals(e2, events.getEvent("e2"))
     assertEquals(listOf("e1", "e2"), users.getUser("alice").joinedEvents)
     assertTrue(store.changes.value.isEmpty())
+  }
+
+  /**
+   * Breaks if, while the creation of an event waits, an action on it is written before the event
+   * exists on the server, or another write of it is not refused.
+   */
+  @Test
+  fun online_theWritesOfAnEventWaitBehindItsCreation() = runTest {
+    online = true
+    store.add(e1.toCreation())
+    users.addUser(User("carol"))
+    val before = snapshot()
+    val repository = repository()
+
+    repository.changeRole("e1", "alice", "bob", Role.STAFF)
+    repository.addTask(t2)
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { repository.joinEvent("e1", "carol") }
+    }
+
+    assertEquals(before, snapshot())
+    assertEquals(
+        listOf(MemberAction(MemberActionType.CHANGE_ROLE, "e1", "alice", "bob", Role.STAFF)),
+        store.waitingMemberActions(),
+    )
+    assertEquals(
+        TaskAction(TaskActionType.CREATE, "t2", "bob", t2.toStoredData()),
+        TaskAction.fromPendingChange(store.changes.value.last()),
+    )
   }
 }
