@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -254,7 +255,7 @@ class ChatNavGraphTest {
 
     composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.TITLE).assertIsDisplayed()
     assertEquals(
-        "${AppScreens.ChatDetails.name}/{chatId}",
+        "${AppScreens.ChatDetails.name}/{eventId}/{chatId}",
         navController.currentBackStackEntry?.destination?.route,
     )
 
@@ -264,6 +265,134 @@ class ChatNavGraphTest {
     assertEquals(
         "${AppScreens.Chat.name}/{eventId}/{chatId}",
         navController.currentBackStackEntry?.destination?.route,
+    )
+  }
+
+  /** A repository where [owner], signed in, is the owner of an event with a custom chat. */
+  private fun ownerDataRepository(): DataRepositoryLocal {
+    val event =
+        Event(
+            eventId = EVENT_ID,
+            ownerId = owner.uid,
+            title = "Balelec",
+            members = listOf(owner),
+            chatIds = listOf(EVENT_ID, "chat-1"),
+            roles = mapOf(owner.uid to Role.OWNER),
+            startDate = ZonedDateTime.now().plusDays(1),
+            endDate = ZonedDateTime.now().plusDays(2),
+        )
+    return DataRepositoryLocal(
+        FakeAuthRepository(currentUser = mockk<FirebaseUser> { every { uid } returns owner.uid }),
+        eventsRepository = EventsRepositoryLocal(listOf(event)),
+        chatRepository =
+            ChatRepositoryLocal(
+                listOf(
+                    Chat(chatId = EVENT_ID, eventId = EVENT_ID),
+                    Chat(chatId = "chat-1", eventId = EVENT_ID, members = listOf(owner.uid)),
+                )
+            ),
+    )
+  }
+
+  /**
+   * Breaks if clicking edit chat on chat details does not open edit chat and back does not return.
+   */
+  @Test
+  fun chatDetailsOpensEditChatAndBackReturns() {
+    val dataRepository = ownerDataRepository()
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController = navController, startDestination = "start") {
+          composable("start") {}
+          chatGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chatDetails(EVENT_ID, "chat-1")) }
+
+    composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.TITLE).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(ChatDetailsScreenTestTags.MORE_BUTTON)
+        .assertIsDisplayed()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(ChatDetailsScreenTestTags.EDIT_CHAT)
+        .assertIsDisplayed()
+        .performClick()
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.NAME_FIELD).assertIsDisplayed()
+    assertEquals(
+        "${AppScreens.EditChat.name}/{chatId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+
+    composeTestRule.onNodeWithTag(ChatFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "${AppScreens.ChatDetails.name}/{eventId}/{chatId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+  }
+
+  /**
+   * Breaks if deleting a chat from chat details does not return to the event-specific chats
+   * overview.
+   */
+  @Test
+  fun chatDetailsDeletesChatAndReturnsToChatsOverview() {
+    val dataRepository = ownerDataRepository()
+    lateinit var navController: NavHostController
+    composeTestRule.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(
+            navController = navController,
+            startDestination = AppScreens.chatsOverview(EVENT_ID),
+        ) {
+          chatGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatsOverviewScreenTestTags.CREATE_CHAT_FAB)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.chatDetails(EVENT_ID, "chat-1")) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatDetailsScreenTestTags.TITLE)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.MORE_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatDetailsScreenTestTags.DELETE_CHAT)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.DELETE_CHAT).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatDetailsScreenTestTags.DELETE_CONFIRM_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(ChatDetailsScreenTestTags.DELETE_CONFIRM_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        "${AppScreens.ChatsOverview.name}/{eventId}",
+        navController.currentBackStackEntry?.destination?.route,
+    )
+    assertEquals(
+        EVENT_ID,
+        navController.currentBackStackEntry?.arguments?.getString("eventId"),
     )
   }
 }

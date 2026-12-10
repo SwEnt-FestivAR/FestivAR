@@ -72,7 +72,7 @@ enum class AppScreens {
 
     fun createChat(eventId: String) = "${CreateChat.name}/$eventId"
 
-    fun chatDetails(chatId: String) = "${ChatDetails.name}/$chatId"
+    fun chatDetails(eventId: String, chatId: String) = "${ChatDetails.name}/$eventId/$chatId"
 
     fun editChat(chatId: String) = "${EditChat.name}/$chatId"
 

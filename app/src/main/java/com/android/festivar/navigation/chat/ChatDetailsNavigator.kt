@@ -10,10 +10,12 @@ import com.android.festivar.navigation.AppScreens
  *
  * @param navController The navigation controller.
  * @param backStackEntry The chat details entry, the only one [onBack] may pop.
+ * @param eventId The identifier of the event containing the chat.
  */
 class ChatDetailsNavigator(
     private val navController: NavHostController,
     private val backStackEntry: NavBackStackEntry,
+    private val eventId: String,
 ) {
   /** Goes back from chat details, only while it is the current destination. */
   val onBack: () -> Unit = {
@@ -29,10 +31,13 @@ class ChatDetailsNavigator(
     }
   }
 
-  /** Returns to the chats overview once the chat is deleted, only while chat details is current. */
+  /**
+   * Returns to the event-specific chats overview once the chat is deleted, only while chat details
+   * is current.
+   */
   val onChatDeleted: () -> Unit = {
     if (navController.currentBackStackEntry == backStackEntry) {
-      navController.popBackStack(AppScreens.ChatsOverview.name, inclusive = false)
+      navController.popBackStack(AppScreens.chatsOverview(eventId), inclusive = false)
     }
   }
 }

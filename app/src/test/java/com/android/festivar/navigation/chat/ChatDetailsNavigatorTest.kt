@@ -17,7 +17,8 @@ import org.junit.Test
 class ChatDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
   private val backStackEntry = mockk<NavBackStackEntry>()
-  private val navigator = ChatDetailsNavigator(navController, backStackEntry)
+  private val eventId = "event-1"
+  private val navigator = ChatDetailsNavigator(navController, backStackEntry, eventId)
 
   /** Breaks if the back arrow of chat details does not pop it while it is on top. */
   @Test
@@ -61,14 +62,16 @@ class ChatDetailsNavigatorTest {
     verify(exactly = 0) { navController.navigate(any<String>()) }
   }
 
-  /** Breaks if deleting a chat does not return to the chats overview while current. */
+  /**
+   * Breaks if deleting a chat does not return to the event-specific chats overview while current.
+   */
   @Test
   fun chatDeletedReturnsToChatsOverviewWhenAtCurrentEntry() {
     every { navController.currentBackStackEntry } returns backStackEntry
 
     navigator.onChatDeleted()
 
-    verify { navController.popBackStack(AppScreens.ChatsOverview.name, inclusive = false) }
+    verify { navController.popBackStack(AppScreens.chatsOverview(eventId), inclusive = false) }
   }
 
   /** Breaks if a stale deletion callback pops the back stack while another screen is current. */
