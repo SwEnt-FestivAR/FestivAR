@@ -49,13 +49,13 @@ Only a place picked in the suggestions of an event or task form, or set on the p
 `app/src/main/java/com/android/festivar/ui/components/map/LocationScreen.kt`
 - `PlaceLocationScreen(state, cameraCenter, kind, onBack, onMapClick, onNameChange, onSave, modifier)`: the stateless map of the position screens: a `FullScreenMap` with the pin of `state.choice`, and a `FestivarSheet` at the bottom. Without a position the sheet shows the title and the hint of `kind`; with one, the title, the name field (tag `PlaceLocationScreenTestTags.NAME_FIELD`) and the `FormSaveBar`, which shows a spinner while saving and the error of a failed save above the button. The map is padded by the height of the sheet on top and bottom, so the Google credit stays visible and the camera center does not move.
 
-- `LocationScreen(viewModel: LocationViewModel, kind, onBack, onSaved, modifier)`: the screen of the places chosen on the map. A spinner, then an error with a retry if it cannot be loaded, otherwise `PlaceLocationScreen`. While saving, back does nothing, from the arrow or the system (`FormBackHandling`, see [[Form back handling]]). `LocationScreenKind` (`TASK`) holds what differs from one screen to another: title, hint, button text, pin and test tags.
+- `LocationScreen(viewModel: LocationViewModel, kind, onBack, onSaved, modifier)`: the screen of the places chosen on the map. A spinner, then an error with a retry if it cannot be loaded, otherwise `PlaceLocationScreen`. While saving, back does nothing, from the arrow or the system (`FormBackHandling`, see [[Form back handling]]). A `LocationScreenKind` holds what differs from one screen to another: title, hint, button text, pin and test tags. Each feature declares its own next to its screen.
 
 `app/src/main/java/com/android/festivar/ui/components/map/LocationViewModel.kt`
 - `LocationViewModel`: the abstract ViewModel of `LocationScreen`. It holds `uiState` and writes `placeAt` and `rename`, which are ignored while saving and once saved; a subclass writes `load` and `save` through the protected `_uiState`. `LocationUiState` is its state, whose `canSave` needs the permission, a pin and a name.
 
 `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`
-- `TaskLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member who can edit a task pins it: `LocationScreen` with `LocationScreenKind.TASK`: the task title and hint, the task pin, the "Place here" button and the tags of `TaskLocationScreenTestTags`.
+- `TaskLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member who can edit a task pins it: `LocationScreen` with `TaskLocationKind`, declared in the same file: the task title and hint, the task pin, the "Place here" button and the tags of `TaskLocationScreenTestTags`.
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
 - `MapSheet(title, modifier, text: String? = null, content)`: the bottom sheet of the map screens, with a drag handle that is only drawn, a title, an optional line and a slot. It is not modal, and a touch on it does not reach the map. Tags `MapSheetTestTags.SHEET`, `TITLE` and `TEXT`.
