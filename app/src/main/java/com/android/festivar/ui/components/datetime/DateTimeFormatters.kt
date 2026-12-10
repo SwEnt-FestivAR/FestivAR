@@ -60,5 +60,44 @@ fun formatEventDateAndLocation(event: Event): String {
   return stringResource(R.string.event_dates_location, dates, name)
 }
 
+/**
+ * Formats the days and start/end times of an [event], e.g. "Fri 16 Oct, 10:00 to 18:00" for a
+ * one-day event or "Fri 16 Oct, 10:00 to Sun 18 Oct, 18:00" for a multi-day event.
+ */
+fun formatEventDateTime(event: Event, join: String, rangeFormat: String): String {
+  val start = event.startDate
+  val end = event.endDate
+  val startDate = start.toLocalDate()
+  val endDate = end.toLocalDate()
+  val startTime = formatTime(start.toLocalTime())
+  val endTime = formatTime(end.toLocalTime())
+
+  return if (startDate == endDate) {
+    "${formatDate(startDate)}, ${rangeFormat.format(startTime, endTime)}"
+  } else {
+    val startDateText =
+        if (startDate.year == endDate.year) formatDate(startDate) else formatDateWithYear(startDate)
+    val endDateText =
+        if (startDate.year == endDate.year) formatDate(endDate) else formatDateWithYear(endDate)
+    join.format("$startDateText, $startTime", "$endDateText, $endTime")
+  }
+}
+
+/**
+ * Formats the days, start/end times, and the location of an [event] on one line, e.g. "Fri 16 Oct,
+ * 10:00 to Sun 18 Oct, 18:00 · Parc de Vidy".
+ */
+@Composable
+fun formatEventDateTimeAndLocation(event: Event): String {
+  val datesAndTimes =
+      formatEventDateTime(
+          event,
+          stringResource(R.string.date_range_join),
+          stringResource(R.string.details_time_range),
+      )
+  val name = event.location?.name ?: return datesAndTimes
+  return stringResource(R.string.event_dates_location, datesAndTimes, name)
+}
+
 /** Formats a time the way the forms show it, e.g. `09:30`. */
 fun formatTime(time: LocalTime): String = time.format(formatter("HH:mm"))

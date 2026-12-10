@@ -6,6 +6,8 @@
     <string name="event_details_tasks_count">of %1$d</string>
     <string name="event_details_tasks_still_open">tasks still open</string>
     <string name="event_details_join_code">Join code</string>
+    <string name="event_details_share_join_code">Share the join code</string>
+    <string name="event_details_share_join_code_text">Join this event on FestivAR with the code %1$s</string>
     <string name="event_details_navigate_back">Navigate back</string>
     <string name="event_details_see_tasks">See tasks</string>
     <string name="event_details_members">Members</string>
@@ -46,8 +48,10 @@
     <string name="event_details_kick">Kick</string>
     <string name="event_details_change_role_title">Change the role of %1$s</string>
     <string name="event_details_current_role">Current</string>
+    <string name="event_details_roles_link">Learn what each role can do</string>
     <string name="event_details_change_role_confirm_title">Make %1$s %2$s?</string>
     <string name="event_details_change_role_confirm_message">%1$s will get the permissions of this role in %2$s.</string>
+    <string name="event_details_change_role_confirm_message_loses_tasks">%1$s will get the permissions of this role in %2$s and lose its tasks.</string>
     <string name="event_details_kick_confirm_title">Kick %1$s?</string>
     <string name="event_details_kick_confirm_message">They leave %1$s and lose its tasks. They can join again with the join code.</string>
 </resources>

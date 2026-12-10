@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.details
 
 import android.content.ActivityNotFoundException
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -26,14 +28,21 @@ import com.android.festivar.R
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
+import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.announcement.details.AnnouncementDetailsScreenTestTags as Tags
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,13 +85,17 @@ class AnnouncementDetailsScreenTest {
           )
       )
 
+  /**
+   * Breaks if a detail of the announcement is not shown, or the pin button does not save the pin
+   * and switch its label each way.
+   */
   @Test
   fun showsDetailsAndSwitchesPinButtonAfterSaving() {
     val viewModel =
         AnnouncementDetailsViewModel(
             eventId = "event-1",
             announcementId = announcement.announcementId,
-            currentUserId = { OWNER_ID },
+            userId = OWNER_ID,
             dataRepository =
                 DataRepositoryLocal(
                     authRepository = FakeAuthRepository(),
@@ -126,30 +139,33 @@ class AnnouncementDetailsScreenTest {
     assertFalse(runBlocking { events.getEvent("event-1").announcements.single().pinned })
   }
 
+  /** Breaks if a failed first load shows no error, or its retry does not reload. */
   @Test
   fun showsLoadingErrorAndRetriesWhenAnnouncementIsUnavailable() {
     var retryCount = 0
     composeTestRule.setContent {
       AppTheme {
         AnnouncementDetailsContent(
-            state =
-                AnnouncementDetailsUiState(errorMsg = R.string.announcement_details_load_failed),
-            onRetry = { retryCount++ },
+            state = AnnouncementDetailsUiState(isLoading = false, hasLoadError = true),
+            onRefresh = { retryCount++ },
         )
       }
     }
 
-    composeTestRule.onNodeWithTag(Tags.LOADING).assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(Tags.ERROR)
+        .onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE)
         .assertTextContains(
             composeTestRule.activity.getString(R.string.announcement_details_load_failed)
         )
-    composeTestRule.onNodeWithTag(Tags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertEquals(1, retryCount)
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
+  /**
+   * Breaks if an unknown author does not get the fallback name, empty optional details are shown,
+   * or Back does not call onBack.
+   */
   @Test
   fun showsFallbackAuthorAndHidesEmptyOptionalDetails() {
     val announcement = announcement.copy(priority = AnnouncementPriority.INFO)
@@ -183,6 +199,10 @@ class AnnouncementDetailsScreenTest {
     assertEquals(1, backCount)
   }
 
+  /**
+   * Breaks if a refresh hides the details already shown or shows the spinner, empty details are
+   * shown, or Pin is enabled without an author.
+   */
   @Test
   fun showsExistingDetailsWhileRefreshingAndDisablesPinWithoutAuthor() {
     composeTestRule.setContent {
@@ -199,13 +219,17 @@ class AnnouncementDetailsScreenTest {
     }
 
     composeTestRule.onNodeWithTag(Tags.TITLE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(Tags.LOADING).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.AUTHOR).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.DESCRIPTION).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.link("https://vidyfest.ch/map")).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertIsNotEnabled()
   }
 
+  /**
+   * Breaks if a loaded announcement shows Retry with a save error, shows a blank author or content,
+   * or an http link does not open or show without its scheme.
+   */
   @Test
   fun opensHttpLinkAndHidesBlankAuthorAndRetryForLoadedAnnouncement() {
     val link = "http://vidyfest.ch/map"
@@ -231,7 +255,7 @@ class AnnouncementDetailsScreenTest {
     }
 
     composeTestRule.onNodeWithTag(Tags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(Tags.RETRY).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.AUTHOR).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.DESCRIPTION).assertDoesNotExist()
     composeTestRule.onNodeWithTag(Tags.link(link)).performScrollTo().performClick()
@@ -239,6 +263,7 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithText("vidyfest.ch/map").assertIsDisplayed()
   }
 
+  /** Breaks if a link that no app can open, an invalid one or a refused one crashes the screen. */
   @Test
   fun failedUriLaunchDoesNotCrashTheScreen() {
     var openAttempts = 0
@@ -246,7 +271,7 @@ class AnnouncementDetailsScreenTest {
         AnnouncementDetailsViewModel(
             eventId = "event-1",
             announcementId = announcement.announcementId,
-            currentUserId = { OWNER_ID },
+            userId = OWNER_ID,
             dataRepository =
                 DataRepositoryLocal(
                     authRepository = FakeAuthRepository(),
@@ -290,6 +315,7 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.link(announcement.links.single())).assertIsDisplayed()
   }
 
+  /** Breaks if the screen ignores its modifier, or Back does not call onBack once. */
   @Test
   fun screenUsesModifierAndBackCallback() {
     var backCount = 0
@@ -297,7 +323,7 @@ class AnnouncementDetailsScreenTest {
         AnnouncementDetailsViewModel(
             eventId = "event-1",
             announcementId = announcement.announcementId,
-            currentUserId = { OWNER_ID },
+            userId = OWNER_ID,
             dataRepository =
                 DataRepositoryLocal(
                     authRepository = FakeAuthRepository(),
@@ -323,6 +349,7 @@ class AnnouncementDetailsScreenTest {
     assertEquals(1, backCount)
   }
 
+  /** Breaks if the default actions of the content crash or change what is shown. */
   @Test
   fun defaultContentActionsAreNoOps() {
     val uiState =
@@ -348,11 +375,26 @@ class AnnouncementDetailsScreenTest {
         .assertIsDisplayed()
 
     composeTestRule.runOnIdle {
-      uiState.value =
-          AnnouncementDetailsUiState(errorMsg = R.string.announcement_details_load_failed)
+      uiState.value = AnnouncementDetailsUiState(isLoading = false, hasLoadError = true)
     }
-    composeTestRule.onNodeWithTag(Tags.RETRY).performClick()
-    composeTestRule.onNodeWithTag(Tags.ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if swiping down does not reload, or a failed reload hides the details or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheDetailsWithARetry() {
+    val repository = CountingEvents(events)
+    val viewModel = viewModelFor(OWNER_ID, repository)
+    composeTestRule.setContent { AppTheme { AnnouncementDetailsScreen(viewModel = viewModel) } }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(Tags.TITLE).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = Tags.TITLE,
+        loads = { repository.loads.get() },
+        setFails = { repository.fails = it },
+    )
   }
 
   /**
@@ -387,6 +429,7 @@ class AnnouncementDetailsScreenTest {
     assertEquals(1, edits)
   }
 
+  /** Breaks if the preview loses the title, author, description or link of the announcement. */
   @Test
   fun previewRendersRepresentativeAnnouncementDetails() {
     composeTestRule.setContent { AnnouncementDetailsContentPreview() }
@@ -422,7 +465,10 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
-  /** Breaks if a member whose role may not pin or edit is shown either button by the screen. */
+  /**
+   * Breaks if the screen shows a visitor the pin or the edit button, or sends them back from the
+   * announcement.
+   */
   @Test
   fun visitorSeesTheAnnouncementWithoutThePinButton() {
     var backCount = 0
@@ -444,7 +490,8 @@ class AnnouncementDetailsScreenTest {
   }
 
   /**
-   * Breaks if the screen does not show the edit button to a role that may edit the announcement.
+   * Breaks if the screen does not show the owner the edit button, or tapping it does not call
+   * onEdit.
    */
   @Test
   fun ownerSeesTheEditButtonThatCallsOnEdit() {
@@ -481,16 +528,104 @@ class AnnouncementDetailsScreenTest {
     composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertDoesNotExist()
   }
 
+  /**
+   * Breaks if the edit or pin button can be tapped offline, the pin button does not say it needs a
+   * connection, or either stays disabled once back online.
+   */
+  @Test
+  fun offlineEditAndPinAreGreyedOutWithTheReasonUnderPinOnly() {
+    var edits = 0
+    var pins = 0
+    val online = mutableStateOf(false)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          AnnouncementDetailsContent(
+              state =
+                  AnnouncementDetailsUiState(
+                      announcement = announcement,
+                      isLoading = false,
+                      permissions =
+                          AnnouncementDetailsPermissions(
+                              canPin = true,
+                              canEditAnnouncement = true,
+                          ),
+                  ),
+              onEdit = { edits++ },
+              onTogglePin = { pins++ },
+          )
+        }
+      }
+    }
+    val reason =
+        composeTestRule.onAllNodesWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+
+    composeTestRule.onNodeWithTag(Tags.EDIT_BUTTON).assertIsNotEnabled().performClick()
+    composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertIsNotEnabled().performClick()
+    reason.assertCountEquals(1)
+    assertEquals(0, edits + pins)
+
+    online.value = true
+
+    composeTestRule.onNodeWithTag(Tags.EDIT_BUTTON).assertIsEnabled().performClick()
+    composeTestRule.onNodeWithTag(Tags.PIN_BUTTON).assertIsEnabled().performClick()
+    reason.assertCountEquals(0)
+    assertEquals(1, edits)
+    assertEquals(1, pins)
+  }
+
+  /**
+   * Breaks if the details are not loaded again when the connection comes back, are loaded when it
+   * goes away, or are loaded twice when the screen opens.
+   */
+  @Test
+  fun backOnlineTheDetailsAreLoadedAgainOnce() {
+    val repository = CountingEvents(events)
+    val online = mutableStateOf(true)
+    val viewModel = viewModelFor(OWNER_ID, repository)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme { AnnouncementDetailsScreen(viewModel = viewModel) }
+      }
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(Tags.TITLE).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.loads.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.loads.get())
+
+    online.value = true
+    composeTestRule.waitUntil(5_000) { repository.loads.get() == 2 }
+    composeTestRule.waitForIdle()
+    assertEquals(2, repository.loads.get())
+  }
+
+  /** An [EventsRepository] that counts the fetches of the event and fails them while [fails]. */
+  private class CountingEvents(private val events: EventsRepository) : EventsRepository by events {
+    val loads = AtomicInteger()
+    @Volatile var fails = false
+
+    override suspend fun getEvent(eventId: String): Event {
+      loads.incrementAndGet()
+      check(!fails) { "fetch failed" }
+      return events.getEvent(eventId)
+    }
+  }
+
   /** Builds a ViewModel that shows [announcement] to the user [userId]. */
-  private fun viewModelFor(userId: String) =
+  private fun viewModelFor(userId: String, repository: EventsRepository = events) =
       AnnouncementDetailsViewModel(
           eventId = "event-1",
           announcementId = announcement.announcementId,
-          currentUserId = { userId },
+          userId = userId,
           dataRepository =
               DataRepositoryLocal(
                   authRepository = FakeAuthRepository(),
-                  eventsRepository = events,
+                  eventsRepository = repository,
                   usersRepository = UsersRepositoryLocal(emptyList()),
               ),
       )

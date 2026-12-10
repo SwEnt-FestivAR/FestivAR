@@ -1,7 +1,9 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.edit
 
 // Co-authored-by: Copilot App
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Gemini
 
 import android.util.Log
 import androidx.annotation.StringRes
@@ -11,30 +13,38 @@ import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.datetime.endAt
 import com.android.festivar.ui.components.datetime.endDateError as validateEndDateError
+import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
-import com.android.festivar.ui.event.computeEndDateTime
-import com.android.festivar.ui.event.computeStartDateTime
+import com.android.festivar.ui.event.EventImageState
+import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 private const val SAVE_TIMEOUT_MS = 15_000L
+private const val LOG_TAG = "EditEventViewModel"
 
-/** The venue text of the form for this event: the name of its location, empty without one. */
-private val Event.venue: String
+/** The location text of the form for this event: the name of its location, empty without one. */
+private val Event.locationName: String
   get() = location?.name.orEmpty()
 
 data class EditEventUIState(
@@ -49,20 +59,20 @@ data class EditEventUIState(
     val nameEdited: Boolean = false,
     /** The days and times of the event, picked in one dates and times component. */
     val range: DateTimeRange = DateTimeRange(),
-    /** Venue text entered by the user for the event location. */
-    val venue: String = "",
+    /** Location text entered by the user for the event. */
+    val query: String = "",
+    /** The place to save for [query], `null` for a text without a position. */
+    val selectedPlace: Location? = null,
     /** Notes or description entered by the user for the event. */
     val notes: String = "",
     /** True while the existing event is being fetched from the repository. */
     val isLoading: Boolean = false,
     /** True while the updated event is being saved. */
-    val isSaving: Boolean = false,
+    override val isSaving: Boolean = false,
     /** Event id returned after a successful save, used to prevent duplicate saves. */
     val savedEventId: String? = null,
-    /** True when the discard confirmation dialog should be shown. */
-    val showDiscardConfirmation: Boolean = false,
-    /** True when the user has confirmed the form should be discarded. */
-    val isDiscarded: Boolean = false,
+    /** True when the delete image confirmation dialog should be shown. */
+    override val showDeleteImageConfirmation: Boolean = false,
     /**
      * False when the current user is not a member of the event or their role cannot edit it, so the
      * screen must leave. True until the event is loaded.
@@ -75,22 +85,33 @@ data class EditEventUIState(
     /** Time zone used for the end date/time when building the event timestamp. */
     val endZone: ZoneId = ZoneId.systemDefault(),
     /** Resource id for the latest form error message displayed to the user. */
-    @param:StringRes val errorMsg: Int? = null,
+    @param:StringRes override val errorMsg: Int? = null,
     /** URL of the event image, or null when there is none. */
-    val imageUrl: String? = null,
-    /** True when the delete image confirmation dialog should be shown. */
-    val showDeleteImageConfirmation: Boolean = false,
-) {
-  val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
+    override val imageUrl: String? = null,
+) : EventImageState<EditEventUIState> {
+  override val defersImageDeletion: Boolean
+    get() = true
+
+  override fun withImageFields(
+      imageUrl: String?,
+      isSaving: Boolean,
+      @StringRes errorMsg: Int?,
+      showDeleteImageConfirmation: Boolean,
+  ) =
+      copy(
+          imageUrl = imageUrl,
+          isSaving = isSaving,
+          errorMsg = errorMsg,
+          showDeleteImageConfirmation = showDeleteImageConfirmation,
+      )
 
   /** Full start timestamp assembled from the selected start date, time, and zone. */
   val startDateTime: ZonedDateTime?
-    get() = computeStartDateTime(range.startDate, range.startTime, zone)
+    get() = range.startAt(zone)
 
   /** Full end timestamp assembled from the selected end date, time, and zone. */
   val endDateTime: ZonedDateTime?
-    get() = computeEndDateTime(range.endDate, range.endTime, endZone)
+    get() = range.endAt(endZone)
 
   /** Validation error for the title field when it has been edited and left blank. */
   val nameError: FieldError?
@@ -122,7 +143,8 @@ data class EditEventUIState(
         event != null &&
             (name != event.title ||
                 range != event.range() ||
-                venue != event.venue ||
+                query.trim() != event.locationName.trim() ||
+                selectedPlace != event.location ||
                 notes != event.description ||
                 (imageUrl ?: "") != event.imageUrl)
 
@@ -139,9 +161,7 @@ data class EditEventUIState(
         description = notes,
         startDate = startDateTime!!,
         endDate = endDateTime!!,
-        // A venue typed by hand has no coordinates: only an untouched venue keeps the location.
-        // The search of the place (#705) replaces this.
-        location = if (venue == original.venue) original.location else null,
+        location = selectedPlace,
         imageUrl = imageUrl ?: "",
     )
   }
@@ -153,19 +173,18 @@ data class EditEventUIState(
           name = event.title,
           nameEdited = false,
           range = event.range(),
-          venue = event.venue,
+          query = event.locationName,
+          selectedPlace = event.location,
           notes = event.description,
           isLoading = false,
           isSaving = false,
           savedEventId = null,
-          showDiscardConfirmation = false,
-          isDiscarded = false,
           showDeleteImageConfirmation = false,
           errorFetchMsg = null,
           zone = event.startDate.zone,
           endZone = event.endDate.zone,
           errorMsg = null,
-          imageUrl = event.imageUrl.ifEmpty { null },
+          imageUrl = event.imageUrl.ifBlank { null },
       )
 }
 
@@ -177,22 +196,44 @@ private fun Event.range() =
         endDate.toLocalTime(),
     )
 
+/**
+ * State and actions of the Edit event screen.
+ *
+ * @param dataRepository Where the event is read and saved.
+ * @param userId The uid of the signed-in user, blank when nobody is.
+ * @param saveTimeoutMs How long a save may last before it is checked and reported as failed.
+ * @param locationRepository Where the places suggested for the location are searched.
+ */
 class EditEventViewModel(
     private val dataRepository: DataRepository,
-    private val currentUserId: () -> String,
+    private val userId: String,
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
     private val ioDispatcher: CoroutineDispatcher = IO,
-) : EventFormViewModel<EditEventUIState>(EditEventUIState()) {
+    locationRepository: LocationRepository = LocationRepositoryProvider.repository,
+) : EventFormViewModel<EditEventUIState>(EditEventUIState(), locationRepository) {
   private val eventsRepository: EventsRepository = dataRepository.eventsRepository
-  val uiState: StateFlow<EditEventUIState> = formState
-  private var loadJob: Job? = null
-
   private val imageStorage = dataRepository.imageStorage
   override val imageHandler = EventImageHandler(imageStorage, ioDispatcher)
   override val imageSaveErrorResId = R.string.edit_event_error_save_failed
+  val uiState: StateFlow<EditEventUIState> = formState
+  private var loadJob: Job? = null
+
+  private var originalImageUrl: String? = null
+  private val uploadedImageUrls = mutableSetOf<String>()
 
   init {
     require(saveTimeoutMs > 0) { "saveTimeoutMs must be positive" }
+  }
+
+  override fun updateState(change: (EditEventUIState) -> EditEventUIState) {
+    super.updateState { oldState ->
+      val newState = change(oldState)
+      val newUrl = newState.imageUrl
+      if (!newUrl.isNullOrBlank() && newUrl != originalImageUrl) {
+        uploadedImageUrls.add(newUrl)
+      }
+      newState
+    }
   }
 
   override fun clearError(state: EditEventUIState) = state.copy(errorMsg = null)
@@ -203,11 +244,23 @@ class EditEventViewModel(
   override fun updateRangeState(state: EditEventUIState, range: DateTimeRange) =
       state.copy(range = range)
 
-  override fun updateVenueState(state: EditEventUIState, newVenue: String) =
-      state.copy(venue = newVenue)
+  override fun updateLocationState(
+      state: EditEventUIState,
+      query: String,
+      selectedPlace: Location?,
+  ) = state.copy(query = query, selectedPlace = selectedPlace)
 
   override fun updateNotesState(state: EditEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
+
+  /**
+   * Makes the place of [event] the stored one of the location search, then loads the event into the
+   * form and applies [then] to the loaded state.
+   */
+  private fun loadStoredEvent(event: Event, then: (EditEventUIState) -> EditEventUIState = { it }) {
+    seedLocation(event.location)
+    updateState { then(it.load(event)) }
+  }
 
   /**
    * Loads [eventId] and populates the form when the current user can edit the event; otherwise sets
@@ -216,7 +269,7 @@ class EditEventViewModel(
    */
   fun fetchEvent(eventId: String) {
     if (eventId.isBlank()) {
-      Log.e("EditEventViewModel", "Cannot load an event with a blank id")
+      Log.e(LOG_TAG, "Cannot load an event with a blank id")
       updateState {
         if (it.event == null) {
           it.copy(isLoading = false, errorFetchMsg = R.string.edit_event_error_fetch_failed)
@@ -233,14 +286,15 @@ class EditEventViewModel(
       try {
         val event = eventsRepository.getEvent(eventId)
         if (canEdit(event)) {
-          updateState { it.load(event) }
+          originalImageUrl = event.imageUrl.ifBlank { null }
+          loadStoredEvent(event)
         } else {
           updateState { it.copy(isLoading = false, canEditEvent = false) }
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        Log.e("EditEventViewModel", "Loading event $eventId failed", e)
+        Log.e(LOG_TAG, "Loading event $eventId failed", e)
         updateState {
           it.copy(isLoading = false, errorFetchMsg = R.string.edit_event_error_fetch_failed)
         }
@@ -248,28 +302,15 @@ class EditEventViewModel(
     }
   }
 
-  /** Starts discard confirmation when the form has changes; otherwise discards immediately. */
-  fun requestDiscard() {
-    updateState {
-      if (it.hasChanges) it.copy(showDiscardConfirmation = true) else it.copy(isDiscarded = true)
-    }
-  }
-
-  /** Closes discard confirmation without changing the current draft. */
-  fun cancelDiscard() {
-    updateState { it.copy(showDiscardConfirmation = false) }
-  }
-
-  /** Discards the draft and restores the loaded event, or marks an unloaded form as discarded. */
-  fun confirmDiscard() {
-    updateState {
-      val original = it.event
-      if (original == null) {
-        it.copy(showDiscardConfirmation = false, isDiscarded = true)
-      } else {
-        it.load(original).copy(isDiscarded = true)
-      }
-    }
+  /**
+   * Deletes the images uploaded for the form, except the stored one, and restores the loaded event,
+   * when the user leaves without saving.
+   */
+  fun discardChanges() {
+    val urlsToDelete = uploadedImageUrls.filter { it != originalImageUrl }
+    uploadedImageUrls.clear()
+    deleteImagesFromStorage(urlsToDelete, "discard")
+    currentState.event?.let { loadStoredEvent(it) }
   }
 
   /**
@@ -280,11 +321,6 @@ class EditEventViewModel(
   fun saveChanges() {
     val state = currentState
     if (!state.canSave) return
-    if (currentUserId().isBlank()) {
-      Log.e("EditEventViewModel", "Cannot save event without a signed-in user")
-      updateState { it.copy(errorMsg = R.string.edit_event_error_save_failed) }
-      return
-    }
     val updatedEvent = state.toEvent()
     updateState { it.copy(isSaving = true, errorMsg = null) }
     viewModelScope.launch {
@@ -307,7 +343,9 @@ class EditEventViewModel(
                 imageUrl = updatedEvent.imageUrl,
             )
         withTimeout(saveTimeoutMs) { eventsRepository.editEvent(eventToSave.eventId, eventToSave) }
-        updateState { it.load(eventToSave).copy(savedEventId = eventToSave.eventId) }
+        val savedImageUrl = eventToSave.imageUrl.ifBlank { null }
+        cleanUpSupersededImagesOnSave(savedImageUrl)
+        loadStoredEvent(eventToSave) { it.copy(savedEventId = eventToSave.eventId) }
       } catch (e: TimeoutCancellationException) {
         onSaveFailed(updatedEvent, e)
       } catch (e: CancellationException) {
@@ -320,25 +358,54 @@ class EditEventViewModel(
   }
 
   private suspend fun onSaveFailed(updatedEvent: Event, error: Exception) {
-    Log.w("EditEventViewModel", "Saving event failed; checking whether it was stored", error)
     val storedEvent =
-        try {
-          withTimeout(saveTimeoutMs) { eventsRepository.getEvent(updatedEvent.eventId) }
-        } catch (e: TimeoutCancellationException) {
-          Log.e("EditEventViewModel", "Could not verify event save before timeout", e)
-          null
-        } catch (e: CancellationException) {
-          updateState { it.copy(isSaving = false) }
-          throw e
-        } catch (e: Exception) {
-          Log.e("EditEventViewModel", "Could not verify event save", e)
-          null
-        }
+        checkStoredEventOnSaveFailed(
+            eventId = updatedEvent.eventId,
+            eventsRepository = eventsRepository,
+            saveTimeoutMs = saveTimeoutMs,
+            logTag = LOG_TAG,
+            error = error,
+        )
 
     if (storedEvent != null && storedEvent.hasSameFormValuesAs(updatedEvent)) {
-      updateState { it.load(storedEvent).copy(savedEventId = storedEvent.eventId) }
+      val savedImageUrl = storedEvent.imageUrl.ifBlank { null }
+      cleanUpSupersededImagesOnSave(savedImageUrl)
+      loadStoredEvent(storedEvent) { it.copy(savedEventId = storedEvent.eventId) }
     } else {
       updateState { it.copy(isSaving = false, errorMsg = R.string.edit_event_error_save_failed) }
+    }
+  }
+
+  private fun cleanUpSupersededImagesOnSave(savedImageUrl: String?) {
+    val urlsToDelete = mutableListOf<String>()
+    val original = originalImageUrl
+    if (!original.isNullOrBlank() && original != savedImageUrl) {
+      urlsToDelete.add(original)
+    }
+    urlsToDelete.addAll(uploadedImageUrls.filter { it != savedImageUrl })
+    uploadedImageUrls.clear()
+    originalImageUrl = savedImageUrl
+    deleteImagesFromStorage(urlsToDelete, "save")
+  }
+
+  private fun deleteImagesFromStorage(urls: List<String>, actionTag: String) {
+    if (urls.isEmpty()) return
+    CoroutineScope(ioDispatcher + NonCancellable).launch {
+      for (url in urls) {
+        try {
+          imageStorage.delete(url)
+        } catch (e: Exception) {
+          Log.e(LOG_TAG, "Error deleting image on $actionTag: $url", e)
+        }
+      }
+    }
+  }
+
+  override fun onCleared() {
+    if (currentState.savedEventId == null) {
+      val urlsToDelete = uploadedImageUrls.filter { it != originalImageUrl }
+      uploadedImageUrls.clear()
+      deleteImagesFromStorage(urlsToDelete, "ViewModel cleared")
     }
   }
 
@@ -359,8 +426,6 @@ class EditEventViewModel(
    * @return `true` if the current user is a member of [event] whose role can edit it, `false`
    *   otherwise.
    */
-  private fun canEdit(event: Event): Boolean {
-    val uid = currentUserId()
-    return uid in event.roles && event.canAct(uid, Permission.CAN_EDIT_EVENT)
-  }
+  private fun canEdit(event: Event): Boolean =
+      userId in event.roles && event.canAct(userId, Permission.CAN_EDIT_EVENT)
 }

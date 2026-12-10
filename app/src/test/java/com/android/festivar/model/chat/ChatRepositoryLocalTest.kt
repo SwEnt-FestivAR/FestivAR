@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import java.time.ZoneOffset
@@ -23,7 +24,7 @@ class ChatRepositoryLocalTest {
     repository = ChatRepositoryLocal()
   }
 
-  /** Breaks if UID generation stops producing a non-empty unique value. */
+  /** Breaks if getNewUid returns a blank id or the same id twice. */
   @Test
   fun getNewUidProducesUniqueIds() {
     val first = repository.getNewUid()
@@ -34,7 +35,10 @@ class ChatRepositoryLocalTest {
     assertTrue(first != second)
   }
 
-  /** Breaks if initial chats are not validated or made available in insertion order. */
+  /**
+   * Breaks if the initial chats are not returned in their given order, or two initial chats with
+   * the same id are accepted.
+   */
   @Test
   fun initialChatsAreValidatedAndReturnedInOrder() = runTest {
     repository = ChatRepositoryLocal(listOf(chat, otherChat))
@@ -45,7 +49,7 @@ class ChatRepositoryLocalTest {
     }
   }
 
-  /** Breaks if adding and retrieving chats changes chat lookup behavior. */
+  /** Breaks if an added chat is not found by getAllChats, getChat or getChatsForEvent. */
   @Test
   fun addAndGetChatSucceeds() = runTest {
     repository.addChat(chat)
@@ -55,7 +59,10 @@ class ChatRepositoryLocalTest {
     assertEquals(listOf(chat), repository.getChatsForEvent(chat.eventId))
   }
 
-  /** Breaks if duplicate chat IDs or missing chats are accepted. */
+  /**
+   * Breaks if a second chat with the same id is added, an unknown chat id does not throw
+   * NoSuchElementException, or an unknown event has chats.
+   */
   @Test
   fun addAndGetChatRejectInvalidIds() = runTest {
     repository.addChat(chat)
@@ -70,11 +77,14 @@ class ChatRepositoryLocalTest {
     assertEquals(emptyList<Chat>(), repository.getChatsForEvent("missing"))
   }
 
-  /** Breaks if editChat overwrites a chat or does not preserve the original identifier. */
+  /**
+   * Breaks if editChat does not change the name and the members, or accepts a new chat whose id
+   * differs from the edited one.
+   */
   @Test
   fun editChatSucceedsAndValidatesId() = runTest {
     repository.addChat(chat)
-    val updated = chat.copy(eventId = "e3")
+    val updated = chat.copy(name = "Bar", members = listOf("u1", "u2"))
 
     repository.editChat(chat.chatId, updated)
 
@@ -84,7 +94,22 @@ class ChatRepositoryLocalTest {
     }
   }
 
-  /** Breaks if editing or deleting an unknown chat modifies repository state. */
+  /** Breaks if an edit made from an old copy of a chat erases a message or moves its event. */
+  @Test
+  fun editChatKeepsTheStoredEventAndMessages() = runTest {
+    repository.addChat(chat)
+    val sentMeanwhile = ChatMessage("m2", "u2", sentAt.plusMinutes(1), MessageContent.Text("Hi"))
+    repository.addMessage(chat.chatId, sentMeanwhile)
+
+    repository.editChat(chat.chatId, chat.copy(eventId = "e3", name = "Bar"))
+
+    assertEquals(
+        chat.copy(name = "Bar", messages = listOf(message, sentMeanwhile)),
+        repository.getChat(chat.chatId),
+    )
+  }
+
+  /** Breaks if editing or deleting an unknown chat does not throw NoSuchElementException. */
   @Test
   fun editAndDeleteUnknownChatsFail() = runTest {
     assertThrows(NoSuchElementException::class.java) {
@@ -107,7 +132,7 @@ class ChatRepositoryLocalTest {
     assertTrue(repository.getAllChats().isEmpty())
   }
 
-  /** Breaks if message append or deletion does not update the chat immutably. */
+  /** Breaks if added messages are not kept in order, or a deleted message stays in the chat. */
   @Test
   fun addAndDeleteMessageSucceed() = runTest {
     repository.addChat(chat.copy(messages = emptyList()))
@@ -120,7 +145,10 @@ class ChatRepositoryLocalTest {
     assertEquals(listOf(later), repository.getChat(chat.chatId).messages)
   }
 
-  /** Breaks if message operations accept duplicate, older, or unknown messages. */
+  /**
+   * Breaks if a message already in the chat is added again, or deleting an unknown message is
+   * accepted.
+   */
   @Test
   fun messageOperationsRejectInvalidChanges() = runTest {
     repository.addChat(chat)
@@ -143,7 +171,10 @@ class ChatRepositoryLocalTest {
     assertEquals(listOf(chat, secondChat), repository.getChatsForEvent("e1"))
   }
 
-  /** Breaks if member operations do not update membership immutably or reject invalid users. */
+  /**
+   * Breaks if a member is not added at the end or not removed, or adding a member twice or removing
+   * a non-member is accepted.
+   */
   @Test
   fun addAndRemoveMemberSucceedAndValidate() = runTest {
     repository.addChat(chat.copy(members = listOf("u1")))
@@ -161,7 +192,9 @@ class ChatRepositoryLocalTest {
     }
   }
 
-  /** Breaks if member operations accept changes for unknown chats. */
+  /**
+   * Breaks if adding or removing a member of an unknown chat does not throw NoSuchElementException.
+   */
   @Test
   fun memberOperationsRejectUnknownChats() = runTest {
     assertThrows(NoSuchElementException::class.java) {

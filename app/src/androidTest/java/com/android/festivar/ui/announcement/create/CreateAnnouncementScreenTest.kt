@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.announcement.create
 
@@ -93,7 +94,7 @@ class CreateAnnouncementScreenTest {
     val viewModel =
         CreateAnnouncementViewModel(
             EVENT_ID,
-            { userId },
+            userId,
             DataRepositoryLocal(FakeAuthRepository(), eventsRepository = scripted),
         )
     composeTestRule.setContent {
@@ -310,5 +311,20 @@ class CreateAnnouncementScreenTest {
     fillAndPublish()
     composeTestRule.waitUntil(UI_WAIT_TIMEOUT) { publishedCount == 1 }
     assertEquals(LEAD_ID, stored().single().authorId)
+  }
+
+  /** Breaks if the inputs, Publish or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theInputsAndBackWorkAgain() {
+    beforeAdd = { throw IllegalStateException("offline") }
+    showScreen()
+    fillAndPublish()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(Tags.SAVE_ERROR).assertIsDisplayed()
+    inputs().forEach { it.assertIsEnabled() }
+    publishButton().assertIsEnabled()
+    composeTestRule.onNodeWithTag(Tags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(Tags.DISCARD_DIALOG).assertIsDisplayed()
   }
 }

@@ -5,12 +5,21 @@
 // Co-authored-by: Gemini <noreply@google.com>
 package com.android.festivar.ui.task.details
 
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -23,17 +32,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.people.PeopleCardTestTags
 import com.android.festivar.ui.components.people.UserListTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.textFitsOnOneLine
+import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteTestTags
@@ -41,7 +56,9 @@ import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.android.festivar.ui.voicenote.previewNote
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +103,7 @@ class TaskDetailsContentTest {
       isLoading: Boolean = false,
       isUpdating: Boolean = false,
       errorMsg: Int? = null,
+      hasLoadError: Boolean = false,
       ownerName: String = "",
       permissions: TaskDetailsPermissions = volunteer,
   ) =
@@ -97,7 +115,21 @@ class TaskDetailsContentTest {
           errorMsg,
           ownerName,
           permissions = permissions,
+          hasLoadError = hasLoadError,
       )
+
+  /** Draws [content] with the strings of [locale], or of the device when it is null. */
+  @Composable
+  private fun InLocale(locale: Locale?, content: @Composable () -> Unit) {
+    if (locale == null) return content()
+    val context = LocalContext.current
+    val configuration = Configuration(LocalConfiguration.current).apply { setLocale(locale) }
+    CompositionLocalProvider(
+        LocalContext provides context.createConfigurationContext(configuration),
+        LocalConfiguration provides configuration,
+        content = content,
+    )
+  }
 
   private fun show(
       state: TaskDetailsUiState,
@@ -106,31 +138,40 @@ class TaskDetailsContentTest {
       onMarkDone: () -> Unit = {},
       onConfirmMarkDone: () -> Unit = onMarkDone,
       onDismissMarkDone: () -> Unit = {},
-      onRetry: () -> Unit = {},
+      onRefresh: () -> Unit = {},
       onDismissError: () -> Unit = {},
       onBack: () -> Unit = {},
       onEdit: (String) -> Unit = {},
       onDeleteTask: () -> Unit = {},
       voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
       voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
+      width: Dp? = null,
+      locale: Locale? = null,
   ) = composeTestRule.setContent {
-    TaskDetailsContent(
-        state,
-        onBack = onBack,
-        onTake = onTake,
-        onGiveBack = onGiveBack,
-        onMarkDone = onMarkDone,
-        onConfirmMarkDone = onConfirmMarkDone,
-        onDismissMarkDone = onDismissMarkDone,
-        onRetry = onRetry,
-        onDismissError = onDismissError,
-        onEdit = onEdit,
-        onDeleteTask = onDeleteTask,
-        voiceNote = voiceNote,
-        voiceNoteCallbacks = voiceNoteCallbacks,
-    )
+    InLocale(locale) {
+      AppTheme {
+        Box(if (width != null) Modifier.width(width) else Modifier) {
+          TaskDetailsContent(
+              state,
+              onBack = onBack,
+              onTake = onTake,
+              onGiveBack = onGiveBack,
+              onMarkDone = onMarkDone,
+              onConfirmMarkDone = onConfirmMarkDone,
+              onDismissMarkDone = onDismissMarkDone,
+              onRefresh = onRefresh,
+              onDismissError = onDismissError,
+              onEdit = onEdit,
+              onDeleteTask = onDeleteTask,
+              voiceNote = voiceNote,
+              voiceNoteCallbacks = voiceNoteCallbacks,
+          )
+        }
+      }
+    }
   }
 
+  /** Breaks if the screen loses the task's title, badge, time, place or description. */
   @Test
   fun showsTheTask() {
     show(state())
@@ -148,6 +189,29 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DESCRIPTION).assertIsDisplayed()
   }
 
+  /** Breaks if a task with a priority does not show it next to its status, in the forms' words. */
+  @Test
+  fun taskWithAPriorityShowsItsPriorityBadge() {
+    show(state(task.copy(priority = Priority.URGENT)))
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.PRIORITY_BADGE)
+        .onChild()
+        .assertTextContains("Urgent")
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE)
+        .onChild()
+        .assertTextContains("Yours")
+  }
+
+  /** Breaks if a task without a priority shows a priority badge. */
+  @Test
+  fun taskWithoutAPriorityShowsNoPriorityBadge() {
+    show(state(task.copy(priority = Priority.NONE)))
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.PRIORITY_BADGE).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.STATUS_BADGE).assertIsDisplayed()
+  }
+
+  /** Breaks if a completed task does not show the Done badge. */
   @Test
   fun doneTaskShowsTheDoneBadge() {
     show(state(task.complete()))
@@ -157,6 +221,7 @@ class TaskDetailsContentTest {
         .assertTextContains("Done")
   }
 
+  /** Breaks if an open task does not offer Take, or offers Mark done. */
   @Test
   fun openTaskOffersTake() {
     var taken = 0
@@ -166,6 +231,9 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON).assertDoesNotExist()
   }
 
+  /**
+   * Breaks if the user's task does not offer a confirmed give back and Mark done, or offers Take.
+   */
   @Test
   fun yourTaskOffersGiveBackAndMarkDone() {
     var givenBack = 0
@@ -185,14 +253,14 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).assertDoesNotExist()
   }
 
-  // Breaks if state requesting mark done confirmation does not show the dialog.
+  /** Breaks if state requesting mark done confirmation does not show the dialog. */
   @Test
   fun markDoneConfirmationDialogIsDisplayedWhenRequested() {
     show(state().copy(showMarkDoneConfirmation = true))
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_DIALOG).assertIsDisplayed()
   }
 
-  // Breaks if confirming mark done does not call onConfirmMarkDone.
+  /** Breaks if confirming mark done does not call onConfirmMarkDone. */
   @Test
   fun confirmingMarkDoneCallsOnConfirmMarkDone() {
     var confirmed = 0
@@ -201,7 +269,7 @@ class TaskDetailsContentTest {
     assertEquals(1, confirmed)
   }
 
-  // Breaks if dismissing mark done does not call onDismissMarkDone.
+  /** Breaks if dismissing mark done does not call onDismissMarkDone. */
   @Test
   fun leavingItUndoneCallsOnDismissMarkDone() {
     var dismissed = 0
@@ -210,7 +278,7 @@ class TaskDetailsContentTest {
     assertEquals(1, dismissed)
   }
 
-  // Breaks if the mark done dialog does not say which task is marked done.
+  /** Breaks if the mark done dialog does not say which task is marked done. */
   @Test
   fun theMarkDoneDialogNamesTheTask() {
     show(state().copy(showMarkDoneConfirmation = true))
@@ -223,7 +291,7 @@ class TaskDetailsContentTest {
         .assertExists()
   }
 
-  // Breaks if tapping Give it back changes the task before the user has confirmed.
+  /** Breaks if tapping Give it back changes the task before the user has confirmed. */
   @Test
   fun giveBackOpensTheConfirmationWithoutGivingBack() {
     var givenBack = 0
@@ -233,7 +301,7 @@ class TaskDetailsContentTest {
     assertEquals(0, givenBack)
   }
 
-  // Breaks if confirming does not give the task back exactly once, or leaves the dialog open.
+  /** Breaks if confirming does not give the task back exactly once, or leaves the dialog open. */
   @Test
   fun confirmingGivesTheTaskBackAndClosesTheDialog() {
     var givenBack = 0
@@ -244,7 +312,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.GIVE_BACK_DIALOG).assertDoesNotExist()
   }
 
-  // Breaks if the dialog flag goes back to remember, so recreating the screen drops the dialog.
+  /** Breaks if the dialog flag goes back to remember, so recreating the screen drops the dialog. */
   @Test
   fun confirmationSurvivesRecreation() {
     val restorationTester = StateRestorationTester(composeTestRule)
@@ -254,7 +322,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.GIVE_BACK_DIALOG).assertIsDisplayed()
   }
 
-  // Breaks if Keep it gives the task back anyway, or leaves the dialog open.
+  /** Breaks if Keep it gives the task back anyway, or leaves the dialog open. */
   @Test
   fun keepingItClosesTheDialogAndChangesNothing() {
     var givenBack = 0
@@ -265,7 +333,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.GIVE_BACK_DIALOG).assertDoesNotExist()
   }
 
-  // Breaks if the dialog does not say which task is given back.
+  /** Breaks if the dialog does not say which task is given back. */
   @Test
   fun theDialogNamesTheTask() {
     show(state())
@@ -279,6 +347,7 @@ class TaskDetailsContentTest {
         .assertExists()
   }
 
+  /** Breaks if the actions can be tapped while a save is running. */
   @Test
   fun actionsAreDisabledWhileSaving() {
     show(state(isUpdating = true))
@@ -286,6 +355,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON).assertIsNotEnabled()
   }
 
+  /** Breaks if a task filled by others offers an action. */
   @Test
   fun takenTaskHasNoActions() =
       assertNoActions(
@@ -312,6 +382,7 @@ class TaskDetailsContentTest {
           onOpenSettings = VoiceNoteCallbacks.NoOp.onOpenSettings,
       )
 
+  /** Breaks if a completed task offers an action. */
   @Test fun doneTaskHasNoActions() = assertNoActions(task.complete())
 
   private fun assertNoActions(task: Task) {
@@ -321,25 +392,28 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON).assertDoesNotExist()
   }
 
+  /** Breaks if the load does not show the spinner, or shows a task. */
   @Test
   fun loadingShowsASpinnerAndNoTask() {
     show(state(task = null, isLoading = true))
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.LOADING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TITLE).assertDoesNotExist()
   }
 
+  /** Breaks if a load error does not show its message with a Retry calling onRetry. */
   @Test
   fun loadErrorOffersRetry() {
     var retries = 0
     show(
-        state(task = null, errorMsg = R.string.task_details_load_failed),
-        onRetry = { retries++ },
+        state(task = null, hasLoadError = true),
+        onRefresh = { retries++ },
     )
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_MESSAGE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ERROR_ACTION).performClick()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
     assertEquals(1, retries)
   }
 
+  /** Breaks if a save error's action does not call onDismissError. */
   @Test
   fun saveErrorOffersDismiss() {
     var dismissed = 0
@@ -348,6 +422,39 @@ class TaskDetailsContentTest {
     assertEquals(1, dismissed)
   }
 
+  /** Asserts that the two action buttons show [giveBack] and [markDone] whole, at 320dp wide. */
+  private fun assertActionLabelsFit(locale: Locale, giveBack: String, markDone: String) {
+    show(state(), width = 320.dp, locale = locale)
+    listOf(
+            TaskDetailsScreenTestTags.GIVE_BACK_BUTTON to giveBack,
+            TaskDetailsScreenTestTags.MARK_DONE_BUTTON to markDone,
+        )
+        .forEach { (tag, label) ->
+          val text = hasText(label) and hasAnyAncestor(hasTestTag(tag))
+          assertTrue(
+              label,
+              composeTestRule.onNode(text, useUnmergedTree = true).textFitsOnOneLine(),
+          )
+        }
+  }
+
+  /**
+   * Breaks if the label of Give it back or of Mark done wraps or is cut on a narrow phone: the
+   * button has one line of height, so a second line cannot be read.
+   */
+  @Test
+  fun actionLabelsFitOnOneLine_onANarrowPhone() =
+      assertActionLabelsFit(Locale.ENGLISH, "Give it back", "Mark done")
+
+  /**
+   * Breaks if the French labels of the two action buttons, the longer ones, wrap or are cut on a
+   * narrow phone.
+   */
+  @Test
+  fun frenchActionLabelsFitOnOneLine_onANarrowPhone() =
+      assertActionLabelsFit(Locale.FRENCH, "Rendre la tâche", "Terminée")
+
+  /** Breaks if the back button does not call onBack once. */
   @Test
   fun backIsForwarded() {
     var backs = 0
@@ -385,7 +492,7 @@ class TaskDetailsContentTest {
   private fun row(user: User) =
       composeTestRule.onNodeWithTag(UserListTestTags.row(user.uid), useUnmergedTree = true)
 
-  // Breaks if the section shows for a task nobody took.
+  /** Breaks if the section shows for a task nobody took. */
   @Test
   fun noAssigneesShowsNoOnThisTaskSection() {
     show(state(task.removeAssignee(sami.uid)))
@@ -394,7 +501,7 @@ class TaskDetailsContentTest {
         .assertDoesNotExist()
   }
 
-  // Breaks if one person is counted as "1 people".
+  /** Breaks if one person is counted as "1 people". */
   @Test
   fun onePersonShowsTheSingularCount() {
     show(state())
@@ -407,7 +514,7 @@ class TaskDetailsContentTest {
         .assertIsDisplayed()
   }
 
-  // Breaks if the count does not follow the number of assignees.
+  /** Breaks if the count does not follow the number of assignees. */
   @Test
   fun twoPeopleShowThePluralCount() {
     show(state(sharedTask))
@@ -420,7 +527,7 @@ class TaskDetailsContentTest {
         .assertIsDisplayed()
   }
 
-  // Breaks if more than two people hide the third behind a "+N" that does not count them.
+  /** Breaks if more than two people hide the third behind a "+N" that does not count them. */
   @Test
   fun moreThanTwoPeopleShowThePlusCount() {
     val third = User("u3", "Marie", "Dupont")
@@ -428,7 +535,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithText("+1").assertIsDisplayed()
   }
 
-  // Breaks if the tap does not open the sheet, or the sheet leaves someone out.
+  /** Breaks if the tap does not open the sheet, or the sheet leaves someone out. */
   @Test
   fun tappingTheSectionOpensTheSheetWithEveryAssignee() {
     openThePeopleSheet(sharedTask)
@@ -437,7 +544,7 @@ class TaskDetailsContentTest {
     row(yasser).assertIsDisplayed()
   }
 
-  // Breaks if the sheet flag goes back to remember, so recreating the screen closes the sheet.
+  /** Breaks if the sheet flag goes back to remember, so recreating the screen closes the sheet. */
   @Test
   fun thePeopleSheetSurvivesRecreation() {
     val restorationTester = StateRestorationTester(composeTestRule)
@@ -448,7 +555,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.ON_THIS_TASK_SHEET).assertExists()
   }
 
-  // Breaks if the time shown is not the one stored for that person, or loses its zone.
+  /** Breaks if the time shown is not the one stored for that person, or loses its zone. */
   @Test
   fun theSheetShowsWhenEachPersonTookTheTask() {
     openThePeopleSheet(sharedTask)
@@ -456,7 +563,7 @@ class TaskDetailsContentTest {
     rowWithText(yasser, tookItLine(tookItLater)).assertExists()
   }
 
-  // Breaks if an older assignee, stored without a time, gets an invented one.
+  /** Breaks if an older assignee, stored without a time, gets an invented one. */
   @Test
   fun aPersonWithoutATimeHasNoTookItLine() {
     openThePeopleSheet(sharedTask.copy(takenAt = mapOf(sami.uid to tookItAt)))
@@ -476,7 +583,7 @@ class TaskDetailsContentTest {
         .assertExists()
   }
 
-  // Breaks if a finished task still tags its people as only taken.
+  /** Breaks if a finished task still tags its people as only taken. */
   @Test
   fun aDoneTaskTagsPeopleDone() {
     openThePeopleSheet(sharedTask.complete())
@@ -484,7 +591,7 @@ class TaskDetailsContentTest {
     rowWithText(yasser, "Done").assertExists()
   }
 
-  // Breaks if a task in progress tags its people as done.
+  /** Breaks if a task in progress tags its people as done. */
   @Test
   fun aTakenTaskTagsPeopleTaken() {
     openThePeopleSheet(sharedTask)
@@ -492,7 +599,7 @@ class TaskDetailsContentTest {
     rowWithText(yasser, "Taken").assertExists()
   }
 
-  // Breaks if the sheet lets anyone remove a person: its rows must do nothing when tapped.
+  /** Breaks if the sheet lets anyone remove a person: its rows must do nothing when tapped. */
   @Test
   fun nobodyCanRemoveAPerson() {
     openThePeopleSheet(sharedTask)
@@ -501,6 +608,10 @@ class TaskDetailsContentTest {
     composeTestRule.onAllNodesWithText("Remove", useUnmergedTree = true).assertCountEquals(0)
   }
 
+  /**
+   * Breaks if the menu of a user who may edit and delete the task does not edit it, or confirming
+   * the deletion does not delete it and close the dialog.
+   */
   @Test
   fun ownerMenuEditsTaskAndCanConfirmDeletion() {
     val edited = mutableListOf<String>()
@@ -524,6 +635,7 @@ class TaskDetailsContentTest {
     composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.DELETE_DIALOG).assertDoesNotExist()
   }
 
+  /** Breaks if dismissing the deletion dialog deletes the task or keeps the dialog open. */
   @Test
   fun deleteConfirmationCanBeDismissed() {
     var deletes = 0

@@ -18,8 +18,10 @@ import org.junit.Test
 class AnnouncementFeedPreviewsTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  // Breaks if the preview stops showing the feed of the Figma: a pinned announcement, then today's
-  // announcements under their header, with the add button.
+  /**
+   * Breaks if the preview loses the pinned announcement, today's header or the add button of the
+   * Figma.
+   */
   @Test
   fun preview_showsTheFeedOfTheFigma() {
     composeTestRule.setContent { AnnouncementFeedContentPreview() }
@@ -33,7 +35,7 @@ class AnnouncementFeedPreviewsTest {
         .assertIsDisplayed()
   }
 
-  // Breaks if the empty preview stops showing the empty state of the feed.
+  /** Breaks if the empty preview stops showing the empty state of the feed. */
   @Test
   fun emptyPreview_showsTheEmptyState() {
     composeTestRule.setContent { AnnouncementFeedEmptyPreview() }

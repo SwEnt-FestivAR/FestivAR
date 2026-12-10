@@ -268,7 +268,7 @@ class VoiceNoteRecordingTest {
     file.deleteRecursively()
   }
 
-  /** Breaks if dropping a recording whose file is already gone still returns to idle. */
+  /** Breaks if cancelling a recording whose file is already gone does not return to Idle. */
   @Test
   fun cancelSend_dropsTheRecordingWhenItsFileIsAlreadyGone() {
     val subject = recording
@@ -390,7 +390,9 @@ class VoiceNoteRecordingTest {
     assertEquals(RecordingStage.Idle, subject.stage.value)
   }
 
-  /** Breaks if retrying a waiting recording bypasses the send-stage guard. */
+  /**
+   * Breaks if retrying a recording that still waits for confirmation uploads it or drops its file.
+   */
   @Test
   fun retrySend_isIgnoredFromWaiting() = runTest {
     val subject = recording
@@ -405,7 +407,10 @@ class VoiceNoteRecordingTest {
     assertTrue(file.exists())
   }
 
-  /** Breaks if an in-flight upload loses its recording before it finishes. */
+  /**
+   * Breaks if an upload in flight loses its recording file before it finishes, or does not return
+   * to Idle once it does.
+   */
   @Test
   fun sending_keepsTheRecordingUntilTheUploadFinishes() = runTest {
     val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -413,10 +418,12 @@ class VoiceNoteRecordingTest {
     val subject = recording
     subject.start()
     subject.finish()
+    val file = recorder.lastAudio!!.file
 
     subject.confirmSend()
 
     assertTrue(subject.stage.value is RecordingStage.Sending)
+    assertTrue(file.exists())
     gate.complete(Unit)
     testScheduler.advanceUntilIdle()
     assertEquals(RecordingStage.Idle, subject.stage.value)
@@ -498,7 +505,10 @@ class VoiceNoteRecordingTest {
     assertEquals(listOf("https://fake/task/1.m4a"), storage.deletions)
   }
 
-  /** Breaks if a new recording cannot replace an unsent failed recording. */
+  /**
+   * Breaks if a new recording does not delete the file of a recording that could not be sent, or
+   * does not start.
+   */
   @Test
   fun newRecording_dropsAnUnsentRecording() {
     storage.uploadFailure = IOException("offline")

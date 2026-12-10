@@ -10,21 +10,18 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,12 +29,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,10 +58,23 @@ import com.android.festivar.ui.components.StatusPill
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.layout.SectionLabel
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
+import com.android.festivar.ui.components.states.RefreshableStateList
+import com.android.festivar.ui.components.states.page
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 
 private const val LOG_TAG = "AnnouncementDetailsScreen"
+
+/** The space between the parts of the page. */
+private val PageSpacing = 8.dp
+
+/** The space around the page. */
+private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
 
 object AnnouncementDetailsScreenTestTags {
   const val BACK_BUTTON = "announcementDetailsBackButton"
@@ -75,16 +86,15 @@ object AnnouncementDetailsScreenTestTags {
   const val AUTHOR = "announcementDetailsAuthor"
   const val DESCRIPTION = "announcementDetailsDescription"
   const val PIN_BUTTON = "announcementDetailsPinButton"
-  const val LOADING = "announcementDetailsLoading"
   const val ERROR = "announcementDetailsError"
-  const val RETRY = "announcementDetailsRetry"
 
   fun link(url: String) = "announcementDetailsLink:$url"
 }
 
 /**
- * Displays announcement details from [viewModel]. Navigation remains owned by the caller through
- * [onBack] and [onEdit]; this screen does not add or select a navigation route.
+ * Displays announcement details from [viewModel]. Swiping down reloads them, and so does the
+ * connection coming back. Navigation remains owned by the caller through [onBack] and [onEdit];
+ * this screen does not add or select a navigation route.
  *
  * @param viewModel holds the announcement to show and tells whether the user can edit it.
  * @param modifier applied to the whole screen.
@@ -101,6 +111,12 @@ fun AnnouncementDetailsScreen(
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val uriHandler = LocalUriHandler.current
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  // Back online, the details are read again, as they may have changed meanwhile. drop(1) skips the
+  // value at the first composition, where ON_RESUME already loads.
+  val isOnline by rememberUpdatedState(LocalIsOnline.current)
+  LaunchedEffect(viewModel) {
+    snapshotFlow { isOnline }.drop(1).filter { it }.collect { viewModel.load() }
+  }
   val canSeeAnnouncement = state.permissions.canSeeAnnouncement
   LaunchedEffect(canSeeAnnouncement) { if (!canSeeAnnouncement) onBack() }
 
@@ -110,7 +126,7 @@ fun AnnouncementDetailsScreen(
       onBack = onBack,
       onEdit = onEdit,
       onTogglePin = viewModel::togglePin,
-      onRetry = viewModel::load,
+      onRefresh = viewModel::load,
       onOpenLink = { url -> openAnnouncementLink(uriHandler, url) },
   )
 }
@@ -131,7 +147,8 @@ private fun openAnnouncementLink(uriHandler: UriHandler, url: String) {
 
 /**
  * Stateless announcement details UI. The edit button of the top bar is drawn only when
- * [AnnouncementDetailsPermissions.canEditAnnouncement].
+ * [AnnouncementDetailsPermissions.canEditAnnouncement]. While the app is offline, the edit and pin
+ * buttons are greyed out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,7 +158,7 @@ fun AnnouncementDetailsContent(
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
     onTogglePin: () -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
 ) {
   Scaffold(
@@ -165,6 +182,7 @@ fun AnnouncementDetailsContent(
               if (state.permissions.canEditAnnouncement) {
                 IconButton(
                     onClick = onEdit,
+                    enabled = LocalIsOnline.current,
                     modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.EDIT_BUTTON),
                 ) {
                   Icon(
@@ -184,69 +202,62 @@ fun AnnouncementDetailsContent(
         state.announcement
             ?.takeIf { state.permissions.canPin }
             ?.let { announcement ->
-              OutlinedButton(
-                  onClick = onTogglePin,
-                  enabled = state.canTogglePin,
-                  shape = MaterialTheme.shapes.medium,
-                  modifier =
-                      Modifier.fillMaxWidth()
-                          .padding(horizontal = 16.dp, vertical = 8.dp)
-                          .height(52.dp)
-                          .testTag(AnnouncementDetailsScreenTestTags.PIN_BUTTON),
-              ) {
-                Text(
-                    stringResource(
-                        if (announcement.pinned) R.string.announcement_details_unpin_from_top
-                        else R.string.announcement_details_pin_to_top
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+              OnlineOnly(
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                  reason = OfflineReason.NEEDS_SERVER,
+              ) { online ->
+                OutlinedButton(
+                    onClick = onTogglePin,
+                    enabled = state.canTogglePin && online,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .height(52.dp)
+                            .testTag(AnnouncementDetailsScreenTestTags.PIN_BUTTON),
+                ) {
+                  Text(
+                      stringResource(
+                          if (announcement.pinned) R.string.announcement_details_unpin_from_top
+                          else R.string.announcement_details_pin_to_top
+                      ),
+                      style = MaterialTheme.typography.labelLarge,
+                  )
+                }
               }
             }
       },
   ) { padding ->
-    Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    RefreshableStateList(
+        isLoading = state.isLoading,
+        hasNoItems = state.announcement == null,
+        errorMessage =
+            if (state.hasLoadError) stringResource(R.string.announcement_details_load_failed)
+            else null,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PagePadding,
     ) {
-      state.errorMsg?.let { error ->
-        Text(
-            text = stringResource(error),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.ERROR),
-        )
-        if (state.announcement == null) {
-          TextButton(
-              onClick = onRetry,
-              modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.RETRY),
-          ) {
-            Text(stringResource(R.string.announcement_details_retry))
-          }
-        }
-      }
-      if (state.isLoading && state.announcement == null) {
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            contentAlignment = Alignment.Center,
+      page(state.announcement) { announcement ->
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(PageSpacing),
         ) {
-          CircularProgressIndicator(
-              modifier = Modifier.size(32.dp).testTag(AnnouncementDetailsScreenTestTags.LOADING),
+          state.errorMsg?.let { error ->
+            Text(
+                text = stringResource(error),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(AnnouncementDetailsScreenTestTags.ERROR),
+            )
+          }
+          AnnouncementBody(
+              announcement = announcement,
+              authorName = state.authorName,
+              authorNameRes = state.authorNameRes,
+              eventEndTime = state.eventEndTime,
+              onOpenLink = onOpenLink,
           )
         }
-      }
-      state.announcement?.let { announcement ->
-        AnnouncementBody(
-            announcement = announcement,
-            authorName = state.authorName,
-            authorNameRes = state.authorNameRes,
-            eventEndTime = state.eventEndTime,
-            onOpenLink = onOpenLink,
-        )
       }
     }
   }

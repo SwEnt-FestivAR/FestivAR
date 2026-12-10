@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com> -->
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="chats_overview_load_failed">Impossible de charger les discussions.</string>
     <string name="chats_overview_title">Discussions de %1$s</string>
@@ -9,9 +10,7 @@
     <string name="chats_overview_your_chats">Vos discussions</string>
     <string name="chats_overview_no_team_chats">Aucune discussion d\'équipe. Créez-en une pour une équipe, comme Bar ou Scène.</string>
     <string name="chats_overview_empty_title">Aucune discussion</string>
+    <string name="chats_overview_gone_title">Événement introuvable</string>
+    <string name="chats_overview_gone_subtitle">Cet événement n’existe plus. Il a peut-être été supprimé.</string>
     <string name="chats_overview_create">Nouvelle discussion</string>
-    <string name="chats_overview_sender_you">Vous</string>
-    <string name="chats_overview_last_message">%1$s : %2$s</string>
-    <string name="chats_overview_voice_message">Message vocal</string>
-    <string name="chats_overview_no_messages">Aucun message</string>
 </resources>

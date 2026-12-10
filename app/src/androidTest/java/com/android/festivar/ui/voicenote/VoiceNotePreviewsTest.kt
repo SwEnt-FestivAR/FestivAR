@@ -25,6 +25,14 @@ class VoiceNotePreviewsTest {
   private fun text(id: Int, vararg args: Any) =
       ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
 
+  /** Breaks if the waveform preview crashes or no longer draws the waveform. */
+  @Test
+  fun waveformPreview_drawsTheWaveform() {
+    composeTestRule.setContent { VoiceWaveformPreview() }
+
+    composeTestRule.waveform().assertIsDisplayed()
+  }
+
   /** Breaks if the owner preview no longer shows the note with its author line and the trash. */
   @Test
   fun ownerPreview_showsTheNoteWithTrash() {
@@ -76,7 +84,7 @@ class VoiceNotePreviewsTest {
     composeTestRule.onNodeWithTag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertExists()
   }
 
-  /** Breaks if the sending preview no longer shows the greyed-out bar with the recording length. */
+  /** Breaks if the sending preview no longer shows the sending bar. */
   @Test
   fun sendingPreview_showsTheSendingBar() {
     composeTestRule.setContent { VoiceNoteSendingPreview() }
@@ -84,7 +92,7 @@ class VoiceNotePreviewsTest {
     composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.VOICE_NOTE_SENDING).assertIsDisplayed()
   }
 
-  /** Breaks if the recording failed preview no longer shows the notice with its Dismiss action. */
+  /** Breaks if the recording failed preview no longer shows the failure notice. */
   @Test
   fun recordingFailedPreview_showsTheNotice() {
     composeTestRule.setContent { VoiceNoteRecordingFailedPreview() }

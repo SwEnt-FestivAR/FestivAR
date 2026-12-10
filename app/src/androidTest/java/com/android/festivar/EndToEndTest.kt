@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar
 
 import android.util.Log
@@ -28,10 +29,14 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.model.authentication.AuthRepositoryFirebase
+import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
+import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventRepositoryFirebase
 import com.android.festivar.model.event.joinCodeOf
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.LocationRepository
+import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
@@ -44,13 +49,14 @@ import com.android.festivar.ui.components.layout.BottomNavigationBarTestTags
 import com.android.festivar.ui.components.layout.NavigationSubScreen
 import com.android.festivar.ui.components.layout.NavigationTab
 import com.android.festivar.ui.components.people.PeopleCardTestTags
-import com.android.festivar.ui.event.create.CreateEventScreenTestTags
+import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.details.EventDetailsScreenTestTags
 import com.android.festivar.ui.event.join.JoinEventScreenTestTags
 import com.android.festivar.ui.event.overview.EventsOverviewScreenTestTags
 import com.android.festivar.ui.profile.ProfileScreenTestTags
-import com.android.festivar.ui.task.create.CreateTaskScreenTestTags
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.details.TaskDetailsScreenTestTags
+import com.android.festivar.ui.task.details.taskDetailsShow
 import com.android.festivar.ui.task.mytasks.MyTasksScreenTestTags
 import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
 import com.android.festivar.ui.voicenote.VoiceNoteRecordTestTags
@@ -70,6 +76,7 @@ import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -91,8 +98,33 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class EndToEndTest {
-  @get:Rule val composeTestRule = createAndroidComposeRule<MainActivity>()
+  /**
+   * Keeps the app online whatever the network of the emulator, so that the delete actions can be
+   * tapped. It runs before the activity starts, since the app reads the connectivity state then.
+   */
+  @get:Rule(order = 0)
+  val online =
+      object : ExternalResource() {
+        override fun before() {
+          ConnectivityRepositoryProvider.repository = ConnectivityRepositoryLocal(online = true)
+        }
 
+        override fun after() = ConnectivityRepositoryProvider.reset()
+      }
+
+  @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+  /**
+   * Breaks if a new member, on the real app and the Firebase emulators, cannot walk the whole
+   * journey: sign up and land on the empty events overview with its Join button, type the join code
+   * of the seeded event and join it, land on its details with its title, open its tasks as a team
+   * lead, add a task through the create form, land on the details of the new task and take it so
+   * that Give back shows, go back to the overview and find the taken task under the Mine chip, go
+   * back through the details to the events and find the event under the upcoming chip, sign out
+   * from the profile, sign back in through the login form and find the event again. It also breaks
+   * if the join or the task are not stored: the event does not list the member, the member does not
+   * list the event, or the task does not belong to the event with the member on it.
+   */
   @Test
   fun aNewMemberSignsUpJoinsAnEventByItsCodeAddsATaskTakesItAndSignsOut() {
     try {
@@ -116,34 +148,29 @@ class EndToEndTest {
           .assertTextEquals(event.title)
       promoteTo(Role.TEAM_LEAD)
 
-      // Its tasks: none yet, so the member adds one, saves it and finds it listed
+      // Its tasks: none yet, so the member adds one and saving opens its details
       composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).performClick()
       waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
       composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
-      waitUntilTagExists(CreateTaskScreenTestTags.TITLE_FIELD)
-      composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD)
-          .performTextInput(TASK_TITLE)
+      waitUntilTagExists(TaskFormTags.TITLE_FIELD)
+      composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput(TASK_TITLE)
       // The create button sits in the bottom bar, outside the scrolling form
       Espresso.closeSoftKeyboard()
-      composeTestRule
-          .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
-          .assertIsEnabled()
-          .performClick()
-      waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
-      waitUntilTextExists(TASK_TITLE)
+      composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
 
-      // The task opens on its details, and taking it offers to give it back
-      composeTestRule.onNodeWithText(TASK_TITLE).performClick()
+      // The new task is already open on its details, and taking it offers to give it back
       waitUntilTagExists(TaskDetailsScreenTestTags.TAKE_BUTTON)
       composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.TAKE_BUTTON).performClick()
       waitUntilTagExists(TaskDetailsScreenTestTags.GIVE_BACK_BUTTON)
 
-      // Back through the overview and the details to the events, where the event is now listed
-      // under the upcoming chip; the keyboard is closed first, or back would only dismiss it
+      // Back to the overview: the taken task is full, so it left the Open chip and is found under
+      // Mine. Then back through the details to the events, where the event is now listed under the
+      // upcoming chip; the keyboard is closed first, or back would only dismiss it
       Espresso.closeSoftKeyboard()
       Espresso.pressBack()
       waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
+      composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.CHIP_MINE).performClick()
+      waitUntilTextExists(TASK_TITLE)
       Espresso.pressBack()
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       Espresso.pressBack()
@@ -176,11 +203,13 @@ class EndToEndTest {
   }
 
   /**
-   * Walks the board as a first new member: sign up, join the seeded event and read its join code,
-   * open its task board with the bottom bar (Events nested under the tasks disc), add two tasks and
-   * delete one after declining once. It turns red if the join code is wrong, the bar highlights the
-   * wrong tab, the creator of a task cannot delete it, declining the confirmation deletes anyway,
-   * or the deleted task is still listed or stored at the end.
+   * Breaks if a first new member, who signs up and joins the seeded event, does not see on its
+   * details the join code they typed, cannot open its task board with the bottom bar (Events nested
+   * under the tasks disc, with the right tab highlighted), cannot add two tasks from the board, or
+   * cannot delete one of them through the owner menu: the creator of a task gets no Delete,
+   * declining the confirmation deletes anyway, or confirming does not return to a board without it.
+   * It also breaks if, at the end, the deleted task is still listed or stored, or the task the
+   * member kept is no longer stored free.
    */
   @Test
   fun aMemberReadsTheJoinCodeOpensTheBoardAndDeletesATaskTheyAdded() {
@@ -222,12 +251,13 @@ class EndToEndTest {
   }
 
   /**
-   * Walks a task as a second new member: sign up, join the seeded event, add a task and open it,
-   * check its empty voice note and the bar, take it and see the "On this task" section, find it in
-   * My tasks and open it from there, give it back after keeping it once, and sign out. It turns red
-   * if the app is not wired with its voice note services, the bar follows the member wrongly from
-   * the board to the task and to My tasks, My tasks misses the taken task, the section outlives the
-   * give back, or the assignee is still stored at the end.
+   * Breaks if a second new member, who signs up, joins the seeded event, adds a task and opens it,
+   * does not find the app wired with its voice note services (an empty voice note section with the
+   * record bar ready), sees the bottom bar follow them wrongly from the board to the task and to My
+   * tasks, cannot take the task and see themselves under On this task, does not find the taken task
+   * in My tasks or cannot open it from there, or cannot give it back after keeping it once with the
+   * On this task section gone. It also breaks if, at the end, the task still has an assignee or a
+   * voice note nobody recorded, or the member no longer lists the joined event.
    */
   @Test
   fun aMemberTakesATaskFindsItInMyTasksAndGivesItBack() {
@@ -264,12 +294,12 @@ class EndToEndTest {
   }
 
   /**
-   * Walks the volunteer path as a third new member: join the seeded event, open the task its
-   * organizer created with a voice note, and check it is theirs to listen to and not to change.
-   * Then take it and mark it done, sign out, check what is stored, sign back in and find the task
-   * under the Done chip of the board, still done. It turns red if the voice note is not wired for a
-   * task that is not the member's own, if the owner controls leak to a volunteer, if finishing a
-   * task is not stored, or if the done state does not survive a new session.
+   * Breaks if a third new member, who joins the seeded event as staff, gets the Add task button, or
+   * opens the organizer's task and does not find it open, read-only (no edit or delete menu) and
+   * with the organizer's voice note to listen to but not to delete or record over. It also breaks
+   * if they cannot take the task and mark it done, if the stored task is not done with the
+   * volunteer on it, has another owner or a changed voice note, or if after signing back in the
+   * task is not under the Done chip of the board, still done and without Mark done.
    */
   @Test
   fun aVolunteerOpensTheOrganizersVoiceNoteTakesTheTaskAndMarksItDone() {
@@ -321,6 +351,14 @@ class EndToEndTest {
     }
   }
 
+  /**
+   * Breaks if a new organizer, on the real app and the Firebase emulators, cannot sign up, open
+   * Create from the empty events overview, fill the name, the days of tomorrow and the day after
+   * and the place, and create the event, or if the saved event does not open on its details with
+   * its title, back from them returns to the form instead of the overview, or the overview does not
+   * list the event under the upcoming chip. It also breaks if, after signing out, the stored event
+   * does not list its creator as a member.
+   */
   @Test
   fun aNewOrganizerSignsUpCreatesAnEventAndFindsIt() {
     try {
@@ -328,42 +366,39 @@ class EndToEndTest {
 
       waitUntilTagExists(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
       composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON).performClick()
-      waitUntilTagExists(CreateEventScreenTestTags.NAME_FIELD)
+      waitUntilTagExists(EventFormTestTags.NAME_FIELD)
       composeTestRule
-          .onNodeWithTag(CreateEventScreenTestTags.NAME_FIELD)
+          .onNodeWithTag(EventFormTestTags.NAME_FIELD)
           .performTextInput(CREATED_EVENT_TITLE)
       Espresso.closeSoftKeyboard()
       // The real clock is needed: the event must be upcoming to show in the lists checked below
       val today = LocalDate.now()
       composeTestRule.pickDays(
-          CreateEventScreenTestTags.DATES_FIELD,
+          EventFormTestTags.DATES_FIELD,
           today.plusDays(1),
           today.plusDays(2),
       )
-      composeTestRule
-          .onNodeWithTag(CreateEventScreenTestTags.LOCATION_FIELD)
-          .performTextInput("Vidy")
+      composeTestRule.onNodeWithTag(EventFormTestTags.LOCATION_FIELD).performTextInput("Vidy")
       Espresso.closeSoftKeyboard()
-      composeTestRule.onNodeWithTag(CreateEventScreenTestTags.CREATE_BUTTON).performClick()
+      composeTestRule.onNodeWithTag(EventFormTestTags.SUBMIT_BUTTON).performClick()
 
-      // A saved event returns to the overview and is listed under the upcoming chip
-      waitUntilTagExists(EventsOverviewScreenTestTags.UPCOMING_CHIP)
-      composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.UPCOMING_CHIP).performClick()
-      waitUntilTextExists(CREATED_EVENT_TITLE)
-      composeTestRule.onNodeWithText(CREATED_EVENT_TITLE).performClick()
+      // A saved event opens on its details, back skips the form, and the overview lists it
       waitUntilTagExists(EventDetailsScreenTestTags.EVENT_NAME)
       composeTestRule
           .onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME)
           .assertTextEquals(CREATED_EVENT_TITLE)
       Espresso.pressBack()
       waitUntilTagExists(EventsOverviewScreenTestTags.TITLE)
+      waitUntilTagExists(EventsOverviewScreenTestTags.UPCOMING_CHIP)
+      composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.UPCOMING_CHIP).performClick()
+      waitUntilTextExists(CREATED_EVENT_TITLE)
 
       signOutFromTheProfile(ORGANIZER_EMAIL)
 
       // The organizer is the first member of the event they created
       asTheUser(ORGANIZER_EMAIL) { uid ->
         val created =
-            EventRepositoryFirebase(Firebase.firestore).getAllEvents().single {
+            EventRepositoryFirebase(Firebase.firestore).getEventsForUser(uid).single {
               it.title == CREATED_EVENT_TITLE
             }
         assertTrue("The creator is not a member", created.members.any { it.uid == uid })
@@ -601,20 +636,23 @@ class EndToEndTest {
   }
 
   /**
-   * From the board, adds the task [title] through the create form and waits for it to be listed.
+   * From the board, adds the task [title] through the create form, goes back from the details it
+   * opens and waits for the task to be listed on the board.
    */
   private fun addTaskFromTheBoard(title: String) {
     // The button shows once the board has read the role of the member in the event
     waitUntilTagExists(TaskOverviewScreenTestTags.ADD_TASK)
     composeTestRule.onNodeWithTag(TaskOverviewScreenTestTags.ADD_TASK).performClick()
-    waitUntilTagExists(CreateTaskScreenTestTags.TITLE_FIELD)
-    composeTestRule.onNodeWithTag(CreateTaskScreenTestTags.TITLE_FIELD).performTextInput(title)
+    waitUntilTagExists(TaskFormTags.TITLE_FIELD)
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextInput(title)
     // The create button sits in the bottom bar, outside the scrolling form
     Espresso.closeSoftKeyboard()
-    composeTestRule
-        .onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON)
-        .assertIsEnabled()
-        .performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsEnabled().performClick()
+    // Saving opens the details of the new task
+    waitUntil("the details of the task \"$title\"", TIMEOUT) {
+      composeTestRule.taskDetailsShow(title)
+    }
+    Espresso.pressBack()
     waitUntilTagExists(TaskOverviewScreenTestTags.TITLE)
     waitUntilTextExists(title)
   }
@@ -765,6 +803,8 @@ class EndToEndTest {
       FirebaseEmulatorSetup.configure()
       // Another test class may have left a fake users repository or a signed in user behind
       UsersRepositoryProvider.reset()
+      // The journeys type in a location: no real search, which would need the network
+      LocationRepositoryProvider.repository = LocationRepository { emptyList() }
       Firebase.auth.signOut()
 
       // Clean up any potential leftover test accounts or events from previous runs
@@ -852,6 +892,7 @@ class EndToEndTest {
     @JvmStatic
     @AfterClass
     fun cleanUp() {
+      LocationRepositoryProvider.reset()
       // Tasks and events go first, so nothing is left pointing at a deleted member
       asAnonymousUser {
         val events = EventRepositoryFirebase(Firebase.firestore)
@@ -861,10 +902,13 @@ class EndToEndTest {
         }
         logged("delete the seeded event") { events.deleteEvent(event.eventId) }
         logged("delete the created event") {
-          events
-              .getAllEvents()
-              .filter { it.title == CREATED_EVENT_TITLE }
-              .forEach { events.deleteEvent(it.eventId) }
+          Firebase.firestore
+              .collection("events")
+              .whereEqualTo("title", CREATED_EVENT_TITLE)
+              .get()
+              .await()
+              .documents
+              .forEach { events.deleteEvent(it.id) }
         }
       }
       // An Auth account can only be deleted by itself, so each member signs in once more

@@ -12,10 +12,12 @@ import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.google.android.gms.tasks.Tasks
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -44,6 +46,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class AuthRepositoryFirebaseNullUserTest {
+  /** Breaks if a Google sign-in where Firebase returns no user is not reported as a failure. */
   @Test
   fun signInWithGoogle_returnsFailureWhenFirebaseReturnsNoUser() = runBlocking {
     val auth = mockk<FirebaseAuth>()
@@ -61,6 +64,7 @@ class AuthRepositoryFirebaseNullUserTest {
     assertNoUserFailure(result)
   }
 
+  /** Breaks if an email sign-in where Firebase returns no user is not reported as a failure. */
   @Test
   fun signInWithEmailAndPassword_returnsFailureWhenFirebaseReturnsNoUser() = runBlocking {
     val auth = mockk<FirebaseAuth>()
@@ -73,6 +77,7 @@ class AuthRepositoryFirebaseNullUserTest {
     assertNoUserFailure(result)
   }
 
+  /** Breaks if an anonymous sign-in where Firebase returns no user is not reported as a failure. */
   @Test
   fun signInAnonymous_returnsFailureWhenFirebaseReturnsNoUser() = runBlocking {
     val auth = mockk<FirebaseAuth>()
@@ -85,6 +90,7 @@ class AuthRepositoryFirebaseNullUserTest {
     assertEquals("Anonymous sign-in returned no user", result.exceptionOrNull()?.message)
   }
 
+  /** Breaks if a sign-up where Firebase returns no user is not reported as a failure. */
   @Test
   fun signUpWithEmailAndPassword_returnsFailureWhenFirebaseReturnsNoUser() = runBlocking {
     val auth = mockk<FirebaseAuth>()
@@ -97,6 +103,10 @@ class AuthRepositoryFirebaseNullUserTest {
     assertNoUserFailure(result)
   }
 
+  /**
+   * Breaks if a sign-up whose profile cannot be created keeps the new Firebase account instead of
+   * deleting it.
+   */
   @Test
   fun signUpWithEmailAndPassword_deletesAccountWhenProfileCreationFails() = runBlocking {
     val firebaseUser =
@@ -119,9 +129,8 @@ class AuthRepositoryFirebaseNullUserTest {
   }
 
   /**
-   * Checks that a sign-in whose profile check fails, for example because Firestore is unavailable,
-   * does not leave the user signed in without a profile: the user is signed out so they can retry,
-   * and the original failure is returned for the caller to report.
+   * Breaks if an email sign-in whose profile check fails leaves the user signed in or hides the
+   * original failure.
    */
   @Test
   fun signInWithEmailAndPassword_signsOutWhenProfileCheckFails() = runBlocking {
@@ -141,6 +150,10 @@ class AuthRepositoryFirebaseNullUserTest {
     verify(exactly = 1) { auth.signOut() }
   }
 
+  /**
+   * Breaks if a Google sign-in whose profile check fails leaves the user signed in or hides the
+   * original failure.
+   */
   @Test
   fun signInWithGoogle_signsOutWhenProfileCheckFails() = runBlocking {
     val firebaseUser = mockk<FirebaseUser> { every { uid } returns UID }
@@ -167,6 +180,10 @@ class AuthRepositoryFirebaseNullUserTest {
     verify(exactly = 1) { auth.signOut() }
   }
 
+  /**
+   * Breaks if an anonymous sign-in whose profile check fails leaves the user signed in or hides the
+   * original failure.
+   */
   @Test
   fun signInAnonymous_signsOutWhenProfileCheckFails() = runBlocking {
     val firebaseUser = mockk<FirebaseUser> { every { uid } returns UID }
@@ -184,6 +201,7 @@ class AuthRepositoryFirebaseNullUserTest {
     verify(exactly = 1) { auth.signOut() }
   }
 
+  /** Breaks if a password reset that fails for a generic reason is not returned as that failure. */
   @Test
   fun forgotPassword_returnsFailureWhenGenericExceptionThrown() = runBlocking {
     val auth = mockk<FirebaseAuth>()
@@ -197,6 +215,10 @@ class AuthRepositoryFirebaseNullUserTest {
     assertSame(exception, result.exceptionOrNull())
   }
 
+  /**
+   * Breaks if a password reset for an unknown email reports a failure, revealing that the account
+   * does not exist.
+   */
   @Test
   fun forgotPassword_returnsSuccessForInvalidUserException() = runBlocking {
     val auth = mockk<FirebaseAuth>()
@@ -209,6 +231,10 @@ class AuthRepositoryFirebaseNullUserTest {
     assertTrue(result.isSuccess)
   }
 
+  /**
+   * Breaks if upgrading an anonymous user with Google does not update their existing profile with
+   * the email and names.
+   */
   @Test
   fun signInWithGoogle_anonymousUpgradeEditsExistingProfileWhenUserExists() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -246,6 +272,9 @@ class AuthRepositoryFirebaseNullUserTest {
     coVerify { usersRepository.editUser(UID, profileFrom(EMAIL)) }
   }
 
+  /**
+   * Breaks if a Google sign-in for a user without a profile does not create one from their email.
+   */
   @Test
   fun signInWithGoogle_addsProfileWhenUserDoesNotExist() = runBlocking {
     val firebaseUser =
@@ -281,6 +310,7 @@ class AuthRepositoryFirebaseNullUserTest {
     coVerify { usersRepository.addUser(profileFrom(EMAIL)) }
   }
 
+  /** Breaks if upgrading an anonymous user with Google overwrites the names they typed. */
   @Test
   fun signInWithGoogle_anonymousUpgradeKeepsTypedNames() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -317,6 +347,10 @@ class AuthRepositoryFirebaseNullUserTest {
     )
   }
 
+  /**
+   * Breaks if upgrading an anonymous user by sign-up does not update their existing profile with
+   * the email and names.
+   */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradeEditsExistingProfileWhenUserExists() =
       runBlocking {
@@ -348,6 +382,10 @@ class AuthRepositoryFirebaseNullUserTest {
         coVerify { usersRepository.editUser(UID, profileFrom(EMAIL)) }
       }
 
+  /**
+   * Breaks if upgrading an anonymous user by sign-up keeps the Unknown names or loses their joined
+   * events.
+   */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradeReplacesUnknownNames() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -391,6 +429,7 @@ class AuthRepositoryFirebaseNullUserTest {
     )
   }
 
+  /** Breaks if upgrading an anonymous user by sign-up overwrites the names they typed. */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradeKeepsTypedNames() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -418,6 +457,7 @@ class AuthRepositoryFirebaseNullUserTest {
     )
   }
 
+  /** Breaks if a new account's profile does not get its names from the email. */
   @Test
   fun signUpWithEmailAndPassword_newAccountAddsProfileWithNamesFromEmail() = runBlocking {
     val firebaseUser =
@@ -441,6 +481,7 @@ class AuthRepositoryFirebaseNullUserTest {
     )
   }
 
+  /** Breaks if an email sign-in changes a profile that already exists. */
   @Test
   fun signInWithEmailAndPassword_keepsExistingProfileNames() = runBlocking {
     val firebaseUser =
@@ -463,6 +504,7 @@ class AuthRepositoryFirebaseNullUserTest {
     assertEquals(profile, usersRepository.getUser(UID))
   }
 
+  /** Breaks if an anonymous sign-in does not create a profile with Unknown names. */
   @Test
   fun signInAnonymous_addsProfileWithUnknownNames() = runBlocking {
     val firebaseUser =
@@ -485,6 +527,10 @@ class AuthRepositoryFirebaseNullUserTest {
     )
   }
 
+  /**
+   * Breaks if a failure to update the profile during an anonymous upgrade is not returned as that
+   * failure.
+   */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradeReturnsFailureWhenEditUserFails() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -514,6 +560,10 @@ class AuthRepositoryFirebaseNullUserTest {
     assertSame(exception, result.exceptionOrNull())
   }
 
+  /**
+   * Breaks if a cancellation during the profile check of an anonymous upgrade is caught instead of
+   * rethrown.
+   */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradePropagatesCancellationException() {
     runBlocking {
@@ -541,6 +591,7 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /** Breaks if a cancellation during sign-out is caught instead of rethrown. */
   @Test
   fun signOut_propagatesCancellationException() {
     runBlocking {
@@ -553,6 +604,7 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /** Breaks if a cancellation during a password reset is caught instead of rethrown. */
   @Test
   fun forgotPassword_propagatesCancellationException() {
     runBlocking {
@@ -568,6 +620,7 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /** Breaks if a cancellation during an anonymous sign-in is caught instead of rethrown. */
   @Test
   fun signInAnonymous_propagatesCancellationException() {
     runBlocking {
@@ -583,6 +636,7 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /** Breaks if a cancellation during an email sign-in is caught instead of rethrown. */
   @Test
   fun signInWithEmailAndPassword_propagatesCancellationException() {
     runBlocking {
@@ -598,6 +652,87 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /**
+   * Breaks if signInWithEmailAndPassword does not map FirebaseAuthInvalidUserException to
+   * InvalidCredentialsException.
+   */
+  @Test
+  fun signInWithEmailAndPassword_returnsInvalidCredentialsExceptionWhenInvalidUserExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception = FirebaseAuthInvalidUserException("ERROR_USER_NOT_FOUND", "User not found")
+        every { auth.signInWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signInWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is InvalidCredentialsException)
+      }
+
+  /**
+   * Breaks if signInWithEmailAndPassword does not map FirebaseNetworkException to
+   * NoNetworkException.
+   */
+  @Test
+  fun signInWithEmailAndPassword_returnsNoNetworkExceptionWhenFirebaseNetworkExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception = FirebaseNetworkException("Network error")
+        every { auth.signInWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signInWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is NoNetworkException)
+      }
+
+  /**
+   * Breaks if signUpWithEmailAndPassword does not map FirebaseAuthWeakPasswordException to
+   * WeakPasswordException.
+   */
+  @Test
+  fun signUpWithEmailAndPassword_returnsWeakPasswordExceptionWhenWeakPasswordExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception =
+            mockk<FirebaseAuthWeakPasswordException> { every { message } returns "Weak password" }
+        every { auth.createUserWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signUpWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is WeakPasswordException)
+      }
+
+  /**
+   * Breaks if signUpWithEmailAndPassword does not map FirebaseNetworkException to
+   * NoNetworkException.
+   */
+  @Test
+  fun signUpWithEmailAndPassword_returnsNoNetworkExceptionWhenFirebaseNetworkExceptionThrown() =
+      runBlocking {
+        val auth = mockk<FirebaseAuth>()
+        val exception = FirebaseNetworkException("Network error")
+        every { auth.createUserWithEmailAndPassword(EMAIL, PASSWORD) } returns
+            Tasks.forException(exception)
+        val repository = newRepository(auth)
+
+        val result = repository.signUpWithEmailAndPassword(EMAIL, PASSWORD)
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is NoNetworkException)
+      }
+
+  /**
+   * Breaks if a failure to link the Google account to an anonymous user is not returned as that
+   * failure.
+   */
   @Test
   fun signInWithGoogle_anonymousUpgradeReturnsFailureWhenLinkingFails() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -624,6 +759,10 @@ class AuthRepositoryFirebaseNullUserTest {
     assertSame(exception, result.exceptionOrNull())
   }
 
+  /**
+   * Breaks if a failure to link the email account to an anonymous user is not returned as that
+   * failure.
+   */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradeReturnsFailureWhenLinkingFails() = runBlocking {
     val anonUser = mockk<FirebaseUser> { every { isAnonymous } returns true }
@@ -641,6 +780,10 @@ class AuthRepositoryFirebaseNullUserTest {
     assertSame(exception, result.exceptionOrNull())
   }
 
+  /**
+   * Breaks if a cancellation while linking the Google account to an anonymous user is caught
+   * instead of rethrown.
+   */
   @Test
   fun signInWithGoogle_anonymousUpgradePropagatesCancellationExceptionDuringLinking() {
     runBlocking {
@@ -668,6 +811,10 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /**
+   * Breaks if a cancellation while linking the email account to an anonymous user is caught instead
+   * of rethrown.
+   */
   @Test
   fun signUpWithEmailAndPassword_anonymousUpgradePropagatesCancellationExceptionDuringLinking() {
     runBlocking {
@@ -686,6 +833,10 @@ class AuthRepositoryFirebaseNullUserTest {
     }
   }
 
+  /**
+   * Breaks if a cancellation during the profile check of a Google sign-in is caught instead of
+   * rethrown.
+   */
   @Test
   fun signInWithGoogle_propagatesCancellationException() {
     runBlocking {

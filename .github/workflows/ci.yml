@@ -108,6 +108,34 @@ jobs:
             ~/.android/adb*
           key: avd-34
 
+      # The emulator needs the system image at every run, and its download sometimes arrives
+      # corrupted: the emulator then never starts and the job fails before any test (#776).
+      # The image is kept in a cache, and a download that leaves no image is tried again.
+      - name: System image cache
+        uses: actions/cache@v6
+        id: system-image-cache
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: system-image-34-google_apis-x86_64
+
+      - name: Install the system image
+        if: steps.system-image-cache.outputs.cache-hit != 'true'
+        run: |
+          image="$ANDROID_HOME/system-images/android-34/google_apis/x86_64"
+          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+          for attempt in 1 2 3; do
+            # sdkmanager only warns when the archive is corrupted, so the image itself is checked.
+            yes | "$sdkmanager" --install 'system-images;android-34;google_apis;x86_64' --channel=0 > /dev/null || true
+            if [ -f "$image/system.img" ]; then
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt left no system image, trying again"
+            rm -rf "$image"
+            sleep 10
+          done
+          echo "::error::The Android system image could not be installed in 3 attempts"
+          exit 1
+
       - name: create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -129,7 +157,15 @@ jobs:
       - name: Start Firebase Emulator
         run: |
           firebase emulators:start --only auth,firestore,storage &
-          sleep 10  # Give emulator time to start
+          # Wait until each emulator answers on its port of firebase.json (auth, firestore,
+          # storage). A fixed sleep let the tests start against an emulator that was not up,
+          # and every test that signs in then failed with "Failed to connect to /10.0.2.2:9099".
+          for port in 9099 8080 9199; do
+            if ! timeout 90 bash -c "until curl -s -o /dev/null http://127.0.0.1:$port; do sleep 1; done"; then
+              echo "::error::The Firebase emulator on port $port did not start within 90 s"
+              exit 1
+            fi
+          done
 
       - name: run tests
         uses: reactivecircus/android-emulator-runner@v2
