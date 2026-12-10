@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -68,7 +72,8 @@ internal fun mapUiSettingsFor(gesturesEnabled: Boolean): MapUiSettings =
 /**
  * The camera state of the shared map, centred on [cameraCenter]. The state is built once, so the
  * camera is put back on the new center when [cameraCenter] changes, for example when an event is
- * loaded after its screen is shown.
+ * loaded after its screen is shown. With the same center, a screen that comes back, for example
+ * after a screen opened from it, finds the camera where it left it.
  */
 @Composable
 internal fun rememberFestivarCameraState(cameraCenter: GeoPosition): CameraPositionState {
@@ -78,7 +83,14 @@ internal fun rememberFestivarCameraState(cameraCenter: GeoPosition): CameraPosit
           MAP_ZOOM,
       )
   val cameraPositionState = rememberCameraPositionState { position = target }
-  LaunchedEffect(target) { cameraPositionState.position = target }
+  // Saved with the camera: the effect runs again when the map comes back, which is not a change
+  var centredOn by rememberSaveable { mutableStateOf(target) }
+  LaunchedEffect(target) {
+    if (target != centredOn) {
+      cameraPositionState.position = target
+      centredOn = target
+    }
+  }
   return cameraPositionState
 }
 
