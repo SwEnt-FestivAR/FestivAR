@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.components.layout.FestivarSheetTestTags
+import com.android.festivar.ui.task.location.TaskLocationKind
 import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,7 +46,7 @@ class PlaceLocationScreenTest {
       PlaceLocationScreen(
           state = LocationUiState(choice = choice, isLoading = false),
           cameraCenter = EPFL_LOCATION,
-          kind = LocationScreenKind.TASK,
+          kind = TaskLocationKind,
           onBack = onBack,
           onMapClick = {},
           onNameChange = onNameChange,
