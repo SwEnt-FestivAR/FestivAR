@@ -11,11 +11,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.festivar.R
 import com.android.festivar.model.event.announcement.AnnouncementPriority
 import com.android.festivar.ui.announcement.AnnouncementFormActions
-import com.android.festivar.ui.announcement.AnnouncementFormBackHandling
 import com.android.festivar.ui.announcement.AnnouncementFormContent
 import com.android.festivar.ui.announcement.AnnouncementFormLabels
 import com.android.festivar.ui.announcement.AnnouncementFormState
 import com.android.festivar.ui.announcement.AnnouncementFormTags
+import com.android.festivar.ui.announcement.announcementDiscard
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.theme.AppTheme
 
 object CreateAnnouncementScreenTestTags {
@@ -88,12 +89,13 @@ fun CreateAnnouncementScreen(
   val canCreateAnnouncement = state.canCreateAnnouncement
   LaunchedEffect(canCreateAnnouncement) { if (!canCreateAnnouncement) onBack() }
 
-  AnnouncementFormBackHandling(
+  FormBackHandling(
       isSaving = { state.isSaving },
-      needsConfirmation = { state.needsDiscardConfirmation },
       onBack = onBack,
-      dialogTitle = R.string.create_announcement_discard_title,
-      tags = createAnnouncementTags,
+      discard =
+          announcementDiscard(R.string.create_announcement_discard_title, createAnnouncementTags) {
+            state.needsDiscardConfirmation
+          },
   ) { requestBack ->
     CreateAnnouncementContent(
         state = state,

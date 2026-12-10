@@ -381,6 +381,26 @@ class CreateTaskScreenInstrumentedTest : CreateTaskTest() {
     composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).assertIsEnabled()
   }
 
+  /** Breaks if the fields or back stay blocked once a save has failed. */
+  @Test
+  fun afterAFailedSave_theFieldsAndBackWorkAgain() {
+    addTaskFails = true
+    composeTestRule.enterCreateTaskDetails(titleOnlyForm)
+    composeTestRule.clickOnCreate()
+
+    composeTestRule.waitUntil(UI_WAIT_TIMEOUT) { viewModel.uiState.value.errorMsg != null }
+
+    composeTestRule.onNodeWithTag(TaskFormTags.SAVE_ERROR).assertIsDisplayed()
+    listOf(
+            TaskFormTags.TITLE_FIELD,
+            TaskFormTags.DESCRIPTION_FIELD,
+            TaskFormTags.LOCATION_FIELD,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskFormTags.DISCARD_DIALOG).assertIsDisplayed()
+  }
+
   /** Breaks if the back arrow on an untouched form asks before leaving. */
   @Test
   fun goingBackFromAnUntouchedFormLeavesWithoutAsking() {

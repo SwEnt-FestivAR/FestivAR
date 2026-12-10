@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Gemini -->
 <!-- Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com> -->
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 <resources>
     <string name="chat_load_failed">Could not load the chat. Try again.</string>
     <string name="chat_send_failed">Could not send the message. Try again.</string>
@@ -24,5 +25,11 @@
     <string name="chat_unsent_exit_message">Leave this chat and lose your unsent message?</string>
     <string name="chat_unsent_discard">Leave</string>
     <string name="chat_unsent_stay">Stay</string>
+    <string name="chat_delete_confirm_title">Delete this message?</string>
+    <string name="chat_delete_confirm_body">It is removed for everyone in the chat. This cannot be undone.</string>
+    <string name="chat_delete_keep">Keep it</string>
+    <string name="chat_delete_confirm">Delete</string>
+    <string name="chat_voice_send_title">Send this voice message?</string>
+    <string name="chat_voice_send_body">Everyone in the chat will be able to listen to it.</string>
 </resources>
 

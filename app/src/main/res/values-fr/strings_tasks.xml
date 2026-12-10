@@ -29,6 +29,7 @@
 
     <string name="overview_people">%1$d sur %2$d</string>
     <string name="overview_empty">Rien ici. Essayez un autre filtre.</string>
+    <string name="overview_no_tasks">Aucune tâche pour le moment.</string>
     <string name="overview_no_results">Aucun résultat pour “%1$s”.</string>
     <string name="overview_load_failed">Impossible de charger les tâches. Réessayez.</string>
     <string name="overview_delete_failed">Impossible de supprimer la tâche. Réessayez.</string>
@@ -42,6 +43,7 @@
     <string name="task_details_load_failed">Échec du chargement de la tâche</string>
     <string name="task_details_save_failed">Échec de la sauvegarde</string>
     <string name="task_details_task_changed">La tâche a changé entre-temps. Voici sa dernière version.</string>
+    <string name="task_details_gone">Cette tâche n’existe plus.</string>
     <string name="task_details_more_actions">Plus d’actions pour la tâche</string>
     <string name="task_details_delete_task">Supprimer la tâche</string>
     <string name="task_details_delete_confirmation_title">Supprimer cette tâche ?</string>

@@ -32,13 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -115,6 +115,8 @@ object TaskDetailsScreenTestTags {
   const val ERROR_MESSAGE = "detailsError"
   const val ERROR_ACTION = "detailsErrorAction"
   const val FIXED_BOTTOM_BAR = "detailsFixedBottomBar"
+  const val GONE = "detailsGone"
+  const val GONE_CLOSE = "detailsGoneClose"
 }
 
 /**
@@ -123,7 +125,9 @@ object TaskDetailsScreenTestTags {
  * and everyone sees who took it in the read only "On this task" section. A task with a location
  * shows it on a map card; without one, a user who may edit the task is invited to place it. The
  * task is loaded each time the screen comes to the front, the first time included, so an edit shows
- * on return. Swiping down reloads it too. A user who may not see the task is sent back.
+ * on return. Swiping down reloads it too. A user who may not see the task is sent back. A task or
+ * event deleted meanwhile is said to be gone, with a button to close the screen. Leaving the screen
+ * or the app stops the voice note and keeps a running recording to be sent or dropped.
  *
  * @param viewModel holds the task to show and the signed-in user, and applies the actions.
  * @param onBack Called when the user taps the back button.
@@ -145,6 +149,8 @@ fun TaskDetailsScreen(
   val voiceNote by viewModel.voiceNote.uiState.collectAsStateWithLifecycle()
   val voiceNoteCallbacks = rememberVoiceNoteCallbacks(viewModel.voiceNote, voiceNote.micDenied)
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+  // Leaving the screen or the app stops the note and the recording, not only closing the screen.
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.voiceNote.onLeave() }
   val canSeeTask = state.permissions.seeTaskPermission
   LaunchedEffect(canSeeTask) { if (!canSeeTask) onBack() }
   TaskDetailsContent(
@@ -192,7 +198,7 @@ fun TaskDetailsContent(
     voiceNote: VoiceNoteUiState = VoiceNoteUiState(),
     voiceNoteCallbacks: VoiceNoteCallbacks = VoiceNoteCallbacks.NoOp,
 ) {
-  var showDeleteConfirmation by remember { mutableStateOf(false) }
+  var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
 
   var showGiveBackConfirmation by rememberSaveable { mutableStateOf(false) }
   var showPeople by rememberSaveable { mutableStateOf(false) }
@@ -204,6 +210,8 @@ fun TaskDetailsContent(
                 Text(
                     text = state.eventTitle,
                     style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag(TaskDetailsScreenTestTags.EVENT_TITLE),
                 )
               }
@@ -252,6 +260,10 @@ fun TaskDetailsContent(
         }
       },
   ) { padding ->
+    if (state.isGone) {
+      Gone(onBack, Modifier.fillMaxSize().padding(padding))
+      return@Scaffold
+    }
     RefreshableStateList(
         isLoading = state.isLoading,
         hasNoItems = state.task == null,
@@ -266,8 +278,9 @@ fun TaskDetailsContent(
         val status = checkNotNull(state.status)
         Column(verticalArrangement = Arrangement.spacedBy(PageSpacing)) {
           state.errorMsg?.let { ErrorLine(stringResource(it), onDismissError) }
-          Body(task, status) { showPeople = true }
+          Body(task, status)
           VoiceNoteSection(voiceNote, voiceNoteCallbacks, state.ownerName)
+          PeopleOnTask(task) { showPeople = true }
           val location = task.location
           if (location != null) {
             TaskMapCard(location.position, location.name, { onMapClicked(task.taskId) })
@@ -345,7 +358,7 @@ private val VoiceNoteUiState.hasBottomContent: Boolean
   get() = playbackFailed || showRecordBar
 
 @Composable
-private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
+private fun Body(task: Task, status: TaskStatus) {
   Row(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -384,6 +397,11 @@ private fun Body(task: Task, status: TaskStatus, onOpenPeople: () -> Unit) {
         modifier = Modifier.testTag(TaskDetailsScreenTestTags.DESCRIPTION),
     )
   }
+}
+
+/** The "On this task" card, only when someone took [task]. */
+@Composable
+private fun PeopleOnTask(task: Task, onOpenPeople: () -> Unit) {
   if (task.assignees.isNotEmpty()) {
     PeopleCard(
         stringResource(R.string.details_on_this_task),
@@ -508,6 +526,29 @@ private fun Actions(
   }
 }
 
+/** Says that the task exists no more, with the one thing left to do: leave. */
+@Composable
+private fun Gone(onClose: () -> Unit, modifier: Modifier) {
+  Column(
+      modifier = modifier.padding(horizontal = 32.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+  ) {
+    Text(
+        text = stringResource(R.string.task_details_gone),
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(TaskDetailsScreenTestTags.GONE),
+    )
+    TextButton(
+        onClick = onClose,
+        modifier = Modifier.testTag(TaskDetailsScreenTestTags.GONE_CLOSE),
+    ) {
+      Text(stringResource(R.string.action_close))
+    }
+  }
+}
+
 /** The failed save or deletion in the theme's error colour, until the user dismisses it. */
 @Composable
 private fun ErrorLine(message: String, onDismiss: () -> Unit) {
@@ -544,16 +585,22 @@ private fun TaskStatus.pillStyle(): PillStyle =
     }
 
 /**
- * "Sat 17 Oct, 09:30 to 09:50" ([rangeFormat] joins the times), or "Sat 17 Oct, 09:30" without an
- * end; null without a start.
+ * "Sat 17 Oct, 09:30 to 09:50" ([rangeFormat] joins the two), "Sat 17 Oct, 22:00 to Sun 18 Oct,
+ * 02:00" for an end on another day, or "Sat 17 Oct, 09:30" without an end; null without a start.
  */
 internal fun whenLine(task: Task, rangeFormat: String): String? {
   val start = task.startTime ?: return null
-  val end = task.endTime
-  val startText = formatTime(start.toLocalTime())
-  val times =
-      if (end != null) rangeFormat.format(startText, formatTime(end.toLocalTime())) else startText
-  return "${formatDate(start.toLocalDate())}, $times"
+  val startDate = formatDate(start.toLocalDate())
+  val startTime = formatTime(start.toLocalTime())
+  val end = task.endTime ?: return "$startDate, $startTime"
+  val endTime = formatTime(end.toLocalTime())
+  if (end.toLocalDate() == start.toLocalDate()) {
+    return "$startDate, ${rangeFormat.format(startTime, endTime)}"
+  }
+  return rangeFormat.format(
+      "$startDate, $startTime",
+      "${formatDate(end.toLocalDate())}, $endTime",
+  )
 }
 
 private val previewZone = ZoneId.of("Europe/Zurich")

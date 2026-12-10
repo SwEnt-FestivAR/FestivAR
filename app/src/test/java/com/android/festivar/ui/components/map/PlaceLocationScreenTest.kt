@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -58,9 +59,9 @@ class PlaceLocationScreenTest {
   fun withoutPlace_showsTheTitleAndTheHintOnly() {
     setContent(LocationChoice())
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals(title)
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals(title)
     composeTestRule
-        .onNodeWithTag(MapSheetTestTags.TEXT)
+        .onNodeWithTag(FestivarSheetTestTags.TEXT)
         .assertTextEquals(context.getString(R.string.task_location_hint))
     composeTestRule.onNodeWithTag(PlaceLocationScreenTestTags.NAME_FIELD).assertDoesNotExist()
     composeTestRule.onNodeWithTag(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
@@ -71,8 +72,8 @@ class PlaceLocationScreenTest {
   fun withPlace_showsTheNameFieldAndTheSaveButton() {
     setContent(chosen)
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals(title)
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals(title)
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TEXT).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(PlaceLocationScreenTestTags.NAME_FIELD)
         .assertIsDisplayed()
@@ -125,8 +126,8 @@ class PlaceLocationScreenTest {
       }
     }
 
-    composeTestRule.onAllNodesWithTag(MapSheetTestTags.SHEET).assertCountEquals(2)
-    composeTestRule.onAllNodesWithTag(MapSheetTestTags.TEXT).assertCountEquals(1)
+    composeTestRule.onAllNodesWithTag(FestivarSheetTestTags.SHEET).assertCountEquals(2)
+    composeTestRule.onAllNodesWithTag(FestivarSheetTestTags.TEXT).assertCountEquals(1)
     composeTestRule.onAllNodesWithTag(PlaceLocationScreenTestTags.NAME_FIELD).assertCountEquals(1)
   }
 }

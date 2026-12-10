@@ -7,6 +7,8 @@ package com.android.festivar.ui.event.details
 import android.annotation.SuppressLint
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -14,6 +16,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -47,6 +51,9 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import io.mockk.mockk
@@ -782,6 +789,33 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).assertDoesNotExist()
   }
 
+  /** Breaks if a visitor is offered the "AR view" row, which their role does not allow. */
+  @Test
+  fun aVisitorHasNoArRow() {
+    val visitor = User(uid = "visitor", name = "Vera V.")
+    val event = eventSameMonth.addMember(visitor)
+    setContent(event.copy(roles = event.roles + (visitor.uid to Role.VISITOR)), visitor.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).assertDoesNotExist()
+  }
+
+  /** Breaks if a staff member, the lowest role allowed to see AR, loses the "AR view" row. */
+  @Test
+  fun aStaffMemberHasTheArRow() {
+    val staff = User(uid = "staff", name = "Sam S.")
+    val event = eventSameMonth.addMember(staff)
+    setContent(event.copy(roles = event.roles + (staff.uid to Role.STAFF)), staff.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
   /** Breaks if the menu button shows while the event failed to load. */
   @Test
   fun noMenuWhenEventCannotBeFetched() {
@@ -851,7 +885,44 @@ class EventDetailsScreenTest {
     composeTestRule.waitForIdle()
   }
 
-  @SuppressLint("ViewModelConstructorInComposable")
+  /**
+   * Breaks if, offline, the AR view row can be tapped, the Announcements or Chats rows are greyed
+   * out, or the AR row stays disabled once back online.
+   */
+  @Test
+  fun offlineTheArRowIsGreyedOutAndComesBackOnline() {
+    val titles = mutableListOf<String>()
+    var announcements = 0
+    val online = mutableStateOf(false)
+    setContent(
+        eventSameMonth,
+        onArClicked = { titles += it },
+        onAnnouncementsClicked = { announcements++ },
+        online = online,
+    )
+    val ar = composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+
+    ar.performScrollTo().assertIsNotEnabled().performClick()
+    assertEquals(emptyList<String>(), titles)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+        .performScrollTo()
+        .assertIsEnabled()
+        .performClick()
+    assertEquals(1, announcements)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW)
+        .performScrollTo()
+        .assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+
+    online.value = true
+    ar.performScrollTo().assertIsEnabled().performClick()
+    assertEquals(listOf(eventSameMonth.title), titles)
+  }
+
   private fun setContent(
       event: Event,
       currentUserId: String = event.ownerId,
@@ -866,13 +937,17 @@ class EventDetailsScreenTest {
       onKicked: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
       onArClicked: (String) -> Unit = {},
+      online: State<Boolean> = mutableStateOf(true),
   ) {
+    // Built once, so that flipping [online] recomposes the screen without a new ViewModel.
+    val viewModel = EventDetailsViewModel(dataRepository, event.eventId, currentUserId)
     composeTestRule.setContent {
       CompositionLocalProvider(
-          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+          LocalIsOnline provides online.value,
       ) {
         EventDetailsScreen(
-            viewModel = EventDetailsViewModel(dataRepository, event.eventId, currentUserId),
+            viewModel = viewModel,
             onTasksButtonClicked = onTasksButtonClicked,
             onAnnouncementsClicked = onAnnouncementsClicked,
             onChatsClicked = onChatsClicked,

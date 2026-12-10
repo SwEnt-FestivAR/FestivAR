@@ -30,6 +30,8 @@ import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
+import com.android.festivar.ui.components.layout.FestivarSheet
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 
@@ -172,17 +174,17 @@ internal fun PreviewLocationScreen(kind: LocationScreenKind, initialState: Locat
 
 /**
  * Test tags of [PlaceLocationScreen]. The back button, the sheet and the pin have those of
- * [FullScreenMapTestTags], [MapSheetTestTags] and [MapPinKind.testTag].
+ * [FullScreenMapTestTags], [FestivarSheetTestTags] and [MapPinKind.testTag].
  */
 object PlaceLocationScreenTestTags {
   const val NAME_FIELD = "location_name_field"
 }
 
 /**
- * The map of a position screen: a [FullScreenMap] that is tapped to put the pin, and a [MapSheet]
- * over it. Until a place is chosen, the sheet shows the title and the hint of the screen. Then it
- * shows the title, a field for the name of the place and the button which saves it, with the error
- * of a failed save above.
+ * The map of a position screen: a [FullScreenMap] that is tapped to put the pin, and a
+ * [FestivarSheet] over it. Until a place is chosen, the sheet shows the title and the hint of the
+ * screen. Then it shows the title, a field for the name of the place and the button which saves it,
+ * with the error of a failed save above.
  *
  * It keeps no state of its own: the screen gives the [state] and updates it from the callbacks.
  *
@@ -221,7 +223,7 @@ fun PlaceLocationScreen(
     ) {
       choice.position?.let { MapPin(it, kind.pinKind, centersOnTap = false) }
     }
-    MapSheet(
+    FestivarSheet(
         title = stringResource(kind.title),
         modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetHeight = it.height },
         text = stringResource(kind.hint).takeIf { choice.position == null },
@@ -241,7 +243,7 @@ fun PlaceLocationScreen(
             // The save bar reads no title or back button tag: the map has its own.
             tags =
                 FormBarTags(
-                    title = MapSheetTestTags.TITLE,
+                    title = FestivarSheetTestTags.TITLE,
                     backButton = FullScreenMapTestTags.BACK_BUTTON,
                     submitButton = kind.saveTag,
                     saveError = kind.saveErrorTag,

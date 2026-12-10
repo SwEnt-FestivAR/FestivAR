@@ -1,22 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
-<!-- Splash of the FestivAR design for the system start screen: the 120dp burst with the
-     "FestivAR" wordmark (Bricolage Grotesque Bold, 36/40, -2%, optical size 14) 24dp below it,
-     "AR" on a rounded box (8 padding, radius 10, 6 after "Festiv"). The wordmark is outlines since
-     an icon cannot hold text, and 170 wide, centred under the burst: "Festiv" moves 11 left and
-     "AR" 6 + 8 - 11 = 3 right of their outlines. The system masks the icon to a centred circle of
-     192dp (radius 96 around 144,144). The smallest circle around every point, centred on the
-     burst's axis, has centre (75.132, 121.04) and radius 101.81, so the whole is scaled by 0.94
-     (farthest point at 95.7) and moved so that centre lands on (144, 144).
-     The burst is @string/logo_burst_path, the one path of the launcher icon and app_logo, scaled by 3.
+<!-- Splash of the FestivAR design for the system start screen: the 120dp lime tile with the ink
+     burst (the launcher icon look, Figma "Tile=Lime") and the "FestivAR" wordmark (Bricolage
+     Grotesque Bold, 36/40, -2%, optical size 14) 24dp below it, "AR" on a rounded box (8 padding,
+     radius 10, 6 after "Festiv"). The wordmark is outlines since an icon cannot hold text, and 170
+     wide, centred under the tile: "Festiv" moves 11 left and "AR" 6 + 8 - 11 = 3 right of their
+     outlines. The system masks the icon to a centred circle of 192dp (radius 96 around 144,144).
+     The smallest circle around every point, centred on the tile's axis x = 75.132, has centre
+     (75.132, 105.233) and radius 111.754. It is reached by the tile's two top corners (arc centres
+     (42.632, 27.5) and (107.632, 27.5), at 84.254 + radius 27.5) and by the bottom-right corner of
+     the "AR" box (arc centre (150.132, 174), at 101.754 + radius 10); the "F" is only at 109.4. So
+     the whole is scaled by 0.855 (farthest point at 95.55) and moved so that centre lands on
+     (144, 144): translateX = 144 - 0.855 x 75.132, translateY = 144 - 0.855 x 105.233.
+     The tile is @string/logo_tile_path scaled by 3 (120, corner radius 27.5) and the burst
+     @string/logo_burst_path, the path of the launcher icon and app_logo, at 0.99 centred on the
+     hub of its rays, as in app_logo.
      Wordmark from res/font/bricolage_grotesque.ttf.
      This file is the light start screen and splash_icon_night the dark one: the same drawing with
      other colours. Theme.App.Starting names one or the other next to the background colour
      (values/themes.xml, values-night/themes.xml), and no colour here has a night value, so the
      icon and the background are chosen by the same theme and cannot disagree when the system is
      in dark mode and the app is set to light (seen on a Samsung phone: light background with the
-     night colours). The burst is lime in both. The outlines are strings in values/logo_path.xml.
+     night colours). The tile is lime and the burst ink in both. The outlines are strings in values/logo_path.xml.
      Lint's VectorRaster and VectorPath warnings about drawing cost are ignored: the system splash
      requires this 288dp size, the paths are the Figma logo as is, and it is drawn once per launch. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -27,18 +33,27 @@
     android:viewportWidth="288"
     android:viewportHeight="288">
   <group
-      android:scaleX="0.94"
-      android:scaleY="0.94"
-      android:translateX="73.376"
-      android:translateY="30.222">
+      android:scaleX="0.855"
+      android:scaleY="0.855"
+      android:translateX="79.762"
+      android:translateY="54.026">
     <group
         android:scaleX="3"
         android:scaleY="3"
         android:translateX="15.132"
         android:translateY="0">
       <path
-          android:fillColor="@color/logo_burst"
-          android:pathData="@string/logo_burst_path" />
+          android:fillColor="@color/logo_tile"
+          android:pathData="@string/logo_tile_path" />
+      <group
+          android:scaleX="0.99"
+          android:scaleY="0.99"
+          android:translateX="0.05546"
+          android:translateY="0.0416">
+        <path
+            android:fillColor="@color/logo_burst"
+            android:pathData="@string/logo_burst_path" />
+      </group>
     </group>
     <group android:translateX="-11">
       <path
