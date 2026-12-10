@@ -147,7 +147,8 @@ private fun Modifier.seekGesture(
     onRelease: (Float?) -> Unit,
 ) =
     pointerInput(Unit) {
-      fun fractionAt(x: Float) = if (size.width == 0) 0f else (x / size.width).coerceIn(0f, 1f)
+      // A waveform without width counts as 1 pixel wide: the fraction is never a division by 0.
+      fun fractionAt(x: Float) = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
       awaitEachGesture {
         val down = awaitFirstDown()
         var fraction = fractionAt(down.position.x)
