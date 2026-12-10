@@ -25,6 +25,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -279,6 +280,20 @@ class VoiceNotePlayerTest {
     assertEquals(Duration.ofSeconds(7), positions[1])
     // The last pixel is a little before the very end of the note.
     assertTrue(positions[2] >= Duration.ofMillis(13_900))
+    verify(exactly = 0) { onTogglePlay() }
+  }
+
+  /**
+   * Breaks if a finger held still on the waveform, as when holding a chat message to delete it,
+   * moves the note once it is lifted.
+   */
+  @Test
+  fun longPressOnTheWaveformDoesNotMoveTheNote() {
+    show(isPlaying = true)
+
+    waveform().performTouchInput { longClick(center) }
+
+    verify(exactly = 0) { onSeek(any()) }
     verify(exactly = 0) { onTogglePlay() }
   }
 
