@@ -145,14 +145,9 @@ class CreateEventViewModelTest {
     assertTrue(viewModel.uiState.value.canCreateEvent)
   }
 
-  /**
-   * Breaks if the ViewModel asks to confirm a discard before anything is entered, or misses a
-   * field.
-   */
+  /** Breaks if Back leaves the create form without asking after any one detail was entered. */
   @Test
-  fun needsDiscardConfirmationTracksEnteredDetails() {
-    assertFalse(viewModel.needsDiscardConfirmation)
-
+  fun eachEnteredDetailMakesBackAskToDiscard() {
     val edits: List<(CreateEventViewModel) -> Unit> =
         listOf(
             { it.updateName("Festival") },
@@ -170,34 +165,6 @@ class CreateEventViewModelTest {
     }
   }
 
-  /**
-   * Breaks if an untouched form asks to confirm a discard, or cancelling or confirming it does the
-   * wrong thing.
-   */
-  @Test
-  fun discardRequestCanBeCancelledOrConfirmed() {
-    val untouchedViewModel = CreateEventViewModel(dataRepository, creator.uid)
-    untouchedViewModel.requestDiscard()
-    assertTrue(untouchedViewModel.uiState.value.isDiscarded)
-    assertFalse(untouchedViewModel.uiState.value.showDiscardConfirmation)
-
-    viewModel.updateName("Festival")
-
-    viewModel.requestDiscard()
-    assertTrue(viewModel.uiState.value.showDiscardConfirmation)
-    assertFalse(viewModel.uiState.value.isDiscarded)
-
-    viewModel.cancelDiscard()
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-    assertFalse(viewModel.uiState.value.isDiscarded)
-    assertEquals("Festival", viewModel.uiState.value.name)
-
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
-    assertFalse(viewModel.uiState.value.showDiscardConfirmation)
-    assertTrue(viewModel.uiState.value.isDiscarded)
-  }
-
   /** Breaks if submitting an invalid form starts saving, shows an error or writes an event. */
   @Test
   fun createEventDoesNothingWhenFormIsInvalid() = runBlocking {
@@ -207,7 +174,7 @@ class CreateEventViewModelTest {
 
     assertFalse(viewModel.uiState.value.isSaving)
     assertNull(viewModel.uiState.value.errorMsg)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   /** Breaks if a form with its required fields filled is considered invalid. */
@@ -355,7 +322,7 @@ class CreateEventViewModelTest {
     viewModel.createEvent()
 
     waitForCreatedEventId()
-    val events = eventsRepository.getAllEvents()
+    val events = eventsRepository.getEventsForUser(creator.uid)
     assertEquals(1, events.size)
     assertEquals("Summer festival", events.single().title)
     assertEquals(startDate, events.single().startDate.toLocalDate())
@@ -379,11 +346,11 @@ class CreateEventViewModelTest {
     viewModel.createEvent()
     assertFalse(viewModel.uiState.value.isSaving)
 
-    assertEquals(1, eventsRepository.getAllEvents().size)
+    assertEquals(1, eventsRepository.getEventsForUser(creator.uid).size)
   }
 
   /**
-   * Breaks if a second save starts, or Back or a confirmed discard leaves the form, while the first
+   * Breaks if a second save starts, or the form is not marked as saving the event, while the first
    * save is still running.
    */
   @Test
@@ -412,17 +379,15 @@ class CreateEventViewModelTest {
       while (!gatedViewModel.uiState.value.isSaving) delay(10.milliseconds)
     }
     gatedViewModel.createEvent()
-    gatedViewModel.requestDiscard()
-    assertFalse(gatedViewModel.uiState.value.showDiscardConfirmation)
-    gatedViewModel.confirmDiscard()
-    assertFalse(gatedViewModel.uiState.value.isDiscarded)
+    assertTrue(gatedViewModel.isSavingEvent)
+    assertFalse(gatedViewModel.needsDiscardConfirmation)
     gate.complete(Unit)
 
     withTimeout(5_000.milliseconds) {
       while (gatedViewModel.uiState.value.createdEventId == null) delay(10.milliseconds)
     }
 
-    assertEquals(1, localRepository.getAllEvents().size)
+    assertEquals(1, localRepository.getEventsForUser(creator.uid).size)
   }
 
   /** Breaks if a save that timed out but was stored lets a retry create a duplicate. */
@@ -454,7 +419,7 @@ class CreateEventViewModelTest {
     viewModel.createEvent()
     delay(10.milliseconds)
 
-    assertEquals(1, localRepository.getAllEvents().size)
+    assertEquals(1, localRepository.getEventsForUser(creator.uid).size)
   }
 
   /** Breaks if a lookup that times out after a failed save leaves it saving or without an error. */
@@ -529,7 +494,7 @@ class CreateEventViewModelTest {
     viewModel.createEvent()
 
     waitForCreatedEventId()
-    val event = eventsRepository.getAllEvents().single()
+    val event = eventsRepository.getEventsForUser(creator.uid).single()
     assertEquals(creator.uid, event.ownerId)
     assertEquals(listOf(creator), event.members)
     assertEquals(Role.OWNER, event.roles[creator.uid])
@@ -588,7 +553,7 @@ class CreateEventViewModelTest {
         viewModel.uiState.value.errorMsg,
     )
     assertFalse(viewModel.uiState.value.isSaving)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   /** Breaks if an anonymous account can write an event by calling createEvent. */
@@ -607,7 +572,7 @@ class CreateEventViewModelTest {
         viewModel.uiState.value.errorMsg,
     )
     assertFalse(viewModel.uiState.value.isSaving)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
     assertTrue(usersRepository.getUser(creator.uid).joinedEvents.isEmpty())
   }
 
@@ -630,7 +595,7 @@ class CreateEventViewModelTest {
         viewModel.uiState.value.errorMsg,
     )
     assertNull(viewModel.uiState.value.createdEventId)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   /** Breaks if editing the form keeps the error of the failed save. */
@@ -744,12 +709,12 @@ class CreateEventViewModelTest {
     fillFormAndCreateEvent(eventsRepository, failingEditUser)
     withTimeout(5_000.milliseconds) {
       // The event should have been created
-      while (eventsRepository.getAllEvents().isEmpty()) delay(10.milliseconds)
+      while (eventsRepository.getEventsForUser(creator.uid).isEmpty()) delay(10.milliseconds)
     }
     started.complete(Unit)
     withTimeout(5_000.milliseconds) {
       // The event should have been deleted
-      while (eventsRepository.getAllEvents().isNotEmpty()) delay(10.milliseconds)
+      while (eventsRepository.getEventsForUser(creator.uid).isNotEmpty()) delay(10.milliseconds)
     }
   }
 
@@ -798,11 +763,11 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if an uploaded image does not make leaving ask to discard, is not deleted once the
-   * discard is confirmed, or a failed delete stops the discard.
+   * Breaks if an uploaded image does not make leaving ask to discard, is not deleted when the user
+   * leaves, or a failed delete crashes.
    */
   @Test
-  fun uploadedImageRequiresDiscardConfirmationAndDeletesOnConfirm() {
+  fun uploadedImageRequiresDiscardConfirmationAndDeletesOnLeave() {
     runBlocking {
       withMimeTypeMap {
         val imageStorage = RecordingImageStorage()
@@ -821,7 +786,6 @@ class CreateEventViewModelTest {
             )
         val (resolver, uri) = createMockResolver()
 
-        assertFalse(viewModel.needsDiscardConfirmation)
         viewModel.updateImage(uri, resolver, createTempTestDir())
         withTimeout(5_000.milliseconds) {
           while (viewModel.uiState.value.imageUrl == null) delay(10.milliseconds)
@@ -831,25 +795,24 @@ class CreateEventViewModelTest {
         assertNotNull(uploadedUrl)
         assertTrue(viewModel.needsDiscardConfirmation)
 
-        viewModel.confirmDiscard()
+        viewModel.discardUploadedImage()
         withTimeout(5_000.milliseconds) {
           while (imageStorage.deletedUrls.isEmpty()) delay(10.milliseconds)
         }
         assertEquals(listOf(uploadedUrl), imageStorage.deletedUrls)
 
         imageStorage.deleteError = RuntimeException("delete error")
-        viewModel.confirmDiscard()
-        assertTrue(viewModel.uiState.value.isDiscarded)
+        viewModel.discardUploadedImage()
       }
     }
   }
 
   /**
-   * Breaks if confirming the discard tries to delete an image when there is none, its URL is blank,
-   * or the event was already created with it.
+   * Breaks if leaving the form tries to delete an image when there is none, its URL is blank, or
+   * the event was already created with it.
    */
   @Test
-  fun confirmDiscardNoOpsImageDeletionWhenNotNeeded() {
+  fun discardUploadedImageNoOpsWhenNotNeeded() {
     runBlocking {
       val imageStorage = RecordingImageStorage()
       dataRepository =
@@ -867,9 +830,9 @@ class CreateEventViewModelTest {
           )
 
       viewModel.setImageUrlForTesting(null)
-      viewModel.confirmDiscard()
+      viewModel.discardUploadedImage()
       viewModel.setImageUrlForTesting("   ")
-      viewModel.confirmDiscard()
+      viewModel.discardUploadedImage()
 
       viewModel.setImageUrlForTesting("https://example.com/image.png")
       val stateField =
@@ -877,7 +840,7 @@ class CreateEventViewModelTest {
       @Suppress("UNCHECKED_CAST")
       val stateFlow = stateField.get(viewModel) as MutableStateFlow<CreateEventUIState>
       stateFlow.value = stateFlow.value.copy(createdEventId = "event-123")
-      viewModel.confirmDiscard()
+      viewModel.discardUploadedImage()
 
       assertTrue(imageStorage.deletedUrls.isEmpty())
     }
@@ -1224,39 +1187,14 @@ class CreateEventViewModelTest {
   }
 
   /**
-   * Breaks if a failed delete of the replaced image, or a failure once the new image is uploaded,
-   * does not show the image error, or leaves the new upload in the storage.
+   * Breaks if a failure once the new image is uploaded does not show the image error, or leaves the
+   * new upload in the storage.
    */
   @Test
   fun updateImageHandlesPostUploadErrors() {
     runBlocking {
       withMimeTypeMap {
-        val imageStorage = RecordingImageStorage()
-        dataRepository =
-            DataRepositoryLocal(
-                mockk(),
-                eventsRepository = eventsRepository,
-                usersRepository = usersRepository,
-                imageStorage = imageStorage,
-            )
-        viewModel =
-            CreateEventViewModel(
-                dataRepository,
-                creator.uid,
-                ioDispatcher = Dispatchers.Unconfined,
-            )
         val (resolver, uri) = createMockResolver()
-
-        viewModel.updateImage(uri, resolver, createTempTestDir())
-        withTimeout(5_000.milliseconds) {
-          while (viewModel.uiState.value.imageUrl == null) delay(10.milliseconds)
-        }
-        imageStorage.deleteError = RuntimeException("delete error")
-        viewModel.updateImage(uri, resolver, createTempTestDir())
-        withTimeout(5_000.milliseconds) {
-          while (viewModel.uiState.value.errorMsg == null) delay(10.milliseconds)
-        }
-        assertEquals(R.string.create_event_error_image_failed, viewModel.uiState.value.errorMsg)
 
         val cleanupStorage = RecordingImageStorage()
         dataRepository =
@@ -1431,7 +1369,7 @@ class CreateEventViewModelTest {
 
   /**
    * Breaks if choosing a second image while the first one uploads replaces the URL of the first, or
-   * Back is ignored, leaves without asking or cannot be confirmed while an image uploads.
+   * the upload counts as a save of the event or leaving would not ask while an image uploads.
    */
   @Test
   fun whileAnImageUploads_aSecondPickIsIgnoredAndBackAsksToDiscard() {
@@ -1444,11 +1382,8 @@ class CreateEventViewModelTest {
         viewModel.updateImage(uri, resolver, createTempTestDir())
         assertTrue(viewModel.uiState.value.isSaving)
 
-        viewModel.requestDiscard()
-        assertTrue(viewModel.uiState.value.showDiscardConfirmation)
-        assertFalse(viewModel.uiState.value.isDiscarded)
-        viewModel.confirmDiscard()
-        assertTrue(viewModel.uiState.value.isDiscarded)
+        assertFalse(viewModel.isSavingEvent)
+        assertTrue(viewModel.needsDiscardConfirmation)
 
         viewModel.updateImage(uri, resolver, createTempTestDir())
         deferredUpload.complete("https://example.com/image.jpg")
@@ -1499,7 +1434,7 @@ class CreateEventViewModelTest {
     fillFormAndCreateEvent(eventsRepository, usersRepository)
     delay(10.milliseconds)
     assertNull(viewModel.uiState.value.errorMsg)
-    assertTrue(eventsRepository.getAllEvents().isEmpty())
+    assertTrue(eventsRepository.getEventsForUser(creator.uid).isEmpty())
   }
 
   private suspend fun testNonCancellationException(

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import com.android.festivar.model.audio.PendingRecording
@@ -21,6 +22,8 @@ import java.time.Duration
  * @property sendFailed Whether the last recording could not be uploaded.
  * @property micDenied Whether the microphone permission is refused, so the user cannot record.
  * @property showDeleteConfirm Whether the dialog asking to confirm the deletion is open.
+ * @property position How far the player is, whatever note it plays. The screen reads
+ *   [playedPosition].
  *
  * There is no `errorMsg` on purpose. The errors are a closed set that call for different actions
  * (retry the sending, retry the playback, open the settings), so the state names them with flags,
@@ -36,6 +39,7 @@ data class VoiceNoteUiState(
     val sendFailed: Boolean = false,
     val micDenied: Boolean = false,
     val showDeleteConfirm: Boolean = false,
+    val position: Duration = Duration.ZERO,
 ) {
   /**
    * Whether the section has something to show: a note to everybody, or the empty state to the
@@ -71,7 +75,8 @@ data class VoiceNoteUiState(
    * Whether the record button works: it does not without the microphone permission, nor while a
    * recording is being sent. The button only exists inside the record bar, so [showRecordBar]
    * already decides who can see it (the owner, without a note); this only decides if the shown
-   * button is enabled.
+   * button is enabled. The record bar also greys it out offline, which the screen knows and this
+   * state does not.
    */
   val recordEnabled: Boolean
     get() = !micDenied && sending == null
@@ -90,6 +95,14 @@ data class VoiceNoteUiState(
   /** Whether the note of the task is playing. */
   val isPlaying: Boolean
     get() = note != null && (player as? PlayerState.Playing)?.audioUrl == note.audioUrl
+
+  /** Whether the note of the task is paused. */
+  val isPaused: Boolean
+    get() = note != null && (player as? PlayerState.Paused)?.audioUrl == note.audioUrl
+
+  /** How far the note was played, or `null` if it is neither playing nor paused. */
+  val playedPosition: Duration?
+    get() = position.takeIf { isPlaying || isPaused }
 
   /** Whether the note of the task could not be played. */
   val playbackFailed: Boolean

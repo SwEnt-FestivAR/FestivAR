@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
@@ -32,6 +33,7 @@ const val UNEXPECTED_SIGN_OUT_KEY = "unexpectedSignOut"
  *   own action (the profile's Sign out button was tapped), so the login does not show the
  *   unexpected sign-out message. A function, so it gives the value at that moment and not the one
  *   of the last composition.
+ * @param onSignedOut action to run when the user is signed out; defaults to opening the login.
  * @param content the route, which receives the signed-in user.
  */
 @Composable
@@ -39,6 +41,7 @@ fun RequireSignedIn(
     navController: NavHostController,
     dataRepository: DataRepository,
     signOutIsExpected: () -> Boolean = { false },
+    onSignedOut: (() -> Unit)? = null,
     content: @Composable (firebaseUser: FirebaseUser) -> Unit,
 ) {
   val authRepository = dataRepository.authRepository
@@ -55,8 +58,12 @@ fun RequireSignedIn(
   val firebaseUser = currentUser.value
   if (firebaseUser == null) {
     LaunchedEffect(Unit) {
-      navController.navigate(AppScreens.Login.name) {
-        popUpTo(navController.graph.id) { inclusive = true }
+      if (onSignedOut == null) {
+        navController.navigate(AppScreens.Login.name) {
+          popUpTo(navController.graph.id) { inclusive = true }
+        }
+      } else {
+        onSignedOut()
       }
       if (openedSignedIn && !signOutIsExpected()) {
         navController.currentBackStackEntry?.savedStateHandle?.set(UNEXPECTED_SIGN_OUT_KEY, true)

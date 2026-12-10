@@ -74,4 +74,29 @@ class WaveformTest {
     assertEquals(0f, bars.first(), 0f)
     assertEquals(1f, bars.last(), 0f)
   }
+
+  /** Breaks if the values change when there are exactly as many as asked. */
+  @Test
+  fun resampledTo_keepsTheValuesWhenThereAreAsManyAsAsked() {
+    assertEquals(listOf(0.1f, 0.5f, 0.9f), listOf(0.1f, 0.5f, 0.9f).resampledTo(3))
+  }
+
+  /** Breaks if fewer values drop the loudest one of a group instead of keeping it. */
+  @Test
+  fun resampledTo_keepsTheLoudestValueOfEachGroupWhenFewerAreAsked() {
+    assertEquals(listOf(0.9f, 0.4f), listOf(0.1f, 0.9f, 0.4f, 0.2f).resampledTo(2))
+  }
+
+  /** Breaks if more values do not repeat the values, in order. */
+  @Test
+  fun resampledTo_repeatsTheValuesWhenMoreAreAsked() {
+    assertEquals(listOf(0.2f, 0.2f, 0.8f, 0.8f), listOf(0.2f, 0.8f).resampledTo(4))
+  }
+
+  /** Breaks if asking for no value crashes or still gives values. */
+  @Test
+  fun resampledTo_givesNoValueWhenNoneIsAsked() {
+    assertEquals(emptyList<Float>(), listOf(0.5f).resampledTo(0))
+    assertEquals(emptyList<Float>(), emptyList<Float>().resampledTo(0))
+  }
 }

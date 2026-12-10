@@ -2,7 +2,11 @@ package com.android.festivar.ui.event.details
 
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
+import android.util.Log
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,9 +14,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import com.android.festivar.R
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Role
@@ -23,6 +29,11 @@ import com.android.festivar.ui.components.dialogs.MemberDialogAction
 import com.android.festivar.ui.components.dialogs.OptionPickerDialog
 import com.android.festivar.ui.components.people.PeopleRow
 import com.android.festivar.ui.components.people.UserListBottomSheet
+
+/** The page explaining what each role can do, linked from the role picker. */
+internal const val ROLES_URL = "https://swent-festivar.github.io/use-condition/#/roles"
+
+private const val LOG_TAG = "EventDetailsMembers"
 
 /**
  * The "Members" card of the [event], opening the list of its members by role, each with their role
@@ -112,6 +123,9 @@ private fun MemberActions(
   when {
     pendingRole != null -> {
       val newRole = pendingRole!!
+      val message =
+          if (!newRole.canHoldTasks) R.string.event_details_change_role_confirm_message_loses_tasks
+          else R.string.event_details_change_role_confirm_message
       FestivarConfirmDialog(
           title =
               stringResource(
@@ -119,8 +133,7 @@ private fun MemberActions(
                   member.name.ifEmpty { name },
                   stringResource(newRole.labelRes()),
               ),
-          message =
-              stringResource(R.string.event_details_change_role_confirm_message, name, event.title),
+          message = stringResource(message, name, event.title),
           confirmText = stringResource(R.string.event_details_change_role),
           dismissText = stringResource(R.string.action_cancel),
           onConfirm = {
@@ -158,6 +171,7 @@ private fun MemberActions(
             current = role,
             currentLabel = stringResource(R.string.event_details_current_role),
             enabled = !state.isUpdating,
+            footer = { RolesLink() },
         ) {
           RoleBadge(it)
         }
@@ -194,5 +208,29 @@ private fun MemberActions(
               },
       )
     }
+  }
+}
+
+/** The link below the role picker, opening [ROLES_URL] in the browser. */
+@Composable
+private fun RolesLink() {
+  val uriHandler = LocalUriHandler.current
+  TextButton(
+      onClick = {
+        // openUri reports that no app can open the link as an IllegalArgumentException.
+        try {
+          uriHandler.openUri(ROLES_URL)
+        } catch (e: IllegalArgumentException) {
+          Log.w(LOG_TAG, "No app can open the roles page", e)
+        }
+      },
+      modifier = Modifier.testTag(EventDetailsScreenTestTags.ROLES_LINK),
+  ) {
+    Text(
+        text = stringResource(R.string.event_details_roles_link),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge,
+        textDecoration = TextDecoration.Underline,
+    )
   }
 }

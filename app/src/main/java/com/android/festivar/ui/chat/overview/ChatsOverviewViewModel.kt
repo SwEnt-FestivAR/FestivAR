@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
 import android.util.Log
@@ -81,6 +82,9 @@ data class ChatsOverviewItem(
  *   fetch. A failed fetch keeps the previous ones.
  * @property errorMsg The string resource of the failed fetch, or `null` if there is no error. It
  *   stays until a fetch succeeds, so the screen can keep showing the error with a retry.
+ * @property isGone Whether the latest fetch found that the event no longer exists, e.g. because it
+ *   was deleted. The state then holds no chat and [ChatsOverviewPermissions.canCreateChat] is
+ *   `false`. It stays until a fetch succeeds.
  */
 data class ChatsOverviewUIState(
     val eventTitle: String = "",
@@ -89,6 +93,7 @@ data class ChatsOverviewUIState(
     val isLoading: Boolean = false,
     val permissions: ChatsOverviewPermissions = ChatsOverviewPermissions(),
     @StringRes val errorMsg: Int? = null,
+    val isGone: Boolean = false,
 ) {
   /**
    * Whether there is no chat at all to show, neither the general one nor one of the user. Also
@@ -114,6 +119,9 @@ data class ChatsOverviewUIState(
  * Each fetch also computes the [ChatsOverviewPermissions] of the signed-in user from their role in
  * the loaded event. A user who may not see the chats, e.g. a visitor or a user no longer a member
  * of the event, gets none of them, and neither the chats nor their authors are fetched.
+ *
+ * An event that no longer exists is not a load error to retry: [ChatsOverviewUIState.isGone] is set
+ * instead, and the state holds no chat.
  *
  * @property eventId The unique identifier of the event whose chats are shown.
  * @property dataRepository Gives the repositories of the chats, the events and the users.
@@ -152,7 +160,8 @@ class ChatsOverviewViewModel(
    * Fetches the event, its chats and the authors of their last messages, and updates the UI state.
    * Cancels the previous fetch, so that an older result never overwrites a newer one. A failure
    * keeps the chats already shown, and the error stays until a fetch succeeds. A user who may not
-   * see the chats gets none of them, without error.
+   * see the chats gets none of them, without error. An event that no longer exists clears the chats
+   * and sets [ChatsOverviewUIState.isGone] instead of an error.
    */
   private fun getChats() {
     getChatsJob?.cancel()
@@ -183,6 +192,7 @@ class ChatsOverviewViewModel(
               isLoading = false,
               permissions = permissions,
               errorMsg = null,
+              isGone = false,
           )
         }
       } catch (e: Exception) {
@@ -191,6 +201,21 @@ class ChatsOverviewViewModel(
         ensureActive()
         if (e is CancellationException) throw e
 
+        if (e is NoSuchElementException) {
+          // Only getEvent lets one through: the chat and author fetches skip their missing ones.
+          Log.w(LOG_TAG, "The event $eventId no longer exists", e)
+          _uiState.update {
+            it.copy(
+                generalChat = null,
+                yourChats = emptyList(),
+                isLoading = false,
+                permissions = it.permissions.copy(canCreateChat = false),
+                errorMsg = null,
+                isGone = true,
+            )
+          }
+          return@launch
+        }
         Log.e(LOG_TAG, "Error loading the chats of event $eventId", e)
         _uiState.update {
           it.copy(isLoading = false, errorMsg = R.string.chats_overview_load_failed)

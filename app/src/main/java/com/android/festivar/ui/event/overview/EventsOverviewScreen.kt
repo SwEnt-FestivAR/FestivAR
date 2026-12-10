@@ -48,11 +48,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -70,6 +75,9 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.datetime.formatEventDateAndLocation
 import com.android.festivar.ui.components.layout.floatingShadow
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.components.states.FilterEmptyMessage
@@ -81,6 +89,8 @@ import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 
 object EventsOverviewScreenTestTags {
   const val TITLE = "eventsOverviewTitle"
@@ -89,6 +99,7 @@ object EventsOverviewScreenTestTags {
   const val PAST_CHIP = "pastEventsChip"
   const val EVENT_LIST = "eventList"
   const val EVENT_ACTIONS_BUTTON = "eventActionsFab"
+  const val CONNECT_ACCOUNT_HINT = "connectAccountHint"
   const val JOIN_EVENT_BUTTON = "joinEventFab"
   const val CREATE_EVENT_BUTTON = "createEventFab"
   const val NOTICE = "eventsOverviewNotice"
@@ -106,7 +117,7 @@ enum class EventsOverviewNotice(@StringRes val message: Int) {
 /**
  * Screen showing the [Event] items of the user, split between ongoing, upcoming and past ones. The
  * [Event] items are fetched again every time the screen comes back to the front, e.g. after adding
- * a new one, and when the user pulls the list down.
+ * a new one, and when the user pulls the list down, and again when the connection comes back.
  *
  * @param eventsOverviewViewModel The ViewModel providing the [Event] items.
  * @param onSelectEvent Called when the user clicks on an [Event] card.
@@ -127,6 +138,15 @@ fun EventsOverviewScreen(
   val uiState by eventsOverviewViewModel.uiState.collectAsState()
 
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { eventsOverviewViewModel.refreshUIState() }
+  // Back online, the events are fetched again, as they may have changed meanwhile. drop(1) skips
+  // the value at the first composition, where ON_RESUME already fetches.
+  val isOnline by rememberUpdatedState(LocalIsOnline.current)
+  LaunchedEffect(eventsOverviewViewModel) {
+    snapshotFlow { isOnline }
+        .drop(1)
+        .filter { it }
+        .collect { eventsOverviewViewModel.refreshUIState() }
+  }
 
   EventsOverviewContent(
       uiState = uiState,
@@ -230,6 +250,17 @@ fun EventsOverviewContent(
         )
       }
 
+      if (!uiState.canCreateEvent) {
+        Text(
+            text = stringResource(R.string.events_overview_connect_account_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                Modifier.padding(horizontal = 20.dp)
+                    .testTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT),
+        )
+      }
+
       RefreshableStateList(
           isLoading = uiState.isLoading,
           hasNoItems = uiState.hasNoEvents,
@@ -274,7 +305,8 @@ private fun filterEmptyState(
  * Empty state of the [EventsOverviewScreen], shown when the user has no [Event] at all. It offers
  * to join or to create one, both buttons sharing the width equally. The "Create" button is hidden
  * when [canCreateEvent] is `false`: the "Join" button then takes the whole width, and the subtitle
- * only offers to join an event.
+ * only offers to join an event. While the app is offline the "Join" button is greyed out, with a
+ * message under it, as joining looks the event up on the server.
  */
 @Composable
 private fun EmptyEventsState(
@@ -293,28 +325,31 @@ private fun EmptyEventsState(
               else R.string.events_overview_empty_subtitle_join
           ),
   ) {
-    OutlinedButton(
-        onClick = onJoinEvent,
-        shape = buttonShape,
-        colors =
-            ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        contentPadding = buttonPadding,
-        modifier =
-            Modifier.weight(1f)
-                .height(52.dp)
-                .testTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON),
-    ) {
-      Icon(painter = painterResource(R.drawable.ic_groups), contentDescription = null)
-      Spacer(modifier = Modifier.width(10.dp))
-      Text(
-          text = stringResource(R.string.events_overview_join),
-          style = MaterialTheme.typography.labelLarge,
-          maxLines = 1,
-      )
+    OnlineOnly(modifier = Modifier.weight(1f), reason = OfflineReason.NEEDS_SERVER) { online ->
+      OutlinedButton(
+          onClick = onJoinEvent,
+          enabled = online,
+          shape = buttonShape,
+          colors =
+              ButtonDefaults.outlinedButtonColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                  contentColor = MaterialTheme.colorScheme.onSurface,
+              ),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+          contentPadding = buttonPadding,
+          modifier =
+              Modifier.fillMaxWidth()
+                  .height(52.dp)
+                  .testTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON),
+      ) {
+        Icon(painter = painterResource(R.drawable.ic_groups), contentDescription = null)
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.events_overview_join),
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+      }
     }
     if (canCreateEvent) {
       Button(
@@ -347,6 +382,7 @@ private fun EmptyEventsState(
  * Floating "+" button of the [EventsOverviewScreen]. Clicking on it turns it into a close button
  * and shows the "Join" and "Create" buttons above it. The "Create" button is hidden when
  * [canCreateEvent] is `false`, and the description of the "+" button then only mentions joining.
+ * While the app is offline the "Join" button is greyed out and does nothing, the menu stays open.
  */
 @Composable
 private fun EventActionsMenu(
@@ -355,6 +391,7 @@ private fun EventActionsMenu(
     onAddEvent: () -> Unit,
 ) {
   var expanded by rememberSaveable { mutableStateOf(false) }
+  val isOnline = LocalIsOnline.current
   // The design has its own floating shadow instead of the Material elevation
   val elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
   val floatingShadow = Modifier.floatingShadow(MaterialTheme.colorScheme.onSurface)
@@ -383,6 +420,7 @@ private fun EventActionsMenu(
             },
             elevation = elevation,
             modifier = floatingShadow.testTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON),
+            enabled = isOnline,
         )
         if (canCreateEvent) {
           EventActionButton(
@@ -421,7 +459,10 @@ private fun EventActionsMenu(
   }
 }
 
-/** Button of the [EventActionsMenu]: an [icon] followed by a [label]. */
+/**
+ * Button of the [EventActionsMenu]: an [icon] followed by a [label]. When not [enabled] (Join while
+ * offline) it is greyed out and does nothing.
+ */
 @Composable
 private fun EventActionButton(
     label: String,
@@ -429,16 +470,20 @@ private fun EventActionButton(
     onClick: () -> Unit,
     elevation: FloatingActionButtonElevation,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
+  val colors = MaterialTheme.colorScheme
   ExtendedFloatingActionButton(
       text = { Text(text = label, style = MaterialTheme.typography.labelLarge) },
       icon = { Icon(painter = painterResource(icon), contentDescription = null) },
-      onClick = onClick,
+      // It has no enabled state: when disabled, the click is ignored, the colours are the disabled
+      // ones of the form buttons, and accessibility services are told.
+      onClick = { if (enabled) onClick() },
       shape = CircleShape,
-      containerColor = MaterialTheme.colorScheme.primary,
-      contentColor = MaterialTheme.colorScheme.onPrimary,
+      containerColor = if (enabled) colors.primary else colors.surfaceContainerHighest,
+      contentColor = if (enabled) colors.onPrimary else colors.onSurface,
       elevation = elevation,
-      modifier = modifier,
+      modifier = modifier.semantics { if (!enabled) disabled() },
   )
 }
 

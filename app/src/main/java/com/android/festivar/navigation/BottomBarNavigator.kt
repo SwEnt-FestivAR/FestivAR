@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation
 
 import androidx.navigation.NavHostController
@@ -30,6 +31,7 @@ class BottomBarNavigator(private val navController: NavHostController) {
       when (tab) {
         NavigationTab.EVENTS -> AppScreens.EventsOverview.name
         NavigationTab.MY_TASKS -> AppScreens.MyTasks.name
+        NavigationTab.MY_CHATS -> AppScreens.MyChats.name
         NavigationTab.PROFILE -> AppScreens.Profile.name
       }
 }

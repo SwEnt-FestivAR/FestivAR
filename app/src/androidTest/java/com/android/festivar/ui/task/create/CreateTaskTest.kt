@@ -29,6 +29,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
@@ -39,6 +40,8 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.pickDays
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.forms.fieldErrorMessageRes
+import com.android.festivar.ui.task.TaskFormState
+import com.android.festivar.ui.task.TaskFormTags
 import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalDate
@@ -74,6 +77,9 @@ abstract class CreateTaskTest {
   var addTaskFails = false
   var addTaskGate: CompletableDeferred<Unit>? = null
 
+  /** The place search: it finds nothing, so no test calls Nominatim, unless a subclass says. */
+  open val locationRepository = LocationRepository { emptyList() }
+
   @Before
   open fun setUp() {
     repository = TasksRepositoryLocal()
@@ -108,7 +114,13 @@ abstract class CreateTaskTest {
             eventsRepository = EventsRepositoryLocal(listOf(event)),
             usersRepository = UsersRepositoryLocal(listOf(owner, staff)),
         )
-    viewModel = CreateTaskViewModel(EVENT_ID, userId, dataRepository)
+    viewModel =
+        CreateTaskViewModel(
+            EVENT_ID,
+            userId,
+            dataRepository,
+            locationRepository = locationRepository,
+        )
     createdCount = 0
     backCount = 0
     addTaskFails = false
@@ -133,7 +145,7 @@ abstract class CreateTaskTest {
       onNodeWithTag(tag).performScrollTo().performTextInput(text)
 
   fun ComposeTestRule.enterCreateTaskTitle(title: String) =
-      enterText(CreateTaskScreenTestTags.TITLE_FIELD, title)
+      enterText(TaskFormTags.TITLE_FIELD, title)
 
   /** Replaces the content of the field [tag]: the number fields start with a value. */
   private fun ComposeTestRule.replaceText(tag: String, text: String) =
@@ -142,22 +154,18 @@ abstract class CreateTaskTest {
   /** Taps the plus of the people needed stepper [times] times. */
   fun ComposeTestRule.increaseCreateTaskMaxAssign(times: Int = 1) {
     repeat(times) {
-      onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_INCREASE_BUTTON)
-          .performScrollTo()
-          .performClick()
+      onNodeWithTag(TaskFormTags.MAX_ASSIGN_INCREASE_BUTTON).performScrollTo().performClick()
     }
   }
 
   /** Taps the minus of the people needed stepper once. */
   fun ComposeTestRule.decreaseCreateTaskMaxAssign() {
-    onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_DECREASE_BUTTON)
-        .performScrollTo()
-        .performClick()
+    onNodeWithTag(TaskFormTags.MAX_ASSIGN_DECREASE_BUTTON).performScrollTo().performClick()
   }
 
   /** Checks the number the people needed stepper shows. */
   fun ComposeTestRule.checkCreateTaskMaxAssignIs(value: Int) {
-    onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD)
+    onNodeWithTag(TaskFormTags.MAX_ASSIGN_FIELD)
         .performScrollTo()
         .assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value.toString())
@@ -169,25 +177,19 @@ abstract class CreateTaskTest {
    * text field, which has no tag: it is the only node under the stepper that takes text.
    */
   fun ComposeTestRule.enterCreateTaskMaxAssign(text: String) {
-    onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD).performScrollTo()
-    onNode(
-            hasSetTextAction() and
-                hasAnyAncestor(hasTestTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD))
-        )
+    onNodeWithTag(TaskFormTags.MAX_ASSIGN_FIELD).performScrollTo()
+    onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(TaskFormTags.MAX_ASSIGN_FIELD)))
         .performTextReplacement(text)
   }
 
   /** Checks the text the people needed stepper shows in its field, which can be empty. */
   fun ComposeTestRule.checkCreateTaskMaxAssignFieldShows(text: String) {
-    onNode(
-            hasSetTextAction() and
-                hasAnyAncestor(hasTestTag(CreateTaskScreenTestTags.MAX_ASSIGN_FIELD))
-        )
+    onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(TaskFormTags.MAX_ASSIGN_FIELD)))
         .assertTextEquals(text)
   }
 
   fun ComposeTestRule.enterCreateTaskEstimatedTime(text: String) =
-      replaceText(CreateTaskScreenTestTags.ESTIMATED_TIME_FIELD, text)
+      replaceText(TaskFormTags.ESTIMATED_TIME_FIELD, text)
 
   /**
    * Taps the chip that names [priority] inside the selector. The row of chips scrolls sideways, so
@@ -198,11 +200,8 @@ abstract class CreateTaskTest {
         InstrumentationRegistry.getInstrumentation()
             .targetContext
             .getString(priorityLabelRes(priority))
-    onNodeWithTag(CreateTaskScreenTestTags.PRIORITY_SELECTOR).performScrollTo()
-    onNode(
-            hasText(label) and
-                hasAnyAncestor(hasTestTag(CreateTaskScreenTestTags.PRIORITY_SELECTOR))
-        )
+    onNodeWithTag(TaskFormTags.PRIORITY_SELECTOR).performScrollTo()
+    onNode(hasText(label) and hasAnyAncestor(hasTestTag(TaskFormTags.PRIORITY_SELECTOR)))
         .performSemanticsAction(SemanticsActions.OnClick)
   }
 
@@ -216,28 +215,26 @@ abstract class CreateTaskTest {
   }
 
   /** Fills every field that [form] has a value for. */
-  fun ComposeTestRule.enterCreateTaskDetails(form: CreateTaskUiState) {
+  fun ComposeTestRule.enterCreateTaskDetails(form: TaskFormState) {
     if (form.title.isNotEmpty()) enterCreateTaskTitle(form.title)
     if (form.description.isNotEmpty()) {
-      enterText(CreateTaskScreenTestTags.DESCRIPTION_FIELD, form.description)
+      enterText(TaskFormTags.DESCRIPTION_FIELD, form.description)
     }
-    if (form.location.isNotEmpty()) {
-      enterText(CreateTaskScreenTestTags.LOCATION_FIELD, form.location)
+    if (form.query.isNotEmpty()) {
+      enterText(TaskFormTags.LOCATION_FIELD, form.query)
     }
-    form.range.startDate?.let {
-      pickDays(CreateTaskScreenTestTags.DATES_FIELD, it, form.range.endDate ?: it)
-    }
-    form.range.startTime?.let { pickCreateTaskTime(CreateTaskScreenTestTags.START_TIME_FIELD, it) }
-    form.range.endTime?.let { pickCreateTaskTime(CreateTaskScreenTestTags.END_TIME_FIELD, it) }
+    form.range.startDate?.let { pickDays(TaskFormTags.DATES_FIELD, it, form.range.endDate ?: it) }
+    form.range.startTime?.let { pickCreateTaskTime(TaskFormTags.START_TIME_FIELD, it) }
+    form.range.endTime?.let { pickCreateTaskTime(TaskFormTags.END_TIME_FIELD, it) }
   }
 
   fun ComposeTestRule.clickOnCreate(waitForRedirection: Boolean = false) {
-    onNodeWithTag(CreateTaskScreenTestTags.CREATE_BUTTON).assertIsDisplayed().performClick()
+    onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsDisplayed().performClick()
     waitUntil(UI_WAIT_TIMEOUT) { !waitForRedirection || createdCount > 0 }
   }
 
   fun ComposeTestRule.clickOnBack() {
-    onNodeWithTag(CreateTaskScreenTestTags.BACK_BUTTON).assertIsDisplayed().performClick()
+    onNodeWithTag(TaskFormTags.BACK_BUTTON).assertIsDisplayed().performClick()
   }
 
   private fun ComposeTestRule.checkErrorIsDisplayed(errorTag: String, error: FieldError) {
@@ -249,26 +246,26 @@ abstract class CreateTaskTest {
   }
 
   fun ComposeTestRule.checkTitleErrorIsDisplayed(error: FieldError = FieldError.EMPTY_TITLE) =
-      checkErrorIsDisplayed(CreateTaskScreenTestTags.TITLE_ERROR, error)
+      checkErrorIsDisplayed(TaskFormTags.TITLE_ERROR, error)
 
   fun ComposeTestRule.checkEndDateErrorIsDisplayed(error: FieldError) =
-      checkErrorIsDisplayed(CreateTaskScreenTestTags.END_DATE_ERROR, error)
+      checkErrorIsDisplayed(TaskFormTags.END_DATE_ERROR, error)
 
   fun ComposeTestRule.checkEstimatedTimeErrorIsDisplayed(
       error: FieldError = FieldError.INVALID_ESTIMATED_TIME
-  ) = checkErrorIsDisplayed(CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR, error)
+  ) = checkErrorIsDisplayed(TaskFormTags.ESTIMATED_TIME_ERROR, error)
 
   fun ComposeTestRule.checkMaxAssignErrorIsDisplayed() =
       checkErrorIsDisplayed(
-          CreateTaskScreenTestTags.MAX_ASSIGN_ERROR,
+          TaskFormTags.MAX_ASSIGN_ERROR,
           FieldError.PEOPLE_OUT_OF_RANGE,
       )
 
   fun ComposeTestRule.checkNoFieldErrorIsDisplayed() {
-    onNodeWithTag(CreateTaskScreenTestTags.TITLE_ERROR).assertDoesNotExist()
-    onNodeWithTag(CreateTaskScreenTestTags.END_DATE_ERROR).assertDoesNotExist()
-    onNodeWithTag(CreateTaskScreenTestTags.ESTIMATED_TIME_ERROR).assertDoesNotExist()
-    onNodeWithTag(CreateTaskScreenTestTags.MAX_ASSIGN_ERROR).assertDoesNotExist()
+    onNodeWithTag(TaskFormTags.TITLE_ERROR).assertDoesNotExist()
+    onNodeWithTag(TaskFormTags.END_DATE_ERROR).assertDoesNotExist()
+    onNodeWithTag(TaskFormTags.ESTIMATED_TIME_ERROR).assertDoesNotExist()
+    onNodeWithTag(TaskFormTags.MAX_ASSIGN_ERROR).assertDoesNotExist()
   }
 
   companion object {
@@ -288,10 +285,10 @@ abstract class CreateTaskTest {
 
     /** A form with every field filled and a valid schedule. */
     val completeForm =
-        CreateTaskUiState(
+        TaskFormState(
             title = "Run power to stage",
             description = "Extension reel is in the blue crate by the van.",
-            location = "Stage, north corner",
+            query = "Stage, north corner",
             range =
                 DateTimeRange(
                     baseDay,
@@ -302,6 +299,6 @@ abstract class CreateTaskTest {
         )
 
     /** A form with the only mandatory field. */
-    val titleOnlyForm = CreateTaskUiState(title = "Run power to stage")
+    val titleOnlyForm = TaskFormState(title = "Run power to stage")
   }
 }

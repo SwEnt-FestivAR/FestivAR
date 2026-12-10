@@ -80,8 +80,8 @@ class ArEntryRouteTest {
   }
 
   /**
-   * Breaks if the install button does not start the install, or leaves the screen as it is when the
-   * Play Store does not open: AR is checked again right away.
+   * Breaks if the install button does not call the install action, or AR is not checked again right
+   * after it.
    */
   @Test
   fun theInstallButtonStartsTheInstallAndChecksAgain() {
@@ -400,6 +400,31 @@ class ArEntryRouteTest {
     leaveAndComeBack()
 
     assertEquals(ArEntryUiState.Ready, viewModel.uiState.value)
+    composeTestRule.onNodeWithTag(READY).assertExists()
+  }
+
+  /**
+   * Breaks if a camera taken away in the settings while the AR view shows is not noticed when the
+   * user comes back: the AR view would stay without a camera instead of asking for it again. It
+   * also breaks if the camera given back after that does not bring the AR view back.
+   */
+  @Test
+  fun aCameraTakenAwayWhileArShowsIsAskedForAgainOnTheWayBack() {
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    setRouteOnItsLifecycle(viewModel)
+    composeTestRule.onNodeWithTag(READY).assertExists()
+
+    shadowOf(application).denyPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
+    composeTestRule.onNodeWithTag(READY).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).assertExists()
+
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
     composeTestRule.onNodeWithTag(READY).assertExists()
   }
 

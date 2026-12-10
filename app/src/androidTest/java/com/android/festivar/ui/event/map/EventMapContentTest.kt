@@ -2,15 +2,25 @@
 package com.android.festivar.ui.event.map
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
+import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,17 +35,27 @@ class EventMapContentTest {
   private val nothingToShow = EventMapUIState(isLoading = false, location = null)
 
   private var backCalls = 0
-  private var retryCalls = 0
+  private val selected = mutableListOf<EventMapFilter>()
 
   private fun show(state: EventMapUIState) {
     composeTestRule.setContent {
-      AppTheme { EventMapContent(state, onBack = { backCalls++ }, onRetry = { retryCalls++ }) }
+      AppTheme {
+        EventMapContent(
+            state,
+            onBack = { backCalls++ },
+            onRetry = {},
+            onSelectFilter = { selected += it },
+        )
+      }
     }
   }
 
   private fun assertNotOnScreen(vararg tags: String) = tags.forEach {
     composeTestRule.onNodeWithTag(it).assertDoesNotExist()
   }
+
+  private fun string(id: Int): String =
+      InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
   /** Breaks if the map or its back button is not on screen for an event with a location. */
   @Test
@@ -44,7 +64,7 @@ class EventMapContentTest {
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertIsDisplayed()
     composeTestRule.onNodeWithTag(FullScreenMapTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertNotOnScreen(EventMapTestTags.LOADING, EventMapTestTags.ERROR)
+    assertNotOnScreen(MapStateScreenTestTags.LOADING, MapStateScreenTestTags.ERROR)
   }
 
   /** Breaks if the back button of the event map does not call the back callback, once. */
@@ -57,14 +77,18 @@ class EventMapContentTest {
     assertEquals(1, backCalls)
   }
 
-  /** Breaks if the user faces a blank screen, or a map of nowhere, while the event loads. */
+  /**
+   * Breaks if the user faces a blank screen, a map of nowhere, or another title than the one of the
+   * event map, while the event loads.
+   */
   @Test
   fun whileLoading_showsTheSpinnerAndTheBackButtonOnly() {
     show(loading)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.LOADING).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertNotOnScreen(FestivarMapTestTags.MAP, EventMapTestTags.ERROR)
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.LOADING).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.event_map_title)).assertIsDisplayed()
+    assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.ERROR)
   }
 
   /** Breaks if the back button of the loading screen does not call the back callback, once. */
@@ -72,41 +96,112 @@ class EventMapContentTest {
   fun whileLoading_backButtonCallsOnBackOnce() {
     show(loading)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).performClick()
 
     assertEquals(1, backCalls)
   }
 
-  /** Breaks if an event with nothing to show leaves the user without an explanation. */
+  /**
+   * Breaks if an event with nothing to show leaves the user without an explanation, or with another
+   * title, message or hint than those of the event map, in that role.
+   */
   @Test
   fun withNothingToShow_explainsAndOffersToRetry() {
     show(nothingToShow)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).assertIsDisplayed()
-    assertNotOnScreen(FestivarMapTestTags.MAP, EventMapTestTags.LOADING)
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.RETRY).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    composeTestRule.onNodeWithText(string(R.string.event_map_title)).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(EmptyStateTestTags.TITLE)
+        .assertTextEquals(string(R.string.map_error))
+    composeTestRule.onNodeWithText(string(R.string.map_error_hint)).assertIsDisplayed()
+    assertNotOnScreen(FestivarMapTestTags.MAP, MapStateScreenTestTags.LOADING)
   }
 
-  /** Breaks if the retry button of the error does not call the retry callback, once. */
+  private val chips =
+      arrayOf(
+          EventMapTestTags.CHIP_OPEN,
+          EventMapTestTags.CHIP_MINE,
+          EventMapTestTags.CHIP_ALL,
+      )
+
+  /** Two tasks on the map, one of them completed and assigned to the user. */
+  private val withTasks =
+      loaded.copy(
+          tasks =
+              listOf(
+                  previewEventTasks[0],
+                  previewEventTasks[1].copy(completed = true),
+              ),
+          canSeeTasks = true,
+          myTaskIds = setOf(previewEventTasks[1].taskId),
+      )
+
+  /** Breaks if the chips are missing, or are not "Open", "My tasks" and "All" from the left. */
   @Test
-  fun retryButton_callsOnRetryOnce() {
-    show(nothingToShow)
+  fun withTasksOnTheMap_showsTheChipsInOrder() {
+    show(withTasks)
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).performClick()
-
-    assertEquals(1, retryCalls)
-    assertEquals(0, backCalls)
+    val lefts = chips.map {
+      composeTestRule.onNodeWithTag(it).assertIsDisplayed().getUnclippedBoundsInRoot().left
+    }
+    assertTrue(lefts[0] < lefts[1] && lefts[1] < lefts[2])
   }
 
-  /** Breaks if the back button of the error does not call the back callback, once. */
+  /** Breaks if a chip has another label, or the number of tasks of another chip. */
   @Test
-  fun withNothingToShow_backButtonCallsOnBackOnce() {
-    show(nothingToShow)
+  fun eachChipShowsItsNumberOfTasks() {
+    show(withTasks.copy(tasks = withTasks.tasks + previewEventTasks[2]))
 
-    composeTestRule.onNodeWithTag(EventMapTestTags.BACK_BUTTON).performClick()
+    composeTestRule
+        .onNodeWithTag(EventMapTestTags.CHIP_OPEN)
+        .assertTextEquals(string(R.string.event_map_chip_open), "2")
+    composeTestRule
+        .onNodeWithTag(EventMapTestTags.CHIP_MINE)
+        .assertTextEquals(string(R.string.event_map_chip_mine), "1")
+    composeTestRule
+        .onNodeWithTag(EventMapTestTags.CHIP_ALL)
+        .assertTextEquals(string(R.string.event_map_chip_all), "3")
+  }
 
-    assertEquals(1, backCalls)
-    assertEquals(0, retryCalls)
+  /** Breaks if another chip than the one of the state looks selected. */
+  @Test
+  fun onlyTheChipOfTheFilterIsSelected() {
+    show(withTasks.copy(filter = EventMapFilter.MINE))
+
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_MINE).assertIsSelected()
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_OPEN).assertIsNotSelected()
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_ALL).assertIsNotSelected()
+  }
+
+  /** Breaks if tapping a chip does not ask for its filter. */
+  @Test
+  fun tappingAChipSelectsItsFilter() {
+    show(withTasks)
+
+    chips.forEach { composeTestRule.onNodeWithTag(it).performClick() }
+
+    assertEquals(
+        listOf(EventMapFilter.OPEN, EventMapFilter.MINE, EventMapFilter.ALL),
+        selected,
+    )
+  }
+
+  /** Breaks if the chips are shown when no task has a location. */
+  @Test
+  fun withNoTaskOnTheMap_showsNoChip() {
+    show(withTasks.copy(tasks = withTasks.tasks.map { it.copy(location = null) }))
+
+    assertNotOnScreen(*chips)
+  }
+
+  /** Breaks if a user who cannot see the tasks sees the chips, with their numbers. */
+  @Test
+  fun withoutThePermissionToSeeTasks_showsNoChip() {
+    show(withTasks.copy(canSeeTasks = false))
+
+    assertNotOnScreen(*chips)
   }
 }

@@ -1,6 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -23,7 +24,7 @@ One announcement in full: priority, title, date, end of the event, author, descr
    - the section "Links" with one row per link, if there are any. A link is shown without its `https://` or `http://` prefix, on one line.
 5. Tapping a link opens it with the system's URI handler. If nothing can open it, or the link is invalid, the failure is only logged and nothing is shown.
 6. The edit button (pencil, content description "Edit announcement") in the top bar is shown only when the user can edit. It opens [[Edit announcement]].
-7. The bottom button is shown only when an announcement is loaded and the user can pin. It reads "Pin to top" or "Unpin from top". It is disabled while a load or a pin save runs. Tapping it:
+7. The bottom button is shown only when an announcement is loaded and the user can pin. It reads "Pin to top" or "Unpin from top". It is disabled while a load or a pin save runs, or while the app is offline. Tapping it:
    - reads the event again and checks the user's permission again;
    - if the user may no longer pin, nothing is written, "Unable to update the announcement." is shown and the button disappears;
    - otherwise the pinned state is saved and the button text switches;
@@ -36,16 +37,16 @@ Errors:
 
 Permissions: computed at each load. A user who is not in `event.roles`, or whose role lacks `CAN_SEE_ANNOUNCEMENT`, gets no announcement in the state and the screen calls `onBack`. `canSeeAnnouncement` is `true` until a load says otherwise.
 
-There is no offline handling in this code.
+Offline, the edit button is disabled (no message) and the pin button is disabled with "Needs a connection." under it (`OnlineOnly`, `NEEDS_SERVER`); the cached details stay readable. When the connection comes back, `load()` runs once, not at the first composition.
 
 ## Screen
 
 File `ui/announcement/details/AnnouncementDetailsScreen.kt`.
 
-- `AnnouncementDetailsScreen(viewModel, modifier, onBack, onEdit)`: collects the state with `collectAsStateWithLifecycle`, calls `viewModel.load()` in a `LifecycleEventEffect(ON_RESUME)`, calls `onBack()` from a `LaunchedEffect` when `permissions.canSeeAnnouncement` is false, and opens links with `LocalUriHandler` through the private `openAnnouncementLink`, which catches `ActivityNotFoundException`, `IllegalArgumentException`, `SecurityException` and any other `Exception` and logs them.
+- `AnnouncementDetailsScreen(viewModel, modifier, onBack, onEdit)`: collects the state with `collectAsStateWithLifecycle`, calls `viewModel.load()` in a `LifecycleEventEffect(ON_RESUME)` and again each time `LocalIsOnline` turns back to `true` (a `snapshotFlow` with `drop(1)` and `filter { it }`), calls `onBack()` from a `LaunchedEffect` when `permissions.canSeeAnnouncement` is false, and opens links with `LocalUriHandler` through the private `openAnnouncementLink`, which catches `ActivityNotFoundException`, `IllegalArgumentException`, `SecurityException` and any other `Exception` and logs them.
 - `AnnouncementDetailsContent(state, modifier, onBack, onEdit, onTogglePin, onRetry, onOpenLink)`: stateless. A `Scaffold` with:
-  - `TopAppBar` without a title: back arrow (content description "Back") and, when `permissions.canEditAnnouncement`, the edit `IconButton`;
-  - bottom bar: an `OutlinedButton`, 52 dp high, when `announcement != null && permissions.canPin`, enabled by `state.canTogglePin`;
+  - `TopAppBar` without a title: back arrow (content description "Back") and, when `permissions.canEditAnnouncement`, the edit `IconButton`, disabled while offline (`enabled = LocalIsOnline.current`);
+  - bottom bar: an `OutlinedButton`, 52 dp high, when `announcement != null && permissions.canPin`, inside `OnlineOnly` (`OfflineReason.NEEDS_SERVER`, which carries the 16/8 dp padding and shows "Needs a connection." under the button offline), enabled by `state.canTogglePin && online`;
   - a scrollable column: the error text and the "Retry" `TextButton` (only when no announcement is loaded), the spinner (only when loading with no announcement), then `AnnouncementBody`.
 - Private composables: `AnnouncementBody`, `AnnouncementLink` (an "open in new" icon with content description "Open link", and the link text).
 

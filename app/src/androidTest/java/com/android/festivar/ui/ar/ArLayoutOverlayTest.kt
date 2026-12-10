@@ -1,6 +1,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,10 +17,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PLACED_OBJECT_NAME_MAX_LENGTH
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
 import com.android.festivar.ui.theme.AppTheme
@@ -48,18 +54,26 @@ class ArLayoutOverlayTest {
   private val anchoring = placed.copy(phase = ArPhase.PLANE_FOUND, anchorHeadingDegrees = null)
 
   private val toggled = mutableListOf<PlacedObjectKind>()
+  private val added = mutableListOf<Pair<PlacedObjectKind, String>>()
+  private var addCancels = 0
+  private var deletes = 0
   private val references = mutableListOf<String?>()
   private val nudges = mutableListOf<Double>()
   private var realigns = 0
   private var realignCancels = 0
+  private var changesShown = 0
 
   private val actions =
       ArLayoutActions(
           onKindToggled = { toggled += it },
+          onAddRequested = { kind, name -> added += kind to name },
+          onAddCancelled = { addCancels++ },
+          onDeleteSelected = { deletes++ },
           onAnchorReferenceChosen = { references += it },
           onHeadingNudged = { nudges += it },
           onRealignRequested = { realigns++ },
           onRealignCancelled = { realignCancels++ },
+          onChangeShown = { changesShown++ },
       )
 
   private fun setContent(state: ArUiState) {
@@ -115,6 +129,76 @@ class ArLayoutOverlayTest {
     node(ArLayoutTestTags.REALIGN).assertDoesNotExist()
   }
 
+  // Tracking.
+
+  /**
+   * Breaks if a problem of tracking is not said with its own words: the user would not know whether
+   * to slow down, find light or aim elsewhere.
+   */
+  @Test
+  fun eachTrackingProblemIsSaidWithItsOwnWords() {
+    val words =
+        mapOf(
+            ArTrackingProblem.MOVING_TOO_FAST to R.string.ar_tracking_too_fast,
+            ArTrackingProblem.TOO_DARK to R.string.ar_tracking_too_dark,
+            ArTrackingProblem.TOO_FEW_DETAILS to R.string.ar_tracking_too_few_details,
+            ArTrackingProblem.CAMERA_BUSY to R.string.ar_tracking_camera_busy,
+            ArTrackingProblem.OTHER to R.string.ar_tracking_lost,
+        )
+    assertEquals(ArTrackingProblem.entries.toSet(), words.keys)
+    assertEquals(words.size, words.values.map { text(it) }.toSet().size)
+    var state by mutableStateOf(placed)
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state, actions) } }
+
+    words.forEach { (problem, message) ->
+      state = placed.copy(trackingProblem = problem)
+      composeTestRule.waitForIdle()
+      node(ArLayoutTestTags.TRACKING_PROBLEM).assertIsDisplayed().assertTextEquals(text(message))
+    }
+  }
+
+  /** Breaks if a tracking problem is said while the session tracks. */
+  @Test
+  fun noTrackingLineWhileTheSessionTracks() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.TRACKING_PROBLEM).assertDoesNotExist()
+  }
+
+  // The compass.
+
+  /**
+   * Breaks if an unsure compass is not said while the anchor is still to be placed, or not with
+   * what to do about it: the anchor would take a wrong heading without a word.
+   */
+  @Test
+  fun anUnsureCompassIsSaidBeforeTheAnchor() {
+    setContent(anchoring.copy(compassUnreliable = true))
+
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE)
+        .assertIsDisplayed()
+        .assertTextEquals(text(R.string.ar_compass_unreliable))
+  }
+
+  /**
+   * Breaks if an unsure compass is still said once the anchor is placed, whose heading is kept and
+   * no longer read from the compass, or if it is said while the compass is sure.
+   */
+  @Test
+  fun theCompassIsOnlySaidWhileItMattersAndIsUnsure() {
+    var state by mutableStateOf(placed.copy(compassUnreliable = true))
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state, actions) } }
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE).assertDoesNotExist()
+
+    state = placed.copy(compassUnreliable = true, realigning = true)
+    composeTestRule.waitForIdle()
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE).assertIsDisplayed()
+
+    state = anchoring
+    composeTestRule.waitForIdle()
+    node(ArLayoutTestTags.COMPASS_UNRELIABLE).assertDoesNotExist()
+  }
+
   // The selected object.
 
   /** Breaks if the card of the selected object does not give its name and its size. */
@@ -138,6 +222,139 @@ class ArLayoutOverlayTest {
     setContent(placed)
 
     node(ArLayoutTestTags.SELECTED_CARD).assertDoesNotExist()
+  }
+
+  /** Breaks if a user who may not edit the layout is offered to delete. */
+  @Test
+  fun aViewerHasNoDeleteButton() {
+    setContent(placed.copy(selectedObjectId = "stage"))
+
+    node(ArLayoutTestTags.DELETE).assertDoesNotExist()
+  }
+
+  /** Breaks if one tap on delete deletes at once, or if the confirmation does not delete once. */
+  @Test
+  fun deletingAsksForAConfirmation() {
+    setContent(placed.copy(selectedObjectId = "stage", canEditLayout = true))
+
+    node(ArLayoutTestTags.DELETE)
+        .assertContentDescriptionEquals(text(R.string.ar_layout_delete))
+        .performClick()
+    assertEquals(0, deletes)
+    composeTestRule
+        .onNode(hasText(text(R.string.ar_layout_delete_title, "Main stage")))
+        .assertIsDisplayed()
+    node(ArLayoutTestTags.DELETE_CONFIRM).performClick()
+
+    assertEquals(1, deletes)
+    node(ArLayoutTestTags.DELETE_CONFIRM).assertDoesNotExist()
+  }
+
+  /** Breaks if cancelling the confirmation still deletes, or leaves the dialog open. */
+  @Test
+  fun cancellingTheConfirmationKeepsTheObject() {
+    setContent(placed.copy(selectedObjectId = "stage", canEditLayout = true))
+
+    node(ArLayoutTestTags.DELETE).performClick()
+    node(ArLayoutTestTags.DELETE_DISMISS).performClick()
+
+    assertEquals(0, deletes)
+    node(ArLayoutTestTags.DELETE_CONFIRM).assertDoesNotExist()
+  }
+
+  // Adding.
+
+  /** Breaks if a user who may not edit the layout is offered to add. */
+  @Test
+  fun aViewerHasNoAddButton() {
+    setContent(placed)
+
+    node(ArLayoutTestTags.ADD).assertDoesNotExist()
+  }
+
+  /** Breaks if "Add" is offered before the anchor gives the new object a place. */
+  @Test
+  fun noAddButtonBeforeTheAnchor() {
+    setContent(anchoring.copy(canEditLayout = true))
+
+    node(ArLayoutTestTags.ADD).assertDoesNotExist()
+  }
+
+  /** Breaks if "Add" is offered while an editor is placing the anchor again. */
+  @Test
+  fun noAddButtonWhileRealigning() {
+    setContent(placed.copy(canEditLayout = true, realigning = true))
+
+    node(ArLayoutTestTags.ADD).assertDoesNotExist()
+  }
+
+  /** Breaks if the kind and the trimmed name picked are not passed on once, or the dialog stays. */
+  @Test
+  fun pickingAKindAndANameAsksToAddIt() {
+    setContent(placed.copy(canEditLayout = true))
+
+    node(ArLayoutTestTags.ADD).assertTextEquals(text(R.string.ar_layout_add)).performClick()
+    node(ArLayoutTestTags.addKind(PlacedObjectKind.TENT)).performClick()
+    node(ArLayoutTestTags.ADD_NAME).performTextInput("  Tent 2 ")
+    node(ArLayoutTestTags.ADD_CONFIRM).performClick()
+
+    assertEquals(listOf(PlacedObjectKind.TENT to "Tent 2"), added)
+    node(ArLayoutTestTags.ADD_CONFIRM).assertDoesNotExist()
+  }
+
+  /** Breaks if a blank name is passed on, or refused without telling the user why. */
+  @Test
+  fun aBlankNameIsRefusedWithAMessage() {
+    setContent(placed.copy(canEditLayout = true))
+
+    node(ArLayoutTestTags.ADD).performClick()
+    node(ArLayoutTestTags.ADD_NAME).performTextInput("   ")
+    node(ArLayoutTestTags.ADD_CONFIRM).performClick()
+
+    assertEquals(emptyList<Pair<PlacedObjectKind, String>>(), added)
+    // The message is merged into the field, which TalkBack reads it with.
+    composeTestRule
+        .onNodeWithTag(ArLayoutTestTags.ADD_NAME_ERROR, useUnmergedTree = true)
+        .assertTextEquals(text(R.string.ar_layout_add_name_blank))
+  }
+
+  /** Breaks if the name can grow past what an object may have. */
+  @Test
+  fun theNameStopsAtTheLongestLength() {
+    setContent(placed.copy(canEditLayout = true))
+
+    node(ArLayoutTestTags.ADD).performClick()
+    node(ArLayoutTestTags.ADD_NAME).performTextInput("a".repeat(PLACED_OBJECT_NAME_MAX_LENGTH + 5))
+    node(ArLayoutTestTags.ADD_CONFIRM).performClick()
+
+    assertEquals(
+        listOf(PlacedObjectKind.STAGE to "a".repeat(PLACED_OBJECT_NAME_MAX_LENGTH)),
+        added,
+    )
+  }
+
+  /** Breaks if cancelling the dialog adds something or leaves it open. */
+  @Test
+  fun cancellingTheDialogAddsNothing() {
+    setContent(placed.copy(canEditLayout = true))
+
+    node(ArLayoutTestTags.ADD).performClick()
+    node(ArLayoutTestTags.ADD_DISMISS).performClick()
+
+    assertEquals(emptyList<Pair<PlacedObjectKind, String>>(), added)
+    node(ArLayoutTestTags.ADD_CONFIRM).assertDoesNotExist()
+  }
+
+  /** Breaks if the user is not told where to tap while adding, "Add" stays, or cancel fails. */
+  @Test
+  fun addingAsksForATapOnTheGround() {
+    setContent(placed.copy(canEditLayout = true, addingKind = PlacedObjectKind.TENT))
+
+    node(ArLayoutTestTags.ADDING_HINT).assertTextEquals(text(R.string.ar_layout_adding_hint))
+    node(ArLayoutTestTags.ADD).assertDoesNotExist()
+    node(ArLayoutTestTags.CANCEL_ADD).performClick()
+
+    assertEquals(1, addCancels)
   }
 
   // What the anchor stands at.
@@ -279,13 +496,30 @@ class ArLayoutOverlayTest {
     node(ArLayoutTestTags.EMPTY).assertDoesNotExist()
   }
 
-  /** Breaks if an empty site is not said, or the loading mark stays once it is read. */
+  /** Breaks if an empty site is not said, or a viewer is told they may add. */
   @Test
   fun anEmptySiteIsSaid() {
     setContent(anchoring.copy(objects = emptyList()))
 
     node(ArLayoutTestTags.LOADING).assertDoesNotExist()
     node(ArLayoutTestTags.EMPTY).assertTextEquals(text(R.string.ar_layout_empty))
+    node(ArLayoutTestTags.EMPTY_EDITOR).assertDoesNotExist()
+  }
+
+  /** Breaks if the empty hint does not follow anchor placement and realignment. */
+  @Test
+  fun theEmptyEditorHintFollowsAnchorPlacement() {
+    val state = mutableStateOf(anchoring.copy(objects = emptyList(), canEditLayout = true))
+    composeTestRule.setContent { AppTheme { ArLayoutOverlay(state.value, actions) } }
+
+    node(ArLayoutTestTags.EMPTY_EDITOR).assertTextEquals(text(R.string.ar_layout_empty_editor))
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(phase = ArPhase.ANCHOR_PLACED) }
+    node(ArLayoutTestTags.EMPTY_EDITOR)
+        .assertTextEquals(text(R.string.ar_layout_empty_editor_ready))
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(realigning = true) }
+    node(ArLayoutTestTags.EMPTY_EDITOR).assertTextEquals(text(R.string.ar_layout_empty_editor))
   }
 
   /** Breaks if objects that could not be read are not reported, or reported as an empty site. */
@@ -296,6 +530,49 @@ class ArLayoutOverlayTest {
     node(ArLayoutTestTags.OBJECTS_UNAVAILABLE)
         .assertTextEquals(text(R.string.ar_layout_objects_unavailable))
     node(ArLayoutTestTags.EMPTY).assertDoesNotExist()
+  }
+
+  /** Breaks if an add or delete that stored nothing is not reported. */
+  @Test
+  fun aFailedWriteIsReported() {
+    setContent(placed.copy(writeFailed = true))
+
+    node(ArLayoutTestTags.WRITE_FAILED).assertTextEquals(text(R.string.ar_layout_write_failed))
+    node(ArLayoutTestTags.OBJECTS_UNAVAILABLE).assertDoesNotExist()
+  }
+
+  /** Breaks if an added object is not said, or the screen is told so before it was shown. */
+  @Test
+  fun anAddIsSaidThenMarkedShown() {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(placed.copy(lastChange = ArChange.ADDED))
+
+    node(ArLayoutTestTags.CHANGE).assertTextEquals(text(R.string.ar_layout_added))
+    assertEquals(0, changesShown)
+    composeTestRule.mainClock.advanceTimeBy(CHANGE_SHOWN_MILLIS + 100)
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, changesShown)
+  }
+
+  /** Breaks if a deleted object is said as another change. */
+  @Test
+  fun aDeleteIsSaid() {
+    setContent(placed.copy(lastChange = ArChange.DELETED))
+
+    node(ArLayoutTestTags.CHANGE).assertTextEquals(text(R.string.ar_layout_deleted))
+  }
+
+  /** Breaks if the screen is told a change was shown while there was none. */
+  @Test
+  fun noChangeIsMarkedShownWithoutOne() {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(placed)
+    composeTestRule.mainClock.advanceTimeBy(CHANGE_SHOWN_MILLIS + 100)
+    composeTestRule.waitForIdle()
+
+    node(ArLayoutTestTags.CHANGE).assertDoesNotExist()
+    assertEquals(0, changesShown)
   }
 
   // The previews.
@@ -312,6 +589,13 @@ class ArLayoutOverlayTest {
   fun theInPlacePreviewRenders() {
     composeTestRule.setContent { ArLayoutInPlacePreview() }
     node(ArLayoutTestTags.SELECTED_CARD).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of an object being added no longer builds. */
+  @Test
+  fun theAddingPreviewRenders() {
+    composeTestRule.setContent { ArLayoutAddingPreview() }
+    node(ArLayoutTestTags.ADDING_HINT).assertIsDisplayed()
   }
 
   /** Breaks if the preview of an unknown heading no longer builds. */

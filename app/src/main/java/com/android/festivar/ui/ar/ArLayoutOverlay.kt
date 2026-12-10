@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import androidx.annotation.StringRes
@@ -16,24 +17,42 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.ExploreOff
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +60,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -49,15 +69,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.LocalPosition
+import com.android.festivar.model.map.placedobject.PLACED_OBJECT_NAME_MAX_LENGTH
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
+import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.theme.AppTheme
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** How far one press on a turn button turns the layout, in degrees. */
 const val LAYOUT_NUDGE_DEGREES = 5.0
+
+/** How long the line about the last add or delete stays, in milliseconds. */
+const val CHANGE_SHOWN_MILLIS = 3_000L
 
 /** The most decimals a size is shown with: 1.8 m, but 6 m rather than 6.0 m. */
 private const val SIZE_DECIMALS = 1
@@ -66,11 +92,26 @@ private const val SIZE_DECIMALS = 1
 object ArLayoutTestTags {
   const val LOADING = "arLayoutLoading"
   const val EMPTY = "arLayoutEmpty"
+  const val EMPTY_EDITOR = "arLayoutEmptyEditor"
   const val OBJECTS_UNAVAILABLE = "arLayoutObjectsUnavailable"
+  const val WRITE_FAILED = "arLayoutWriteFailed"
+  const val CHANGE = "arLayoutChange"
   const val HEADING_UNKNOWN = "arLayoutHeadingUnknown"
+  const val TRACKING_PROBLEM = "arLayoutTrackingProblem"
+  const val COMPASS_UNRELIABLE = "arLayoutCompassUnreliable"
   const val SELECTED_CARD = "arLayoutSelectedCard"
   const val SELECTED_NAME = "arLayoutSelectedName"
   const val SELECTED_SIZE = "arLayoutSelectedSize"
+  const val DELETE = "arLayoutDelete"
+  const val DELETE_CONFIRM = "arLayoutDeleteConfirm"
+  const val DELETE_DISMISS = "arLayoutDeleteDismiss"
+  const val ADD = "arLayoutAdd"
+  const val ADD_NAME = "arLayoutAddName"
+  const val ADD_NAME_ERROR = "arLayoutAddNameError"
+  const val ADD_CONFIRM = "arLayoutAddConfirm"
+  const val ADD_DISMISS = "arLayoutAddDismiss"
+  const val ADDING_HINT = "arLayoutAddingHint"
+  const val CANCEL_ADD = "arLayoutCancelAdd"
   const val ANCHOR_PICKER = "arLayoutAnchorPicker"
   const val ANCHOR_ORIGIN = "arLayoutAnchorOrigin"
   const val ANCHOR_HINT = "arLayoutAnchorHint"
@@ -82,6 +123,9 @@ object ArLayoutTestTags {
   /** The filter chip of [kind]. */
   fun kindChip(kind: PlacedObjectKind) = "arLayoutKind_${kind.name}"
 
+  /** The choice of [kind] in the dialog that adds an object. */
+  fun addKind(kind: PlacedObjectKind) = "arLayoutAddKind_${kind.name}"
+
   /** The choice of the object [objectId] as what the anchor stands at. */
   fun anchorObject(objectId: String) = "arLayoutAnchor_$objectId"
 }
@@ -90,18 +134,26 @@ object ArLayoutTestTags {
  * What the user can do on the layout over the camera, each passed on to the screen's owner.
  *
  * @property onKindToggled a filter chip of a kind was tapped.
+ * @property onAddRequested a kind and a name were picked for a new object.
+ * @property onAddCancelled the adding was cancelled.
+ * @property onDeleteSelected the user confirmed that the selected object is to be deleted.
  * @property onAnchorReferenceChosen the user stands at this object, or at the origin of the site
  *   with `null`.
  * @property onHeadingNudged the layout is to be turned by this many degrees.
  * @property onRealignRequested the anchor is to be placed again.
  * @property onRealignCancelled the anchor is to stay where it is after all.
+ * @property onChangeShown the line about the last add or delete was shown.
  */
 class ArLayoutActions(
     val onKindToggled: (PlacedObjectKind) -> Unit,
+    val onAddRequested: (PlacedObjectKind, String) -> Unit,
+    val onAddCancelled: () -> Unit,
+    val onDeleteSelected: () -> Unit,
     val onAnchorReferenceChosen: (String?) -> Unit,
     val onHeadingNudged: (Double) -> Unit,
     val onRealignRequested: () -> Unit,
     val onRealignCancelled: () -> Unit,
+    val onChangeShown: () -> Unit,
 )
 
 /** The name of this kind, as the user reads it. */
@@ -116,6 +168,17 @@ internal fun PlacedObjectKind.labelRes(): Int =
       PlacedObjectKind.OTHER -> R.string.ar_kind_other
     }
 
+/** What the user is told to do about this problem. */
+@StringRes
+internal fun ArTrackingProblem.messageRes(): Int =
+    when (this) {
+      ArTrackingProblem.MOVING_TOO_FAST -> R.string.ar_tracking_too_fast
+      ArTrackingProblem.TOO_DARK -> R.string.ar_tracking_too_dark
+      ArTrackingProblem.TOO_FEW_DETAILS -> R.string.ar_tracking_too_few_details
+      ArTrackingProblem.CAMERA_BUSY -> R.string.ar_tracking_camera_busy
+      ArTrackingProblem.OTHER -> R.string.ar_tracking_lost
+    }
+
 /** [meters] as [locale] writes it, with at most one decimal and none when it is whole. */
 internal fun formatMeters(meters: Double, locale: Locale): String =
     NumberFormat.getNumberInstance(locale)
@@ -126,22 +189,36 @@ internal fun formatMeters(meters: Double, locale: Locale): String =
 internal fun kindsWithObjects(objects: List<PlacedObject>): List<PlacedObjectKind> =
     PlacedObjectKind.entries.filter { kind -> objects.any { it.kind == kind } }
 
+/** [input] without the spaces around it, or `null` when no object may have that name. */
+internal fun objectNameToAdd(input: String): String? =
+    input.trim().takeIf { it.isNotEmpty() && it.length <= PLACED_OBJECT_NAME_MAX_LENGTH }
+
 /**
  * The controls drawn over the AR camera, without logic: what is loading or failed at the top, with
- * the filter chips, and at the bottom what the anchor stands at, the buttons that realign and turn
- * the layout, and the card of the selected object. The middle stays free for the camera. Nothing is
- * drawn while the message of a failure has the screen.
+ * the filter chips, and at the bottom what the anchor stands at, the buttons that add, realign and
+ * turn the layout, and the card of the selected object. The middle stays free for the camera.
+ * Nothing is drawn while the message of a failure has the screen.
+ *
+ * The line about the last add or delete calls [ArLayoutActions.onChangeShown] once it was shown for
+ * [CHANGE_SHOWN_MILLIS].
  */
 @Composable
 fun ArLayoutOverlay(state: ArUiState, actions: ArLayoutActions, modifier: Modifier = Modifier) {
   if (state.failed) return
+  val onChangeShown by rememberUpdatedState(actions.onChangeShown)
+  LaunchedEffect(state.lastChange) {
+    if (state.lastChange != null) {
+      delay(CHANGE_SHOWN_MILLIS)
+      onChangeShown()
+    }
+  }
   Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
     ArLayoutTop(state, actions.onKindToggled, Modifier.align(Alignment.TopCenter))
     ArLayoutBottom(state, actions, Modifier.align(Alignment.BottomCenter))
   }
 }
 
-/** The chips of the kinds and the lines about loading, errors and the heading. */
+/** The chips of the kinds and the lines about loading, errors, the heading and the last change. */
 @Composable
 private fun ArLayoutTop(
     state: ArUiState,
@@ -171,6 +248,15 @@ private fun ArLayoutTop(
         }
       }
     }
+    state.trackingProblem?.let { ArTrackingNotice(it) }
+    // Once the anchor is placed its heading is kept, and the compass no longer matters.
+    if (state.compassUnreliable && state.canChooseAnchorReference) {
+      ArNotice(
+          Icons.Outlined.Explore,
+          stringResource(R.string.ar_compass_unreliable),
+          ArLayoutTestTags.COMPASS_UNRELIABLE,
+      )
+    }
     if (!state.objectsLoaded) ArLoading()
     if (state.objectsLoaded && state.objects.isEmpty() && !state.objectsUnavailable) {
       ArNotice(
@@ -178,6 +264,16 @@ private fun ArLayoutTop(
           stringResource(R.string.ar_layout_empty),
           ArLayoutTestTags.EMPTY,
       )
+      if (state.canEditLayout) {
+        ArNotice(
+            Icons.Outlined.Add,
+            stringResource(
+                if (state.anchorPlaced && !state.realigning) R.string.ar_layout_empty_editor_ready
+                else R.string.ar_layout_empty_editor
+            ),
+            ArLayoutTestTags.EMPTY_EDITOR,
+        )
+      }
     }
     if (state.anchorPlaced && state.headingUnknown) {
       ArNotice(
@@ -191,6 +287,25 @@ private fun ArLayoutTop(
           Icons.Outlined.ErrorOutline,
           stringResource(R.string.ar_layout_objects_unavailable),
           ArLayoutTestTags.OBJECTS_UNAVAILABLE,
+      )
+    }
+    if (state.writeFailed) {
+      ArNotice(
+          Icons.Outlined.ErrorOutline,
+          stringResource(R.string.ar_layout_write_failed),
+          ArLayoutTestTags.WRITE_FAILED,
+      )
+    }
+    state.lastChange?.let { change ->
+      ArNotice(
+          Icons.Outlined.CheckCircle,
+          stringResource(
+              when (change) {
+                ArChange.ADDED -> R.string.ar_layout_added
+                ArChange.DELETED -> R.string.ar_layout_deleted
+              }
+          ),
+          ArLayoutTestTags.CHANGE,
       )
     }
   }
@@ -210,6 +325,16 @@ private fun ArLoading() {
             },
     )
   }
+}
+
+/** Explains how to recover when ARCore loses tracking. */
+@Composable
+internal fun ArTrackingNotice(problem: ArTrackingProblem) {
+  ArNotice(
+      Icons.Outlined.WarningAmber,
+      stringResource(problem.messageRes()),
+      ArLayoutTestTags.TRACKING_PROBLEM,
+  )
 }
 
 /** One line on an opaque pill, with [icon] before [text], tagged [tag] and read out when shown. */
@@ -236,8 +361,8 @@ private fun ArNotice(icon: ImageVector, text: String, tag: String) {
 }
 
 /**
- * What sits at the bottom: what the anchor stands at while it can be chosen, the buttons once the
- * anchor is placed, and the card of the selected object.
+ * What sits at the bottom: what the anchor stands at while it can be chosen, the hint while an
+ * object is added, the buttons once the anchor is placed, and the card of the selected object.
  */
 @Composable
 private fun ArLayoutBottom(state: ArUiState, actions: ArLayoutActions, modifier: Modifier) {
@@ -246,12 +371,16 @@ private fun ArLayoutBottom(state: ArUiState, actions: ArLayoutActions, modifier:
       modifier = modifier.fillMaxWidth().padding(12.dp),
   ) {
     if (state.canChooseAnchorReference) ArAnchorPanel(state, actions)
+    if (state.addingKind != null) ArAddingHint(actions.onAddCancelled)
     if (state.anchorPlaced) {
       Row(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier.align(Alignment.End),
       ) {
+        if (state.canEditLayout && state.addingKind == null && !state.realigning) {
+          ArAddButton(actions.onAddRequested)
+        }
         if (!state.realigning) {
           Button(
               onClick = actions.onRealignRequested,
@@ -275,7 +404,9 @@ private fun ArLayoutBottom(state: ArUiState, actions: ArLayoutActions, modifier:
         )
       }
     }
-    state.selectedObject?.let { ArSelectedCard(it) }
+    state.selectedObject?.let {
+      ArSelectedCard(it, canDelete = state.canEditLayout, onDelete = actions.onDeleteSelected)
+    }
   }
 }
 
@@ -344,6 +475,40 @@ private fun ArAnchorPanel(state: ArUiState, actions: ArLayoutActions) {
   }
 }
 
+/** The hint while an object is added, with a button that cancels the adding. */
+@Composable
+private fun ArAddingHint(onAddCancelled: () -> Unit) {
+  Surface(
+      shape = RoundedCornerShape(16.dp),
+      color = MaterialTheme.colorScheme.inverseSurface,
+      contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+      modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+    ) {
+      Text(
+          stringResource(R.string.ar_layout_adding_hint),
+          style = MaterialTheme.typography.labelLarge,
+          modifier =
+              Modifier.weight(1f).testTag(ArLayoutTestTags.ADDING_HINT).semantics {
+                liveRegion = LiveRegionMode.Polite
+              },
+      )
+      TextButton(
+          onClick = onAddCancelled,
+          modifier = Modifier.testTag(ArLayoutTestTags.CANCEL_ADD),
+      ) {
+        Text(
+            stringResource(R.string.ar_layout_cancel),
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+        )
+      }
+    }
+  }
+}
+
 /** A round 48 dp button on an opaque surface, read out as [description]. */
 @Composable
 private fun ArRoundButton(
@@ -365,10 +530,110 @@ private fun ArRoundButton(
   }
 }
 
-/** The card of the selected object: its name and its size. */
+/** The "Add" button, which opens [ArAddDialog]. */
 @Composable
-private fun ArSelectedCard(selected: PlacedObject) {
+private fun ArAddButton(onAddRequested: (PlacedObjectKind, String) -> Unit) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  Button(
+      onClick = { open = true },
+      modifier = Modifier.heightIn(min = 48.dp).testTag(ArLayoutTestTags.ADD),
+  ) {
+    Icon(Icons.Outlined.Add, contentDescription = null, Modifier.size(18.dp))
+    Text(stringResource(R.string.ar_layout_add), Modifier.padding(start = 8.dp))
+  }
+  if (open) {
+    ArAddDialog(
+        onAdd = { kind, name ->
+          open = false
+          onAddRequested(kind, name)
+        },
+        onDismiss = { open = false },
+    )
+  }
+}
+
+/**
+ * The choice of the kind and the name of a new object. A blank name is refused with a message, and
+ * the name cannot grow past [PLACED_OBJECT_NAME_MAX_LENGTH].
+ */
+@Composable
+private fun ArAddDialog(onAdd: (PlacedObjectKind, String) -> Unit, onDismiss: () -> Unit) {
+  var kind by rememberSaveable { mutableStateOf(PlacedObjectKind.STAGE) }
+  var name by rememberSaveable { mutableStateOf("") }
+  var blank by rememberSaveable { mutableStateOf(false) }
+  AlertDialog(
+      onDismissRequest = onDismiss,
+      title = { Text(stringResource(R.string.ar_layout_add_title)) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          Column(Modifier.selectableGroup()) {
+            PlacedObjectKind.entries.forEach { option ->
+              Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .heightIn(min = 48.dp)
+                          .selectable(
+                              selected = option == kind,
+                              role = Role.RadioButton,
+                              onClick = { kind = option },
+                          )
+                          .testTag(ArLayoutTestTags.addKind(option)),
+              ) {
+                RadioButton(selected = option == kind, onClick = null)
+                Text(stringResource(option.labelRes()), Modifier.padding(start = 12.dp))
+              }
+            }
+          }
+          OutlinedTextField(
+              value = name,
+              onValueChange = {
+                name = it.take(PLACED_OBJECT_NAME_MAX_LENGTH)
+                blank = false
+              },
+              label = { Text(stringResource(R.string.ar_layout_add_name)) },
+              singleLine = true,
+              isError = blank,
+              supportingText =
+                  if (blank) {
+                    {
+                      Text(
+                          stringResource(R.string.ar_layout_add_name_blank),
+                          Modifier.testTag(ArLayoutTestTags.ADD_NAME_ERROR),
+                      )
+                    }
+                  } else null,
+              modifier = Modifier.fillMaxWidth().testTag(ArLayoutTestTags.ADD_NAME),
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(
+            onClick = {
+              val valid = objectNameToAdd(name)
+              if (valid == null) blank = true else onAdd(kind, valid)
+            },
+            modifier = Modifier.testTag(ArLayoutTestTags.ADD_CONFIRM),
+        ) {
+          Text(stringResource(R.string.ar_layout_add))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = onDismiss, modifier = Modifier.testTag(ArLayoutTestTags.ADD_DISMISS)) {
+          Text(stringResource(R.string.ar_layout_cancel))
+        }
+      },
+  )
+}
+
+/**
+ * The card of the selected object: its name and its size, and, when [canDelete], a delete button
+ * that asks for a confirmation before [onDelete].
+ */
+@Composable
+private fun ArSelectedCard(selected: PlacedObject, canDelete: Boolean, onDelete: () -> Unit) {
   val locale = LocalConfiguration.current.locales[0]
+  var confirming by rememberSaveable { mutableStateOf(false) }
   Surface(
       shape = RoundedCornerShape(16.dp),
       color = MaterialTheme.colorScheme.surface,
@@ -398,7 +663,33 @@ private fun ArSelectedCard(selected: PlacedObject) {
             modifier = Modifier.testTag(ArLayoutTestTags.SELECTED_SIZE),
         )
       }
+      if (canDelete) {
+        IconButton(
+            onClick = { confirming = true },
+            modifier = Modifier.testTag(ArLayoutTestTags.DELETE),
+        ) {
+          Icon(
+              Icons.Outlined.Delete,
+              contentDescription = stringResource(R.string.ar_layout_delete),
+          )
+        }
+      }
     }
+  }
+  if (confirming) {
+    FestivarConfirmDialog(
+        title = stringResource(R.string.ar_layout_delete_title, selected.name),
+        message = stringResource(R.string.ar_layout_delete_body),
+        confirmText = stringResource(R.string.ar_layout_delete),
+        dismissText = stringResource(R.string.ar_layout_cancel),
+        onConfirm = {
+          confirming = false
+          onDelete()
+        },
+        onDismiss = { confirming = false },
+        confirmModifier = Modifier.testTag(ArLayoutTestTags.DELETE_CONFIRM),
+        dismissModifier = Modifier.testTag(ArLayoutTestTags.DELETE_DISMISS),
+    )
   }
 }
 
@@ -430,7 +721,7 @@ private val PREVIEW_OBJECTS =
     )
 
 /** Actions that do nothing, for the previews. */
-private val PREVIEW_ACTIONS = ArLayoutActions({}, {}, {}, {}, {})
+internal val PREVIEW_ACTIONS = ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
 /** Before the anchor: the user chooses that they stand at the stage. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)
@@ -449,7 +740,7 @@ internal fun ArLayoutAnchoringPreview() {
   }
 }
 
-/** The layout in place, with the stage selected. */
+/** The layout in place, with the stage selected by a user who may edit it. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)
 @Composable
 internal fun ArLayoutInPlacePreview() {
@@ -461,13 +752,34 @@ internal fun ArLayoutInPlacePreview() {
             objectsLoaded = true,
             selectedObjectId = "stage",
             anchorHeadingDegrees = 0.0,
+            canEditLayout = true,
+            lastChange = ArChange.ADDED,
         ),
         PREVIEW_ACTIONS,
     )
   }
 }
 
-/** A layout placed with no heading. */
+/** A tent being added. */
+@Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)
+@Composable
+internal fun ArLayoutAddingPreview() {
+  AppTheme {
+    ArLayoutOverlay(
+        ArUiState(
+            phase = ArPhase.ANCHOR_PLACED,
+            objects = PREVIEW_OBJECTS,
+            objectsLoaded = true,
+            anchorHeadingDegrees = 0.0,
+            canEditLayout = true,
+            addingKind = PlacedObjectKind.TENT,
+        ),
+        PREVIEW_ACTIONS,
+    )
+  }
+}
+
+/** A layout placed with no heading, seen by a user who may not edit it, after a failed save. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)
 @Composable
 internal fun ArLayoutHeadingUnknownPreview() {
@@ -477,6 +789,7 @@ internal fun ArLayoutHeadingUnknownPreview() {
             phase = ArPhase.ANCHOR_PLACED,
             objects = PREVIEW_OBJECTS,
             objectsLoaded = true,
+            writeFailed = true,
         ),
         PREVIEW_ACTIONS,
     )

@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, navigation-and-app-shell]
 area: Navigation and app shell
 ---
@@ -7,11 +8,15 @@ area: Navigation and app shell
 
 `MainActivity` is the launcher activity. It shows the system splash screen, applies the saved theme and language, forces portrait orientation and hands over to the composable `FestivAR`, which creates the navigation controller, the `DataRepository`, the voice note services factory, the bottom bar and the `NavHost`. There is no custom `Application` class and no Firebase initialisation code in `app/src/main`: Firebase objects are created lazily by the repositories that use them.
 
+## Logo and launcher icon
+
+One burst is drawn everywhere: `res/values/logo_path.xml` holds its path as the string `logo_burst_path` and the path of the tile as `logo_tile_path` (40 x 40, corner radius 22/96 of the side), and `app_logo` (inside the app), `splash_icon` and `splash_icon_night` (the system start screen, light and dark) and `ic_launcher_foreground` (the launcher icon) all use the burst with `android:pathData="@string/logo_burst_path"`. `app_logo`, `splash_icon` and `splash_icon_night` draw the lime tile (`logo_tile`) with the ink burst (`logo_burst`) at 0.99, centred on the hub, in both modes: the launcher's proportions (0.66 x 108/72). The launcher icon draws the burst in a literal ink (so it stays ink in dark mode) at scale 0.66, centred on the hub of its rays rather than on its bounding box (the rays are not equally long), on the lime `@color/ic_launcher_background`; `ic_launcher_foreground` is also the monochrome layer of both adaptive icons, so the themed icon is drawn at 0.66 too. There are no raster fallbacks: `minSdk` is 28, so `mipmap-anydpi-v26` always applies.
+
 ## `MainActivity.onCreate`
 
 `MainActivity` extends `AppCompatActivity`. In order, `onCreate` does this:
 
-1. `installSplashScreen()`. The manifest gives the activity the theme `Theme.App.Starting` (parent `Theme.SplashScreen`), which shows `@drawable/splash_icon` on the background colour and then switches to `Theme.AppTheme` (`postSplashScreenTheme`). A code comment states that this system start screen is the app's only splash; there is no splash route.
+1. `installSplashScreen()`. The manifest gives the activity the theme `Theme.App.Starting` (parent `Theme.SplashScreen`), which shows `@drawable/splash_icon` (`values`) or `@drawable/splash_icon_night` (`values-night`), chosen by the theme: the logo tile with the wordmark, "AR" on a rounded box, drawn as outlines, in colours without night values (`logo_tile`, `logo_burst` and the `splash_*_light` or `splash_*_dark` ones), on the background colour and then switches to `Theme.AppTheme` (`postSplashScreenTheme`). A code comment states that this system start screen is the app's only splash; there is no splash route.
 2. `super.onCreate(savedInstanceState)`.
 3. `applySavedSettings(this)` (defined in `ui/settings/SettingsFragment.kt`). It reads the `"theme"` preference from the default `SharedPreferences` and sets the night mode with `AppCompatDelegate.setDefaultNightMode` (and `UiModeManager.setApplicationNightMode` on API 31+). It also synchronises the `"language"` preference with `AppCompatDelegate.getApplicationLocales()`; only `"en"` and `"fr"` are handled. When the application locale is `en` or `fr`, it is written to the preference and applied. When it is another language, the stored `"language"` preference is applied if there is one, and nothing changes otherwise. When the application locales are empty, a stored `"en"` or `"fr"` is replaced by `"system"` and the system language is applied (`localeFromString` returns the empty locale list for every value other than `"fr"` and `"en"`).
 4. `setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)`. The activity never rotates.
@@ -46,7 +51,7 @@ startDestinationOverride
        else AppScreens.Login.name
 ```
 
-A user who is already signed in when the app starts lands on `EventsOverview`; otherwise on `Login`. The value is not wrapped in `remember`; it is recomputed on each recomposition of `FestivAR`.
+A user who is already signed in when the app starts, online or offline, lands on `EventsOverview`; otherwise on `Login`. The value is not wrapped in `remember`; it is recomputed on each recomposition of `FestivAR`.
 
 ## Sign-in gate
 
@@ -104,6 +109,7 @@ The settings are not a navigation route. `ProfileNavigator.onSettingsClick` star
 - `app/src/debug/AndroidManifest.xml`
 - `app/src/debug/res/xml/firebase_emulator_network_security_config.xml`
 - `app/src/main/res/values/themes.xml`, `app/src/main/res/values-night/themes.xml`
+- `app/src/main/res/values/logo_path.xml`, `app/src/main/res/drawable/app_logo.xml`, `app/src/main/res/drawable/splash_icon.xml`, `app/src/main/res/drawable/splash_icon_night.xml`, `app/src/main/res/values/ic_launcher_background.xml`, `app/src/main/res/drawable/ic_launcher_foreground.xml`, `app/src/main/res/mipmap-anydpi-v26/`
 - `app/src/main/res/xml/locale_config.xml`, `app/src/main/res/xml/preferences.xml`
 
 ## Related

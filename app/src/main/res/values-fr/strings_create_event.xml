@@ -14,6 +14,7 @@
     <string name="create_event_image_fail">Impossible de charger l\'image</string>
     <string name="create_event_image_load">Chargement…</string>
     <string name="create_event_image_del">Supprimer l\'image</string>
+    <string name="create_event_image_description">Image de l\'événement</string>
     <string name="create_event_delete_image_title">Supprimer l\'image ?</string>
     <string name="create_event_delete_image_message">Voulez-vous vraiment supprimer l\'image ?</string>
     <string name="create_event_delete_image_cancel">Annuler</string>

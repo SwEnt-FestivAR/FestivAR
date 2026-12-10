@@ -8,6 +8,7 @@
     <string name="events_overview_empty_title">No events yet</string>
     <string name="events_overview_empty_subtitle">Join or create an event.</string>
     <string name="events_overview_empty_subtitle_join">Join an event.</string>
+    <string name="events_overview_connect_account_hint">Upgrade your account to create an event.</string>
     <string name="events_overview_no_ongoing">You have no ongoing event.</string>
     <string name="events_overview_no_upcoming">You have no upcoming event.</string>
     <string name="events_overview_no_past">You have no past event.</string>

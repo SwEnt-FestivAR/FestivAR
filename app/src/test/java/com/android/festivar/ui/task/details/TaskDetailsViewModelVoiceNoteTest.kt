@@ -212,16 +212,23 @@ class TaskDetailsViewModelVoiceNoteTest {
 
   // Recording
 
-  /** Breaks if releasing the button sends the recording without asking the owner first. */
+  /**
+   * Breaks if releasing the button sends the recording without asking the owner first, or the
+   * waiting recording loses its waveform.
+   */
   @Test
   fun release_waitsForTheOwnerToSend() {
+    recorder.waveform = listOf(0.25f, 1f)
     val vm = viewModel()
 
     vm.voiceNote.startRecording()
     assertTrue(vm.section.isRecording)
     vm.voiceNote.finishRecording()
 
-    assertEquals(PendingRecording.Waiting(recorder.duration), vm.section.pending)
+    assertEquals(
+        PendingRecording.Waiting(recorder.duration, recorder.waveform),
+        vm.section.pending,
+    )
     assertTrue(vm.section.showSendDialog)
     assertTrue(storage.uploads.isEmpty())
     assertNull(stored().voiceNote)
@@ -623,6 +630,53 @@ class TaskDetailsViewModelVoiceNoteTest {
     assertTrue(player.played.isEmpty())
     viewModel(task(note), withServices = false).voiceNote.togglePlay()
     assertTrue(player.played.isEmpty())
+  }
+
+  // Position
+
+  /** Breaks if the section does not follow the position of the player while the note plays. */
+  @Test
+  fun position_followsThePlayerWhileTheNotePlays() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+
+    player.seekTo(Duration.ofSeconds(2))
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+  }
+
+  /** Breaks if the section loses the position when the note is paused. */
+  @Test
+  fun position_isKeptWhileTheNoteIsPaused() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    player.seekTo(Duration.ofSeconds(2))
+
+    vm.voiceNote.togglePlay()
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+  }
+
+  /** Breaks if the section keeps showing a position after the note stops. */
+  @Test
+  fun position_isGoneWhenTheNoteStops() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    player.seekTo(Duration.ofSeconds(2))
+
+    player.stop()
+
+    assertNull(vm.section.playedPosition)
+    assertEquals(Duration.ZERO, vm.section.position)
+  }
+
+  /** Breaks if a read-only section, which has no player, shows a position. */
+  @Test
+  fun position_isZeroWithoutServices() {
+    val vm = viewModel(task(note), withServices = false)
+
+    assertEquals(Duration.ZERO, vm.section.position)
+    assertNull(vm.section.playedPosition)
   }
 
   /** Breaks if Retry after a failed playback does not play the note again. */

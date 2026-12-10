@@ -2,14 +2,13 @@
 package com.android.festivar.ui.components.map
 
 import android.content.Context
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
@@ -17,6 +16,7 @@ import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.isDark
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
@@ -35,9 +35,6 @@ object FestivarMapTestTags {
 
 /** Zoom level that shows the grounds of an event, not the whole city. */
 private const val MAP_ZOOM = 16f
-
-/** Whether this colour scheme is a dark one: its background is closer to black than to white. */
-internal fun ColorScheme.isDark(): Boolean = background.luminance() < 0.5f
 
 /**
  * The dark style on a dark theme, and the default style of Google Maps otherwise.
@@ -95,6 +92,10 @@ internal fun rememberFestivarCameraState(cameraCenter: GeoPosition): CameraPosit
  *
  * @param cameraCenter Where the camera looks, for example the location of the event.
  * @param gesturesEnabled Whether the user can move, zoom, rotate and tilt the map.
+ * @param contentPadding Part of each side of the map that is covered, so that the Google credit is
+ *   drawn inside it. The camera center is in the middle of what is left.
+ * @param onMapClick Called with the position the user taps, or with the position of the place of
+ *   Google Maps (a shop, a park) when its name is tapped.
  * @param content Markers and polygons, drawn on the map.
  */
 @Composable
@@ -102,6 +103,8 @@ fun FestivarMap(
     cameraCenter: GeoPosition,
     modifier: Modifier = Modifier,
     gesturesEnabled: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(),
+    onMapClick: (GeoPosition) -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
   val context = LocalContext.current
@@ -114,6 +117,10 @@ fun FestivarMap(
       cameraPositionState = cameraPositionState,
       properties = properties,
       uiSettings = uiSettings,
+      contentPadding = contentPadding,
+      onMapClick = { onMapClick(it.toGeoPosition()) },
+      // Google Maps does not report a tap on the name of a place as a tap on the map.
+      onPOIClick = { onMapClick(it.latLng.toGeoPosition()) },
       content = content,
   )
 }

@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
 import com.android.festivar.model.ar.HeadingSource
@@ -10,6 +11,8 @@ import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
@@ -23,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +55,9 @@ private const val DELTA = 1e-9
 /** The heading of an anchor that faces east. */
 private const val EAST = 90.0
 
+/** The declination the tests give Lausanne, about what it is there. */
+private const val LAUSANNE_DECLINATION = 3.0
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArViewModelTest {
   private val dispatcher = UnconfinedTestDispatcher()
@@ -59,10 +66,14 @@ class ArViewModelTest {
   private val screen = CoroutineScope(dispatcher)
 
   private val headings = MutableSharedFlow<Double>(extraBufferCapacity = 1)
+  private val reliability = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
   private val compass =
       object : HeadingSource {
         override val headings: Flow<Double> = this@ArViewModelTest.headings
+        override val reliable: Flow<Boolean> = reliability
       }
+
+  private val lausanne = GeoPosition(46.52, 6.63)
 
   private val roles =
       mapOf(OWNER to Role.OWNER, ADMIN to Role.ADMIN, STAFF to Role.STAFF, VISITOR to Role.VISITOR)
@@ -834,6 +845,143 @@ class ArViewModelTest {
     assertTrue(state.headingUnknown)
   }
 
+  /**
+   * Breaks if the compass saying it cannot be trusted does not reach the state, or if it saying it
+   * can again does not clear it: the user would not be asked to calibrate, or asked for good.
+   */
+  @Test
+  fun theReliabilityOfTheCompassReachesTheState() {
+    show()
+
+    reliability.tryEmit(false)
+    assertTrue(state.compassUnreliable)
+
+    reliability.tryEmit(true)
+    assertFalse(state.compassUnreliable)
+  }
+
+  // The declination.
+
+  /**
+   * Opens the screen of the owner of the event, stored at [location], or not stored at all when
+   * [stored] is false. The read waits for [readReady] when supplied, and the declination is 3 at
+   * Lausanne and 10 anywhere else.
+   */
+  private fun showAt(
+      location: Location?,
+      stored: Boolean = true,
+      readReady: CompletableDeferred<Unit>? = null,
+  ): Job {
+    runBlocking {
+      if (stored) events.editEvent(EVENT, eventWith(roles).copy(location = location))
+      else events.deleteEvent(EVENT)
+    }
+    val eventRepository =
+        object : EventsRepository by events {
+          override suspend fun getEvent(eventId: String): Event {
+            readReady?.await()
+            return events.getEvent(eventId)
+          }
+        }
+    viewModel =
+        ArViewModel(
+            EVENT,
+            OWNER,
+            DataRepositoryLocal(
+                mockk<AuthRepository>(),
+                eventsRepository = eventRepository,
+                placedObjectsRepository = objects,
+            ),
+            compass,
+        ) { position ->
+          if (position == lausanne) LAUSANNE_DECLINATION else 10.0
+        }
+    return screen.launch { viewModel.uiState.collect {} }
+  }
+
+  /**
+   * Breaks if the magnetic heading of an anchor is not turned to true north by the declination at
+   * the place of the event, or not brought back within 0 and 360: the layout would be turned by the
+   * declination, about 3 degrees in Lausanne, or more than a turn.
+   */
+  @Test
+  fun anAnchorHeadingIsTurnedByTheDeclinationAtThePlaceOfTheEvent() {
+    showAt(Location("Lausanne", lausanne))
+
+    placeAnchor(358.0)
+
+    assertEquals(1.0, state.anchorHeadingDegrees!!, DELTA)
+  }
+
+  /**
+   * Breaks if a late event read leaves the anchor magnetic, a later read applies both declinations,
+   * or either read changes the user's manual turn.
+   */
+  @Test
+  fun eventReadsCorrectAnAlreadyPlacedAnchorByOnlyTheDeclinationChange() {
+    val readReady = CompletableDeferred<Unit>()
+    val firstVisit = showAt(Location("Lausanne", lausanne), readReady = readReady)
+    placeAnchor(358.0)
+    viewModel.onHeadingNudged(5.0)
+
+    assertEquals(358.0, state.anchorHeadingDegrees!!, DELTA)
+    readReady.complete(Unit)
+    assertEquals(1.0, state.anchorHeadingDegrees!!, DELTA)
+    assertEquals(6.0, state.effectiveHeadingDegrees, DELTA)
+
+    firstVisit.cancel()
+    runBlocking {
+      events.editEvent(
+          EVENT,
+          eventWith(roles).copy(location = Location("Bern", GeoPosition(46.95, 7.44))),
+      )
+    }
+    screen.launch { viewModel.uiState.collect {} }
+
+    assertEquals(8.0, state.anchorHeadingDegrees!!, DELTA)
+    assertEquals(13.0, state.effectiveHeadingDegrees, DELTA)
+  }
+
+  /** Breaks if a late event read supplies a compass heading to an anchor placed without one. */
+  @Test
+  fun aLateDeclinationKeepsAnUnknownAnchorHeading() {
+    val readReady = CompletableDeferred<Unit>()
+    showAt(Location("Lausanne", lausanne), readReady = readReady)
+    placeAnchor()
+    viewModel.onHeadingNudged(5.0)
+
+    readReady.complete(Unit)
+
+    assertTrue(state.canEditLayout)
+    assertNull(state.anchorHeadingDegrees)
+    assertEquals(5.0, state.effectiveHeadingDegrees, DELTA)
+  }
+
+  /** Breaks if an anchor placed without a compass gets a heading from the declination alone. */
+  @Test
+  fun anAnchorWithoutACompassHeadingStaysWithoutOne() {
+    showAt(Location("Lausanne", lausanne))
+
+    placeAnchor(null)
+
+    assertNull(state.anchorHeadingDegrees)
+  }
+
+  /**
+   * Breaks if an event without a place, or one that could not be read, turns the anchor by a
+   * declination it has no place for.
+   */
+  @Test
+  fun withoutThePlaceOfTheEventTheHeadingIsKept() {
+    showAt(location = null)
+    placeAnchor(EAST)
+    assertEquals(EAST, state.anchorHeadingDegrees!!, DELTA)
+
+    showAt(location = null, stored = false)
+    placeAnchor(EAST)
+    assertEquals(EAST, state.anchorHeadingDegrees!!, DELTA)
+  }
+
   // The permissions.
 
   /** Breaks if the owner may not edit the layout. */
@@ -1330,6 +1478,47 @@ class ArViewModelTest {
     assertEquals(GroundTap.NONE, state.groundTap)
   }
 
+  /**
+   * Breaks if the reason the session lost track of the phone does not reach the state, or stays
+   * once it tracks again: the user would not be told what to do, or be told for good.
+   */
+  @Test
+  fun aTrackingProblemIsKeptUntilTheSessionTracksAgain() {
+    viewModel.onTrackingChanged(ArTrackingProblem.TOO_DARK)
+    assertEquals(ArTrackingProblem.TOO_DARK, state.trackingProblem)
+
+    viewModel.onTrackingChanged(null)
+    assertNull(state.trackingProblem)
+  }
+
+  /**
+   * Breaks if a tracking problem outlives its session: a new session, a failure and a retry each
+   * start without one, since the session that had it is gone.
+   */
+  @Test
+  fun aTrackingProblemEndsWithItsSession() {
+    viewModel.onTrackingChanged(ArTrackingProblem.MOVING_TOO_FAST)
+    viewModel.onSessionStarted()
+    assertNull(state.trackingProblem)
+
+    viewModel.onTrackingChanged(ArTrackingProblem.MOVING_TOO_FAST)
+    viewModel.onSessionFailed()
+    assertNull(state.trackingProblem)
+  }
+
+  /**
+   * Breaks if a last frame of a failed session can still set a tracking problem: it would show
+   * again, about a session that is gone, once the user tries again.
+   */
+  @Test
+  fun aTrackingProblemToldAfterAFailureIsIgnored() {
+    viewModel.onSessionFailed()
+
+    viewModel.onTrackingChanged(ArTrackingProblem.CAMERA_BUSY)
+
+    assertNull(state.trackingProblem)
+  }
+
   /** Breaks if cancelling a realignment before any anchor stops the first tap from placing one. */
   @Test
   fun withoutAnAnchorCancellingARealignmentStillLetsATapPlaceIt() {
@@ -1339,5 +1528,100 @@ class ArViewModelTest {
 
     assertTrue(state.realigning)
     assertEquals(GroundTap.PLACE_ANCHOR, state.groundTap)
+  }
+
+  // An event deleted meanwhile.
+
+  /**
+   * Breaks if an event that is no longer stored when the screen opens is not said to be gone: the
+   * user would get an empty layout and an error at each tap. It also breaks if the hint and the
+   * controls stay over the message.
+   */
+  @Test
+  fun anEventDeletedBeforeTheScreenOpensIsGone() {
+    runBlocking { events.deleteEvent(EVENT) }
+
+    show(OWNER)
+
+    assertTrue(state.isGone)
+    assertFalse(state.showsHint)
+  }
+
+  /**
+   * Breaks if an event deleted while the screen is open is not noticed when its objects leave, as
+   * they do one by one after the event, or if the adding started before goes on.
+   */
+  @Test
+  fun anEventDeletedWhileShownIsGoneOnceItsObjectsLeave() {
+    store(stage)
+    show(OWNER)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    assertFalse(state.isGone)
+
+    runBlocking {
+      events.deleteEvent(EVENT)
+      objects.deleteObject(EVENT, stage.objectId)
+    }
+
+    assertTrue(state.isGone)
+    assertFalse(state.canEditLayout)
+    assertNull(state.addingKind)
+  }
+
+  /**
+   * Breaks if an add on an event deleted while the screen was open is reported as a failed write
+   * the user is told to try again, instead of an event that is gone, or if it stores anything.
+   */
+  @Test
+  fun anAddOnAnEventDeletedMeanwhileSaysItIsGone() {
+    show(OWNER)
+    placeAnchor(EAST)
+    viewModel.onAddRequested(PlacedObjectKind.TENT, "Tent 1")
+    runBlocking { events.deleteEvent(EVENT) }
+
+    viewModel.onGroundTapped(0.0, -2.0)
+
+    assertTrue(state.isGone)
+    assertFalse(state.writeFailed)
+    assertNull(state.lastChange)
+    assertTrue(runBlocking { objects.getObjects(EVENT) }.isEmpty())
+  }
+
+  /**
+   * Breaks if a delete whose object another phone already removed is taken for an event that is
+   * gone: the repositories throw the same exception for both, and the event is still there.
+   */
+  @Test
+  fun anObjectDeletedElsewhereIsAFailedWriteNotAnEventGone() {
+    store(stage)
+    val removedElsewhere =
+        object : PlacedObjectsRepository by objects {
+          override suspend fun deleteObject(eventId: String, objectId: String) {
+            throw NoSuchElementException("Object '$objectId' does not exist")
+          }
+        }
+    show(OWNER, placedObjects = removedElsewhere)
+    viewModel.onObjectTapped(stage.objectId)
+
+    viewModel.onDeleteSelected()
+
+    assertFalse(state.isGone)
+    assertTrue(state.writeFailed)
+  }
+
+  /**
+   * Breaks if a role changed while the screen is open is only read again at the next write: an
+   * admin demoted meanwhile would keep the Add button until a tap fails.
+   */
+  @Test
+  fun aRoleChangedMeanwhileIsReadAgainWhenTheObjectsChange() {
+    show(ADMIN)
+    assertTrue(state.canEditLayout)
+
+    runBlocking { events.editEvent(EVENT, eventWith(roles + (ADMIN to Role.STAFF))) }
+    store(tent)
+
+    assertFalse(state.canEditLayout)
   }
 }

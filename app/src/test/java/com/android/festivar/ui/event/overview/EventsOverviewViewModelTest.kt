@@ -292,8 +292,8 @@ class EventsOverviewViewModelTest {
   /** Breaks if a closed event that has not ended is not past, or not sorted by its end. */
   @Test
   fun closedEventIsPastEvenIfNotEnded() = runTest {
-    val closedOngoing = ongoingEvent.close()
-    val closedUpcoming = upcomingEvent.close()
+    val closedOngoing = ongoingEvent.copy(closed = true)
+    val closedUpcoming = upcomingEvent.copy(closed = true)
     val viewModel =
         createViewModel(RecordingEventsRepository(listOf(closedOngoing, closedUpcoming)))
     advanceUntilIdle()

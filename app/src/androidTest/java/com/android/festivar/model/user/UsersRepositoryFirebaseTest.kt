@@ -1,8 +1,15 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.user
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
+import com.android.festivar.model.offline.EditReplayer
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.ReplayResult
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -100,17 +107,6 @@ class UsersRepositoryFirebaseTest {
         User(uid = documentId, name = "Alex"),
         invokeDocumentToUser(document.get().await()),
     )
-  }
-
-  /** Breaks if getAllUsers misses a stored user. */
-  @Test
-  fun getAllUsers_returnsStoredUsers() = runBlocking {
-    val anotherUser = user.copy(uid = repository.getNewUid())
-    createdUids.add(anotherUser.uid)
-    repository.addUser(user)
-    repository.addUser(anotherUser)
-
-    assertTrue(repository.getAllUsers().containsAll(listOf(user, anotherUser)))
   }
 
   /** Breaks if getUser does not return the user stored under its uid. */
@@ -236,6 +232,36 @@ class UsersRepositoryFirebaseTest {
     assertTrue(results.single { it.isFailure }.exceptionOrNull() is NoSuchElementException)
   }
 
+  /** Breaks if a user read online cannot be read again offline. */
+  @Test
+  fun getUser_offline_returnsTheUserReadBefore() = runBlocking {
+    repository.addUser(user)
+    repository.getUser(user.uid)
+
+    assertEquals(user, whileOffline { repository.getUser(user.uid) })
+  }
+
+  /** Breaks if a user never read fails offline with another error than not cached. */
+  @Test
+  fun getUser_offline_throwsNotCachedForAUserNeverRead() = runBlocking {
+    whileOffline { assertThrows<NotCachedException> { repository.getUser(user.uid) } }
+  }
+
+  /** Breaks if users read online cannot be read again offline. */
+  @Test
+  fun getListUsers_offline_returnsTheUsersReadBefore() = runBlocking {
+    repository.addUser(user)
+    repository.getListUsers(listOf(user.uid))
+
+    assertEquals(listOf(user), whileOffline { repository.getListUsers(listOf(user.uid)) })
+  }
+
+  /** Breaks if users never read are said not to exist offline instead of not cached. */
+  @Test
+  fun getListUsers_offline_throwsNotCachedForUsersNeverRead() = runBlocking {
+    whileOffline { assertThrows<NotCachedException> { repository.getListUsers(listOf(user.uid)) } }
+  }
+
   private suspend inline fun <reified T : Throwable> assertThrows(
       crossinline block: suspend () -> Unit,
   ) {
@@ -246,6 +272,49 @@ class UsersRepositoryFirebaseTest {
       thrown = exception
     }
     assertTrue("Expected ${T::class.java.simpleName}", thrown is T)
+  }
+
+  private val replayer by lazy {
+    EditReplayer(Firebase.firestore, USER_COLLECTION_PATH, USER_ACTION_FIELDS, "user")
+  }
+
+  /** The edit of [user] into [edited] made offline, with [user] stored and read before. */
+  private suspend fun keptEdit(edited: User): PendingChange {
+    repository.addUser(user)
+    repository.getUser(user.uid)
+    val store = PendingChangesStore()
+    whileOffline {
+      UsersRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+          .editUser(user.uid, edited)
+    }
+    return store.changes.value.single()
+  }
+
+  /**
+   * Breaks if a profile edit made offline is not written on reconnect, or writes back the joined
+   * events the phone had over an event joined since.
+   */
+  @Test
+  fun replay_profileEdit_writesTheNamesAndKeepsTheServerLists() = runBlocking {
+    val change = keptEdit(user.copy(name = "Sarah", surname = "Kellerman"))
+    val joined = user.joinedEvents + "event-3"
+    repository.editUser(user.uid, user.copy(joinedEvents = joined))
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+    assertEquals(
+        user.copy(name = "Sarah", surname = "Kellerman", joinedEvents = joined),
+        repository.getUser(user.uid),
+    )
+  }
+
+  /** Breaks if a profile edit made offline erases a name changed on the server since. */
+  @Test
+  fun replay_userChangedOnTheServer_refusesTheEdit() = runBlocking {
+    val change = keptEdit(user.copy(name = "Sarah"))
+    repository.editUser(user.uid, user.copy(name = "Sasha"))
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertEquals("Sasha", repository.getUser(user.uid).name)
   }
 
   @Suppress("UNCHECKED_CAST")

@@ -1,8 +1,15 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.FirebaseEmulatorSetup
+import com.android.festivar.model.firestore.NotCachedException
+import com.android.festivar.model.offline.EditReplayer
+import com.android.festivar.model.offline.PendingChange
+import com.android.festivar.model.offline.PendingChangesStore
+import com.android.festivar.model.offline.ReplayResult
+import com.android.festivar.whileOffline
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
@@ -96,6 +103,27 @@ class ChatRepositoryFirebaseTest {
         runBlocking { repository.deleteChat(chat.chatId) }
       }
     }
+  }
+
+  /** Breaks if an edit made from an old copy of a chat erases a message sent meanwhile. */
+  @Test
+  fun editChat_keepsAMessageSentMeanwhile() = runBlocking {
+    val chat =
+        Chat(
+            chatId = "chat-test-${UUID.randomUUID()}",
+            eventId = "event-test",
+            members = listOf("u1"),
+        )
+    repository.addChat(chat)
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hello"))
+    repository.addMessage(chat.chatId, message)
+
+    repository.editChat(chat.chatId, chat.copy(name = "Bar", members = listOf("u1", "u2")))
+
+    assertEquals(
+        chat.copy(name = "Bar", members = listOf("u1", "u2"), messages = listOf(message)),
+        repository.getChat(chat.chatId),
+    )
   }
 
   /** Breaks if event lookup omits chats or includes chats from another event. */
@@ -217,19 +245,21 @@ class ChatRepositoryFirebaseTest {
   }
 
   /**
-   * Breaks if a chat stored without eventId, or with a name, members or messages of the wrong type,
-   * is read instead of refused with an error naming the chat.
+   * Breaks if a chat stored without eventId, or with an eventId, name, members or messages of the
+   * wrong type, is read instead of refused with an error naming the chat.
    */
   @Test
   fun getChat_rejectsMissingEventAndInvalidMemberOrMessageData() = runBlocking {
     val chats = Firebase.firestore.collection(CHAT_COLLECTION_PATH)
     val missingEventChatId = "chat-corrupt-${UUID.randomUUID()}"
+    val invalidEventChatId = "chat-corrupt-${UUID.randomUUID()}"
     val invalidNameChatId = "chat-corrupt-${UUID.randomUUID()}"
     val memberChatId = "chat-corrupt-${UUID.randomUUID()}"
     val invalidMemberChatId = "chat-corrupt-${UUID.randomUUID()}"
     val messageChatId = "chat-corrupt-${UUID.randomUUID()}"
     val malformedMessageChatId = "chat-corrupt-${UUID.randomUUID()}"
     chats.document(missingEventChatId).set(mapOf("members" to emptyList<String>())).await()
+    chats.document(invalidEventChatId).set(mapOf("eventId" to 42)).await()
     chats.document(invalidNameChatId).set(mapOf("eventId" to "event-test", "name" to 42)).await()
     chats.document(memberChatId).set(mapOf("eventId" to "event-test", "members" to "u1")).await()
     chats
@@ -248,6 +278,7 @@ class ChatRepositoryFirebaseTest {
     for (chatId in
         listOf(
             missingEventChatId,
+            invalidEventChatId,
             invalidNameChatId,
             memberChatId,
             invalidMemberChatId,
@@ -260,5 +291,131 @@ class ChatRepositoryFirebaseTest {
           }
       assertTrue(error.message!!.contains(chatId))
     }
+  }
+
+  /** Breaks if a chat read online cannot be read again offline. */
+  @Test
+  fun getChat_offline_returnsTheChatReadBefore() = runBlocking {
+    val chat = Chat("chat-test-${UUID.randomUUID()}", "event-test", members = listOf("u1"))
+    repository.addChat(chat)
+    repository.getChat(chat.chatId)
+
+    assertEquals(chat, whileOffline { repository.getChat(chat.chatId) })
+  }
+
+  /** Breaks if a chat never read fails offline with another error than not cached. */
+  @Test
+  fun getChat_offline_throwsNotCachedForAChatNeverRead() {
+    runBlocking {
+      whileOffline {
+        assertThrows(NotCachedException::class.java) {
+          runBlocking { repository.getChat("chat-test-${UUID.randomUUID()}") }
+        }
+      }
+    }
+  }
+
+  /** Breaks if the chats of an event read online cannot be read again offline. */
+  @Test
+  fun getChatsForEvent_offline_returnsTheChatsReadBefore() = runBlocking {
+    val chat = Chat("chat-test-${UUID.randomUUID()}", "event-${UUID.randomUUID()}")
+    repository.addChat(chat)
+    repository.getChatsForEvent(chat.eventId)
+
+    assertEquals(listOf(chat), whileOffline { repository.getChatsForEvent(chat.eventId) })
+  }
+
+  /** Breaks if the chats of an event never read are shown offline as an empty list. */
+  @Test
+  fun getChatsForEvent_offline_throwsNotCachedForAnEventNeverRead() {
+    runBlocking {
+      whileOffline {
+        assertThrows(NotCachedException::class.java) {
+          runBlocking { repository.getChatsForEvent("event-${UUID.randomUUID()}") }
+        }
+      }
+    }
+  }
+
+  /** Breaks if the chats read online are not listed again offline. */
+  @Test
+  fun getAllChats_offline_returnsTheChatsReadBefore() = runBlocking {
+    val chat = Chat("chat-test-${UUID.randomUUID()}", "event-test")
+    repository.addChat(chat)
+    repository.getAllChats()
+
+    // Other tests may have cached other chats, so only this one is looked for.
+    assertTrue(whileOffline { repository.getAllChats() }.contains(chat))
+  }
+
+  private val replayer by lazy {
+    EditReplayer(Firebase.firestore, CHAT_COLLECTION_PATH, CHAT_ACTION_FIELDS, "chat")
+  }
+
+  /** A chat of `event-test` with u1, stored and read before going offline. */
+  private val stored =
+      Chat(
+          chatId = "chat-test-${UUID.randomUUID()}",
+          eventId = "event-test",
+          members = listOf("u1"),
+      )
+
+  /** The edit of [stored] into [edited] made offline. */
+  private suspend fun keptEdit(edited: Chat): PendingChange {
+    repository.addChat(stored)
+    repository.getChat(stored.chatId)
+    val store = PendingChangesStore()
+    whileOffline {
+      ChatRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+          .editChat(stored.chatId, edited)
+    }
+    return store.changes.value.single()
+  }
+
+  /**
+   * Breaks if a chat edit made offline is not written on reconnect, or erases a message sent since.
+   */
+  @Test
+  fun replay_chatEdit_writesTheNameAndTheMembersAndKeepsTheMessages() = runBlocking {
+    val change = keptEdit(stored.copy(name = "Stage", members = listOf("u1", "u2")))
+    val message = ChatMessage("m1", "u1", sentAt, MessageContent.Text("Hello"))
+    repository.addMessage(stored.chatId, message)
+
+    assertEquals(ReplayResult.Applied, replayer.replay(change))
+    assertEquals(
+        stored.copy(name = "Stage", members = listOf("u1", "u2"), messages = listOf(message)),
+        repository.getChat(stored.chatId),
+    )
+  }
+
+  /** Breaks if a chat edit made offline erases a name changed on the server since. */
+  @Test
+  fun replay_chatChangedOnTheServer_refusesTheEdit() = runBlocking {
+    val change = keptEdit(stored.copy(name = "Stage"))
+    repository.editChat(stored.chatId, stored.copy(name = "Bar"))
+
+    assertTrue(replayer.replay(change) is ReplayResult.Refused)
+    assertEquals("Bar", repository.getChat(stored.chatId).name)
+  }
+
+  /**
+   * Breaks if an edit made while an earlier edit of the chat is being sent is refused once that one
+   * is written: it is then compared with what the earlier edit wrote.
+   */
+  @Test
+  fun replay_anEditMergedWhileTheFirstIsSent_isWrittenAfterIt() = runBlocking {
+    repository.addChat(stored)
+    repository.getChat(stored.chatId)
+    val store = PendingChangesStore()
+    val phone =
+        ChatRepositoryFirebase(Firebase.firestore, pendingChanges = { store }, isOnline = { false })
+    whileOffline { phone.editChat(stored.chatId, stored.copy(name = "Stage")) }
+    val sent = store.changes.value.single()
+    whileOffline { phone.editChat(stored.chatId, stored.copy(name = "Bar")) }
+
+    assertEquals(ReplayResult.Applied, replayer.replay(sent))
+    store.markApplied(sent)
+    assertEquals(ReplayResult.Applied, replayer.replay(store.changes.value.single()))
+    assertEquals("Bar", repository.getChat(stored.chatId).name)
   }
 }

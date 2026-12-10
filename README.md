@@ -20,9 +20,9 @@
 ## Pitch
 FestivAR is an Android app to prepare and run an event with a team of volunteers.
 
-An organizer creates an event and shares its six character code. Volunteers join with the code, and each member has one role in the event. With the right role, members create tasks, take them and mark them done, publish announcements, talk in chats with text and images, and attach a voice note to a task. The location of an event or of a task is shown on a map. An AR view finds the ground through the camera and places an anchor on it.
+An organizer creates an event and shares its six character code. Volunteers join with the code, and each member has one role in the event. With the right role, members create tasks, take them and mark them done, publish announcements, talk in chats with text and images, and attach a voice note to a task. The forms search a place by name, and the location of an event or of a task is shown on a map. An AR view finds the ground through the camera, and a tap on it anchors the layout of the event: its structures (stages, tents, tables, bars, barriers) stand as boxes at their place, each with its name. With the right role, a member adds or deletes a structure from the AR view.
 
-Not in the app yet: placing the structures of a site (tables, marquees) on the map, and seeing them in AR. The forms search a place by name, and saving the place that was picked is not merged yet. All of it is work of Sprint 9 and Sprint 10.
+Not in the app yet: placing the structures on the map, and anchoring the AR layout with the GPS instead of a tap.
 
 The app is in English and in French, with a light and a dark theme.
 
@@ -63,7 +63,9 @@ The roles are checked in the app. The Firestore rules do not check them yet (#94
 - **Camera**: the AR view, through ARCore. The app asks for the camera only when AR is opened, and it installs on a phone without ARCore, minus the AR.
 - **Microphone**: recording the voice note of a task.
 
-The app asks for no location permission today, so it does not read the GPS. ARCore uses the motion sensors of the phone for its tracking; our code reads none of them itself.
+- **Compass**: the AR view reads the rotation vector sensor of the phone to turn the layout towards north, and warns when the compass is unsure.
+
+The app asks for no location permission today, so it does not read the GPS. ARCore uses the motion sensors of the phone for its own tracking.
 
 ---
 

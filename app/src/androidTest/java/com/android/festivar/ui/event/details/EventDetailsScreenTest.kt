@@ -7,11 +7,17 @@ package com.android.festivar.ui.event.details
 import android.annotation.SuppressLint
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -45,8 +51,12 @@ import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
-import com.android.festivar.ui.components.RetryButtonTestTags
 import com.android.festivar.ui.components.map.MapCardTestTags
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
+import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.ZoneId
@@ -358,6 +368,52 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithText("of 0").assertIsDisplayed()
   }
 
+  /**
+   * Breaks if a failed fetch does not show the error, or leaves the event or its actions visible.
+   */
+  @Test
+  fun displaysErrorWhenEventCannotBeFetched() {
+    setContentFailingToFetch()
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithTag(EventDetailsScreenTestTags.EVENT_NAME)
+            .fetchSemanticsNodes()
+            .isEmpty()
+    )
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON)
+            .fetchSemanticsNodes()
+            .isEmpty()
+    )
+  }
+
+  /** Breaks if swiping down does not reload, or a failed reload hides the event or the retry. */
+  @Test
+  fun swipingDownReloadsAndAFailureKeepsTheEventWithARetry() {
+    val stored = EventsRepositoryLocal(listOf(eventSameMonth))
+    var loads = 0
+    var fails = false
+    val repository =
+        object : EventsRepository by stored {
+          override suspend fun getEvent(eventId: String): Event {
+            loads++
+            check(!fails) { "fetch failed" }
+            return stored.getEvent(eventId)
+          }
+        }
+    setContent(eventSameMonth, dataRepository = dataRepositoryWith(repository))
+    composeTestRule.assertFailedReloadKeeps(
+        contentTag = EventDetailsScreenTestTags.EVENT_NAME,
+        loads = { loads },
+        setFails = { fails = it },
+    )
+  }
+
   /** Breaks if See tasks does not call its callback exactly once. */
   @Test
   fun clickingSeeTasksButtonCallsOnTasksButtonClicked() {
@@ -401,6 +457,7 @@ class EventDetailsScreenTest {
 
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
         .assertIsDisplayed()
         .assertTextEquals("AR view")
   }
@@ -481,8 +538,8 @@ class EventDetailsScreenTest {
   }
 
   /**
-   * Breaks if the announcements row is not directly under the join code and above the members row,
-   * as in Figma, for instance back above the join code.
+   * Breaks if the announcements row is not below the join code row and above the Members card, for
+   * instance back above the join code.
    */
   @Test
   fun announcementsRowSitsBetweenTheJoinCodeAndTheMembers() {
@@ -555,11 +612,9 @@ class EventDetailsScreenTest {
     assertTrue(label.right <= code.left)
   }
 
-  /**
-   * Breaks if the join code row, or anything in it, can be clicked, for instance a share button.
-   */
+  /** Breaks if the join code row, or anything in it other than the share button, can be clicked. */
   @Test
-  fun joinCodeIsPlainText() {
+  fun joinCodeRowOnlyClickIsTheShareButton() {
     setContent(eventSameMonth)
 
     composeTestRule
@@ -572,7 +627,43 @@ class EventDetailsScreenTest {
                 hasAnyAncestor(hasTestTag(EventDetailsScreenTestTags.JOIN_CODE_ROW)),
             useUnmergedTree = true,
         )
-        .assertCountEquals(0)
+        .assertCountEquals(1)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .assert(hasClickAction())
+  }
+
+  /** Breaks if the organizer does not see the share button of the join code. */
+  @Test
+  fun organizerSeesTheShareButton() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if a volunteer (a visitor) does not see the share button of the join code. */
+  @Test
+  fun volunteerSeesTheShareButton() {
+    val volunteer = User(uid = "volunteer", name = "Vera V.")
+    setContent(eventSameMonth.addMember(volunteer), volunteer.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if a screen reader cannot say what the share button of the join code does. */
+  @Test
+  fun shareButtonHasAContentDescription() {
+    setContent(eventSameMonth)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.JOIN_CODE_SHARE_BUTTON)
+        .assertContentDescriptionEquals(string(R.string.event_details_share_join_code))
   }
 
   /** Breaks if a screen reader no longer reads the join code row as its label then its code. */
@@ -723,46 +814,6 @@ class EventDetailsScreenTest {
   }
 
   /**
-   * Breaks if a failed load shows parts of the event or the menu, offers no retry, the retry loads
-   * nothing, or the screen is blank while it loads.
-   */
-  @Test
-  fun aFailedLoadOffersARetryThatLoadsTheEventBehindASpinner() {
-    val gate = CompletableDeferred<Unit>()
-    val base = EventsRepositoryLocal(listOf(eventSameMonth))
-    var fetches = 0
-    val failingOnce =
-        object : EventsRepository by base {
-          override suspend fun getEvent(eventId: String): Event {
-            if (fetches++ == 0) throw IllegalStateException("fetch failed")
-            gate.await()
-            return base.getEvent(eventId)
-          }
-        }
-    setContent(eventSameMonth, dataRepository = dataRepositoryWith(failingOnce))
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.BACK_BUTTON).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.SEE_TASKS_BUTTON).assertDoesNotExist()
-    composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
-        .assertDoesNotExist()
-
-    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).performClick()
-
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LOADING).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.FETCH_ERROR).assertDoesNotExist()
-    gate.complete(Unit)
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(EventDetailsScreenTestTags.EVENT_NAME)
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
-  }
-
-  /**
    * Breaks if a member without the edit right has no way to leave, leaving skips the confirmation,
    * or Stay leaves anyway.
    */
@@ -825,6 +876,69 @@ class EventDetailsScreenTest {
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
   @SuppressLint("ViewModelConstructorInComposable")
+  private fun setContentFailingToFetch() {
+    composeTestRule.setContent {
+      EventDetailsScreen(
+          viewModel =
+              EventDetailsViewModel(
+                  dataRepositoryWith(
+                      object : EventsRepository by EventsRepositoryLocal() {
+                        override suspend fun getEvent(eventId: String): Event {
+                          throw IllegalStateException("fetch failed")
+                        }
+                      }
+                  ),
+                  eventId = "missing",
+                  currentUserId = "user",
+              ),
+          onTasksButtonClicked = {},
+          onAnnouncementsClicked = {},
+          onChatsClicked = {},
+          onEditClicked = {},
+          onBack = {},
+      )
+    }
+    composeTestRule.waitForIdle()
+  }
+
+  /**
+   * Breaks if, offline, the AR view row can be tapped, the Announcements or Chats rows are greyed
+   * out, or the AR row stays disabled once back online.
+   */
+  @Test
+  fun offlineTheArRowIsGreyedOutAndComesBackOnline() {
+    val titles = mutableListOf<String>()
+    var announcements = 0
+    val online = mutableStateOf(false)
+    setContent(
+        eventSameMonth,
+        onArClicked = { titles += it },
+        onAnnouncementsClicked = { announcements++ },
+        online = online,
+    )
+    val ar = composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+
+    ar.performScrollTo().assertIsNotEnabled().performClick()
+    assertEquals(emptyList<String>(), titles)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+        .performScrollTo()
+        .assertIsEnabled()
+        .performClick()
+    assertEquals(1, announcements)
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW)
+        .performScrollTo()
+        .assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+
+    online.value = true
+    ar.performScrollTo().assertIsEnabled().performClick()
+    assertEquals(listOf(eventSameMonth.title), titles)
+  }
+
   private fun setContent(
       event: Event,
       currentUserId: String = event.ownerId,
@@ -841,13 +955,17 @@ class EventDetailsScreenTest {
       onEventLeft: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
       onArClicked: (String) -> Unit = {},
+      online: State<Boolean> = mutableStateOf(true),
   ) {
+    // Built once, so that flipping [online] recomposes the screen without a new ViewModel.
+    val viewModel = EventDetailsViewModel(dataRepository, event.eventId, currentUserId)
     composeTestRule.setContent {
       CompositionLocalProvider(
-          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+          LocalIsOnline provides online.value,
       ) {
         EventDetailsScreen(
-            viewModel = EventDetailsViewModel(dataRepository, event.eventId, currentUserId),
+            viewModel = viewModel,
             onTasksButtonClicked = onTasksButtonClicked,
             onAnnouncementsClicked = onAnnouncementsClicked,
             onChatsClicked = onChatsClicked,

@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.map
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,8 +14,10 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.task.Task
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
+import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -48,6 +51,7 @@ class EventMapScreenTest {
                 eventsRepository = eventsRepository,
             ),
             "event-1",
+            "owner",
         )
     composeTestRule.setContent { AppTheme { EventMapScreen(viewModel, onBack = { backCalls++ }) } }
   }
@@ -88,7 +92,7 @@ class EventMapScreenTest {
   fun withoutALocation_explainsAndStays() {
     show(EventsRepositoryLocal(listOf(event(null))))
 
-    waitUntil { isOnScreen(EventMapTestTags.ERROR) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.ERROR) }
 
     assertEquals(0, backCalls)
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
@@ -105,7 +109,7 @@ class EventMapScreenTest {
         }
     )
 
-    waitUntil { isOnScreen(EventMapTestTags.ERROR) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.ERROR) }
 
     assertEquals(0, backCalls)
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
@@ -124,10 +128,10 @@ class EventMapScreenTest {
           }
         }
     )
-    waitUntil { isOnScreen(EventMapTestTags.RETRY) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.RETRY) }
 
     failing = false
-    composeTestRule.onNodeWithTag(EventMapTestTags.RETRY).performClick()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.RETRY).performClick()
 
     waitUntil { isOnScreen(FestivarMapTestTags.MAP) }
     assertEquals(0, backCalls)
@@ -149,14 +153,34 @@ class EventMapScreenTest {
           }
         }
     )
-    waitUntil { isOnScreen(EventMapTestTags.LOADING) }
+    waitUntil { isOnScreen(MapStateScreenTestTags.LOADING) }
 
     composeTestRule.onNodeWithTag(FestivarMapTestTags.MAP).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(EventMapTestTags.ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(MapStateScreenTestTags.ERROR).assertDoesNotExist()
     assertEquals(0, backCalls)
 
     gate.complete(Unit)
     waitUntil { isOnScreen(FestivarMapTestTags.MAP) }
     assertEquals(0, backCalls)
+  }
+
+  /** Breaks if tapping a chip does not reach the ViewModel, so the selection never changes. */
+  @Test
+  fun tappingAChipSelectsIt() {
+    val location = Location("EPFL", GeoPosition(46.52, 6.56))
+    val task =
+        Task(
+            taskId = "task-1",
+            eventId = "event-1",
+            title = "Bar",
+            location = location,
+            ownerId = "owner",
+        )
+    show(EventsRepositoryLocal(listOf(event(location).copy(tasks = listOf(task)))))
+    waitUntil { isOnScreen(EventMapTestTags.CHIP_MINE) }
+
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_MINE).performClick()
+
+    composeTestRule.onNodeWithTag(EventMapTestTags.CHIP_MINE).assertIsSelected()
   }
 }

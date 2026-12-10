@@ -46,7 +46,10 @@ data class FoundEventUi(
 /**
  * UI state of the join screen.
  *
- * @property code what was typed: uppercase letters and digits, at most six.
+ * @property code what was typed: uppercase letters and digits of the basic Latin alphabet, at most
+ *   six.
+ * @property isLookingUp whether the events of a complete code are being read, so the screen shows
+ *   it: on a slow network nothing else would tell the person their code was taken.
  * @property matches every event the code matched, one card each; usually one, more when two event
  *   ids share their first six letters and digits, so the person picks the right one.
  * @property notFound true when six characters match no event.
@@ -58,6 +61,7 @@ data class FoundEventUi(
  */
 data class JoinEventUIState(
     val code: String = "",
+    val isLookingUp: Boolean = false,
     val matches: List<FoundEventUi> = emptyList(),
     val notFound: Boolean = false,
     val isJoining: Boolean = false,
@@ -85,21 +89,52 @@ class JoinEventViewModel(
   /** The running lookup of the typed code, if any. */
   private var lookup: Job? = null
 
-  /** Keeps the letters and digits of [raw], uppercased, and looks the code up once complete. */
+  /**
+   * Keeps the letters and digits of [raw] an event id can hold, uppercased, and looks the code up
+   * once complete. A letter with an accent or a digit of another script matches no id, so it is
+   * dropped like a space instead of taking a cell.
+   */
   fun setCode(raw: String) {
-    val code = raw.uppercase().filter { it.isLetterOrDigit() }.take(JOIN_CODE_LENGTH)
+    val code = raw.filter(::isCodeCharacter).uppercase().take(JOIN_CODE_LENGTH)
     val current = _uiState.value
-    // A join keeps its code, and a keystroke that filtering drops changes nothing, unless the
-    // last attempt failed: retyping the same code then retries.
-    if (current.isJoining || current.joinedEventId != null) return
+    // A keystroke that filtering drops changes nothing, unless the last attempt failed: retyping
+    // the same code then retries.
     if (code == current.code && current.errorRes == null) return
+    startLookUp(code)
+  }
+
+  /**
+   * Looks the typed code up again, even unchanged: the screen calls it when the connection comes
+   * back, since a lookup made offline only saw the events stored on the phone. Ignored, like
+   * [setCode], while a join runs or once one succeeded.
+   */
+  fun lookUpAgain() = startLookUp(_uiState.value.code)
+
+  /**
+   * Shows [code] with no result yet and, once complete, looks it up in place of the previous
+   * lookup. Ignored while a join runs or once one succeeded: a join keeps its code.
+   */
+  private fun startLookUp(code: String) {
+    val current = _uiState.value
+    if (current.isJoining || current.joinedEventId != null) return
+    val isComplete = code.length == JOIN_CODE_LENGTH
     _uiState.update {
-      it.copy(code = code, matches = emptyList(), notFound = false, errorRes = null)
+      it.copy(
+          code = code,
+          isLookingUp = isComplete,
+          matches = emptyList(),
+          notFound = false,
+          errorRes = null,
+      )
     }
     // The lookup of the previous code is stale now: a later keystroke owns the state.
     lookup?.cancel()
-    lookup = if (code.length == JOIN_CODE_LENGTH) viewModelScope.launch { lookUp(code) } else null
+    lookup = if (isComplete) viewModelScope.launch { lookUp(code) } else null
   }
+
+  /** Whether [character] is a letter or a digit of the basic Latin alphabet. */
+  private fun isCodeCharacter(character: Char) =
+      character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9'
 
   /**
    * Lists every event whose code is [code]. [setCode] cancels it when the code changes, so its
@@ -108,12 +143,14 @@ class JoinEventViewModel(
   private suspend fun lookUp(code: String) {
     try {
       val matches = eventsRepository.getEventsByJoinCode(code).map(::cardOf)
-      _uiState.update { it.copy(matches = matches, notFound = matches.isEmpty()) }
+      _uiState.update {
+        it.copy(isLookingUp = false, matches = matches, notFound = matches.isEmpty())
+      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
       Log.e(LOG_TAG, "Error looking up the code $code", e)
-      _uiState.update { it.copy(errorRes = R.string.join_event_lookup_failed) }
+      _uiState.update { it.copy(isLookingUp = false, errorRes = R.string.join_event_lookup_failed) }
     }
   }
 
@@ -129,7 +166,8 @@ class JoinEventViewModel(
   /**
    * Makes the signed-in person a member of the matched event [eventId]. Ignored unless [eventId] is
    * among [JoinEventUIState.matches] and no join is running. A failure on a card the person already
-   * belongs to reads as a failed open, not a failed join.
+   * belongs to reads as a failed open, not a failed join. An event deleted since the code matched
+   * loses its card and is said to be gone: a retry could never succeed.
    *
    * The [Event] members are the source of truth: a member is not joined again, and a user side that
    * disagrees with them is repaired, so a join that stopped halfway never blocks the person.
@@ -148,7 +186,20 @@ class JoinEventViewModel(
     viewModelScope.launch {
       try {
         // Both sides are read again: joinEvent throws if either already holds the membership.
-        val event = eventsRepository.getEvent(eventId)
+        val event =
+            try {
+              eventsRepository.getEvent(eventId)
+            } catch (e: NoSuchElementException) {
+              Log.w(LOG_TAG, "Event $eventId was deleted before it was joined", e)
+              _uiState.update { state ->
+                state.copy(
+                    isJoining = false,
+                    matches = state.matches.filterNot { it.id == eventId },
+                    errorRes = R.string.join_event_gone,
+                )
+              }
+              return@launch
+            }
         val user = usersRepository.getUser(userId)
         val isMember = event.members.any { it.uid == userId }
         val hasJoined = eventId in user.joinedEvents

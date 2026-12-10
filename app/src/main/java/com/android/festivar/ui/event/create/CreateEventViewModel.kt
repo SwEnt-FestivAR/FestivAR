@@ -17,13 +17,14 @@ import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.LocationRepositoryProvider
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.datetime.DateTimeRange
+import com.android.festivar.ui.components.datetime.endAt
 import com.android.festivar.ui.components.datetime.endDateError
+import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.event.EventFormViewModel
 import com.android.festivar.ui.event.EventImageHandler
+import com.android.festivar.ui.event.EventImageState
 import com.android.festivar.ui.event.checkStoredEventOnSaveFailed
-import com.android.festivar.ui.event.computeEndDateTime
-import com.android.festivar.ui.event.computeStartDateTime
 import com.android.festivar.ui.event.isEventFormValid
 import com.android.festivar.ui.event.validateEventName
 import java.time.ZoneId
@@ -58,24 +59,35 @@ data class CreateEventUIState(
     /** The place to save for [query], `null` for a text without a position. */
     val selectedPlace: Location? = null,
     val notes: String = "",
-    val isSaving: Boolean = false,
+    override val isSaving: Boolean = false,
     val createdEventId: String? = null,
-    val showDiscardConfirmation: Boolean = false,
-    val isDiscarded: Boolean = false,
-    val showDeleteImageConfirmation: Boolean = false,
+    override val showDeleteImageConfirmation: Boolean = false,
     val canCreateEvent: Boolean = true,
     val zone: ZoneId = ZoneId.systemDefault(),
-    @StringRes val errorMsg: Int? = null,
-    val imageUrl: String? = null,
-) {
-  val hasImage: Boolean
-    get() = !imageUrl.isNullOrEmpty()
+    @StringRes override val errorMsg: Int? = null,
+    override val imageUrl: String? = null,
+) : EventImageState<CreateEventUIState> {
+  override val defersImageDeletion: Boolean
+    get() = false
+
+  override fun withImageFields(
+      imageUrl: String?,
+      isSaving: Boolean,
+      @StringRes errorMsg: Int?,
+      showDeleteImageConfirmation: Boolean,
+  ) =
+      copy(
+          imageUrl = imageUrl,
+          isSaving = isSaving,
+          errorMsg = errorMsg,
+          showDeleteImageConfirmation = showDeleteImageConfirmation,
+      )
 
   val startDateTime: ZonedDateTime?
-    get() = computeStartDateTime(range.startDate, range.startTime, zone)
+    get() = range.startAt(zone)
 
   val endDateTime: ZonedDateTime?
-    get() = computeEndDateTime(range.endDate, range.endTime, zone)
+    get() = range.endAt(zone)
 
   val nameError: FieldError?
     get() = validateEventName(name, nameEdited)
@@ -158,11 +170,6 @@ class CreateEventViewModel(
   override val imageHandler = EventImageHandler(imageStorage, ioDispatcher, imageUploadTimeoutMs)
   override val imageSaveErrorResId = R.string.create_event_error_image_failed
 
-  /** Whether leaving the form would discard any entered event details. */
-  val needsDiscardConfirmation: Boolean
-    get() =
-        currentState.createdEventId == null && !currentState.isSaving && hasChanges(currentState)
-
   override fun clearError(state: CreateEventUIState) = state.copy(errorMsg = null)
 
   override fun updateNameState(state: CreateEventUIState, newName: String) =
@@ -180,28 +187,22 @@ class CreateEventViewModel(
   override fun updateNotesState(state: CreateEventUIState, newNotes: String) =
       state.copy(notes = newNotes)
 
-  /** Handles system or top-bar back requests, asking before losing entered details. */
-  fun requestDiscard() {
-    val savingEvent = saveJob?.isActive == true
-    updateState { state ->
-      when {
-        savingEvent || state.createdEventId != null || state.isDiscarded -> state
-        // isSaving without a save of the event: an image is on its way, which leaving would lose.
-        hasChanges(state) || state.isSaving -> state.copy(showDiscardConfirmation = true)
-        else -> state.copy(isDiscarded = true)
-      }
-    }
-  }
+  /**
+   * True while the event itself is written. [CreateEventUIState.isSaving] also covers an upload.
+   */
+  val isSavingEvent: Boolean
+    get() = saveJob?.isActive == true
 
-  /** Closes the discard dialog and keeps the entered details. */
-  fun cancelDiscard() {
-    updateState { it.copy(showDiscardConfirmation = false) }
-  }
+  /** True when leaving would lose something: entered details, or an image still uploading. */
+  val needsDiscardConfirmation: Boolean
+    get() =
+        currentState.createdEventId == null &&
+            !isSavingEvent &&
+            (hasChanges(currentState) || currentState.isSaving)
 
-  /** Confirms that the user wants to leave and discard the entered details. */
-  fun confirmDiscard() {
-    val savingEvent = saveJob?.isActive == true
-    val urlToDelete = uiState.value.imageUrl
+  /** Deletes the image uploaded for the form when the user leaves before the event is created. */
+  fun discardUploadedImage() {
+    val urlToDelete = currentState.imageUrl
     if (currentState.createdEventId == null && !urlToDelete.isNullOrBlank()) {
       viewModelScope.launch(ioDispatcher) {
         try {
@@ -210,11 +211,6 @@ class CreateEventViewModel(
           Log.e(LOG_TAG, "Error deleting image on discard", e)
         }
       }
-    }
-
-    updateState {
-      if (savingEvent || it.createdEventId != null) it.copy(showDiscardConfirmation = false)
-      else it.copy(showDiscardConfirmation = false, isDiscarded = true)
     }
   }
 

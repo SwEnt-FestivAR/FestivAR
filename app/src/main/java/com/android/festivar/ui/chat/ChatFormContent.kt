@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -60,7 +61,6 @@ import com.android.festivar.ui.components.forms.FestivarFieldWithError
 import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.event.details.labelRes
-import com.android.festivar.ui.theme.AppTheme
 
 /** Test tags for [ChatFormContent]. */
 object ChatFormTestTags {
@@ -169,7 +169,7 @@ fun ChatFormContent(
             if (isSaving) {
               CircularProgressIndicator(
                   modifier = Modifier.height(20.dp),
-                  color = MaterialTheme.colorScheme.onPrimary,
+                  color = LocalContentColor.current,
                   strokeWidth = 2.dp,
               )
             } else {
@@ -296,6 +296,7 @@ fun ChatFormContent(
         event = event,
         selectedMemberIds = selectedMemberIds,
         pinnedMemberIds = pinnedMemberIds,
+        isEditable = isEditable && !isSaving,
         memberHint = labels.memberHint,
         onToggleMember = onToggleMember,
         onDismiss = { showMemberSheet = false },
@@ -335,6 +336,7 @@ private fun ChatMemberSelectionSheet(
     event: Event,
     selectedMemberIds: Set<String>,
     pinnedMemberIds: Set<String>,
+    isEditable: Boolean,
     @StringRes memberHint: Int,
     onToggleMember: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -375,7 +377,7 @@ private fun ChatMemberSelectionSheet(
               user = user,
               event = event,
               selected = user.uid in selectedMemberIds,
-              enabled = !isPinned,
+              enabled = isEditable && !isPinned,
               onClick = { onToggleMember(user.uid) },
           )
         }
@@ -426,31 +428,5 @@ private fun User.fullName(): String =
 @Preview(showBackground = true)
 @Composable
 internal fun ChatFormContentPreview() {
-  AppTheme {
-    ChatFormContent(
-        form = ChatFormState(),
-        event = null,
-        members = emptyList(),
-        selectedMemberIds = emptySet(),
-        pinnedMemberIds = emptySet(),
-        isLoading = false,
-        isEditable = true,
-        isSaving = false,
-        canSubmit = false,
-        errorMessage = null,
-        showRetry = false,
-        labels =
-            ChatFormLabels(
-                R.string.create_chat_title,
-                R.string.create_chat_button,
-                R.string.create_chat_description,
-                R.string.create_chat_member_hint,
-            ),
-        onBack = {},
-        onNameChange = {},
-        onToggleMember = {},
-        onRetryLoad = {},
-        onSubmit = {},
-    )
-  }
+  ChatFormPreview()
 }

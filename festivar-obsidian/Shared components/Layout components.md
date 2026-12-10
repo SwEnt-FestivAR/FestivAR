@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, shared-components]
 area: Shared components
 ---
@@ -20,7 +21,7 @@ The `ui/components/layout` package holds the pieces that structure a screen rath
   - `onTabSelected: (NavigationTab) -> Unit`: called with the tab the user tapped.
   - `modifier: Modifier = Modifier`: applied to the bar.
   - `subScreen: NavigationSubScreen? = null`: the sub-screen of `selectedTab` currently shown, or `null` on the start screen of the tab.
-- Test tags: `BottomNavigationBarTestTags`: `BOTTOM_NAVIGATION_BAR = "bottomNavigationBar"` on the bar; `getTestTagForTab(tab) = "navigationTab${tab.name}"` on each item (`navigationTabEVENTS`, `navigationTabMY_TASKS`, `navigationTabPROFILE`); `getTestTagForSubScreen(subScreen) = "navigationSubScreen${subScreen.name}"` on the sub-screen disc.
+- Test tags: `BottomNavigationBarTestTags`: `BOTTOM_NAVIGATION_BAR = "bottomNavigationBar"` on the bar; `getTestTagForTab(tab) = "navigationTab${tab.name}"` on each item (`navigationTabEVENTS`, `navigationTabMY_TASKS`, `navigationTabMY_CHATS`, `navigationTabPROFILE`); `getTestTagForSubScreen(subScreen) = "navigationSubScreen${subScreen.name}"` on the sub-screen disc.
 - Used in: `MainActivity.kt`, as the `bottomBar` of the app's `Scaffold`, shown only when the bar state is not null ([[Navigation and app shell]]).
 
 ### NavigationTab
@@ -31,13 +32,14 @@ Enum of the top-level destinations: `label` is a string resource and `icon` a dr
 |---|---|---|
 | `EVENTS` | "Events" (`R.string.nav_events`) | `R.drawable.ic_event` |
 | `MY_TASKS` | "My tasks" (`R.string.nav_my_tasks`) | `R.drawable.ic_pennant` |
+| `MY_CHATS` | "My chats" (`R.string.nav_my_chats`) | `R.drawable.ic_forum` |
 | `PROFILE` | "Profile" (`R.string.nav_profile`) | `R.drawable.ic_person` |
 
 Used in: `navigation/BottomBarNavigator.kt` and `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
 
 ### NavigationSubScreen
 
-Enum of the screens reached from a tab that the bar shows as nested. `label` is read by accessibility services after the tab name; `icon` is drawn on the disc. The KDoc states that Profile has no sub-screen.
+Enum of the screens reached from a tab that the bar shows as nested. `label` is read by accessibility services after the tab name; `icon` is drawn on the disc. The KDoc states that My chats and Profile have no sub-screen.
 
 | Value | Label | Icon | KDoc |
 |---|---|---|---|
@@ -62,6 +64,8 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
 
 - An `IconButton` with the `MoreVert` icon that opens a Material 3 `DropdownMenu`. The menu has an edit item (the `Edit` icon and `editLabel`) and, only when `delete` is not null, a red item (`delete.icon`, the `Delete` icon by default, and `delete.label`, both in the `error` colour). The edit item is drawn only when `showEdit` is true.
 - Whether the menu is open is kept in `remember` inside the component. Picking an item first closes the menu, then calls its callback. Tapping outside closes the menu.
+- While the app is offline (`LocalIsOnline`), the red item is greyed out, does nothing and shows the `OfflineReason.DELETE` message under its label.
+- With `enabled = false` the button stays composed but is greyed out and a tap does nothing; a menu that was open is closed and stays closed when `enabled` becomes true again (the open state is `remember`ed with `enabled` as key). Task details uses it while a load or a save runs, so the top bar keeps its layout.
 - Parameters:
   - `moreActionsDescription: String`: content description of the button.
   - `moreActionsTag: String`: test tag of the button.
@@ -70,9 +74,10 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
   - `onEdit: () -> Unit`: called when the edit item is picked.
   - `delete: DeleteMenuItem? = null`: the red item, or `null` for a menu without one.
   - `showEdit: Boolean = true`: whether the edit item is drawn.
+  - `enabled: Boolean = true`: `false` while the menu must not be used (button greyed out, open menu closed).
 - `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `icon: ImageVector = Icons.Filled.Delete`, `onClick: () -> Unit`. The red item is a deletion by default, or another action that takes something away, with its own icon.
 - Test tags: none of its own. All three tags are given by the caller (`moreActionsTag`, `editTag`, `delete.testTag`). The component takes no `modifier`.
-- Used in: `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
+- Used in: `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]); `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
 ## SectionLabel
 
