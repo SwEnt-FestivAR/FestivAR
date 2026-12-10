@@ -16,6 +16,7 @@ import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -211,6 +212,18 @@ class TaskLocationViewModelTest {
     advanceUntilIdle()
 
     assertEquals(venue, viewModel.uiState.value.cameraCenter)
+  }
+
+  /** Breaks if a cancelled load is handled as a failed one. */
+  @Test
+  fun load_whenCancelled_isNotHandledAsAFailure() = runTest {
+    tasks.readFailure = CancellationException("left")
+    val viewModel = viewModel()
+
+    viewModel.load()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isLoading)
   }
 
   /** Breaks if the place can be saved without a pin or with a blank name. */
@@ -431,6 +444,48 @@ class TaskLocationViewModelTest {
     advanceUntilIdle()
 
     assertEquals(R.string.task_location_save_failed, viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isSaved)
+  }
+
+  /** Breaks if a save cancelled while reading shows an error. */
+  @Test
+  fun save_whenTheReadIsCancelled_showsNoError() = runTest {
+    val viewModel = chosen()
+    tasks.readFailure = CancellationException("left")
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a cancelled write is read back and handled as a failed one. */
+  @Test
+  fun save_whenTheWriteIsCancelled_doesNotCheckIt() = runTest {
+    tasks.landsFirst = true
+    tasks.editFailure = CancellationException("left")
+    val viewModel = chosen()
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isSaved)
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a cancelled check of a write shows an error. */
+  @Test
+  fun save_whenTheCheckIsCancelled_showsNoError() = runTest {
+    val viewModel = chosen()
+    tasks.editGate = CompletableDeferred()
+    viewModel.save()
+    runCurrent()
+    tasks.readFailure = CancellationException("left")
+
+    advanceUntilIdle()
+
+    assertNull(viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isSaved)
   }
 }
