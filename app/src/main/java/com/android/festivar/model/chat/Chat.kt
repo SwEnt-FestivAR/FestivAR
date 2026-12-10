@@ -96,11 +96,16 @@ data class Chat(
   fun withWaitingMessages(pendingActions: List<ChatAction>): Chat {
     var result = this
     for (action in pendingActions) {
-      if (
-          action.chatId == chatId &&
-              result.messages.none { it.messageId == action.message.messageId }
-      ) {
-        result = result.addMessage(action.message)
+      if (action.chatId == chatId) {
+        val existingIndex =
+            result.messages.indexOfFirst { it.messageId == action.message.messageId }
+        if (existingIndex != -1) {
+          val updatedMessages = result.messages.toMutableList()
+          updatedMessages[existingIndex] = action.message
+          result = result.copy(messages = updatedMessages)
+        } else {
+          result = result.addMessage(action.message)
+        }
       }
     }
     return result

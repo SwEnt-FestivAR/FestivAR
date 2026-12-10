@@ -528,6 +528,7 @@ class ChatViewModel(
             authorId = currentUserId,
             sentAt = ZonedDateTime.now(clock),
             content = normalizedContent,
+            isPending = !dataRepository.isOnline(),
         )
     sendMessage(message)
   }
