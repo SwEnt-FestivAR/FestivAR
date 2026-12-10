@@ -27,7 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The record bar of the voice note, running on Robolectric. */
+/** The record bar of the voice note and its send dialog, running on Robolectric. */
 @RunWith(AndroidJUnit4::class)
 class VoiceNoteRecordBarRobolectricTest {
   @get:Rule val composeTestRule = createComposeRule()
