@@ -28,6 +28,13 @@ private const val ROLES_FIELD = "roles"
 private const val LOCATION_FIELD = "location"
 
 /**
+ * The fields of an event that only actions change: joining, leaving, kicking, roles, tasks, chats
+ * and announcements. An edit neither sends nor compares them, so that it does not undo an action
+ * written since, and is not refused because of one.
+ */
+val EVENT_ACTION_FIELDS = setOf("members", ROLES_FIELD, "tasks", "chatIds", ANNOUNCEMENTS_FIELD)
+
+/**
  * The [EventsRepository] stored in Firestore. Offline, an event, its tasks and its members are read
  * with the actions still waiting in [pendingChanges] (see [withMemberActions]).
  *
@@ -139,7 +146,7 @@ class EventRepositoryFirebase(
           if (!snapshot.exists()) {
             throw NoSuchElementException("Event '$eventId' does not exist.")
           }
-          val announcements = readAnnouncements(snapshot)
+          val announcements = readAnnouncements(eventId, snapshot.get(ANNOUNCEMENTS_FIELD))
           val current =
               announcements.announcementOrNull(announcementId)
                   ?: throw IllegalArgumentException("This announcement is not in the event.")
@@ -169,7 +176,7 @@ class EventRepositoryFirebase(
           if (!snapshot.exists()) {
             throw NoSuchElementException("Event '$eventId' does not exist.")
           }
-          val announcements = change(readAnnouncements(snapshot))
+          val announcements = change(readAnnouncements(eventId, snapshot.get(ANNOUNCEMENTS_FIELD)))
           transaction.update(document, ANNOUNCEMENTS_FIELD, announcements.map { it.toMap() })
         }
         .await()
@@ -178,10 +185,13 @@ class EventRepositoryFirebase(
   /**
    * An event saved before announcements were stored has none. Any other non-list value is refused,
    * so that a transaction never overwrites data it could not read.
+   *
+   * @param eventId The stored event.
+   * @param stored The value of its announcements field.
    */
-  private fun readAnnouncements(document: DocumentSnapshot): List<Announcement> {
-    val invalid = "Invalid announcement data for event ${document.id}"
-    val stored = document.get(ANNOUNCEMENTS_FIELD) ?: return emptyList()
+  private fun readAnnouncements(eventId: String, stored: Any?): List<Announcement> {
+    val invalid = "Invalid announcement data for event $eventId"
+    if (stored == null) return emptyList()
     val list = stored as? List<*> ?: throw IllegalArgumentException("$invalid.")
     return list.map { value ->
       val map = value as? Map<*, *> ?: throw IllegalArgumentException("$invalid.")
@@ -197,14 +207,15 @@ class EventRepositoryFirebase(
    * Reads the roles exactly as they are stored. An absent or null field reads as no role at all,
    * while any other invalid value is refused, so that an event is never read with made-up roles.
    *
-   * @param document The stored event.
+   * @param eventId The stored event.
+   * @param stored The value of its roles field.
    * @return The stored roles, by user id.
    * @throws IllegalArgumentException If the stored roles are not a map from a user id to the name
    *   of a [Role].
    */
-  private fun readRoles(document: DocumentSnapshot): Map<String, Role> {
-    val stored = document.get(ROLES_FIELD) ?: return emptyMap()
-    val invalid = "Invalid role data for event ${document.id}"
+  private fun readRoles(eventId: String, stored: Any?): Map<String, Role> {
+    if (stored == null) return emptyMap()
+    val invalid = "Invalid role data for event $eventId"
     val map = stored as? Map<*, *> ?: throw IllegalArgumentException("$invalid.")
     return map.entries.associate { (userId, role) ->
       require(userId is String && role is String) { "$invalid: $userId=$role." }
@@ -225,8 +236,8 @@ class EventRepositoryFirebase(
    * - the role of a user who is not a member anymore is dropped.
    *
    * To remove it once the database is cleared: delete this function and read the roles with
-   * `readRoles(document)` alone in [documentToEvent]. A stored event whose roles do not match its
-   * members is then refused by [Event].
+   * `readRoles(id, data[ROLES_FIELD])` alone in [dataToEvent]. A stored event whose roles do not
+   * match its members is then refused by [Event].
    *
    * @param stored The roles as stored, from [readRoles].
    * @param ownerId The [Event.ownerId] of the stored event.
@@ -279,52 +290,70 @@ class EventRepositoryFirebase(
       }
 
   private suspend fun documentToEvent(document: DocumentSnapshot): Event {
-    check(document.exists()) { "Event '${document.id}' does not exist." }
+    // A document that does not exist has no data.
+    val data = checkNotNull(document.data) { "Event '${document.id}' does not exist." }
+    return readWithWaitingEdit(document.id, data)
+  }
 
+  /**
+   * Event [id] stored with [stored], as the edit still waiting for it leaves it, and offline the
+   * actions on its members too: so that a change made offline is shown at once, before it is sent.
+   * The [EVENT_ACTION_FIELDS] are not taken from the edit, which does not send them. The other
+   * stored fields stay, as the old `chatId` an edit does not write.
+   */
+  private suspend fun readWithWaitingEdit(id: String, stored: Map<String, Any?>): Event {
+    val store = pendingChanges()
+    val edit =
+        store.changes.value.firstOrNull {
+          it.collection == EVENT_COLLECTION_PATH && it.documentId == id
+        }
+    val data = if (edit == null) stored else stored + (edit.data - EVENT_ACTION_FIELDS)
+    val event = dataToEvent(id, data)
+    return if (isOnline()) event else event.withMemberActions(store.waitingMemberActions())
+  }
+
+  /** The event [id] stored with [data], with its tasks and members read from their repositories. */
+  private suspend fun dataToEvent(id: String, data: Map<String, Any?>): Event {
     val ownerId =
-        document.getString("ownerId")
-            ?: throw IllegalArgumentException("Event '${document.id}' has no owner")
+        data["ownerId"] as? String ?: throw IllegalArgumentException("Event '$id' has no owner")
     val tasks =
-        (document.get("tasks") as? List<*>).orEmpty().map { value ->
+        (data["tasks"] as? List<*>).orEmpty().map { value ->
           val taskId =
               value as? String ?: throw IllegalArgumentException("Invalid task data: $value")
-          readStored(document.id, "task $taskId") { taskRepository.getTask(taskId) }
+          readStored(id, "task $taskId") { taskRepository.getTask(taskId) }
         }
 
     val members =
-        (document.get("members") as? List<*>)?.map { value ->
+        (data["members"] as? List<*>)?.map { value ->
           val userId =
               value as? String ?: throw IllegalArgumentException("Invalid member data: $value")
-          readStored(document.id, "member $userId") { userRepo.getUser(userId) }
-        } ?: listOf(readStored(document.id, "owner $ownerId") { userRepo.getUser(ownerId) })
+          readStored(id, "member $userId") { userRepo.getUser(userId) }
+        } ?: listOf(readStored(id, "owner $ownerId") { userRepo.getUser(ownerId) })
 
-    val event =
-        Event(
-            eventId = document.getString("eventId") ?: document.id,
-            chatIds =
-                document.get("chatIds")?.let { stored ->
-                  (stored as? List<*>)?.map { value ->
-                    value as? String
-                        ?: throw IllegalArgumentException("Invalid chatId data: $value")
-                  }
-                } ?: listOf(document.getString("chatId") ?: document.id),
-            ownerId = ownerId,
-            title =
-                document.getString("title")
-                    ?: throw IllegalArgumentException("Event '${document.id}' has missing title"),
-            description = document.getString("description") ?: "",
-            members = members,
-            // TEMPORARY repair, see repairRoles: `roles = readRoles(document)` once it is removed.
-            roles = repairRoles(readRoles(document), ownerId, members.map { it.uid }),
-            startDate = ZonedDateTime.parse(document.getString("startDate")),
-            endDate = ZonedDateTime.parse(document.getString("endDate")),
-            location = readStoredLocation(document.get(LOCATION_FIELD), "event ${document.id}"),
-            tasks = tasks,
-            closed = document.getBoolean("closed") ?: false,
-            announcements = readAnnouncements(document),
-            imageUrl = document.getString("imageUrl") ?: "",
-        )
-    return if (isOnline()) event
-    else event.withMemberActions(pendingChanges().waitingMemberActions())
+    return Event(
+        eventId = data["eventId"] as? String ?: id,
+        chatIds =
+            data["chatIds"]?.let { stored ->
+              (stored as? List<*>)?.map { value ->
+                value as? String ?: throw IllegalArgumentException("Invalid chatId data: $value")
+              }
+            } ?: listOf(data["chatId"] as? String ?: id),
+        ownerId = ownerId,
+        title =
+            data["title"] as? String
+                ?: throw IllegalArgumentException("Event '$id' has missing title"),
+        description = data["description"] as? String ?: "",
+        members = members,
+        // TEMPORARY repair, see repairRoles: `roles = readRoles(id, data[ROLES_FIELD])` once it is
+        // removed.
+        roles = repairRoles(readRoles(id, data[ROLES_FIELD]), ownerId, members.map { it.uid }),
+        startDate = ZonedDateTime.parse(data["startDate"] as? String),
+        endDate = ZonedDateTime.parse(data["endDate"] as? String),
+        location = readStoredLocation(data[LOCATION_FIELD], "event $id"),
+        tasks = tasks,
+        closed = data["closed"] as? Boolean ?: false,
+        announcements = readAnnouncements(id, data[ANNOUNCEMENTS_FIELD]),
+        imageUrl = data["imageUrl"] as? String ?: "",
+    )
   }
 }
