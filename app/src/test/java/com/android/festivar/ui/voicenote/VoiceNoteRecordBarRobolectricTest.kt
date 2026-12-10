@@ -75,6 +75,29 @@ class VoiceNoteRecordBarRobolectricTest {
     record.assertIsEnabled()
   }
 
+  /** Breaks if a voice note that could not be sent can be retried offline, or not back online. */
+  @Test
+  fun retryOfAFailedSendIsGreyedOfflineAndEnabledBackOnline() {
+    val isOnline = mutableStateOf(false)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides isOnline.value) {
+        AppTheme {
+          FixedBottomBar {
+            VoiceNoteRecordBar(
+                VoiceNoteUiState(canManage = true, sendFailed = true),
+                VoiceNoteCallbacks.NoOp,
+            )
+          }
+        }
+      }
+    }
+    val retry = composeTestRule.onNodeWithTag(VoiceNoteRecordTestTags.SEND_RETRY)
+
+    retry.assertIsNotEnabled()
+    isOnline.value = true
+    retry.assertIsEnabled()
+  }
+
   /**
    * Breaks if Send of a recording that waits can be tapped offline, or if the recording cannot be
    * cancelled offline.
