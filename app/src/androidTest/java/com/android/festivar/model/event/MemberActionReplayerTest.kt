@@ -155,6 +155,22 @@ class MemberActionReplayerTest {
   private suspend fun assigneesOnTheServer() =
       server.tasksRepository.getTask(t1).assignees.map { it.uid }
 
+  /**
+   * What the server holds and what the sync did, to tell in the message of a failed check why a
+   * kick was not written, since only the CI fails it. Nothing read here can make the test fail.
+   */
+  private suspend fun stateOnTheServer(): String {
+    val event = runCatching { rolesOnTheServer() }
+    val task = runCatching { assigneesOnTheServer() }
+    val member = runCatching { server.usersRepository.getUser(bob) }
+    return "roles on the server: ${event.getOrElse { "unreadable ($it)" }}; " +
+        "assignees on the server: ${task.getOrElse { "unreadable ($it)" }}; " +
+        "member on the server: joinedEvents=${member.map { it.joinedEvents }.getOrElse { "unreadable ($it)" }}, " +
+        "tasksAssigned=${member.map { it.tasksAssigned }.getOrElse { "unreadable ($it)" }}; " +
+        "waiting: ${store.changes.value.map { "${it.collection}/${it.id}" }}; " +
+        "refused: ${sync.refused.value.map { "${it.change.collection}/${it.change.id}: ${it.reason}" }}"
+  }
+
   /** Breaks if a kick made offline is not shown at once, or not written once online. */
   @Test
   fun aKickMadeOffline_isShownAtOnceAndWrittenOnceOnline() = runBlocking {
@@ -163,15 +179,17 @@ class MemberActionReplayerTest {
     assertFalse(bob in phone.eventsRepository.getEvent(e1).roles)
     assertTrue(phone.tasksRepository.getTask(t1).assignees.isEmpty())
     assertTrue(bob in rolesOnTheServer())
+    val before = "Before the reconnect: ${stateOnTheServer()}"
 
     reconnect()
 
-    assertFalse(bob in rolesOnTheServer())
-    assertTrue(assigneesOnTheServer().isEmpty())
+    val info = "$before. After it: ${stateOnTheServer()}"
+    assertFalse(info, bob in rolesOnTheServer())
+    assertTrue(info, assigneesOnTheServer().isEmpty())
     val kicked = server.usersRepository.getUser(bob)
-    assertTrue(kicked.joinedEvents.isEmpty())
-    assertTrue(kicked.tasksAssigned.isEmpty())
-    assertTrue(sync.refused.value.isEmpty())
+    assertTrue(info, kicked.joinedEvents.isEmpty())
+    assertTrue(info, kicked.tasksAssigned.isEmpty())
+    assertTrue(info, sync.refused.value.isEmpty())
   }
 
   /** Breaks if a member made visitor offline does not get the role and lose their task online. */
@@ -207,11 +225,13 @@ class MemberActionReplayerTest {
     phone.kickMember(e1, carla, bob)
     phone.joinTask(t1, carla)
     assertEquals(listOf(carla), phone.tasksRepository.getTask(t1).assignees.map { it.uid })
+    val before = "Before the reconnect: ${stateOnTheServer()}"
 
     reconnect()
 
-    assertEquals(listOf(carla), assigneesOnTheServer())
-    assertFalse(bob in rolesOnTheServer())
-    assertTrue(sync.refused.value.isEmpty())
+    val info = "$before. After it: ${stateOnTheServer()}"
+    assertEquals(info, listOf(carla), assigneesOnTheServer())
+    assertFalse(info, bob in rolesOnTheServer())
+    assertTrue(info, sync.refused.value.isEmpty())
   }
 }
