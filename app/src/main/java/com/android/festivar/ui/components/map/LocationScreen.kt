@@ -30,6 +30,7 @@ import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
+import com.android.festivar.ui.event.location.EventLocationScreenTestTags
 import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 
@@ -53,6 +54,16 @@ enum class LocationScreenKind(
     val savingIndicatorTag: String,
     val saveErrorTag: String,
 ) {
+  /** The position screen of an event. */
+  EVENT(
+      title = R.string.event_location_title,
+      hint = R.string.event_location_hint,
+      save = R.string.event_location_save,
+      pinKind = MapPinKind.EVENT,
+      saveTag = EventLocationScreenTestTags.SAVE_POSITION,
+      savingIndicatorTag = EventLocationScreenTestTags.SAVING_INDICATOR,
+      saveErrorTag = EventLocationScreenTestTags.SAVE_ERROR,
+  ),
   /** The position screen of a task. */
   TASK(
       title = R.string.task_location_title,
@@ -62,7 +73,7 @@ enum class LocationScreenKind(
       saveTag = TaskLocationScreenTestTags.PLACE_HERE,
       savingIndicatorTag = TaskLocationScreenTestTags.SAVING_INDICATOR,
       saveErrorTag = TaskLocationScreenTestTags.SAVE_ERROR,
-  )
+  ),
 }
 
 /**
