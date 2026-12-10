@@ -1,6 +1,12 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.percentOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -293,6 +299,51 @@ class VoiceNotePlayerTest {
     assertEquals(Duration.ofSeconds(7), seekedTo())
     // The card does not move the note itself: it shows the position it is given again.
     tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:00")
+  }
+
+  /**
+   * Breaks if the time does not follow the finger all along the drag, if dragging a note that is
+   * not playing starts or pauses it, or if the note is not moved where the finger is lifted.
+   */
+  @Test
+  fun dragOnAStoppedNoteFollowsTheFingerThenMovesTheNoteWhereItIsLifted() {
+    show()
+
+    waveform().performTouchInput {
+      down(centerLeft)
+      moveTo(center)
+      // A second move, after the drag has started, so that the finger is followed while it slides.
+      moveTo(percentOffset(0.75f, 0.5f))
+    }
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:10")
+    waveform().performTouchInput { up() }
+
+    verify(exactly = 0) { onTogglePlay() }
+    // 3/4 of a note of 14 s, give or take a pixel.
+    val movedTo = seekedTo().toMillis()
+    assertTrue(movedTo in 10_400..10_600)
+  }
+
+  /**
+   * Breaks if scrolling the page from the waveform moves the note, or leaves the time on the place
+   * the finger touched.
+   */
+  @Test
+  fun scrollingThePageFromTheWaveformDoesNotMoveTheNote() {
+    composeTestRule.setContent {
+      AppTheme {
+        Column(Modifier.height(200.dp).verticalScroll(rememberScrollState())) {
+          PlayerCard(CARD, isPlaying = true)
+          Spacer(Modifier.height(1000.dp))
+        }
+      }
+    }
+
+    waveform().performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+
+    verify(exactly = 0) { onSeek(any()) }
+    verify(exactly = 0) { onTogglePlay() }
+    tag(VoiceNoteTestTags.VOICE_NOTE_DURATION).assertTextEquals("0:14")
   }
 
   /** Breaks if a card that has nothing to play can be moved in. */
