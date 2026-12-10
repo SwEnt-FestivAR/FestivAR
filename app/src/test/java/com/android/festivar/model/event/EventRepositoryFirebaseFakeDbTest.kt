@@ -14,6 +14,7 @@ import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
@@ -318,6 +319,53 @@ class EventRepositoryFirebaseFakeDbTest {
     assertThrows(NotCachedException::class.java) {
       runBlocking { repository(online = false).getEventsForUser("carol") }
     }
+  }
+
+  /**
+   * Breaks if, while an event created offline waits, a member of a stored event that is not cached
+   * hides all the stored events instead of failing the list.
+   */
+  @Test
+  fun getEventsForUser_aMemberNotCached_failsTheListEvenWithAnEventCreatedOffline() = runTest {
+    createdOffline()
+    // Since then, dave joined e1, and was never loaded: offline, Firestore fails his document as
+    // unavailable. The event created offline, without him, can still be read.
+    eventIsStored(
+        mapOf(
+            "members" to listOf("alice", "bob", "dave"),
+            "roles" to mapOf("alice" to "OWNER", "bob" to "STAFF", "dave" to "STAFF"),
+        )
+    )
+    eventsOf("alice", listOf(storedDocument))
+    val dave = mockk<DocumentReference>(relaxed = true)
+    val unavailable =
+        FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE)
+    every { dave.get() } returns Tasks.forException(unavailable)
+    every { dave.get(any<Source>()) } returns Tasks.forException(unavailable)
+    every { users.document("dave") } returns dave
+
+    assertThrows(NotCachedException::class.java) {
+      runBlocking { repository(online = false).getEventsForUser("alice") }
+    }
+  }
+
+  /** Breaks if an event created offline that cannot be read empties the list of its user. */
+  @Test
+  fun getEventsForUser_anEventCreatedOfflineThatCannotBeRead_isLeftOut() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    eventsOf("alice", listOf(storedDocument))
+    // A creation with no owner cannot be read as an event.
+    store.add(
+        PendingChange(
+            id = "c3",
+            collection = EVENT_CREATIONS_COLLECTION,
+            documentId = "e3",
+            kind = PendingChangeKind.ACTION,
+            data = mapOf("members" to listOf("alice")),
+        )
+    )
+
+    assertEquals(listOf(stored), repository(online = false).getEventsForUser("alice"))
   }
 
   /**
