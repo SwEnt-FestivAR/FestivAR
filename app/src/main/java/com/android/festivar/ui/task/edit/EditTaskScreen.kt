@@ -87,7 +87,7 @@ fun EditTaskScreen(
   LaunchedEffect(canEdit) { if (!canEdit) onBack() }
 
   FormBackHandling(
-      isSaving = { false },
+      isSaving = { state.isSaving },
       onBack = onBack,
       discard = taskDiscard(R.string.edit_task_discard_title) { state.needsDiscardConfirmation },
   ) { requestBack ->
@@ -131,6 +131,7 @@ fun EditTaskContent(
               actions = actions,
               labels = TaskFormLabels(R.string.edit_task, R.string.edit_task_save),
               canSubmit = state.canSave,
+              isSaving = state.isSaving,
               errorMsg = state.errorMsg,
               maxAssignError = state.maxAssignError,
               locationSuggestions = locationSuggestions,
