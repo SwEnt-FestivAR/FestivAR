@@ -33,7 +33,6 @@ import com.android.festivar.ui.components.map.FullScreenMapTestTags
 import com.android.festivar.ui.components.map.MapErrorScreen
 import com.android.festivar.ui.components.map.MapLoadingScreen
 import com.android.festivar.ui.components.map.MapPinKind
-import com.android.festivar.ui.components.map.MapPinTestTags
 import com.android.festivar.ui.components.map.PositionChoice
 import com.android.festivar.ui.components.map.PositionContent
 import com.android.festivar.ui.components.map.PositionContentTestTags
@@ -42,8 +41,6 @@ import com.android.festivar.ui.theme.AppTheme
 /** Test tags of the position screen of a task, as written under its Figma frames. */
 object TaskLocationScreenTestTags {
   const val BACK = FullScreenMapTestTags.BACK_BUTTON
-  /** The pin of the task, which a tap puts on the map. */
-  const val CENTRE_PIN = MapPinTestTags.TASK
   const val NAME_FIELD = PositionContentTestTags.NAME_FIELD
   const val PLACE_HERE = "task_location_place_here"
   const val SAVING_INDICATOR = "task_location_saving_indicator"
