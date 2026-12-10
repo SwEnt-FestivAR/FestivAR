@@ -98,6 +98,7 @@ internal fun TaskLocationContent(
   val title = stringResource(R.string.task_location_title)
   val cameraCenter = state.cameraCenter
   when {
+    state.isLoading -> MapLoadingScreen(title, onBack, modifier)
     cameraCenter != null ->
         PositionContent(
             choice = state.choice,
@@ -118,7 +119,6 @@ internal fun TaskLocationContent(
           }
           PlaceHereButton(state.canSave, state.isSaving, onSave)
         }
-    state.isLoading -> MapLoadingScreen(title, onBack, modifier)
     else ->
         MapErrorScreen(
             title = title,
