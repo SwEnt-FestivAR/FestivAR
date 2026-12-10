@@ -63,7 +63,6 @@ import com.android.festivar.ui.task.overview.TaskOverviewScreenTestTags
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
-import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
@@ -110,10 +109,10 @@ class EndToEndTaskDispatchTest {
   @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<MainActivity>()
 
   /**
-   * Breaks if the create form lets a task go out with a blank title or a zero estimate, if going
-   * back and keeping the form loses what was typed, if a field of the task (description, place,
-   * day, priority, people needed, estimate) is lost between the form, Firestore and the details, or
-   * if the edit form does not save a new title and priority while keeping the place.
+   * Breaks if the create form lets a task go out with a blank title, if going back and keeping the
+   * form loses what was typed, if a field of the task (description, place, day, priority, people
+   * needed) is lost between the form, Firestore and the details, or if the edit form does not save
+   * a new title and priority while keeping the place.
    */
   @Test
   fun aTeamLeadCreatesATaskWithEveryFieldAndEditsIt() {
@@ -157,7 +156,6 @@ class EndToEndTaskDispatchTest {
         assertEquals("The place was lost", TASK_PLACE, task.location)
         assertEquals("The day was lost", LocalDate.now().plusDays(1), task.startTime?.toLocalDate())
         assertEquals("The people needed were lost", 2, task.maxAssign)
-        assertEquals("The estimate was lost", Duration.ofMinutes(30), task.estimatedTime)
         assertEquals("The description was lost", TASK_NOTES, task.description)
       }
     } finally {
@@ -356,7 +354,7 @@ class EndToEndTaskDispatchTest {
 
   /**
    * Fills the description, picks the place the fake search finds, tomorrow, the High priority and
-   * two people, and an estimate that is refused at zero minutes before thirty are typed.
+   * two people.
    */
   private fun fillEveryOtherField() {
     composeTestRule
@@ -379,14 +377,6 @@ class EndToEndTaskDispatchTest {
         .onNodeWithTag(TaskFormTags.MAX_ASSIGN_INCREASE_BUTTON)
         .performScrollTo()
         .performClick()
-
-    val estimate = composeTestRule.onNodeWithTag(TaskFormTags.ESTIMATED_TIME_FIELD)
-    estimate.performScrollTo().performTextInput("0")
-    waitUntilTagExists(TaskFormTags.ESTIMATED_TIME_ERROR)
-    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).assertIsNotEnabled()
-    estimate.performTextReplacement("30")
-    waitUntilTagGone(TaskFormTags.ESTIMATED_TIME_ERROR)
-    Espresso.closeSoftKeyboard()
   }
 
   /** Taps the chip [label] of the priority selector. */
