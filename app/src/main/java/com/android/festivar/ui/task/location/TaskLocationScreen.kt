@@ -165,6 +165,14 @@ private fun PlaceHereButton(enabled: Boolean, isSaving: Boolean, onClick: () -> 
   }
 }
 
+/** A loaded screen with a chosen place, for the previews. */
+private val previewState =
+    TaskLocationUiState(
+        choice = PositionChoice(EPFL_LOCATION, "Stage, north corner"),
+        cameraCenter = EPFL_LOCATION,
+        isLoading = false,
+    )
+
 /**
  * Preview with a chosen place, which can be moved and renamed as on the screen: use "Run Preview on
  * Device" to see the map and the pin.
@@ -172,15 +180,34 @@ private fun PlaceHereButton(enabled: Boolean, isSaving: Boolean, onClick: () -> 
 @Preview(showBackground = true)
 @Composable
 internal fun TaskLocationContentPreview() {
-  var state by remember {
-    mutableStateOf(
-        TaskLocationUiState(
-            choice = PositionChoice(EPFL_LOCATION, "Stage, north corner"),
-            cameraCenter = EPFL_LOCATION,
-            isLoading = false,
-        )
-    )
-  }
+  PreviewTaskLocationContent(previewState)
+}
+
+/** Preview while the task loads. */
+@Preview(showBackground = true)
+@Composable
+internal fun TaskLocationLoadingPreview() {
+  PreviewTaskLocationContent(TaskLocationUiState())
+}
+
+/** Preview of a failed load, which offers a retry. */
+@Preview(showBackground = true)
+@Composable
+internal fun TaskLocationLoadErrorPreview() {
+  PreviewTaskLocationContent(TaskLocationUiState(isLoading = false))
+}
+
+/** Preview of a failed save: the chosen place stays, with the error above the button. */
+@Preview(showBackground = true)
+@Composable
+internal fun TaskLocationSaveErrorPreview() {
+  PreviewTaskLocationContent(previewState.copy(errorMsg = R.string.task_location_save_failed))
+}
+
+/** Keeps the place as the screen would, so the pin and the name can be tried on a device. */
+@Composable
+private fun PreviewTaskLocationContent(initialState: TaskLocationUiState) {
+  var state by remember { mutableStateOf(initialState) }
   AppTheme {
     TaskLocationContent(
         state = state,
