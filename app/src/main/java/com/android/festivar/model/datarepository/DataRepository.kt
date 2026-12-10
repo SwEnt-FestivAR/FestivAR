@@ -6,7 +6,9 @@ package com.android.festivar.model.datarepository
 import com.android.festivar.model.audio.AudioRepository
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.MemberAction
@@ -326,7 +328,8 @@ interface DataRepository {
    * Only the members are updated: a user assigned to one of the tasks without being a member of the
    * event keeps the deleted task in [User.tasksAssigned].
    *
-   * The voice notes of the tasks are removed first, as in [deleteTask].
+   * The voice notes of the tasks are removed first, as in [deleteTask], then the voice messages of
+   * the chats, as in [deleteChat].
    *
    * @param eventId The identifier of the [Event] to delete.
    * @throws NoSuchElementException If the event does not exist.
@@ -359,6 +362,7 @@ interface DataRepository {
 
     // Store the changes.
     val unlinkedTasks = removeVoiceNotes(tasks)
+    chatRepository?.let { removeVoiceMessages(it, event.chatIds) }
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
 
@@ -431,11 +435,79 @@ interface DataRepository {
   }
 
   /**
+   * Deletes a message of a chat. For a voice message, the message is deleted first, then its audio
+   * file: if the file cannot be deleted, the message is put back and the failure is thrown. The
+   * message goes first because the deletion of a file cannot be undone.
+   *
+   * @param chatId The identifier of the chat.
+   * @param messageId The identifier of the message to delete.
+   * @throws IllegalStateException If no chat repository is configured.
+   * @throws IllegalArgumentException If the message is not in the chat.
+   * @throws NoSuchElementException If the chat does not exist.
+   * @throws java.io.IOException If the audio file of the voice message could not be deleted.
+   * @throws DataInconsistencyException If the message could not be put back.
+   */
+  suspend fun deleteMessage(chatId: String, messageId: String) {
+    val repository =
+        chatRepository ?: throw IllegalStateException("Chat repository is not configured.")
+
+    val message = repository.getChat(chatId).messages.firstOrNull { it.messageId == messageId }
+    val content = message?.content
+    if (content is MessageContent.Voice) {
+      removeVoiceMessage(repository, chatId, message, content)
+    } else {
+      repository.deleteMessage(chatId, messageId)
+    }
+  }
+
+  /** Deletes the voice message [message], then its audio file, or neither (see [deleteMessage]). */
+  private suspend fun removeVoiceMessage(
+      repository: ChatRepository,
+      chatId: String,
+      message: ChatMessage,
+      content: MessageContent.Voice,
+  ) {
+    repository.deleteMessage(chatId, message.messageId)
+    try {
+      audioRepository.delete(content.voiceNote.audioUrl)
+    } catch (e: Exception) {
+      rollback(listOf { repository.addMessage(chatId, message) }, e)
+      throw e
+    }
+  }
+
+  /** Removes the voice messages of [chat] one after the other, and returns what is left of it. */
+  private suspend fun removeVoiceMessages(repository: ChatRepository, chat: Chat): Chat =
+      chat.messages.fold(chat) { left, message ->
+        val content = message.content as? MessageContent.Voice ?: return@fold left
+        removeVoiceMessage(repository, chat.chatId, message, content)
+        left.deleteMessage(message.messageId)
+      }
+
+  /** Removes the voice messages of the chats [chatIds]. A chat that is not stored is skipped. */
+  private suspend fun removeVoiceMessages(repository: ChatRepository, chatIds: List<String>) {
+    for (chatId in chatIds) {
+      val chat =
+          try {
+            repository.getChat(chatId)
+          } catch (_: NoSuchElementException) {
+            // Events stored before chatIds existed may have no linked chat.
+            continue
+          }
+      removeVoiceMessages(repository, chat)
+    }
+  }
+
+  /**
    * Deletes a chat and removes its identifier from the event that owns it.
+   *
+   * Its voice messages are removed first, as in [deleteMessage]. If one cannot be, the chat is not
+   * deleted and the voice messages already removed stay removed.
    *
    * @param chatId The identifier of the chat to delete.
    * @throws IllegalStateException If no chat repository is configured.
    * @throws NoSuchElementException If the chat or its event does not exist.
+   * @throws java.io.IOException If the audio file of a voice message could not be deleted.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun deleteChat(chatId: String) {
@@ -446,10 +518,11 @@ interface DataRepository {
     val event = eventsRepository.getEvent(chat.eventId)
     val newEvent = event.removeChatId(chatId)
 
+    val unlinkedChat = removeVoiceMessages(repository, chat)
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
       repository.deleteChat(chatId)
-      undoProcess.addFirst { repository.addChat(chat) }
+      undoProcess.addFirst { repository.addChat(unlinkedChat) }
 
       eventsRepository.editEvent(event.eventId, newEvent)
       undoProcess.addFirst { eventsRepository.editEvent(event.eventId, event) }

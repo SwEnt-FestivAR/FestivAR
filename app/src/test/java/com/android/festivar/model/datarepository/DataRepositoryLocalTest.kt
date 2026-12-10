@@ -5,8 +5,10 @@ package com.android.festivar.model.datarepository
 
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
+import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
@@ -648,6 +650,111 @@ class DataRepositoryLocalTest {
     val urlsStillListed =
         listOf("t1", "t4").mapNotNull { tasksRepository.getTask(it).voiceNote?.audioUrl }
     assertEquals(listOf(AUDIO_URL, T4_AUDIO_URL).filter { it != deleted }, urlsStillListed)
+    assertTrue(runCatching { eventsRepository.getEvent("e1") }.isSuccess)
+  }
+
+  // ********************************* chat voice messages ********************************* //
+
+  private val textMessage = ChatMessage("m1", "alice", start, MessageContent.Text("Hello"))
+  private val voiceMessage =
+      ChatMessage(
+          "m2",
+          "alice",
+          start.plusMinutes(1),
+          MessageContent.Voice(
+              VoiceNote("v9", CHAT_AUDIO_URL, Duration.ofSeconds(3), start, emptyList())
+          ),
+      )
+  private val storedChat = Chat("chat-1", "e1", messages = listOf(textMessage, voiceMessage))
+
+  /** Stores [storedChat] in e1 and makes the data repository use it. */
+  private suspend fun useChatWithVoiceMessage(): ChatRepositoryLocal {
+    val chats = ChatRepositoryLocal(listOf(storedChat))
+    eventsRepository.editEvent("e1", e1.copy(chatIds = listOf("chat-1")))
+    dataRepository = repositoryWith(chatRepository = chats)
+    return chats
+  }
+
+  /** Breaks if the audio file of a voice message is deleted while the message still links it. */
+  @Test
+  fun deleteMessage_voiceMessage_deletesTheMessageThenItsAudioFile() = runTest {
+    val chats = useChatWithVoiceMessage()
+    var messagesWhenDeleting: List<ChatMessage>? = null
+    audioRepository.onDelete = {
+      messagesWhenDeleting = runBlocking { chats.getChat("chat-1").messages }
+    }
+
+    dataRepository.deleteMessage("chat-1", "m2")
+
+    assertEquals(listOf(textMessage), messagesWhenDeleting)
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if deleting a text message touches the storage. */
+  @Test
+  fun deleteMessage_textMessage_deletesNoAudioFile() = runTest {
+    val chats = useChatWithVoiceMessage()
+
+    dataRepository.deleteMessage("chat-1", "m1")
+
+    assertEquals(listOf(voiceMessage), chats.getChat("chat-1").messages)
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a voice message is lost although its audio file could not be deleted. */
+  @Test
+  fun deleteMessage_audioFileNotDeletable_putsTheMessageBack() = runTest {
+    val chats = useChatWithVoiceMessage()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) {
+      runBlocking { dataRepository.deleteMessage("chat-1", "m2") }
+    }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+  }
+
+  /** Breaks if deleting a chat leaves the audio of its voice messages in the storage. */
+  @Test
+  fun deleteChat_deletesTheAudioFilesOfItsVoiceMessages() = runTest {
+    useChatWithVoiceMessage()
+
+    dataRepository.deleteChat("chat-1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if a chat is deleted although an audio file of its messages could not be deleted. */
+  @Test
+  fun deleteChat_audioFileNotDeletable_keepsTheChatAndItsMessages() = runTest {
+    val chats = useChatWithVoiceMessage()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteChat("chat-1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertEquals(listOf("chat-1"), eventsRepository.getEvent("e1").chatIds)
+  }
+
+  /** Breaks if deleting an event leaves the audio of its chats in the storage. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesOfItsChats() = runTest {
+    useChatWithVoiceMessage()
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if an event is deleted although an audio file of its chats could not be deleted. */
+  @Test
+  fun deleteEvent_chatAudioFileNotDeletable_keepsTheEventAndTheMessage() = runTest {
+    val chats = useChatWithVoiceMessage()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteEvent("e1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
     assertTrue(runCatching { eventsRepository.getEvent("e1") }.isSuccess)
   }
 
@@ -1465,5 +1572,6 @@ class DataRepositoryLocalTest {
   private companion object {
     const val AUDIO_URL = "https://fake/t1/1.m4a"
     const val T4_AUDIO_URL = "https://fake/t4/1.m4a"
+    const val CHAT_AUDIO_URL = "https://fake/chat-1/1.m4a"
   }
 }

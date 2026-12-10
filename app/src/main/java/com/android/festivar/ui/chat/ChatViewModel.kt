@@ -697,7 +697,7 @@ class ChatViewModel(
         removeDeletedMessage(messageId)
         return
       }
-      chatRepository.deleteMessage(chatId, messageId)
+      dataRepository.deleteMessage(chatId, messageId)
       removeDeletedMessage(messageId)
     } catch (e: ChatUnavailableException) {
       closeUnavailableChat()
