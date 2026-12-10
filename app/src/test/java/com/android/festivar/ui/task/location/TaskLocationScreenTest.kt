@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.task.location
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -26,6 +28,7 @@ import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.components.map.PositionChoice
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -175,9 +178,13 @@ class TaskLocationScreenTest {
 
   /**
    * A ViewModel for "lead", who can edit the task, or for "staff", who cannot. Its first
-   * [failedReads] reads of the task fail.
+   * [failedReads] reads of the task fail, and its writes wait for [editGate] when there is one.
    */
-  private fun viewModel(userId: String, failedReads: Int = 0): TaskLocationViewModel {
+  private fun viewModel(
+      userId: String,
+      failedReads: Int = 0,
+      editGate: CompletableDeferred<Unit>? = null,
+  ): TaskLocationViewModel {
     val start = ZonedDateTime.now().plusDays(1)
     val event =
         Event(
@@ -201,6 +208,11 @@ class TaskLocationScreenTest {
           override suspend fun getTask(taskId: String): Task {
             if (failures-- > 0) throw IllegalStateException("offline")
             return tasks.getTask(taskId)
+          }
+
+          override suspend fun editTask(taskId: String, newValue: Task) {
+            editGate?.await()
+            tasks.editTask(taskId, newValue)
           }
         }
     return TaskLocationViewModel(
@@ -247,6 +259,46 @@ class TaskLocationScreenTest {
 
     node(MapStateScreenTestTags.RETRY).assertDoesNotExist()
     composeTestRule.runOnIdle { assertEquals(EPFL_LOCATION, viewModel.uiState.value.cameraCenter) }
+  }
+
+  /** Breaks if the back arrow or system back leaves the screen while the place is saved. */
+  @Test
+  fun screen_whileSaving_backDoesNotLeave() {
+    val viewModel = viewModel("lead", editGate = CompletableDeferred())
+    var backs = 0
+    lateinit var dispatcher: OnBackPressedDispatcher
+    composeTestRule.setContent {
+      dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      AppTheme { TaskLocationScreen(viewModel, onBack = { backs++ }, onSaved = {}) }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle { viewModel.placeAt(EPFL_LOCATION) }
+    node(TaskLocationScreenTestTags.NAME_FIELD).performTextInput("Stage")
+    node(TaskLocationScreenTestTags.PLACE_HERE).performClick()
+    node(TaskLocationScreenTestTags.SAVING_INDICATOR).assertIsDisplayed()
+
+    node(TaskLocationScreenTestTags.BACK).performClick()
+    composeTestRule.runOnIdle { dispatcher.onBackPressed() }
+
+    composeTestRule.runOnIdle { assertEquals(0, backs) }
+  }
+
+  /** Breaks if the back arrow or system back no longer leaves a screen which is not saving. */
+  @Test
+  fun screen_whenNotSaving_backLeaves() {
+    val viewModel = viewModel("lead")
+    var backs = 0
+    lateinit var dispatcher: OnBackPressedDispatcher
+    composeTestRule.setContent {
+      dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      AppTheme { TaskLocationScreen(viewModel, onBack = { backs++ }, onSaved = {}) }
+    }
+    composeTestRule.waitForIdle()
+
+    node(TaskLocationScreenTestTags.BACK).performClick()
+    composeTestRule.runOnIdle { dispatcher.onBackPressed() }
+
+    composeTestRule.runOnIdle { assertEquals(2, backs) }
   }
 
   /** Breaks if a member who cannot edit the task stays on the screen, or is sent back twice. */
