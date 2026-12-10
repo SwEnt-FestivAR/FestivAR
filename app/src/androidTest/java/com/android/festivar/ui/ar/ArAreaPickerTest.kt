@@ -260,4 +260,34 @@ class ArAreaPickerTest {
 
     assertEquals(1, removedShown)
   }
+
+  // The previews.
+
+  /** Breaks if the preview of the pill no longer builds. */
+  @Test
+  fun thePickerPreviewRenders() {
+    composeTestRule.setContent { ArAreaPickerPreview() }
+    node(ArAreaTestTags.PICKER).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of an area deleted elsewhere no longer builds. */
+  @Test
+  fun theRemovedPreviewRenders() {
+    composeTestRule.setContent { ArAreaRemovedPreview() }
+    node(ArAreaTestTags.REMOVED).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of the name dialog no longer builds. */
+  @Test
+  fun theNameDialogPreviewRenders() {
+    composeTestRule.setContent { ArAreaNameDialogPreview() }
+    node(ArAreaTestTags.NAME).assertIsDisplayed()
+  }
+
+  /** Breaks if the preview of the question before a delete no longer builds. */
+  @Test
+  fun theDeleteDialogPreviewRenders() {
+    composeTestRule.setContent { ArAreaDeleteDialogPreview() }
+    node(ArAreaTestTags.DELETE_CONFIRM).assertIsDisplayed()
+  }
 }
