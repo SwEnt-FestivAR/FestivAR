@@ -609,7 +609,7 @@ private fun ChatMessagesList(
  * Bottom bar component for entering and sending text messages or attaching/previewing images.
  *
  * @param canSend Whether sending messages is enabled in current state.
- * @param isSending Whether a message is sending; the field and the image removal are disabled.
+ * @param isSending Whether a message is sending; the selected image cannot be removed then.
  * @param selectedImageUri Currently selected pending image URI, if any.
  * @param textInput Current message draft.
  * @param onTextInputChange Callback invoked when the draft text changes.
@@ -708,7 +708,7 @@ private fun ChatInputBar(
       OutlinedTextField(
           value = textInput,
           onValueChange = { onTextInputChange(it.take(CHAT_MESSAGE_MAX_LENGTH)) },
-          enabled = canSend && !isSending,
+          enabled = canSend,
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
