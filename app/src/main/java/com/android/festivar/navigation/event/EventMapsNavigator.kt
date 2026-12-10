@@ -3,7 +3,10 @@ package com.android.festivar.navigation.event
 
 import androidx.navigation.NavHostController
 
-/** Where the full-screen map of an event can go: back to where it was opened from. */
-class EventMapNavigator(private val navController: NavHostController) {
+/**
+ * Where the full-screen maps of an event, its map and its position screen, can go: back to where
+ * they were opened from.
+ */
+class EventMapsNavigator(private val navController: NavHostController) {
   val onBack: () -> Unit = { navController.popBackStack() }
 }

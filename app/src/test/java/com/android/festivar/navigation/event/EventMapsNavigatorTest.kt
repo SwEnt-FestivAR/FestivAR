@@ -6,11 +6,11 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.junit.Test
 
-class EventMapNavigatorTest {
+class EventMapsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
-  private val navigator = EventMapNavigator(navController)
+  private val navigator = EventMapsNavigator(navController)
 
-  /** Breaks if back from the event map does not pop the back stack. */
+  /** Breaks if back from a map of the event does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
