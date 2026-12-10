@@ -23,7 +23,7 @@ On this screen a user changes the name and the members of an existing chat. It u
 - `EditChatScreen(viewModel, onBack, onChatSaved, modifier)` renders the shared `ChatFormScreen`, which wraps `ChatFormContent` in `FormBackHandling` with no discard dialog.
 - `EditChatViewModel(chatId, currentUserId, dataRepository)`: `load()`, `updateName(name)`, `toggleMember(userId)` and `saveChat()`. Edits are ignored while a save runs or once it succeeded.
 - `EditChatUiState` has the fields of `ChatFormUiState`, plus `chat` and `errorMsg`. `canSave` needs a loaded chat and a form that can be submitted.
-- `saveChat()` saves once at a time. It writes the chat **as it was loaded**, with the new name and members, through `ChatRepository.editChat`.
+- `saveChat()` saves once at a time. It passes the chat as loaded, with the new name and members, to `ChatRepository.editChat`. The Firestore repository writes only `name` and `members`, so messages sent meanwhile are kept.
 
 ## Navigation
 
