@@ -22,6 +22,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.ar.ArAvailability
 import com.android.festivar.model.ar.ArSupport
+import com.android.festivar.model.ar.ArSupportProvider
 import com.android.festivar.model.authentication.FakeAuthRepository
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepositoryLocal
@@ -40,7 +41,6 @@ import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.navigation.AppScreens
 import com.android.festivar.navigation.chat.chatGraph
 import com.android.festivar.ui.ar.ArEntryTestTags
-import com.android.festivar.ui.ar.ArEntryViewModel
 import com.android.festivar.ui.ar.ArViewModel
 import com.android.festivar.ui.chat.ChatScreenTestTags
 import com.android.festivar.ui.components.datetime.DateTimeRange
@@ -62,9 +62,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +74,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EventNavGraphTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  /** The checks of the way in answer here: the real ones ask ARCore, which a unit test lacks. */
+  @Before
+  fun answerTheArCheck() {
+    ArSupportProvider.override = ArSupport { ArAvailability.UNSUPPORTED }
+  }
+
+  @After
+  fun forgetTheArCheck() {
+    ArSupportProvider.override = null
+  }
 
   /**
    * Breaks if the AR route and `AppScreens.ar` no longer agree on the event or on the title (a
@@ -109,16 +122,7 @@ class EventNavGraphTest {
         }
       }
     }
-    composeTestRule.runOnIdle {
-      navController.navigate(AppScreens.ar(eventId, title))
-      // The checks of the way in are answered here, before the destination is drawn: the real
-      // ones ask ARCore, which a unit test does not have.
-      val arEntry = viewModelFactory {
-        initializer { ArEntryViewModel(ArSupport { ArAvailability.UNSUPPORTED }) }
-      }
-      ViewModelProvider(checkNotNull(navController.currentBackStackEntry), arEntry)[
-          ArEntryViewModel::class.java]
-    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.ar(eventId, title)) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
           .onAllNodesWithTag(ArEntryTestTags.UNAVAILABLE_TITLE)
@@ -185,15 +189,7 @@ class EventNavGraphTest {
         }
       }
     }
-    composeTestRule.runOnIdle {
-      navController.navigate(AppScreens.ar(eventId, event.title))
-      // The checks of the way in answer here: the real ones ask ARCore, which is not here.
-      val arEntry = viewModelFactory {
-        initializer { ArEntryViewModel(ArSupport { ArAvailability.UNSUPPORTED }) }
-      }
-      ViewModelProvider(checkNotNull(navController.currentBackStackEntry), arEntry)[
-          ArEntryViewModel::class.java]
-    }
+    composeTestRule.runOnIdle { navController.navigate(AppScreens.ar(eventId, event.title)) }
     composeTestRule.waitForIdle()
 
     // The view model the destination built, read back from its entry: a factory that fails

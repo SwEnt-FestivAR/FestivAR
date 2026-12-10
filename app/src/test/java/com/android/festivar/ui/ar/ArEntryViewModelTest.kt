@@ -27,14 +27,14 @@ class ArEntryViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel(answer: ArAvailability) = ArEntryViewModel(ArSupport { answer })
+  private fun viewModel(answer: ArAvailability) = arEntry(ArSupport { answer })
 
   /** Breaks if the screen leaves the loading state before the availability check has answered. */
   @Test
   fun theStateIsCheckingWhileTheAvailabilityCheckRuns() {
     val answer = CompletableDeferred<ArAvailability>()
     val vm =
-        ArEntryViewModel(
+        arEntry(
             object : ArSupport {
               override suspend fun check() = answer.await()
             }
@@ -81,8 +81,7 @@ class ArEntryViewModelTest {
   /** Breaks if coming back from the install with the AR services there does not go on. */
   @Test
   fun checkingAgainAfterTheInstallGoesOn() {
-    val vm =
-        ArEntryViewModel(ArSupportSequence(ArAvailability.NEEDS_INSTALL, ArAvailability.SUPPORTED))
+    val vm = arEntry(ArSupportSequence(ArAvailability.NEEDS_INSTALL, ArAvailability.SUPPORTED))
     vm.onCameraChecked(granted = true)
     assertEquals(ArEntryUiState.NeedsInstall, vm.uiState.value)
 
@@ -94,7 +93,7 @@ class ArEntryViewModelTest {
   /** Breaks if an install the user cancelled is forgotten, and the AR view starts without it. */
   @Test
   fun checkingAgainAfterACancelledInstallStillAsksForIt() {
-    val vm = ArEntryViewModel(ArSupportSequence(ArAvailability.NEEDS_INSTALL))
+    val vm = arEntry(ArSupportSequence(ArAvailability.NEEDS_INSTALL))
     vm.onCameraChecked(granted = true)
 
     vm.retry()
@@ -129,7 +128,7 @@ class ArEntryViewModelTest {
   @Test
   fun aCheckThatThrowsIsUnavailableWithARetry() {
     val vm =
-        ArEntryViewModel(
+        arEntry(
             object : ArSupport {
               override suspend fun check(): ArAvailability = throw IllegalStateException("boom")
             }
@@ -367,7 +366,7 @@ class ArEntryViewModelTest {
     val second = CompletableDeferred<ArAvailability>()
     var checks = 0
     val vm =
-        ArEntryViewModel(
+        arEntry(
             object : ArSupport {
               override suspend fun check() = (if (checks++ == 0) first else second).await()
             }
@@ -403,7 +402,7 @@ class ArEntryViewModelTest {
   @Test
   fun tryingAgainAfterCouldNotTellCanReachReady() {
     val support = ArSupportSequence(ArAvailability.UNKNOWN, ArAvailability.SUPPORTED)
-    val vm = ArEntryViewModel(support)
+    val vm = arEntry(support)
     vm.onCameraChecked(granted = true)
 
     vm.retry()
@@ -416,7 +415,7 @@ class ArEntryViewModelTest {
   @Test
   fun couldNotTellTwiceStillOffersARetry() {
     val support = ArSupportSequence(ArAvailability.UNKNOWN)
-    val vm = ArEntryViewModel(support)
+    val vm = arEntry(support)
     vm.onCameraChecked(granted = false)
 
     vm.retry()
@@ -431,7 +430,7 @@ class ArEntryViewModelTest {
     val answer = CompletableDeferred<ArAvailability>()
     var checks = 0
     val vm =
-        ArEntryViewModel(
+        arEntry(
             object : ArSupport {
               override suspend fun check() =
                   if (checks++ == 0) ArAvailability.UNKNOWN else answer.await()

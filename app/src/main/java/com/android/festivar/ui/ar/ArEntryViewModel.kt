@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.model.ar.ArAvailability
 import com.android.festivar.model.ar.ArSupport
+import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.model.event.role.Permission
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,13 @@ sealed interface ArEntryUiState {
 
   /** AR can run and the camera is granted. */
   data object Ready : ArEntryUiState
+
+  /**
+   * The role of the user in the event does not let them see the AR view, or they are not a member
+   * of it, or the event exists no more. The route leaves with no message, as the other screens of
+   * the app do for a refused user.
+   */
+  data object Refused : ArEntryUiState
 }
 
 /**
@@ -54,11 +63,32 @@ sealed interface ArEntryUiState {
  * [ArEntryUiState.NeedsInstall], so that the AR view never starts without them. Otherwise the state
  * is [ArEntryUiState.Checking] until both answers are in, then [ArEntryUiState.Ready] with the
  * camera granted or [ArEntryUiState.NeedsCamera] without it.
+ *
+ * Before any of that, the role of [userId] in [eventId] must have [Permission.CAN_SEE_AR]. It is
+ * read from [eventsRepository] when built, on [retry], and on [checkRole], which the route calls
+ * each time the screen comes back. A refusal gives [ArEntryUiState.Refused] whatever the phone,
+ * even while the AR view is open. Until the role is known the state stays
+ * [ArEntryUiState.Checking]; a first read that fails gives [ArEntryUiState.Unavailable] with a
+ * retry, and a later read that fails keeps the answer of the one before.
+ *
+ * @param arSupport tells whether this phone can show AR.
+ * @param eventId the event whose AR view is opened.
+ * @param userId the signed-in user, whose role in the event decides whether they may see it.
+ * @param eventsRepository where the event, and the role of the user in it, is read.
  */
-class ArEntryViewModel(private val arSupport: ArSupport) : ViewModel() {
+class ArEntryViewModel(
+    private val arSupport: ArSupport,
+    private val eventId: String,
+    private val userId: String,
+    private val eventsRepository: EventsRepository,
+) : ViewModel() {
   private var availability: ArAvailability? = null
   private var cameraGranted: Boolean? = null
   private var refusedForGood = false
+  // Whether the role lets the user see the AR view; null until a read answered.
+  private var mayOpen: Boolean? = null
+  // The read of the role failed and no read answered before it.
+  private var roleUnknown = false
 
   private val _uiState = MutableStateFlow<ArEntryUiState>(ArEntryUiState.Checking)
 
@@ -66,19 +96,48 @@ class ArEntryViewModel(private val arSupport: ArSupport) : ViewModel() {
   val uiState: StateFlow<ArEntryUiState> = _uiState.asStateFlow()
 
   private var checkJob: Job? = null
+  private var roleJob: Job? = null
 
   init {
     checkAvailability()
+    checkRole()
   }
 
   /**
    * Runs the availability check again: after it could not tell, or when the user comes back from
-   * the install of Google Play Services for AR.
+   * the install of Google Play Services for AR. The role is read again too.
    */
   fun retry() {
     availability = null
+    roleUnknown = false
     publish()
     checkAvailability()
+    checkRole()
+  }
+
+  /**
+   * Reads the role of the user in the event again, as the route does each time the screen comes
+   * back: it may have been lowered meanwhile. A read still running is cancelled first.
+   */
+  fun checkRole() {
+    roleJob?.cancel()
+    roleJob = viewModelScope.launch {
+      try {
+        val event = eventsRepository.getEvent(eventId)
+        // A non-member is refused, instead of the exception thrown by Event.canAct.
+        mayOpen = userId in event.roles && event.canAct(userId, Permission.CAN_SEE_AR)
+        roleUnknown = false
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: NoSuchElementException) {
+        // The event exists no more: there is nothing to show.
+        mayOpen = false
+      } catch (e: Exception) {
+        Log.w(LOG_TAG, "Reading the role in the event failed", e)
+        roleUnknown = mayOpen == null
+      }
+      publish()
+    }
   }
 
   /**
@@ -137,6 +196,9 @@ class ArEntryViewModel(private val arSupport: ArSupport) : ViewModel() {
   private fun publish() {
     _uiState.value =
         when {
+          mayOpen == false -> ArEntryUiState.Refused
+          roleUnknown -> ArEntryUiState.Unavailable(canRetry = true)
+          mayOpen == null -> ArEntryUiState.Checking
           availability == ArAvailability.UNSUPPORTED -> ArEntryUiState.Unavailable(canRetry = false)
           availability == ArAvailability.UNKNOWN -> ArEntryUiState.Unavailable(canRetry = true)
           availability == ArAvailability.NEEDS_INSTALL -> ArEntryUiState.NeedsInstall

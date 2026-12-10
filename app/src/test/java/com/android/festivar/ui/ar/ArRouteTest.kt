@@ -83,7 +83,7 @@ class ArRouteTest {
   private fun setRoute(cameraGranted: Boolean = true, viewModel: ArViewModel? = null) {
     if (cameraGranted) shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
     val entry =
-        ArEntryViewModel(
+        arEntry(
             ArSupport {
               checks++
               ArAvailability.SUPPORTED
