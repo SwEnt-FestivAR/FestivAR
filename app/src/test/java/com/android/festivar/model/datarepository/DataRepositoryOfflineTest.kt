@@ -2,6 +2,7 @@
 package com.android.festivar.model.datarepository
 
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
@@ -642,5 +643,78 @@ class DataRepositoryOfflineTest {
         TaskAction(TaskActionType.CREATE, "t2", "bob", t2.toStoredData()),
         TaskAction.fromPendingChange(store.changes.value.last()),
     )
+  }
+
+  /** An edit of the chat [chatId] adding carol, waiting in the store. */
+  private suspend fun chatEditWaits(chatId: String) {
+    store.add(
+        PendingChange(
+            "edit-$chatId",
+            CHAT_COLLECTION_PATH,
+            chatId,
+            PendingChangeKind.EDIT,
+            mapOf("members" to listOf("alice", "bob", "carol")),
+            baseData = emptyMap(),
+        )
+    )
+  }
+
+  /** The chat `e1` of `e1`, stored with alice and bob. */
+  private suspend fun chatOfE1(): ChatRepositoryLocal {
+    val chats = ChatRepositoryLocal()
+    chats.addChat(Chat(chatId = "e1", eventId = "e1", members = listOf("alice", "bob")))
+    return chats
+  }
+
+  /**
+   * Breaks if a kick made online is written while an edit of a chat of the event waits: the phone
+   * shows the members of that chat as the edit leaves them, and would remove the member from a chat
+   * where the server does not have them yet.
+   */
+  @Test
+  fun online_aKickWaitsBehindAnEditOfAChatOfItsEvent() = runTest {
+    online = true
+    val chats = chatOfE1()
+    chatEditWaits("e1")
+    val before = snapshot()
+
+    repository(chats = chats).kickMember("e1", "alice", "bob")
+
+    assertEquals(before, snapshot())
+    assertEquals(listOf("alice", "bob"), chats.getChat("e1").members)
+    assertEquals(
+        listOf(MemberAction(MemberActionType.KICK, "e1", "alice", "bob")),
+        store.waitingMemberActions(),
+    )
+  }
+
+  /** Breaks if a member can quit the event while an edit of one of its chats still waits. */
+  @Test
+  fun online_quittingWhileAnEditOfAChatOfTheEventWaits_throwsAndWritesNothing() = runTest {
+    online = true
+    val chats = chatOfE1()
+    chatEditWaits("e1")
+    val before = snapshot()
+
+    assertThrows(IllegalStateException::class.java) {
+      runBlocking { repository(chats = chats).quitEvent("e1", "bob") }
+    }
+    assertEquals(before, snapshot())
+    assertEquals(listOf("alice", "bob"), chats.getChat("e1").members)
+  }
+
+  /** Breaks if an edit of a chat of another event holds back a kick or a member quitting. */
+  @Test
+  fun online_anEditOfAChatOfAnotherEvent_holdsBackNoMember() = runTest {
+    online = true
+    val chats = chatOfE1()
+    chatEditWaits("c9")
+    val repository = repository(chats = chats)
+
+    repository.kickMember("e1", "alice", "bob")
+
+    assertEquals(listOf("alice"), chats.getChat("e1").members)
+    assertEquals(listOf(alice.uid), events.getEvent("e1").members.map { it.uid })
+    assertEquals(1, store.changes.value.size)
   }
 }
