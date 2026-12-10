@@ -6,6 +6,7 @@ import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
 import com.android.festivar.model.chat.Chat
 import com.android.festivar.model.chat.ChatRepository
+import com.android.festivar.model.chat.waitingMessages
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
 import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
 import com.android.festivar.model.event.Event
@@ -126,6 +127,12 @@ interface DataRepository {
   private fun isChatEditWaiting(chatIds: List<String>): Boolean {
     val store = pendingChanges ?: return false
     return chatIds.any { store.isWaiting(CHAT_COLLECTION_PATH, it) }
+  }
+
+  /** Whether a message of [userId] to one of the chats [chatIds] still waits to be sent. */
+  private fun isMessageOfWaiting(userId: String, chatIds: List<String>): Boolean {
+    val store = pendingChanges ?: return false
+    return chatIds.any { chatId -> store.waitingMessages(chatId).any { it.authorId == userId } }
   }
 
   /** Whether an action or an edit of the task [taskId] still waits to be sent. */
@@ -529,9 +536,9 @@ interface DataRepository {
    * @param userId The [User.uid] of the user quitting it.
    * @throws NoSuchElementException If the event or the user does not exist.
    * @throws IllegalArgumentException If the user is not a member of the event or is its owner.
-   * @throws IllegalStateException If a change of a task the user is assigned to or an edit of a
-   *   chat of the event is still waiting to be sent, or if the event cannot be written now (see
-   *   [checkEventCanBeWritten]). Nothing is written then.
+   * @throws IllegalStateException If a change of a task the user is assigned to, an edit of a chat
+   *   of the event or a message of the user to one of its chats is still waiting to be sent, or if
+   *   the event cannot be written now (see [checkEventCanBeWritten]). Nothing is written then.
    * @throws DataInconsistencyException If a write failed and could not be fully undone.
    */
   suspend fun quitEvent(eventId: String, userId: String) {
@@ -570,6 +577,10 @@ interface DataRepository {
       checkEventCanBeWritten(eventId)
       check(!isChatEditWaiting(event.chatIds)) {
         "A change of a chat of this event is still being sent."
+      }
+      // Sent after the member left, these messages would be refused.
+      check(!isMessageOfWaiting(userId, event.chatIds)) {
+        "A message to a chat of this event is still being sent."
       }
     } else if (keptForLater(kick, changedTaskIds(tasks, newTasks), event.chatIds)) return
 
