@@ -63,6 +63,7 @@ internal fun ArCamera(viewModel: ArViewModel) {
       groundTap = state.groundTap,
       compassHeadingDegrees = state.compassHeadingDegrees,
       placements = state.placements,
+      showsAnchor = state.anchorPlaced,
       onSessionStarted = viewModel::onSessionStarted,
       onSessionResumed = viewModel::onSessionResumed,
       onPlaneFound = viewModel::onPlaneFound,
@@ -93,6 +94,8 @@ internal fun ArCamera(viewModel: ArViewModel) {
  * @param compassHeadingDegrees the latest heading of the camera given by the compass, `null` when
  *   there is none.
  * @param placements the boxes to draw around the anchor.
+ * @param showsAnchor whether the anchor is drawn: not once the user moved to another area, whose
+ *   anchor is still to be placed.
  * @param onSessionStarted called when a new AR session is created.
  * @param onSessionResumed called when the session runs again, after a pause or a failure.
  * @param onPlaneFound called once per session, when the first piece of ground is tracked.
@@ -111,6 +114,7 @@ private fun ArCamera(
     groundTap: GroundTap,
     compassHeadingDegrees: Double?,
     placements: List<ArObjectPlacement>,
+    showsAnchor: Boolean,
     onSessionStarted: () -> Unit,
     onSessionResumed: () -> Unit,
     onPlaneFound: () -> Unit,
@@ -220,47 +224,51 @@ private fun ArCamera(
               }
           ),
   ) {
-    anchor?.let {
-      // A moved anchor gets a new node, and what hangs from it must be built again under it:
-      // without the key it stays under the node of the old anchor, which is gone, and disappears.
-      key(it) {
-        AnchorNode(anchor = it) {
-          SphereNode(
-              radius = MARKER_RADIUS_METERS,
-              materialInstance = markerMaterial,
-              // Resting on the ground, not half sunk in it.
-              position = Position(y = MARKER_RADIUS_METERS),
-          )
-          placements.forEach { placement ->
-            // One node per object: Compose adds, moves and removes it alone.
-            key(placement.objectId) {
-              val height = placement.size.heightMeters.toFloat()
-              val x = placement.placement.x.toFloat()
-              val z = placement.placement.z.toFloat()
-              CubeNode(
-                  size =
-                      Size(
-                          placement.size.widthMeters.toFloat(),
-                          height,
-                          placement.size.depthMeters.toFloat(),
-                      ),
-                  materialInstance = if (placement.selected) selectedBoxMaterial else boxMaterial,
-                  position = Position(x = x, y = height * HALF, z = z),
-                  rotation = Rotation(y = placement.placement.yawDegrees.toFloat()),
-                  apply = { name = placement.objectId },
+    anchor
+        ?.takeIf { showsAnchor }
+        ?.let {
+          // A moved anchor gets a new node, and what hangs from it must be built again under it:
+          // without the key it stays under the node of the old anchor, which is gone, and
+          // disappears.
+          key(it) {
+            AnchorNode(anchor = it) {
+              SphereNode(
+                  radius = MARKER_RADIUS_METERS,
+                  materialInstance = markerMaterial,
+                  // Resting on the ground, not half sunk in it.
+                  position = Position(y = MARKER_RADIUS_METERS),
               )
-              TextNode(
-                  text = placement.name,
-                  fontSize = remember(placement.name) { objectLabelFontSize(placement.name) },
-                  position = Position(x = x, y = height + LABEL_GAP_METERS, z = z),
-                  cameraPositionProvider = { cameraNode.worldPosition },
-                  apply = { name = placement.objectId },
-              )
+              placements.forEach { placement ->
+                // One node per object: Compose adds, moves and removes it alone.
+                key(placement.objectId) {
+                  val height = placement.size.heightMeters.toFloat()
+                  val x = placement.placement.x.toFloat()
+                  val z = placement.placement.z.toFloat()
+                  CubeNode(
+                      size =
+                          Size(
+                              placement.size.widthMeters.toFloat(),
+                              height,
+                              placement.size.depthMeters.toFloat(),
+                          ),
+                      materialInstance =
+                          if (placement.selected) selectedBoxMaterial else boxMaterial,
+                      position = Position(x = x, y = height * HALF, z = z),
+                      rotation = Rotation(y = placement.placement.yawDegrees.toFloat()),
+                      apply = { name = placement.objectId },
+                  )
+                  TextNode(
+                      text = placement.name,
+                      fontSize = remember(placement.name) { objectLabelFontSize(placement.name) },
+                      position = Position(x = x, y = height + LABEL_GAP_METERS, z = z),
+                      cameraPositionProvider = { cameraNode.worldPosition },
+                      apply = { name = placement.objectId },
+                  )
+                }
+              }
             }
           }
         }
-      }
-    }
   }
 }
 

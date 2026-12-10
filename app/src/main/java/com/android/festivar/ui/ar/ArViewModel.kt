@@ -14,6 +14,9 @@ import com.android.festivar.model.ar.toPlanPosition
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.role.Permission
+import com.android.festivar.model.map.area.SITE_AREA_NAME_MAX_LENGTH
+import com.android.festivar.model.map.area.SiteArea
+import com.android.festivar.model.map.area.areaNameKey
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.geometry.normalizeDegrees
@@ -71,6 +74,18 @@ enum class ArChange {
   DELETED,
 }
 
+/** Why a name cannot be given to an area. */
+enum class AreaNameError {
+  /** The name has nothing but spaces. */
+  BLANK,
+
+  /** The name is longer than [SITE_AREA_NAME_MAX_LENGTH] characters, spaces around it left out. */
+  TOO_LONG,
+
+  /** Another area of the event has that name, case and spaces around it left out. */
+  TAKEN,
+}
+
 /** Why the AR session lost track of where the phone is, as far as it can tell. */
 enum class ArTrackingProblem {
   /** The phone moves too fast for the camera to follow. */
@@ -112,7 +127,8 @@ data class ArObjectPlacement(
  * @property phase how far the user is in placing the anchor.
  * @property failed the AR session could not start or stopped. A message covers the camera until the
  *   user tries again.
- * @property objects the objects of the event, kept up to date while the screen is shown.
+ * @property objects the objects of the area shown ([selectedAreaId]), kept up to date while the
+ *   screen is shown.
  * @property objectsLoaded the objects were read at least once, or the read failed: until then an
  *   empty [objects] means "not known yet", not "none".
  * @property objectsUnavailable the objects could not be read: [objects] is then empty.
@@ -148,6 +164,15 @@ data class ArObjectPlacement(
  *   the next anchor if there is none yet.
  * @property isGone the event was found to exist no more, deleted while the screen was open or
  *   before: nothing can be changed in it, and a message with the way out covers the camera.
+ * @property areas the areas of the event, in the order of their names. The default area, where the
+ *   objects that name no area stand, is not one of them.
+ * @property selectedAreaId the area shown, `null` for the default area: one of [areas], or one just
+ *   created that they do not list yet. Each area has a layout of its own and is anchored on its
+ *   own.
+ * @property eventObjects the objects of every area of the event; [objects] are those of the area
+ *   shown.
+ * @property areaRemoved the area shown was deleted, on another phone for instance, and the default
+ *   area is shown instead, until the screen said it ([ArViewModel.onAreaRemovedShown]).
  */
 data class ArUiState(
     val phase: ArPhase = ArPhase.SCANNING,
@@ -171,6 +196,10 @@ data class ArUiState(
     val anchorPlanPosition: LocalPosition = PLAN_ORIGIN,
     internal val declinationDegrees: Double = 0.0,
     val isGone: Boolean = false,
+    val areas: List<SiteArea> = emptyList(),
+    val selectedAreaId: String? = null,
+    val eventObjects: List<PlacedObject> = emptyList(),
+    val areaRemoved: Boolean = false,
 ) {
   /**
    * Whether the hint of the [phase] is shown: not over the message of a failure, nor over the one
@@ -197,6 +226,29 @@ data class ArUiState(
    */
   val canChooseAnchorReference: Boolean
     get() = realigning || !anchorPlaced
+
+  /** The area shown, `null` for the default area. */
+  val selectedArea: SiteArea?
+    get() = areas.firstOrNull { it.areaId == selectedAreaId }
+
+  /** How many objects of the event stand in the area [areaId], `null` for the default area. */
+  fun objectCountIn(areaId: String?): Int = eventObjects.count { it.areaId == areaId }
+
+  /**
+   * Why [input] cannot be the name of an area, `null` when it can. The name is taken without the
+   * spaces around it, and compared with the names of the other areas without case.
+   *
+   * @param areaId the area being renamed, whose own name is free for it; `null` for a new area.
+   */
+  fun areaNameError(input: String, areaId: String? = null): AreaNameError? {
+    val name = input.trim()
+    return when {
+      name.isEmpty() -> AreaNameError.BLANK
+      name.length > SITE_AREA_NAME_MAX_LENGTH -> AreaNameError.TOO_LONG
+      areas.any { it.areaId != areaId && it.nameKey == areaNameKey(name) } -> AreaNameError.TAKEN
+      else -> null
+    }
+  }
 
   /** The object the user selected, `null` when there is none. */
   val selectedObject: PlacedObject?
@@ -254,24 +306,63 @@ data class ArUiState(
           trackingProblem = null,
       )
 
+  /** This state with [newObjects], the objects of every area, read or failed to be read. */
+  internal fun withObjects(newObjects: List<PlacedObject>, unavailable: Boolean): ArUiState =
+      copy(eventObjects = newObjects, objectsLoaded = true, objectsUnavailable = unavailable)
+          .withAreaObjects()
+
   /**
-   * This state with [newObjects], read or failed to be read. The filter loses the kinds that no
-   * object has any more: their chips are gone, so nothing could take them out of the filter, and
-   * the last of them would leave the screen empty. A reference that is gone gives way to the origin
-   * of the site, which the hint of the screen then names: the next anchor is never placed at an
-   * object that no longer has a position.
+   * This state with [objects] taken from [eventObjects] for the area shown. The filter loses the
+   * kinds that no object has any more: their chips are gone, so nothing could take them out of the
+   * filter, and the last of them would leave the screen empty. A reference that is gone gives way
+   * to the origin of the site, which the hint of the screen then names: the next anchor is never
+   * placed at an object that no longer has a position.
    */
-  internal fun withObjects(newObjects: List<PlacedObject>, unavailable: Boolean): ArUiState {
-    val kinds = newObjects.map { it.kind }.toSet()
+  private fun withAreaObjects(): ArUiState {
+    val shown = eventObjects.filter { it.areaId == selectedAreaId }
+    val kinds = shown.map { it.kind }.toSet()
     return copy(
-            objects = newObjects,
-            objectsLoaded = true,
-            objectsUnavailable = unavailable,
+            objects = shown,
             kindFilter = kindFilter intersect kinds,
-            anchorReferenceId =
-                anchorReferenceId?.takeIf { id -> newObjects.any { it.objectId == id } },
+            anchorReferenceId = anchorReferenceId?.takeIf { id -> shown.any { it.objectId == id } },
         )
         .withValidSelection()
+  }
+
+  /**
+   * This state showing the area [areaId], `null` for the default area. The anchor stood in the room
+   * the user left, so it goes, with what hung from it: the turn by hand, the selection, the adding
+   * and the reference. The ground the session saw is still there: the camera reports it once per
+   * session, so the next tap places the anchor of the new area.
+   */
+  internal fun inArea(areaId: String?): ArUiState =
+      copy(
+              selectedAreaId = areaId,
+              phase = if (phase == ArPhase.SCANNING) phase else ArPhase.PLANE_FOUND,
+              anchorHeadingDegrees = null,
+              headingOffsetDegrees = 0.0,
+              anchorReferenceId = null,
+              anchorPlanPosition = PLAN_ORIGIN,
+              selectedObjectId = null,
+              addingKind = null,
+              realigning = false,
+              areaRemoved = false,
+          )
+          .withAreaObjects()
+
+  /**
+   * This state with [newAreas], in the order of their names. An area shown that was known and is
+   * gone gives way to the default area, and [areaRemoved] says so. An area chosen but not seen yet,
+   * one just created, is kept.
+   */
+  internal fun withAreas(newAreas: List<SiteArea>): ArUiState {
+    val sorted = newAreas.sortedBy { it.nameKey }
+    val gone =
+        selectedAreaId != null &&
+            areas.any { it.areaId == selectedAreaId } &&
+            sorted.none { it.areaId == selectedAreaId }
+    val updated = copy(areas = sorted)
+    return if (gone) updated.inArea(null).copy(areaRemoved = true) else updated
   }
 
   /** This state with the selection cleared when its object is gone or filtered out. */
@@ -480,6 +571,7 @@ class ArViewModel(
               depthMeters = size.depthMeters,
               heightMeters = size.heightMeters,
               rotationDegrees = heading,
+              areaId = state.selectedAreaId,
           )
       )
       _uiState.update { it.copy(addingKind = null) }
@@ -501,18 +593,74 @@ class ArViewModel(
   fun onChangeShown() = _uiState.update { it.copy(lastChange = null) }
 
   /**
+   * The user stands in the area [areaId], or in the default area with `null`: its objects are
+   * shown, and it needs an anchor of its own. Ignored for an area the event does not have, and for
+   * the area already shown, whose anchor stays.
+   */
+  fun onAreaChosen(areaId: String?) = _uiState.update { state ->
+    val known = areaId == null || state.areas.any { it.areaId == areaId }
+    if (known && areaId != state.selectedAreaId) state.inArea(areaId) else state
+  }
+
+  /** The screen said that the area shown was deleted: it is not said twice. */
+  fun onAreaRemovedShown() = _uiState.update { it.copy(areaRemoved = false) }
+
+  /**
+   * Stores a new area named [name] without the spaces around it, and shows it: the user creates the
+   * area they stand in. Only a user who may edit the layout can, with a name that
+   * [ArUiState.areaNameError] accepts.
+   */
+  fun onAreaCreated(name: String) {
+    val state = _uiState.value
+    val repository = dataRepository.siteAreasRepository ?: return
+    if (!state.canEditLayout || state.areaNameError(name) != null) return
+    val area = SiteArea(repository.getNewId(), eventId, name.trim())
+    writeLayout(done = null) {
+      dataRepository.addArea(area)
+      _uiState.update { it.inArea(area.areaId) }
+    }
+  }
+
+  /** Gives the area [areaId] the name [name], as [onAreaCreated] checks it. */
+  fun onAreaRenamed(areaId: String, name: String) {
+    val state = _uiState.value
+    if (!state.canEditLayout || state.areas.none { it.areaId == areaId }) return
+    if (state.areaNameError(name, areaId) != null) return
+    writeLayout(done = null) { dataRepository.renameArea(eventId, areaId, name.trim()) }
+  }
+
+  /**
+   * Deletes the area [areaId] and its objects, for a user who may edit the layout. A user who
+   * stands in it goes to the default area first: they deleted it, nothing needs saying.
+   */
+  fun onAreaDeleted(areaId: String) {
+    val state = _uiState.value
+    if (!state.canEditLayout || state.areas.none { it.areaId == areaId }) return
+    writeLayout(done = null) {
+      _uiState.update { if (it.selectedAreaId == areaId) it.inArea(null) else it }
+      dataRepository.deleteArea(eventId, areaId)
+    }
+  }
+
+  /**
    * Runs [change] on the objects once the role of the user, read again from the stored event, still
    * lets them edit the layout: they may have been demoted since the screen opened. A change that
    * went through sets [ArUiState.lastChange] to [done]. A refused or failed one sets
    * [ArUiState.writeFailed]; a refusal also ends the adding. An event that exists no more writes
    * nothing and sets [ArUiState.isGone] instead.
    */
-  private fun write(done: ArChange, change: suspend (PlacedObjectsRepository) -> Unit) {
+  private fun write(done: ArChange, change: suspend (PlacedObjectsRepository) -> Unit) =
+      writeLayout(done) { change(checkNotNull(dataRepository.placedObjectsRepository)) }
+
+  /**
+   * Runs [change], on the objects or on the areas, as [write] says. [done] is what the screen says
+   * once it went through, `null` for nothing.
+   */
+  private fun writeLayout(done: ArChange?, change: suspend () -> Unit) {
     if (write?.isActive == true) return
     _uiState.update { it.copy(writeFailed = false, lastChange = null) }
     write = viewModelScope.launch {
       try {
-        val repository = checkNotNull(dataRepository.placedObjectsRepository)
         // Read apart from the change: an object deleted meanwhile throws the same exception, and
         // it is a failed write, not an event that is gone.
         val event =
@@ -525,7 +673,7 @@ class ArViewModel(
         val allowed = mayEditLayout(event)
         _uiState.update { it.copy(canEditLayout = allowed) }
         if (allowed) {
-          change(repository)
+          change()
           _uiState.update { it.copy(lastChange = done) }
         } else {
           _uiState.update { it.copy(writeFailed = true, addingKind = null) }
@@ -545,6 +693,7 @@ class ArViewModel(
   private suspend fun follow() = coroutineScope {
     launch { loadEvent() }
     launch { followObjects() }
+    launch { followAreas() }
     launch {
       headingSource.reliable.collect { reliable ->
         _uiState.update { it.copy(compassUnreliable = !reliable) }
@@ -552,6 +701,21 @@ class ArViewModel(
     }
     headingSource.headings.collect { heading ->
       _uiState.update { it.copy(compassHeadingDegrees = heading) }
+    }
+  }
+
+  /**
+   * Follows the areas of the event. Without a repository, or when they cannot be read, the areas
+   * known stay, and the default area is always there.
+   */
+  private suspend fun followAreas() {
+    val repository = dataRepository.siteAreasRepository ?: return
+    try {
+      repository.observeAreas(eventId).collect { areas -> _uiState.update { it.withAreas(areas) } }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      return
     }
   }
 
