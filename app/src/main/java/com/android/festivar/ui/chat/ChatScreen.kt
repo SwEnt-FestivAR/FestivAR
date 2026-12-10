@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -85,6 +86,7 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -441,6 +443,8 @@ fun ChatContent(
         onConfirm = voiceNoteCallbacks.onConfirmSend,
         onDismiss = voiceNoteCallbacks.onCancelSend,
         destructive = false,
+        // Offline, the recording is kept but cannot be uploaded until back online.
+        confirmEnabled = LocalIsOnline.current,
     )
   }
 }
@@ -642,6 +646,8 @@ private fun ChatInputBar(
     onMicClick: () -> Unit,
 ) {
   val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  // Offline, a voice note cannot be uploaded, so the voice mode does not open.
+  val canRecord = canSend && LocalIsOnline.current
   val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
@@ -701,14 +707,14 @@ private fun ChatInputBar(
       Spacer(Modifier.width(4.dp))
       IconButton(
           onClick = onMicClick,
-          enabled = canSend,
+          enabled = canRecord,
           modifier = Modifier.testTag("chatScreenMicButton"),
       ) {
         Icon(
             imageVector = Icons.Default.Mic,
             contentDescription = stringResource(R.string.voice_note_record),
             tint =
-                if (canSend) {
+                if (canRecord) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
