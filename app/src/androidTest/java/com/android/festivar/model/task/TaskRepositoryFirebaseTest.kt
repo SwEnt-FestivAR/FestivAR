@@ -174,6 +174,15 @@ class TaskRepositoryFirebaseTest {
     assertEquals(task, invokeDocumentToTask(document.get().await()))
   }
 
+  /** Breaks if a task stored with the removed estimated time no longer loads. */
+  @Test
+  fun getTask_readsATaskStoredWithTheRemovedEstimatedTime() = runBlocking {
+    val data = invokeToFirestoreData(task) + ("estimatedTime" to 3_600_000_000_000L)
+    Firebase.firestore.collection(TASK_COLLECTION_PATH).document(task.taskId).set(data).await()
+
+    assertEquals(task, repository.getTask(task.taskId))
+  }
+
   /** Breaks if a document missing optional fields is not read with their default values. */
   @Test
   fun documentToTask_usesDefaultsForMissingOptionalFields() = runBlocking {

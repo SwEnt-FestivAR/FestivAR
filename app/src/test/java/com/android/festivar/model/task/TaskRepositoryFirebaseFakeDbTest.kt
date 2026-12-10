@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.task
 
@@ -129,6 +130,14 @@ class TaskRepositoryFirebaseFakeDbTest {
     } catch (e: Throwable) {
       assertTrue("Expected ${T::class.java.simpleName} but got $e", e is T)
     }
+  }
+
+  /** Breaks if a task stored with the removed estimated time no longer loads. */
+  @Test
+  fun getTask_readsATaskStoredWithTheRemovedEstimatedTime() = runTest {
+    documentHolds("t1", stored + ("estimatedTime" to 3_600_000_000_000L))
+
+    assertEquals(task, repository().getTask("t1"))
   }
 
   /** Breaks if adding, editing or deleting a task online does not write it in Firestore. */
