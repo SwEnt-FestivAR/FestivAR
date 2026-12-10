@@ -45,8 +45,7 @@ data class VoiceNote(
 
   /**
    * The note as the map stored in the database. [duration] is kept in nanoseconds and [createdAt]
-   * as ISO text, the same way a task stores its estimated time and its dates. The [waveform] is a
-   * list of numbers.
+   * as ISO text, the same way a task stores its dates. The [waveform] is a list of numbers.
    */
   fun toMap(): Map<String, Any> =
       mapOf(

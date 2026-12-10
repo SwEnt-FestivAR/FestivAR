@@ -134,7 +134,6 @@ private fun Task.toForm(zone: ZoneId): TaskFormState {
           ),
       priority = priority,
       maxAssign = maxAssign,
-      estimatedMinutes = estimatedTime?.toMinutes()?.toString() ?: "",
       zone = zone,
       allowPast = true,
   )

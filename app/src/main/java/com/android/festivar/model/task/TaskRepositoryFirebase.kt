@@ -15,7 +15,6 @@ import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.android.festivar.model.voicenote.VoiceNote
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
-import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlin.collections.map
@@ -240,7 +239,6 @@ class TaskRepositoryFirebase(
         description = data["description"] as? String ?: "",
         startTime = (data["startTime"] as? String)?.let(ZonedDateTime::parse),
         endTime = (data["endTime"] as? String)?.let(ZonedDateTime::parse),
-        estimatedTime = (data["estimatedTime"] as? Number)?.toLong()?.let(Duration::ofNanos),
         location = readStoredLocation(data["location"], "task $id"),
         priority = (data["priority"] as? String)?.let(Priority::valueOf) ?: Priority.NONE,
         maxAssign = (data["maxAssign"] as? Number)?.toInt() ?: 1,
@@ -283,7 +281,6 @@ internal fun Task.toStoredData(): Map<String, Any?> =
         "description" to description,
         "startTime" to startTime?.toString(),
         "endTime" to endTime?.toString(),
-        "estimatedTime" to estimatedTime?.toNanos(),
         "location" to location?.toMap(),
         "priority" to priority.name,
         "maxAssign" to maxAssign,

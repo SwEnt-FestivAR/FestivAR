@@ -6,12 +6,10 @@ package com.android.festivar.ui.task
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.task.Priority
@@ -37,9 +35,8 @@ internal val taskLocationTags =
     )
 
 /**
- * The fields shared by the task forms: title, description, location, dates and times, priority,
- * people needed and estimated time, one below the other. The test tags are those of [TaskFormTags]
- * on every form.
+ * The fields shared by the task forms: title, description, location, dates and times, priority, and
+ * people needed, one below the other. The test tags are those of [TaskFormTags] on every form.
  *
  * @param state The values of the fields and their errors.
  * @param actions Where the input of the fields is reported.
@@ -131,20 +128,6 @@ internal fun TaskFields(
           modifier = Modifier.testTag(TaskFormTags.MAX_ASSIGN_FIELD),
           decreaseModifier = Modifier.testTag(TaskFormTags.MAX_ASSIGN_DECREASE_BUTTON),
           increaseModifier = Modifier.testTag(TaskFormTags.MAX_ASSIGN_INCREASE_BUTTON),
-      )
-    }
-    FestivarFieldWithError(
-        state.estimatedTimeError,
-        TaskFormTags.ESTIMATED_TIME_ERROR,
-    ) {
-      FestivarTextField(
-          value = state.estimatedMinutes,
-          onValueChange = actions.onEstimatedMinutesChange,
-          label = stringResource(R.string.create_task_field_estimated_time),
-          isError = state.estimatedTimeError != null,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          enabled = enabled,
-          modifier = Modifier.testTag(TaskFormTags.ESTIMATED_TIME_FIELD),
       )
     }
   }

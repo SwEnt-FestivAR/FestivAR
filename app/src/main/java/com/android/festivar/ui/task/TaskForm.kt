@@ -44,8 +44,6 @@ object TaskFormTags {
   const val MAX_ASSIGN_DECREASE_BUTTON = "taskFormMaxAssignDecreaseButton"
   const val MAX_ASSIGN_INCREASE_BUTTON = "taskFormMaxAssignIncreaseButton"
   const val MAX_ASSIGN_ERROR = "taskFormMaxAssignError"
-  const val ESTIMATED_TIME_FIELD = "taskFormEstimatedTimeField"
-  const val ESTIMATED_TIME_ERROR = "taskFormEstimatedTimeError"
   const val TITLE_ERROR = "taskFormTitleError"
   const val END_DATE_ERROR = "taskFormEndDateError"
   const val SAVE_ERROR = "taskFormSaveError"
@@ -76,7 +74,6 @@ class TaskFormActions(
     val onMaxAssignDecrease: () -> Unit = {},
     val onMaxAssignIncrease: () -> Unit = {},
     val onMaxAssignChange: (String) -> Unit = {},
-    val onEstimatedMinutesChange: (String) -> Unit = {},
     val onRangeChange: (DateTimeRange) -> Unit = {},
     val onSubmit: () -> Unit = {},
 )
@@ -149,7 +146,6 @@ fun taskFormActions(
         onMaxAssignDecrease = viewModel::decrementMaxAssign,
         onMaxAssignIncrease = viewModel::incrementMaxAssign,
         onMaxAssignChange = viewModel::updateMaxAssign,
-        onEstimatedMinutesChange = viewModel::updateEstimatedMinutes,
         onRangeChange = viewModel::updateRange,
         onSubmit = onSubmit,
     )

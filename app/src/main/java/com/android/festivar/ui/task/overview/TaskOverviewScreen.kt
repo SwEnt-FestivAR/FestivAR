@@ -309,29 +309,14 @@ private fun OverviewSectionUi.label(): String {
   return day?.let { "$part · ${it.format(DAY.withLocale(locale))}" } ?: part
 }
 
-/**
- * Where, how many people (only when more than one) and how long (only when known and more than
- * zero), joined with a middle dot.
- */
+/** Where and how many people (only when more than one), joined with a middle dot. */
 @Composable
 private fun OverviewRowUi.subtitle(): String {
   val people =
       if (peopleNeeded > 1) {
         pluralStringResource(R.plurals.overview_people_needed, peopleNeeded, peopleNeeded)
       } else null
-  val length =
-      estimatedMinutes
-          ?.takeIf { it > 0 }
-          ?.let { total ->
-            val hours = total / 60
-            val minutes = total % 60
-            when {
-              hours == 0 -> stringResource(R.string.overview_minutes, minutes)
-              minutes == 0 -> stringResource(R.string.overview_hours, hours)
-              else -> stringResource(R.string.overview_hours_minutes, hours, minutes)
-            }
-          }
-  return listOfNotNull(location.ifBlank { null }, people, length).joinToString(" · ")
+  return listOfNotNull(location.ifBlank { null }, people).joinToString(" · ")
 }
 
 private fun OverviewGroup.label(): Int =

@@ -15,7 +15,6 @@ import com.android.festivar.ui.components.datetime.endDateError
 import com.android.festivar.ui.components.datetime.startAt
 import com.android.festivar.ui.components.forms.FieldError
 import com.android.festivar.ui.components.map.LocationFormViewModel
-import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -36,8 +35,6 @@ data class TaskFormState(
     val priority: Priority = Priority.NONE,
     // How many people the task needs. A stepper changes it, so it is never below MIN_MAX_ASSIGN.
     val maxAssign: Int = MIN_MAX_ASSIGN,
-    // The estimated time is kept as typed (digits only) so that an empty field stays empty.
-    val estimatedMinutes: String = "",
     val titleEdited: Boolean = false,
     // The time zone of the picked dates and times; the device's one by default.
     val zone: ZoneId = ZoneId.systemDefault(),
@@ -63,21 +60,6 @@ data class TaskFormState(
     get() = endDateError(range, zone, allowPast = allowPast)
 
   /**
-   * The error shown under the estimated time field, or `null`. It is optional, so empty is fine,
-   * but a duration of zero minutes is not, and neither is one above [MAX_ESTIMATED_MINUTES].
-   */
-  val estimatedTimeError: FieldError?
-    get() {
-      if (estimatedMinutes.isEmpty()) return null
-      val minutes = estimatedMinutes.toIntOrNull() ?: 0
-      return when {
-        minutes < 1 -> FieldError.INVALID_ESTIMATED_TIME
-        minutes > MAX_ESTIMATED_MINUTES -> FieldError.TOO_LONG_ESTIMATED_TIME
-        else -> null
-      }
-    }
-
-  /**
    * The error shown under the people needed, or `null`. The form itself keeps the number within
    * [MIN_MAX_ASSIGN] and [MAX_MAX_ASSIGN]; a task loaded for editing may hold another one.
    */
@@ -96,25 +78,20 @@ data class TaskFormState(
             query.isNotEmpty() ||
             range != DateTimeRange() ||
             priority != Priority.NONE ||
-            maxAssign != MIN_MAX_ASSIGN ||
-            estimatedMinutes.isNotEmpty()
+            maxAssign != MIN_MAX_ASSIGN
 
   /** Whether it has a title and no field error; each screen adds its own conditions. */
   internal val isValid: Boolean
-    get() =
-        title.isNotBlank() &&
-            endDateError == null &&
-            estimatedTimeError == null &&
-            maxAssignError == null
+    get() = title.isNotBlank() && endDateError == null && maxAssignError == null
 
   /**
    * Builds the [Task] described by this form.
    *
    * @param ownerId The uid of the user creating the task, who becomes its owner.
    * @throws IllegalArgumentException if the form is not valid: blank title, a time error (an end
-   *   before the start, or already in the past), a wrong estimated time or a number of people out
-   *   of range. It is thrown by this function. The `init` block of [Task] throws the same exception
-   *   if [ownerId] is blank, once the form is known to be valid.
+   *   before the start, or already in the past), or a number of people out of range. It is thrown
+   *   by this function. The `init` block of [Task] throws the same exception if [ownerId] is blank,
+   *   once the form is known to be valid.
    */
   fun toTask(taskId: String, eventId: String, ownerId: String): Task {
     require(isValid) { "The form is not valid." }
@@ -126,25 +103,12 @@ data class TaskFormState(
         location = selectedPlace,
         startTime = startDateTime,
         endTime = endDateTime,
-        estimatedTime = estimatedMinutes.toIntOrNull()?.let { Duration.ofMinutes(it.toLong()) },
         priority = priority,
         maxAssign = maxAssign,
         ownerId = ownerId,
     )
   }
 }
-
-/** The most digits of the estimated time: 9 digits is always below `Int.MAX_VALUE`. */
-internal const val MAX_ESTIMATED_DIGITS = 9
-
-/**
- * The longest estimated time, in minutes: about 69 days. Without a limit the time could leave the
- * range of the nanoseconds it is stored in, and the save failed with no reason given.
- *
- * The number is also written in the text `field_error_too_long_estimated_time`, in English and in
- * French: change the three together.
- */
-const val MAX_ESTIMATED_MINUTES = 99_999
 
 /** The fewest people a task can need, and the number of people a new task starts with. */
 const val MIN_MAX_ASSIGN = 1
@@ -206,14 +170,6 @@ abstract class TaskFormViewModel(locationRepository: LocationRepository) :
   fun updateMaxAssign(text: String) {
     val people = text.toIntOrNull()?.takeIf { it in MIN_MAX_ASSIGN..MAX_MAX_ASSIGN } ?: NO_PEOPLE
     edit { it.copy(maxAssign = people) }
-  }
-
-  /**
-   * Sets the estimated time, in minutes. Anything but digits is dropped, and at most
-   * [MAX_ESTIMATED_DIGITS] digits are kept, so that the number always fits in an `Int`.
-   */
-  fun updateEstimatedMinutes(text: String) = edit {
-    it.copy(estimatedMinutes = text.filter(Char::isDigit).take(MAX_ESTIMATED_DIGITS))
   }
 
   /** Sets the days and times the task starts and ends, all at once. */

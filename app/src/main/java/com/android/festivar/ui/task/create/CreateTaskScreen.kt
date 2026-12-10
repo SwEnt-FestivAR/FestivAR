@@ -109,20 +109,20 @@ internal fun CreateTaskEmptyPreview() {
   AppTheme { CreateTaskContent(state = CreateTaskUiState(), actions = TaskFormActions()) }
 }
 
-/** The priority, people needed and estimated time set. */
+/** The priority and people needed set. */
 @Preview(showBackground = true, heightDp = 1000)
 @Composable
 internal fun CreateTaskFilledPreview() {
-  val form = previewForm.copy(priority = Priority.URGENT, maxAssign = 3, estimatedMinutes = "90")
+  val form = previewForm.copy(priority = Priority.URGENT, maxAssign = 3)
   val state = CreateTaskUiState(form)
   AppTheme { CreateTaskContent(state = state, actions = TaskFormActions()) }
 }
 
-/** A blank title and an estimated time of zero: two errors. */
+/** A blank title: its error. */
 @Preview(showBackground = true, heightDp = 1000)
 @Composable
 internal fun CreateTaskErrorsPreview() {
-  val state = CreateTaskUiState(TaskFormState(titleEdited = true, estimatedMinutes = "0"))
+  val state = CreateTaskUiState(TaskFormState(titleEdited = true))
   AppTheme { CreateTaskContent(state = state, actions = TaskFormActions()) }
 }
 
