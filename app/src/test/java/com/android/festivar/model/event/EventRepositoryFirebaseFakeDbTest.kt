@@ -4,6 +4,7 @@ package com.android.festivar.model.event
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
@@ -13,6 +14,8 @@ import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.Transaction
 import io.mockk.every
@@ -58,6 +61,9 @@ class EventRepositoryFirebaseFakeDbTest {
   /** The fields `e1` is stored with, as [eventIsStored] last stored it. */
   private var storedFields = emptyMap<String, Any?>()
 
+  /** The document of `e1`, as [eventIsStored] last stored it. */
+  private lateinit var storedDocument: DocumentSnapshot
+
   /** Stores `e1` with [extra] too: any field not given here reads as absent. */
   private fun eventIsStored(extra: Map<String, Any?> = emptyMap()) {
     val fields =
@@ -76,6 +82,7 @@ class EventRepositoryFirebaseFakeDbTest {
     every { snapshot.exists() } returns true
     every { snapshot.data } returns fields
     storedFields = fields
+    storedDocument = snapshot
     stores(events, "e1", snapshot)
   }
 
@@ -94,6 +101,21 @@ class EventRepositoryFirebaseFakeDbTest {
     every { reference.get() } returns Tasks.forResult(snapshot)
     every { reference.get(any<Source>()) } returns Tasks.forResult(snapshot)
     every { collection.document(id) } returns reference
+  }
+
+  /**
+   * The events of [userId] read from the cache are [documents]: none is read as not cached, as
+   * Firestore does offline.
+   */
+  private fun eventsOf(userId: String, documents: List<DocumentSnapshot>) {
+    val snapshot = mockk<QuerySnapshot>(relaxed = true)
+    every { snapshot.documents } returns documents
+    every { snapshot.isEmpty } returns documents.isEmpty()
+    every { snapshot.metadata.isFromCache } returns true
+    val query = mockk<Query>(relaxed = true)
+    every { query.get() } returns Tasks.forResult(snapshot)
+    every { query.get(any<Source>()) } returns Tasks.forResult(snapshot)
+    every { events.whereArrayContains("members", userId) } returns query
   }
 
   private fun repository(online: Boolean) =
@@ -246,5 +268,55 @@ class EventRepositoryFirebaseFakeDbTest {
       runBlocking { repository(online = false).editEvent("e9", stored.copy(eventId = "e9")) }
     }
     assertEquals(emptyList<PendingChange>(), store.changes.value)
+  }
+
+  /** `e2`, created offline by alice with bob, like `e1`, and not stored yet. */
+  private suspend fun createdOffline(): Event {
+    val created =
+        repository(online = true)
+            .getEvent("e1")
+            .copy(eventId = "e2", title = "Night market", chatIds = listOf("e2"))
+    store.add(created.toCreation())
+    return created
+  }
+
+  /** Breaks if an event created offline cannot be read before it is sent, online or offline. */
+  @Test
+  fun getEvent_anEventCreatedOffline_isShownBeforeItIsSent() = runTest {
+    val created = createdOffline()
+
+    assertEquals(created, repository(online = false).getEvent("e2"))
+    assertEquals(created, repository(online = true).getEvent("e2"))
+  }
+
+  /**
+   * Breaks if the events of a user leave out the ones they created offline, or show twice one whose
+   * creation was just written.
+   */
+  @Test
+  fun getEventsForUser_addsTheEventsCreatedOfflineOnce() = runTest {
+    val stored = repository(online = true).getEvent("e1")
+    val created = createdOffline()
+    // The creation of e1 was written, and is not forgotten yet.
+    store.add(stored.toCreation())
+    eventsOf("alice", listOf(storedDocument))
+
+    assertEquals(listOf(stored, created), repository(online = false).getEventsForUser("alice"))
+  }
+
+  /**
+   * Breaks if, offline, a user whose only events were created offline gets an error instead of
+   * them, or if one who has none gets an empty list instead of the error.
+   */
+  @Test
+  fun getEventsForUser_withNothingCached_showsOnlyTheEventsCreatedOffline() = runTest {
+    val created = createdOffline()
+    eventsOf("alice", emptyList())
+    eventsOf("carol", emptyList())
+
+    assertEquals(listOf(created), repository(online = false).getEventsForUser("alice"))
+    assertThrows(NotCachedException::class.java) {
+      runBlocking { repository(online = false).getEventsForUser("carol") }
+    }
   }
 }
