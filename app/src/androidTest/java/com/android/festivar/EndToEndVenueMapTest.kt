@@ -438,6 +438,11 @@ class EndToEndVenueMapTest {
   /**
    * Has the organizer give [role] to the signed-in member, who joined as a visitor that does not
    * see the tasks, then reopens the event from the overview so its details follow the new role.
+   *
+   * The write is sent by the member's own session, with the owner only named as the actor. That
+   * passes because `firestore.rules` lets any signed-in user write. Once the rules check roles, it
+   * has to be sent by the owner's session: signing the owner in here would sign the member out of
+   * the running app, so the promotion will need its own step then.
    */
   private fun promoteTo(role: Role) {
     runBlocking {
