@@ -50,6 +50,9 @@ private class ControlledRepository(val local: TasksRepositoryLocal = TasksReposi
   /** Thrown by [getTask] when not null. */
   var getFailure: Exception? = null
 
+  /** How many more reads succeed before [getFailure] is thrown. */
+  var getReadsBeforeFailure = 0
+
   /** Thrown by [editTask] when not null. */
   var editFailure: Exception? = null
 
@@ -68,7 +71,7 @@ private class ControlledRepository(val local: TasksRepositoryLocal = TasksReposi
   override suspend fun getTask(taskId: String): Task {
     getCalls++
     getGate?.await()
-    getFailure?.let { throw it }
+    getFailure?.let { if (getReadsBeforeFailure-- <= 0) throw it }
     return local.getTask(taskId)
   }
 
@@ -656,9 +659,10 @@ class TaskDetailsViewModelTest {
    */
   @Test
   fun saveError_whenLatestTaskReadIsCancelled_propagatesCancellation() {
-    val vm = viewModel(task(assignees = listOf(me)))
-    repository.editFailure = IOException("failed")
+    val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
+    coEvery { mockDataRepository.markTaskDone(any(), any()) } throws IOException("failed")
     repository.getFailure = CancellationException("cancelled")
+    repository.getReadsBeforeFailure = 1
 
     vm.markDone()
 
@@ -673,7 +677,7 @@ class TaskDetailsViewModelTest {
   @Test
   fun saveError_whenEventReadIsCancelled_propagatesCancellation() {
     val vm = viewModel(task(assignees = listOf(me)), repo = mockDataRepository)
-    repository.editFailure = IOException("failed")
+    coEvery { mockDataRepository.markTaskDone(any(), any()) } throws IOException("failed")
     controlledEvents.getFailure = CancellationException("cancelled")
     controlledEvents.readsBeforeFailure = 1
 

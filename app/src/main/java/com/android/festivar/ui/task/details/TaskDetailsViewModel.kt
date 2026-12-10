@@ -443,6 +443,7 @@ class TaskDetailsViewModel(
           val event = eventsRepository.getEvent(currentTask.eventId)
           currentTask to permissionsIn(event, currentTask)
         } catch (e: CancellationException) {
+          finishSaving(null)
           throw e
         } catch (_: Exception) {
           null to null
