@@ -1,8 +1,12 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.overview
 
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
@@ -15,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private const val LOG_TAG = "EventsOverviewViewModel"
 
 /** Which [Event] items the overview shows, selected with the chips at the top of the screen. */
 enum class EventsFilter {
@@ -34,10 +40,8 @@ enum class EventsFilter {
  * @property canCreateEvent Whether the user can create an [Event], so whether the screen shows the
  *   "Create" buttons. `false` for an anonymous account, which can only join an [Event].
  * @property isLoading Whether the [Event] items are currently being fetched.
- * @property hasError Whether the last fetch of the [Event] items failed. It stays `true` until a
- *   fetch succeeds, so the screen can keep showing the error with a retry.
- * @property errorMsg The cause of the failed fetch, as given by the repository. `null` if there is
- *   no error, or if the repository gave no cause. The screen words the error itself.
+ * @property errorMsg The string resource of the failed fetch, or `null` if there is no error. It
+ *   stays until a fetch succeeds, so the screen can keep showing the error with a retry.
  */
 data class EventsOverviewUIState(
     val ongoingEvents: List<Event> = emptyList(),
@@ -46,8 +50,7 @@ data class EventsOverviewUIState(
     val selectedFilter: EventsFilter = EventsFilter.ONGOING,
     val canCreateEvent: Boolean = true,
     val isLoading: Boolean = false,
-    val hasError: Boolean = false,
-    val errorMsg: String? = null,
+    @StringRes val errorMsg: Int? = null,
 ) {
   /** The [Event] items selected by [selectedFilter]. */
   val shownEvents: List<Event>
@@ -124,8 +127,9 @@ class EventsOverviewViewModel(
   /**
    * Fetches the [Event] items of the signed-in user from the repository and updates the UI state.
    * Cancels the previous fetch, so that an older result never overwrites a newer one. A failure
-   * keeps the [Event] items already shown, and the error stays until a fetch succeeds. Whether the
-   * user can create an [Event] is updated before the fetch, so even when it fails.
+   * keeps the [Event] items already shown and is logged, and the screen shows its own message,
+   * never the text of the exception. The error stays until a fetch succeeds. Whether the user can
+   * create an [Event] is updated before the fetch, so even when it fails.
    */
   private fun getEvents() {
     getEventsJob?.cancel()
@@ -150,7 +154,6 @@ class EventsOverviewViewModel(
               selectedFilter =
                   if (choosesFilter) defaultFilter(ongoing, upcoming, past) else it.selectedFilter,
               isLoading = false,
-              hasError = false,
               errorMsg = null,
           )
         }
@@ -158,7 +161,10 @@ class EventsOverviewViewModel(
         // Cancelled by a newer fetch or because the ViewModel is cleared: not an error
         throw e
       } catch (e: Exception) {
-        _uiState.update { it.copy(isLoading = false, hasError = true, errorMsg = e.message) }
+        Log.e(LOG_TAG, "Error loading the events of $uId", e)
+        _uiState.update {
+          it.copy(isLoading = false, errorMsg = R.string.events_overview_load_failed)
+        }
       }
     }
   }

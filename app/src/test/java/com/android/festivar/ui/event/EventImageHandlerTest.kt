@@ -19,6 +19,9 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -144,6 +147,34 @@ class EventImageHandlerTest {
    */
   @Test
   fun updateImageUploadsAndUpdatesCreateState() = runTest {
+    coEvery { imageStorage.delete("https://example.com/old.png") } returns Unit
+
+    val state = replaceOldImageWithNewOne()
+
+    assertEquals("https://example.com/new.png", state.imageUrl)
+    assertFalse(state.isSaving)
+    assertNull(state.errorMsg)
+  }
+
+  /**
+   * Breaks if a failed delete of the replaced image shows the image error or drops or deletes the
+   * new image that was added.
+   */
+  @Test
+  fun oldImageDeleteFailureKeepsTheNewImageWithoutError() = runTest {
+    coEvery { imageStorage.delete("https://example.com/old.png") } throws IOException("offline")
+
+    val state = replaceOldImageWithNewOne()
+
+    assertEquals("https://example.com/new.png", state.imageUrl)
+    assertNull(state.errorMsg)
+    assertFalse(state.isSaving)
+    coVerify { imageStorage.delete("https://example.com/old.png") }
+    coVerify(exactly = 0) { imageStorage.delete("https://example.com/new.png") }
+  }
+
+  /** Replaces the old image of a create form with an upload that returns the new one. */
+  private fun TestScope.replaceOldImageWithNewOne(): CreateEventUIState {
     val cacheDir = File(requireNotNull(System.getProperty("java.io.tmpdir")))
     val uri = mockk<Uri>()
     val resolver = mockk<ContentResolver>()
@@ -155,7 +186,6 @@ class EventImageHandlerTest {
     every { resolver.openInputStream(uri) } returns
         ByteArrayInputStream("image bytes".toByteArray())
     coEvery { imageStorage.upload(any(), "events") } returns "https://example.com/new.png"
-    coEvery { imageStorage.delete("https://example.com/old.png") } returns Unit
     var state = CreateEventUIState(imageUrl = "https://example.com/old.png")
 
     imageHandler.updateImage(uri, resolver, cacheDir, state, this, 1) { update ->
@@ -163,9 +193,49 @@ class EventImageHandlerTest {
     }
 
     advanceUntilIdle()
-    assertEquals("https://example.com/new.png", state.imageUrl)
-    assertFalse(state.isSaving)
-    assertNull(state.errorMsg)
+    return state
+  }
+
+  /**
+   * Breaks if an upload longer than the handler's time limit keeps the form saving instead of
+   * showing the error, or a handler built without a limit, as the edit form does, cuts a slow
+   * upload short.
+   */
+  @Test
+  fun uploadIsCutAtTheTimeLimitAndUnlimitedByDefault() = runTest {
+    val uri = mockk<Uri>()
+    val resolver = mockk<ContentResolver>()
+    val mimeTypeMap = mockk<MimeTypeMap>()
+    mockkStatic(MimeTypeMap::class)
+    every { MimeTypeMap.getSingleton() } returns mimeTypeMap
+    every { mimeTypeMap.getExtensionFromMimeType("image/png") } returns "png"
+    every { resolver.getType(uri) } returns "image/png"
+    every { resolver.openInputStream(uri) } answers { ByteArrayInputStream("bytes".toByteArray()) }
+    val cacheDir = File(requireNotNull(System.getProperty("java.io.tmpdir")))
+
+    coEvery { imageStorage.upload(any(), "events") } coAnswers { awaitCancellation() }
+    val limitedHandler = EventImageHandler(imageStorage, testDispatcher, uploadTimeoutMs = 1_000)
+    var createState = CreateEventUIState()
+    limitedHandler.updateImage(uri, resolver, cacheDir, createState, this, 7) { update ->
+      createState = update(createState)
+    }
+    advanceUntilIdle()
+    assertFalse(createState.isSaving)
+    assertNull(createState.imageUrl)
+    assertEquals(7, createState.errorMsg)
+
+    suspend fun slowUpload(): String {
+      delay(10 * 60_000L)
+      return "https://example.com/slow.png"
+    }
+    coEvery { imageStorage.upload(any(), "events") } coAnswers { slowUpload() }
+    var editState = EditEventUIState()
+    imageHandler.updateImage(uri, resolver, cacheDir, editState, this, 7) { update ->
+      editState = update(editState)
+    }
+    advanceUntilIdle()
+    assertEquals("https://example.com/slow.png", editState.imageUrl)
+    assertNull(editState.errorMsg)
   }
 
   /**
@@ -401,22 +471,6 @@ class EventImageHandlerTest {
 
     assertEquals(NEW_IMAGE_URL, state.imageUrl)
     coVerify(exactly = 0) { imageStorage.delete(any()) }
-  }
-
-  /** Breaks if failing to delete the replaced image drops the new one or hides the error. */
-  @Test
-  fun updateImageKeepsNewImageWhenOldDeletionFails() = runTest {
-    coEvery { imageStorage.delete(OLD_IMAGE_URL) } throws IOException("delete failed")
-    var state = CreateEventUIState(imageUrl = OLD_IMAGE_URL)
-    val (uri, resolver) = selectedImage()
-
-    imageHandler.updateImage(uri, resolver, temporaryDirectory(), state, this, 1) { update ->
-      state = update(state)
-    }
-    advanceUntilIdle()
-
-    assertEquals(NEW_IMAGE_URL, state.imageUrl)
-    assertEquals(1, state.errorMsg)
   }
 
   /** Breaks if changing the image fields of a form state loses or ignores a field. */

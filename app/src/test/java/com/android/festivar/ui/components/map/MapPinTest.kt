@@ -2,6 +2,7 @@
 package com.android.festivar.ui.components.map
 
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.google.android.gms.maps.model.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -48,5 +49,13 @@ class MapPinTest {
 
     assertEquals(46.52, latLng.latitude, 0.0)
     assertEquals(6.57, latLng.longitude, 0.0)
+  }
+
+  /** Breaks if the latitude and the longitude are swapped or changed when reading a tap. */
+  @Test
+  fun toGeoPosition_keepsLatitudeAndLongitude() {
+    val position = LatLng(46.52, 6.57).toGeoPosition()
+
+    assertEquals(GeoPosition(latitude = 46.52, longitude = 6.57), position)
   }
 }

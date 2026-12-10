@@ -1,33 +1,49 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.Chat
+import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryLocal
+import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.map.area.SiteArea
+import com.android.festivar.model.map.area.SiteAreasRepository
+import com.android.festivar.model.map.area.SiteAreasRepositoryLocal
 import com.android.festivar.model.map.geometry.LocalPosition
 import com.android.festivar.model.map.placedobject.PlacedObject
 import com.android.festivar.model.map.placedobject.PlacedObjectKind
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepository
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
+import com.android.festivar.model.offline.PendingChangesStore
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepository
 import com.android.festivar.model.user.UsersRepositoryLocal
+import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.ui.task.details.FakeAudioRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import java.io.IOException
+import java.time.Duration
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -48,6 +64,7 @@ class DataRepositoryLocalTest {
   private lateinit var eventsRepository: EventsRepository
   private lateinit var usersRepository: UsersRepositoryLocal
   private lateinit var dataRepository: DataRepository
+  private lateinit var audioRepository: FakeAudioRepository
 
   private val start = ZonedDateTime.parse("2026-07-01T14:00:00+02:00")
 
@@ -131,6 +148,7 @@ class DataRepositoryLocalTest {
       tasksRepository.addTask(t1)
       tasksRepository.addTask(t2)
     }
+    audioRepository = FakeAudioRepository()
     dataRepository = repositoryWith(usersRepository)
   }
 
@@ -155,6 +173,8 @@ class DataRepositoryLocalTest {
       tasks: TasksRepository = tasksRepository,
       chatRepository: ChatRepository? = null,
       placedObjects: PlacedObjectsRepository? = PlacedObjectsRepositoryLocal(),
+      areas: SiteAreasRepository? = SiteAreasRepositoryLocal(),
+      online: Boolean = true,
   ) =
       DataRepositoryLocal(
           mockk<AuthRepository>(),
@@ -162,7 +182,10 @@ class DataRepositoryLocalTest {
           eventsRepository,
           users,
           chatRepository,
+          audioRepository = audioRepository,
           placedObjectsRepository = placedObjects,
+          siteAreasRepository = areas,
+          online = { online },
       )
 
   /** An object placed on the site of [eventId]. */
@@ -192,6 +215,19 @@ class DataRepositoryLocalTest {
       TasksRepository by delegate {
     override suspend fun editTask(taskId: String, newValue: Task) {
       throw IOException("Connection lost while editing $taskId")
+    }
+  }
+
+  /** A [TasksRepository] that behaves like [delegate], except that edits after [okEdits] fail. */
+  private class TasksRepositoryFailingAfter(
+      private val delegate: TasksRepository,
+      private val okEdits: Int,
+  ) : TasksRepository by delegate {
+    private var edits = 0
+
+    override suspend fun editTask(taskId: String, newValue: Task) {
+      if (edits++ >= okEdits) throw IOException("Connection lost while editing $taskId")
+      delegate.editTask(taskId, newValue)
     }
   }
 
@@ -260,6 +296,23 @@ class DataRepositoryLocalTest {
   ) {
     dataRepository = repositoryWith(tasks = BrokenTasksRepository(tasksRepository))
     assertFailsWithoutChanges(IOException::class.java) { dataRepository.operation() }
+  }
+
+  private suspend fun storeVoiceNoteOnT1() {
+    val note = VoiceNote("v1", AUDIO_URL, Duration.ofSeconds(5), start, emptyList())
+    tasksRepository.editTask("t1", t1.copy(voiceNote = note))
+  }
+
+  /** Adds to e1 a task t4 with a voice note, and returns the URL of its audio file. */
+  private suspend fun addT4WithVoiceNote(): String {
+    val t4 =
+        t3.copy(
+            taskId = "t4",
+            voiceNote = VoiceNote("v4", T4_AUDIO_URL, Duration.ofSeconds(2), start, emptyList()),
+        )
+    tasksRepository.addTask(t4)
+    eventsRepository.editEvent("e1", e1.addTask(t4))
+    return T4_AUDIO_URL
   }
 
   private suspend fun assertUser(uid: String, joinedEvents: List<String>, tasks: List<String>) {
@@ -391,6 +444,115 @@ class DataRepositoryLocalTest {
     assertEquals(t2, tasksRepository.getTask("t2"))
   }
 
+  /** Breaks if deleting a task leaves its voice note in the storage. */
+  @Test
+  fun deleteTask_withVoiceNote_deletesItsAudioFile() = runTest {
+    storeVoiceNoteOnT1()
+
+    dataRepository.deleteTask("t1")
+
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if deleting a task without a voice note touches the storage. */
+  @Test
+  fun deleteTask_withoutVoiceNote_deletesNoAudioFile() = runTest {
+    dataRepository.deleteTask("t1")
+
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a task is deleted although its audio file could not be deleted. */
+  @Test
+  fun deleteTask_audioFileNotDeletable_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteTask("t1") }
+  }
+
+  /**
+   * Breaks if the audio file is deleted after the task, whose owner the storage rules must read.
+   */
+  @Test
+  fun deleteTask_withVoiceNote_deletesTheAudioFileBeforeTheTask() = runTest {
+    storeVoiceNoteOnT1()
+    var taskStillStored = false
+    audioRepository.onDelete = {
+      taskStillStored = runBlocking { tasksRepository.getAllTasks("e1").any { it.taskId == "t1" } }
+    }
+
+    dataRepository.deleteTask("t1")
+
+    assertTrue(taskStillStored)
+  }
+
+  /** Breaks if the file is deleted while the task still lists its voice note. */
+  @Test
+  fun deleteTask_withVoiceNote_storesTheTaskWithoutItBeforeDeletingTheFile() = runTest {
+    storeVoiceNoteOnT1()
+    var linkedWhenDeleting: Boolean? = null
+    audioRepository.onDelete = {
+      linkedWhenDeleting = runBlocking { tasksRepository.getTask("t1").voiceNote != null }
+    }
+
+    dataRepository.deleteTask("t1")
+
+    assertEquals(false, linkedWhenDeleting)
+  }
+
+  /** Breaks if the file is deleted although the task could not be stored without its link. */
+  @Test
+  fun deleteTask_voiceNoteCannotBeUnlinked_deletesNoFileAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    dataRepository = repositoryWith(tasks = BrokenTasksRepository(tasksRepository))
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteTask("t1") }
+
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if the link is not given back when the file cannot be deleted. */
+  @Test
+  fun deleteTask_audioFileNotDeletable_givesTheVoiceNoteBack() = runTest {
+    storeVoiceNoteOnT1()
+    val withNote = tasksRepository.getTask("t1")
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteTask("t1") } }
+
+    assertEquals(withNote, tasksRepository.getTask("t1"))
+  }
+
+  /** Breaks if a link that cannot be given back goes unreported. */
+  @Test
+  fun deleteTask_audioFileNotDeletableAndLinkNotGivenBack_throwsDataInconsistency() = runTest {
+    storeVoiceNoteOnT1()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+    dataRepository = repositoryWith(tasks = TasksRepositoryFailingAfter(tasksRepository, 1))
+
+    val exception =
+        assertThrows(DataInconsistencyException::class.java) {
+          runBlocking { dataRepository.deleteTask("t1") }
+        }
+
+    // The coroutines library may wrap the exception on its way out of runBlocking.
+    val causes = generateSequence<Throwable>(exception) { it.cause }
+    assertTrue(causes.any { it.message == "Storage unreachable" })
+  }
+
+  /** Breaks if a later failure restores a task that lists a voice note whose file is gone. */
+  @Test
+  fun deleteTask_laterWriteFails_restoresTheTaskWithoutItsVoiceNote() = runTest {
+    storeVoiceNoteOnT1()
+    dataRepository = repositoryWith(BrokenUsersRepository(usersRepository, "alice", false))
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteTask("t1") } }
+
+    assertEquals(t1, tasksRepository.getTask("t1"))
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+  }
+
   /** Breaks if a task cannot be deleted once its owner no longer lists it in their tasks. */
   @Test
   fun deleteTask_ownerNoLongerListingIt_deletesItAnyway() = runTest {
@@ -435,6 +597,281 @@ class DataRepositoryLocalTest {
     // The assignees are edited before the owner: the owner's write fails last.
     assertRollsBack("bob") { deleteTask("t1") }
     assertRollsBack("alice") { deleteTask("t1") }
+  }
+
+  // ********************************* deleteEvent (voice notes) *********************************
+  // //
+
+  /** Breaks if deleting an event leaves the voice notes of its tasks in the storage. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesOfItsTasks() = runTest {
+    storeVoiceNoteOnT1()
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if the audio files are deleted after the event, whose tasks the storage rules read. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesBeforeTheEvent() = runTest {
+    storeVoiceNoteOnT1()
+    var eventStillStored = false
+    audioRepository.onDelete = {
+      eventStillStored = runBlocking { runCatching { eventsRepository.getEvent("e1") }.isSuccess }
+    }
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(eventStillStored)
+  }
+
+  /**
+   * Breaks if tasks without a voice note get their storage touched, or one with a note is missed.
+   */
+  @Test
+  fun deleteEvent_mixedTasks_deletesOnlyTheAudioFilesThatExist() = runTest {
+    storeVoiceNoteOnT1()
+    addT4WithVoiceNote()
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(AUDIO_URL, T4_AUDIO_URL).sorted(), audioRepository.deletions.sorted())
+  }
+
+  /** Breaks if an event is deleted although an audio file of its tasks could not be deleted. */
+  @Test
+  fun deleteEvent_audioFileNotDeletable_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+  }
+
+  /** Breaks if a task keeps a voice note whose file is gone, or loses one whose file exists. */
+  @Test
+  fun deleteEvent_secondAudioFileNotDeletable_leavesNoLinkToADeletedFile() = runTest {
+    storeVoiceNoteOnT1()
+    addT4WithVoiceNote()
+    audioRepository.onDelete = {
+      if (audioRepository.deletions.size == 1) throw IOException("Storage unreachable")
+    }
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteEvent("e1") } }
+
+    assertEquals(1, audioRepository.deletions.size)
+    val deleted = audioRepository.deletions.single()
+    val urlsStillListed =
+        listOf("t1", "t4").mapNotNull { tasksRepository.getTask(it).voiceNote?.audioUrl }
+    assertEquals(listOf(AUDIO_URL, T4_AUDIO_URL).filter { it != deleted }, urlsStillListed)
+    assertTrue(runCatching { eventsRepository.getEvent("e1") }.isSuccess)
+  }
+
+  // ********************************* chat voice messages ********************************* //
+
+  private val textMessage = ChatMessage("m1", "alice", start, MessageContent.Text("Hello"))
+  private val voiceMessage =
+      ChatMessage(
+          "m2",
+          "alice",
+          start.plusMinutes(1),
+          MessageContent.Voice(
+              VoiceNote("v9", CHAT_AUDIO_URL, Duration.ofSeconds(3), start, emptyList())
+          ),
+      )
+  private val storedChat = Chat("chat-1", "e1", messages = listOf(textMessage, voiceMessage))
+
+  /** Stores [storedChat] in e1 and makes the data repository use it. */
+  private suspend fun useChatWithVoiceMessage(): ChatRepositoryLocal {
+    val chats = ChatRepositoryLocal(listOf(storedChat))
+    eventsRepository.editEvent("e1", e1.copy(chatIds = listOf("chat-1")))
+    dataRepository = repositoryWith(chatRepository = chats)
+    return chats
+  }
+
+  /** Breaks if the audio file of a voice message is deleted while the message still links it. */
+  @Test
+  fun deleteMessage_voiceMessage_deletesTheMessageThenItsAudioFile() = runTest {
+    val chats = useChatWithVoiceMessage()
+    var messagesWhenDeleting: List<ChatMessage>? = null
+    audioRepository.onDelete = {
+      messagesWhenDeleting = runBlocking { chats.getChat("chat-1").messages }
+    }
+
+    dataRepository.deleteMessage("chat-1", "m2")
+
+    assertEquals(listOf(textMessage), messagesWhenDeleting)
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if deleting a text message touches the storage. */
+  @Test
+  fun deleteMessage_textMessage_deletesNoAudioFile() = runTest {
+    val chats = useChatWithVoiceMessage()
+
+    dataRepository.deleteMessage("chat-1", "m1")
+
+    assertEquals(listOf(voiceMessage), chats.getChat("chat-1").messages)
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a voice message is lost although its audio file could not be deleted. */
+  @Test
+  fun deleteMessage_audioFileNotDeletable_putsTheMessageBack() = runTest {
+    val chats = useChatWithVoiceMessage()
+    audioRepository.deleteFailure = IOException("Storage unreachable")
+
+    assertThrows(IOException::class.java) {
+      runBlocking { dataRepository.deleteMessage("chat-1", "m2") }
+    }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+  }
+
+  /** Breaks if deleting a chat leaves the audio of its voice messages in the storage. */
+  @Test
+  fun deleteChat_deletesTheAudioFilesOfItsVoiceMessages() = runTest {
+    useChatWithVoiceMessage()
+
+    dataRepository.deleteChat("chat-1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+  }
+
+  /** Breaks if a file that cannot be deleted fails a deletion that is already done. */
+  @Test
+  fun deleteChat_audioFileNotDeletable_stillDeletesTheChatAndTheOtherFiles() = runTest {
+    val second =
+        ChatMessage(
+            "m3",
+            "alice",
+            start.plusMinutes(2),
+            MessageContent.Voice(
+                VoiceNote("v8", T4_AUDIO_URL, Duration.ofSeconds(3), start, emptyList())
+            ),
+        )
+    val chats = useChatWithVoiceMessage()
+    chats.addMessage("chat-1", second)
+    audioRepository.onDelete = {
+      if (it == CHAT_AUDIO_URL) throw IOException("Storage unreachable")
+    }
+
+    dataRepository.deleteChat("chat-1")
+
+    assertEquals(listOf(T4_AUDIO_URL), audioRepository.deletions)
+    assertTrue(runCatching { chats.getChat("chat-1") }.isFailure)
+  }
+
+  /** Breaks if deleting an event leaves the audio of its chats, or deletes it before the chat. */
+  @Test
+  fun deleteEvent_deletesTheAudioFilesOfItsChatsAfterTheChats() = runTest {
+    val chats = useChatWithVoiceMessage()
+    var chatLeftWhenDeleting: Boolean? = null
+    audioRepository.onDelete = {
+      chatLeftWhenDeleting = runBlocking { runCatching { chats.getChat("chat-1") }.isSuccess }
+    }
+
+    dataRepository.deleteEvent("e1")
+
+    assertEquals(listOf(CHAT_AUDIO_URL), audioRepository.deletions)
+    assertEquals(false, chatLeftWhenDeleting)
+  }
+
+  /** Breaks if a failed event deletion loses a chat message or deletes its audio file. */
+  @Test
+  fun deleteEvent_laterWriteFails_restoresTheChatAndKeepsItsFiles() = runTest {
+    val chats = useChatWithVoiceMessage()
+    dataRepository =
+        repositoryWith(
+            users = BrokenUsersRepository(usersRepository, "bob", staysBroken = false),
+            chatRepository = chats,
+        )
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteEvent("e1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a message is lost, or a file deleted, when the chat cannot be deleted. */
+  @Test
+  fun deleteChat_laterWriteFails_keepsTheMessagesAndTheirFiles() = runTest {
+    val chats = useChatWithVoiceMessage()
+    dataRepository =
+        DataRepositoryLocal(
+            mockk<AuthRepository>(),
+            tasksRepository,
+            BrokenEventsRepository(eventsRepository),
+            usersRepository,
+            chats,
+            audioRepository = audioRepository,
+        )
+
+    assertThrows(IOException::class.java) { runBlocking { dataRepository.deleteChat("chat-1") } }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if something is deleted or written while the app is offline. */
+  @Test
+  fun deletions_offline_throwAndChangeNothing() = runTest {
+    storeVoiceNoteOnT1()
+    val chats = useChatWithVoiceMessage()
+    dataRepository = repositoryWith(chatRepository = chats, online = false)
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteTask("t1") }
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteChat("chat-1") }
+    assertFailsWithoutChanges(IOException::class.java) {
+      dataRepository.deleteMessage("chat-1", "m2")
+    }
+
+    assertEquals(storedChat, chats.getChat("chat-1"))
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if a file is deleted while the unlink of its note would only be sent later. */
+  @Test
+  fun deleteTask_changeOfTheTaskStillWaiting_throwsAndChangesNothing() = runTest {
+    storeVoiceNoteOnT1()
+    // A mock: the real store writes JSON, which a plain unit test cannot.
+    val waiting = mockk<PendingChangesStore>()
+    every { waiting.changes } returns MutableStateFlow(emptyList())
+    every { waiting.isWaiting(any(), any()) } returns false
+    every { waiting.isWaiting(any(), "t1") } returns true
+    dataRepository =
+        DataRepositoryLocal(
+            mockk<AuthRepository>(),
+            tasksRepository,
+            eventsRepository,
+            usersRepository,
+            audioRepository = audioRepository,
+            pendingChanges = waiting,
+        )
+
+    assertFailsWithoutChanges(IllegalStateException::class.java) { dataRepository.deleteTask("t1") }
+
+    assertTrue(audioRepository.deletions.isEmpty())
+  }
+
+  /** Breaks if cancelling a deletion gives back a link to a file that is being deleted. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun deleteTask_cancelledWhileDeletingTheFile_stillDeletesItAndKeepsItUnlinked() = runTest {
+    storeVoiceNoteOnT1()
+    val gate = CompletableDeferred<Unit>()
+    audioRepository.deleteGate = gate
+
+    val deletion = launch { dataRepository.deleteTask("t1") }
+    advanceUntilIdle()
+    deletion.cancel()
+    gate.complete(Unit)
+    deletion.join()
+
+    assertEquals(listOf(AUDIO_URL), audioRepository.deletions)
+    // The task is deleted or kept without its note, but never linked to the deleted file.
+    assertEquals(null, runCatching { tasksRepository.getTask("t1") }.getOrNull()?.voiceNote)
   }
 
   // ********************************* createEvent ********************************* //
@@ -717,6 +1154,53 @@ class DataRepositoryLocalTest {
         placedObjects.getObjects("e1").toSet(),
     )
     assertEquals(listOf(placedObject("o3", "e2")), placedObjects.getObjects("e2"))
+  }
+
+  /** An areas repository that holds two areas of `e1` and one of `e2`. */
+  private suspend fun areasOfBothEvents() =
+      SiteAreasRepositoryLocal().apply {
+        addArea(SiteArea("a1", "e1", "Hall"))
+        addArea(SiteArea("a2", "e1", "Courtyard"))
+        addArea(SiteArea("a3", "e2", "Hall"))
+      }
+
+  /** Breaks if deleting an event leaves one of its areas, or deletes an area of another event. */
+  @Test
+  fun deleteEvent_deletesTheAreasOfItsSiteOnly() = runTest {
+    val areas = areasOfBothEvents()
+    dataRepository = repositoryWith(areas = areas)
+
+    dataRepository.deleteEvent("e1")
+
+    assertTrue(areas.getAreas("e1").isEmpty())
+    assertEquals(listOf(SiteArea("a3", "e2", "Hall")), areas.getAreas("e2"))
+  }
+
+  /** Breaks if a write that fails after the areas were deleted does not put them back. */
+  @Test
+  fun deleteEvent_failingWrite_putsTheAreasBack() = runTest {
+    val areas = areasOfBothEvents()
+    dataRepository =
+        repositoryWith(users = BrokenUsersRepository(usersRepository, "bob", false), areas = areas)
+
+    assertFailsWithoutChanges(IOException::class.java) { dataRepository.deleteEvent("e1") }
+
+    assertEquals(
+        setOf(SiteArea("a1", "e1", "Hall"), SiteArea("a2", "e1", "Courtyard")),
+        areas.getAreas("e1").toSet(),
+    )
+  }
+
+  /** Breaks if deleting an event needs an areas repository to be configured. */
+  @Test
+  fun deleteEvent_withoutAnAreasRepository_stillDeletesTheEvent() = runTest {
+    dataRepository = repositoryWith(areas = null)
+
+    dataRepository.deleteEvent("e1")
+
+    assertThrows(NoSuchElementException::class.java) {
+      runBlocking { eventsRepository.getEvent("e1") }
+    }
   }
 
   /** Breaks if deleting an event needs a placed objects repository to be configured. */
@@ -1246,5 +1730,11 @@ class DataRepositoryLocalTest {
     assertTrue(exception.suppressed.single() is IOException)
     assertTrue(tasksRepository.getAllTasks("e1").none { it.taskId == "t3" })
     assertEquals(e1, eventsRepository.getEvent("e1"))
+  }
+
+  private companion object {
+    const val AUDIO_URL = "https://fake/t1/1.m4a"
+    const val T4_AUDIO_URL = "https://fake/t4/1.m4a"
+    const val CHAT_AUDIO_URL = "https://fake/chat-1/1.m4a"
   }
 }

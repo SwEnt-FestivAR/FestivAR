@@ -3,6 +3,9 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.android.festivar.ui.ar
 
+import android.content.Context
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +63,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.festivar.R
 import com.android.festivar.model.ar.CompassHeadingSource
+import com.android.festivar.model.ar.magneticDeclinationDegrees
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.ui.theme.AppTheme
 
@@ -135,7 +140,7 @@ fun ArRoute(
 
 /**
  * The [ArViewModel] of the AR view of [eventId] for [userId], kept by the screen's owner, with the
- * compass of this phone.
+ * compass of this phone corrected by the declination at the place of the event.
  */
 @Composable
 internal fun arViewModel(
@@ -144,10 +149,29 @@ internal fun arViewModel(
     dataRepository: DataRepository,
 ): ArViewModel {
   val context = LocalContext.current.applicationContext
-  val factory = viewModelFactory {
-    initializer { ArViewModel(eventId, userId, dataRepository, CompassHeadingSource(context)) }
-  }
+  val factory = arViewModelFactory(eventId, userId, dataRepository, context)
   return viewModel(factory = factory)
+}
+
+/**
+ * What builds the view model of [arViewModel], with the compass of [context]. It is outside the
+ * composable so that its lambda is a plain one, not one Compose remembers.
+ */
+private fun arViewModelFactory(
+    eventId: String,
+    userId: String,
+    dataRepository: DataRepository,
+    context: Context,
+) = viewModelFactory {
+  initializer {
+    ArViewModel(
+        eventId,
+        userId,
+        dataRepository,
+        CompassHeadingSource(context),
+        ::magneticDeclinationDegrees,
+    )
+  }
 }
 
 /**
@@ -157,6 +181,9 @@ internal fun arViewModel(
  *
  * It expects a phone that can show AR with the camera granted, which is what [ArEntryRoute] checks.
  * A session that still cannot run, or that stops, shows [ArFailedMessage] over the camera.
+ *
+ * The orientation of the screen is locked while it is shown, and given back when it leaves: a
+ * rotation would build the activity anew, and the AR session and its anchor with it.
  *
  * @param title what the AR view is of, shown at its top: the name of the event.
  * @param onBack called by the back arrow.
@@ -177,6 +204,12 @@ fun ArScreen(
     modifier: Modifier = Modifier,
     camera: @Composable (ArViewModel) -> Unit = { ArCamera(it) },
 ) {
+  val activity = LocalActivity.current
+  DisposableEffect(activity) {
+    val previous = activity?.requestedOrientation
+    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+    onDispose { previous?.let { activity.requestedOrientation = it } }
+  }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val actions =
       remember(viewModel) {
@@ -211,7 +244,8 @@ fun ArScreen(
  * What the AR screen stacks, without logic: the [camera], [ArFailedMessage] over it when [state]
  * failed, whose "Try again" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow
  * that calls [onBack], and the controls of the layout, which call [actions]. The camera is a
- * parameter so that a test can put a stand-in there.
+ * parameter so that a test can put a stand-in there. An event that is gone gets [ArGoneMessage]
+ * there instead, whose button leaves through [onBack].
  */
 @Composable
 fun ArScreenContent(
@@ -225,7 +259,8 @@ fun ArScreenContent(
 ) {
   Box(modifier.fillMaxSize()) {
     camera()
-    if (state.failed) ArFailedMessage(onRetry = onRetry)
+    if (state.isGone) ArGoneMessage(onClose = onBack)
+    else if (state.failed) ArFailedMessage(onRetry = onRetry)
     ArOverlay(state = state, title = title, onBack = onBack, actions = actions)
   }
 }

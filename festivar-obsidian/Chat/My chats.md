@@ -10,7 +10,7 @@ The events of the signed-in user that have a chat they can see, each with the pr
 ## Behaviour
 
 1. The screen is opened with the My chats tab of the bottom bar.
-2. Nothing is fetched when the ViewModel is created. The screen calls `refreshUIState()` on every `ON_RESUME`, so the list is fetched on opening and again each time the user comes back to it. The initial state has `isLoading = true`.
+2. Nothing is fetched when the ViewModel is created. The screen calls `refreshUIState()` on every `ON_RESUME`, so the list is fetched on opening and again each time the user comes back to it, and again when the connection comes back (`LocalIsOnline` goes from `false` to `true`). The initial state has `isLoading = true`.
 3. Loading: the events of the user (`getEventsForUser`) are kept when the user's role has `CAN_SEE_CHAT`. For each, every chat of `Event.chatIds` is fetched in parallel; a missing chat, or one that cannot be read (`IllegalArgumentException` of the repository), is skipped. A chat is visible when it is the General chat (its id is the event id), whoever its members are, or when the user is one of its members. An event with no visible chat is left out.
 4. Row: the event title, the most recent last message over the visible chats of the event, its time and a one-line preview, drawn by the shared `ChatRow` (see [[Shared components]]). The sender is "You" for the user's own message, else the stored author's first name. An event whose chats hold no message shows "No messages yet".
 5. Order: the most recent last message first, events without messages last.
@@ -19,13 +19,13 @@ The events of the signed-in user that have a chat they can see, each with the pr
 8. If no event has a visible chat: the shared `EmptyState` with the `ic_forum` icon, "No chats yet" and "The chats of your events show up here, most recent first.".
 9. Tapping a row opens the [[Chats overview]] of that event, which shows no bottom bar; back returns here. A second tap during the transition does nothing.
 
-There is no filter, no search, no unread badge and no notification. There is no real-time listener: the list changes only on resume, pull-to-refresh or retry.
+There is no filter, no search, no unread badge and no notification. There is no real-time listener: the list changes only on resume, reconnection, pull-to-refresh or retry.
 
 ## Screen
 
 `ui/chat/mychats/MyChatsScreen.kt`
 
-- `MyChatsScreen(viewModel, onSelectEvent)`: collects `uiState`, calls `refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)`, delegates to `MyChatsContent`.
+- `MyChatsScreen(viewModel, onSelectEvent)`: collects `uiState`, calls `refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)` and again each time `LocalIsOnline` becomes `true` (`snapshotFlow`, `drop(1)`, `filter`; a `LaunchedEffect(Unit)` calls the ViewModel read through `rememberUpdatedState`, in `onEach` and `launchIn`; `drop(1)` skips the first composition, where `ON_RESUME` already fetches), delegates to `MyChatsContent`.
 - `MyChatsContent(uiState, today = LocalDate.now(), onRefresh, onSelectEvent)`: stateless. A `Scaffold` with a `TopAppBar` titled "My chats" (`my_chats_title`) and no back arrow, and a `RefreshableStateList` (`ui/components/states`) of `ChatRow`s keyed by event id, with 20 dp of horizontal padding and no filter.
 - Previews: `MyChatsContentPreview`, `MyChatsEmptyPreview`.
 - Test tags: `MyChatsScreenTestTags` (`TITLE`, `CHAT_LIST`, `EMPTY_STATE`, `chatRow(eventId)`).

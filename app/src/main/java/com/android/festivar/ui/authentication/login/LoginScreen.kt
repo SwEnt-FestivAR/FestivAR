@@ -25,10 +25,8 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -60,11 +58,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.android.festivar.R
+import com.android.festivar.ui.components.FestivarPrimaryButton
 import com.android.festivar.ui.components.Wordmark
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.SavingBackHandler
 import com.android.festivar.ui.components.layout.OrSeparator
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme
 
@@ -83,7 +87,10 @@ internal object LoginScreenTestTags {
 }
 
 /**
- * Displays login fields and handles authentication events.
+ * Displays login fields and handles authentication events. Offline, Sign in, Google and the
+ * anonymous sign in are greyed out (one message under Sign in), the Done key does nothing and the
+ * anonymous warning is hidden until the connection is back; the links to the other screens keep
+ * working.
  *
  * @param unexpectedSignOut true when the user was sent here by a sign-out they did not ask for: a
  *   snackbar then tells them why. It is read once, when the screen is first drawn.
@@ -102,6 +109,7 @@ fun LoginScreen(
     credentialManager: CredentialManager = CredentialManager.create(LocalContext.current),
 ) {
   val context = LocalContext.current
+  val isOnline = LocalIsOnline.current
   val uiState by viewModel.uiState.collectAsState()
   val snackbarHostState = remember { SnackbarHostState() }
   val errorMessage = uiState.errorMsg?.let { stringResource(it) }
@@ -114,6 +122,7 @@ fun LoginScreen(
       viewModel.clearError()
     }
   }
+  SavingBackHandler(isSaving = uiState.isLoading)
   // Keyed on Unit, not on unexpectedSignOut: forgetting the flag below must not cancel the
   // snackbar being shown.
   LaunchedEffect(Unit) {
@@ -149,7 +158,7 @@ fun LoginScreen(
         modifier = Modifier.padding(padding),
     )
 
-    if (confirmAnonPopup) {
+    if (confirmAnonPopup && isOnline) {
       FestivarConfirmDialog(
           title = stringResource(R.string.login_warning),
           message = stringResource(R.string.login_warning_msg),
@@ -179,6 +188,7 @@ private fun LoginScreenContent(
     modifier: Modifier = Modifier,
     onAnonSignInClick: () -> Unit,
 ) {
+  val isOnline = LocalIsOnline.current
   Column(
       modifier =
           modifier
@@ -192,7 +202,7 @@ private fun LoginScreenContent(
       Icon(
           painter = painterResource(R.drawable.app_logo),
           contentDescription = null,
-          // The burst keeps its own lime (@color/logo_burst), in the light theme too.
+          // The logo keeps its own colours (ink burst on the lime tile), in both themes.
           tint = Color.Unspecified,
           modifier = Modifier.size(40.dp).testTag(LoginScreenTestTags.LOGO),
       )
@@ -222,10 +232,11 @@ private fun LoginScreenContent(
         onPasswordChange = onPasswordChange,
         onLoginClick = onLoginClick,
         onTogglePasswordVisibility = onTogglePasswordVisibility,
+        isOnline = isOnline,
     )
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-      TextButton(onClick = onForgotPasswordClick) {
+      TextButton(onClick = onForgotPasswordClick, enabled = !uiState.isLoading) {
         Text(
             text = stringResource(R.string.login_forgot_password),
             style = MaterialTheme.typography.labelSmall,
@@ -238,7 +249,7 @@ private fun LoginScreenContent(
     // Google
     SignInButton(
         onClick = onGoogleSignInClick,
-        enabled = !uiState.isLoading,
+        enabled = !uiState.isLoading && isOnline,
         showGoogle = true,
         text = stringResource(R.string.login_continue_with_google),
         modifier = Modifier.testTag(LoginScreenTestTags.GOOGLE_BUTTON),
@@ -247,7 +258,7 @@ private fun LoginScreenContent(
     // Anonymous
     SignInButton(
         onClick = onAnonSignInClick,
-        enabled = !uiState.isLoading,
+        enabled = !uiState.isLoading && isOnline,
         showGoogle = false,
         text = stringResource(R.string.login_no_account),
         modifier = Modifier.testTag(LoginScreenTestTags.ANONYMOUS_BUTTON),
@@ -267,6 +278,7 @@ private fun LoginScreenContent(
       )
       TextButton(
           onClick = onSignUpClick,
+          enabled = !uiState.isLoading,
           modifier = Modifier.testTag(LoginScreenTestTags.CREATE_ACC_BUTTON),
       ) {
         Text(
@@ -279,6 +291,13 @@ private fun LoginScreenContent(
   }
 }
 
+/**
+ * The email and password fields with their sign in button.
+ *
+ * @param isOnline whether the app is online; offline the button is greyed out with the "needs a
+ *   connection" message under it, and the Done key does nothing. It does not read [LocalIsOnline]
+ *   itself, so a caller that passes nothing (the Profile upgrade sheet) is unchanged.
+ */
 @Composable
 fun EmailLoginForm(
     email: String,
@@ -291,7 +310,9 @@ fun EmailLoginForm(
     onTogglePasswordVisibility: () -> Unit,
     modifier: Modifier = Modifier,
     buttonText: String = stringResource(R.string.signup_sign_in),
+    isOnline: Boolean = true,
 ) {
+  val guardedLogin = rememberActionGuard(isLoading, onLoginClick)
   Column(
       modifier = modifier,
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -302,6 +323,7 @@ fun EmailLoginForm(
         label = stringResource(R.string.signup_email),
         maxLength = CREDENTIAL_MAX_LENGTH,
         modifier = Modifier.fillMaxWidth().testTag(LoginScreenTestTags.EMAIL_INPUT),
+        enabled = !isLoading,
         keyboardOptions =
             KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
@@ -315,18 +337,19 @@ fun EmailLoginForm(
         label = stringResource(R.string.signup_password),
         maxLength = CREDENTIAL_MAX_LENGTH,
         modifier = Modifier.fillMaxWidth().testTag(LoginScreenTestTags.PASSWORD_INPUT),
+        enabled = !isLoading,
         keyboardOptions =
             KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
             ),
-        keyboardActions = KeyboardActions(onDone = { onLoginClick() }),
+        keyboardActions = KeyboardActions(onDone = { if (isOnline) guardedLogin() }),
         singleLine = true,
         visualTransformation =
             if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-          IconButton(onClick = onTogglePasswordVisibility) {
+          IconButton(onClick = onTogglePasswordVisibility, enabled = !isLoading) {
             Icon(
                 imageVector =
                     if (isPasswordVisible) Icons.Default.Visibility
@@ -340,27 +363,18 @@ fun EmailLoginForm(
         },
     )
 
-    Button(
-        onClick = onLoginClick,
-        enabled = !isLoading,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
-    ) {
-      if (isLoading) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(16.dp),
-            color = LocalContentColor.current,
-            strokeWidth = 2.dp,
-        )
-      } else {
-        Text(
-            text = buttonText,
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelLarge,
-        )
-      }
+    OnlineOnly(
+        modifier = Modifier.fillMaxWidth(),
+        reason = OfflineReason.NEEDS_SERVER,
+        isOnline = isOnline,
+    ) { online ->
+      FestivarPrimaryButton(
+          text = buttonText,
+          onClick = guardedLogin,
+          enabled = !isLoading && online,
+          isLoading = isLoading,
+          modifier = Modifier.height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
+      )
     }
   }
 }

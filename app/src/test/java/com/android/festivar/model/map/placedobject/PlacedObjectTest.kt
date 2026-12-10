@@ -3,6 +3,7 @@ package com.android.festivar.model.map.placedobject
 
 import com.android.festivar.model.map.geometry.LocalPosition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -232,6 +233,42 @@ class PlacedObjectTest {
 
     assertEquals(0.0, fullTurn.rotationDegrees, 0.0)
     assertEquals(270.0, negative.rotationDegrees, 0.0)
+  }
+
+  // ********************************* areaId ********************************* //
+
+  /** Breaks if a blank areaId is accepted instead of null for the default area. */
+  @Test fun init_rejectsBlankAreaId() = assertRejected { stage.copy(areaId = " ") }
+
+  /** Breaks if the area of an object is lost or changed on the way to Firestore and back. */
+  @Test
+  fun fromMap_readsTheAreaToMapWrites() {
+    val inHall = stage.copy(areaId = "a1")
+
+    assertEquals(inHall, PlacedObject.fromMap(inHall.toMap()))
+  }
+
+  /**
+   * Breaks if an object of the default area is stored with an area field, so that it is no longer
+   * stored as before areas existed.
+   */
+  @Test
+  fun toMap_leavesTheAreaOutForTheDefaultArea() {
+    assertFalse(stage.toMap().containsKey(PlacedObject.AREA_ID))
+  }
+
+  /** Breaks if an object stored with a null area is rejected instead of read as the default one. */
+  @Test
+  fun fromMap_readsANullAreaAsTheDefaultArea() {
+    assertEquals(stage, PlacedObject.fromMap(stage.toMap() + (PlacedObject.AREA_ID to null)))
+  }
+
+  /** Breaks if an area stored with the wrong type is read instead of rejected. */
+  @Test
+  fun fromMap_rejectsAMistypedArea() {
+    assertThrows(IllegalArgumentException::class.java) {
+      PlacedObject.fromMap(stage.toMap() + (PlacedObject.AREA_ID to 1.0))
+    }
   }
 
   /** Breaks if fromMap accepts a stored rotation that is not a number. */

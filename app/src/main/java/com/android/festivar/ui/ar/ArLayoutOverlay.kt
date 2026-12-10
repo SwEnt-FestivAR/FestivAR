@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.ExploreOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -97,6 +98,7 @@ object ArLayoutTestTags {
   const val CHANGE = "arLayoutChange"
   const val HEADING_UNKNOWN = "arLayoutHeadingUnknown"
   const val TRACKING_PROBLEM = "arLayoutTrackingProblem"
+  const val COMPASS_UNRELIABLE = "arLayoutCompassUnreliable"
   const val SELECTED_CARD = "arLayoutSelectedCard"
   const val SELECTED_NAME = "arLayoutSelectedName"
   const val SELECTED_SIZE = "arLayoutSelectedSize"
@@ -247,6 +249,14 @@ private fun ArLayoutTop(
       }
     }
     state.trackingProblem?.let { ArTrackingNotice(it) }
+    // Once the anchor is placed its heading is kept, and the compass no longer matters.
+    if (state.compassUnreliable && state.canChooseAnchorReference) {
+      ArNotice(
+          Icons.Outlined.Explore,
+          stringResource(R.string.ar_compass_unreliable),
+          ArLayoutTestTags.COMPASS_UNRELIABLE,
+      )
+    }
     if (!state.objectsLoaded) ArLoading()
     if (state.objectsLoaded && state.objects.isEmpty() && !state.objectsUnavailable) {
       ArNotice(

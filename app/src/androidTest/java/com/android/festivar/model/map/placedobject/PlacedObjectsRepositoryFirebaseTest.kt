@@ -90,6 +90,29 @@ class PlacedObjectsRepositoryFirebaseTest {
     assertEquals(listOf(moved), repository.getObjects(eventId))
   }
 
+  /** Breaks if the area of an object is lost when it is stored or moved to another area. */
+  @Test
+  fun editObject_movesTheObjectToAnotherArea() = runBlocking {
+    repository.addObject(stage.copy(areaId = "hall"))
+
+    repository.editObject(stage.copy(areaId = "courtyard"))
+
+    assertEquals(listOf(stage.copy(areaId = "courtyard")), repository.getObjects(eventId))
+  }
+
+  /**
+   * Breaks if an object moved back to the default area keeps its old area: an update keeps the
+   * fields it is not given, and the default area writes no field.
+   */
+  @Test
+  fun editObject_movesTheObjectBackToTheDefaultArea() = runBlocking {
+    repository.addObject(stage.copy(areaId = "hall"))
+
+    repository.editObject(stage)
+
+    assertEquals(listOf(stage), repository.getObjects(eventId))
+  }
+
   /** Breaks if deleteObject leaves the object stored or removes another one. */
   @Test
   fun deleteObject_removesOnlyThatObject() = runBlocking {

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import com.android.festivar.model.audio.PendingRecording
@@ -74,7 +75,8 @@ data class VoiceNoteUiState(
    * Whether the record button works: it does not without the microphone permission, nor while a
    * recording is being sent. The button only exists inside the record bar, so [showRecordBar]
    * already decides who can see it (the owner, without a note); this only decides if the shown
-   * button is enabled.
+   * button is enabled. The record bar also greys it out offline, which the screen knows and this
+   * state does not.
    */
   val recordEnabled: Boolean
     get() = !micDenied && sending == null

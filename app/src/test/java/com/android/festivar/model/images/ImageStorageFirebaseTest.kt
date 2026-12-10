@@ -1,7 +1,9 @@
 // Co-authored-by: Gemini
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.images
 
 import android.net.Uri
+import com.google.android.gms.tasks.OnCompleteListener
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException
@@ -12,12 +14,15 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -143,11 +148,35 @@ class ImageStorageFirebaseTest {
     every { uploadTask.isSuccessful } returns false
     every { uploadTask.exception } returns CancellationException("Upload cancelled")
 
+    every { uploadTask.cancel() } returns true
     every { fileRef.putFile(any(), any()) } returns uploadTask
 
     assertThrows(CancellationException::class.java) {
       runBlocking { repository.upload(storedImage, "profile") }
     }
+  }
+
+  /**
+   * Breaks if an upload whose coroutine is cancelled, by a timeout or by leaving the form, keeps
+   * running in Firebase Storage instead of being cancelled.
+   */
+  @Test
+  fun upload_coroutineCancelledWhileInFlight_cancelsUploadTask() = runTest {
+    val uploadTask: UploadTask = mockk()
+    every { uploadTask.isComplete } returns false
+    every {
+      uploadTask.addOnCompleteListener(
+          any<Executor>(),
+          any<OnCompleteListener<UploadTask.TaskSnapshot>>(),
+      )
+    } returns uploadTask
+    every { uploadTask.cancel() } returns true
+    every { fileRef.putFile(any(), any()) } returns uploadTask
+
+    val url = withTimeoutOrNull(1_000) { repository.upload(storedImage, "events") }
+
+    assertNull(url)
+    verify { uploadTask.cancel() }
   }
 
   /** Breaks if delete no longer deletes the file that the download URL points to. */

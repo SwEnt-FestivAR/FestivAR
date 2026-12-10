@@ -212,16 +212,23 @@ class TaskDetailsViewModelVoiceNoteTest {
 
   // Recording
 
-  /** Breaks if releasing the button sends the recording without asking the owner first. */
+  /**
+   * Breaks if releasing the button sends the recording without asking the owner first, or the
+   * waiting recording loses its waveform.
+   */
   @Test
   fun release_waitsForTheOwnerToSend() {
+    recorder.waveform = listOf(0.25f, 1f)
     val vm = viewModel()
 
     vm.voiceNote.startRecording()
     assertTrue(vm.section.isRecording)
     vm.voiceNote.finishRecording()
 
-    assertEquals(PendingRecording.Waiting(recorder.duration), vm.section.pending)
+    assertEquals(
+        PendingRecording.Waiting(recorder.duration, recorder.waveform),
+        vm.section.pending,
+    )
     assertTrue(vm.section.showSendDialog)
     assertTrue(storage.uploads.isEmpty())
     assertNull(stored().voiceNote)
