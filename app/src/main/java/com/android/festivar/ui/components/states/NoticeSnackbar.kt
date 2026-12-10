@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import com.android.festivar.ui.theme.AppTheme
  * @param onAction Called when the user taps the action button.
  * @param modifier Applied to the notice itself.
  * @param actionModifier Applied to the action button only, so a screen or a test can tag it.
+ * @param actionEnabled Whether the action button can be tapped; it is greyed out otherwise.
  */
 @Composable
 fun NoticeSnackbar(
@@ -43,6 +45,7 @@ fun NoticeSnackbar(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     actionModifier: Modifier = Modifier,
+    actionEnabled: Boolean = true,
 ) {
   Surface(
       modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -57,12 +60,20 @@ fun NoticeSnackbar(
     ) {
       Icon(painterResource(R.drawable.ic_pennant), contentDescription = null, Modifier.size(20.dp))
       Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-      TextButton(onClick = onAction, modifier = actionModifier) {
-        Text(actionLabel, color = MaterialTheme.colorScheme.inversePrimary)
+      TextButton(onClick = onAction, modifier = actionModifier, enabled = actionEnabled) {
+        Text(
+            actionLabel,
+            color =
+                if (actionEnabled) MaterialTheme.colorScheme.inversePrimary
+                else MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = DISABLED_ACTION_ALPHA),
+        )
       }
     }
   }
 }
+
+/** The opacity of a greyed-out action, as Material greys out a disabled button's text. */
+private const val DISABLED_ACTION_ALPHA = 0.38f
 
 @Preview(showBackground = true)
 @Composable

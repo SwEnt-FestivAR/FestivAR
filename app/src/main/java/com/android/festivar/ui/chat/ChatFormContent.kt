@@ -296,6 +296,7 @@ fun ChatFormContent(
         event = event,
         selectedMemberIds = selectedMemberIds,
         pinnedMemberIds = pinnedMemberIds,
+        isEditable = isEditable && !isSaving,
         memberHint = labels.memberHint,
         onToggleMember = onToggleMember,
         onDismiss = { showMemberSheet = false },
@@ -335,6 +336,7 @@ private fun ChatMemberSelectionSheet(
     event: Event,
     selectedMemberIds: Set<String>,
     pinnedMemberIds: Set<String>,
+    isEditable: Boolean,
     @StringRes memberHint: Int,
     onToggleMember: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -375,7 +377,7 @@ private fun ChatMemberSelectionSheet(
               user = user,
               event = event,
               selected = user.uid in selectedMemberIds,
-              enabled = !isPinned,
+              enabled = isEditable && !isPinned,
               onClick = { onToggleMember(user.uid) },
           )
         }
