@@ -58,6 +58,7 @@ data class MemberPermissions(
  * @property canManageRoles whether the role of the current user lets them change roles at all. What
  *   they can do on each member is in [members].
  * @property canSeeChats whether the screen shows the "Chats" row opening the chats of the event.
+ * @property canSeeAr whether the screen shows the "AR view" row opening the AR view of the event.
  * @property canLeaveEvent whether the screen offers to leave the event: every member but its owner.
  * @property members what the current user can do on each member, by [User.uid]. A member who is
  *   missing gets no action: [MemberPermissions] by default.
@@ -69,6 +70,7 @@ data class EventDetailsPermissions(
     val canSeeTasks: Boolean = false,
     val canManageRoles: Boolean = false,
     val canSeeChats: Boolean = false,
+    val canSeeAr: Boolean = false,
     val canLeaveEvent: Boolean = false,
     val members: Map<String, MemberPermissions> = emptyMap(),
 ) {
@@ -330,6 +332,7 @@ class EventDetailsViewModel(
           canSeeTasks = event.canAct(currentUserId, Permission.CAN_SEE_TASK),
           canManageRoles = event.canAct(currentUserId, Permission.CAN_MANAGE_ROLES),
           canSeeChats = event.canAct(currentUserId, Permission.CAN_SEE_CHAT),
+          canSeeAr = event.canAct(currentUserId, Permission.CAN_SEE_AR),
           canLeaveEvent = event.ownerId != currentUserId,
           members = event.members.associate { it.uid to memberPermissionsIn(event, it.uid) },
       )

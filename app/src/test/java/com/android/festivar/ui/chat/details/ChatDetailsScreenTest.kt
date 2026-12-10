@@ -2,8 +2,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.details
 
-import android.annotation.SuppressLint
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -40,6 +40,7 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.RetryButtonTestTags
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.people.UserListTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
@@ -297,6 +298,28 @@ class ChatDetailsScreenTest {
   }
 
   /**
+   * Breaks if Chat details does not load the chat again when the connection comes back, or loads it
+   * when it drops.
+   */
+  @Test
+  fun theChatIsLoadedAgainWhenTheConnectionComesBack() {
+    val chats = FlakyChatRepository(listOf(bar))
+    val online = mutableStateOf(true)
+    setScreen(chats, online = online)
+    waitForChatName("Bar crew")
+    assertEquals(1, chats.loads)
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, chats.loads)
+
+    runBlocking { chats.editChat("bar", bar.copy(name = "Bar team")) }
+    online.value = true
+    waitForChatName("Bar team")
+    assertEquals(2, chats.loads)
+  }
+
+  /**
    * Breaks if confirming does not reach the ViewModel, the screen leaves after a failed deletion,
    * Dismiss does not clear the notice, or a successful deletion does not call `onChatDeleted` (or
    * leaves through back instead).
@@ -390,13 +413,17 @@ class ChatDetailsScreenTest {
         .isNotEmpty()
   }
 
-  /** Fails its fetch while [fails] is set. */
+  /** Fails its fetch while [fails] is set, and counts the fetches. */
   private class FlakyChatRepository(
       chats: List<Chat>,
       @Volatile var fails: Boolean = false,
       private val local: ChatRepository = ChatRepositoryLocal(chats),
   ) : ChatRepository by local {
+    /** How many times the chat was fetched. */
+    @Volatile var loads = 0
+
     override suspend fun getChat(chatId: String): Chat {
+      loads++
       check(!fails) { "fetch failed" }
       return local.getChat(chatId)
     }
@@ -411,13 +438,15 @@ class ChatDetailsScreenTest {
 
   /**
    * Shows [ChatDetailsScreen] of a ViewModel reading [chats] as [userId], in an event where `me` is
-   * an admin and `noah` a team lead. `deletes` of the result counts `onChatDeleted`.
+   * an admin and `noah` a team lead, with [online] as the connectivity. `deletes` of the result
+   * counts `onChatDeleted`. The ViewModel is built outside the composition, so that a change of
+   * [online] does not build another one.
    */
-  @SuppressLint("ViewModelConstructorInComposable")
   private fun setScreen(
       chats: ChatRepository,
       userId: String = "me",
       lifecycleOwner: LifecycleOwner? = null,
+      online: State<Boolean> = mutableStateOf(true),
   ): Callbacks {
     val roles = mapOf("owner" to Role.OWNER, "me" to Role.ADMIN, "noah" to Role.TEAM_LEAD)
     val event =
@@ -438,14 +467,16 @@ class ChatDetailsScreenTest {
             usersRepository = UsersRepositoryLocal(listOf(me, noah)),
             chatRepository = chats,
         )
+    val viewModel = ChatDetailsViewModel("bar", data, userId)
     val callbacks = Callbacks()
     composeTestRule.setContent {
       CompositionLocalProvider(
-          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+          LocalIsOnline provides online.value,
       ) {
         AppTheme {
           ChatDetailsScreen(
-              viewModel = ChatDetailsViewModel("bar", data, userId),
+              viewModel = viewModel,
               onBack = { callbacks.backs++ },
               onEditChat = { callbacks.edited += it },
               onChatDeleted = { callbacks.deletes++ },

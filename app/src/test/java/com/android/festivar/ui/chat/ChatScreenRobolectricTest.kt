@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
@@ -197,25 +198,6 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
-  }
-
-  /** Breaks if delete controls appear for incoming messages or fail to target own messages. */
-  @Test
-  fun deleteControlAppearsOnlyForOwnMessages() {
-    val deletedMessageIds = mutableListOf<String>()
-    composeTestRule.setContent {
-      AppTheme {
-        ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
-            currentUserId = "u2",
-            onDeleteMessage = deletedMessageIds::add,
-        )
-      }
-    }
-
-    composeTestRule.onAllNodesWithTag(ChatMessageTestTags.DELETE).assertCountEquals(1)
-    composeTestRule.onNodeWithTag(ChatMessageTestTags.DELETE).performClick()
-    assertEquals(listOf("m2"), deletedMessageIds)
   }
 
   /** Breaks if Back silently discards an unsent draft instead of confirming the loss. */

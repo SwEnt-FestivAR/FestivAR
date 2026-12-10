@@ -425,9 +425,9 @@ private fun OpenTasksStat(event: Event) {
 
 /**
  * The card under the join code, as in Figma: the "Announcements" row, the "Chats" row if the
- * current user can see the chats, the "AR view" row, then the [MembersEntry] row if they can see
- * the members. The "AR view" row is greyed out while the app is offline, as the AR screens need a
- * connection.
+ * current user can see the chats, the "AR view" row if they can see the AR view, then the
+ * [MembersEntry] row if they can see the members. The "AR view" row is greyed out while the app is
+ * offline, as the AR screens need a connection.
  */
 @Composable
 private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventDetailsActions) {
@@ -452,16 +452,18 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
           onClick = actions.onChatsClicked,
       )
     }
-    Hairline(modifier = Modifier.padding(start = 68.dp))
-    EventLinkRow(
-        // The design has no icon for AR yet: this one comes from the Material icons.
-        icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
-        textRes = R.string.event_details_ar,
-        tag = EventDetailsScreenTestTags.AR_ROW,
-        onClick = actions.onArClicked,
-        // The AR view needs a connection; a row has no room for the message.
-        enabled = LocalIsOnline.current,
-    )
+    if (state.permissions.canSeeAr) {
+      Hairline(modifier = Modifier.padding(start = 68.dp))
+      EventLinkRow(
+          // The design has no icon for AR yet: this one comes from the Material icons.
+          icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
+          textRes = R.string.event_details_ar,
+          tag = EventDetailsScreenTestTags.AR_ROW,
+          onClick = actions.onArClicked,
+          // The AR view needs a connection; a row has no room for the message.
+          enabled = LocalIsOnline.current,
+      )
+    }
     if (state.permissions.canSeeMembers) {
       Hairline(modifier = Modifier.padding(start = 68.dp))
       MembersEntry(event = event, state = state, actions = actions)
@@ -733,6 +735,7 @@ private val previewOwnerPermissions =
         canSeeMembers = true,
         canSeeTasks = true,
         canManageRoles = true,
+        canSeeAr = true,
     )
 
 private fun previewEvent(): Event {

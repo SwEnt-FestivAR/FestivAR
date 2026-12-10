@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -57,8 +58,8 @@ class PositionContentTest {
   fun withoutPlace_showsTheTitleAndTheHintOnly() {
     setContent(PositionChoice())
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("Title")
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertTextEquals("Hint")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals("Title")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TEXT).assertTextEquals("Hint")
     composeTestRule.onNodeWithTag(PositionContentTestTags.NAME_FIELD).assertDoesNotExist()
     composeTestRule.onNodeWithTag(actionTag).assertDoesNotExist()
   }
@@ -68,8 +69,8 @@ class PositionContentTest {
   fun withPlace_showsTheNameFieldAndTheSlot() {
     setContent(chosen)
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("Title")
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TEXT).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals("Title")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TEXT).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(PositionContentTestTags.NAME_FIELD)
         .assertIsDisplayed()
@@ -111,8 +112,8 @@ class PositionContentTest {
       }
     }
 
-    composeTestRule.onAllNodesWithTag(MapSheetTestTags.SHEET).assertCountEquals(2)
-    composeTestRule.onAllNodesWithTag(MapSheetTestTags.TEXT).assertCountEquals(1)
+    composeTestRule.onAllNodesWithTag(FestivarSheetTestTags.SHEET).assertCountEquals(2)
+    composeTestRule.onAllNodesWithTag(FestivarSheetTestTags.TEXT).assertCountEquals(1)
     composeTestRule.onAllNodesWithTag(PositionContentTestTags.NAME_FIELD).assertCountEquals(1)
   }
 }

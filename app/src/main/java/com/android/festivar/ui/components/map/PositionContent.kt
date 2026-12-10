@@ -28,11 +28,13 @@ import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.layout.FestivarSheet
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.theme.AppTheme
 
 /**
  * Test tags of [PositionContent]. The back button, the sheet and the pin have those of
- * [FullScreenMapTestTags], [MapSheetTestTags] and [MapPinKind.testTag].
+ * [FullScreenMapTestTags], [FestivarSheetTestTags] and [MapPinKind.testTag].
  */
 object PositionContentTestTags {
   const val NAME_FIELD = "position_name_field"
@@ -40,8 +42,8 @@ object PositionContentTestTags {
 
 /**
  * The content of the screens where a place is chosen on the map: a [FullScreenMap] that is tapped
- * to put the pin, and a [MapSheet] over it. Until a place is chosen, the sheet shows [title] and
- * [hint]. Then it shows [title], a field for the name of the place and the [action] slot.
+ * to put the pin, and a [FestivarSheet] over it. Until a place is chosen, the sheet shows [title]
+ * and [hint]. Then it shows [title], a field for the name of the place and the [action] slot.
  *
  * It keeps no choice of its own: the screen gives the [choice] and updates it from the callbacks.
  *
@@ -83,7 +85,7 @@ fun PositionContent(
     ) {
       choice.position?.let { MapPin(it, pinKind, centersOnTap = false) }
     }
-    MapSheet(
+    FestivarSheet(
         title = title,
         modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetHeight = it.height },
         text = hint.takeIf { choice.position == null },

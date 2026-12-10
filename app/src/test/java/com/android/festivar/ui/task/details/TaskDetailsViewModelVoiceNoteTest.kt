@@ -846,4 +846,95 @@ class TaskDetailsViewModelVoiceNoteTest {
     assertEquals(1, recorder.cancels)
     assertTrue(player.released)
   }
+
+  // Leaving the screen or the app
+
+  /** Breaks if leaving the screen or pressing Home lets the voice note play on. */
+  @Test
+  fun leaving_pausesTheNoteThatPlays() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    assertEquals(PlayerState.Playing(note.audioUrl), player.state.value)
+
+    vm.voiceNote.onLeave()
+
+    assertEquals(PlayerState.Paused(note.audioUrl), player.state.value)
+  }
+
+  /** Breaks if leaving turns a paused note into a playing one, or drops its place. */
+  @Test
+  fun leaving_keepsAPausedNotePaused() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    vm.voiceNote.togglePlay()
+
+    vm.voiceNote.onLeave()
+
+    assertEquals(PlayerState.Paused(note.audioUrl), player.state.value)
+    assertEquals(0, player.resumed)
+  }
+
+  /**
+   * Breaks if leaving the screen or pressing Home keeps the microphone recording, or drops what was
+   * recorded instead of keeping it to be sent or dropped by the owner.
+   */
+  @Test
+  fun leaving_stopsTheRecordingAndKeepsItWaitingToBeSent() {
+    val vm = viewModel()
+    vm.voiceNote.startRecording()
+
+    vm.voiceNote.onLeave()
+
+    assertFalse(vm.section.isRecording)
+    assertEquals(PendingRecording.Waiting(recorder.duration), vm.section.pending)
+    assertTrue(recorder.lastAudio!!.file.exists())
+    assertEquals(0, recorder.cancels)
+    assertTrue(storage.uploads.isEmpty())
+  }
+
+  /** Breaks if leaving sends, or drops, a recording that already waits for the owner. */
+  @Test
+  fun leaving_keepsAWaitingRecordingAsItIs() {
+    val vm = viewModel()
+    vm.record()
+
+    vm.voiceNote.onLeave()
+
+    assertEquals(PendingRecording.Waiting(recorder.duration), vm.section.pending)
+    assertTrue(storage.uploads.isEmpty())
+  }
+
+  // The task deleted while the screen is open
+
+  /**
+   * Breaks if sending a note on a task deleted meanwhile answers with a send error to retry for
+   * ever, instead of saying the task is gone.
+   */
+  @Test
+  fun sendingOnATaskDeletedMeanwhile_saysItIsGone() {
+    val vm = viewModel()
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.recordAndSend()
+
+    assertTrue(vm.uiState.value.isGone)
+    assertNull(vm.uiState.value.task)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+    assertFalse(vm.section.showRecordBar)
+  }
+
+  /** Breaks if deleting the note of a task deleted meanwhile shows the save error over gone. */
+  @Test
+  fun deletingTheNoteOfATaskDeletedMeanwhile_saysItIsGoneWithoutTheSaveError() {
+    val vm = viewModel(task(note))
+    runBlocking { repository.local.deleteTask("t1") }
+
+    vm.voiceNote.requestDelete()
+    vm.voiceNote.confirmDelete()
+
+    assertTrue(vm.uiState.value.isGone)
+    assertNull(vm.uiState.value.errorMsg)
+    assertFalse(vm.uiState.value.isUpdating)
+  }
 }

@@ -11,6 +11,8 @@ import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.EventsRepositoryProvider
+import com.android.festivar.model.map.area.SiteAreasRepositoryLocal
+import com.android.festivar.model.map.area.SiteAreasRepositoryProvider
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryProvider
 import com.android.festivar.model.offline.PendingChangesStore
@@ -42,6 +44,7 @@ class DataRepositoryFirebaseTest {
     UsersRepositoryProvider.reset()
     ChatRepositoryProvider.reset()
     PlacedObjectsRepositoryProvider.reset()
+    SiteAreasRepositoryProvider.reset()
     AudioRepositoryProvider.reset()
     PendingChangesStoreProvider.reset()
     ConnectivityRepositoryProvider.reset()
@@ -65,6 +68,8 @@ class DataRepositoryFirebaseTest {
     ChatRepositoryProvider.repository = chats
     val placedObjects = PlacedObjectsRepositoryLocal()
     PlacedObjectsRepositoryProvider.repository = placedObjects
+    val areas = SiteAreasRepositoryLocal()
+    SiteAreasRepositoryProvider.repository = areas
     val audio = AudioRepositoryLocal()
     AudioRepositoryProvider.repository = audio
     // The default AuthRepositoryFirebase needs Firebase.auth, which is unavailable here.
@@ -78,6 +83,7 @@ class DataRepositoryFirebaseTest {
     assertSame(users, repository.usersRepository)
     assertSame(chats, repository.chatRepository)
     assertSame(placedObjects, repository.placedObjectsRepository)
+    assertSame(areas, repository.siteAreasRepository)
     assertSame(audio, repository.audioRepository)
   }
 
@@ -96,6 +102,7 @@ class DataRepositoryFirebaseTest {
     UsersRepositoryProvider.repository = UsersRepositoryLocal()
     ChatRepositoryProvider.repository = mockk()
     PlacedObjectsRepositoryProvider.repository = PlacedObjectsRepositoryLocal()
+    SiteAreasRepositoryProvider.repository = SiteAreasRepositoryLocal()
     AudioRepositoryProvider.repository = AudioRepositoryLocal()
 
     val repository = DataRepositoryFirebase(authRepository = mockk())

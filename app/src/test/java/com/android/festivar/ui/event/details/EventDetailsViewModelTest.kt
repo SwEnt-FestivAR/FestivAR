@@ -239,7 +239,8 @@ class EventDetailsViewModelTest {
 
   /**
    * Breaks if the owner cannot delete the event, a staff manager can delete it or cannot edit it or
-   * manage roles, a staff member can edit or manage roles, or a visitor gets any right.
+   * manage roles, a staff member can edit or manage roles or cannot see the AR view, or a visitor
+   * gets any right.
    */
   @Test
   fun theScreenPermissionsFollowTheRoleOfTheCurrentUser() = runTest {
@@ -248,6 +249,7 @@ class EventDetailsViewModelTest {
             canSeeMembers = true,
             canSeeTasks = true,
             canSeeChats = true,
+            canSeeAr = true,
             canLeaveEvent = true,
         )
     val managerView = staffView.copy(canEditEvent = true, canManageRoles = true)

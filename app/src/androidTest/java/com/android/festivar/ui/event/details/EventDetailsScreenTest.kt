@@ -795,6 +795,43 @@ class EventDetailsScreenTest {
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).assertDoesNotExist()
   }
 
+  /** Breaks if a visitor is offered the "AR view" row, which their role does not allow. */
+  @Test
+  fun aVisitorHasNoArRow() {
+    val visitor = User(uid = "visitor", name = "Vera V.")
+    val event = eventSameMonth.addMember(visitor)
+    setContent(event.copy(roles = event.roles + (visitor.uid to Role.VISITOR)), visitor.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.ANNOUNCEMENTS_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.AR_ROW).assertDoesNotExist()
+  }
+
+  /** Breaks if a staff member, the lowest role allowed to see AR, loses the "AR view" row. */
+  @Test
+  fun aStaffMemberHasTheArRow() {
+    val staff = User(uid = "staff", name = "Sam S.")
+    val event = eventSameMonth.addMember(staff)
+    setContent(event.copy(roles = event.roles + (staff.uid to Role.STAFF)), staff.uid)
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.AR_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  /** Breaks if the menu button shows while the event failed to load. */
+  @Test
+  fun noMenuWhenEventCannotBeFetched() {
+    setContentFailingToFetch()
+
+    composeTestRule
+        .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
+        .assertDoesNotExist()
+  }
+
   /**
    * Breaks if an event that cannot be found does not make the screen leave, or makes it leave
    * twice.
