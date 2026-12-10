@@ -22,7 +22,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 9. No location permission is requested and the user's own position is never drawn (`FestivarMap` KDoc: "The map does not ask for the location permission"). No sensor is used.
 10. No loading, empty or error state is handled in these composables. The Google Maps SDK draws the tiles itself; the API key comes from the manifest meta-data `com.google.android.geo.API_KEY` = `${MAPS_API_KEY}` (filled by the secrets Gradle plugin from `local.properties`, with `local.defaults.properties` as fallback).
 
-Only a place picked in the suggestions of an event or task form, or set on the position screen of a task, has coordinates (see [[Location search]]). Nothing opens that screen yet. A location stored without a pick has no map card.
+Only a place picked in the suggestions of an event or task form, or set on the position screen of a task, has coordinates (see [[Location search]]). That screen is opened by "Pin it" on the details of a task without a location. A location stored without a pick has no map card.
 
 ## Screen
 
@@ -82,7 +82,7 @@ The shared composables are stateless and receive `GeoPosition` values. The full-
 
 ## Navigation
 
-The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph; nothing opens it yet.
+The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph, opened by the "Pin it" card of the task details.
 
 ## Files
 
