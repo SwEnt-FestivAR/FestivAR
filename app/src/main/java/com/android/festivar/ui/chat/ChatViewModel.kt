@@ -305,6 +305,15 @@ class ChatViewModel(
     voicePlayback?.toggle()
   }
 
+  /**
+   * Moves the voice message at [audioUrl] to [position]. A message that is neither playing nor
+   * paused is loaded paused there, so that its play button plays it from there.
+   */
+  fun seekTo(audioUrl: String, position: Duration) {
+    activeAudioUrl = audioUrl
+    voicePlayback?.seekTo(position)
+  }
+
   private fun dropHeldAudio() {
     val file =
         heldAudio?.file

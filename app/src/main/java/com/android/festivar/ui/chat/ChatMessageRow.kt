@@ -68,6 +68,8 @@ object ChatMessageTestTags {
  * @param modifier The [Modifier] applied to this component.
  * @param isPlaying Whether the voice message plays now.
  * @param onTogglePlay Plays the voice message, or pauses/resumes it.
+ * @param onSeek Moves the voice message to a position, when the user lifts the finger from its
+ *   waveform.
  * @param position How far the voice message was played, or `null` if it is neither playing nor
  *   paused.
  */
@@ -84,6 +86,7 @@ fun ChatMessageRow(
     isPlaying: Boolean = false,
     onTogglePlay: () -> Unit = {},
     position: Duration? = null,
+    onSeek: (Duration) -> Unit = {},
 ) {
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
   val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
@@ -135,6 +138,7 @@ fun ChatMessageRow(
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
           position = position,
+          onSeek = onSeek,
       )
     } else {
       MessageContentColumn(
@@ -150,6 +154,7 @@ fun ChatMessageRow(
           isPlaying = isPlaying,
           onTogglePlay = onTogglePlay,
           position = position,
+          onSeek = onSeek,
       )
       if (onDelete != null) {
         IconButton(
@@ -206,6 +211,7 @@ private fun MessageContentColumn(
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
     position: Duration?,
+    onSeek: (Duration) -> Unit,
 ) {
   val isPreview = LocalInspectionMode.current
   Column(
@@ -274,6 +280,7 @@ private fun MessageContentColumn(
               modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
               waveform = voiceContent.voiceNote.waveform,
               position = position,
+              onSeek = onSeek,
           )
         }
       } else {

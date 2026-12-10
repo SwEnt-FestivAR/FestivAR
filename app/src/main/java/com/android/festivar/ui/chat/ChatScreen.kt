@@ -90,6 +90,7 @@ import com.android.festivar.ui.voicenote.VoiceNoteRecordBar
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -166,6 +167,7 @@ fun ChatScreen(
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
       },
       onTogglePlay = viewModel::togglePlay,
+      onSeek = viewModel::seekTo,
       onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
       messageDraft = uiState.messageDraft,
@@ -236,6 +238,7 @@ private fun Context.openAppSettings() =
  * @param onBack Callback invoked on back button tap.
  * @param onSendMessage Callback invoked when the user sends a message.
  * @param onSendImageMessage Callback invoked when the user sends an image message with caption.
+ * @param onSeek Callback invoked to move the voice message at the given URL to a position.
  * @param onRetry Callback invoked to retry loading the chat.
  * @param clockToday Current date used for relative "TODAY" date headers.
  * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
@@ -251,6 +254,7 @@ fun ChatContent(
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
+    onSeek: (String, Duration) -> Unit = { _, _ -> },
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
@@ -415,6 +419,7 @@ fun ChatContent(
           clockToday = clockToday,
           onDeleteMessage = onDeleteMessage,
           onTogglePlay = onTogglePlay,
+          onSeek = onSeek,
       )
     }
   }
@@ -476,6 +481,7 @@ private fun ChatBodyContent(
     clockToday: LocalDate,
     onDeleteMessage: (String) -> Unit,
     onTogglePlay: (String) -> Unit,
+    onSeek: (String, Duration) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
     Box(
@@ -510,6 +516,7 @@ private fun ChatBodyContent(
             clockToday = clockToday,
             onDeleteMessage = onDeleteMessage,
             onTogglePlay = onTogglePlay,
+            onSeek = onSeek,
         )
       }
     }
@@ -525,6 +532,7 @@ private fun ChatMessagesList(
     clockToday: LocalDate,
     onDeleteMessage: (String) -> Unit,
     onTogglePlay: (String) -> Unit,
+    onSeek: (String, Duration) -> Unit,
 ) {
   val listState = rememberLazyListState()
   val groupedMessages =
@@ -597,6 +605,7 @@ private fun ChatMessagesList(
             onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
             isPlaying = isPlaying,
             onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            onSeek = { to -> voiceContent?.voiceNote?.audioUrl?.let { url -> onSeek(url, to) } },
             position = position,
         )
       }
