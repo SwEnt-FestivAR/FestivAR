@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.android.festivar.ui.components.layout
 
@@ -14,8 +15,9 @@ fun FestivarBackButton(
     onBack: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
-  IconButton(onClick = onBack, modifier = modifier) {
+  IconButton(onClick = onBack, modifier = modifier, enabled = enabled) {
     Icon(
         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
         contentDescription = contentDescription,
