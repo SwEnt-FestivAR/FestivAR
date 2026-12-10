@@ -109,6 +109,7 @@ class VoiceNoteRecordBarRobolectricTest {
     val callbacks =
         VoiceNoteCallbacks(
             onTogglePlay = {},
+            onSeek = {},
             onDelete = {},
             onConfirmDelete = {},
             onDismissDelete = {},
