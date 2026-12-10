@@ -7,7 +7,7 @@ area: Map and AR
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
 # Location search
 
-A location field for forms: the user types the name of a place, the app searches it on Nominatim (the OpenStreetMap geocoder) and lists the matches in a menu under the field; tapping one stores the place with its coordinates. The create and edit event forms are wired: their ViewModels extend `LocationFormViewModel`, which owns a `FormLocationSearch`. The task forms still use a plain text field.
+A location field for forms: the user types the name of a place, the app searches it on Nominatim (the OpenStreetMap geocoder) and lists the matches in a menu under the field; tapping one stores the place with its coordinates. The event and task ViewModels extend `LocationFormViewModel`, which owns a `FormLocationSearch`. The event forms are fully wired; the task forms draw the field but do not list the matches yet.
 
 ## Behaviour
 

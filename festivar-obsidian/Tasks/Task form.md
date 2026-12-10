@@ -23,7 +23,7 @@ Fields, from top to bottom:
 | People needed | "People needed" | A stepper, also typeable, from 1 (`MIN_MAX_ASSIGN`) to 999 (`MAX_MAX_ASSIGN`). The buttons stop at both ends and have the content descriptions "Fewer people" and "More people". An empty or out-of-range typed value is kept as 0 (`NO_PEOPLE`) and shows "Between 1 and 999 people", so the number of before does not stay behind a field that shows something else. The Edit form can show "Fewer than the people already assigned" under it. |
 | Estimated time | "Estimated time (minutes)" | Optional. Only digits are kept, at most 9 (`MAX_ESTIMATED_DIGITS`). A value of 0 shows "Enter at least 1 minute"; more than 99,999 (`MAX_ESTIMATED_MINUTES`) shows "At most 99,999 minutes". |
 
-A button at the bottom submits the form. Above it, a save or load error message is shown when there is one. While the screen is saving, every field is disabled.
+A button at the bottom submits the form. Above it, a save or load error message is shown when there is one. While the Create screen is saving, every field is disabled; the Edit screen only disables the button (see [[Edit task]]).
 
 Going back, with the system back or the top bar arrow, asks first when the form has unsaved changes: a discard dialog with the title given by the screen ("Discard this task?" by default). Confirming leaves; dismissing keeps editing.
 
@@ -35,7 +35,7 @@ What `TaskFormState.toTask` saves: the title and the description are trimmed; `s
 
 - `TaskFormContent(state: TaskFormState, actions: TaskFormActions, labels: TaskFormLabels, canSubmit: Boolean, modifier, isSaving = false, errorMsg: Int? = null, maxAssignError: FieldError? = null, locationSuggestions: LocationSearchState = Idle)`: the stateless form. A `Scaffold` with `TaskFormTopBar`, `TaskFields` in a scrolling column, and a bottom bar with the error (`FestivarFieldError`) and the submit button.
 - `TaskFormActions`: a class of callbacks (`onBack`, `onTitleChange`, `onDescriptionChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onPriorityChange`, `onMaxAssignDecrease`, `onMaxAssignIncrease`, `onMaxAssignChange`, `onEstimatedMinutesChange`, `onRangeChange`, `onSubmit`), all defaulting to no-ops.
-- `taskFormActions(viewModel: TaskFormViewModel, onBack, onSubmit): TaskFormActions`: wires the setters of the ViewModel to the actions.
+- `taskFormActions(viewModel: TaskFormViewModel, onBack, onSubmit): TaskFormActions`: wires the setters of the ViewModel to the actions. `onLocationFocusLost` is not wired yet, so a typed text stays.
 - `taskDiscard(title, needsConfirmation = { true })` (`internal`): the `FormDiscard` of the task forms, with the task test tags. The screens pass it to the shared `FormBackHandling`, which installs the `BackHandler`, does nothing while a save runs, opens the discard dialog when `needsConfirmation`, or leaves. See [[Form back handling]].
 - `TaskFormTopBar(title, onBack)`: the shared `FormTopBar` with the task tags and the content description "Back".
 - `TaskFormLabels(title, submit)`: the two string resources that differ between the screens.
