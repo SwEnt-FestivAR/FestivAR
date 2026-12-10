@@ -8,6 +8,7 @@ import android.util.Log
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.announcement.Announcement
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
 import com.android.festivar.model.offline.PendingChangesStore
@@ -16,6 +17,7 @@ import com.android.festivar.model.task.TaskRepositoryFirebase
 import com.android.festivar.model.user.UsersRepositoryFirebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -61,11 +63,23 @@ class EventRepositoryFirebase(
   }
 
   override suspend fun getEventsForUser(userId: String): List<Event> {
-    return eventCollection
-        .whereArrayContains("members", userId)
-        .getOrThrowIfNotCached()
-        .documents
-        .map { documentToEvent(it) }
+    // A malformed or damaged document yields no event instead of emptying the list. A
+    // cancellation and a failure of the storage itself, offline included, are rethrown: they are
+    // not about this one document.
+    val documents =
+        eventCollection.whereArrayContains("members", userId).getOrThrowIfNotCached().documents
+    return documents.mapNotNull {
+      try {
+        documentToEvent(it)
+      } catch (e: Exception) {
+        if (
+            e is CancellationException || e is FirebaseFirestoreException || e is NotCachedException
+        )
+            throw e
+        Log.w(TAG, "Skipping event ${it.id} that could not be read", e)
+        null
+      }
+    }
   }
 
   /**
