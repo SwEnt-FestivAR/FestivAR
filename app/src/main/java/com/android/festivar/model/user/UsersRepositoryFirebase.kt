@@ -122,6 +122,10 @@ class UsersRepositoryFirebase(
         .await()
   }
 
+  /**
+   * Offline, only the profile is kept for the reconnect: a change of the [USER_ACTION_FIELDS] is
+   * dropped, as they change only through the actions.
+   */
   override suspend fun editUser(uId: String, newValue: User) {
     require(uId == newValue.uid) { "The edited User must keep its existing uid." }
     // Online, the user is written at once, even while an edit of it waits: that edit is then
