@@ -31,11 +31,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,9 +80,11 @@ import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.actions.rememberActionGuard
 import com.android.festivar.ui.components.datetime.formatDate
 import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
@@ -107,6 +109,7 @@ object ChatScreenTestTags {
   const val SEND_BUTTON = "chatScreenSendButton"
   const val ATTACH_IMAGE_BUTTON = "chatScreenAttachImageButton"
   const val EMPTY_CHAT = "chatScreenEmpty"
+  const val DETAILS_BUTTON = "chatScreenDetailsButton"
 
   fun dateHeader(dateString: String) = "chatScreenDateHeader:$dateString"
 }
@@ -125,6 +128,7 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     chatTitle: String = stringResource(R.string.chat_default_title),
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
@@ -162,6 +166,7 @@ fun ChatScreen(
       modifier = modifier,
       chatTitle = computedTitle,
       onBack = onBack,
+      onOpenChatDetails = onOpenChatDetails,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onSendImageMessage = { uri, text ->
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
@@ -248,6 +253,7 @@ fun ChatContent(
     modifier: Modifier = Modifier,
     chatTitle: String = stringResource(R.string.chat_default_title),
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
@@ -353,13 +359,20 @@ fun ChatContent(
               )
             },
             navigationIcon = {
-              IconButton(
-                  onClick = ::requestBack,
+              FestivarBackButton(
+                  onBack = ::requestBack,
+                  contentDescription = stringResource(R.string.chat_back),
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
+              )
+            },
+            actions = {
+              IconButton(
+                  onClick = onOpenChatDetails,
+                  modifier = Modifier.testTag(ChatScreenTestTags.DETAILS_BUTTON),
               ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.chat_back),
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.chat_details_title),
                 )
               }
             },
@@ -631,6 +644,7 @@ private fun ChatInputBar(
     onMicClick: () -> Unit,
 ) {
   val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
       modifier = Modifier.fillMaxWidth(),
@@ -729,11 +743,7 @@ private fun ChatInputBar(
               ),
           trailingIcon = {
             IconButton(
-                onClick = {
-                  if (sendEnabled) {
-                    onSendMessage(textInput)
-                  }
-                },
+                onClick = guardedSend,
                 enabled = sendEnabled,
                 modifier = Modifier.testTag(ChatScreenTestTags.SEND_BUTTON),
             ) {

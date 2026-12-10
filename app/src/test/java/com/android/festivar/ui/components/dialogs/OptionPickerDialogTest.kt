@@ -2,8 +2,10 @@
 package com.android.festivar.ui.components.dialogs
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +35,7 @@ class OptionPickerDialogTest {
       onPick: (String) -> Unit = {},
       onDismiss: () -> Unit = {},
       enabled: Boolean = true,
+      footer: (@Composable () -> Unit)? = null,
   ) {
     composeTestRule.setContent {
       AppTheme {
@@ -43,6 +47,7 @@ class OptionPickerDialogTest {
             current = "Staff",
             currentLabel = "Current",
             enabled = enabled,
+            footer = footer,
         ) {
           Text(it)
         }
@@ -95,6 +100,20 @@ class OptionPickerDialogTest {
     composeTestRule.onNodeWithTag(OptionPickerDialogTestTags.option(0)).performClick()
 
     assertNull(picked)
+  }
+
+  /** Breaks if the footer is not shown, or is not drawn below the last option. */
+  @Test
+  fun theFooterIsShownBelowTheOptions() {
+    setOptionPicker(footer = { Text("Learn more") })
+
+    val footer =
+        composeTestRule.onNodeWithText("Learn more").assertIsDisplayed().getUnclippedBoundsInRoot()
+    val lastOption =
+        composeTestRule
+            .onNodeWithTag(OptionPickerDialogTestTags.option(options.lastIndex))
+            .getUnclippedBoundsInRoot()
+    assertTrue(footer.top >= lastOption.bottom)
   }
 
   /** Breaks if the close button does not call onDismiss exactly once. */

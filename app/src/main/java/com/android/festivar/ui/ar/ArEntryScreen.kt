@@ -67,7 +67,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.festivar.R
-import com.android.festivar.model.ar.ArCoreSupport
+import com.android.festivar.model.ar.ArSupportProvider
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.google.ar.core.ArCoreApk
@@ -204,7 +204,7 @@ fun ArEntryRoute(
 @Composable
 internal fun arEntryViewModel(): ArEntryViewModel {
   val context = LocalContext.current.applicationContext
-  return viewModel { ArEntryViewModel(ArCoreSupport(context)) }
+  return viewModel { ArEntryViewModel(ArSupportProvider.of(context)) }
 }
 
 private fun Context.hasCamera() =
