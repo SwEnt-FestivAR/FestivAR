@@ -2,6 +2,7 @@
 package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.thinBorderWidth
 import java.time.Duration
 
 /**
@@ -64,6 +66,7 @@ fun VoiceNotePlayer(
   Row(
       modifier
           .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
+          .border(thinBorderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
           .padding(
               start = 10.dp,
               top = 10.dp,
@@ -111,22 +114,22 @@ internal fun VoiceNoteDeleteButton(onClick: () -> Unit) {
   }
 }
 
-/** The primary round button that plays, pauses or resumes the note. */
+/** The round button, in the pale lime of the brand, that plays, pauses or resumes the note. */
 @Composable
 private fun PlayButton(isPlaying: Boolean, enabled: Boolean, onClick: () -> Unit) {
   FilledIconButton(
       onClick = onClick,
       modifier = Modifier.size(40.dp).testTag(VoiceNoteTestTags.VOICE_NOTE_PLAY),
       enabled = enabled,
-      // A player with nothing to play yet keeps the primary button of the design (the "send
+      // A player with nothing to play yet keeps the lime button of the design (the "send
       // confirm" frame), it is only not pressable. The enabled colours are named too: left out,
-      // Material draws the icon in the content colour around the button instead of `onPrimary`.
+      // Material draws the icon in the content colour around the button instead.
       colors =
           IconButtonDefaults.filledIconButtonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-              disabledContainerColor = MaterialTheme.colorScheme.primary,
-              disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+              containerColor = MaterialTheme.colorScheme.primaryContainer,
+              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
+              disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
           ),
   ) {
     Icon(
