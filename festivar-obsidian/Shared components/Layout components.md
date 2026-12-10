@@ -64,7 +64,7 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
 
 - An `IconButton` with the `MoreVert` icon that opens a Material 3 `DropdownMenu`. The menu has an edit item (the `Edit` icon and `editLabel`) and, only when `delete` is not null, a red item (`delete.icon`, the `Delete` icon by default, and `delete.label`, both in the `error` colour). The edit item is drawn only when `showEdit` is true.
 - Whether the menu is open is kept in `remember` inside the component. Picking an item first closes the menu, then calls its callback. Tapping outside closes the menu.
-- While the app is offline (`LocalIsOnline`), the red item is greyed out, does nothing and shows the `OfflineReason.DELETE` message under its label.
+- While the app is offline (`LocalIsOnline`), the red item is greyed out, does nothing and shows the message of its `DeleteMenuItem.offlineReason` under its label (`OfflineReason.DELETE` by default; Event details passes `OfflineReason.LEAVE` for "Leave event").
 - With `enabled = false` the button stays composed but is greyed out and a tap does nothing; a menu that was open is closed and stays closed when `enabled` becomes true again (the open state is `remember`ed with `enabled` as key). Task details uses it while a load or a save runs, so the top bar keeps its layout.
 - Parameters:
   - `moreActionsDescription: String`: content description of the button.
@@ -75,7 +75,7 @@ Used in: `navigation/BottomBarState.kt` ([[Navigation and app shell]]).
   - `delete: DeleteMenuItem? = null`: the red item, or `null` for a menu without one.
   - `showEdit: Boolean = true`: whether the edit item is drawn.
   - `enabled: Boolean = true`: `false` while the menu must not be used (button greyed out, open menu closed).
-- `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `icon: ImageVector = Icons.Filled.Delete`, `onClick: () -> Unit`. The red item is a deletion by default, or another action that takes something away, with its own icon.
+- `DeleteMenuItem` is a plain class: `label: String`, `testTag: String`, `icon: ImageVector = Icons.Filled.Delete`, `offlineReason: OfflineReason = OfflineReason.DELETE`, `onClick: () -> Unit`. The red item is a deletion by default, or another action that takes something away, with its own icon.
 - Test tags: none of its own. All three tags are given by the caller (`moreActionsTag`, `editTag`, `delete.testTag`). The component takes no `modifier`.
 - Used in: `ui/chat/details/ChatDetailsScreen.kt` ([[Chat details]]); `ui/event/details/EventDetailsScreen.kt` ([[Events]]) and `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]).
 
