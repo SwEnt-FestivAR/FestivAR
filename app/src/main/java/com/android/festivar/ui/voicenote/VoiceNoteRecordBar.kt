@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,7 +129,7 @@ private fun IdleLabel(state: VoiceNoteUiState) {
   )
 }
 
-/** The red dot and the timer shown while recording. */
+/** The red dot shown while recording, with the timer and, under it, how to stop. */
 @Composable
 private fun RecordingIndicator(state: VoiceNoteUiState) {
   Row(
@@ -140,10 +141,17 @@ private fun RecordingIndicator(state: VoiceNoteUiState) {
             .background(MaterialTheme.colorScheme.error, CircleShape)
             .testTag(VoiceNoteRecordTestTags.RECORDING_DOT)
     )
-    Text(
-        stringResource(R.string.voice_note_recording, formatVoiceDuration(state.elapsed)),
-        style = MaterialTheme.typography.labelLarge,
-    )
+    Column {
+      Text(
+          stringResource(R.string.voice_note_recording, formatVoiceDuration(state.elapsed)),
+          style = MaterialTheme.typography.labelLarge,
+      )
+      Text(
+          stringResource(R.string.voice_note_release_to_stop),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
   }
 }
 
@@ -203,6 +211,7 @@ internal fun VoiceNoteRecordBarIdlePreview() {
 }
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, locale = "fr", widthDp = 320, fontScale = 1.5f)
 @Composable
 internal fun VoiceNoteRecordBarRecordingPreview() {
   VoiceNoteBarPreviewScreen(

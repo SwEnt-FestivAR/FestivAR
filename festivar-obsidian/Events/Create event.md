@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, events]
 area: Events
 ---
@@ -26,20 +27,21 @@ The create event screen is a form that creates a new event with the signed-in us
   3. On success `createdEventId` is set and the screen calls `onCreated` with that id, which opens the details of the new event (see [[Event details]]) and drops the form from the back stack.
   4. On a failure or timeout, the ViewModel reads the event back (`checkStoredEventOnSaveFailed`). If the event is stored after all, the save counts as a success. Otherwise the error "Unable to create the event." is shown above the button and the form stays as it was.
 - The event that is created has: `title` = the name and `description` = the notes, both trimmed of the spaces around them (the form keeps what was typed), `members` = the creator only, `ownerId` = the creator, the start and end date-times in the device zone, `imageUrl` = the uploaded URL or `""`, and `location` = `selectedPlace`, the place chosen for the location text (`null` when none is chosen, so a typed text alone is not stored). The location field lists the places found for the text; picking one sets `selectedPlace`, and a text that names no picked place is cleared when the field loses the focus.
-- Leaving (top-bar back arrow or system back): `requestDiscard()`.
-  - While the event is being saved (`saveJob` is active), after creation, or once already discarded: nothing happens.
+- Leaving (top-bar back arrow or system back) goes through [[Form back handling]]:
+  - While the event is being saved (`isSavingEvent`), or after it was created: nothing happens, with no dialog.
   - If nothing was entered (empty name, default range, empty location and notes, no image) and no image is uploading: the screen leaves at once.
-  - Otherwise, or while an image is uploading (`isSaving` without a running save), also on an otherwise empty form, the dialog "Discard this event?" with the message "What you typed will be lost." and the buttons "Discard" and "Keep editing". "Discard" leaves and deletes the uploaded image from storage; during an upload it leaves too (the ViewModel is cleared, which cancels the coroutine, and `ImageStorageFirebase.upload` then cancels the Firebase `UploadTask` while the file is still being sent; the 60 second limit cancels it the same way). "Keep editing" closes the dialog.
+  - Otherwise, or while an image is uploading, also on an otherwise empty form, the dialog "Discard this event?" with the message "What you typed will be lost." and the buttons "Discard" and "Keep editing". "Discard" leaves and deletes the uploaded image from storage; "Keep editing" closes the dialog. Leaving during an upload cancels it: the ViewModel is cleared, which cancels the coroutine, and `ImageStorageFirebase.upload` then cancels the Firebase `UploadTask` (the 60 second limit cancels it the same way).
+  - Whenever the screen leaves this way, `discardUploadedImage()` runs first; it deletes the image only when one was uploaded and no event was created.
 - If the ViewModel is cleared while an image is uploaded and no event was created, `onCleared` deletes that image from storage in a detached `NonCancellable` coroutine.
 
 ## Screen
 
 File `ui/event/create/CreateEventScreen.kt`.
 
-- `CreateEventScreen(modifier, viewModel, onBack, onCreated: (eventId: String) -> Unit, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; three `LaunchedEffect`s call `onBack` on `isDiscarded`, `onCreated` with `createdEventId` once it is not null, and `onBack` when `canCreateEvent` is false; a `BackHandler` calls `requestDiscard`. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent`, the `FestivarDiscardDialog` and the `EventFormDeleteImageDialog`.
+- `CreateEventScreen(modifier, viewModel, onBack, onCreated: (eventId: String) -> Unit, launchPhotoPicker: ((String) -> Unit)? = null)`: collects `uiState`; two `LaunchedEffect`s call `onCreated` with `createdEventId` once it is not null, and `onBack` when `canCreateEvent` is false. It creates the photo picker launcher (or uses `launchPhotoPicker` when given, for tests), then draws `CreateEventContent` inside `FormBackHandling` and the `EventFormDeleteImageDialog`. `FormBackHandling` gets `isSaving` (true while saving and once `createdEventId` is set), the `eventDiscard` dialog with the title "Discard this event?" and `needsDiscardConfirmation`, and an `onBack` that calls `discardUploadedImage()` and then the screen's `onBack`; its `requestBack` is the back arrow of the content.
 - `CreateEventContent(state, actions: CreateEventActions, modifier, locationSuggestions: LocationSearchState = Idle, launchPicker)`: `locationSuggestions` are the places shown under the location field; stateless `Scaffold` tagged `createEventScreen` with the shared `EventFormTopBar` (title "Create event", back arrow), `EventFormSaveBar` as bottom bar, and an `EventFormColumn` with `EventFormImage` followed by `EventFields`.
 - `CreateEventActions`: `onBack`, `onNameChange`, `onRangeChange`, `onLocationChange`, `onLocationSelect`, `onLocationFocusLost`, `onNotesChange`, `onCreate`, `onDeleteImageClick`. `CreateEventScreen` passes the ViewModel's `locationSuggestions` and wires `onLocationSelect` to `selectLocation` and `onLocationFocusLost` to `onLocationFocusLost`.
-- Shared components: the form layout, image area and dialog of [[Event form and image handling]], `FestivarDiscardDialog` (`ui/components/dialogs`), and those used by `EventFields`.
+- Shared components: the form layout, image area and dialog of [[Event form and image handling]], [[Form back handling]] (it draws the discard dialog, with the `eventDiscard` texts and the tags of `EventFormTestTags`), and those used by `EventFields`.
 - Test tags: `EventFormTestTags`, shared with [[Edit event]]; `CreateEventScreenTestTags.SCREEN` for the screen itself.
 
 ## ViewModel
@@ -56,10 +58,8 @@ Constructor: `dataRepository: DataRepository`, `userId: String = ""`, `saveTimeo
 | `selectedPlace` | The place chosen for `query`, saved as the event `location`; `null` when none is chosen. |
 | `nameEdited` | The name was typed in at least once, so the empty-name error may show. |
 | `range: DateTimeRange` | Dates and times. Default empty. |
-| `isSaving` | A save or an image upload is running. `saveJob` tells the two apart. |
+| `isSaving` | A save or an image upload is running. `isSavingEvent` tells the two apart. |
 | `createdEventId: String?` | Set once the event is saved; the screen then leaves. |
-| `showDiscardConfirmation` | The discard dialog is open. |
-| `isDiscarded` | The user chose to leave; the screen then calls `onBack`. |
 | `showDeleteImageConfirmation` | The delete-image dialog is open. |
 | `canCreateEvent` | `!isAnonymous()` at construction. |
 | `zone: ZoneId` | `ZoneId.systemDefault()`, used for both date-times. |
@@ -71,7 +71,9 @@ Computed: `hasImage`, `startDateTime`, `endDateTime`, `nameError`, `endDateError
 Functions (besides those inherited, see [[Event form and image handling]]):
 
 - `uiState: StateFlow<CreateEventUIState>`.
-- `requestDiscard()`, `cancelDiscard()`, `confirmDiscard()`: the discard flow above. `confirmDiscard` launches the image deletion on `ioDispatcher` and logs a failure.
+- `isSavingEvent`: true while the event is being written.
+- `needsDiscardConfirmation`: true when nothing is created, no event is being written, and the form has changes or an image is uploading.
+- `discardUploadedImage()`: when no event was created and the image URL is not blank, launches the deletion of the image on `ioDispatcher` and logs a failure.
 - `createEvent()`: the save described above, in `viewModelScope` with `withTimeout`. `TimeoutCancellationException` and other exceptions go to `onSaveFailed`; other cancellations are rethrown.
 - `onCleared()`: the fallback image cleanup.
 
@@ -104,5 +106,6 @@ Functions (besides those inherited, see [[Event form and image handling]]):
 
 - [[Events]]
 - [[Event form and image handling]], [[Edit event]], [[Events overview]]
+- [[Form back handling]]
 - [[Events model]], [[Event roles]]
 - [[Data repository]], [[Profile and users]], [[Shared components]]
