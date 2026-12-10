@@ -6,7 +6,7 @@ import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
 import java.util.UUID
 
-/** The collection of the pending changes that hold a [WaitingMessage]. It is not a Firestore one. */
+/** The collection of the pending changes that keep a [WaitingMessage], not a Firestore one. */
 const val CHAT_MESSAGES_COLLECTION = "chat-messages"
 
 /**
@@ -41,7 +41,9 @@ data class WaitingMessage(val chatId: String, val message: ChatMessage) {
         "The change ${change.id} is not a message."
       }
       val chatId =
-          requireNotNull(change.data[CHAT_ID] as? String) { "The message ${change.id} has no chat." }
+          requireNotNull(change.data[CHAT_ID] as? String) {
+            "The message ${change.id} has no chat."
+          }
       val message =
           requireNotNull(change.data[MESSAGE] as? Map<*, *>) {
             "The message ${change.id} has no content."
@@ -51,7 +53,7 @@ data class WaitingMessage(val chatId: String, val message: ChatMessage) {
   }
 }
 
-/** The messages sent offline to the chat [chatId] and still waiting, in the order they were sent. */
+/** The messages sent offline to the chat [chatId] that still wait, in the order they were sent. */
 fun PendingChangesStore.waitingMessages(chatId: String): List<ChatMessage> =
     changes.value
         .filter { it.collection == CHAT_MESSAGES_COLLECTION && it.data["chatId"] == chatId }

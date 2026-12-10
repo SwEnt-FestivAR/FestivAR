@@ -64,11 +64,11 @@ object PendingChangesSyncProvider {
   }
 
   /**
-   * The replayers of the app on [db]: the task, event, user and chat edits, and the event creations,
-   * the task and member actions and the messages done on the server as it is. Their repositories have no change
-   * waiting and are always online, so that an action replayed is not read as already done, and is
-   * written at once. They all use [db], the chats too: a kick reads them, and the app-wide chat
-   * repository may hold another instance.
+   * The replayers of the app on [db]: the task, event, user and chat edits, and the event
+   * creations, the task and member actions and the messages done on the server as it is. Their
+   * repositories have no change waiting and are always online, so that an action replayed is not
+   * read as already done, and is written at once. They all use [db], the chats too: a kick reads
+   * them, and the app-wide chat repository may hold another instance.
    */
   internal fun replayersOf(db: FirebaseFirestore): List<PendingChangeReplayer> {
     val none = PendingChangesStore()
