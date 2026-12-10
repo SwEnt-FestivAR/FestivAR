@@ -666,7 +666,13 @@ private fun ChatMessagesList(
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
             modifier = if (message.messageId == heldMessageId) heldHighlight else fadedIfHolding,
-            onHold = if (isCurrentUser) ({ onHoldMessage(message.messageId) }) else null,
+            // While a message is held, a tap on any bubble reaches the list and keeps it.
+            onHold =
+                if (isCurrentUser && heldMessageId == null) {
+                  { onHoldMessage(message.messageId) }
+                } else {
+                  null
+                },
             isPlaying = isPlaying,
             onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
             position = position,
