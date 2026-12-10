@@ -68,4 +68,5 @@
     <string name="ar_tracking_too_few_details">Pas assez de détails en vue. Visez une surface plus texturée.</string>
     <string name="ar_tracking_camera_busy">Une autre application utilise la caméra.</string>
     <string name="ar_tracking_lost">Suivi perdu. Bougez le téléphone lentement.</string>
+    <string name="ar_compass_unreliable">La boussole est incertaine. Bougez le téléphone en formant un huit.</string>
 </resources>

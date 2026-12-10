@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.android.festivar.model.task
+package com.android.festivar.model.offline
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

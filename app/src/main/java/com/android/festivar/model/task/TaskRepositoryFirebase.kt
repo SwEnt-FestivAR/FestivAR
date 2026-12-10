@@ -4,6 +4,8 @@
 package com.android.festivar.model.task
 
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
+import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
+import com.android.festivar.model.event.withWaitingActions
 import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.firestore.getOrThrowIfNotCached
 import com.android.festivar.model.map.readStoredLocation
@@ -47,7 +49,7 @@ class TaskRepositoryFirebase(
     },
 ) : TasksRepository {
 
-  private val userRepo by lazy { UsersRepositoryFirebase(db) }
+  private val userRepo by lazy { UsersRepositoryFirebase(db, pendingChanges, isOnline) }
 
   private val taskCollection
     get() = db.collection(TASK_COLLECTION_PATH)
@@ -58,8 +60,14 @@ class TaskRepositoryFirebase(
 
   override suspend fun getAllTasks(eventId: String): List<Task> {
     val stored =
-        taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
-          documentToTask(it)
+        try {
+          taskCollection.whereEqualTo("eventId", eventId).getOrThrowIfNotCached().documents.map {
+            documentToTask(it)
+          }
+        } catch (e: NotCachedException) {
+          // An event created offline has no task in the cache, only the ones created offline.
+          if (!pendingChanges().isWaiting(EVENT_CREATIONS_COLLECTION, eventId)) throw e
+          emptyList()
         }
     if (isOnline()) return stored
     val storedIds = stored.map { it.taskId }.toSet()
@@ -107,8 +115,7 @@ class TaskRepositoryFirebase(
         if (edit == null) stored
         else edit.data - TASK_ACTION_FIELDS + stored.filterKeys { it in TASK_ACTION_FIELDS }
     val task = dataToTask(id, data)
-    return if (isOnline()) task
-    else task.withTaskActions(store.waitingTaskActions(), userRepo::getUser)
+    return if (isOnline()) task else task.withWaitingActions(store, userRepo::getUser)
   }
 
   override suspend fun addTask(task: Task) {
