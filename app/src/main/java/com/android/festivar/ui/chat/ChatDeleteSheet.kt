@@ -23,6 +23,8 @@ import com.android.festivar.R
 import com.android.festivar.ui.components.layout.FestivarSheet
 import com.android.festivar.ui.theme.AppTheme
 
+private val BUTTON_GAP = 12.dp
+
 object ChatDeleteSheetTestTags {
   const val CONFIRM = "chatDeleteSheetConfirm"
   const val KEEP = "chatDeleteSheetKeep"
@@ -46,7 +48,7 @@ internal fun ChatDeleteSheet(onConfirm: () -> Unit, onKeep: () -> Unit) {
   ) {
     Row(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP, Alignment.End),
     ) {
       TextButton(
           onClick = onKeep,

@@ -48,9 +48,7 @@ class ChatDeleteByHoldingTest {
           "voice",
           ME,
           sentAt,
-          MessageContent.Voice(
-              VoiceNote("n", VOICE_URL, Duration.ofSeconds(8), sentAt, List(40) { 0.5f })
-          ),
+          MessageContent.Voice(VoiceNote("n", VOICE_URL, VOICE_LENGTH, sentAt, WAVEFORM)),
       )
 
   private fun show(vararg messages: ChatMessage) {
@@ -195,16 +193,20 @@ class ChatDeleteByHoldingTest {
   /** Breaks if the sheet leaves the held message hidden under it. */
   @Test
   fun heldMessageStaysVisibleAboveTheSheet() {
-    show(*Array(30) { text("m$it", ME, "Message $it") })
+    show(*Array(MORE_THAN_A_SCREEN) { text("m$it", ME, "Message $it") })
 
-    hold("Message 29")
+    hold(LAST_MESSAGE)
 
-    composeTestRule.onNodeWithText("Message 29").assertIsDisplayed()
+    composeTestRule.onNodeWithText(LAST_MESSAGE).assertIsDisplayed()
   }
 
   private companion object {
     const val ME = "me"
     const val OTHER = "other"
     const val VOICE_URL = "https://x/note.m4a"
+    const val MORE_THAN_A_SCREEN = 30
+    const val LAST_MESSAGE = "Message ${MORE_THAN_A_SCREEN - 1}"
+    val VOICE_LENGTH: Duration = Duration.ofSeconds(8)
+    val WAVEFORM = List(40) { 0.5f }
   }
 }

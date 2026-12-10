@@ -58,6 +58,19 @@ import java.time.ZonedDateTime
 
 /** The width of a voice message and of an image message. */
 private val ATTACHMENT_WIDTH = 220.dp
+private val IMAGE_HEIGHT = 160.dp
+private val IMAGE_CORNER = 12.dp
+
+/** The bubble is rounded, with a smaller corner on the side of its author. */
+private val BUBBLE_CORNER = 16.dp
+private val BUBBLE_TAIL_CORNER = 4.dp
+
+private val ROW_PADDING = 4.dp
+private val AVATAR_GAP = 8.dp
+private val AUTHOR_GAP = 2.dp
+private val TEXT_PADDING = 12.dp
+private val IMAGE_PADDING = 8.dp
+private val CAPTION_GAP = 8.dp
 
 object ChatMessageTestTags {
   const val MESSAGE_ROW = "chatMessageRow"
@@ -111,10 +124,10 @@ fun ChatMessageRow(
 
   val shape =
       RoundedCornerShape(
-          topStart = 16.dp,
-          topEnd = 16.dp,
-          bottomStart = if (isCurrentUser) 16.dp else 4.dp,
-          bottomEnd = if (isCurrentUser) 4.dp else 16.dp,
+          topStart = BUBBLE_CORNER,
+          topEnd = BUBBLE_CORNER,
+          bottomStart = if (isCurrentUser) BUBBLE_CORNER else BUBBLE_TAIL_CORNER,
+          bottomEnd = if (isCurrentUser) BUBBLE_TAIL_CORNER else BUBBLE_CORNER,
       )
 
   val bubbleModifier = Modifier.holdToDelete(onHold)
@@ -138,17 +151,20 @@ fun ChatMessageRow(
 
   Row(
       modifier =
-          modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(ChatMessageTestTags.MESSAGE_ROW),
+          modifier
+              .fillMaxWidth()
+              .padding(vertical = ROW_PADDING)
+              .testTag(ChatMessageTestTags.MESSAGE_ROW),
       horizontalArrangement = if (isCurrentUser) Arrangement.End else Arrangement.Start,
       verticalAlignment = Alignment.Top,
   ) {
     if (!isCurrentUser && authorUser != null) {
       Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
-      Spacer(Modifier.width(8.dp))
+      Spacer(Modifier.width(AVATAR_GAP))
     }
     messageColumn()
     if (isCurrentUser && authorUser != null) {
-      Spacer(Modifier.width(8.dp))
+      Spacer(Modifier.width(AVATAR_GAP))
       Avatar(user = authorUser, modifier = Modifier.testTag(ChatMessageTestTags.AVATAR))
     }
   }
@@ -232,7 +248,7 @@ private fun MessageContentColumn(
         text = "$authorName · $formattedTime".uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 2.dp).testTag(ChatMessageTestTags.AUTHOR_TIME),
+        modifier = Modifier.padding(bottom = AUTHOR_GAP).testTag(ChatMessageTestTags.AUTHOR_TIME),
     )
     if (voiceContent != null) {
       // A voice note is its own card: no bubble around it.
@@ -253,7 +269,7 @@ private fun MessageContentColumn(
       ) {
         if (imageUrl != null) {
           Column(
-              modifier = Modifier.width(ATTACHMENT_WIDTH).padding(8.dp),
+              modifier = Modifier.width(ATTACHMENT_WIDTH).padding(IMAGE_PADDING),
           ) {
             GlideImage(
                 model = imageUrl,
@@ -264,7 +280,7 @@ private fun MessageContentColumn(
                       Box(
                           modifier =
                               Modifier.fillMaxWidth()
-                                  .height(160.dp)
+                                  .height(IMAGE_HEIGHT)
                                   .background(MaterialTheme.colorScheme.outlineVariant)
                                   .testTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE),
                           contentAlignment = Alignment.Center,
@@ -279,12 +295,12 @@ private fun MessageContentColumn(
                 loading = if (isPreview) placeholder(R.drawable.app_logo) else null,
                 modifier =
                     Modifier.fillMaxWidth()
-                        .height(160.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(IMAGE_HEIGHT)
+                        .clip(RoundedCornerShape(IMAGE_CORNER))
                         .testTag(ChatMessageTestTags.MESSAGE_IMAGE),
             )
             if (text.isNotBlank()) {
-              Spacer(Modifier.height(8.dp))
+              Spacer(Modifier.height(CAPTION_GAP))
               Text(
                   text = text,
                   style = MaterialTheme.typography.bodyMedium,
@@ -298,7 +314,7 @@ private fun MessageContentColumn(
               text = text,
               style = MaterialTheme.typography.bodyMedium,
               color = textColor,
-              modifier = Modifier.padding(12.dp).testTag(ChatMessageTestTags.MESSAGE_TEXT),
+              modifier = Modifier.padding(TEXT_PADDING).testTag(ChatMessageTestTags.MESSAGE_TEXT),
           )
         }
       }

@@ -107,6 +107,7 @@ import kotlinx.coroutines.delay
 
 /** How visible the other messages stay while one is held to be deleted. */
 private const val FADED_ALPHA = 0.35f
+private val HELD_HIGHLIGHT_CORNER = 12.dp
 
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
@@ -569,7 +570,10 @@ private fun ChatMessagesList(
   }
   val fadedIfHolding = if (heldMessageId != null) Modifier.alpha(FADED_ALPHA) else Modifier
   val heldHighlight =
-      Modifier.background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+      Modifier.background(
+              MaterialTheme.colorScheme.surfaceContainer,
+              RoundedCornerShape(HELD_HIGHLIGHT_CORNER),
+          )
           .semantics { selected = true }
 
   LazyColumn(
