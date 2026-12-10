@@ -64,6 +64,25 @@ class ArOverlayTest {
   private fun text(id: Int) =
       InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
+  /**
+   * Breaks if a user who may edit the layout cannot see or change the area while the ground is
+   * still looked for: the area is chosen before the anchor is placed.
+   */
+  @Test
+  fun theAreaPickerIsOfferedWhileScanning() {
+    setContent(ArUiState(ArPhase.SCANNING, canEditLayout = true))
+
+    node(ArAreaTestTags.PICKER).assertIsDisplayed()
+  }
+
+  /** Breaks if the area picker stays over the message of a failure. */
+  @Test
+  fun theAreaPickerLeavesWithAFailure() {
+    setContent(ArUiState(ArPhase.SCANNING, failed = true, canEditLayout = true))
+
+    node(ArAreaTestTags.PICKER).assertDoesNotExist()
+  }
+
   /** Taps the left edge at mid height, where neither a button, the hint nor the sheet is. */
   private fun tapAnEmptyPlace() {
     composeTestRule.onRoot().performTouchInput { click(centerLeft.copy(x = 4.dp.toPx())) }
