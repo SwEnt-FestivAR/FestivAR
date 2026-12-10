@@ -486,4 +486,22 @@ class ArRouteTest {
     composeTestRule.waitForIdle()
     assertNull(viewModel.uiState.value.lastChange)
   }
+
+  /**
+   * Breaks if an event found deleted leaves the user on the controls of a layout nobody can change,
+   * or on a message with no way out: it must cover the camera and its button must leave the route.
+   */
+  @Test
+  fun anEventThatIsGoneIsSaidAndItsButtonLeaves() {
+    // DataRepositoryLocal starts with no event, so the event of the view is not stored.
+    val noEvent = DataRepositoryLocal(authRepository = mockk<AuthRepository>())
+    setRoute(viewModel = ArViewModel(EVENT, USER, noEvent, noCompass))
+    composeTestRule.waitUntil { arViewModel.uiState.value.isGone }
+
+    node(ArGoneTestTags.TITLE).assertExists()
+    node(ArScreenTestTags.SHEET_TITLE).assertDoesNotExist()
+    node(ArGoneTestTags.CLOSE).performClick()
+
+    assertEquals(1, backs)
+  }
 }
