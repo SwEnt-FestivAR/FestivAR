@@ -8,6 +8,7 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
@@ -379,7 +380,7 @@ class MyTasksViewModelTest {
     val broken =
         object : EventsRepository by events {
           override suspend fun getEvent(eventId: String): Event =
-              throw IllegalStateException("Network down")
+              throw NotCachedException("Offline")
         }
 
     assertEquals(R.string.mytasks_load_failed, myTasks(eventsRepo = broken).uiState.value.errorMsg)
