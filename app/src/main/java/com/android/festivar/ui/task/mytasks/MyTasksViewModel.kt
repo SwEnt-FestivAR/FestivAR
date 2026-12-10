@@ -39,7 +39,8 @@ enum class MyTaskStatus {
  * One row of My tasks as data; the screen turns it into words.
  *
  * @property task the task shown; a tap on the row opens its details through its [Task.taskId].
- * @property eventTitle the title of the task's event, or null when that event could not be found.
+ * @property eventTitle the title of the task's event, or null when that event could not be found or
+ *   is damaged.
  * @property startTime when the task starts, in the time zone of the phone; null when it has none.
  * @property minutesUntilStart how many minutes are left before an unfinished task starts within the
  *   hour, for the "in 28 min" line; null otherwise.
@@ -64,7 +65,7 @@ data class MyTasksDaySection(
  * One line of the events filter.
  *
  * @property eventId the event this line checks or unchecks.
- * @property title the title of the event, or null when that event could not be found.
+ * @property title the title of the event, or null when that event could not be found or is damaged.
  * @property count how many tasks of this event pass the other filters and the search.
  * @property selected whether the event is checked.
  */
@@ -271,8 +272,9 @@ class MyTasksViewModel(
   }
 
   /**
-   * The title of each event in [eventIds], read in parallel. An event that no longer exists maps to
-   * null, so one missing event does not hide every task.
+   * The title of each event in [eventIds], read in parallel. An event that no longer exists or is
+   * damaged maps to null, so one broken event does not hide every task. Any other failure is
+   * thrown.
    */
   private suspend fun loadEventTitles(eventIds: List<String>): Map<String, String?> =
       coroutineScope {
@@ -283,6 +285,13 @@ class MyTasksViewModel(
                     try {
                       dataRepository.eventsRepository.getEvent(id).title
                     } catch (_: NoSuchElementException) {
+                      null
+                    } catch (e: CancellationException) {
+                      // A subclass of IllegalStateException: rethrown so it is not taken for
+                      // damage.
+                      throw e
+                    } catch (e: IllegalStateException) {
+                      Log.w(LOG_TAG, "Event $id is damaged, its tasks show no event title", e)
                       null
                     }
                 id to title
