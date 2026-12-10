@@ -25,7 +25,7 @@ There is no filter, no search, no unread badge and no notification. There is no 
 
 `ui/chat/mychats/MyChatsScreen.kt`
 
-- `MyChatsScreen(viewModel, onSelectEvent)`: collects `uiState`, calls `refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)` and again each time `LocalIsOnline` becomes `true` (`snapshotFlow`, `drop(1)`, `filter`; `drop(1)` skips the first composition, where `ON_RESUME` already fetches), delegates to `MyChatsContent`.
+- `MyChatsScreen(viewModel, onSelectEvent)`: collects `uiState`, calls `refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)` and again each time `LocalIsOnline` becomes `true` (`snapshotFlow`, `drop(1)`, `filter`; a `LaunchedEffect(Unit)` calls the ViewModel read through `rememberUpdatedState`, in `onEach` and `launchIn`; `drop(1)` skips the first composition, where `ON_RESUME` already fetches), delegates to `MyChatsContent`.
 - `MyChatsContent(uiState, today = LocalDate.now(), onRefresh, onSelectEvent)`: stateless. A `Scaffold` with a `TopAppBar` titled "My chats" (`my_chats_title`) and no back arrow, and a `RefreshableStateList` (`ui/components/states`) of `ChatRow`s keyed by event id, with 20 dp of horizontal padding and no filter.
 - Previews: `MyChatsContentPreview`, `MyChatsEmptyPreview`.
 - Test tags: `MyChatsScreenTestTags` (`TITLE`, `CHAT_LIST`, `EMPTY_STATE`, `chatRow(eventId)`).

@@ -40,6 +40,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 object MyChatsScreenTestTags {
   const val TITLE = "myChatsTitle"
@@ -69,9 +71,16 @@ fun MyChatsScreen(
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshUIState() }
   // Back online, the chats are fetched again, as they may have changed meanwhile. drop(1) skips the
   // value at the first composition, where ON_RESUME already fetches.
+  // Keyed on Unit, the ViewModel read through rememberUpdatedState: the current one is always
+  // called. launchIn makes the effect body return at once.
   val isOnline by rememberUpdatedState(LocalIsOnline.current)
-  LaunchedEffect(viewModel) {
-    snapshotFlow { isOnline }.drop(1).filter { it }.collect { viewModel.refreshUIState() }
+  val currentViewModel by rememberUpdatedState(viewModel)
+  LaunchedEffect(Unit) {
+    snapshotFlow { isOnline }
+        .drop(1)
+        .filter { it }
+        .onEach { currentViewModel.refreshUIState() }
+        .launchIn(this)
   }
 
   MyChatsContent(

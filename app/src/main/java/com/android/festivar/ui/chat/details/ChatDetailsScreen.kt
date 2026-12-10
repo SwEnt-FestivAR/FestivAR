@@ -61,6 +61,8 @@ import com.android.festivar.ui.event.details.labelRes
 import com.android.festivar.ui.theme.AppTheme
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 object ChatDetailsScreenTestTags {
   const val BACK_BUTTON = "chatDetailsBackButton"
@@ -110,9 +112,16 @@ fun ChatDetailsScreen(
   // Back online, the chat is read again, as it may have changed meanwhile. drop(1) skips the value
   // at the first composition, where ON_RESUME already loads. A chat edit still waiting to be sent
   // is shown online too (ChatRepositoryFirebase overlays it until the sync has sent it).
+  // Keyed on Unit, the ViewModel read through rememberUpdatedState: the current one is always
+  // called. launchIn makes the effect body return at once.
   val isOnline by rememberUpdatedState(LocalIsOnline.current)
-  LaunchedEffect(viewModel) {
-    snapshotFlow { isOnline }.drop(1).filter { it }.collect { viewModel.load() }
+  val currentViewModel by rememberUpdatedState(viewModel)
+  LaunchedEffect(Unit) {
+    snapshotFlow { isOnline }
+        .drop(1)
+        .filter { it }
+        .onEach { currentViewModel.load() }
+        .launchIn(this)
   }
   LaunchedEffect(uiState.isDeleted) { if (uiState.isDeleted) currentOnChatDeleted() }
   val canSeeChat = uiState.permissions.canSeeChat
