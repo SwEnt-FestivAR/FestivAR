@@ -58,7 +58,7 @@ Shared components used: `StatusPill` / `PillStyle`, `EditDeleteMenu` / `DeleteMe
 
 The bottom bar (`FixedBottomBar`) is drawn when `state.hasActions` or when the voice note has a failed playback or a record bar to show. It stacks the playback notice, the record bar and the task buttons.
 
-Test tags are in `TaskDetailsScreenTestTags` and `TaskMapCardTestTags`.
+Test tags are in `TaskDetailsScreenTestTags`, `TaskMapCardTestTags` and, for the "Pin it" card, `EmptyStateCardTestTags`.
 
 ## ViewModel
 
