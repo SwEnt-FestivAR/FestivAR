@@ -123,7 +123,7 @@ All patterns use `Locale.getDefault()`.
 `formatEventDateAndLocation` reads `R.string.date_range_join` itself. If `event.location?.name` is null it returns only the dates; otherwise it returns `R.string.event_dates_location` ("%1$s · %2$s") with the dates and the name.
 
 Used in:
-- `formatDate`, `formatTime`: `ui/announcement/details/AnnouncementDetailsScreen.kt`, `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]]); `ui/chat/ChatScreen.kt`, `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]]); `ui/event/join/JoinEventScreen.kt` ([[Events]]); `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]); `ui/voicenote/VoiceNoteFormat.kt` ([[Voice notes and audio]]). `ui/task/mytasks/MyTasksScreen.kt` ([[Tasks]]) imports `formatDate` only.
+- `formatDate`, `formatTime`: `ui/announcement/details/AnnouncementDetailsScreen.kt`, `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]]); `ui/chat/ChatScreen.kt`, `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]]); `ui/event/join/JoinEventScreen.kt` ([[Events]]); `ui/task/details/TaskDetailsScreen.kt` ([[Tasks]]); `ui/event/map/TaskSheet.kt`, which imports `formatTime` only ([[Event and task maps]]); `ui/voicenote/VoiceNoteFormat.kt` ([[Voice notes and audio]]). `ui/task/mytasks/MyTasksScreen.kt` ([[Tasks]]) imports `formatDate` only.
 - `formatDateWithYear`: `ui/voicenote/VoiceNoteFormat.kt` ([[Voice notes and audio]]).
 - `formatWeekday`: `ui/announcement/feed/AnnouncementFeedScreen.kt` ([[Announcements]]), `ui/chat/overview/ChatsOverviewScreen.kt` ([[Chat]]).
 - `formatEventDateAndLocation`: `ui/chat/ChatFormContent.kt` ([[Chat]]), `ui/event/details/EventDetailsScreen.kt`, `ui/event/overview/EventsOverviewScreen.kt` ([[Events]]).

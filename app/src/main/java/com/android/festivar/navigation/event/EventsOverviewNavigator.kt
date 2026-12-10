@@ -8,10 +8,14 @@ import com.android.festivar.navigation.AppScreens
 
 class EventsOverviewNavigator(private val navController: NavHostController) {
   val onSelectEvent: (Event) -> Unit = { event ->
-    navController.navigate(AppScreens.eventDetails(event.eventId))
+    navController.navigate(AppScreens.eventDetails(event.eventId)) { launchSingleTop = true }
   }
 
-  val onJoinEvent: () -> Unit = { navController.navigate(AppScreens.JoinEvent.name) }
+  val onJoinEvent: () -> Unit = {
+    navController.navigate(AppScreens.JoinEvent.name) { launchSingleTop = true }
+  }
 
-  val onAddEvent: () -> Unit = { navController.navigate(AppScreens.CreateEvent.name) }
+  val onAddEvent: () -> Unit = {
+    navController.navigate(AppScreens.CreateEvent.name) { launchSingleTop = true }
+  }
 }

@@ -8,6 +8,7 @@ import com.android.festivar.FirebaseEmulatorSetup
 import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.model.offline.EditReplayer
 import com.android.festivar.model.offline.PendingChange
 import com.android.festivar.model.offline.PendingChangeKind
 import com.android.festivar.model.offline.PendingChangesStore
@@ -694,7 +695,9 @@ class TaskRepositoryFirebaseTest {
     return store.changes.value.single()
   }
 
-  private val replayer by lazy { TaskPendingChangeReplayer(Firebase.firestore) }
+  private val replayer by lazy {
+    EditReplayer(Firebase.firestore, TASK_COLLECTION_PATH, TASK_ACTION_FIELDS, "task")
+  }
 
   /** Breaks if an edit made offline is not written on reconnect when no one changed the task. */
   @Test

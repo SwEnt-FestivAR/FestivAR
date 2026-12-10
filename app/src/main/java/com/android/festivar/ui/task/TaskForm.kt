@@ -142,6 +142,7 @@ fun taskFormActions(
         onDescriptionChange = viewModel::updateDescription,
         onLocationChange = viewModel::updateLocation,
         onLocationSelect = viewModel::selectLocation,
+        onLocationFocusLost = viewModel::onLocationFocusLost,
         onPriorityChange = viewModel::updatePriority,
         onMaxAssignDecrease = viewModel::decrementMaxAssign,
         onMaxAssignIncrease = viewModel::incrementMaxAssign,

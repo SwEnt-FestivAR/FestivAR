@@ -14,22 +14,28 @@ import com.android.festivar.model.images.StoredImage
 import com.android.festivar.ui.profile.isProfilePictureTooLarge
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val LOG_TAG = "EventImageHandler"
 
 /**
  * Handles photo picker selection, temporary file management, uploading to [ImageStorage], and image
  * deletion flow for event forms.
+ *
+ * @param uploadTimeoutMs The time an upload may take, in milliseconds. A longer upload fails like a
+ *   refused one. `null` (the default, used by the edit form) sets no limit.
  */
 class EventImageHandler(
     private val imageStorage: ImageStorage,
     private val ioDispatcher: CoroutineDispatcher,
+    private val uploadTimeoutMs: Long? = null,
 ) {
 
   /** Opens the delete image confirmation dialog if an image is present. */
@@ -148,15 +154,10 @@ class EventImageHandler(
   ) {
     var newImageUrl: String? = null
     try {
-      newImageUrl = imageStorage.upload(storedImage, "events")
+      newImageUrl = upload(storedImage)
       updateState { it.withImageFields(imageUrl = newImageUrl, isSaving = false, errorMsg = null) }
       if (!currentState.defersImageDeletion) {
-        deleteOldImageIfNeeded(
-            oldImageUrl,
-            newImageUrl,
-            saveErrorResId,
-            updateState,
-        )
+        deleteOldImageIfNeeded(oldImageUrl, newImageUrl)
       }
     } catch (e: CancellationException) {
       throw e
@@ -175,12 +176,18 @@ class EventImageHandler(
     }
   }
 
-  private suspend fun <S : EventImageState<S>> deleteOldImageIfNeeded(
-      oldImageUrl: String?,
-      newImageUrl: String,
-      @StringRes saveErrorResId: Int,
-      updateState: ((S) -> S) -> Unit,
-  ) {
+  /** Uploads [storedImage], within [uploadTimeoutMs] when there is one. */
+  private suspend fun upload(storedImage: StoredImage): String {
+    val limit = uploadTimeoutMs ?: return imageStorage.upload(storedImage, "events")
+    return withTimeoutOrNull(limit) { imageStorage.upload(storedImage, "events") }
+        ?: throw IOException("The image upload took longer than $limit ms.")
+  }
+
+  /**
+   * Deletes [oldImageUrl] from storage once [newImageUrl] replaced it. A failure is only logged:
+   * the new image is already in the form.
+   */
+  private suspend fun deleteOldImageIfNeeded(oldImageUrl: String?, newImageUrl: String) {
     if (oldImageUrl.isNullOrBlank() || oldImageUrl == newImageUrl) return
     try {
       imageStorage.delete(oldImageUrl)
@@ -188,9 +195,6 @@ class EventImageHandler(
       throw e
     } catch (e: Exception) {
       Log.e(LOG_TAG, "Error deleting old event image", e)
-      updateState {
-        it.withImageFields(imageUrl = newImageUrl, isSaving = false, errorMsg = saveErrorResId)
-      }
     }
   }
 
