@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -40,6 +42,7 @@ class ChatDeleteByHoldingTest {
 
   private val deleted = mutableListOf<String>()
   private val played = mutableListOf<String>()
+  private val seeked = mutableListOf<String>()
 
   private val sentAt = ZonedDateTime.of(2026, 10, 17, 13, 58, 0, 0, ZoneOffset.UTC)
 
@@ -70,6 +73,7 @@ class ChatDeleteByHoldingTest {
             currentUserId = ME,
             onDeleteMessage = deleted::add,
             onTogglePlay = played::add,
+            onSeek = { url, _ -> seeked.add(url) },
         )
       }
     }
@@ -81,6 +85,9 @@ class ChatDeleteByHoldingTest {
   private fun sheetButton(tag: String) = composeTestRule.onNodeWithTag(tag)
 
   private fun assertNoSheet() = sheetButton(ChatDeleteSheetTestTags.CONFIRM).assertDoesNotExist()
+
+  private fun waveform() =
+      composeTestRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
 
   private fun rows() = composeTestRule.onAllNodesWithTag(ChatMessageTestTags.MESSAGE_ROW)
 
@@ -218,6 +225,32 @@ class ChatDeleteByHoldingTest {
 
     assertEquals(listOf("voice"), deleted)
     assertEquals(emptyList<String>(), played)
+  }
+
+  /**
+   * Breaks if holding a voice message by its waveform does not offer to delete it, or moves the
+   * note when the finger is lifted.
+   */
+  @Test
+  fun holdingAVoiceMessageByItsWaveformOffersToDeleteItWithoutMovingIt() {
+    show(voice)
+
+    waveform().performTouchInput { longClick(center) }
+
+    sheetButton(ChatDeleteSheetTestTags.CONFIRM).assertIsDisplayed()
+    assertEquals(emptyList<String>(), seeked)
+  }
+
+  /** Breaks if a tap on a waveform still moves the note while the sheet is open. */
+  @Test
+  fun tappingAWaveformWhileHoldingOnlyClosesTheSheet() {
+    show(text("mine", ME, "Mine"), voice)
+
+    hold("Mine")
+    waveform().performTouchInput { click(center) }
+
+    assertNoSheet()
+    assertEquals(emptyList<String>(), seeked)
   }
 
   /** Breaks if the sheet leaves the held message hidden under it. */
