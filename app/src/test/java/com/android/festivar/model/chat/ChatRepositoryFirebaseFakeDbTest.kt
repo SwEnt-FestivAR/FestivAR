@@ -224,4 +224,55 @@ class ChatRepositoryFirebaseFakeDbTest {
     assertEquals(listOf("alice"), fields["members"])
     assertEquals(2, (fields["messages"] as List<*>).size)
   }
+
+  /** A message of alice sent a minute after `m1`. */
+  private val m2 = ChatMessage("m2", "alice", sentAt.plusMinutes(1), MessageContent.Text("Hi"))
+
+  /**
+   * Breaks if a message sent offline is written at once, is not kept, or is not shown at once in
+   * the chat after the messages of the server.
+   */
+  @Test
+  fun addMessage_offline_keepsTheMessageAndShowsIt() = runTest {
+    repository(online = false).addMessage("c1", m2)
+
+    verify(exactly = 0) { db.runTransaction(any<Transaction.Function<Any>>()) }
+    assertEquals(
+        listOf(WaitingMessage("c1", m2)),
+        store.changes.value.map { WaitingMessage.fromPendingChange(it) },
+    )
+    assertEquals(c1.messages + m2, repository(online = false).getChat("c1").messages)
+  }
+
+  /**
+   * Breaks if a message sent online is written while a message of the chat sent offline still
+   * waits, which it would overtake.
+   */
+  @Test
+  fun addMessage_online_waitsBehindAMessageOfTheChat() = runTest {
+    repository(online = false).addMessage("c1", m2)
+    val m3 = ChatMessage("m3", "alice", sentAt.plusMinutes(2), MessageContent.Text("Hey"))
+
+    repository(online = true).addMessage("c1", m3)
+
+    verify(exactly = 0) { db.runTransaction(any<Transaction.Function<Any>>()) }
+    assertEquals(listOf(m2, m3), store.waitingMessages("c1"))
+  }
+
+  /** Breaks if a message whose id is already in the chat is kept offline instead of refused. */
+  @Test
+  fun addMessage_offline_aDuplicatedId_throwsAndIsNotKept() {
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { repository(online = false).addMessage("c1", m2.copy(messageId = "m1")) }
+    }
+    assertTrue(store.changes.value.isEmpty())
+  }
+
+  /** Breaks if a message just sent, while it still waits, is shown twice. */
+  @Test
+  fun aWaitingMessageAlreadyStored_isShownOnce() = runTest {
+    store.add(WaitingMessage("c1", c1.messages.single()).toPendingChange())
+
+    assertEquals(c1, repository(online = true).getChat("c1"))
+  }
 }

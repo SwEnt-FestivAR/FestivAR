@@ -4,6 +4,7 @@ package com.android.festivar.model.offline
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.android.festivar.model.chat.CHAT_COLLECTION_PATH
+import com.android.festivar.model.chat.CHAT_MESSAGES_COLLECTION
 import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.event.EVENT_COLLECTION_PATH
 import com.android.festivar.model.event.EVENT_CREATIONS_COLLECTION
@@ -119,7 +120,8 @@ class PendingChangesSyncProviderTest {
 
   /**
    * Breaks if the sync of the app stops sending the task edits or the task actions, or does not
-   * send the event, user and chat edits, the events created offline or the actions on members.
+   * send the event, user and chat edits, the events created offline, the actions on members or the
+   * messages.
    */
   @Test
   fun theReplayersOfTheApp_sendTheEditsAndTheActions() {
@@ -137,6 +139,7 @@ class PendingChangesSyncProviderTest {
             EVENT_CREATIONS_COLLECTION,
             TASK_ACTIONS_COLLECTION,
             MEMBER_ACTIONS_COLLECTION,
+            CHAT_MESSAGES_COLLECTION,
         ),
         replayers.map { it.collection },
     )
