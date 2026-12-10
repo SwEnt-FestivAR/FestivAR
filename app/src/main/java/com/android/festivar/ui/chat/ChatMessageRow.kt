@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import com.android.festivar.model.chat.MessageContent
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.thinBorderWidth
 import com.android.festivar.ui.voicenote.VoiceNotePlayer
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
@@ -53,6 +55,9 @@ import com.bumptech.glide.integration.compose.placeholder
 import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+
+/** The width of a voice message and of an image message. */
+private val ATTACHMENT_WIDTH = 220.dp
 
 object ChatMessageTestTags {
   const val MESSAGE_ROW = "chatMessageRow"
@@ -99,7 +104,7 @@ fun ChatMessageRow(
 
   val bubbleColor =
       if (isCurrentUser) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.primaryContainer
       } else {
         MaterialTheme.colorScheme.surfaceContainerLow
       }
@@ -219,9 +224,7 @@ private fun MessageContentColumn(
     position: Duration?,
 ) {
   val isPreview = LocalInspectionMode.current
-  val textColor =
-      if (isCurrentUser) MaterialTheme.colorScheme.onPrimary
-      else MaterialTheme.colorScheme.onSurface
+  val textColor = MaterialTheme.colorScheme.onSurface
   Column(
       horizontalAlignment = if (isCurrentUser) Alignment.End else Alignment.Start,
   ) {
@@ -231,73 +234,73 @@ private fun MessageContentColumn(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 2.dp).testTag(ChatMessageTestTags.AUTHOR_TIME),
     )
-    Surface(
-        color = bubbleColor,
-        shape = shape,
-        modifier = bubbleModifier,
-    ) {
-      if (imageUrl != null) {
-        Column(
-            modifier = Modifier.width(220.dp).padding(8.dp),
-        ) {
-          GlideImage(
-              model = imageUrl,
-              contentDescription = stringResource(R.string.chat_image_content_description),
-              contentScale = ContentScale.Fit,
-              failure =
-                  placeholder {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .height(160.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                                .testTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                      Icon(
-                          painter = painterResource(R.drawable.ic_event),
-                          contentDescription = null,
-                          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  },
-              loading = if (isPreview) placeholder(R.drawable.app_logo) else null,
-              modifier =
-                  Modifier.fillMaxWidth()
-                      .height(160.dp)
-                      .clip(RoundedCornerShape(12.dp))
-                      .testTag(ChatMessageTestTags.MESSAGE_IMAGE),
-          )
-          if (text.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = textColor,
-                modifier = Modifier.testTag(ChatMessageTestTags.MESSAGE_TEXT),
+    if (voiceContent != null) {
+      // A voice note is its own card: no bubble around it.
+      VoiceNotePlayer(
+          duration = voiceContent.voiceNote.duration,
+          isPlaying = isPlaying,
+          onTogglePlay = onTogglePlay,
+          modifier = bubbleModifier.width(ATTACHMENT_WIDTH).testTag("chatMessageVoicePlayer"),
+          waveform = voiceContent.voiceNote.waveform,
+          position = position,
+      )
+    } else {
+      Surface(
+          color = bubbleColor,
+          shape = shape,
+          border = BorderStroke(thinBorderWidth, MaterialTheme.colorScheme.outline),
+          modifier = bubbleModifier,
+      ) {
+        if (imageUrl != null) {
+          Column(
+              modifier = Modifier.width(ATTACHMENT_WIDTH).padding(8.dp),
+          ) {
+            GlideImage(
+                model = imageUrl,
+                contentDescription = stringResource(R.string.chat_image_content_description),
+                contentScale = ContentScale.Fit,
+                failure =
+                    placeholder {
+                      Box(
+                          modifier =
+                              Modifier.fillMaxWidth()
+                                  .height(160.dp)
+                                  .background(MaterialTheme.colorScheme.outlineVariant)
+                                  .testTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE),
+                          contentAlignment = Alignment.Center,
+                      ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_event),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    },
+                loading = if (isPreview) placeholder(R.drawable.app_logo) else null,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .testTag(ChatMessageTestTags.MESSAGE_IMAGE),
             )
+            if (text.isNotBlank()) {
+              Spacer(Modifier.height(8.dp))
+              Text(
+                  text = text,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = textColor,
+                  modifier = Modifier.testTag(ChatMessageTestTags.MESSAGE_TEXT),
+              )
+            }
           }
-        }
-      } else if (voiceContent != null) {
-        Box(
-            modifier = Modifier.width(220.dp).padding(8.dp),
-        ) {
-          VoiceNotePlayer(
-              duration = voiceContent.voiceNote.duration,
-              isPlaying = isPlaying,
-              onTogglePlay = onTogglePlay,
-              modifier = Modifier.fillMaxWidth().testTag("chatMessageVoicePlayer"),
-              waveform = voiceContent.voiceNote.waveform,
-              position = position,
+        } else {
+          Text(
+              text = text,
+              style = MaterialTheme.typography.bodyMedium,
+              color = textColor,
+              modifier = Modifier.padding(12.dp).testTag(ChatMessageTestTags.MESSAGE_TEXT),
           )
         }
-      } else {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor,
-            modifier = Modifier.padding(12.dp).testTag(ChatMessageTestTags.MESSAGE_TEXT),
-        )
       }
     }
   }
