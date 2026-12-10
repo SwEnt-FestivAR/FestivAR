@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.forms.CREDENTIAL_MAX_LENGTH
 import com.android.festivar.ui.components.forms.FestivarTextField
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.offline.OnlineOnly
@@ -73,13 +74,15 @@ fun ForgotPasswordScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
 
-  ForgotPasswordScreenContent(
-      uiState = uiState,
-      onEmailChange = viewModel::updateEmail,
-      onSendResetEmail = viewModel::sendPasswordResetEmail,
-      onReturnToLogin = onReturnToLogin,
-      modifier = modifier,
-  )
+  FormBackHandling(isSaving = { uiState.isLoading }, onBack = onReturnToLogin) { requestBack ->
+    ForgotPasswordScreenContent(
+        uiState = uiState,
+        onEmailChange = viewModel::updateEmail,
+        onSendResetEmail = viewModel::sendPasswordResetEmail,
+        onReturnToLogin = requestBack,
+        modifier = modifier,
+    )
+  }
 }
 
 @Composable
@@ -135,6 +138,7 @@ private fun ForgotPasswordScreenContent(
                   imeAction = ImeAction.Done,
               ),
           modifier = Modifier.height(56.dp).testTag(ForgotPasswordScreenTestTags.EMAIL_INPUT),
+          enabled = !uiState.isLoading,
       )
 
       OnlineOnly(
@@ -199,6 +203,7 @@ private fun ForgotPasswordScreenContent(
 
       TextButton(
           onClick = onReturnToLogin,
+          enabled = !uiState.isLoading,
           modifier = Modifier.testTag(ForgotPasswordScreenTestTags.RETURN_BUTTON),
       ) {
         Text(
