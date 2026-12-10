@@ -16,6 +16,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.authentication.AuthRepository
+import com.android.festivar.model.authentication.EmailAlreadyUsedException
+import com.android.festivar.model.authentication.NoNetworkException
+import com.android.festivar.model.authentication.WeakPasswordException
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.images.StoredImage
 import com.android.festivar.model.user.User
@@ -24,6 +27,7 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.firebase.auth.FirebaseUser
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers.IO
@@ -34,9 +38,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val LOG_TAG = "ProfileViewModel"
 private const val MAX_PROFILE_PICTURE_SIZE_BYTES = 10L * 1024L * 1024L
+
+// Firebase Storage retries a stalled upload for ten minutes; the edit button waits this long.
+private const val PICTURE_UPLOAD_TIMEOUT_MS = 60_000L
 
 internal fun isProfilePictureTooLarge(sizeBytes: Long): Boolean =
     sizeBytes > MAX_PROFILE_PICTURE_SIZE_BYTES
@@ -132,11 +140,14 @@ data class ProfileUIState(
  * @property dataRepository The repository giving access to the [UsersRepository], used to fetch and
  *   edit the [User] item, and to the [AuthRepository], used to sign the [User] out.
  * @property uId The current [User] unique identifier.
+ * @property pictureUploadTimeoutMs The time a new profile picture may take to upload, in
+ *   milliseconds. A longer upload fails like a refused one.
  */
 class ProfileViewModel(
     private val dataRepository: DataRepository,
     private val uId: String,
     private val ioDispatcher: CoroutineDispatcher = IO,
+    private val pictureUploadTimeoutMs: Long = PICTURE_UPLOAD_TIMEOUT_MS,
 ) : ViewModel() {
 
   private val repository: UsersRepository = dataRepository.usersRepository
@@ -298,20 +309,34 @@ class ProfileViewModel(
     }
   }
 
+  /**
+   * Whether a new picture can be saved now. Offline, the upload would wait for minutes, so the user
+   * is told at once that it needs a connection.
+   */
   private fun canUpdateProfilePicture(): Boolean {
     val state = _uiState.value
-    return state.user != null &&
-        !state.isLoading &&
-        !state.isSaving &&
-        !state.signedOut &&
-        !state.isSigningOut
+    val canUpdate =
+        state.user != null &&
+            !state.isLoading &&
+            !state.isSaving &&
+            !state.signedOut &&
+            !state.isSigningOut
+    if (canUpdate && !dataRepository.isOnline()) {
+      _uiState.update { it.copy(errorMsg = R.string.profile_picture_needs_connection) }
+      return false
+    }
+    return canUpdate
   }
 
   private suspend fun saveProfilePicture(storedImage: StoredImage) {
     val original = requireNotNull(_uiState.value.user)
     var newPictureUrl: String? = null
     try {
-      newPictureUrl = imageStorage.upload(storedImage, "pfp")
+      newPictureUrl =
+          withTimeoutOrNull(pictureUploadTimeoutMs) { imageStorage.upload(storedImage, "pfp") }
+              ?: throw IOException(
+                  "The picture upload took longer than $pictureUploadTimeoutMs ms."
+              )
       val updatedUser = original.copy(profilePictureUrl = newPictureUrl)
       repository.editUser(uId, updatedUser)
 
@@ -502,9 +527,7 @@ class ProfileViewModel(
                 },
                 onFailure = { e ->
                   Log.e(LOG_TAG, "Error upgrading account with $method", e)
-                  _uiState.update {
-                    it.copy(isLoading = false, errorMsg = R.string.profile_anon_upgrade_failed)
-                  }
+                  _uiState.update { it.copy(isLoading = false, errorMsg = upgradeErrorMessage(e)) }
                 },
             )
       } catch (e: CancellationException) {
@@ -517,6 +540,16 @@ class ProfileViewModel(
       }
     }
   }
+
+  /** The message of a refused upgrade, saying why when the user can do something about it. */
+  @StringRes
+  private fun upgradeErrorMessage(e: Throwable): Int =
+      when (e) {
+        is EmailAlreadyUsedException -> R.string.auth_email_already_used
+        is WeakPasswordException -> R.string.auth_weak_password
+        is NoNetworkException -> R.string.auth_no_network
+        else -> R.string.profile_anon_upgrade_failed
+      }
 
   /** Function that fetches the [User] item from the repository and updates the UI state. */
   fun getUserInformation() {
