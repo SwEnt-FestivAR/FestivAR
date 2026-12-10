@@ -35,12 +35,14 @@ import com.android.festivar.ui.components.offline.OfflineTestTags
  * @property label text of the item.
  * @property testTag test tag of the item.
  * @property icon icon of the item, the bin by default.
+ * @property offlineReason why the item is greyed out while offline, a deletion by default.
  * @property onClick called when the item is picked.
  */
 class DeleteMenuItem(
     val label: String,
     val testTag: String,
     val icon: ImageVector = Icons.Filled.Delete,
+    val offlineReason: OfflineReason = OfflineReason.DELETE,
     val onClick: () -> Unit,
 )
 
@@ -49,9 +51,9 @@ class DeleteMenuItem(
  * false) and, when [delete] is given, a red item. Picking an item closes the menu, then calls its
  * callback.
  *
- * While the app is offline ([LocalIsOnline]), the delete item is greyed out, does nothing and says
- * why: the others would not know yet that the item is deleted. While [enabled] is false, the button
- * stays in place but is greyed out and an open menu is closed.
+ * While the app is offline ([LocalIsOnline]), the red item is greyed out, does nothing and says why
+ * ([DeleteMenuItem.offlineReason]): the others would not know yet. While [enabled] is false, the
+ * button stays in place but is greyed out and an open menu is closed.
  *
  * @param moreActionsDescription accessibility label of the "more actions" button.
  * @param moreActionsTag test tag of the "more actions" button.
@@ -107,8 +109,8 @@ fun EditDeleteMenu(
                 Text(delete.label)
                 if (!isOnline) {
                   Text(
-                      stringResource(OfflineReason.DELETE.message),
-                      Modifier.testTag(OfflineTestTags.reason(OfflineReason.DELETE)),
+                      stringResource(delete.offlineReason.message),
+                      Modifier.testTag(OfflineTestTags.reason(delete.offlineReason)),
                       style = MaterialTheme.typography.bodySmall,
                   )
                 }

@@ -78,6 +78,7 @@ import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.page
@@ -644,6 +645,7 @@ private fun EventDetailsTopBar(
                         label = stringResource(R.string.event_details_leave_event),
                         testTag = EventDetailsScreenTestTags.LEAVE_MENU_ITEM,
                         icon = Icons.AutoMirrored.Filled.Logout,
+                        offlineReason = OfflineReason.LEAVE,
                         onClick = onLeaveClicked,
                     )
                   } else {

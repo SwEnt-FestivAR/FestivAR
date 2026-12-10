@@ -51,6 +51,9 @@ enum class OfflineReason(@StringRes val message: Int) {
    */
   DELETE(R.string.offline_delete_disabled),
 
+  /** Leaving an event: the others would not know yet that the member is gone. */
+  LEAVE(R.string.offline_leave_disabled),
+
   /**
    * The action needs the server: sign in, sign up, password reset, joining an event (the event is
    * looked up on the server), and the AR screens (they are not usable without a connection).

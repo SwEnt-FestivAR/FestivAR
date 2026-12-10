@@ -128,5 +128,6 @@
     <string name="auth_signup_failed">Impossible de créer le compte. Réessayez.</string>
     <string name="offline_banner">Vous êtes hors ligne</string>
     <string name="offline_delete_disabled">La suppression demande une connexion, pour que tout le monde le sache tout de suite.</string>
+    <string name="offline_leave_disabled">Quitter demande une connexion, pour que tout le monde le sache tout de suite.</string>
     <string name="offline_needs_server">Demande une connexion.</string>
 </resources>
