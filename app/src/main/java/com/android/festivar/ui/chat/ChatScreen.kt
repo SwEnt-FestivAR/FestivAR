@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -43,8 +42,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -65,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +111,12 @@ import kotlinx.coroutines.delay
 /** How visible the other messages stay while one is held to be deleted. */
 private const val FADED_ALPHA = 0.35f
 private val HELD_HIGHLIGHT_CORNER = 12.dp
+private val THUMBNAIL_SIZE = 80.dp
+private val THUMBNAIL_CORNER = 12.dp
+private val REMOVE_BADGE_SIZE = 24.dp
+private val REMOVE_BADGE_OVERHANG = 8.dp
+private val REMOVE_BADGE_ICON_SIZE = 14.dp
+private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
@@ -717,6 +723,7 @@ private suspend fun LazyListState.keepVisible(
  * Bottom bar component for entering and sending text messages or attaching/previewing images.
  *
  * @param canSend Whether sending messages is enabled in current state.
+ * @param isSending Whether a message is sending; the selected image cannot be removed then.
  * @param selectedImageUri Currently selected pending image URI, if any.
  * @param textInput Current message draft.
  * @param onTextInputChange Callback invoked when the draft text changes.
@@ -753,32 +760,39 @@ private fun ChatInputBar(
       modifier = Modifier.fillMaxWidth(),
   ) {
     if (selectedImageUri != null) {
+      // The extra room lets the remove badge sit over the corner of the thumbnail
       Box(
           modifier =
-              Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                  .size(80.dp)
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+              Modifier.padding(horizontal = 16.dp).size(THUMBNAIL_SIZE + REMOVE_BADGE_OVERHANG),
       ) {
         GlideImage(
             model = selectedImageUri,
             contentDescription = stringResource(R.string.chat_selected_image_description),
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        IconButton(
-            onClick = onRemoveSelectedImage,
             modifier =
-                Modifier.align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .size(24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                Modifier.align(Alignment.BottomStart)
+                    .size(THUMBNAIL_SIZE)
+                    .clip(RoundedCornerShape(THUMBNAIL_CORNER))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        )
+        FilledIconButton(
+            onClick = onRemoveSelectedImage,
+            enabled = !isSending,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    // Opaque, so the picture does not show through the greyed badge
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledContentColor =
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA),
+                ),
+            modifier = Modifier.align(Alignment.TopEnd).size(REMOVE_BADGE_SIZE),
         ) {
           Icon(
               imageVector = Icons.Default.Close,
               contentDescription = stringResource(R.string.action_close),
-              tint = Color.White,
-              modifier = Modifier.size(14.dp),
+              modifier = Modifier.size(REMOVE_BADGE_ICON_SIZE),
           )
         }
       }

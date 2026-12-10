@@ -802,6 +802,60 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
   }
 
+  /**
+   * Breaks if the message field, the send, attach or voice button stays enabled while a message
+   * sends, or any of them stays disabled after the send fails.
+   */
+  @Test
+  fun messageBoxDisabledWhileSendingAndEnabledAfterFailure() {
+    val state =
+        mutableStateOf(
+            ChatUiState(chat = sampleChat, isLoading = false, isMember = true, isSending = true)
+        )
+    composeTestRule.setContent {
+      AppTheme { ChatContent(state = state.value, currentUserId = "u2") }
+    }
+    val boxTags =
+        listOf(
+            ChatScreenTestTags.INPUT_FIELD,
+            ChatScreenTestTags.SEND_BUTTON,
+            ChatScreenTestTags.ATTACH_IMAGE_BUTTON,
+            "chatScreenMicButton",
+        )
+
+    boxTags.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+
+    state.value = state.value.copy(isSending = false, errorMsg = R.string.chat_send_failed)
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Again")
+
+    boxTags.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+  }
+
+  /** Breaks if the chosen image can be removed while it sends, or stays locked afterwards. */
+  @Test
+  fun selectedImageCannotBeRemovedWhileSending() {
+    val registry = TestActivityResultRegistry()
+    val state = mutableStateOf(ChatUiState(chat = sampleChat, isLoading = false, isMember = true))
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+      ) {
+        AppTheme { ChatContent(state = state.value, currentUserId = "u2") }
+      }
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    registry.dispatchResult(Uri.parse("content://media/sending.png"))
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(isSending = true) }
+    composeTestRule.onNodeWithContentDescription("Close").assertIsNotEnabled()
+
+    composeTestRule.runOnIdle { state.value = state.value.copy(isSending = false) }
+    composeTestRule.onNodeWithContentDescription("Close").assertIsEnabled()
+  }
+
   /** Breaks if a text message cannot be sent offline, or a voice note or image can be started. */
   @Test
   fun offlineTextStillSendsButVoiceAndImageAreGreyed() {
