@@ -3,6 +3,7 @@ package com.android.festivar.ui.components.map
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +45,8 @@ object FullScreenMapTestTags {
  *
  * @param cameraCenter Where the camera looks, for example the location of the event.
  * @param onBack Called when the user taps the back button.
+ * @param contentPadding Part of each side of the map that is covered, see [FestivarMap].
+ * @param onMapClick Called with the position the user taps, see [FestivarMap].
  * @param content Pins, markers and polygons, drawn on the map.
  */
 @Composable
@@ -51,6 +54,8 @@ fun FullScreenMap(
     cameraCenter: GeoPosition,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    onMapClick: (GeoPosition) -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
   Box(modifier) {
@@ -58,6 +63,8 @@ fun FullScreenMap(
         cameraCenter = cameraCenter,
         modifier = Modifier.fillMaxSize(),
         gesturesEnabled = true,
+        contentPadding = contentPadding,
+        onMapClick = onMapClick,
         content = content,
     )
     MapBackButton(onBack, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp))
