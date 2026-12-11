@@ -14,9 +14,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.festivar.R
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.components.map.FestivarMapTestTags
 import com.android.festivar.ui.components.map.FullScreenMapTestTags
-import com.android.festivar.ui.components.map.MapSheetTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -215,7 +215,7 @@ class EventMapContentTest {
   fun withNoSelectedPin_showsNoTaskSheet() {
     show(withTasks)
 
-    assertNotOnScreen(MapSheetTestTags.SHEET)
+    assertNotOnScreen(FestivarSheetTestTags.SHEET)
   }
 
   /** Breaks if the sheet of the selected pin is missing, or "Open" does not report its task. */
@@ -223,7 +223,7 @@ class EventMapContentTest {
   fun withASelectedPin_showsItsTasksAndOpensThem() {
     show(withTasks.copy(selectedTaskIds = setOf(previewEventTasks[0].taskId)))
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.SHEET).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.SHEET).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TaskSheetTestTags.OPEN_TASK).performClick()
 
     assertEquals(listOf(previewEventTasks[0].taskId), opened)

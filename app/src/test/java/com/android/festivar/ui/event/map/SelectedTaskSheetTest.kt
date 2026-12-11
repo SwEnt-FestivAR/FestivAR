@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.task.Task
-import com.android.festivar.ui.components.map.MapSheetTestTags
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +31,7 @@ class SelectedTaskSheetTest {
   fun oneTask_hasASingularHeading() {
     show(1)
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("1 task here")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals("1 task here")
   }
 
   /** Breaks if the heading does not give the number of tasks of a grouped pin. */
@@ -39,7 +39,7 @@ class SelectedTaskSheetTest {
   fun severalTasks_areCountedInTheHeading() {
     show(3)
 
-    composeTestRule.onNodeWithTag(MapSheetTestTags.TITLE).assertTextEquals("3 tasks here")
+    composeTestRule.onNodeWithTag(FestivarSheetTestTags.TITLE).assertTextEquals("3 tasks here")
   }
 
   /** Breaks if "Open" does not report the task of its row. */
