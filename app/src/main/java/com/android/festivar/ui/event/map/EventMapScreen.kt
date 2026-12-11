@@ -169,6 +169,11 @@ internal fun SelectedTaskSheet(
 internal fun EventMapUIState.taskPins(): List<EventTaskPin> =
     eventTaskPins(tasksOnMap(filter), canSeeTasks)
 
+/**
+ * Preview of the map and of the task sheet of its pins: use "Run Preview on Device", the preview
+ * panel cannot draw Google Maps. Tapping a pin opens the sheet on its tasks, and tapping the map
+ * closes it.
+ */
 @Preview(showBackground = true)
 @Composable
 internal fun EventMapPreview() {
@@ -182,22 +187,25 @@ internal fun EventMapPreview() {
       else -> task
     }
   }
-  var filter by remember { mutableStateOf(EventMapFilter.ALL) }
-  AppTheme {
-    EventMapContent(
+  var state by remember {
+    mutableStateOf(
         EventMapUIState(
             isLoading = false,
             location = EPFL_LOCATION,
             tasks = tasks,
             canSeeTasks = true,
             myTaskIds = setOf("lights"),
-            filter = filter,
-        ),
+        )
+    )
+  }
+  AppTheme {
+    EventMapContent(
+        state,
         onBack = {},
         onRetry = {},
-        onSelectFilter = { filter = it },
-        onSelectTasks = {},
-        onClearSelection = {},
+        onSelectFilter = { state = state.copy(filter = it, selectedTaskIds = emptySet()) },
+        onSelectTasks = { state = state.copy(selectedTaskIds = it) },
+        onClearSelection = { state = state.copy(selectedTaskIds = emptySet()) },
         onOpenTask = {},
     )
   }
