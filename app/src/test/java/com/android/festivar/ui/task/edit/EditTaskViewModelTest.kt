@@ -13,6 +13,7 @@ import com.android.festivar.model.event.EventsRepository
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.Location
+import com.android.festivar.model.map.LocationRepository
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Priority
 import com.android.festivar.model.task.Task
@@ -25,6 +26,7 @@ import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.datetime.END_OF_DAY
 import com.android.festivar.ui.components.datetime.START_OF_DAY
 import com.android.festivar.ui.components.forms.FieldError
+import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.task.MAX_MAX_ASSIGN
 import com.android.festivar.ui.task.TaskFormState
 import java.time.Duration
@@ -922,6 +924,48 @@ class EditTaskViewModelTest {
     assertEquals("Stage", viewModel.uiState.value.form.query)
     assertEquals(seeded.location, viewModel.uiState.value.form.selectedPlace)
     assertFalse(viewModel.uiState.value.hasChanges)
+  }
+
+  private val vidy = Location("Parc de Vidy, Lausanne", GeoPosition(46.5137, 6.6012))
+
+  /** A loaded ViewModel whose place search is a fake that always finds [vidy]. */
+  private fun searchingViewModel(): EditTaskViewModel =
+      EditTaskViewModel(
+              "task-1",
+              "owner-1",
+              dataRepository,
+              zone = zone,
+              locationRepository = LocationRepository { listOf(vidy) },
+          )
+          .apply { load() }
+
+  /** Breaks if a chosen place is not saved with its position in place of the stored one. */
+  @Test
+  fun aChosenPlaceReplacesTheStoredPosition() {
+    val vm = searchingViewModel()
+    vm.updateLocation("Vidy")
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    assertEquals(LocationSearchState.Results(listOf(vidy)), vm.locationSuggestions.value)
+
+    vm.selectLocation(vidy)
+    vm.onLocationFocusLost()
+    vm.save()
+
+    assertEquals(vidy, stored().location)
+  }
+
+  /** Breaks if a typed text that names no chosen place is kept or saved with a position. */
+  @Test
+  fun aTypedTextWithoutAChosenPlaceSavesNoLocation() {
+    val vm = searchingViewModel()
+    vm.updateLocation("Main stage")
+
+    vm.onLocationFocusLost()
+    assertEquals("", vm.uiState.value.form.query)
+    vm.save()
+
+    assertTrue(vm.uiState.value.isSaved)
+    assertNull(stored().location)
   }
 
   /** Breaks if save does not set isSaving before the write, so a second tap writes twice. */

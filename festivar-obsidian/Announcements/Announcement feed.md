@@ -1,6 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -30,13 +31,13 @@ States:
 
 Permissions: each successful fetch recomputes them from the user's role in the loaded event. If the user is not a member, or their role lacks `CAN_SEE_ANNOUNCEMENT`, the state holds no announcement and the screen calls `onBack`. Until the first fetch succeeds, `canSeeAnnouncements` is `true` and `canCreateAnnouncement` is `false`, so the screen stays open and the add button is hidden; a failed fetch keeps the previous permissions.
 
-There is no offline handling in this code: a failed fetch is shown as the load error.
+Offline, the add button is greyed out (the disabled colours of the announcement forms' button, `surfaceContainerHighest` with `onSurface`), does nothing when tapped and is reported as disabled; it shows no message. The cached announcements stay readable. When the connection comes back, the screen fetches again once with `refreshUIState()`, but not at the first composition, where the ON_RESUME fetch already runs. A failed fetch is shown as the load error.
 
 ## Screen
 
 File `ui/announcement/feed/AnnouncementFeedScreen.kt`.
 
-- `AnnouncementFeedScreen(viewModel, onBack, onAddAnnouncement, onSelectAnnouncement)`: collects `viewModel.uiState`, calls `viewModel.refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)`, calls `onBack()` from a `LaunchedEffect` when `permissions.canSeeAnnouncements` is false, and draws `AnnouncementFeedContent`.
+- `AnnouncementFeedScreen(viewModel, onBack, onAddAnnouncement, onSelectAnnouncement)`: collects `viewModel.uiState`, calls `viewModel.refreshUIState()` in a `LifecycleEventEffect(ON_RESUME)` and again each time `LocalIsOnline` turns back to `true` (a `snapshotFlow` with `drop(1)` and `filter { it }`), calls `onBack()` from a `LaunchedEffect` when `permissions.canSeeAnnouncements` is false, and draws `AnnouncementFeedContent`.
 - `AnnouncementFeedContent(uiState, canAddAnnouncement, today, onSelectFilter, onRefresh, onBack, onAddAnnouncement, onSelectAnnouncement)`: stateless. `today` defaults to `LocalDate.now()` and decides the "Today" and "Yesterday" headers.
 
 Layout from top to bottom:

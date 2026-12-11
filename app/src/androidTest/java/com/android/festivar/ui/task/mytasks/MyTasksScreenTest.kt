@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -232,6 +233,23 @@ class MyTasksScreenTest {
     tag(RefreshableListTestTags.RETRY).performClick()
 
     assertEquals(listOf("refresh", "refresh"), calls)
+  }
+
+  /**
+   * Breaks if a rotation folds back the Filters zone or the events selector the user had unfolded,
+   * because their state is no longer saved.
+   */
+  @Test
+  fun theUnfoldedFiltersAndEventsSurviveARotation() {
+    val restorationTester = StateRestorationTester(composeTestRule)
+    restorationTester.setContent { AppTheme { MyTasksContent(state = listed) } }
+    tag(MyTasksScreenTestTags.FILTERS_TOGGLE).performClick()
+    tag(MyTasksScreenTestTags.EVENTS_TOGGLE).performClick()
+
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    tag(MyTasksScreenTestTags.FILTER_CHIPS).assertExists()
+    tag(MyTasksScreenTestTags.EVENTS_PANEL).assertExists()
   }
 
   /** This state with exactly the events [ids] checked, as the ViewModel would build it. */

@@ -1,5 +1,6 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.content.ContentResolver
@@ -194,7 +195,7 @@ class ChatViewModel(
     try {
       val audio = rec.stop()
       heldAudio = audio
-      _pendingRecording.value = PendingRecording.Waiting(audio.duration)
+      _pendingRecording.value = PendingRecording.Waiting(audio.duration, audio.waveform)
     } catch (e: Exception) {
       Log.e(LOG_TAG, "Error finishing voice recording", e)
       _recordingFailed.value = true
@@ -697,7 +698,7 @@ class ChatViewModel(
         removeDeletedMessage(messageId)
         return
       }
-      chatRepository.deleteMessage(chatId, messageId)
+      dataRepository.deleteMessage(chatId, messageId)
       removeDeletedMessage(messageId)
     } catch (e: ChatUnavailableException) {
       closeUnavailableChat()

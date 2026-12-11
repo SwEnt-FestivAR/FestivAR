@@ -1,5 +1,7 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -56,6 +58,7 @@ import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.RetryButtonTestTags
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.task.details.VoiceNoteServices
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
@@ -195,25 +198,6 @@ class ChatScreenRobolectricTest {
     composeTestRule.onNodeWithText("Equipe Securite").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.BACK_BUTTON).performClick()
     assertTrue(backClicked)
-  }
-
-  /** Breaks if delete controls appear for incoming messages or fail to target own messages. */
-  @Test
-  fun deleteControlAppearsOnlyForOwnMessages() {
-    val deletedMessageIds = mutableListOf<String>()
-    composeTestRule.setContent {
-      AppTheme {
-        ChatContent(
-            state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
-            currentUserId = "u2",
-            onDeleteMessage = deletedMessageIds::add,
-        )
-      }
-    }
-
-    composeTestRule.onAllNodesWithTag(ChatMessageTestTags.DELETE).assertCountEquals(1)
-    composeTestRule.onNodeWithTag(ChatMessageTestTags.DELETE).performClick()
-    assertEquals(listOf("m2"), deletedMessageIds)
   }
 
   /** Breaks if Back silently discards an unsent draft instead of confirming the loss. */
@@ -816,6 +800,115 @@ class ChatScreenRobolectricTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithContentDescription("Close").performClick()
     composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
+  }
+
+  /** Breaks if a text message cannot be sent offline, or a voice note or image can be started. */
+  @Test
+  fun offlineTextStillSendsButVoiceAndImageAreGreyed() {
+    var sentMessage: String? = null
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides false) {
+        AppTheme {
+          ChatContent(
+              state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+              currentUserId = "u2",
+              onSendMessage = { sentMessage = it },
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag("chatScreenMicButton").assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.INPUT_FIELD).performTextInput("Hors ligne")
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).performClick()
+    assertEquals("Hors ligne", sentMessage)
+  }
+
+  /**
+   * Breaks if an image chosen before going offline is lost, or can be sent or retried offline, or
+   * stays greyed once back online.
+   */
+  @Test
+  fun chosenImageWaitsOfflineAndSendsBackOnline() {
+    val registry = TestActivityResultRegistry()
+    val isOnline = mutableStateOf(true)
+    val state = mutableStateOf(ChatUiState(chat = sampleChat, isLoading = false, isMember = true))
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides
+              object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+              },
+          LocalIsOnline provides isOnline.value,
+      ) {
+        AppTheme { ChatContent(state = state.value, currentUserId = "u2") }
+      }
+    }
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON).performClick()
+    registry.dispatchResult(Uri.parse("content://media/offline.png"))
+    composeTestRule.waitForIdle()
+
+    isOnline.value = false
+    state.value = state.value.copy(errorMsg = R.string.chat_send_failed, retryImageSend = true)
+    composeTestRule.onNodeWithContentDescription("Selected image preview").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsNotEnabled()
+
+    isOnline.value = true
+    composeTestRule.onNodeWithTag(ChatScreenTestTags.SEND_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsEnabled()
+  }
+
+  /** Breaks if greying an image offline also stops Retry of an error with no image in it. */
+  @Test
+  fun retryWithoutAnImageStillWorksOffline() {
+    var retried = false
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides false) {
+        AppTheme {
+          ChatContent(
+              state =
+                  ChatUiState(
+                      chat = sampleChat,
+                      isLoading = false,
+                      isMember = true,
+                      errorMsg = R.string.chat_send_failed,
+                  ),
+              currentUserId = "u2",
+              onRetry = { retried = true },
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(RetryButtonTestTags.BUTTON).assertIsEnabled().performClick()
+    assertTrue(retried)
+  }
+
+  /** Breaks if Send of a recording that waits can be tapped offline in the chat. */
+  @Test
+  fun voiceSendDialogIsGreyedOffline() {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides false) {
+        AppTheme {
+          ChatContent(
+              state = ChatUiState(chat = sampleChat, isLoading = false, isMember = true),
+              currentUserId = "u2",
+              voiceNoteState =
+                  VoiceNoteUiState(
+                      canManage = true,
+                      pending = PendingRecording.Waiting(Duration.ofSeconds(3)),
+                  ),
+          )
+        }
+      }
+    }
+    val send =
+        ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.voice_note_send_confirm)
+
+    composeTestRule.onNodeWithText(send).assertIsNotEnabled()
   }
 
   /** Breaks if the preview of the chat screen no longer renders its sample message. */

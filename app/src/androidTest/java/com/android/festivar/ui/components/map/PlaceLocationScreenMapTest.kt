@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.task.location.TaskLocationKind
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -34,7 +35,7 @@ class PlaceLocationScreenMapTest {
         PlaceLocationScreen(
             state = LocationUiState(isLoading = false),
             cameraCenter = EPFL_LOCATION,
-            kind = LocationScreenKind.TASK,
+            kind = TaskLocationKind,
             onBack = {},
             onMapClick = { tapped = it },
             onNameChange = {},

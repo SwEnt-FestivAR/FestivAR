@@ -50,6 +50,8 @@ enum class Permission {
   CAN_SEE_CHAT,
   /** Create a new chat in the event. */
   CAN_CREATE_CHAT,
+  /** Open the AR view of the event. */
+  CAN_SEE_AR,
   /**
    * Edit the details of the event (title, description, dates, location...). Closing the event
    * counts as editing it.

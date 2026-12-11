@@ -157,6 +157,16 @@ internal constructor(
    */
   fun onMicPermissionResult(granted: Boolean) = flags.update { it.copy(micDenied = !granted) }
 
+  /**
+   * The screen is no longer seen: the user left it or pressed Home. The note stops playing and
+   * resumes where it was on the next tap. A running recording is stopped and kept: it waits to be
+   * sent or dropped, as when the owner releases the button.
+   */
+  fun onLeave() {
+    recording?.finish()
+    playback?.pause()
+  }
+
   /** Frees what the screen no longer needs: the held recording, the recorder and the player. */
   fun release() {
     recording?.releaseResources()

@@ -324,9 +324,9 @@ class EditEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Breaks if screen fails to trigger onBack when isDiscarded becomes true. */
+  /** Breaks if confirming the discard of a changed form does not call onBack exactly once. */
   @Test
-  fun editEventScreenNavigatesBackWhenIsDiscarded() {
+  fun editEventScreenNavigatesBackWhenDiscardIsConfirmed() {
     val onBack = mockk<() -> Unit>(relaxed = true)
     val dataRepo =
         DataRepositoryLocal(
@@ -348,8 +348,8 @@ class EditEventScreenRobolectricTest {
     composeTestRule.waitForIdle()
 
     viewModel.updateName("Updated Event")
-    viewModel.requestDiscard()
-    viewModel.confirmDiscard()
+    composeTestRule.onNodeWithTag(EventFormTestTags.BACK_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).performClick()
     composeTestRule.waitForIdle()
 
     verify(exactly = 1) { onBack() }
@@ -420,21 +420,6 @@ class EditEventScreenRobolectricTest {
     Assert.assertTrue(retryCalled)
   }
 
-  /** Breaks if EditEventContent does not display discard confirmation dialog when requested. */
-  @Test
-  fun editEventContentDisplaysDiscardConfirmationDialog() {
-    composeTestRule.setContent {
-      AppTheme {
-        EditEventContent(
-            state = EditEventUIState().load(event).copy(showDiscardConfirmation = true),
-            actions = EditEventActions(),
-        )
-      }
-    }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(EventFormTestTags.DISCARD_BUTTON).assertIsDisplayed()
-  }
-
   /** Breaks if EditEventContent fails to display saving state and error messages. */
   @Test
   fun editEventContentDisplaysSavingStateAndErrors() {
@@ -492,8 +477,6 @@ class EditEventScreenRobolectricTest {
     actions.onLocationChange("venue")
     actions.onNotesChange("notes")
     actions.onSave()
-    actions.onCancelDiscard()
-    actions.onConfirmDiscard()
     actions.onDeleteImageClick()
     actions.onCancelDeleteImage()
     actions.onConfirmDeleteImage()

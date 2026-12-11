@@ -69,4 +69,6 @@
     <string name="ar_tracking_camera_busy">Une autre application utilise la caméra.</string>
     <string name="ar_tracking_lost">Suivi perdu. Bougez le téléphone lentement.</string>
     <string name="ar_compass_unreliable">La boussole est incertaine. Bougez le téléphone en formant un huit.</string>
+    <string name="ar_gone_title">Cet événement n\'existe plus</string>
+    <string name="ar_gone_body">Il a été supprimé : ses objets ne peuvent plus être affichés ni modifiés ici.</string>
 </resources>

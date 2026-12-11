@@ -1,5 +1,7 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.Manifest
@@ -12,6 +14,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,14 +60,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,6 +95,7 @@ import com.android.festivar.ui.components.datetime.formatTime
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import com.android.festivar.ui.voicenote.VoiceNoteCallbacks
 import com.android.festivar.ui.voicenote.VoiceNotePlaybackNotice
@@ -96,6 +108,10 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 
+/** How visible the other messages stay while one is held to be deleted. */
+private const val FADED_ALPHA = 0.35f
+private val HELD_HIGHLIGHT_CORNER = 12.dp
+
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
   const val BACK_BUTTON = "chatScreenBackButton"
@@ -107,6 +123,7 @@ object ChatScreenTestTags {
   const val SEND_BUTTON = "chatScreenSendButton"
   const val ATTACH_IMAGE_BUTTON = "chatScreenAttachImageButton"
   const val EMPTY_CHAT = "chatScreenEmpty"
+  const val DETAILS_BUTTON = "chatScreenDetailsButton"
 
   fun dateHeader(dateString: String) = "chatScreenDateHeader:$dateString"
 }
@@ -125,6 +142,7 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     chatTitle: String = stringResource(R.string.chat_default_title),
     launchPhotoPicker: ((String) -> Unit)? = null,
 ) {
@@ -162,6 +180,7 @@ fun ChatScreen(
       modifier = modifier,
       chatTitle = computedTitle,
       onBack = onBack,
+      onOpenChatDetails = onOpenChatDetails,
       onSendMessage = { text -> viewModel.sendMessage(MessageContent.Text(text)) },
       onSendImageMessage = { uri, text ->
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
@@ -248,6 +267,7 @@ fun ChatContent(
     modifier: Modifier = Modifier,
     chatTitle: String = stringResource(R.string.chat_default_title),
     onBack: () -> Unit = {},
+    onOpenChatDetails: () -> Unit = {},
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
@@ -331,6 +351,15 @@ fun ChatContent(
       isVoiceRecordingMode = false
     }
   }
+  var heldMessageId by rememberSaveable { mutableStateOf<String?>(null) }
+  // Only one of the user's messages that is still there can be held. The rows already offer it on
+  // those alone: checking the author here is only a safety net.
+  val held =
+      state.chat?.messages?.firstOrNull {
+        it.messageId == heldMessageId && it.authorId == currentUserId
+      }
+  BackHandler(enabled = held != null) { heldMessageId = null }
+
   val photoPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -359,6 +388,17 @@ fun ChatContent(
                   modifier = Modifier.testTag(ChatScreenTestTags.BACK_BUTTON),
               )
             },
+            actions = {
+              IconButton(
+                  onClick = onOpenChatDetails,
+                  modifier = Modifier.testTag(ChatScreenTestTags.DETAILS_BUTTON),
+              ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.chat_details_title),
+                )
+              }
+            },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -366,7 +406,15 @@ fun ChatContent(
         )
       },
       bottomBar = {
-        if (showVoiceBar) {
+        if (held != null) {
+          ChatDeleteSheet(
+              onConfirm = {
+                heldMessageId = null
+                onDeleteMessage(held.messageId)
+              },
+              onKeep = { heldMessageId = null },
+          )
+        } else if (showVoiceBar) {
           FixedBottomBar {
             VoiceNotePlaybackNotice(voiceNoteState, voiceNoteCallbacks)
             VoiceNoteRecordBar(voiceNoteState, voiceNoteCallbacks)
@@ -410,7 +458,8 @@ fun ChatContent(
           voiceNoteState = voiceNoteState,
           currentUserId = currentUserId,
           clockToday = clockToday,
-          onDeleteMessage = onDeleteMessage,
+          heldMessageId = held?.messageId,
+          onHoldMessage = { heldMessageId = it },
           onTogglePlay = onTogglePlay,
       )
     }
@@ -418,13 +467,15 @@ fun ChatContent(
 
   if (voiceNoteState.showSendDialog) {
     FestivarConfirmDialog(
-        title = stringResource(R.string.voice_note_send_title),
-        message = stringResource(R.string.voice_note_send_body),
+        title = stringResource(R.string.chat_voice_send_title),
+        message = stringResource(R.string.chat_voice_send_body),
         confirmText = stringResource(R.string.voice_note_send_confirm),
         dismissText = stringResource(R.string.action_cancel),
         onConfirm = voiceNoteCallbacks.onConfirmSend,
         onDismiss = voiceNoteCallbacks.onCancelSend,
         destructive = false,
+        // Offline, the recording is kept but cannot be uploaded until back online.
+        confirmEnabled = LocalIsOnline.current,
     )
   }
 }
@@ -451,6 +502,8 @@ private fun ChatErrorMessage(
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
       RetryButton(
+          // Offline, an image cannot be uploaded: its send waits until back online.
+          enabled = selectedImageUri == null || LocalIsOnline.current,
           onClick = {
             if (selectedImageUri != null) {
               setPendingImageSend(true)
@@ -471,7 +524,8 @@ private fun ChatBodyContent(
     voiceNoteState: VoiceNoteUiState,
     currentUserId: String,
     clockToday: LocalDate,
-    onDeleteMessage: (String) -> Unit,
+    heldMessageId: String?,
+    onHoldMessage: (String?) -> Unit,
     onTogglePlay: (String) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
@@ -505,7 +559,8 @@ private fun ChatBodyContent(
             currentUserId = currentUserId,
             authors = state.authors,
             clockToday = clockToday,
-            onDeleteMessage = onDeleteMessage,
+            heldMessageId = heldMessageId,
+            onHoldMessage = onHoldMessage,
             onTogglePlay = onTogglePlay,
         )
       }
@@ -520,20 +575,39 @@ private fun ChatMessagesList(
     currentUserId: String,
     authors: Map<String, User>,
     clockToday: LocalDate,
-    onDeleteMessage: (String) -> Unit,
+    heldMessageId: String?,
+    onHoldMessage: (String?) -> Unit,
     onTogglePlay: (String) -> Unit,
 ) {
   val listState = rememberLazyListState()
   val groupedMessages =
       remember(chat.messages) { chat.messages.groupBy { it.sentAt.toLocalDate() } }
   LaunchedEffect(chat.messages) {
+    // A message that arrives must not scroll the held one away.
+    if (heldMessageId != null) return@LaunchedEffect
     val lastIndex = groupedMessages.entries.sumOf { 1 + it.value.size } - 1
     listState.animateScrollToItem(lastIndex)
   }
+  LaunchedEffect(heldMessageId) {
+    if (heldMessageId != null) listState.keepVisible(heldMessageId, groupedMessages.values)
+  }
+  val fadedIfHolding = if (heldMessageId != null) Modifier.alpha(FADED_ALPHA) else Modifier
+  val heldHighlight =
+      Modifier.background(
+              MaterialTheme.colorScheme.surfaceContainer,
+              RoundedCornerShape(HELD_HIGHLIGHT_CORNER),
+          )
+          .semantics { selected = true }
 
   LazyColumn(
       state = listState,
-      modifier = Modifier.fillMaxSize().testTag(ChatScreenTestTags.MESSAGE_LIST),
+      modifier =
+          Modifier.fillMaxSize()
+              .pointerInput(heldMessageId) {
+                // A tap outside the sheet keeps the message.
+                if (heldMessageId != null) detectTapGestures { onHoldMessage(null) }
+              }
+              .testTag(ChatScreenTestTags.MESSAGE_LIST),
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -547,7 +621,8 @@ private fun ChatMessagesList(
             }
         Box(
             modifier =
-                Modifier.fillMaxWidth()
+                fadedIfHolding
+                    .fillMaxWidth()
                     .padding(vertical = 12.dp)
                     .testTag(ChatScreenTestTags.dateHeader(date.toString())),
             contentAlignment = Alignment.Center,
@@ -591,14 +666,51 @@ private fun ChatMessagesList(
             authorUser = authorUser,
             isCurrentUser = isCurrentUser,
             formattedTime = formattedTime,
-            onDelete = if (isCurrentUser) ({ onDeleteMessage(message.messageId) }) else null,
+            modifier = if (message.messageId == heldMessageId) heldHighlight else fadedIfHolding,
+            // While a message is held, a tap on any bubble reaches the list and keeps it.
+            onHold =
+                if (isCurrentUser && heldMessageId == null) {
+                  { onHoldMessage(message.messageId) }
+                } else {
+                  null
+                },
             isPlaying = isPlaying,
-            onTogglePlay = { voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) } },
+            onTogglePlay = {
+              // While a message is held, a tap only closes the sheet.
+              if (heldMessageId != null) {
+                onHoldMessage(null)
+              } else {
+                voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) }
+              }
+            },
             position = position,
         )
       }
     }
   }
+}
+
+/**
+ * Scrolls so that the message [messageId] is fully visible above the delete sheet, which makes the
+ * list shorter. A message taller than the list shows from its first line.
+ */
+private suspend fun LazyListState.keepVisible(
+    messageId: String,
+    days: Collection<List<ChatMessage>>,
+) {
+  // The sheet has to be laid out before the list knows its new height.
+  withFrameNanos {}
+  val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == messageId }
+  if (item == null) {
+    // The list holds, for each day, its date header and then its messages.
+    val keys = days.flatMap { day -> listOf(null) + day.map { it.messageId } }
+    val index = keys.indexOf(messageId)
+    if (index >= 0) animateScrollToItem(index)
+    return
+  }
+  val hidden = item.offset + item.size - layoutInfo.viewportEndOffset
+  val room = item.offset - layoutInfo.viewportStartOffset
+  if (hidden > 0) animateScrollBy(minOf(hidden, room).toFloat())
 }
 
 /**
@@ -625,7 +737,16 @@ private fun ChatInputBar(
     onRemoveSelectedImage: () -> Unit,
     onMicClick: () -> Unit,
 ) {
-  val sendEnabled = canSend && (textInput.isNotBlank() || selectedImageUri != null)
+  val isOnline = LocalIsOnline.current
+  // A text message is kept offline, but an image or a voice note needs a connection to be uploaded:
+  // offline, an image already chosen stays but cannot be sent, and none can be attached.
+  val sendEnabled =
+      canSend &&
+          (textInput.isNotBlank() || selectedImageUri != null) &&
+          (selectedImageUri == null || isOnline)
+  val canAttach = canSend && isOnline
+  // Offline, a voice note cannot be uploaded, so the voice mode does not open.
+  val canRecord = canSend && isOnline
   val guardedSend = rememberActionGuard(isSending) { if (sendEnabled) onSendMessage(textInput) }
 
   Column(
@@ -668,14 +789,14 @@ private fun ChatInputBar(
     ) {
       IconButton(
           onClick = onAttachImageClick,
-          enabled = canSend,
+          enabled = canAttach,
           modifier = Modifier.testTag(ChatScreenTestTags.ATTACH_IMAGE_BUTTON),
       ) {
         Icon(
             imageVector = Icons.Default.Image,
             contentDescription = stringResource(R.string.chat_attach_image),
             tint =
-                if (canSend) {
+                if (canAttach) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
@@ -685,14 +806,14 @@ private fun ChatInputBar(
       Spacer(Modifier.width(4.dp))
       IconButton(
           onClick = onMicClick,
-          enabled = canSend,
+          enabled = canRecord,
           modifier = Modifier.testTag("chatScreenMicButton"),
       ) {
         Icon(
             imageVector = Icons.Default.Mic,
             contentDescription = stringResource(R.string.voice_note_record),
             tint =
-                if (canSend) {
+                if (canRecord) {
                   MaterialTheme.colorScheme.primary
                 } else {
                   MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)

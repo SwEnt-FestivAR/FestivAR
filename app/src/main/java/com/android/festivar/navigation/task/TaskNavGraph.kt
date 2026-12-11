@@ -63,7 +63,7 @@ fun NavGraphBuilder.taskGraph(
       route = "${AppScreens.TaskOverview.name}/{eventId}",
       arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    val navigator = TaskOverviewNavigator(navController)
+    val navigator = TaskOverviewNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val eventId =
@@ -114,7 +114,7 @@ fun NavGraphBuilder.taskGraph(
               },
           ),
   ) { backStackEntry ->
-    val navigator = TaskDetailsNavigator(navController)
+    val navigator = TaskDetailsNavigator(navController, backStackEntry)
     RequireSignedIn(
         navController,
         dataRepository,
