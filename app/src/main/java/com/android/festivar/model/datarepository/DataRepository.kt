@@ -477,9 +477,6 @@ interface DataRepository {
     val undoProcess = ArrayDeque<suspend () -> Unit>()
     try {
 
-      eventsRepository.deleteEvent(eventId)
-      undoProcess.addFirst { eventsRepository.addEvent(event) }
-
       for (task in unlinkedTasks) {
         tasksRepository.deleteTask(task.taskId)
         undoProcess.addFirst { tasksRepository.addTask(task) }
@@ -511,6 +508,11 @@ interface DataRepository {
           undoProcess.addFirst { it.addArea(area) }
         }
       }
+
+      // Deleted after its tasks, chats, objects and areas: the Firestore rules read the role of
+      // the member in the event to let them delete these.
+      eventsRepository.deleteEvent(eventId)
+      undoProcess.addFirst { eventsRepository.addEvent(event) }
 
       editUsers(users, newUsers, undoProcess)
     } catch (e: Exception) {
