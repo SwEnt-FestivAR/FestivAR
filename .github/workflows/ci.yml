@@ -156,7 +156,9 @@ jobs:
 
       - name: Start Firebase Emulator
         run: |
-          firebase emulators:start --only auth,firestore,storage &
+          # firebase.test.json runs firestore.test.rules: the instrumented tests seed documents for
+          # made-up users, which the deployed firestore.rules refuses.
+          firebase emulators:start --only auth,firestore,storage --config firebase.test.json &
           # Wait until each emulator answers on its port of firebase.json (auth, firestore,
           # storage). A fixed sleep let the tests start against an emulator that was not up,
           # and every test that signs in then failed with "Failed to connect to /10.0.2.2:9099".
