@@ -125,9 +125,9 @@ The project uses Gradle for building, formatting, linting, and testing (matching
   ```
 - **Instrumented Tests with Firebase Emulators**:
   1. Verify the emulator ports configured in [firebase.json](firebase.json) (Auth: `9099`, Firestore: `8080`, Storage: `9199`).
-  2. Start the Firebase emulators:
+  2. Start the Firebase emulators with the rules of the tests ([firestore.test.rules](firestore.test.rules)), since the tests seed data for made-up users that [firestore.rules](firestore.rules) refuses:
      ```bash
-     firebase emulators:start --only auth,firestore,storage
+     firebase emulators:start --only auth,firestore,storage --config firebase.test.json
      ```
   3. Run the connected instrumented tests on your running emulator:
      ```bash
