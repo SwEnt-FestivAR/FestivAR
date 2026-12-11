@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
 import androidx.annotation.DrawableRes
@@ -57,9 +58,9 @@ object MapPinTestTags {
  */
 enum class MapPinKind(@DrawableRes val drawable: Int, val size: Dp, val testTag: String) {
   /** The location of an event: a red flag. */
-  EVENT(R.drawable.ic_map_pin_event, size = 56.dp, testTag = MapPinTestTags.EVENT),
+  EVENT(R.drawable.ic_map_pin_event, size = EventPinSize, testTag = MapPinTestTags.EVENT),
   /** The location of a task: a lime flag with an ink outline. */
-  TASK(R.drawable.ic_map_pin_task, size = 40.dp, testTag = MapPinTestTags.TASK),
+  TASK(R.drawable.ic_map_pin_task, size = TaskPinSize, testTag = MapPinTestTags.TASK),
 }
 
 /** Side of the square in which the pins are drawn, in the units of the drawables. */
@@ -111,6 +112,15 @@ private val TitleMaxWidth = 120.dp
 /** Space between the sides of the title pill and its text. */
 private val TitleHorizontalPadding = 8.dp
 
+/** Width and height of the event pin. */
+private val EventPinSize = 56.dp
+
+/** Width and height of the task pin. */
+private val TaskPinSize = 40.dp
+
+/** Space between the top and bottom of the title pill and its text. */
+private val TitleVerticalPadding = 2.dp
+
 /**
  * The anchor of a marker whose pin, [pinWidth] wide, is at the left of an image [totalWidth] wide:
  * the ring stays on the location whatever is drawn at the right of the pin.
@@ -158,7 +168,7 @@ internal fun TitledMapPinImage(kind: MapPinKind, title: String, modifier: Modifi
           modifier =
               Modifier.width(titlePillWidth(title))
                   .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
-                  .padding(horizontal = TitleHorizontalPadding, vertical = 2.dp)
+                  .padding(horizontal = TitleHorizontalPadding, vertical = TitleVerticalPadding)
                   .testTag(MapPinTestTags.TITLE),
       )
     }
@@ -207,6 +217,16 @@ internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
 internal fun LatLng.toGeoPosition(): GeoPosition = GeoPosition(latitude, longitude)
 
 /**
+ * Handles a tap on a [MapPin]: calls [onClick] when there is one.
+ *
+ * @return whether the tap is consumed. A consumed tap does not move the camera.
+ */
+internal fun handlePinTap(centersOnTap: Boolean, onClick: (() -> Unit)?): Boolean {
+  onClick?.invoke()
+  return onClick != null || !centersOnTap
+}
+
+/**
  * A marker with the pin of the given [kind] on [location], to be put in the content of a
  * `FestivarMap`. The ring at the foot of the pin is on the location. With a [title], the title is
  * shown at the right of the pin.
@@ -221,6 +241,8 @@ internal fun LatLng.toGeoPosition(): GeoPosition = GeoPosition(latitude, longitu
  * @param title Text shown at the right of the pin, also read by screen readers, or null for a pin
  *   alone.
  * @param centersOnTap Whether a tap on the pin moves the camera to it, as Google Maps does.
+ * @param onClick Called when the pin is tapped. A pin with one handles its tap itself: the camera
+ *   does not move, whatever [centersOnTap] says.
  */
 @Composable
 fun MapPin(
@@ -229,6 +251,7 @@ fun MapPin(
     modifier: Modifier = Modifier,
     title: String? = null,
     centersOnTap: Boolean = true,
+    onClick: (() -> Unit)? = null,
 ) {
   val anchor = if (title == null) MapPinAnchor else titledMapPinAnchor(kind, title)
   MarkerComposable(
@@ -239,8 +262,7 @@ fun MapPin(
       contentDescription = title.orEmpty(),
       // The task pins and their titles stay above the event pin, which would hide them
       zIndex = if (kind == MapPinKind.TASK) 1f else 0f,
-      // A consumed tap does not move the camera.
-      onClick = { !centersOnTap },
+      onClick = { handlePinTap(centersOnTap, onClick) },
   ) {
     MapPinContent(kind, title, modifier)
   }

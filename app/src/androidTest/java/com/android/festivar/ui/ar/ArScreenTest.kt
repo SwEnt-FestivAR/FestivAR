@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.ar.HeadingSource
@@ -35,12 +36,8 @@ private const val USER = "user-1"
 class ArScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /**
-   * Breaks if the kind and the name picked in the dialog of the screen do not start an add in the
-   * view model or the next ground tap stores the wrong name.
-   */
-  @Test
-  fun theKindAndTheNamePickedOnTheScreenStartAnAdd() {
+  /** Shows the AR screen of an owner over a stand-in for the camera, and returns its view model. */
+  private fun showScreen(): ArViewModel {
     val start = ZonedDateTime.now()
     val event =
         Event(
@@ -77,6 +74,16 @@ class ArScreenTest {
       }
     }
     composeTestRule.waitUntil { viewModel.uiState.value.canEditLayout }
+    return viewModel
+  }
+
+  /**
+   * Breaks if the kind and the name picked in the dialog of the screen do not start an add in the
+   * view model or the next ground tap stores the wrong name.
+   */
+  @Test
+  fun theKindAndTheNamePickedOnTheScreenStartAnAdd() {
+    val viewModel = showScreen()
     composeTestRule.runOnUiThread {
       viewModel.onPlaneFound()
       viewModel.onAnchorPlaced(null)
@@ -94,5 +101,38 @@ class ArScreenTest {
     composeTestRule.runOnUiThread { viewModel.onGroundTapped(0.0, 0.0) }
     composeTestRule.waitUntil { viewModel.uiState.value.objects.isNotEmpty() }
     assertEquals("Tent 2", viewModel.uiState.value.objects.single().name)
+  }
+
+  /**
+   * Breaks if the picker of the screen does not reach the view model: an area created there is not
+   * stored and shown, the default area cannot be chosen back, or a rename or a delete goes nowhere.
+   */
+  @Test
+  fun anAreaIsCreatedChosenRenamedAndDeletedFromTheScreen() {
+    val viewModel = showScreen()
+    fun area() = viewModel.uiState.value.areas.singleOrNull()
+
+    composeTestRule.onNodeWithTag(ArAreaTestTags.PICKER).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.NEW).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.NAME).performTextInput("Hall")
+    composeTestRule.onNodeWithTag(ArAreaTestTags.NAME_CONFIRM).performClick()
+    composeTestRule.waitUntil { viewModel.uiState.value.selectedArea?.name == "Hall" }
+    val hall = checkNotNull(area()).areaId
+
+    composeTestRule.onNodeWithTag(ArAreaTestTags.PICKER).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.DEFAULT).performClick()
+    composeTestRule.waitUntil { viewModel.uiState.value.selectedAreaId == null }
+
+    composeTestRule.onNodeWithTag(ArAreaTestTags.PICKER).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.rename(hall)).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.NAME).performTextClearance()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.NAME).performTextInput("Ballroom")
+    composeTestRule.onNodeWithTag(ArAreaTestTags.NAME_CONFIRM).performClick()
+    composeTestRule.waitUntil { area()?.name == "Ballroom" }
+
+    composeTestRule.onNodeWithTag(ArAreaTestTags.PICKER).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.delete(hall)).performClick()
+    composeTestRule.onNodeWithTag(ArAreaTestTags.DELETE_CONFIRM).performClick()
+    composeTestRule.waitUntil { area() == null }
   }
 }

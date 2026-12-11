@@ -21,6 +21,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 
+/** The space between the parts of the message. */
+private val MessageSpacing = 24.dp
+
 /** Test tags of the message of an event that is gone. */
 object ArGoneTestTags {
   const val TITLE = "arGoneTitle"
@@ -35,7 +38,7 @@ object ArGoneTestTags {
 fun ArGoneMessage(onClose: () -> Unit) {
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+      verticalArrangement = Arrangement.spacedBy(MessageSpacing, Alignment.CenterVertically),
       modifier =
           Modifier.fillMaxSize()
               .background(MaterialTheme.colorScheme.background)

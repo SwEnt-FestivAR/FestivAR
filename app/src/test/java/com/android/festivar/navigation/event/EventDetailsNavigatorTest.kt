@@ -3,9 +3,11 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.navigation.event
 
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import com.android.festivar.navigation.AppScreens
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -14,14 +16,19 @@ import org.junit.Test
 
 class EventDetailsNavigatorTest {
   private val navController = mockk<NavHostController>(relaxed = true)
-  private val navigator = EventDetailsNavigator(navController)
+  private val backStackEntry = mockk<NavBackStackEntry>()
+  private val navigator = EventDetailsNavigator(navController, backStackEntry)
+
+  init {
+    every { navController.currentBackStackEntry } returns backStackEntry
+  }
 
   /** Breaks if back from the event details does not pop the back stack. */
   @Test
   fun backClickPopsBackStack() {
     navigator.onBack()
 
-    verify { navController.popBackStack() }
+    verify(exactly = 1) { navController.popBackStack() }
   }
 
   /** Breaks if See tasks does not open the task overview of that event. */
@@ -68,14 +75,38 @@ class EventDetailsNavigatorTest {
   }
 
   /**
-   * Breaks if a kicked user is not sent back to the overview, e.g. only popped to a screen of the
-   * event they left.
+   * Breaks if a kicked or departed user, or one whose event cannot be found, is not sent back to
+   * the overview, e.g. only popped to a screen of the event they left.
    */
   @Test
-  fun kickedGoesBackToTheEventsOverview() {
+  fun kickedGoneOrLeftGoesBackToTheEventsOverview() {
     navigator.onKicked()
+    navigator.onEventGone()
+    navigator.onEventLeft()
 
-    verify { navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false) }
+    verify(exactly = 3) {
+      navController.popBackStack(AppScreens.EventsOverview.name, inclusive = false)
+    }
+  }
+
+  /**
+   * Breaks if a second tap during the exit transition pops the overview under the details, or
+   * stacks a screen twice.
+   */
+  @Test
+  fun nothingPopsOrOpensOnceTheDetailsAreNoLongerOnTop() {
+    every { navController.currentBackStackEntry } returns mockk()
+
+    navigator.onBack()
+    navigator.onTasksButtonClicked("e")
+    navigator.onAnnouncementsClicked("e")
+    navigator.onChatsClicked("e")
+    navigator.onMapClicked("e")
+    navigator.onEdit("e")
+    navigator.onArClicked("e", "t")
+
+    verify(exactly = 0) { navController.popBackStack() }
+    verify(exactly = 0) { navController.navigate(any<String>()) }
   }
 
   /** Breaks if the AR row opens another screen, or the AR view of another event or title. */

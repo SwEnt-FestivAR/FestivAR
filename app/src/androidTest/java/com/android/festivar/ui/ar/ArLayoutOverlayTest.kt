@@ -74,6 +74,7 @@ class ArLayoutOverlayTest {
           onRealignRequested = { realigns++ },
           onRealignCancelled = { realignCancels++ },
           onChangeShown = { changesShown++ },
+          areas = PREVIEW_AREA_ACTIONS,
       )
 
   private fun setContent(state: ArUiState) {

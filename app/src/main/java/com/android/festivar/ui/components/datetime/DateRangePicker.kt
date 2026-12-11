@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.datetime
 
 import androidx.compose.foundation.BorderStroke
@@ -82,6 +83,51 @@ private val CALENDAR_MARGIN = 20.dp
 /** The opacity of a disabled element, as in the design. */
 private const val DISABLED_ALPHA = 0.38f
 
+/** The height of the top bar. */
+private val TopBarHeight = 64.dp
+
+/** The start padding of the top bar. */
+private val TopBarStartPadding = 8.dp
+
+/** The end padding of the top bar. */
+private val TopBarEndPadding = 12.dp
+
+/** The gap between the items of the top bar. */
+private val TopBarSpacing = 4.dp
+
+/** The start padding of the summary line. */
+private val SummaryStartPadding = 24.dp
+
+/** The top padding of the summary line. */
+private val SummaryTopPadding = 8.dp
+
+/** The end padding of the summary line. */
+private val SummaryEndPadding = 20.dp
+
+/** The bottom padding of the summary line. */
+private val SummaryBottomPadding = 16.dp
+
+/** The gap between the items of the summary line. */
+private val SummarySpacing = 8.dp
+
+/** The size of the calendar icon of the summary line. */
+private val SummaryIconSize = 20.dp
+
+/** The margin below the calendar card. */
+private val CalendarBottomPadding = 12.dp
+
+/** The corner radius of the calendar card. */
+private val CalendarCornerRadius = 20.dp
+
+/** The border width of the calendar card. */
+private val CalendarBorderWidth = 1.dp
+
+/** The corner radius of the save button. */
+private val SaveButtonCornerRadius = 12.dp
+
+/** The height of the save button. */
+private val SaveButtonHeight = 52.dp
+
 /**
  * Full-screen dialog to pick a start and an end day in one calendar. One tap picks a single day
  * (the end is the start), a second tap on a later day sets the end, a tap before the start begins a
@@ -163,9 +209,11 @@ private fun selectableDays(today: LocalDate, allowPast: Boolean) =
 @Composable
 private fun DateRangePickerTopBar(showClear: Boolean, onBack: () -> Unit, onClear: () -> Unit) {
   Row(
-      Modifier.fillMaxWidth().height(64.dp).padding(start = 8.dp, end = 12.dp),
+      Modifier.fillMaxWidth()
+          .height(TopBarHeight)
+          .padding(start = TopBarStartPadding, end = TopBarEndPadding),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(TopBarSpacing),
   ) {
     IconButton(onClick = onBack, Modifier.testTag(DateRangePickerTestTags.BACK_BUTTON)) {
       Icon(
@@ -203,15 +251,20 @@ private fun DateRangeSummary(start: LocalDate?, end: LocalDate?) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   Row(
       Modifier.fillMaxWidth()
-          .padding(start = 24.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
+          .padding(
+              start = SummaryStartPadding,
+              top = SummaryTopPadding,
+              end = SummaryEndPadding,
+              bottom = SummaryBottomPadding,
+          )
           .testTag(DateRangePickerTestTags.SUMMARY),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(SummarySpacing),
   ) {
     Icon(
         Icons.Outlined.CalendarToday,
         contentDescription = null,
-        modifier = Modifier.size(20.dp),
+        modifier = Modifier.size(SummaryIconSize),
         tint = muted,
     )
     if (start == null || end == null) {
@@ -256,7 +309,8 @@ private fun DateRangeCalendar(state: DateRangePickerState, modifier: Modifier) {
     val margin = ((maxWidth - MATERIAL_CALENDAR_WIDTH) / 2).coerceIn(0.dp, CALENDAR_MARGIN)
     DateRangeCalendarCard(
         state,
-        Modifier.fillMaxSize().padding(start = margin, end = margin, bottom = 12.dp),
+        Modifier.fillMaxSize()
+            .padding(start = margin, end = margin, bottom = CalendarBottomPadding),
     )
   }
 }
@@ -267,9 +321,9 @@ private fun DateRangeCalendarCard(state: DateRangePickerState, modifier: Modifie
   val scheme = MaterialTheme.colorScheme
   Surface(
       modifier = modifier,
-      shape = RoundedCornerShape(20.dp),
+      shape = RoundedCornerShape(CalendarCornerRadius),
       color = scheme.surfaceBright,
-      border = BorderStroke(1.dp, scheme.outlineVariant),
+      border = BorderStroke(CalendarBorderWidth, scheme.outlineVariant),
   ) {
     // Material's calendar is 360dp wide whatever the room it gets, so a phone narrower than that
     // would cut off its last column. It is drawn at that size and scaled down to fit: the days then
@@ -325,13 +379,16 @@ private fun DateRangeSaveButton(onClick: () -> Unit) {
   val scheme = MaterialTheme.colorScheme
   Button(
       onClick = onClick,
-      shape = RoundedCornerShape(12.dp),
+      shape = RoundedCornerShape(SaveButtonCornerRadius),
       colors =
           ButtonDefaults.buttonColors(
               containerColor = scheme.primary,
               contentColor = scheme.onPrimary,
           ),
-      modifier = Modifier.fillMaxWidth().height(52.dp).testTag(DateRangePickerTestTags.SAVE_BUTTON),
+      modifier =
+          Modifier.fillMaxWidth()
+              .height(SaveButtonHeight)
+              .testTag(DateRangePickerTestTags.SAVE_BUTTON),
   ) {
     Text(
         stringResource(R.string.date_range_picker_save),

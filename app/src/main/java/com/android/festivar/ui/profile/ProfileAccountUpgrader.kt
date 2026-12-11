@@ -1,5 +1,6 @@
 // Co-authored by Copilot
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.profile
 
 import androidx.compose.foundation.background
@@ -25,6 +26,18 @@ import com.android.festivar.ui.authentication.login.EmailLoginForm
 import com.android.festivar.ui.authentication.login.LoginScreenTestTags
 import com.android.festivar.ui.authentication.login.SignInButton
 import com.android.festivar.ui.components.layout.OrSeparator
+
+/** Padding below the error snackbar in the upgrade sheet. */
+private val SnackbarBottomPadding = 8.dp
+
+/** Outer padding of the upgrade sheet content. */
+private val SheetContentPadding = 24.dp
+
+/** Inner padding of the upgrade sheet content. */
+private val SheetContentInnerPadding = 12.dp
+
+/** Padding around the separator between the upgrade options. */
+private val SeparatorPadding = 12.dp
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +68,7 @@ internal fun UpgradeBottomSheet(
       )
       ProfileErrorSnackbar(
           snackbarHostState = snackbarHostState,
-          modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+          modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = SnackbarBottomPadding),
       )
     }
   }
@@ -74,8 +87,8 @@ fun UpgradeBottomSheetContent(
       modifier =
           Modifier.fillMaxWidth()
               .verticalScroll(rememberScrollState())
-              .padding(24.dp)
-              .padding(horizontal = 12.dp, vertical = 12.dp),
+              .padding(SheetContentPadding)
+              .padding(horizontal = SheetContentInnerPadding, vertical = SheetContentInnerPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     EmailLoginForm(
@@ -91,7 +104,7 @@ fun UpgradeBottomSheetContent(
         buttonText = stringResource(R.string.profile_upgrade),
     )
 
-    OrSeparator(Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+    OrSeparator(Modifier.padding(horizontal = SeparatorPadding, vertical = SeparatorPadding))
 
     SignInButton(
         onClick = onGoogleUpgrade,

@@ -35,6 +35,12 @@ import com.android.festivar.ui.theme.AppTheme
 
 private val FieldShape = RoundedCornerShape(12.dp)
 
+/** The start inset of an error line, lined up with the field's own text. */
+private val FieldErrorStartPadding = 16.dp
+
+/** The gap between a field and its error line. */
+private val FieldErrorTopPadding = 4.dp
+
 /** Default maximum number of characters of a [FestivarTextField], enough for a title or a name. */
 const val DEFAULT_MAX_LENGTH = 80
 
@@ -181,7 +187,10 @@ fun FestivarFieldError(message: String, modifier: Modifier = Modifier) {
       text = message,
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.error,
-      modifier = modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp),
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .padding(start = FieldErrorStartPadding, top = FieldErrorTopPadding),
   )
 }
 

@@ -20,4 +20,6 @@
     <!-- The days of an event, then its location, e.g. "Fri 16 Oct · Parc de Vidy" -->
 
     <string name="events_overview_load_failed">Impossible de charger les événements.</string>
+    <string name="events_overview_notice_removed">Vous ne faites plus partie de cet événement.</string>
+    <string name="events_overview_notice_gone">Cet événement est introuvable. Il a peut-être été supprimé.</string>
 </resources>

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.forms
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
@@ -54,6 +55,27 @@ private val LabelOffsetX = 11.dp
 private val LabelOffsetY = (-9).dp
 private val LabelFontSize = 12.sp
 
+/** The lowest number of a stepper by default. */
+private const val DEFAULT_MIN_VALUE = 1
+
+/** The border width of the stepper. */
+private val StepperBorderWidth = 1.dp
+
+/** The height of the stepper. */
+private val StepperHeight = 56.dp
+
+/** The horizontal padding inside the stepper, around its buttons. */
+private val StepperHorizontalPadding = 8.dp
+
+/** The horizontal padding of the label, which cuts the border line. */
+private val LabelHorizontalPadding = 4.dp
+
+/** The size of a stepper button. */
+private val StepperButtonSize = 32.dp
+
+/** The size of the icon in a stepper button. */
+private val StepperButtonIconSize = 20.dp
+
 /**
  * Number stepper in the FestivAR style, as in the Figma "Stepper": the same outlined surface and
  * floating label as [FestivarTextField], with the number between a minus and a plus button. The
@@ -86,7 +108,7 @@ fun FestivarStepper(
     increaseDescription: String,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
-    minValue: Int = 1,
+    minValue: Int = DEFAULT_MIN_VALUE,
     maxValue: Int = Int.MAX_VALUE,
     typeable: Boolean = false,
     onValueChange: (String) -> Unit = {},
@@ -110,12 +132,12 @@ fun FestivarStepper(
     Surface(
         shape = StepperShape,
         color = colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, colors.outline),
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        border = BorderStroke(StepperBorderWidth, colors.outline),
+        modifier = Modifier.fillMaxWidth().height(StepperHeight),
     ) {
       Row(
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.padding(horizontal = 8.dp),
+          modifier = Modifier.padding(horizontal = StepperHorizontalPadding),
       ) {
         StepperButton(
             icon = Icons.Rounded.Remove,
@@ -169,7 +191,7 @@ fun FestivarStepper(
         modifier =
             Modifier.offset(x = LabelOffsetX, y = LabelOffsetY)
                 .background(colors.surfaceContainerLowest)
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = LabelHorizontalPadding),
     )
   }
 }
@@ -196,9 +218,9 @@ private fun StepperButton(
               containerColor = colors.surfaceContainerHigh,
               contentColor = colors.onSurface,
           ),
-      modifier = modifier.size(32.dp),
+      modifier = modifier.size(StepperButtonSize),
   ) {
-    Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+    Icon(icon, contentDescription = description, modifier = Modifier.size(StepperButtonIconSize))
   }
 }
 

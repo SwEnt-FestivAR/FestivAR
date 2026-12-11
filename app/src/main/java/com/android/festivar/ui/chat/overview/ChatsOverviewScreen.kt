@@ -54,6 +54,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
+/** Space between the top bar and the chat list. */
+private val ListTopPadding = 4.dp
+
 object ChatsOverviewScreenTestTags {
   const val BACK_BUTTON = "chatsOverviewBackButton"
   const val TITLE = "chatsOverviewTitle"
@@ -198,7 +201,7 @@ fun ChatsOverviewContent(
             )
           }
         },
-        modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
+        modifier = Modifier.fillMaxSize().padding(pd).padding(top = ListTopPadding),
         listTestTag = ChatsOverviewScreenTestTags.CHAT_LIST,
     ) {
       uiState.generalChat?.let { generalChat ->

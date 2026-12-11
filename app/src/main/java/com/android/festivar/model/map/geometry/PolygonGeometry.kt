@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map.geometry
 
 import kotlin.math.abs
@@ -17,6 +18,12 @@ private const val TOLERANCE_METERS = 1e-6
  * threshold would miss them.
  */
 private const val RELATIVE_TOLERANCE = 1e-9
+
+/** The fewest corners a polygon needs to have an area. */
+private const val MIN_POLYGON_CORNERS = 3
+
+/** The factor of the area that divides the sums of the centroid formula of a polygon. */
+private const val CENTROID_AREA_FACTOR = 6
 
 /** The area of [polygon] in square metres; 0 with fewer than three corners. */
 fun polygonArea(polygon: List<LocalPosition>): Double = abs(signedArea(polygon))
@@ -45,7 +52,7 @@ fun polygonCentroid(polygon: List<LocalPosition>): LocalPosition {
     x += (a.x + b.x) * cross
     y += (a.y + b.y) * cross
   }
-  return LocalPosition(x / (6 * area), y / (6 * area))
+  return LocalPosition(x / (CENTROID_AREA_FACTOR * area), y / (CENTROID_AREA_FACTOR * area))
 }
 
 /**
@@ -55,7 +62,7 @@ fun polygonCentroid(polygon: List<LocalPosition>): LocalPosition {
  * is always false, even for a point on that line.
  */
 fun polygonContains(polygon: List<LocalPosition>, point: LocalPosition): Boolean {
-  if (polygon.size < 3) return false
+  if (polygon.size < MIN_POLYGON_CORNERS) return false
   var inside = false
   forEachEdge(polygon) { a, b ->
     if (isOnSegment(a, b, point)) return true
@@ -76,7 +83,7 @@ fun polygonContains(polygon: List<LocalPosition>, point: LocalPosition): Boolean
  */
 fun isSimplePolygon(polygon: List<LocalPosition>): Boolean {
   val size = polygon.size
-  if (size < 3) return false
+  if (size < MIN_POLYGON_CORNERS) return false
   for (i in 0 until size) {
     val a = polygon[i]
     val b = polygon[(i + 1) % size]
@@ -160,7 +167,7 @@ private inline fun forEachEdge(
  * counted once each way and cancels.
  */
 private fun signedArea(polygon: List<LocalPosition>): Double {
-  if (polygon.size < 3) return 0.0
+  if (polygon.size < MIN_POLYGON_CORNERS) return 0.0
   var sum = 0.0
   forEachEdge(polygon) { a, b -> sum += a.x * b.y - b.x * a.y }
   return sum / 2

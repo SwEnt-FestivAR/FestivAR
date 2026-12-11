@@ -128,5 +128,6 @@
     <string name="chat_image_content_description" translatable="false">Chat image</string>
     <string name="offline_banner">You are offline</string>
     <string name="offline_delete_disabled">Delete needs a connection, so that everyone knows at once.</string>
+    <string name="offline_leave_disabled">Leaving needs a connection, so that everyone knows at once.</string>
     <string name="offline_needs_server">Needs a connection.</string>
 </resources>

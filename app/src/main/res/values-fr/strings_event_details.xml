@@ -58,4 +58,10 @@
     <string name="event_details_position_title">Placez l\'événement sur la carte</string>
     <string name="event_details_position_subtitle">Les tâches pourront ensuite être placées sur la carte.</string>
     <string name="event_details_position_action">Définir la position</string>
+    <string name="event_details_leave_event">Quitter l’événement</string>
+    <string name="event_details_leave_confirm_title">Quitter %1$s ?</string>
+    <string name="event_details_leave_confirm_message">Vous perdez votre rôle et vos tâches dans cet événement. Vous pourrez revenir avec le code d’accès, comme visiteur.</string>
+    <string name="event_details_leave_confirm">Quitter</string>
+    <string name="event_details_leave_stay">Rester</string>
+    <string name="event_details_leave_failed">Impossible de quitter l’événement. Réessayez.</string>
 </resources>

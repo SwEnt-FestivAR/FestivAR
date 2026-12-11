@@ -1,6 +1,7 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import androidx.compose.foundation.BorderStroke
@@ -96,6 +97,8 @@ object ChatMessageTestTags {
  * @param onTogglePlay Plays the voice message, or pauses/resumes it.
  * @param position How far the voice message was played, or `null` if it is neither playing nor
  *   paused.
+ * @param onSeek Moves the voice message to a position, when the user lifts the finger from its
+ *   waveform.
  */
 @Composable
 @OptIn(ExperimentalGlideComposeApi::class)
@@ -110,6 +113,7 @@ fun ChatMessageRow(
     isPlaying: Boolean = false,
     onTogglePlay: () -> Unit = {},
     position: Duration? = null,
+    onSeek: (Duration) -> Unit = {},
 ) {
   val textContent = (message.content as? MessageContent.Text)?.text ?: ""
   val imageUrl = (message.content as? MessageContent.Text)?.imageUrl
@@ -146,6 +150,7 @@ fun ChatMessageRow(
             isPlaying = isPlaying,
             onTogglePlay = onTogglePlay,
             position = position,
+            onSeek = onSeek,
         )
       }
 
@@ -238,6 +243,7 @@ private fun MessageContentColumn(
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
     position: Duration?,
+    onSeek: (Duration) -> Unit,
 ) {
   val isPreview = LocalInspectionMode.current
   val textColor = MaterialTheme.colorScheme.onSurface
@@ -259,6 +265,7 @@ private fun MessageContentColumn(
           modifier = modifier.width(ATTACHMENT_WIDTH).testTag("chatMessageVoicePlayer"),
           waveform = voiceContent.voiceNote.waveform,
           position = position,
+          onSeek = onSeek,
       )
     } else {
       Surface(

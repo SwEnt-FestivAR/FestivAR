@@ -23,6 +23,33 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
+/** The gap between the title and the options. */
+private val OptionsTopPadding = 12.dp
+
+/** The end padding of the options column. */
+private val OptionsEndPadding = 8.dp
+
+/** The gap between two options. */
+private val OptionsSpacing = 6.dp
+
+/** The corner radius of an option. */
+private val OptionCornerRadius = 12.dp
+
+/** The border width of the current option. */
+private val CurrentOptionBorderWidth = 1.dp
+
+/** The start padding inside an option. */
+private val OptionStartPadding = 14.dp
+
+/** The top and bottom padding inside an option. */
+private val OptionVerticalPadding = 10.dp
+
+/** The end padding inside an option. */
+private val OptionEndPadding = 8.dp
+
+/** The gap above the footer. */
+private val FooterTopPadding = 8.dp
+
 /** Test tags of [OptionPickerDialog]. */
 object OptionPickerDialogTestTags {
   const val DIALOG = "optionPickerDialog"
@@ -63,12 +90,12 @@ fun <T> OptionPickerDialog(
         DialogCloseButton(onDismiss, Modifier.testTag(OptionPickerDialogTestTags.CLOSE_BUTTON))
       }
       Column(
-          modifier = Modifier.padding(top = 12.dp, end = 8.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
+          modifier = Modifier.padding(top = OptionsTopPadding, end = OptionsEndPadding),
+          verticalArrangement = Arrangement.spacedBy(OptionsSpacing),
       ) {
         options.forEachIndexed { index, value ->
           val isCurrent = value == current
-          val shape = RoundedCornerShape(12.dp)
+          val shape = RoundedCornerShape(OptionCornerRadius)
           Row(
               modifier =
                   Modifier.fillMaxWidth()
@@ -76,10 +103,19 @@ fun <T> OptionPickerDialog(
                       .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                       .then(
                           if (isCurrent)
-                              Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                              Modifier.border(
+                                  CurrentOptionBorderWidth,
+                                  MaterialTheme.colorScheme.outlineVariant,
+                                  shape,
+                              )
                           else Modifier.clickable(enabled = enabled) { onPick(value) }
                       )
-                      .padding(start = 14.dp, top = 10.dp, end = 8.dp, bottom = 10.dp)
+                      .padding(
+                          start = OptionStartPadding,
+                          top = OptionVerticalPadding,
+                          end = OptionEndPadding,
+                          bottom = OptionVerticalPadding,
+                      )
                       .testTag(OptionPickerDialogTestTags.option(index)),
               verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -94,7 +130,7 @@ fun <T> OptionPickerDialog(
       }
       if (footer != null) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = FooterTopPadding),
             horizontalArrangement = Arrangement.Center,
         ) {
           footer()

@@ -27,7 +27,7 @@ class EditDeleteMenuTest {
   private var deletes = 0
 
   /** Shows the menu with the app [online] or not, and opens it. */
-  private fun openMenu(online: Boolean) {
+  private fun openMenu(online: Boolean, offlineReason: OfflineReason = OfflineReason.DELETE) {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalIsOnline provides online) {
         EditDeleteMenu(
@@ -36,7 +36,13 @@ class EditDeleteMenuTest {
             editLabel = "Edit",
             editTag = EDIT,
             onEdit = {},
-            delete = DeleteMenuItem(label = "Delete", testTag = DELETE, onClick = { deletes++ }),
+            delete =
+                DeleteMenuItem(
+                    label = "Delete",
+                    testTag = DELETE,
+                    offlineReason = offlineReason,
+                    onClick = { deletes++ },
+                ),
         )
       }
     }
@@ -62,6 +68,20 @@ class EditDeleteMenuTest {
         // The item merges its content: the message is only in the unmerged tree.
         .onNodeWithTag(OfflineTestTags.reason(OfflineReason.DELETE), useUnmergedTree = true)
         .assertIsDisplayed()
+  }
+
+  /** Breaks if a red item given its own offline reason still says why a delete is greyed out. */
+  @Test
+  fun offlineTheRedItemSaysItsOwnReason() {
+    openMenu(online = false, offlineReason = OfflineReason.LEAVE)
+
+    composeTestRule
+        // The item merges its content: the message is only in the unmerged tree.
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.LEAVE), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.DELETE), useUnmergedTree = true)
+        .assertDoesNotExist()
   }
 
   /** Breaks if the delete item no longer deletes while the app is online. */

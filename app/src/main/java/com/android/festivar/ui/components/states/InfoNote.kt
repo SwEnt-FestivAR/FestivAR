@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.states
 
 import androidx.compose.foundation.BorderStroke
@@ -26,6 +27,27 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.theme.AppTheme
 
+/** The gap between the note and its action. */
+private val NoteActionSpacing = 8.dp
+
+/** The horizontal padding of the note card. */
+private val NoteHorizontalPadding = 14.dp
+
+/** The vertical padding of the note card. */
+private val NoteVerticalPadding = 12.dp
+
+/** The gap between the icon and the message of the note. */
+private val NoteContentSpacing = 12.dp
+
+/** The size of the info icon. */
+private val InfoIconSize = 20.dp
+
+/** The height of the button under a note. */
+private val NoteButtonHeight = 52.dp
+
+/** The border width of the button under a note. */
+private val NoteButtonBorderWidth = 1.dp
+
 /**
  * An information note: [message] on a muted card with an info icon, and an optional [action] under
  * it. The caller decides what the action looks like (the design uses a full width button).
@@ -36,21 +58,21 @@ fun InfoNote(
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
 ) {
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NoteActionSpacing)) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
       Row(
-          Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          Modifier.padding(horizontal = NoteHorizontalPadding, vertical = NoteVerticalPadding),
+          horizontalArrangement = Arrangement.spacedBy(NoteContentSpacing),
           verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(
             Icons.Outlined.Info,
             contentDescription = null,
-            Modifier.size(20.dp),
+            Modifier.size(InfoIconSize),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
@@ -70,11 +92,11 @@ fun InfoNote(
 fun InfoNoteButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
   OutlinedButton(
       onClick = onClick,
-      modifier = modifier.fillMaxWidth().height(52.dp),
+      modifier = modifier.fillMaxWidth().height(NoteButtonHeight),
       shape = MaterialTheme.shapes.medium,
       colors =
           ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+      border = BorderStroke(NoteButtonBorderWidth, MaterialTheme.colorScheme.outline),
   ) {
     Text(text)
   }

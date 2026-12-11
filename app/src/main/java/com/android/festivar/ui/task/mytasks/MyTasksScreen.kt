@@ -78,6 +78,90 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** The space above the content, under the top bar. */
+private val ContentTopPadding = 4.dp
+
+/** The side padding of the search field and of the filters. */
+private val ZoneHorizontalPadding = 20.dp
+
+/** The padding above and below the search field and the filters. */
+private val ZoneVerticalPadding = 4.dp
+
+/** The space between the Filters zone and the events selector. */
+private val FilterZonesSpacing = 8.dp
+
+/** The space between the lines of the "no tasks" message. */
+private val EmptyStateSpacing = 12.dp
+
+/** The side padding of the "no tasks" message. */
+private val EmptyStateHorizontalPadding = 24.dp
+
+/** The space between the Filters chip row and the chips it unfolds. */
+private val FiltersZoneSpacing = 8.dp
+
+/** The gap between the Filters chip and the summary of the active filters. */
+private val FiltersSummaryGap = 12.dp
+
+/** The space between the filter chips, across and down. */
+private val FilterChipSpacing = 8.dp
+
+/** The corner radius of the events selector. */
+private val EventsCornerRadius = 12.dp
+
+/** The width of the outlines of the events selector and of the dropdown chip. */
+private val OutlineWidth = 1.dp
+
+/** The height of the header of the events selector. */
+private val EventsHeaderHeight = 44.dp
+
+/** The padding before the content of the events header. */
+private val EventsHeaderStartPadding = 12.dp
+
+/** The padding after the content of the events header. */
+private val EventsHeaderEndPadding = 8.dp
+
+/** The space between the items of the events header. */
+private val EventsHeaderSpacing = 8.dp
+
+/** The size of the small icons: the calendar of the events header and the chip arrow. */
+private val SmallIconSize = 18.dp
+
+/** The size of the arrow of the events header. */
+private val EventsArrowSize = 20.dp
+
+/** The padding before the content of the events panel. */
+private val EventsPanelStartPadding = 4.dp
+
+/** The padding after the content of the events panel. */
+private val EventsPanelEndPadding = 12.dp
+
+/** The padding above the content of the events panel. */
+private val EventsPanelTopPadding = 4.dp
+
+/** The padding below the content of the events panel. */
+private val EventsPanelBottomPadding = 8.dp
+
+/** The padding before the "show tasks from" label of the events panel. */
+private val EventsPanelLabelStartPadding = 12.dp
+
+/** The highest the events list grows before it scrolls: about five lines. */
+private val EventsListMaxHeight = 240.dp
+
+/** The padding around the checkbox of an event. */
+private val EventCheckboxPadding = 12.dp
+
+/** The height of the dropdown chip. */
+private val DropdownChipHeight = 32.dp
+
+/** The padding before the label of the dropdown chip. */
+private val DropdownChipStartPadding = 12.dp
+
+/** The padding after the arrow of the dropdown chip. */
+private val DropdownChipEndPadding = 8.dp
+
+/** The space between the label and the arrow of the dropdown chip. */
+private val DropdownChipSpacing = 4.dp
+
 object MyTasksScreenTestTags {
   const val TITLE = "myTasksTitle"
   const val SEARCH = "myTasksSearch"
@@ -196,7 +280,7 @@ fun MyTasksContent(
         )
       },
   ) { padding ->
-    Column(Modifier.fillMaxSize().padding(padding).padding(top = 4.dp)) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(top = ContentTopPadding)) {
       if (state.searchOpen) {
         OutlinedTextField(
             value = state.query,
@@ -206,13 +290,14 @@ fun MyTasksContent(
             shape = MaterialTheme.shapes.medium,
             modifier =
                 Modifier.fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .padding(horizontal = ZoneHorizontalPadding, vertical = ZoneVerticalPadding)
                     .testTag(MyTasksScreenTestTags.SEARCH_FIELD),
         )
       }
       Column(
-          Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          Modifier.fillMaxWidth()
+              .padding(horizontal = ZoneHorizontalPadding, vertical = ZoneVerticalPadding),
+          verticalArrangement = Arrangement.spacedBy(FilterZonesSpacing),
       ) {
         FiltersZone(
             state = state,
@@ -295,8 +380,10 @@ private fun Body(
 private fun NoTasks() {
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-      modifier = Modifier.padding(horizontal = 24.dp).testTag(MyTasksScreenTestTags.EMPTY),
+      verticalArrangement = Arrangement.spacedBy(EmptyStateSpacing),
+      modifier =
+          Modifier.padding(horizontal = EmptyStateHorizontalPadding)
+              .testTag(MyTasksScreenTestTags.EMPTY),
   ) {
     Text(
         stringResource(R.string.mytasks_empty_title),
@@ -348,7 +435,7 @@ private fun FiltersZone(
     onClearChips: () -> Unit,
 ) {
   val count = state.activeFilterCount
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(FiltersZoneSpacing)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 
       // The chip that allows to see all the filters.
@@ -365,7 +452,7 @@ private fun FiltersZone(
       // When the filter chip is closed and that some filters are selected, writes a summary of
       // which are selected.
       if (!open && count > 0) {
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(FiltersSummaryGap))
         Text(
             activeFiltersSummary(state),
             style = MaterialTheme.typography.bodySmall,
@@ -396,8 +483,8 @@ private fun FiltersZone(
 
     if (open) {
       FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(FilterChipSpacing),
+          verticalArrangement = Arrangement.spacedBy(FilterChipSpacing),
           modifier = Modifier.fillMaxWidth().testTag(MyTasksScreenTestTags.FILTER_CHIPS),
       ) {
         MyTaskStatus.entries.forEach { status ->
@@ -437,13 +524,13 @@ private fun EventsSelector(
 ) {
   val active = state.eventIdsSelected.isNotEmpty()
   val tinted = open || active
-  val shape = RoundedCornerShape(12.dp)
+  val shape = RoundedCornerShape(EventsCornerRadius)
   val colors = MaterialTheme.colorScheme
 
   Column(
       Modifier.fillMaxWidth()
           .clip(shape)
-          .border(1.dp, if (tinted) colors.primary else colors.outline, shape)
+          .border(OutlineWidth, if (tinted) colors.primary else colors.outline, shape)
   ) {
     Surface(
         onClick = onToggleOpen,
@@ -451,12 +538,19 @@ private fun EventsSelector(
         modifier = Modifier.fillMaxWidth().testTag(MyTasksScreenTestTags.EVENTS_TOGGLE),
     ) {
       Row(
-          Modifier.fillMaxWidth().height(44.dp).padding(start = 12.dp, end = 8.dp),
+          Modifier.fillMaxWidth()
+              .height(EventsHeaderHeight)
+              .padding(start = EventsHeaderStartPadding, end = EventsHeaderEndPadding),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(EventsHeaderSpacing),
       ) {
         val accent = if (tinted) colors.onPrimaryContainer else colors.onSurfaceVariant
-        Icon(Icons.Filled.DateRange, contentDescription = null, Modifier.size(18.dp), tint = accent)
+        Icon(
+            Icons.Filled.DateRange,
+            contentDescription = null,
+            Modifier.size(SmallIconSize),
+            tint = accent,
+        )
 
         Text(
             stringResource(R.string.mytasks_events),
@@ -475,7 +569,7 @@ private fun EventsSelector(
         Icon(
             if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
-            Modifier.size(20.dp),
+            Modifier.size(EventsArrowSize),
             tint = colors.onSurface,
         )
       }
@@ -485,11 +579,16 @@ private fun EventsSelector(
       Hairline()
       Column(
           Modifier.fillMaxWidth()
-              .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
+              .padding(
+                  start = EventsPanelStartPadding,
+                  end = EventsPanelEndPadding,
+                  top = EventsPanelTopPadding,
+                  bottom = EventsPanelBottomPadding,
+              )
               .testTag(MyTasksScreenTestTags.EVENTS_PANEL)
       ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp),
+            Modifier.fillMaxWidth().padding(start = EventsPanelLabelStartPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
@@ -507,7 +606,7 @@ private fun EventsSelector(
           }
         }
         // At most five lines high, scrolling past them, so many events never push the tasks away
-        Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = EventsListMaxHeight).verticalScroll(rememberScrollState())) {
           state.events.forEach { option ->
             Row(
                 Modifier.fillMaxWidth()
@@ -527,7 +626,7 @@ private fun EventsSelector(
                           checkedColor = colors.primary,
                           checkmarkColor = colors.onPrimary,
                       ),
-                  modifier = Modifier.padding(12.dp),
+                  modifier = Modifier.padding(EventCheckboxPadding),
               )
               Text(
                   stringResource(
@@ -563,19 +662,19 @@ private fun DropdownChip(
       onClick = onClick,
       shape = CircleShape,
       color = if (active) colors.secondaryContainer else Color.Transparent,
-      border = if (active) null else BorderStroke(1.dp, colors.outline),
-      modifier = modifier.height(32.dp),
+      border = if (active) null else BorderStroke(OutlineWidth, colors.outline),
+      modifier = modifier.height(DropdownChipHeight),
   ) {
     Row(
-        Modifier.padding(start = 12.dp, end = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier.padding(start = DropdownChipStartPadding, end = DropdownChipEndPadding),
+        horizontalArrangement = Arrangement.spacedBy(DropdownChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(label, style = MaterialTheme.typography.labelMedium, color = content)
       Icon(
           if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
           contentDescription = null,
-          Modifier.size(18.dp),
+          Modifier.size(SmallIconSize),
           tint = content,
       )
     }

@@ -608,17 +608,58 @@ class AndroidVoicePlayerTest {
     assertEquals(PlayerState.Playing(first), player.state.value)
   }
 
-  /** Breaks if seekTo while loading or with nothing playing changes anything or crashes. */
+  /** Breaks if seekTo with nothing playing changes anything or crashes. */
   @Test
-  fun seekTo_doesNothingWhileLoadingOrWhenNothingPlays() {
+  fun seekTo_doesNothingWhenNothingPlays() {
     player.seekTo(Duration.ofSeconds(5))
-    assertEquals(Duration.ZERO, player.position.value)
 
+    assertEquals(Duration.ZERO, player.position.value)
+    assertEquals(PlayerState.Idle, player.state.value)
+  }
+
+  /** Breaks if a seek asked while the note loads is lost instead of applied once it is ready. */
+  @Test
+  fun seekTo_whileLoadingIsAppliedWhenTheNoteIsReady() {
     player.play(first)
-    player.seekTo(Duration.ofSeconds(5))
 
-    assertEquals(Duration.ZERO, player.position.value)
+    player.seekTo(Duration.ofSeconds(5))
+    assertEquals(Duration.ofSeconds(5), player.position.value)
+    assertEquals(State.PREPARING, players.single().state)
+    idle()
+
     assertEquals(PlayerState.Playing(first), player.state.value)
+    assertTrue(mediaPlayers.single().currentPosition >= 5_000)
+  }
+
+  /** Breaks if a note loaded paused then moved starts by itself, or does not resume from there. */
+  @Test
+  fun seekTo_whileLoadingPausedStaysPausedThenResumesFromThere() {
+    player.play(first)
+    player.pause()
+
+    player.seekTo(Duration.ofSeconds(5))
+    idle()
+
+    assertEquals(PlayerState.Paused(first), player.state.value)
+    assertEquals(Duration.ofSeconds(5), player.position.value)
+    assertEquals(5_000, mediaPlayers.single().currentPosition)
+    player.resume()
+    assertEquals(State.STARTED, players.single().state)
+    assertTrue(mediaPlayers.single().currentPosition >= 5_000)
+  }
+
+  /** Breaks if a seek asked while loading goes before the start or after the end of the note. */
+  @Test
+  fun seekTo_whileLoadingIsClampedToTheNote() {
+    player.play(first)
+    player.pause()
+    player.seekTo(Duration.ofSeconds(-5))
+    assertEquals(Duration.ZERO, player.position.value)
+
+    player.seekTo(Duration.ofSeconds(100))
+    idle()
+
+    assertEquals(Duration.ofMillis(DURATION_MS.toLong()), player.position.value)
   }
 
   /** Breaks if a note that does not load within 10 seconds stays Playing or keeps its player. */

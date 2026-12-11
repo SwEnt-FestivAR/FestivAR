@@ -66,6 +66,60 @@ import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+/** The horizontal space between the edges of the screen and its content. */
+private val ScreenHorizontalPadding = 12.dp
+
+/** The space between the title and the subtitle. */
+private val TitleSubtitleSpacing = 8.dp
+
+/** The space between the subtitle and the code cells. */
+private val SubtitleCodeSpacing = 24.dp
+
+/** The space between two code cells. */
+private val CodeCellSpacing = 8.dp
+
+/** The opacity Material gives to disabled content. */
+private const val DISABLED_CONTENT_ALPHA = 0.38f
+
+/** The height of a code cell. */
+private val CodeCellHeight = 60.dp
+
+/** The border width of the code cell the next character goes in. */
+private val ActiveCellBorderWidth = 2.dp
+
+/** The border width of the other code cells. */
+private val CellBorderWidth = 1.dp
+
+/** The corner radius of a code cell. */
+private val CodeCellCornerRadius = 12.dp
+
+/** The space between the code cells and the results under them. */
+private val CodeResultsSpacing = 16.dp
+
+/** The space under the message saying several events match. */
+private val SeveralMessageSpacing = 8.dp
+
+/** The space under each matched event card. */
+private val FoundCardSpacing = 12.dp
+
+/** The space above the error message. */
+private val ErrorMessageSpacing = 8.dp
+
+/** The corner radius of a matched event card. */
+private val FoundCardCornerRadius = 16.dp
+
+/** The space inside a matched event card. */
+private val FoundCardPadding = 16.dp
+
+/** The space above the join button of a matched event card. */
+private val JoinButtonTopSpacing = 12.dp
+
+/** The height of the join button. */
+private val JoinButtonHeight = 48.dp
+
+/** The corner radius of the join button. */
+private val JoinButtonCornerRadius = 8.dp
+
 /** Test tags of the join event screen. */
 object JoinEventScreenTestTags {
   const val BACK = "joinEventBack"
@@ -197,7 +251,7 @@ fun JoinEventContent(
     Column(
         Modifier.fillMaxSize()
             .padding(padding)
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = ScreenHorizontalPadding)
             .verticalScroll(rememberScrollState())
     ) {
       Text(
@@ -205,13 +259,13 @@ fun JoinEventContent(
           style = MaterialTheme.typography.headlineLarge,
           modifier = Modifier.testTag(JoinEventScreenTestTags.TITLE),
       )
-      Spacer(Modifier.height(8.dp))
+      Spacer(Modifier.height(TitleSubtitleSpacing))
       Text(
           text = stringResource(R.string.join_event_subtitle),
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      Spacer(Modifier.height(24.dp))
+      Spacer(Modifier.height(SubtitleCodeSpacing))
       OnlineOnly(
           modifier = Modifier.fillMaxWidth(),
           reason = OfflineReason.NEEDS_SERVER,
@@ -236,23 +290,23 @@ fun JoinEventContent(
                       .testTag(JoinEventScreenTestTags.CODE_INPUT),
           )
           Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              horizontalArrangement = Arrangement.spacedBy(CodeCellSpacing),
               modifier =
                   Modifier.semantics { contentDescription = codeSoFar }
                       // 0.38 is the opacity Material gives to disabled content (as EventLinkRow).
-                      .alpha(if (online) 1f else 0.38f),
+                      .alpha(if (online) 1f else DISABLED_CONTENT_ALPHA),
           ) {
             for (i in 0 until JOIN_CODE_LENGTH) {
               val active = i == state.code.length
               val cellLabel = stringResource(R.string.join_event_code_cell, i + 1)
               Box(
                   Modifier.weight(1f)
-                      .height(60.dp)
+                      .height(CodeCellHeight)
                       .border(
-                          if (active) 2.dp else 1.dp,
+                          if (active) ActiveCellBorderWidth else CellBorderWidth,
                           if (active) MaterialTheme.colorScheme.onSurface
                           else MaterialTheme.colorScheme.outline,
-                          RoundedCornerShape(12.dp),
+                          RoundedCornerShape(CodeCellCornerRadius),
                       )
                       .clickable(enabled = !state.isJoining && online) {
                         focus.requestFocus()
@@ -274,7 +328,7 @@ fun JoinEventContent(
           }
         }
       }
-      Spacer(Modifier.height(16.dp))
+      Spacer(Modifier.height(CodeResultsSpacing))
       if (state.isLookingUp && isOnline) {
         val lookingUp = stringResource(R.string.join_event_looking_up)
         CircularProgressIndicator(
@@ -293,11 +347,11 @@ fun JoinEventContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag(JoinEventScreenTestTags.SEVERAL),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(SeveralMessageSpacing))
       }
       state.matches.forEach { found ->
         FoundCard(found, enabled = !state.isJoining && isOnline, onJoin = { onJoin(found.id) })
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(FoundCardSpacing))
       }
       if (state.notFound && isOnline) {
         Text(
@@ -310,7 +364,7 @@ fun JoinEventContent(
       state.errorRes
           ?.takeIf { isOnline }
           ?.let {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(ErrorMessageSpacing))
             Text(
                 stringResource(it),
                 style = MaterialTheme.typography.bodySmall,
@@ -330,8 +384,11 @@ fun JoinEventContent(
 private fun FoundCard(found: FoundEventUi, enabled: Boolean, onJoin: () -> Unit) {
   Column(
       Modifier.fillMaxWidth()
-          .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
-          .padding(16.dp)
+          .background(
+              MaterialTheme.colorScheme.surfaceContainerLow,
+              RoundedCornerShape(FoundCardCornerRadius),
+          )
+          .padding(FoundCardPadding)
           .testTag(JoinEventScreenTestTags.result(found.id))
   ) {
     Text(
@@ -358,13 +415,15 @@ private fun FoundCard(found: FoundEventUi, enabled: Boolean, onJoin: () -> Unit)
           modifier = Modifier.testTag(JoinEventScreenTestTags.alreadyMember(found.id)),
       )
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(JoinButtonTopSpacing))
     Button(
         onClick = onJoin,
         enabled = enabled,
         modifier =
-            Modifier.fillMaxWidth().height(48.dp).testTag(JoinEventScreenTestTags.join(found.id)),
-        shape = RoundedCornerShape(8.dp),
+            Modifier.fillMaxWidth()
+                .height(JoinButtonHeight)
+                .testTag(JoinEventScreenTestTags.join(found.id)),
+        shape = RoundedCornerShape(JoinButtonCornerRadius),
     ) {
       val label = if (found.isMember) R.string.join_event_open else R.string.join_event_join
       Text(text = stringResource(label))

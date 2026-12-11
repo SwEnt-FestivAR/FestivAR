@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.background
@@ -27,6 +28,30 @@ import com.android.festivar.ui.components.map.MapPinImage
 import com.android.festivar.ui.components.map.MapPinKind
 import com.android.festivar.ui.theme.AppTheme
 
+/** The radius of the rounded top corners of the sheet. */
+private val SheetCornerRadius = 20.dp
+
+/** The padding of the sheet content on its start and end sides. */
+private val SheetHorizontalPadding = 20.dp
+
+/** The padding of the sheet content above the handle. */
+private val SheetTopPadding = 8.dp
+
+/** The padding of the sheet content below its last item. */
+private val SheetBottomPadding = 24.dp
+
+/** The gap between the items of the sheet. */
+private val SheetSpacing = 12.dp
+
+/** The extra gap below the drag handle. */
+private val HandleBottomPadding = 4.dp
+
+/** The width of the drag handle. */
+private val HandleWidth = 32.dp
+
+/** The height of the drag handle. */
+private val HandleHeight = 4.dp
+
 /** Test tags of [FestivarSheet]. */
 object FestivarSheetTestTags {
   const val SHEET = "festivar_sheet"
@@ -54,7 +79,7 @@ fun FestivarSheet(
     text: String? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-  val shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+  val shape = RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius)
   Surface(
       modifier =
           modifier
@@ -66,13 +91,19 @@ fun FestivarSheet(
       contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Column(
-        modifier = Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            Modifier.padding(
+                start = SheetHorizontalPadding,
+                top = SheetTopPadding,
+                end = SheetHorizontalPadding,
+                bottom = SheetBottomPadding,
+            ),
+        verticalArrangement = Arrangement.spacedBy(SheetSpacing),
     ) {
       Box(
           Modifier.align(Alignment.CenterHorizontally)
-              .padding(bottom = 4.dp)
-              .size(width = 32.dp, height = 4.dp)
+              .padding(bottom = HandleBottomPadding)
+              .size(width = HandleWidth, height = HandleHeight)
               .background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
       )
       Text(

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -35,7 +34,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -72,6 +70,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.android.festivar.R
 import com.android.festivar.model.ar.ArSupportProvider
 import com.android.festivar.model.event.EventsRepository
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.theme.AppTheme
 import com.google.ar.core.ArCoreApk
@@ -86,6 +85,18 @@ private const val NO_DIALOG_ANSWER_MS = 1000L
 
 /** The height of every button of the way into AR. */
 private val BUTTON_HEIGHT = 52.dp
+
+/** The space between the icon, the title and the body of a message. */
+private val MessageSpacing = 16.dp
+
+/** The space on each side of a message. */
+private val MessageHorizontalPadding = 32.dp
+
+/** The size of the round background of a message's icon. */
+private val MessageIconBackgroundSize = 88.dp
+
+/** The size of a message's icon. */
+private val MessageIconSize = 36.dp
 
 /** Test tags of the way into AR. */
 object ArEntryTestTags {
@@ -274,7 +285,7 @@ private fun Context.openAppSettings() =
  * @property onInstall called by "Install or update".
  * @property onNotNow called when the user declines the camera.
  * @property onOpenMap called by "Open the map", or `null` when there is no map to offer.
- * @property onTryAgain called by "Try again" when the check could not tell.
+ * @property onTryAgain called by "Retry" when the check could not tell.
  * @property onBack called by the back arrow of every screen.
  */
 class ArEntryActions(
@@ -308,15 +319,11 @@ fun ArEntryContent(
         TopAppBar(
             title = {},
             navigationIcon = {
-              IconButton(
-                  onClick = actions.onBack,
+              FestivarBackButton(
+                  onBack = actions.onBack,
+                  contentDescription = stringResource(R.string.ar_back),
                   modifier = Modifier.testTag(ArEntryTestTags.BACK),
-              ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.ar_back),
-                )
-              }
+              )
             },
             colors =
                 TopAppBarDefaults.topAppBarColors(
@@ -435,7 +442,7 @@ private fun ArNeedsCameraBottomBar(
 }
 
 /**
- * The buttons under the message that AR cannot be shown: "Try again" when the check could not tell
+ * The buttons under the message that AR cannot be shown: "Retry" when the check could not tell
  * ([canRetry]), and "Open the map" when [onOpenMap] is not `null`. No bar at all with neither.
  */
 @Composable
@@ -448,7 +455,7 @@ private fun ArUnavailableBottomBar(
   FixedBottomBar {
     if (canRetry) {
       ArEntryButton(
-          text = stringResource(R.string.ar_try_again),
+          text = stringResource(R.string.action_retry),
           tag = ArEntryTestTags.TRY_AGAIN,
           onClick = onTryAgain,
           colors = ButtonDefaults.buttonColors(),
@@ -492,20 +499,20 @@ private fun ArEntryButton(
 internal fun ArEntryMessage(icon: ImageVector, title: String, body: String, titleTag: String) {
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(16.dp),
-      modifier = Modifier.padding(horizontal = 32.dp),
+      verticalArrangement = Arrangement.spacedBy(MessageSpacing),
+      modifier = Modifier.padding(horizontal = MessageHorizontalPadding),
   ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier =
-            Modifier.size(88.dp)
+            Modifier.size(MessageIconBackgroundSize)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
     ) {
       Icon(
           icon,
           contentDescription = null,
           tint = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.size(36.dp),
+          modifier = Modifier.size(MessageIconSize),
       )
     }
     Text(
@@ -568,7 +575,7 @@ internal fun ArEntryUnavailableCanOpenMapPreview() {
   }
 }
 
-/** A check that could not tell with the map offered: "Try again" above "Open the map". */
+/** A check that could not tell with the map offered: "Retry" above "Open the map". */
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 internal fun ArEntryUnavailableCanOpenMapAndRetryPreview() {
