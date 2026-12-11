@@ -207,6 +207,16 @@ internal fun GeoPosition.toLatLng(): LatLng = LatLng(latitude, longitude)
 internal fun LatLng.toGeoPosition(): GeoPosition = GeoPosition(latitude, longitude)
 
 /**
+ * Handles a tap on a [MapPin]: calls [onClick] when there is one.
+ *
+ * @return whether the tap is consumed. A consumed tap does not move the camera.
+ */
+internal fun handlePinTap(centersOnTap: Boolean, onClick: (() -> Unit)?): Boolean {
+  onClick?.invoke()
+  return onClick != null || !centersOnTap
+}
+
+/**
  * A marker with the pin of the given [kind] on [location], to be put in the content of a
  * `FestivarMap`. The ring at the foot of the pin is on the location. With a [title], the title is
  * shown at the right of the pin.
@@ -242,11 +252,7 @@ fun MapPin(
       contentDescription = title.orEmpty(),
       // The task pins and their titles stay above the event pin, which would hide them
       zIndex = if (kind == MapPinKind.TASK) 1f else 0f,
-      // A consumed tap does not move the camera.
-      onClick = {
-        onClick?.invoke()
-        onClick != null || !centersOnTap
-      },
+      onClick = { handlePinTap(centersOnTap, onClick) },
   ) {
     MapPinContent(kind, title, modifier)
   }
