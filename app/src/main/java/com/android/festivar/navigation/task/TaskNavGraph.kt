@@ -7,6 +7,8 @@
 package com.android.festivar.navigation.task
 
 import android.os.Bundle
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
@@ -115,6 +117,9 @@ fun NavGraphBuilder.taskGraph(
           ),
   ) { backStackEntry ->
     val navigator = TaskDetailsNavigator(navController, backStackEntry)
+    // Set by the edit form once it saved, cleared as soon as the notice is shown
+    val savedState = backStackEntry.savedStateHandle
+    val taskSaved by savedState.getStateFlow(TASK_SAVED_KEY, false).collectAsState()
     RequireSignedIn(
         navController,
         dataRepository,
@@ -139,6 +144,8 @@ fun NavGraphBuilder.taskGraph(
           onMapClicked = navigator.onMapClicked,
           onPinLocation = navigator.onPinLocation,
           onTaskDeleted = navigator.onTaskDeleted,
+          taskSaved = taskSaved,
+          onTaskSavedShown = { savedState[TASK_SAVED_KEY] = false },
       )
     }
   }
@@ -181,7 +188,8 @@ fun NavGraphBuilder.taskGraph(
       route = "${AppScreens.EditTask.name}/{taskId}",
       arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
   ) { backStackEntry ->
-    // Leaving the screen, whether the edit was saved or not, goes back to the task details.
+    // Leaving the screen, whether the edit was saved or not, goes back to the task details, which
+    // say so once after a save.
     val navigator = EditTaskNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
@@ -190,7 +198,7 @@ fun NavGraphBuilder.taskGraph(
       EditTaskScreen(
           viewModel = viewModel { EditTaskViewModel(taskId, firebaseUser.uid, dataRepository) },
           onBack = navigator.onBack,
-          onSaved = navigator.onBack,
+          onSaved = navigator.onSaved,
       )
     }
   }

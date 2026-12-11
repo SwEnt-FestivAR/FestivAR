@@ -5,7 +5,11 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 package com.android.festivar.navigation.task
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -761,5 +765,101 @@ class TaskNavGraphTest {
     Espresso.pressBack()
     composeTestRule.waitForIdle()
     assertEquals(AppScreens.MyTasks.name, route())
+  }
+
+  // The details of task "t1" of the signed-in "owner-1", under a tester that can rebuild them from
+  // their saved state as a rotation does, then the edit form opened from their menu.
+  private fun editTaskOpenedFromItsDetails():
+      Pair<StateRestorationTester, () -> NavHostController> {
+    runBlocking { repository.addTask(Task("t1", "event-1", "Old title", ownerId = "owner-1")) }
+    val dataRepository = dataRepository(signedInAs("owner-1"))
+    val tester = StateRestorationTester(composeTestRule)
+    lateinit var navController: NavHostController
+    tester.setContent {
+      AppTheme {
+        navController = rememberNavController()
+        NavHost(navController, startDestination = AppScreens.taskDetails("t1")) {
+          taskGraph(navController, dataRepository)
+        }
+      }
+    }
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      composeTestRule
+          .onAllNodesWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.EDIT_MENU_ITEM).performClick()
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      composeTestRule.onAllNodesWithTag(TaskFormTags.TITLE_FIELD).fetchSemanticsNodes().isNotEmpty()
+    }
+    return tester to { navController }
+  }
+
+  private fun savedNoticeCount() =
+      composeTestRule
+          .onAllNodesWithTag(TaskDetailsScreenTestTags.SAVED_NOTICE)
+          .fetchSemanticsNodes()
+          .size
+
+  private fun saveANewTitleAndWaitForTheNotice() {
+    composeTestRule.onNodeWithTag(TaskFormTags.TITLE_FIELD).performTextReplacement("New title")
+    composeTestRule.onNodeWithTag(TaskFormTags.SUBMIT_BUTTON).performClick()
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) { savedNoticeCount() == 1 }
+  }
+
+  /**
+   * Breaks if saving the edit form no longer says "Task saved" on the task details it returns to,
+   * for instance if the edit route passes back the plain pop of the form as its onSaved again.
+   */
+  @Test
+  fun editTaskRoute_afterTheEditIsSaved_theDetailsSayTheTaskWasSaved() {
+    val (_, navController) = editTaskOpenedFromItsDetails()
+
+    saveANewTitleAndWaitForTheNotice()
+
+    composeTestRule
+        .onNodeWithTag(TaskDetailsScreenTestTags.SAVED_NOTICE)
+        .assert(hasAnyDescendant(hasText("Task saved")))
+    assertEquals(detailsRoute, navController().currentBackStackEntry?.destination?.route)
+  }
+
+  /**
+   * Breaks if the details keep the saved flag of their entry once the notice is shown: a rotation
+   * rebuilds the screen from that saved state, and the notice would show a second time.
+   */
+  @Test
+  fun editTaskRoute_theSavedNoticeIsNotShownAgainAfterARotation() {
+    val (tester, _) = editTaskOpenedFromItsDetails()
+    saveANewTitleAndWaitForTheNotice()
+
+    tester.emulateSavedInstanceStateRestore()
+    composeTestRule.waitForIdle()
+
+    assertEquals(0, savedNoticeCount())
+  }
+
+  /**
+   * Breaks if the saved notice shows again when the user comes back to the details from another
+   * screen, here the edit form left without saving, or if leaving the form without saving says the
+   * task was saved.
+   */
+  @Test
+  fun editTaskRoute_leftWithoutSaving_theDetailsSayNothing() {
+    val (_, navController) = editTaskOpenedFromItsDetails()
+    saveANewTitleAndWaitForTheNotice()
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS * 2) { savedNoticeCount() == 0 }
+
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(TaskDetailsScreenTestTags.EDIT_MENU_ITEM).performClick()
+    composeTestRule.waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+      composeTestRule.onAllNodesWithTag(TaskFormTags.BACK_BUTTON).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(TaskFormTags.BACK_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(detailsRoute, navController().currentBackStackEntry?.destination?.route)
+    assertEquals(0, savedNoticeCount())
   }
 }
