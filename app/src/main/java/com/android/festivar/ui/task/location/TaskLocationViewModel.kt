@@ -2,21 +2,20 @@
 package com.android.festivar.ui.task.location
 
 import android.util.Log
-import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.canEditTask
+import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
+import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.ui.components.map.LocationUiState
 import com.android.festivar.ui.components.map.LocationViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 private const val LOG_TAG = "TaskLocationViewModel"
@@ -41,70 +40,48 @@ class TaskLocationViewModel(
   private val tasksRepository = dataRepository.tasksRepository
   private val eventsRepository = dataRepository.eventsRepository
 
-  private var loadJob: Job? = null
+  override val subject = "task $taskId"
 
   /**
-   * Loads where the map starts: the location of the event of the task, or EPFL when it has none.
-   * Does nothing once loaded or while a load runs, so a resume never moves the map. After a failure
-   * it can be called again.
+   * The map starts on the location of the event of the task, or on EPFL when it has none. Null when
+   * the user cannot edit the task.
    */
-  override fun load() {
-    if (loadJob?.isActive == true || _uiState.value.cameraCenter != null) return
-    _uiState.update { it.copy(isLoading = true) }
-    loadJob = viewModelScope.launch {
-      try {
-        val task = tasksRepository.getTask(taskId)
-        val event = eventsRepository.getEvent(task.eventId)
-        _uiState.update {
-          if (event.allowsEditing(task)) {
-            it.copy(cameraCenter = event.location?.position ?: EPFL_LOCATION, isLoading = false)
-          } else {
-            it.copy(canEdit = false, isLoading = false)
-          }
-        }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "Could not load the task $taskId or its event", e)
-        _uiState.update { it.copy(isLoading = false) }
-      }
-    }
+  override suspend fun loadCameraCenter(): GeoPosition? {
+    val task = tasksRepository.getTask(taskId)
+    val event = eventsRepository.getEvent(task.eventId)
+    if (!event.allowsEditing(task)) return null
+    return event.location?.position ?: EPFL_LOCATION
   }
 
   /**
-   * Stores the chosen place as the location of the task. Does nothing unless
-   * [LocationUiState.canSave]. Only the location of the latest stored task changes. A user who can
-   * no longer edit the task writes nothing and [LocationUiState.canEdit] becomes false.
+   * Stores [location] as the location of the task. Only the location of the latest stored task
+   * changes. A user who can no longer edit the task writes nothing and [LocationUiState.canEdit]
+   * becomes false.
    */
-  override fun save() {
-    val state = _uiState.value
-    val location = state.choice.location?.takeIf { state.canSave } ?: return
-    _uiState.update { it.copy(isSaving = true, errorMsg = null) }
-    viewModelScope.launch {
-      try {
-        val task = withTimeout(saveTimeoutMs.milliseconds) { tasksRepository.getTask(taskId) }
-        val event =
-            withTimeout(saveTimeoutMs.milliseconds) { eventsRepository.getEvent(task.eventId) }
-        // editTask overwrites the whole task, so a take or a completion saved by someone else
-        // between the read above and the write can be lost:
-        // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
-        if (!event.allowsEditing(task)) {
-          Log.w(LOG_TAG, "The current user can no longer edit task $taskId")
-          _uiState.update { it.copy(isSaving = false, canEdit = false) }
-        } else if (store(task.copy(location = location))) {
-          _uiState.update { it.copy(isSaving = false, isSaved = true) }
-        } else {
-          showSaveError()
-        }
-      } catch (e: TimeoutCancellationException) {
-        Log.e(LOG_TAG, "The task $taskId could not be read in time before saving", e)
-        showSaveError()
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Log.e(LOG_TAG, "The task $taskId could not be read before saving", e)
+  override suspend fun saveLocation(location: Location) {
+    try {
+      val task = withTimeout(saveTimeoutMs.milliseconds) { tasksRepository.getTask(taskId) }
+      val event =
+          withTimeout(saveTimeoutMs.milliseconds) { eventsRepository.getEvent(task.eventId) }
+      // editTask overwrites the whole task, so a take or a completion saved by someone else
+      // between the read above and the write can be lost:
+      // https://github.com/SwEnt-FestivAR/FestivAR/issues/186
+      if (!event.allowsEditing(task)) {
+        Log.w(LOG_TAG, "The current user can no longer edit task $taskId")
+        _uiState.update { it.copy(isSaving = false, canEdit = false) }
+      } else if (store(task.copy(location = location))) {
+        _uiState.update { it.copy(isSaving = false, isSaved = true) }
+      } else {
         showSaveError()
       }
+    } catch (e: TimeoutCancellationException) {
+      Log.e(LOG_TAG, "The task $taskId could not be read in time before saving", e)
+      showSaveError()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.e(LOG_TAG, "The task $taskId could not be read before saving", e)
+      showSaveError()
     }
   }
 
