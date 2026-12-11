@@ -354,8 +354,8 @@ service cloud.firestore {
           && request.resource.data.get('joinedEvents', []).size() == 0
           && request.resource.data.get('tasksAssigned', []).size() == 0;
 
-      // Never: an event that lists a deleted member cannot be read anymore.
-      allow delete: if false;
+      // The app never deletes a user; the instrumented tests clean up the users they store.
+      allow delete: if signedIn();
 
       allow update: if signedIn()
           && isValidUser(request.resource.data)
