@@ -292,6 +292,14 @@ fun ArScreen(
             onRealignRequested = viewModel::onRealignRequested,
             onRealignCancelled = viewModel::onRealignCancelled,
             onChangeShown = viewModel::onChangeShown,
+            areas =
+                ArAreaActions(
+                    onAreaChosen = viewModel::onAreaChosen,
+                    onAreaCreated = viewModel::onAreaCreated,
+                    onAreaRenamed = viewModel::onAreaRenamed,
+                    onAreaDeleted = viewModel::onAreaDeleted,
+                    onAreaRemovedShown = viewModel::onAreaRemovedShown,
+                ),
         )
       }
   ArScreenContent(
@@ -338,8 +346,9 @@ fun ArScreenContent(
  * What is drawn over the camera, without logic, as the AR frames of the Figma: the back arrow,
  * which calls [onBack], a pill with [title] and the step of [state], a dark hint in the middle
  * while the ground is looked for, and a sheet at the bottom that says what to do next. Between the
- * top row and the sheet, [ArLayoutOverlay] draws the controls of the layout, which call [actions].
- * Only the back arrow is left while the message of a failure has the screen.
+ * top row and the sheet, [ArAreaPicker] says which area is shown and lets the user change it, also
+ * while the ground is looked for, and [ArLayoutOverlay] draws the controls of the layout, which
+ * call [actions]. Only the back arrow is left while the message of a failure has the screen.
  */
 @Composable
 fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLayoutActions) {
@@ -366,6 +375,9 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLa
         )
       }
       if (state.showsHint) ArTitlePill(title = title, phase = state.phase)
+    }
+    if (state.showsHint) {
+      ArAreaPicker(state, actions.areas, Modifier.padding(horizontal = 12.dp))
     }
     // The top row and the sheet already keep clear of the system bars above and below: the
     // controls between them must not leave that room a second time.

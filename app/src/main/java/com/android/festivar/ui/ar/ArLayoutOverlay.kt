@@ -197,6 +197,7 @@ object ArLayoutTestTags {
  * @property onRealignRequested the anchor is to be placed again.
  * @property onRealignCancelled the anchor is to stay where it is after all.
  * @property onChangeShown the line about the last add or delete was shown.
+ * @property areas what the user can do on the areas of the event, in [ArAreaPicker].
  */
 class ArLayoutActions(
     val onKindToggled: (PlacedObjectKind) -> Unit,
@@ -208,6 +209,7 @@ class ArLayoutActions(
     val onRealignRequested: () -> Unit,
     val onRealignCancelled: () -> Unit,
     val onChangeShown: () -> Unit,
+    val areas: ArAreaActions,
 )
 
 /** The name of this kind, as the user reads it. */
@@ -394,7 +396,7 @@ internal fun ArTrackingNotice(problem: ArTrackingProblem) {
 
 /** One line on an opaque pill, with [icon] before [text], tagged [tag] and read out when shown. */
 @Composable
-private fun ArNotice(icon: ImageVector, text: String, tag: String) {
+internal fun ArNotice(icon: ImageVector, text: String, tag: String) {
   Surface(
       shape = RoundedCornerShape(CardCornerRadius),
       color = MaterialTheme.colorScheme.surface,
@@ -787,7 +789,8 @@ private val PREVIEW_OBJECTS =
     )
 
 /** Actions that do nothing, for the previews. */
-internal val PREVIEW_ACTIONS = ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+internal val PREVIEW_ACTIONS =
+    ArLayoutActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, PREVIEW_AREA_ACTIONS)
 
 /** Before the anchor: the user chooses that they stand at the stage. */
 @Preview(showBackground = true, backgroundColor = 0xFF3A3A3A, showSystemUi = true)

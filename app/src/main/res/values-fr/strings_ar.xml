@@ -62,6 +62,27 @@
     <string name="ar_anchor_origin">Lieu de l’événement</string>
     <string name="ar_anchor_hint_origin">Placez-vous là où l’événement est épinglé sur la carte, puis touchez le sol à vos pieds.</string>
     <string name="ar_anchor_hint_object">Placez-vous à %1$s, aussi près que possible de son centre, puis touchez le sol à vos pieds.</string>
+    <string name="ar_area_default">Zone principale</string>
+    <string name="ar_area_picker">Zone : %1$s. Changer de zone</string>
+    <string name="ar_area_new">Nouvelle zone</string>
+    <string name="ar_area_create">Créer</string>
+    <string name="ar_area_save">Enregistrer</string>
+    <string name="ar_area_rename">Renommer %1$s</string>
+    <string name="ar_area_delete">Supprimer %1$s</string>
+    <string name="ar_area_name_blank">Donnez un nom à la zone.</string>
+    <plurals name="ar_area_name_too_long">
+        <item quantity="one">Utilisez au plus %d caractère.</item>
+        <item quantity="many">Utilisez au plus %d caractères.</item>
+        <item quantity="other">Utilisez au plus %d caractères.</item>
+    </plurals>
+    <string name="ar_area_name_taken">Une autre zone porte déjà ce nom.</string>
+    <string name="ar_area_delete_empty">Elle n’a aucun objet. Elle est retirée pour tout le monde dans cet événement.</string>
+    <plurals name="ar_area_delete_objects">
+        <item quantity="one">Son %d objet est supprimé avec elle, pour tout le monde dans cet événement.</item>
+        <item quantity="many">Ses %d objets sont supprimés avec elle, pour tout le monde dans cet événement.</item>
+        <item quantity="other">Ses %d objets sont supprimés avec elle, pour tout le monde dans cet événement.</item>
+    </plurals>
+    <string name="ar_area_removed">Cette zone a été supprimée. Vous êtes de retour dans la zone principale.</string>
     <string name="ar_tracking_too_fast">Vous bougez trop vite. Ralentissez.</string>
     <string name="ar_tracking_too_dark">Il fait trop sombre ici. Cherchez plus de lumière.</string>
     <string name="ar_tracking_too_few_details">Pas assez de détails en vue. Visez une surface plus texturée.</string>

@@ -62,6 +62,25 @@
     <string name="ar_anchor_origin">Event location</string>
     <string name="ar_anchor_hint_origin">Stand where the event is pinned on the map, then tap the ground at your feet.</string>
     <string name="ar_anchor_hint_object">Stand at %1$s, as close to its middle as you can, then tap the ground at your feet.</string>
+    <string name="ar_area_default">Main area</string>
+    <string name="ar_area_picker">Area: %1$s. Change the area</string>
+    <string name="ar_area_new">New area</string>
+    <string name="ar_area_create">Create</string>
+    <string name="ar_area_save">Save</string>
+    <string name="ar_area_rename">Rename %1$s</string>
+    <string name="ar_area_delete">Delete %1$s</string>
+    <string name="ar_area_name_blank">Give the area a name.</string>
+    <plurals name="ar_area_name_too_long">
+        <item quantity="one">Use at most %d character.</item>
+        <item quantity="other">Use at most %d characters.</item>
+    </plurals>
+    <string name="ar_area_name_taken">Another area already has this name.</string>
+    <string name="ar_area_delete_empty">It has no objects. It is removed for everyone at this event.</string>
+    <plurals name="ar_area_delete_objects">
+        <item quantity="one">Its %d object is deleted with it, for everyone at this event.</item>
+        <item quantity="other">Its %d objects are deleted with it, for everyone at this event.</item>
+    </plurals>
+    <string name="ar_area_removed">This area was deleted. You are back in the main area.</string>
     <string name="ar_tracking_too_fast">You are moving too fast. Slow down.</string>
     <string name="ar_tracking_too_dark">It is too dark here. Find more light.</string>
     <string name="ar_tracking_too_few_details">Not enough detail in view. Point the camera at a surface with more texture.</string>
