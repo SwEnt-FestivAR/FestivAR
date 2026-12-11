@@ -1,6 +1,7 @@
 // Co-authored-by: Gemini
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat
 
 import android.content.ContentResolver
@@ -304,6 +305,15 @@ class ChatViewModel(
   fun togglePlay(audioUrl: String) {
     activeAudioUrl = audioUrl
     voicePlayback?.toggle()
+  }
+
+  /**
+   * Moves the voice message at [audioUrl] to [position]. A message that is neither playing nor
+   * paused is loaded paused there, so that its play button plays it from there.
+   */
+  fun seekTo(audioUrl: String, position: Duration) {
+    activeAudioUrl = audioUrl
+    voicePlayback?.seekTo(position)
   }
 
   private fun dropHeldAudio() {

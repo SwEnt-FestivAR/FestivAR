@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, chat]
 area: Chat
 ---
@@ -23,7 +24,7 @@ The conversation screen shows the messages of one chat, grouped by day, and lets
    - A `MessageContent.Voice` message draws nothing: `ChatMessageRow` returns without output when the message has neither text nor image URL. The day header of such a message is still shown. The screen has no control to record or send a voice message. The data model for voice content is described in [[Chat model]]; recording and playback belong to [[Voice notes and audio]].
 7. **Updates.** After a successful load, the ViewModel polls the chat every 3 seconds while the screen is resumed and replaces the shown chat when it differs. Errors during polling are ignored silently. There is no Firestore listener.
 8. **Input bar.** At the bottom: an image button (`chat_attach_image`), a single-line text field with the placeholder "Type a message…" (`chat_input_placeholder`), and a send icon inside the field. The image button is enabled when `canSend` is true. The send icon is enabled when `canSend` is true and the text is not blank or an image is selected. There is no length limit on the text.
-9. **Sending text.** Tapping send calls `sendMessage(MessageContent.Text(text))` with the text as typed (not trimmed) and clears the field immediately. While the message is being sent, the image button and the send icon are disabled; the text field stays editable (it has no `enabled` parameter). On success the message is added to the list and the chat is fetched again from the repository.
+9. **Sending text.** Tapping send calls `sendMessage(MessageContent.Text(text))` with the text as typed (not trimmed) and clears the field immediately. While the message is being sent, the text field, the image button, the microphone button and the send icon are all disabled (the field and the buttons follow `canSend`, which is false during a send; the image removal follows `isSending`), and they are enabled again when the send ends, also after a failure. On success the message is added to the list and the chat is fetched again from the repository.
 10. **Errors.** An error is shown as a red line at the top of the body with the compact shared `RetryButton` ("Retry", `action_retry`):
     - load failure: "Could not load the chat. Try again." (`chat_load_failed`). If no chat was ever loaded, the body below the error is empty and sending is disabled. Retry loads again.
     - send failure: "Could not send the message. Try again." (`chat_send_failed`). The field was already cleared; Retry sends the failed content again (`retry()` uses `lastFailedMessage`).

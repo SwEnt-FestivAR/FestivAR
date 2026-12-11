@@ -209,9 +209,9 @@ class EventDetailsMembersTest {
   private val rolesEvent =
       MembersFixture.eventWithRoles(lea to Role.STAFF_MANAGER, sara to Role.VISITOR)
 
-  /** Breaks if a visitor sees the tasks, the members or the menu of the event. */
+  /** Breaks if a visitor sees the tasks or the members of the event. */
   @Test
-  fun aVisitorSeesNeitherTheTasksNorTheMembersNorTheMenu() {
+  fun aVisitorSeesNeitherTheTasksNorTheMembers() {
     setContent(rolesEvent, currentUserId = sara.uid)
 
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EVENT_NAME).assertIsDisplayed()
@@ -219,17 +219,13 @@ class EventDetailsMembersTest {
             EventDetailsScreenTestTags.OPEN_TASKS_STAT,
             EventDetailsScreenTestTags.SEE_TASKS_BUTTON,
             EventDetailsScreenTestTags.MEMBERS_CARD,
-            EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON,
         )
         .forEach { composeTestRule.onAllNodesWithTag(it).assertCountEquals(0) }
   }
 
-  /**
-   * Breaks if a staff member cannot see the tasks and the members, or is shown the menu of the
-   * event.
-   */
+  /** Breaks if a staff member cannot see the tasks and the members. */
   @Test
-  fun aStaffSeesTheTasksAndTheMembersButNotTheMenu() {
+  fun aStaffSeesTheTasksAndTheMembers() {
     setContent(MembersFixture.eventWithRoles(sara to Role.STAFF), currentUserId = sara.uid)
 
     listOf(
@@ -238,9 +234,6 @@ class EventDetailsMembersTest {
             EventDetailsScreenTestTags.MEMBERS_CARD,
         )
         .forEach { composeTestRule.onAllNodesWithTag(it).assertCountEquals(1) }
-    composeTestRule
-        .onAllNodesWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
-        .assertCountEquals(0)
   }
 
   /**

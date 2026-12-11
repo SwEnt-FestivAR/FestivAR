@@ -18,4 +18,6 @@
     <string name="events_overview_actions">Join or create an event</string>
     <string name="events_overview_actions_join">Join an event</string>
     <string name="events_overview_load_failed">Failed to load events.</string>
+    <string name="events_overview_notice_removed">You are no longer a member of this event.</string>
+    <string name="events_overview_notice_gone">This event cannot be found. It may have been deleted.</string>
 </resources>

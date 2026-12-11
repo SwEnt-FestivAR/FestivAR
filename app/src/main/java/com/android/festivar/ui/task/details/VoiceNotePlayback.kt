@@ -42,6 +42,20 @@ internal class VoiceNotePlayback(
     if (player.state.value is PlayerState.Playing) player.pause()
   }
 
+  /**
+   * Moves the voice note to [position]. A note that is neither playing nor paused is loaded paused
+   * first, so that it does not start: the play button then plays it from there. Does nothing if no
+   * note exists.
+   */
+  fun seekTo(position: Duration) {
+    val url = noteUrl() ?: return
+    if (!isOn(url)) {
+      player.play(url)
+      player.pause()
+    }
+    player.seekTo(position)
+  }
+
   /** Stops the note at [url] if the player is playing it or holding it paused. */
   fun stop(url: String) {
     if (isOn(url)) player.stop()
