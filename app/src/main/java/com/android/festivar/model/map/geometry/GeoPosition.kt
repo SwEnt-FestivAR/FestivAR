@@ -1,6 +1,13 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map.geometry
+
+/** The largest latitude, in degrees, north or south: that of a pole. */
+private const val MAX_LATITUDE_DEGREES = 90.0
+
+/** The largest longitude, in degrees, east or west: that of the antimeridian. */
+private const val MAX_LONGITUDE_DEGREES = 180.0
 
 /**
  * A position on Earth. Only the origin of a site and its boundary are stored this way; everything
@@ -17,8 +24,12 @@ data class GeoPosition(val latitude: Double, val longitude: Double) {
     require(latitude.isFinite() && longitude.isFinite()) {
       "The latitude and the longitude must be finite."
     }
-    require(latitude in -90.0..90.0) { "The latitude must be between -90 and 90." }
-    require(longitude in -180.0..180.0) { "The longitude must be between -180 and 180." }
+    require(latitude in -MAX_LATITUDE_DEGREES..MAX_LATITUDE_DEGREES) {
+      "The latitude must be between -90 and 90."
+    }
+    require(longitude in -MAX_LONGITUDE_DEGREES..MAX_LONGITUDE_DEGREES) {
+      "The longitude must be between -180 and 180."
+    }
   }
 
   /** @return The position as stored in a document, by the names "latitude" and "longitude". */

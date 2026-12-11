@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.map
 
 import androidx.compose.foundation.background
@@ -45,6 +46,30 @@ import java.time.ZonedDateTime
 
 /** The list scrolls past this height, so that the map stays visible above the sheet. */
 private val MaxListHeight = 280.dp
+
+/** The vertical space inside a task row. */
+private val RowVerticalPadding = 10.dp
+
+/** The space between the pin, the text and the button of a task row. */
+private val RowSpacing = 16.dp
+
+/** The size of the circle behind the pin of a task row. */
+private val PinCircleSize = 40.dp
+
+/** The size of the pin of a task row. */
+private val PinSize = 28.dp
+
+/** The space between the title and the details of a task row. */
+private val TextLinesSpacing = 2.dp
+
+/** The most lines the title of a task row takes. */
+private const val TITLE_MAX_LINES = 2
+
+/** The corner radius of the button that opens a task. */
+private val OpenButtonCornerRadius = 12.dp
+
+/** The horizontal space inside the button that opens a task. */
+private val OpenButtonHorizontalPadding = 20.dp
 
 /** Test tags of [TaskSheet]. The sheet and its heading have the tags of [FestivarSheet]. */
 object TaskSheetTestTags {
@@ -127,23 +152,23 @@ private fun TaskSheetRow(task: Task, onClick: () -> Unit, onOpen: () -> Unit) {
           Modifier.fillMaxWidth()
               .clickable(onClick = onClick)
               .testTag(TaskSheetTestTags.ROW)
-              .padding(vertical = 10.dp),
-      horizontalArrangement = Arrangement.spacedBy(16.dp),
+              .padding(vertical = RowVerticalPadding),
+      horizontalArrangement = Arrangement.spacedBy(RowSpacing),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(
         modifier =
-            Modifier.size(40.dp)
+            Modifier.size(PinCircleSize)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-      MapPinImage(MapPinKind.TASK, Modifier.size(28.dp))
+      MapPinImage(MapPinKind.TASK, Modifier.size(PinSize))
     }
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TextLinesSpacing)) {
       Text(
           text = task.title,
           style = MaterialTheme.typography.titleMedium,
-          maxLines = 2,
+          maxLines = TITLE_MAX_LINES,
           overflow = TextOverflow.Ellipsis,
       )
       Text(
@@ -154,8 +179,8 @@ private fun TaskSheetRow(task: Task, onClick: () -> Unit, onOpen: () -> Unit) {
     }
     Button(
         onClick = onOpen,
-        shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        shape = RoundedCornerShape(OpenButtonCornerRadius),
+        contentPadding = PaddingValues(horizontal = OpenButtonHorizontalPadding),
         modifier = Modifier.testTag(TaskSheetTestTags.OPEN_TASK),
     ) {
       Text(stringResource(R.string.task_sheet_open))

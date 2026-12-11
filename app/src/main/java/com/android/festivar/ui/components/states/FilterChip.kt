@@ -25,6 +25,18 @@ import com.android.festivar.ui.theme.AppTheme
 /** Opacity of a disabled chip: the one Material gives to disabled content. */
 private const val DISABLED_CHIP_ALPHA = 0.38f
 
+/** The border width of a chip that is not selected. */
+private val ChipBorderWidth = 1.dp
+
+/** The height of a chip. */
+private val ChipHeight = 32.dp
+
+/** The gap between the label and the count of a chip. */
+private val ChipContentSpacing = 6.dp
+
+/** The horizontal padding of a chip. */
+private val ChipHorizontalPadding = 12.dp
+
 /**
  * Filter chip of the design: ink when [selected], outlined otherwise, with a [count] when there is
  * one.
@@ -45,16 +57,17 @@ fun FilterChip(
       enabled = enabled,
       shape = CircleShape,
       color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-      border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+      border =
+          if (selected) null else BorderStroke(ChipBorderWidth, MaterialTheme.colorScheme.outline),
       modifier =
-          modifier.height(32.dp).alpha(if (enabled) 1f else DISABLED_CHIP_ALPHA).semantics {
+          modifier.height(ChipHeight).alpha(if (enabled) 1f else DISABLED_CHIP_ALPHA).semantics {
             this.selected = selected
           },
   ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(ChipContentSpacing),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(horizontal = 12.dp),
+        modifier = Modifier.padding(horizontal = ChipHorizontalPadding),
     ) {
       Text(
           text = label,

@@ -4,6 +4,9 @@ package com.android.festivar.model.ar
 import android.hardware.GeomagneticField
 import com.android.festivar.model.map.geometry.GeoPosition
 
+/** The altitude the declination is computed at, sea level, in metres. */
+private const val SEA_LEVEL_ALTITUDE_METERS = 0f
+
 /**
  * The magnetic declination at [position] today, at sea level, in degrees: how far magnetic north
  * lies from true north there, positive when it lies east of it. A compass heading plus this value
@@ -13,7 +16,7 @@ internal fun magneticDeclinationDegrees(position: GeoPosition): Double =
     GeomagneticField(
             position.latitude.toFloat(),
             position.longitude.toFloat(),
-            0f,
+            SEA_LEVEL_ALTITUDE_METERS,
             System.currentTimeMillis(),
         )
         .declination

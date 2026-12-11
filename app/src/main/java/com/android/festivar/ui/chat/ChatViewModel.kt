@@ -63,6 +63,9 @@ import kotlinx.coroutines.withContext
 private const val LOG_TAG = "ChatViewModel"
 private const val MAX_CHAT_IMAGE_SIZE_BYTES = 10L * 1024L * 1024L
 
+/** Time between two polls for new messages while the chat is open. */
+private val PollInterval = 3.seconds
+
 private class ChatImageTooLargeException : IOException()
 
 private class ChatUnavailableException : Exception()
@@ -428,7 +431,7 @@ class ChatViewModel(
     if (pollJob?.isActive == true) return
     pollJob = viewModelScope.launch {
       while (!_uiState.value.isChatUnavailable) {
-        delay(3.seconds)
+        delay(PollInterval)
         pollChatUpdate()
       }
     }

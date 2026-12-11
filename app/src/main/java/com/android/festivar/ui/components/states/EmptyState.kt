@@ -27,6 +27,21 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.theme.AppTheme
 
+/** The gap between the items of the empty state. */
+private val ItemsSpacing = 12.dp
+
+/** The horizontal padding of the empty state. */
+private val HorizontalPadding = 24.dp
+
+/** The size of the icon of the empty state. */
+private val IconSize = 56.dp
+
+/** The extra gap above the actions. */
+private val ActionsTopSpacing = 8.dp
+
+/** The gap between two actions. */
+private val ActionsSpacing = 12.dp
+
 object EmptyStateTestTags {
   const val TITLE = "emptyStateTitle"
 }
@@ -50,15 +65,15 @@ fun EmptyState(
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
   Column(
-      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      verticalArrangement = Arrangement.spacedBy(ItemsSpacing, Alignment.CenterVertically),
       horizontalAlignment = Alignment.CenterHorizontally,
-      modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp),
+      modifier = modifier.fillMaxWidth().padding(horizontal = HorizontalPadding),
   ) {
     Icon(
         painter = painterResource(icon),
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.size(56.dp),
+        modifier = Modifier.size(IconSize),
     )
     Text(
         text = title,
@@ -74,9 +89,9 @@ fun EmptyState(
         textAlign = TextAlign.Center,
     )
     if (actions != null) {
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(ActionsTopSpacing))
       Row(
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          horizontalArrangement = Arrangement.spacedBy(ActionsSpacing),
           modifier = Modifier.fillMaxWidth(),
           content = actions,
       )

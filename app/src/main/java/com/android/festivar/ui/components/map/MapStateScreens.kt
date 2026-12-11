@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,12 @@ import com.android.festivar.R
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.theme.AppTheme
+
+/** The corner radius of the retry button. */
+private val RetryButtonCornerRadius = 12.dp
+
+/** The height of the retry button. */
+private val RetryButtonHeight = 52.dp
 
 /** Test tags of the screens shown by a full-screen map that has no map to show. */
 object MapStateScreenTestTags {
@@ -84,9 +91,11 @@ fun MapErrorScreen(
         FixedBottomBar {
           Button(
               onClick = onRetry,
-              shape = RoundedCornerShape(12.dp),
+              shape = RoundedCornerShape(RetryButtonCornerRadius),
               modifier =
-                  Modifier.fillMaxWidth().height(52.dp).testTag(MapStateScreenTestTags.RETRY),
+                  Modifier.fillMaxWidth()
+                      .height(RetryButtonHeight)
+                      .testTag(MapStateScreenTestTags.RETRY),
           ) {
             Text(stringResource(R.string.action_retry))
           }

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.map
 
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,9 @@ import com.android.festivar.ui.components.map.MapLoadingScreen
 import com.android.festivar.ui.components.map.MapPin
 import com.android.festivar.ui.event.details.eventMapPin
 import com.android.festivar.ui.theme.AppTheme
+
+/** The space above the chips, which puts them under the back button of the map. */
+private val ChipsTopPadding = 66.dp
 
 /**
  * The full-screen map of an event, loaded by [viewModel] each time it comes back to the foreground.
@@ -94,7 +98,7 @@ internal fun EventMapContent(
               state,
               onSelectFilter,
               // Under the back button of FullScreenMap, 8dp from the top and 48dp high, as in Figma
-              Modifier.align(Alignment.TopStart).padding(top = 66.dp),
+              Modifier.align(Alignment.TopStart).padding(top = ChipsTopPadding),
           )
         }
       }

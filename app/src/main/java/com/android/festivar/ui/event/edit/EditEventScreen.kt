@@ -3,6 +3,7 @@ package com.android.festivar.ui.event.edit
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Gemini <noreply@google.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,12 @@ import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneId
 import java.time.ZonedDateTime
+
+/** The space around the error shown when the event fails to load. */
+private val FetchErrorPadding = 16.dp
+
+/** The space between the load error message and its retry button. */
+private val FetchErrorSpacing = 8.dp
 
 /** The test tags of the Edit event screen only; those of its form are [EventFormTestTags]. */
 object EditEventScreenTestTags {
@@ -200,12 +207,12 @@ fun EditEventContent(
           }
       state.errorFetchMsg != null ->
           Box(
-              modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+              modifier = Modifier.fillMaxSize().padding(padding).padding(FetchErrorPadding),
               contentAlignment = Alignment.Center,
           ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(FetchErrorSpacing),
             ) {
               Text(
                   text = stringResource(state.errorFetchMsg),

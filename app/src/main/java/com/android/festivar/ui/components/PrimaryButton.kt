@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+/** The corner radius of the button. */
+private val ButtonCornerRadius = 12.dp
+
+/** The vertical padding of the button content. */
+private val ButtonVerticalPadding = 12.dp
+
+/** The height of the button. */
+private val ButtonHeight = 52.dp
+
+/** The size of the loading spinner. */
+private val LoadingIndicatorSize = 16.dp
+
+/** The stroke width of the loading spinner. */
+private val LoadingIndicatorStrokeWidth = 2.dp
+
 /** Shared primary action button with loading and disabled states. */
 @Composable
 fun FestivarPrimaryButton(
@@ -28,15 +44,15 @@ fun FestivarPrimaryButton(
   Button(
       onClick = onClick,
       enabled = enabled,
-      shape = RoundedCornerShape(12.dp),
-      contentPadding = PaddingValues(vertical = 12.dp),
-      modifier = modifier.fillMaxWidth().height(52.dp),
+      shape = RoundedCornerShape(ButtonCornerRadius),
+      contentPadding = PaddingValues(vertical = ButtonVerticalPadding),
+      modifier = modifier.fillMaxWidth().height(ButtonHeight),
   ) {
     if (isLoading) {
       CircularProgressIndicator(
-          modifier = Modifier.size(16.dp).then(loadingIndicatorModifier),
+          modifier = Modifier.size(LoadingIndicatorSize).then(loadingIndicatorModifier),
           color = MaterialTheme.colorScheme.onPrimary,
-          strokeWidth = 2.dp,
+          strokeWidth = LoadingIndicatorStrokeWidth,
       )
     } else {
       Text(

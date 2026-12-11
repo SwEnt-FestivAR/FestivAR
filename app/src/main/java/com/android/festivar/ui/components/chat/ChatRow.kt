@@ -45,6 +45,24 @@ object ChatRowTestTags {
 /** The number of days before today whose last messages show their weekday instead of their date. */
 private const val WEEKDAY_DAYS = 6L
 
+/** The gap between the icon and the texts of a chat row. */
+private val RowSpacing = 12.dp
+
+/** The vertical padding of a chat row. */
+private val RowVerticalPadding = 12.dp
+
+/** The gap between the name line and the preview line. */
+private val TextLinesSpacing = 2.dp
+
+/** The gap between the chat name and the time of its last message. */
+private val NameTimeSpacing = 8.dp
+
+/** The side of the round icon at the start of a chat row. */
+private val ChatIconSize = 40.dp
+
+/** The side of the glyph inside the chat icon. */
+private val ChatIconGlyphSize = 24.dp
+
 /**
  * The time shown on the row of a chat whose last message was sent at [sentAt]: its time if it was
  * sent on [today], e.g. "14:02", its weekday if it was sent in the 6 days before, e.g. "Fri", and
@@ -94,9 +112,13 @@ fun ChatRow(
     highlighted: Boolean = false,
 ) {
   Row(
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(RowSpacing),
       verticalAlignment = Alignment.CenterVertically,
-      modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .clickable(onClick = onClick)
+              .padding(vertical = RowVerticalPadding),
   ) {
     if (highlighted) {
       ChatIcon(
@@ -111,9 +133,12 @@ fun ChatRow(
           contentColor = MaterialTheme.colorScheme.onSurface,
       )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(TextLinesSpacing),
+        modifier = Modifier.weight(1f),
+    ) {
       Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(NameTimeSpacing),
           verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
@@ -150,13 +175,13 @@ fun ChatRow(
 private fun ChatIcon(@DrawableRes icon: Int, containerColor: Color, contentColor: Color) {
   Box(
       contentAlignment = Alignment.Center,
-      modifier = Modifier.size(40.dp).background(containerColor, CircleShape),
+      modifier = Modifier.size(ChatIconSize).background(containerColor, CircleShape),
   ) {
     Icon(
         painter = painterResource(icon),
         contentDescription = null,
         tint = contentColor,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(ChatIconGlyphSize),
     )
   }
 }

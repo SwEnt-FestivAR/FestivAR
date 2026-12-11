@@ -20,6 +20,9 @@ import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.task.priorityLabelRes
 import com.android.festivar.ui.theme.AppTheme
 
+/** The gap between two chips. */
+private val ChipSpacing = 8.dp
+
 /**
  * Gives the string resource that names an option of a [FestivarChipSelector]. A function type
  * cannot carry `@StringRes` on its result, so this interface does: the label is marked as a string
@@ -61,7 +64,7 @@ fun <T : Enum<T>> FestivarChipSelector(
   Column(modifier = modifier) {
     SectionLabel(label, modifier = labelModifier)
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
       options.forEach { option ->

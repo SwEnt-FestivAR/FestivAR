@@ -49,6 +49,39 @@ import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.theme.AppTheme
 
+/** Horizontal padding around the screen content. */
+private val ScreenHorizontalPadding = 16.dp
+
+/** Vertical padding around the screen content. */
+private val ScreenVerticalPadding = 12.dp
+
+/** Vertical spacing between the screen sections. */
+private val SectionSpacing = 12.dp
+
+/** Padding below the back button row. */
+private val BackRowBottomPadding = 8.dp
+
+/** Space between the prompt and the email field. */
+private val PromptToFieldSpacing = 20.dp
+
+/** Height of the email field. */
+private val EmailFieldHeight = 56.dp
+
+/** Corner radius of the send button. */
+private val SendButtonCornerRadius = 8.dp
+
+/** Height of the send button. */
+private val SendButtonHeight = 44.dp
+
+/** Size of the loading indicator inside the send button. */
+private val LoadingIndicatorSize = 18.dp
+
+/** Stroke width of the loading indicator inside the send button. */
+private val LoadingIndicatorStrokeWidth = 2.dp
+
+/** Space above the return to login button. */
+private val ReturnButtonTopSpacing = 8.dp
+
 internal object ForgotPasswordScreenTestTags {
   const val BACK_BUTTON = "forgot_password_back_button"
   const val EMAIL_INPUT = "forgot_password_email_input"
@@ -100,11 +133,11 @@ private fun ForgotPasswordScreenContent(
             Modifier.fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = ScreenHorizontalPadding, vertical = ScreenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(SectionSpacing),
     ) {
       Row(
-          modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+          modifier = Modifier.fillMaxWidth().padding(bottom = BackRowBottomPadding),
           verticalAlignment = Alignment.CenterVertically,
       ) {
         IconButton(
@@ -124,7 +157,7 @@ private fun ForgotPasswordScreenContent(
           style = MaterialTheme.typography.titleLarge,
       )
 
-      Spacer(modifier = Modifier.height(20.dp))
+      Spacer(modifier = Modifier.height(PromptToFieldSpacing))
 
       FestivarTextField(
           value = uiState.email,
@@ -137,7 +170,8 @@ private fun ForgotPasswordScreenContent(
                   keyboardType = KeyboardType.Email,
                   imeAction = ImeAction.Done,
               ),
-          modifier = Modifier.height(56.dp).testTag(ForgotPasswordScreenTestTags.EMAIL_INPUT),
+          modifier =
+              Modifier.height(EmailFieldHeight).testTag(ForgotPasswordScreenTestTags.EMAIL_INPUT),
           enabled = !uiState.isLoading,
       )
 
@@ -153,20 +187,20 @@ private fun ForgotPasswordScreenContent(
                     !uiState.isLoading &&
                     !uiState.isRequestSuccessful &&
                     online,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(SendButtonCornerRadius),
             contentPadding = PaddingValues(0.dp),
             colors =
                 ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
             modifier =
                 Modifier.fillMaxWidth()
-                    .height(44.dp)
+                    .height(SendButtonHeight)
                     .testTag(ForgotPasswordScreenTestTags.SEND_BUTTON),
         ) {
           if (uiState.isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(LoadingIndicatorSize),
                 color = LocalContentColor.current,
-                strokeWidth = 2.dp,
+                strokeWidth = LoadingIndicatorStrokeWidth,
             )
           } else {
             Text(
@@ -199,7 +233,7 @@ private fun ForgotPasswordScreenContent(
         )
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(ReturnButtonTopSpacing))
 
       TextButton(
           onClick = onReturnToLogin,

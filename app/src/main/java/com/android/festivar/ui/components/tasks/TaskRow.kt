@@ -1,5 +1,6 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.tasks
 
 import androidx.compose.foundation.clickable
@@ -21,6 +22,24 @@ import androidx.compose.ui.unit.dp
 
 private const val TASK_ROW_TEXT_MAX_LINES = 2
 
+/** The vertical padding of a task row. */
+private val RowVerticalPadding = 12.dp
+
+/** The size of the pin at the start of a task row. */
+private val RowPinSize = 20.dp
+
+/** The top padding that lines the pin up with the title. */
+private val RowPinTopPadding = 2.dp
+
+/** The gap between the columns of a task row. */
+private val RowColumnGap = 12.dp
+
+/** The gap between the title and the subtitle. */
+private val TitleSubtitleSpacing = 2.dp
+
+/** The gap between the time and the trailing text. */
+private val TimeTrailingSpacing = 4.dp
+
 /**
  * One task in a list: the pin of the task as a bullet, title, where and what is needed, the time
  * first on the right, then a "1 of 2" progress. The caller decides every word; the pin's state is
@@ -41,16 +60,20 @@ fun TaskRow(
     modifier: Modifier = Modifier,
 ) {
   Row(
-      modifier = modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .clickable(onClick = onClick)
+              .padding(vertical = RowVerticalPadding),
       verticalAlignment = Alignment.Top,
   ) {
     TaskPin(
         kind = pinKind,
-        size = 20.dp,
+        size = RowPinSize,
         contentDescription = stringResource(pinKind.description),
-        modifier = Modifier.padding(top = 2.dp),
+        modifier = Modifier.padding(top = RowPinTopPadding),
     )
-    Spacer(Modifier.width(12.dp))
+    Spacer(Modifier.width(RowColumnGap))
     Column(Modifier.weight(1f)) {
       Text(
           title,
@@ -59,7 +82,7 @@ fun TaskRow(
           overflow = TextOverflow.Ellipsis,
       )
       if (subtitle.isNotEmpty()) {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(TitleSubtitleSpacing))
         Text(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -69,11 +92,11 @@ fun TaskRow(
         )
       }
     }
-    Spacer(Modifier.width(12.dp))
+    Spacer(Modifier.width(RowColumnGap))
     Column(horizontalAlignment = Alignment.End) {
       if (time.isNotEmpty()) {
         Text(time, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(TimeTrailingSpacing))
       }
       Text(
           trailing,
