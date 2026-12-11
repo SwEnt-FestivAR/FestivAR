@@ -20,7 +20,7 @@
 ## Pitch
 FestivAR is an Android app to prepare and run an event with a team of volunteers.
 
-An organizer creates an event and shares its six character code. Volunteers join with the code, and each member has one role in the event. With the right role, members create tasks, take them and mark them done, publish announcements, talk in chats with text, images and voice notes, and attach a voice note to a task. A member deletes one of their own messages by holding it. The forms search a place by name, and a member who may edit a task can also pin it on a map. The map of an event shows the event and the pins of its tasks. Staff and the roles above them open an AR view: it finds the ground through the camera, and a tap on it anchors the layout of the event. Its structures (stages, tents, tables, bars, barriers) stand as boxes at their place, each with its name. With the right role, a member adds or deletes a structure from the AR view. The structures of an event are stored by area, each area with its own layout and anchor, and the AR view shows one area at a time.
+An organizer creates an event and shares its six character code. Volunteers join with the code, and each member has one role in the event. With the right role, members create tasks, take them and mark them done, publish announcements, talk in chats with text, images and voice notes, and attach a voice note to a task. A member deletes one of their own messages by holding it, and moves through a voice note while it plays. A member who may not delete an event can leave it. The forms search a place by name, and a member who may edit a task can also pin it on a map. The map of an event shows the event and the pins of its tasks. Staff and the roles above them open an AR view: it finds the ground through the camera, and a tap on it anchors the layout of the event. Its structures (stages, tents, tables, bars, barriers) stand as boxes at their place, each with its name. With the right role, a member adds or deletes a structure from the AR view. The structures of an event are stored by area, each area with its own layout and anchor, and the AR view shows one area at a time.
 
 Not in the app yet: placing the structures on the map, picking the place of an event on the map, choosing or creating an AR area on screen, and anchoring the AR layout with the GPS instead of a tap.
 
@@ -51,7 +51,7 @@ A screen reads its data when it opens or comes back to the front, and the screen
 ---
 
 ## Multi-user support
-A user signs in with a Google account, with an email and a password, or as a guest. A guest can join events but cannot create one.
+A user signs in with a Google account, with an email and a password, or as a guest. A guest can join events but cannot create one, and can turn the guest account into a full one from the profile.
 
 Every member of an event has one role there: visitor, staff, team lead, staff manager, admin or owner. Each role has the rights of the roles below it. A visitor reads the announcements, staff see and take tasks and open the chats and the AR view, a team lead creates tasks and announcements, a staff manager edits the event and changes roles, an admin removes members, and the owner can delete the event. The same user can be owner of one event and visitor of another.
 
@@ -76,6 +76,26 @@ Offline, these changes are kept on the phone: creating an event, editing an even
 The actions that need the server are greyed out offline and cannot be tapped: signing in or up, resetting a password, joining an event, the AR view, deleting an event, a task, a chat or a voice note, creating, editing and pinning an announcement, creating a chat, and anything that uploads a file (event image, profile picture, chat image, voice note). A short line under some of them says why.
 
 Not in the app yet: a banner on the screens saying the phone is offline, and telling the user when a change kept offline could not be sent.
+
+---
+
+## Architecture
+The app follows MVVM, in one Gradle module (`app`), under `com.android.festivar`.
+
+- **`ui/`**: the screens and their ViewModels, one folder per feature (`event`, `task`, `announcement`, `chat`, `voicenote`, `ar`, `profile`, `authentication`), plus the shared `components` and the `theme`. A screen takes a state and callbacks. Its ViewModel holds the state as a `StateFlow` and is the only one to talk to the model.
+- **`navigation/`**: the routes (`AppScreens`), a navigation graph per feature, and the navigators, which decide where each callback of a screen leads.
+- **`model/`**: the data classes and the repositories. A ViewModel depends on a repository interface and never imports Firebase.
+
+Key components of the model:
+
+- **Repositories**: `EventsRepository`, `TasksRepository`, `UsersRepository`, `ChatRepository`, `SiteAreasRepository` and `PlacedObjectsRepository` each have a Firestore implementation and an in-memory one. A `...Provider` object gives the one in use, and the tests replace it there.
+- **`DataRepository`**: the operations that touch several of them at once, for instance joining an event, which changes the event and the user. It computes every new version first, then writes them, and undoes the writes already done when one fails.
+- **Offline** (`model/offline`, `model/connectivity`, `model/firestore`): `ConnectivityRepository` says whether the phone is online, the same answer for every screen. Offline, the reads go to the Firestore cache. A change made offline is kept in `PendingChangesStore`, a file on the phone, and `PendingChangesSync` sends the kept changes in order when the connection is back, each through the replayer of its collection.
+- **Files**: `ImageStorage` and the audio storage send the images and the voice notes to Firebase Storage. `AndroidVoiceRecorder` and `AndroidVoicePlayer` record and play the voice notes.
+- **Places**: `LocationRepository` searches a place by name, with OpenStreetMap Nominatim.
+- **AR** (`model/ar`, `model/map`): where each structure stands around the anchor and which way the layout faces are computed in the model, from the compass heading. `ui/ar/ArCamera.kt` is the only file that talks to ARCore.
+
+The [architecture diagram](https://github.com/SwEnt-FestivAR/FestivAR/wiki/Architecture-Diagram) is in the wiki. The rules an agent or a newcomer must follow are in [AGENTS.md](AGENTS.md), and the notes on each feature are in [festivar-obsidian](festivar-obsidian).
 
 ---
 
