@@ -42,6 +42,8 @@ enum class EventMapFilter {
  * @property canSeeTasks whether the current user is allowed to see the [tasks].
  * @property myTaskIds identifiers of the [tasks] assigned to the current user.
  * @property filter the selected chip, which decides the tasks that have a pin on the map.
+ * @property selectedTaskIds identifiers of the tasks of the tapped pin, empty when no pin is
+ *   selected. Identifiers rather than tasks, so that a reload refreshes what is shown of them.
  */
 data class EventMapUIState(
     val isLoading: Boolean = true,
@@ -50,7 +52,17 @@ data class EventMapUIState(
     val canSeeTasks: Boolean = false,
     val myTaskIds: Set<String> = emptySet(),
     val filter: EventMapFilter = EventMapFilter.ALL,
+    val selectedTaskIds: Set<String> = emptySet(),
 ) {
+  /**
+   * The tasks of the selected pin that are still on the map, for a user who can see them. The task
+   * sheet is open when there is at least one.
+   */
+  val selectedTasks: List<Task>
+    get() =
+        if (!canSeeTasks) emptyList()
+        else tasksOnMap(filter).filter { it.taskId in selectedTaskIds }
+
   /** The tasks that have a location and that [filter] keeps: those the map shows with it. */
   fun tasksOnMap(filter: EventMapFilter): List<Task> = tasks.filter { task ->
     task.location != null &&
@@ -111,9 +123,24 @@ class EventMapViewModel(
     }
   }
 
-  /** Shows the pins of the tasks that [filter] keeps. */
+  /**
+   * Shows the pins of the tasks that [filter] keeps. Another chip draws other pins, so it also
+   * closes the task sheet.
+   */
   fun selectFilter(filter: EventMapFilter) {
-    _uiState.update { it.copy(filter = filter) }
+    _uiState.update {
+      if (it.filter == filter) it else it.copy(filter = filter, selectedTaskIds = emptySet())
+    }
+  }
+
+  /** Opens the task sheet on the tasks of a tapped pin, in place of those it showed. */
+  fun selectTasks(taskIds: Set<String>) {
+    _uiState.update { it.copy(selectedTaskIds = taskIds) }
+  }
+
+  /** Closes the task sheet. */
+  fun clearSelection() {
+    _uiState.update { it.copy(selectedTaskIds = emptySet()) }
   }
 
   /** This state with what [event] gives, keeping what the user chose. */

@@ -20,6 +20,11 @@
     <string name="task_sheet_open">Ouvrir</string>
     <string name="task_sheet_nobody">personne pour l\'instant</string>
     <string name="task_sheet_with">avec %s</string>
+    <plurals name="event_map_tasks_here">
+        <item quantity="one">%d tâche ici</item>
+        <item quantity="many">%d tâches ici</item>
+        <item quantity="other">%d tâches ici</item>
+    </plurals>
     <plurals name="task_sheet_people">
         <item quantity="one">%1$d sur %2$d personne</item>
         <item quantity="many">%1$d sur %2$d personnes</item>

@@ -62,6 +62,14 @@ class EventTaskPinGroupingTest {
     assertEquals(first.position, groups.single().position)
   }
 
+  /** Breaks if the ids of a group miss one of its tasks, so its sheet does not list it. */
+  @Test
+  fun aGroupHasTheIdsOfAllItsTasks() {
+    val groups = group(pin("a", 100.0, 0.0), pin("b", 100.0, 0.0), pin("c", 200.0, 0.0))
+
+    assertEquals(listOf(setOf("a", "b"), setOf("c")), groups.map { it.taskIds })
+  }
+
   /** Breaks if pins close enough to overlap are not grouped, whichever side the second is on. */
   @Test
   fun pinsThatWouldOverlapAreOneGroupOnTheFirstOne() {

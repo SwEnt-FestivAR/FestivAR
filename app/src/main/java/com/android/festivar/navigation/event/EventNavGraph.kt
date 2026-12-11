@@ -143,6 +143,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
             EventMapViewModel(dataRepository, eventId, firebaseUser.uid)
           },
           onBack = navigator.onBack,
+          onOpenTask = navigator.onOpenTask,
       )
     }
   }

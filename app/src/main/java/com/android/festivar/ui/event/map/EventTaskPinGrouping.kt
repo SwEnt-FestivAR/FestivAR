@@ -17,7 +17,11 @@ private const val METERS_PER_DP_AT_ZOOM_ZERO = 156_543.0
 private const val ZOOM_LEVEL_SCALE = 2.0
 
 /** Pins drawn as one, at [position]. */
-internal data class TaskPinGroup(val position: GeoPosition, val pins: List<EventTaskPin>)
+internal data class TaskPinGroup(val position: GeoPosition, val pins: List<EventTaskPin>) {
+  /** The ids of the tasks of the pins. */
+  val taskIds: Set<String>
+    get() = pins.map { it.taskId }.toSet()
+}
 
 /** A point of the screen, in dp from the event pin, [x] to the right and [y] upwards. */
 private data class ScreenPoint(val x: Double, val y: Double)

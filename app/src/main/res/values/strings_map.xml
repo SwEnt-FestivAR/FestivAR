@@ -15,6 +15,10 @@
         <item quantity="one">%d task</item>
         <item quantity="other">%d tasks</item>
     </plurals>
+    <plurals name="event_map_tasks_here">
+        <item quantity="one">%d task here</item>
+        <item quantity="other">%d tasks here</item>
+    </plurals>
     <!-- Task sheet of the event map -->
     <string name="task_sheet_open">Open</string>
     <string name="task_sheet_nobody">nobody yet</string>

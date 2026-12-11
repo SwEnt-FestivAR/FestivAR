@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -139,6 +140,55 @@ class FestivarMapCameraTest {
     composeTestRule.waitForIdle()
 
     assertEquals(movedByTheUser, state.position)
+  }
+
+  /**
+   * Breaks if a screen that comes back, for example after the details of a task opened from the
+   * map, loses where the user left the camera.
+   */
+  @Test
+  fun cameraState_whenTheMapComesBack_staysWhereTheUserLeftIt() {
+    var shown by mutableStateOf(true)
+    lateinit var state: CameraPositionState
+    composeTestRule.setContent {
+      val saved = rememberSaveableStateHolder()
+      if (shown)
+          saved.SaveableStateProvider("map") { state = rememberFestivarCameraState(EPFL_LOCATION) }
+    }
+    composeTestRule.waitForIdle()
+    val movedByTheUser = CameraPosition.fromLatLngZoom(LatLng(10.0, 20.0), 5f)
+    composeTestRule.runOnIdle { state.position = movedByTheUser }
+
+    composeTestRule.runOnIdle { shown = false }
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle { shown = true }
+    composeTestRule.waitForIdle()
+
+    assertEquals(movedByTheUser, state.position)
+  }
+
+  /** Breaks if a map that comes back ignores a camera center that changed while it was away. */
+  @Test
+  fun cameraState_whenTheMapComesBackWithAnotherCenter_movesToIt() {
+    var shown by mutableStateOf(true)
+    var center by mutableStateOf(EPFL_LOCATION)
+    lateinit var state: CameraPositionState
+    composeTestRule.setContent {
+      val saved = rememberSaveableStateHolder()
+      if (shown) saved.SaveableStateProvider("map") { state = rememberFestivarCameraState(center) }
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.runOnIdle { shown = false }
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle {
+      center = GeoPosition(47.0, 7.0)
+      shown = true
+    }
+    composeTestRule.waitForIdle()
+
+    assertEquals(47.0, state.position.target.latitude, 1e-9)
+    assertEquals(7.0, state.position.target.longitude, 1e-9)
   }
 
   /** Breaks if the manifest asks for a location permission, which the map must never need. */
