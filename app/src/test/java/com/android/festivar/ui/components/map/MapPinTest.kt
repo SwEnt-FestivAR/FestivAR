@@ -4,6 +4,7 @@ package com.android.festivar.ui.components.map
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.google.android.gms.maps.model.LatLng
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,6 +41,26 @@ class MapPinTest {
 
     assertEquals(MapPinAnchor.x * 40f, anchor.x * 160f, 0.001f)
     assertEquals(MapPinAnchor.y, anchor.y, 0f)
+  }
+
+  /** Breaks if a tap on a pin with an action does not run it, or also moves the camera. */
+  @Test
+  fun handlePinTap_withAnActionRunsItAndConsumesTheTap() {
+    listOf(true, false).forEach { centersOnTap ->
+      var taps = 0
+
+      val consumed = handlePinTap(centersOnTap) { taps++ }
+
+      assertEquals(1, taps)
+      assertTrue(consumed)
+    }
+  }
+
+  /** Breaks if a pin without an action no longer lets the map centre on it, or ignores the flag. */
+  @Test
+  fun handlePinTap_withoutAnActionConsumesOnlyWhenThePinDoesNotCentre() {
+    assertFalse(handlePinTap(centersOnTap = true, onClick = null))
+    assertTrue(handlePinTap(centersOnTap = false, onClick = null))
   }
 
   /** Breaks if the latitude and the longitude are swapped or changed when placing a pin. */

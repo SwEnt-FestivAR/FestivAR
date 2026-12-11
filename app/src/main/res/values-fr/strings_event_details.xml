@@ -55,4 +55,10 @@
     <string name="event_details_change_role_confirm_message_loses_tasks">%1$s recevra les permissions de ce rôle dans %2$s et perdra ses tâches.</string>
     <string name="event_details_kick_confirm_title">Exclure %1$s ?</string>
     <string name="event_details_kick_confirm_message">Ce membre quitte %1$s et perd ses tâches. Il peut revenir avec le code d’accès.</string>
+    <string name="event_details_leave_event">Quitter l’événement</string>
+    <string name="event_details_leave_confirm_title">Quitter %1$s ?</string>
+    <string name="event_details_leave_confirm_message">Vous perdez votre rôle et vos tâches dans cet événement. Vous pourrez revenir avec le code d’accès, comme visiteur.</string>
+    <string name="event_details_leave_confirm">Quitter</string>
+    <string name="event_details_leave_stay">Rester</string>
+    <string name="event_details_leave_failed">Impossible de quitter l’événement. Réessayez.</string>
 </resources>

@@ -71,6 +71,33 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 
+/** Space between the filter chips and the announcement list. */
+private val SectionSpacing = 16.dp
+
+/** Space between the top bar and the feed. */
+private val FeedTopPadding = 4.dp
+
+/** Space between two filter chips, across and down. */
+private val ChipSpacing = 8.dp
+
+/** Horizontal padding of the filter chips. */
+private val ChipsHorizontalPadding = 20.dp
+
+/** Size of the pin icon of a pinned announcement. */
+private val PinIconSize = 16.dp
+
+/** Space between the pin icon and the pinned time. */
+private val PinIconSpacing = 4.dp
+
+/** Space between an announcement's header row and its title. */
+private val HeaderToTitleSpacing = 8.dp
+
+/** Space between an announcement's title and its content. */
+private val TitleToContentSpacing = 4.dp
+
+/** Space between an announcement's text and the hairline below it. */
+private val TextToHairlineSpacing = 12.dp
+
 object AnnouncementFeedScreenTestTags {
   const val BACK_BUTTON = "announcementFeedBackButton"
   const val TITLE = "announcementFeedTitle"
@@ -206,15 +233,15 @@ fun AnnouncementFeedContent(
       },
   ) { pd ->
     Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(SectionSpacing),
+        modifier = Modifier.fillMaxSize().padding(pd).padding(top = FeedTopPadding),
     ) {
       // Wraps onto a second line if the chips don't fit, e.g. on a narrow phone or with long
       // translations, so that none of them is cut off by the edge of the screen
       FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+          horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
+          verticalArrangement = Arrangement.spacedBy(ChipSpacing),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = ChipsHorizontalPadding),
       ) {
         chipOrder.forEach { filter ->
           FilterChip(
@@ -341,9 +368,9 @@ private fun AnnouncementRow(announcement: Announcement, onClick: () -> Unit) {
             painter = painterResource(R.drawable.ic_push_pin),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(PinIconSize),
         )
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(PinIconSpacing))
         Text(
             text =
                 stringResource(
@@ -362,21 +389,21 @@ private fun AnnouncementRow(announcement: Announcement, onClick: () -> Unit) {
         )
       }
     }
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(HeaderToTitleSpacing))
     Text(
         text = announcement.title,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
     )
     if (announcement.content.isNotBlank()) {
-      Spacer(modifier = Modifier.height(4.dp))
+      Spacer(modifier = Modifier.height(TitleToContentSpacing))
       Text(
           text = announcement.content,
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(TextToHairlineSpacing))
     Hairline()
   }
 }

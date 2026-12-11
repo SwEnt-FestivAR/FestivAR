@@ -540,4 +540,86 @@ class EventMapViewModelTest {
 
     assertTrue(viewModel.uiState.value.isLoading)
   }
+
+  /** A task with a location, as only those have a pin. */
+  private val placed = task.copy(location = Location("Bar", position))
+
+  private fun loadedViewModel(
+      repository: EventsRepository,
+      userId: String = "owner",
+  ): EventMapViewModel = viewModelWith(repository, userId).also { it.fetchEvent() }
+
+  private fun repositoryWithAPlacedTask() =
+      EventsRepositoryLocal(listOf(eventWithATask().copy(tasks = listOf(placed))))
+
+  /** Breaks if tapping a pin does not give the sheet its tasks, or keeps those of the last pin. */
+  @Test
+  fun selectingTheTasksOfAPinReplacesTheSelection() = runTest {
+    val other = placed.copy(taskId = "task-2")
+    val viewModel =
+        loadedViewModel(
+            EventsRepositoryLocal(listOf(eventWithATask().copy(tasks = listOf(placed, other))))
+        )
+    advanceUntilIdle()
+
+    viewModel.selectTasks(setOf("task-1", "task-2"))
+    assertEquals(listOf(placed, other), viewModel.uiState.value.selectedTasks)
+
+    viewModel.selectTasks(setOf("task-2"))
+    assertEquals(listOf(other), viewModel.uiState.value.selectedTasks)
+  }
+
+  /** Breaks if a tap on the map does not close the sheet. */
+  @Test
+  fun clearingTheSelectionLeavesNoTaskToList() = runTest {
+    val viewModel = loadedViewModel(repositoryWithAPlacedTask())
+    advanceUntilIdle()
+    viewModel.selectTasks(setOf("task-1"))
+
+    viewModel.clearSelection()
+
+    assertTrue(viewModel.uiState.value.selectedTasks.isEmpty())
+  }
+
+  /** Breaks if the sheet keeps the old title of a task after a reload. */
+  @Test
+  fun aReloadRefreshesTheSelectedTasks() = runTest {
+    val local = repositoryWithAPlacedTask()
+    val viewModel = loadedViewModel(local)
+    advanceUntilIdle()
+    viewModel.selectTasks(setOf("task-1"))
+
+    val renamed = placed.copy(title = "Cocktail bar")
+    local.editEvent("event-1", eventWithATask().copy(tasks = listOf(renamed)))
+    viewModel.fetchEvent()
+    advanceUntilIdle()
+
+    assertEquals(listOf(renamed), viewModel.uiState.value.selectedTasks)
+  }
+
+  /** Breaks if choosing another chip leaves the sheet open on pins that are drawn anew. */
+  @Test
+  fun anotherChipClosesTheSheetAndTheSameOneDoesNot() = runTest {
+    val viewModel = loadedViewModel(repositoryWithAPlacedTask())
+    advanceUntilIdle()
+    viewModel.selectTasks(setOf("task-1"))
+
+    viewModel.selectFilter(EventMapFilter.ALL)
+    assertEquals(listOf(placed), viewModel.uiState.value.selectedTasks)
+
+    viewModel.selectFilter(EventMapFilter.OPEN)
+    viewModel.selectFilter(EventMapFilter.ALL)
+    assertTrue(viewModel.uiState.value.selectedTasks.isEmpty())
+  }
+
+  /** Breaks if the sheet lists tasks to a user who cannot see them. */
+  @Test
+  fun aUserWhoCannotSeeTheTasksHasNoSelectedTask() = runTest {
+    val viewModel = loadedViewModel(repositoryWithAPlacedTask(), userId = "visitor")
+    advanceUntilIdle()
+
+    viewModel.selectTasks(setOf("task-1"))
+
+    assertTrue(viewModel.uiState.value.selectedTasks.isEmpty())
+  }
 }

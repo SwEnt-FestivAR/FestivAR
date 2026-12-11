@@ -32,6 +32,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** The hour at which the morning ends and the afternoon starts. */
+private const val AFTERNOON_START_HOUR = 12
+
+/** The hour at which the afternoon ends and the evening starts. */
+private const val EVENING_START_HOUR = 18
+
 /** The overview's single-select filter chips. */
 enum class OverviewFilter {
   OPEN,
@@ -346,8 +352,8 @@ class TaskOverviewViewModel(
     val underWay = !start.isAfter(now) && now.isBefore(endOf(task))
     return when {
       !task.completed && (startsWithinTheHour || underWay) -> now.toLocalDate() to OverviewGroup.NOW
-      start.hour < 12 -> start.toLocalDate() to OverviewGroup.MORNING
-      start.hour < 18 -> start.toLocalDate() to OverviewGroup.AFTERNOON
+      start.hour < AFTERNOON_START_HOUR -> start.toLocalDate() to OverviewGroup.MORNING
+      start.hour < EVENING_START_HOUR -> start.toLocalDate() to OverviewGroup.AFTERNOON
       else -> start.toLocalDate() to OverviewGroup.EVENING
     }
   }

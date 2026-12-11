@@ -50,6 +50,33 @@ import com.android.festivar.ui.components.forms.FormDiscard
 import com.android.festivar.ui.components.offline.OfflineReason
 import com.android.festivar.ui.components.offline.OnlineOnly
 
+/** Horizontal padding of the form fields, the save error and the submit bar. */
+private val FormHorizontalPadding = 20.dp
+
+/** Space above the form fields and above the submit bar. */
+private val FormTopPadding = 12.dp
+
+/** Space between two form fields. */
+private val FieldSpacing = 20.dp
+
+/** Minimum height of the description field. */
+private val DescriptionMinHeight = 96.dp
+
+/** Space below the submit button. */
+private val SubmitBarBottomPadding = 24.dp
+
+/** Corner radius of the submit button. */
+private val SubmitButtonCorner = 12.dp
+
+/** Height of the submit button. */
+private val SubmitButtonHeight = 52.dp
+
+/** Size of the spinner shown in the submit button during a save. */
+private val SavingIndicatorSize = 16.dp
+
+/** Stroke width of the spinner shown in the submit button during a save. */
+private val SavingIndicatorStrokeWidth = 2.dp
+
 /**
  * The texts that differ between the forms built on [AnnouncementFormContent].
  *
@@ -220,8 +247,12 @@ fun AnnouncementFormContent(
             Modifier.fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, top = 12.dp, end = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(
+                    start = FormHorizontalPadding,
+                    top = FormTopPadding,
+                    end = FormHorizontalPadding,
+                ),
+        verticalArrangement = Arrangement.spacedBy(FieldSpacing),
     ) {
       FestivarFieldWithError(form.titleError, tags.titleError) {
         FestivarTextField(
@@ -244,7 +275,7 @@ fun AnnouncementFormContent(
             maxLength = ANNOUNCEMENT_CONTENT_MAX_LENGTH,
             showCounter = true,
             isError = form.contentError != null,
-            modifier = Modifier.heightIn(min = 96.dp).testTag(tags.descriptionField),
+            modifier = Modifier.heightIn(min = DescriptionMinHeight).testTag(tags.descriptionField),
         )
       }
       FestivarChipSelector(
@@ -278,19 +309,24 @@ private fun AnnouncementFormSubmitBar(
     errorMsg?.let {
       FestivarFieldError(
           message = stringResource(it),
-          modifier = Modifier.padding(horizontal = 20.dp).testTag(tags.saveError),
+          modifier = Modifier.padding(horizontal = FormHorizontalPadding).testTag(tags.saveError),
       )
     }
     OnlineOnly(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp),
+                .padding(
+                    start = FormHorizontalPadding,
+                    top = FormTopPadding,
+                    end = FormHorizontalPadding,
+                    bottom = SubmitBarBottomPadding,
+                ),
         reason = OfflineReason.NEEDS_SERVER,
     ) { online ->
       Button(
           onClick = onSubmit,
           enabled = canSubmit && online,
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(SubmitButtonCorner),
           // As in Figma, the disabled button is the beige of the hairlines with dark text; Material
           // would draw it grey with faded text.
           colors =
@@ -298,17 +334,17 @@ private fun AnnouncementFormSubmitBar(
                   disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                   disabledContentColor = MaterialTheme.colorScheme.onSurface,
               ),
-          modifier = Modifier.fillMaxWidth().height(52.dp).testTag(tags.submitButton),
+          modifier = Modifier.fillMaxWidth().height(SubmitButtonHeight).testTag(tags.submitButton),
       ) {
         if (isSaving) {
           val submitting = stringResource(labels.submitting)
           CircularProgressIndicator(
               modifier =
-                  Modifier.size(16.dp)
+                  Modifier.size(SavingIndicatorSize)
                       .semantics { contentDescription = submitting }
                       .testTag(tags.savingIndicator),
               color = MaterialTheme.colorScheme.onSurface,
-              strokeWidth = 2.dp,
+              strokeWidth = SavingIndicatorStrokeWidth,
           )
         } else {
           Text(text = stringResource(labels.submit), style = MaterialTheme.typography.labelLarge)

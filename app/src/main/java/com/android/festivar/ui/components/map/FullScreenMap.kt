@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
 import androidx.compose.foundation.BorderStroke
@@ -27,6 +28,15 @@ import com.android.festivar.ui.theme.AppTheme
 
 /** Size of the back button, as in Figma. The Material default is a smaller 40dp circle. */
 private val BackButtonSize = 48.dp
+
+/** The gap between the back button and the start edge of the map. */
+private val BackButtonStartPadding = 12.dp
+
+/** The gap between the back button and the top edge of the map. */
+private val BackButtonTopPadding = 8.dp
+
+/** The border width of the back button. */
+private val BackButtonBorderWidth = 1.dp
 
 /** Test tags of [FullScreenMap]. */
 object FullScreenMapTestTags {
@@ -67,7 +77,11 @@ fun FullScreenMap(
         onMapClick = onMapClick,
         content = content,
     )
-    MapBackButton(onBack, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp))
+    MapBackButton(
+        onBack,
+        Modifier.align(Alignment.TopStart)
+            .padding(start = BackButtonStartPadding, top = BackButtonTopPadding),
+    )
   }
 }
 
@@ -80,7 +94,7 @@ private fun MapBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
   OutlinedIconButton(
       onClick = onBack,
       modifier = modifier.size(BackButtonSize).testTag(FullScreenMapTestTags.BACK_BUTTON),
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      border = BorderStroke(BackButtonBorderWidth, MaterialTheme.colorScheme.outlineVariant),
       colors =
           IconButtonDefaults.outlinedIconButtonColors(
               containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,

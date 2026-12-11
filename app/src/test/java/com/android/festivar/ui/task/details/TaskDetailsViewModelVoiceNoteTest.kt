@@ -634,24 +634,17 @@ class TaskDetailsViewModelVoiceNoteTest {
 
   // Position
 
-  /** Breaks if the section does not follow the position of the player while the note plays. */
+  /**
+   * Breaks if the section does not follow the position of the player while the note plays, or loses
+   * it when the note is paused.
+   */
   @Test
-  fun position_followsThePlayerWhileTheNotePlays() {
+  fun position_followsThePlayerAndIsKeptWhilePaused() {
     val vm = viewModel(task(note), volunteer)
     vm.voiceNote.togglePlay()
 
     player.seekTo(Duration.ofSeconds(2))
-
     assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
-  }
-
-  /** Breaks if the section loses the position when the note is paused. */
-  @Test
-  fun position_isKeptWhileTheNoteIsPaused() {
-    val vm = viewModel(task(note), volunteer)
-    vm.voiceNote.togglePlay()
-    player.seekTo(Duration.ofSeconds(2))
-
     vm.voiceNote.togglePlay()
 
     assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
@@ -668,6 +661,70 @@ class TaskDetailsViewModelVoiceNoteTest {
 
     assertNull(vm.section.playedPosition)
     assertEquals(Duration.ZERO, vm.section.position)
+  }
+
+  // Seeking
+
+  /** Breaks if moving in a playing note does not move it, or stops it. */
+  @Test
+  fun seekTo_movesAPlayingNoteAndKeepsItPlaying() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+
+    vm.voiceNote.seekTo(Duration.ofSeconds(2))
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+    assertTrue(vm.section.isPlaying)
+  }
+
+  /** Breaks if moving in a paused note resumes it. */
+  @Test
+  fun seekTo_movesAPausedNoteAndKeepsItPaused() {
+    val vm = viewModel(task(note), volunteer)
+    vm.voiceNote.togglePlay()
+    vm.voiceNote.togglePlay()
+
+    vm.voiceNote.seekTo(Duration.ofSeconds(2))
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+    assertTrue(vm.section.isPaused)
+  }
+
+  /** Breaks if moving in a stopped note plays it, or if play then starts it from the beginning. */
+  @Test
+  fun seekTo_placesAStoppedNoteThenPlayResumesFromThere() {
+    val vm = viewModel(task(note), volunteer)
+
+    vm.voiceNote.seekTo(Duration.ofSeconds(2))
+    assertTrue(vm.section.isPaused)
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+    vm.voiceNote.togglePlay()
+
+    assertTrue(vm.section.isPlaying)
+    assertEquals(1, player.resumed)
+    assertEquals(1, player.played.size)
+  }
+
+  /** Breaks if the onSeek callback of the section is not wired to moving in the note. */
+  @Test
+  fun onSeekCallback_movesTheNote() {
+    val vm = viewModel(task(note), volunteer)
+    val callbacks = vm.voiceNote.callbacks({ true }, {}, {})
+
+    callbacks.onSeek(Duration.ofSeconds(2))
+
+    assertEquals(Duration.ofSeconds(2), vm.section.playedPosition)
+  }
+
+  /** Breaks if a read-only section, which has no player, can move in the note. */
+  @Test
+  fun seekTo_doesNothingWithoutServices() {
+    val vm = viewModel(task(note), withServices = false)
+
+    vm.voiceNote.seekTo(Duration.ofSeconds(2))
+
+    assertTrue(player.played.isEmpty())
+    assertNull(vm.section.playedPosition)
   }
 
   /** Breaks if a read-only section, which has no player, shows a position. */

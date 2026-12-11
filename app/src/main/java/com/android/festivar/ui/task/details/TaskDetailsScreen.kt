@@ -85,6 +85,27 @@ private val PageSpacing = 12.dp
 /** The space around the page. */
 private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
 
+/** The space between the status pill and the priority pill. */
+private val PillSpacing = 8.dp
+
+/** The space between the two buttons of the bottom row. */
+private val ActionButtonSpacing = 12.dp
+
+/** The height of the action buttons at the bottom. */
+private val ActionButtonHeight = 52.dp
+
+/** The size of the check icon on the "mark done" button. */
+private val CheckIconSize = 18.dp
+
+/** The space between the check icon and the "mark done" label. */
+private val CheckIconLabelGap = 8.dp
+
+/** The side padding of the "task gone" message. */
+private val GoneHorizontalPadding = 32.dp
+
+/** The space between the "task gone" message and its close button. */
+private val GoneSpacing = 8.dp
+
 /** Test tags named after the tags of the "Task details" frames in Figma. */
 object TaskDetailsScreenTestTags {
   const val BACK_BUTTON = "detailsBackButton"
@@ -360,7 +381,7 @@ private val VoiceNoteUiState.hasBottomContent: Boolean
 @Composable
 private fun Body(task: Task, status: TaskStatus) {
   Row(
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(PillSpacing),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     StatusPill(
@@ -478,8 +499,8 @@ private fun Actions(
     onGiveBackRequested: () -> Unit,
     onMarkDone: () -> Unit,
 ) {
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    val buttonModifier = Modifier.weight(1f).height(52.dp)
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ActionButtonSpacing)) {
+    val buttonModifier = Modifier.weight(1f).height(ActionButtonHeight)
     if (state.status == TaskStatus.OPEN) {
       Button(
           onClick = onTake,
@@ -513,13 +534,13 @@ private fun Actions(
           contentPadding = PairedButtonPadding,
           modifier = buttonModifier.testTag(TaskDetailsScreenTestTags.MARK_DONE_BUTTON),
       ) {
-        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(CheckIconSize))
         Text(
             stringResource(R.string.details_mark_done),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = CheckIconLabelGap),
         )
       }
     }
@@ -530,9 +551,9 @@ private fun Actions(
 @Composable
 private fun Gone(onClose: () -> Unit, modifier: Modifier) {
   Column(
-      modifier = modifier.padding(horizontal = 32.dp),
+      modifier = modifier.padding(horizontal = GoneHorizontalPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+      verticalArrangement = Arrangement.spacedBy(GoneSpacing, Alignment.CenterVertically),
   ) {
     Text(
         text = stringResource(R.string.task_details_gone),

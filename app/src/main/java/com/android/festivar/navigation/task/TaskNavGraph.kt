@@ -182,15 +182,15 @@ fun NavGraphBuilder.taskGraph(
       arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
   ) { backStackEntry ->
     // Leaving the screen, whether the edit was saved or not, goes back to the task details.
-    val leave: () -> Unit = { navController.popBackStack() }
+    val navigator = EditTaskNavigator(navController, backStackEntry)
     RequireSignedIn(navController, dataRepository) { firebaseUser ->
       // Checked once signed in, so a signed-out user on a blank route still reaches the login
       val taskId = requireTaskId(backStackEntry.arguments)
       // No key needed: the view model is scoped to this back stack entry, which has its own taskId.
       EditTaskScreen(
           viewModel = viewModel { EditTaskViewModel(taskId, firebaseUser.uid, dataRepository) },
-          onBack = leave,
-          onSaved = leave,
+          onBack = navigator.onBack,
+          onSaved = navigator.onBack,
       )
     }
   }

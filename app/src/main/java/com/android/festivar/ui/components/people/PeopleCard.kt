@@ -31,6 +31,24 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.model.user.User
 
+/** The padding of a people row. */
+private val PeopleRowPadding = 16.dp
+
+/** The gap between the items of a people row. */
+private val PeopleRowSpacing = 12.dp
+
+/** The number of people shown as avatars in a stack. */
+private const val SHOWN_AVATARS = 2
+
+/** The size of an avatar of the stack, in dp. */
+private const val STACK_AVATAR_SIZE_DP = 32
+
+/** The distance between the starts of two neighbouring avatars of the stack, in dp. */
+private const val STACK_AVATAR_STEP_DP = 20
+
+/** Where the "+N" disc starts, after the shown avatars. */
+private val MoreDiscOffsetX = 40.dp
+
 object PeopleCardTestTags {
   const val COUNT = "peopleCardCount"
   const val MORE = "peopleCardMore"
@@ -76,9 +94,9 @@ fun PeopleRow(
     subtitle: String,
 ) {
   Row(
-      modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+      modifier.fillMaxWidth().clickable(onClick = onClick).padding(PeopleRowPadding),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(PeopleRowSpacing),
   ) {
     PeopleStack(people)
     Column(Modifier.weight(1f)) {
@@ -101,17 +119,23 @@ fun PeopleRow(
 /** The first two [people] as avatars overlapping by 12dp, then "+N" for the others. */
 @Composable
 fun PeopleStack(people: List<User>, modifier: Modifier = Modifier) {
-  val shown = people.take(2)
+  val shown = people.take(SHOWN_AVATARS)
   val more = people.size - shown.size
   val slots = shown.size + if (more > 0) 1 else 0
-  Box(modifier.width((32 + 20 * (slots - 1)).dp).height(32.dp)) {
-    shown.forEachIndexed { index, user -> Avatar(user, Modifier.offset(x = (20 * index).dp)) }
+  Box(
+      modifier
+          .width((STACK_AVATAR_SIZE_DP + STACK_AVATAR_STEP_DP * (slots - 1)).dp)
+          .height(STACK_AVATAR_SIZE_DP.dp)
+  ) {
+    shown.forEachIndexed { index, user ->
+      Avatar(user, Modifier.offset(x = (STACK_AVATAR_STEP_DP * index).dp))
+    }
     if (more > 0) {
       Box(
           contentAlignment = Alignment.Center,
           modifier =
-              Modifier.offset(x = 40.dp)
-                  .size(32.dp)
+              Modifier.offset(x = MoreDiscOffsetX)
+                  .size(STACK_AVATAR_SIZE_DP.dp)
                   .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
       ) {
         Text(

@@ -26,13 +26,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,7 +61,78 @@ import com.android.festivar.R
 import com.android.festivar.model.ar.CompassHeadingSource
 import com.android.festivar.model.ar.magneticDeclinationDegrees
 import com.android.festivar.model.datarepository.DataRepository
+import com.android.festivar.ui.components.RetryButton
+import com.android.festivar.ui.components.layout.FestivarBackButton
 import com.android.festivar.ui.theme.AppTheme
+
+/** The space on each side of what sits at the top of the camera. */
+private val OverlayHorizontalPadding = 12.dp
+
+/** The space above and below what sits at the top of the camera. */
+private val OverlayVerticalPadding = 8.dp
+
+/** The size of the back button. */
+private val BackButtonSize = 48.dp
+
+/** The space on each side of the scanning hint. */
+private val ScanningHintHorizontalMargin = 24.dp
+
+/** The space between the back button and the title pill. */
+private val TitlePillStartMargin = 12.dp
+
+/** The space between the items inside a pill. */
+private val PillContentSpacing = 8.dp
+
+/** The space before the title, inside the title pill. */
+private val TitlePillStartPadding = 16.dp
+
+/** The space after the state pill, inside the title pill. */
+private val TitlePillEndPadding = 8.dp
+
+/** The space above and below the content of the title pill. */
+private val TitlePillVerticalPadding = 8.dp
+
+/** The space on each side of the text of the state pill. */
+private val StatePillHorizontalPadding = 10.dp
+
+/** The space above and below the text of the state pill. */
+private val StatePillVerticalPadding = 6.dp
+
+/** The space on each side of the content of the scanning hint. */
+private val ScanningHintHorizontalPadding = 16.dp
+
+/** The space above and below the content of the scanning hint. */
+private val ScanningHintVerticalPadding = 12.dp
+
+/** The size of the icon of the scanning hint. */
+private val ScanningHintIconSize = 18.dp
+
+/** The radius of the top corners of the sheet. */
+private val SheetCornerRadius = 28.dp
+
+/** The space between the items of the sheet. */
+private val SheetSpacing = 4.dp
+
+/** The space on each side of the content of the sheet. */
+private val SheetHorizontalPadding = 20.dp
+
+/** The space above the content of the sheet. */
+private val SheetTopPadding = 12.dp
+
+/** The space below the content of the sheet. */
+private val SheetBottomPadding = 20.dp
+
+/** The space below the handle of the sheet. */
+private val SheetHandleBottomPadding = 12.dp
+
+/** The width of the handle of the sheet. */
+private val SheetHandleWidth = 32.dp
+
+/** The height of the handle of the sheet. */
+private val SheetHandleHeight = 4.dp
+
+/** The space between the parts of the failure message. */
+private val FailedMessageSpacing = 24.dp
 
 /** Test tags of the AR screen. */
 object ArScreenTestTags {
@@ -81,9 +148,9 @@ object ArScreenTestTags {
 
 /**
  * AR from the first tap to the camera: [ArEntryRoute] checks the role of the user, the phone and
- * the camera permission, then [ArScreen] takes over. When the AR view fails, "Try again" goes
- * through the checks again, so that AR services removed meanwhile, or a camera taken back, get
- * their own screen.
+ * the camera permission, then [ArScreen] takes over. When the AR view fails, "Retry" goes through
+ * the checks again, so that AR services removed meanwhile, or a camera taken back, get their own
+ * screen.
  *
  * @param eventId the event whose objects are drawn around the anchor.
  * @param userId the signed-in user, whose role in the event decides whether they may edit them.
@@ -189,8 +256,8 @@ private fun arViewModelFactory(
  *
  * @param title what the AR view is of, shown at its top: the name of the event.
  * @param onBack called by the back arrow.
- * @param onCheckAgain called by "Try again" after a failure. It is expected to check the phone
- *   again and to show this screen anew if AR can start, which is what [ArRoute] does.
+ * @param onCheckAgain called by "Retry" after a failure. It is expected to check the phone again
+ *   and to show this screen anew if AR can start, which is what [ArRoute] does.
  * @param viewModel holds the step and the failure of the AR session, and the objects around the
  *   anchor.
  * @param modifier applied to the whole screen.
@@ -225,6 +292,14 @@ fun ArScreen(
             onRealignRequested = viewModel::onRealignRequested,
             onRealignCancelled = viewModel::onRealignCancelled,
             onChangeShown = viewModel::onChangeShown,
+            areas =
+                ArAreaActions(
+                    onAreaChosen = viewModel::onAreaChosen,
+                    onAreaCreated = viewModel::onAreaCreated,
+                    onAreaRenamed = viewModel::onAreaRenamed,
+                    onAreaDeleted = viewModel::onAreaDeleted,
+                    onAreaRemovedShown = viewModel::onAreaRemovedShown,
+                ),
         )
       }
   ArScreenContent(
@@ -244,10 +319,10 @@ fun ArScreen(
 
 /**
  * What the AR screen stacks, without logic: the [camera], [ArFailedMessage] over it when [state]
- * failed, whose "Try again" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow
- * that calls [onBack], and the controls of the layout, which call [actions]. The camera is a
- * parameter so that a test can put a stand-in there. An event that is gone gets [ArGoneMessage]
- * there instead, whose button leaves through [onBack].
+ * failed, whose "Retry" calls [onRetry], and [ArOverlay] on top, with [title], a back arrow that
+ * calls [onBack], and the controls of the layout, which call [actions]. The camera is a parameter
+ * so that a test can put a stand-in there. An event that is gone gets [ArGoneMessage] there
+ * instead, whose button leaves through [onBack].
  */
 @Composable
 fun ArScreenContent(
@@ -271,8 +346,9 @@ fun ArScreenContent(
  * What is drawn over the camera, without logic, as the AR frames of the Figma: the back arrow,
  * which calls [onBack], a pill with [title] and the step of [state], a dark hint in the middle
  * while the ground is looked for, and a sheet at the bottom that says what to do next. Between the
- * top row and the sheet, [ArLayoutOverlay] draws the controls of the layout, which call [actions].
- * Only the back arrow is left while the message of a failure has the screen.
+ * top row and the sheet, [ArAreaPicker] says which area is shown and lets the user change it, also
+ * while the ground is looked for, and [ArLayoutOverlay] draws the controls of the layout, which
+ * call [actions]. Only the back arrow is left while the message of a failure has the screen.
  */
 @Composable
 fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLayoutActions) {
@@ -288,23 +364,20 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLa
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                     )
                 )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = OverlayHorizontalPadding, vertical = OverlayVerticalPadding),
     ) {
-      FilledIconButton(
-          onClick = onBack,
-          colors =
-              IconButtonDefaults.filledIconButtonColors(
-                  containerColor = MaterialTheme.colorScheme.surface,
-                  contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-          modifier = Modifier.size(48.dp).testTag(ArScreenTestTags.BACK),
-      ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
+      // The shared back button, on a disc of the surface colour so it reads over the camera.
+      Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+        FestivarBackButton(
+            onBack = onBack,
             contentDescription = stringResource(R.string.ar_back),
+            modifier = Modifier.size(BackButtonSize).testTag(ArScreenTestTags.BACK),
         )
       }
       if (state.showsHint) ArTitlePill(title = title, phase = state.phase)
+    }
+    if (state.showsHint) {
+      ArAreaPicker(state, actions.areas, Modifier.padding(horizontal = 12.dp))
     }
     // The top row and the sheet already keep clear of the system bars above and below: the
     // controls between them must not leave that room a second time.
@@ -315,11 +388,19 @@ fun ArOverlay(state: ArUiState, title: String, onBack: () -> Unit, actions: ArLa
     ) {
       if (state.showsHint && state.phase == ArPhase.SCANNING) {
         state.trackingProblem?.let { problem ->
-          Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
+          Box(
+              Modifier.align(Alignment.TopCenter)
+                  .padding(
+                      horizontal = OverlayHorizontalPadding,
+                      vertical = OverlayVerticalPadding,
+                  )
+          ) {
             ArTrackingNotice(problem)
           }
         }
-        ArScanningHint(Modifier.align(Alignment.Center).padding(horizontal = 24.dp))
+        ArScanningHint(
+            Modifier.align(Alignment.Center).padding(horizontal = ScanningHintHorizontalMargin)
+        )
       } else if (state.showsHint) {
         ArLayoutOverlay(state, actions)
       }
@@ -335,12 +416,19 @@ private fun ArTitlePill(title: String, phase: ArPhase) {
       shape = CircleShape,
       color = MaterialTheme.colorScheme.surface,
       contentColor = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.padding(start = 12.dp).testTag(ArScreenTestTags.TITLE_PILL),
+      modifier =
+          Modifier.padding(start = TitlePillStartMargin).testTag(ArScreenTestTags.TITLE_PILL),
   ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(PillContentSpacing),
+        modifier =
+            Modifier.padding(
+                start = TitlePillStartPadding,
+                end = TitlePillEndPadding,
+                top = TitlePillVerticalPadding,
+                bottom = TitlePillVerticalPadding,
+            ),
     ) {
       Text(
           title,
@@ -365,7 +453,10 @@ private fun ArTitlePill(title: String, phase: ArPhase) {
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             modifier =
-                Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                Modifier.padding(
+                        horizontal = StatePillHorizontalPadding,
+                        vertical = StatePillVerticalPadding,
+                    )
                     .testTag(ArScreenTestTags.STATE_PILL),
         )
       }
@@ -384,10 +475,18 @@ private fun ArScanningHint(modifier: Modifier) {
   ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(PillContentSpacing),
+        modifier =
+            Modifier.padding(
+                horizontal = ScanningHintHorizontalPadding,
+                vertical = ScanningHintVerticalPadding,
+            ),
     ) {
-      Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+      Icon(
+          Icons.Outlined.Sync,
+          contentDescription = null,
+          modifier = Modifier.size(ScanningHintIconSize),
+      )
       Text(
           stringResource(R.string.ar_hint_scanning),
           style = MaterialTheme.typography.labelLarge,
@@ -402,25 +501,30 @@ private fun ArScanningHint(modifier: Modifier) {
 @Composable
 private fun ArSheet(phase: ArPhase) {
   Surface(
-      shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+      shape = RoundedCornerShape(topStart = SheetCornerRadius, topEnd = SheetCornerRadius),
       color = MaterialTheme.colorScheme.surface,
       contentColor = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(SheetSpacing),
         modifier =
             Modifier.windowInsetsPadding(
                     WindowInsets.safeDrawing.only(
                         WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
                     )
                 )
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+                .padding(
+                    start = SheetHorizontalPadding,
+                    end = SheetHorizontalPadding,
+                    top = SheetTopPadding,
+                    bottom = SheetBottomPadding,
+                ),
     ) {
       Box(
           Modifier.align(Alignment.CenterHorizontally)
-              .padding(bottom = 12.dp)
-              .size(width = 32.dp, height = 4.dp)
+              .padding(bottom = SheetHandleBottomPadding)
+              .size(width = SheetHandleWidth, height = SheetHandleHeight)
               .background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
       )
       Text(
@@ -455,13 +559,13 @@ private fun ArSheet(phase: ArPhase) {
 
 /**
  * The message that covers the camera when the AR session could not start or stopped, on a plain
- * background. "Try again" calls [onRetry].
+ * background. "Retry" calls [onRetry].
  */
 @Composable
 fun ArFailedMessage(onRetry: () -> Unit) {
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+      verticalArrangement = Arrangement.spacedBy(FailedMessageSpacing, Alignment.CenterVertically),
       modifier =
           Modifier.fillMaxSize()
               .background(MaterialTheme.colorScheme.background)
@@ -475,13 +579,7 @@ fun ArFailedMessage(onRetry: () -> Unit) {
         body = stringResource(R.string.ar_failed_body),
         titleTag = ArScreenTestTags.FAILED_TITLE,
     )
-    Button(
-        onClick = onRetry,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.testTag(ArScreenTestTags.TRY_AGAIN),
-    ) {
-      Text(stringResource(R.string.ar_try_again))
-    }
+    RetryButton(onClick = onRetry, modifier = Modifier.testTag(ArScreenTestTags.TRY_AGAIN))
   }
 }
 

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map.geometry
 
 import kotlin.math.abs
@@ -19,6 +20,12 @@ import kotlin.math.sqrt
 
 /** The radius of the Earth taken as a sphere, in metres. */
 private const val EARTH_RADIUS_METERS = 6_371_000.0
+
+/** A full turn, in degrees. */
+private const val FULL_TURN_DEGREES = 360.0
+
+/** Half a turn, in degrees: the largest longitude, east or west. */
+private const val HALF_TURN_DEGREES = 180.0
 
 /**
  * Where [position] is in metres from [origin].
@@ -50,7 +57,7 @@ fun toGeo(origin: GeoPosition, position: LocalPosition): GeoPosition {
   val latitude = origin.latitude + Math.toDegrees(position.y / EARTH_RADIUS_METERS)
   val longitudeOffset =
       Math.toDegrees(position.x / (EARTH_RADIUS_METERS * cos(Math.toRadians(origin.latitude))))
-  require(abs(longitudeOffset) <= 180.0) { "The position is too far from the origin." }
+  require(abs(longitudeOffset) <= HALF_TURN_DEGREES) { "The position is too far from the origin." }
   return GeoPosition(latitude, wrapLongitude(origin.longitude + longitudeOffset))
 }
 
@@ -93,13 +100,14 @@ fun rotateClockwise(point: LocalPosition, degrees: Double): LocalPosition {
  */
 fun normalizeDegrees(degrees: Double): Double {
   require(degrees.isFinite()) { "The angle must be finite." }
-  return ((degrees % 360.0) + 360.0) % 360.0
+  return ((degrees % FULL_TURN_DEGREES) + FULL_TURN_DEGREES) % FULL_TURN_DEGREES
 }
 
 /** A longitude, or a difference of longitudes, brought back within -180 (included) and 180. */
 private fun wrapLongitude(degrees: Double): Double =
     // A value already in range is returned untouched, so an ordinary site loses no precision.
-    if (degrees in -180.0..180.0) degrees else normalizeDegrees(degrees + 180.0) - 180.0
+    if (degrees in -HALF_TURN_DEGREES..HALF_TURN_DEGREES) degrees
+    else normalizeDegrees(degrees + HALF_TURN_DEGREES) - HALF_TURN_DEGREES
 
 /**
  * The distance in metres from [point] to the closest point of the segment from [a] to [b], which is

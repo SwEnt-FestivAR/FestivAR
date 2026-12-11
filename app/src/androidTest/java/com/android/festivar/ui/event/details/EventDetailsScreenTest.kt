@@ -50,6 +50,7 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.map.MapCardTestTags
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.offline.OfflineReason
@@ -568,10 +569,14 @@ class EventDetailsScreenTest {
     verify(exactly = 1) { onBack() }
   }
 
-  private fun dataRepositoryWith(eventsRepository: EventsRepository) =
+  private fun dataRepositoryWith(
+      eventsRepository: EventsRepository,
+      users: List<User> = emptyList(),
+  ) =
       DataRepositoryLocal(
           authRepository = FakeAuthRepository(),
           eventsRepository = eventsRepository,
+          usersRepository = UsersRepositoryLocal(users),
       )
 
   /**
@@ -764,7 +769,10 @@ class EventDetailsScreenTest {
     assertEquals(0, leaves)
   }
 
-  /** Breaks if a member who can edit the event without owning it is offered Delete event. */
+  /**
+   * Breaks if a member who can edit the event without owning it is offered Delete event, or is not
+   * offered Leave event in its place.
+   */
   @Test
   fun staffManagerSeesMenuWithoutDelete() {
     val manager = User(uid = "manager", name = "Mona M.")
@@ -775,17 +783,15 @@ class EventDetailsScreenTest {
 
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EDIT_MENU_ITEM).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DELETE_MENU_ITEM).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_MENU_ITEM).assertIsDisplayed()
   }
 
-  /** Breaks if a volunteer (a visitor) gets the menu button or the chats row. */
+  /** Breaks if a volunteer (a visitor) gets the chats row. */
   @Test
-  fun volunteerSeesNoMenuNorChats() {
+  fun volunteerSeesNoChats() {
     val volunteer = User(uid = "volunteer", name = "Vera V.")
     setContent(eventSameMonth.addMember(volunteer), volunteer.uid)
 
-    composeTestRule
-        .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
-        .assertDoesNotExist()
     composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.CHATS_ROW).assertDoesNotExist()
   }
 
@@ -824,6 +830,53 @@ class EventDetailsScreenTest {
     composeTestRule
         .onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON)
         .assertDoesNotExist()
+  }
+
+  /**
+   * Breaks if an event that cannot be found does not make the screen leave, or makes it leave
+   * twice.
+   */
+  @Test
+  fun anEventThatCannotBeFoundLeavesThroughOnEventGone() {
+    var gone = 0
+    setContent(
+        eventSameMonth,
+        dataRepository = dataRepositoryWith(EventsRepositoryLocal()),
+        onEventGone = { gone++ },
+    )
+
+    composeTestRule.waitUntil { gone > 0 }
+    composeTestRule.waitForIdle()
+    assertEquals(1, gone)
+  }
+
+  /**
+   * Breaks if a member without the edit right has no way to leave, leaving skips the confirmation,
+   * or Stay leaves anyway.
+   */
+  @Test
+  fun aMemberWhoCannotDeleteIsAskedBeforeLeavingFromTheMenu() {
+    val visitor = User(uid = "visitor", name = "Vera V.", joinedEvents = listOf(EVENT_ID))
+    val event = eventSameMonth.addMember(visitor)
+    var left = 0
+    setContent(
+        event,
+        visitor.uid,
+        dataRepository = dataRepositoryWith(EventsRepositoryLocal(listOf(event)), listOf(visitor)),
+        onEventLeft = { left++ },
+    )
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.MORE_ACTIONS_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.EDIT_MENU_ITEM).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.DELETE_MENU_ITEM).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_MENU_ITEM).performClick()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_DIALOG).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Leave Fête de l'Asso 2026?").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_DISMISS_BUTTON).performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(EventDetailsScreenTestTags.LEAVE_DIALOG).assertDoesNotExist()
+    assertEquals(0, left)
   }
 
   /** Breaks if Edit event does not call the edit callback and close the menu. */
@@ -935,6 +988,8 @@ class EventDetailsScreenTest {
       onChatsClicked: () -> Unit = {},
       onMapClicked: () -> Unit = {},
       onKicked: () -> Unit = {},
+      onEventGone: () -> Unit = {},
+      onEventLeft: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
       onArClicked: (String) -> Unit = {},
       online: State<Boolean> = mutableStateOf(true),
@@ -956,6 +1011,8 @@ class EventDetailsScreenTest {
             onBack = onBack,
             onEventDeleted = onEventDeleted,
             onKicked = onKicked,
+            onEventGone = onEventGone,
+            onEventLeft = onEventLeft,
             onArClicked = onArClicked,
         )
       }

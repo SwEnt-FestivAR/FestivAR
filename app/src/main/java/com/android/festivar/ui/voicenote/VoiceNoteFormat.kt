@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import com.android.festivar.ui.components.datetime.formatDate
@@ -9,6 +10,12 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.Locale
+
+/** The number of seconds in an hour. */
+private const val SECONDS_PER_HOUR = 3600
+
+/** The number of seconds in a minute. */
+private const val SECONDS_PER_MINUTE = 60
 
 /**
  * Utility for the screens and components of the voice note section: it turns the [Duration] of a
@@ -21,9 +28,9 @@ import java.util.Locale
  */
 internal fun formatVoiceDuration(duration: Duration): String {
   val totalSeconds = if (duration.isNegative) 0L else duration.seconds
-  val hours = totalSeconds / 3600
-  val minutes = totalSeconds % 3600 / 60
-  val seconds = totalSeconds % 60
+  val hours = totalSeconds / SECONDS_PER_HOUR
+  val minutes = totalSeconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+  val seconds = totalSeconds % SECONDS_PER_MINUTE
   return if (hours > 0) {
     String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
   } else {

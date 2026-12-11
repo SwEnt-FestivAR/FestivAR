@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.mychats
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+
+/** Space between the top bar and the chat list. */
+private val ListTopPadding = 4.dp
+
+/** Horizontal padding of the chat list. */
+private val ListHorizontalPadding = 20.dp
 
 object MyChatsScreenTestTags {
   const val TITLE = "myChatsTitle"
@@ -132,10 +139,10 @@ fun MyChatsContent(
               modifier = Modifier.testTag(MyChatsScreenTestTags.EMPTY_STATE),
           )
         },
-        modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
+        modifier = Modifier.fillMaxSize().padding(pd).padding(top = ListTopPadding),
         listTestTag = MyChatsScreenTestTags.CHAT_LIST,
         // No floating button to scroll the last row above
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = ListHorizontalPadding),
         itemSpacing = TouchingRowsSpacing,
     ) {
       items(uiState.chats, key = { it.eventId }) { item ->

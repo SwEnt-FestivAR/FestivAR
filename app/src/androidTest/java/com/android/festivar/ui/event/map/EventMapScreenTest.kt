@@ -53,7 +53,9 @@ class EventMapScreenTest {
             "event-1",
             "owner",
         )
-    composeTestRule.setContent { AppTheme { EventMapScreen(viewModel, onBack = { backCalls++ }) } }
+    composeTestRule.setContent {
+      AppTheme { EventMapScreen(viewModel, onBack = { backCalls++ }, onOpenTask = {}) }
+    }
   }
 
   private fun waitUntil(condition: () -> Boolean) =

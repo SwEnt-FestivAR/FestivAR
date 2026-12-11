@@ -4,6 +4,7 @@ package com.android.festivar.ui.event.overview
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -80,6 +81,7 @@ import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.components.states.EmptyState
 import com.android.festivar.ui.components.states.FilterChip
 import com.android.festivar.ui.components.states.FilterEmptyMessage
+import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.theme.AppTheme
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
@@ -89,6 +91,63 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+
+/** The space between the chips, the hint and the list. */
+private val ContentSpacing = 16.dp
+
+/** The space above the chips. */
+private val ContentTopPadding = 4.dp
+
+/** The space between two filter chips. */
+private val ChipSpacing = 8.dp
+
+/** The horizontal space between the edges of the screen and the chips, hint and notice. */
+private val ScreenHorizontalPadding = 20.dp
+
+/** The corner radius of the buttons of the empty state. */
+private val EmptyButtonCornerRadius = 12.dp
+
+/** The horizontal space inside the buttons of the empty state. */
+private val EmptyButtonHorizontalPadding = 12.dp
+
+/** The border width of the outlined 'Join' button of the empty state. */
+private val JoinButtonBorderWidth = 1.dp
+
+/** The height of the buttons of the empty state. */
+private val EmptyButtonHeight = 52.dp
+
+/** The space between the icon and the label of a button of the empty state. */
+private val EmptyButtonIconSpacing = 10.dp
+
+/** The space between the buttons of the floating actions menu. */
+private val ActionsMenuSpacing = 12.dp
+
+/** The menu slides in and out over its height divided by this. */
+private const val MENU_SLIDE_OFFSET_DIVISOR = 2
+
+/** The corner radius of an event card. */
+private val EventCardCornerRadius = 20.dp
+
+/** The border width of an event card. */
+private val EventCardBorderWidth = 1.dp
+
+/** The height of the placeholder shown while the image loads or when it fails. */
+private val ImagePlaceholderHeight = 150.dp
+
+/** The size of the spinner shown while the image loads. */
+private val ImageSpinnerSize = 24.dp
+
+/** The stroke width of the spinner shown while the image loads. */
+private val ImageSpinnerStrokeWidth = 2.dp
+
+/** The most height the image of an event card takes. */
+private val ImageMaxHeight = 200.dp
+
+/** The space between the title and the details of an event card. */
+private val EventCardTextSpacing = 6.dp
+
+/** The space around the text of an event card. */
+private val EventCardPadding = 16.dp
 
 object EventsOverviewScreenTestTags {
   const val TITLE = "eventsOverviewTitle"
@@ -100,8 +159,16 @@ object EventsOverviewScreenTestTags {
   const val CONNECT_ACCOUNT_HINT = "connectAccountHint"
   const val JOIN_EVENT_BUTTON = "joinEventFab"
   const val CREATE_EVENT_BUTTON = "createEventFab"
+  const val NOTICE = "eventsOverviewNotice"
+  const val NOTICE_DISMISS = "eventsOverviewNoticeDismiss"
 
   fun getTestTagForEventItem(event: Event): String = "eventItem${event.eventId}"
+}
+
+/** Why the user was sent back to the overview from an event they can no longer open. */
+enum class EventsOverviewNotice(@StringRes val message: Int) {
+  REMOVED_FROM_EVENT(R.string.events_overview_notice_removed),
+  EVENT_GONE(R.string.events_overview_notice_gone),
 }
 
 /**
@@ -113,6 +180,8 @@ object EventsOverviewScreenTestTags {
  * @param onSelectEvent Called when the user clicks on an [Event] card.
  * @param onJoinEvent Called when the user clicks on the "Join" button.
  * @param onAddEvent Called when the user clicks on the "Create" button.
+ * @param notice Why the user was sent back here, shown until dismissed; `null` shows nothing.
+ * @param onNoticeDismissed Called when the user dismisses the [notice].
  */
 @Composable
 fun EventsOverviewScreen(
@@ -120,6 +189,8 @@ fun EventsOverviewScreen(
     onSelectEvent: (Event) -> Unit = {},
     onJoinEvent: () -> Unit = {},
     onAddEvent: () -> Unit = {},
+    notice: EventsOverviewNotice? = null,
+    onNoticeDismissed: () -> Unit = {},
 ) {
   val uiState by eventsOverviewViewModel.uiState.collectAsState()
 
@@ -141,6 +212,8 @@ fun EventsOverviewScreen(
       onSelectEvent = onSelectEvent,
       onJoinEvent = onJoinEvent,
       onAddEvent = onAddEvent,
+      notice = notice,
+      onNoticeDismissed = onNoticeDismissed,
   )
 }
 
@@ -153,6 +226,8 @@ fun EventsOverviewScreen(
  * @param onSelectEvent Called when the user clicks on an [Event] card.
  * @param onJoinEvent Called when the user clicks on the "Join" button.
  * @param onAddEvent Called when the user clicks on the "Create" button.
+ * @param notice Why the user was sent back here, shown until dismissed; `null` shows nothing.
+ * @param onNoticeDismissed Called when the user clicks on "Dismiss" in the [notice].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +238,8 @@ fun EventsOverviewContent(
     onSelectEvent: (Event) -> Unit = {},
     onJoinEvent: () -> Unit = {},
     onAddEvent: () -> Unit = {},
+    notice: EventsOverviewNotice? = null,
+    onNoticeDismissed: () -> Unit = {},
 ) {
   Scaffold(
       topBar = {
@@ -186,14 +263,27 @@ fun EventsOverviewContent(
           )
         }
       },
+      snackbarHost = {
+        if (notice != null) {
+          NoticeSnackbar(
+              message = stringResource(notice.message),
+              actionLabel = stringResource(R.string.action_dismiss),
+              onAction = onNoticeDismissed,
+              modifier =
+                  Modifier.padding(horizontal = ScreenHorizontalPadding)
+                      .testTag(EventsOverviewScreenTestTags.NOTICE),
+              actionModifier = Modifier.testTag(EventsOverviewScreenTestTags.NOTICE_DISMISS),
+          )
+        }
+      },
   ) { pd ->
     Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize().padding(pd).padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(ContentSpacing),
+        modifier = Modifier.fillMaxSize().padding(pd).padding(top = ContentTopPadding),
     ) {
       Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          modifier = Modifier.padding(horizontal = 20.dp),
+          horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
+          modifier = Modifier.padding(horizontal = ScreenHorizontalPadding),
       ) {
         FilterChip(
             label = stringResource(R.string.events_overview_chip_ongoing),
@@ -224,7 +314,7 @@ fun EventsOverviewContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier =
-                Modifier.padding(horizontal = 20.dp)
+                Modifier.padding(horizontal = ScreenHorizontalPadding)
                     .testTag(EventsOverviewScreenTestTags.CONNECT_ACCOUNT_HINT),
         )
       }
@@ -282,8 +372,8 @@ private fun EmptyEventsState(
     onJoinEvent: () -> Unit,
     onAddEvent: () -> Unit,
 ) {
-  val buttonShape = RoundedCornerShape(12.dp)
-  val buttonPadding = PaddingValues(horizontal = 12.dp)
+  val buttonShape = RoundedCornerShape(EmptyButtonCornerRadius)
+  val buttonPadding = PaddingValues(horizontal = EmptyButtonHorizontalPadding)
   EmptyState(
       icon = R.drawable.ic_event,
       title = stringResource(R.string.events_overview_empty_title),
@@ -303,15 +393,15 @@ private fun EmptyEventsState(
                   containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                   contentColor = MaterialTheme.colorScheme.onSurface,
               ),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+          border = BorderStroke(JoinButtonBorderWidth, MaterialTheme.colorScheme.outline),
           contentPadding = buttonPadding,
           modifier =
               Modifier.fillMaxWidth()
-                  .height(52.dp)
+                  .height(EmptyButtonHeight)
                   .testTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON),
       ) {
         Icon(painter = painterResource(R.drawable.ic_groups), contentDescription = null)
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(EmptyButtonIconSpacing))
         Text(
             text = stringResource(R.string.events_overview_join),
             style = MaterialTheme.typography.labelLarge,
@@ -331,11 +421,11 @@ private fun EmptyEventsState(
           contentPadding = buttonPadding,
           modifier =
               Modifier.weight(1f)
-                  .height(52.dp)
+                  .height(EmptyButtonHeight)
                   .testTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON),
       ) {
         Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null)
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(EmptyButtonIconSpacing))
         Text(
             text = stringResource(R.string.events_overview_create),
             style = MaterialTheme.typography.labelLarge,
@@ -368,16 +458,16 @@ private fun EventActionsMenu(
 
   Column(
       horizontalAlignment = Alignment.End,
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(ActionsMenuSpacing),
   ) {
     AnimatedVisibility(
         visible = expanded,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
+        enter = fadeIn() + slideInVertically { it / MENU_SLIDE_OFFSET_DIVISOR },
+        exit = fadeOut() + slideOutVertically { it / MENU_SLIDE_OFFSET_DIVISOR },
     ) {
       Column(
           horizontalAlignment = Alignment.End,
-          verticalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(ActionsMenuSpacing),
       ) {
         EventActionButton(
             label = stringResource(R.string.events_overview_join),
@@ -462,7 +552,7 @@ private fun EventActionButton(
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 private fun EventItem(event: Event, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(20.dp)
+  val shape = RoundedCornerShape(EventCardCornerRadius)
   val hasImage = event.imageUrl.isNotBlank()
   Column(
       modifier =
@@ -470,7 +560,7 @@ private fun EventItem(event: Event, onClick: () -> Unit) {
               .fillMaxWidth()
               .clip(shape)
               .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-              .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+              .border(EventCardBorderWidth, MaterialTheme.colorScheme.outlineVariant, shape)
               .clickable(onClick = onClick),
   ) {
     if (hasImage) {
@@ -483,7 +573,7 @@ private fun EventItem(event: Event, onClick: () -> Unit) {
                 Box(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .height(150.dp)
+                            .height(ImagePlaceholderHeight)
                             .background(MaterialTheme.colorScheme.outlineVariant),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -499,23 +589,23 @@ private fun EventItem(event: Event, onClick: () -> Unit) {
                 Box(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .height(150.dp)
+                            .height(ImagePlaceholderHeight)
                             .background(MaterialTheme.colorScheme.outlineVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                   CircularProgressIndicator(
-                      modifier = Modifier.size(24.dp),
+                      modifier = Modifier.size(ImageSpinnerSize),
                       color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      strokeWidth = 2.dp,
+                      strokeWidth = ImageSpinnerStrokeWidth,
                   )
                 }
               },
-          modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+          modifier = Modifier.fillMaxWidth().heightIn(max = ImageMaxHeight),
       )
     }
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(EventCardTextSpacing),
+        modifier = Modifier.padding(EventCardPadding),
     ) {
       Text(
           text = event.title,
