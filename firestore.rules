@@ -1,19 +1,426 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 rules_version = '2';
 
+// The roles and permissions mirror Role.kt and Permission.kt: each role holds every permission of
+// the roles below it, so a permission is a minimum rank. These ranks and thresholds must change
+// with Role.kt.
+//
+// Events, tasks and users are readable by every signed-in user: joining by code queries the events
+// by `joinCode` as a non-member, and reading an event reads all its tasks and members, visitors
+// included.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // This rule allows anyone with your Firestore database reference to view, edit,
-    // and delete all data in your Firestore database. It is useful for getting
-    // started, but it is configured to expire after 30 days because it
-    // leaves your app open to attackers. At that time, all client
-    // requests to your Firestore database will be denied.
-    //
-    // Make sure to write security rules for your app before that time, or else
-    // all client requests to your Firestore database will be denied until you Update
-    // your rules
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    // The rank of a role, or -1 for no role (not a member).
+    function rankOf(role) {
+      return {'VISITOR': 0, 'STAFF': 1, 'TEAM_LEAD': 2, 'STAFF_MANAGER': 3, 'ADMIN': 4, 'OWNER': 5}
+          .get(role, -1);
+    }
+
+    // The minimum rank holding each group of permissions of Role.kt.
+    function STAFF() { return 1; }          // CAN_SEE_TASK, CAN_TAKE_TASK, CAN_MARK_TAKEN_TASK_DONE, CAN_SEE_CHAT, CAN_SEE_AR
+    function TEAM_LEAD() { return 2; }      // CAN_CREATE/EDIT/DELETE_TASK, announcements
+    function STAFF_MANAGER() { return 3; }  // CAN_EDIT_EVENT, CAN_MANAGE_ROLES, CAN_CREATE_CHAT
+    function ADMIN() { return 4; }          // CAN_KICK_MEMBER
+    function OWNER() { return 5; }          // CAN_DELETE_EVENT
+
+    function rankIn(eventData, userId) {
+      return rankOf(eventData.get('roles', {}).get(userId, ''));
+    }
+
+    // The rank of the signed-in user in event [eventId]; an event that does not exist denies.
+    function myRank(eventId) {
+      return rankIn(get(/databases/$(database)/documents/events/$(eventId)).data, me());
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function changesOnly(keys) {
+      return changedKeys().hasOnly(keys);
+    }
+
+    // How many times [value] is in [values].
+    function countOf(values, value) {
+      return values.size() - values.removeAll([value]).size();
+    }
+
+    // Whether [key] changes in this update.
+    function changes(key) {
+      return key in changedKeys();
+    }
+
+    function noDuplicates(values) {
+      return values.toSet().size() == values.size();
+    }
+
+    function isNonBlankString(value) {
+      return value is string && value.trim().size() > 0;
+    }
+
+    function roleNames() {
+      return ['VISITOR', 'STAFF', 'TEAM_LEAD', 'STAFF_MANAGER', 'ADMIN', 'OWNER'];
+    }
+
+    // ---------------------------------------------------------------- events
+    match /events/{eventId} {
+      allow read: if signedIn();
+
+      // Also the undo of a failed deletion, by the owner.
+      allow create: if signedIn()
+          && request.resource.data.eventId == eventId
+          && request.resource.data.ownerId == me()
+          && request.resource.data.roles.get(me(), '') == 'OWNER'
+          && me() in request.resource.data.members
+          && isValidEvent(request.resource.data);
+
+      allow delete: if signedIn() && rankIn(resource.data, me()) >= OWNER();
+
+      // editEvent writes the whole event, so only the fields that change are compared. Every
+      // operation of the DataRepository changes one group of fields alone.
+      allow update: if signedIn() && hasValidChangedEventFields() && (
+          changedKeys().size() == 0
+          || isDetailsEdit()
+          || (changesOnly(['tasks']) && rankIn(resource.data, me()) >= TEAM_LEAD())
+          || isAnnouncementsChange()
+          || (changesOnly(['chatIds']) && rankIn(resource.data, me()) >= STAFF_MANAGER())
+          || isJoin()
+          || isLeave()
+          || isRoleChange()
+      );
+
+      // The fields an event is stored with (Event.toStoredData), as the rules of Event hold them,
+      // so that no writer makes the event unreadable.
+      function isValidEvent(d) {
+        return isNonBlankString(d.title)
+            && d.description is string
+            && d.startDate is string
+            && d.endDate is string
+            && (d.location == null || d.location is map)
+            && d.closed is bool
+            && d.imageUrl is string
+            && d.tasks is list && noDuplicates(d.tasks)
+            && d.chatIds is list && noDuplicates(d.chatIds)
+            && d.announcements is list && d.announcements.size() <= 100
+            && d.members is list && noDuplicates(d.members)
+            && d.roles is map
+            && d.roles.keys().toSet() == d.members.toSet()
+            && d.roles.values().hasOnly(roleNames())
+            && countOf(d.roles.values(), 'OWNER') == 1;
+      }
+
+      // The same checks on the fields an update changes: an event stored before a rule existed is
+      // still written by the actions that do not touch the field.
+      function hasValidChangedEventFields() {
+        let d = request.resource.data;
+        return (!changes('title') || isNonBlankString(d.title))
+            && (!changes('description') || d.description is string)
+            && (!changes('startDate') || d.startDate is string)
+            && (!changes('endDate') || d.endDate is string)
+            && (!changes('location') || d.location == null || d.location is map)
+            && (!changes('closed') || d.closed is bool)
+            && (!changes('imageUrl') || d.imageUrl is string)
+            && (!changes('tasks') || hasValidTasks())
+            && (!changes('chatIds') || (d.chatIds is list && noDuplicates(d.chatIds)))
+            && (!changes('announcements')
+                || (d.announcements is list && d.announcements.size() <= 100))
+            && (!changes('roles') || d.roles.values().hasOnly(roleNames()));
+      }
+
+      // A task listed by the event must exist and belong to it, or the event cannot be read: the
+      // one task addTask adds was stored just before.
+      function hasValidTasks() {
+        let after = request.resource.data.tasks;
+        let added = after.removeAll(resource.data.get('tasks', []));
+        return after is list
+            && noDuplicates(after)
+            && (added.size() == 0
+                || (added.size() == 1
+                    && get(/databases/$(database)/documents/tasks/$(added[0])).data.eventId
+                        == eventId));
+      }
+
+      function isDetailsEdit() {
+        return changesOnly(['title', 'description', 'startDate', 'endDate', 'location', 'closed',
+                            'imageUrl'])
+            && rankIn(resource.data, me()) >= STAFF_MANAGER();
+      }
+
+      // Adding, editing, pinning and deleting an announcement. Which one changed cannot be told
+      // apart in a list, so a TEAM_LEAD may change those of others too.
+      function isAnnouncementsChange() {
+        return changesOnly(['announcements'])
+            && rankIn(resource.data, me()) >= TEAM_LEAD();
+      }
+
+      function rolesChangedOnlyFor(userId) {
+        return request.resource.data.roles.diff(resource.data.roles).affectedKeys()
+            .hasOnly([userId]);
+      }
+
+      // joinEvent: a user who is not a member adds themselves, as a VISITOR.
+      function isJoin() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return changesOnly(['members', 'roles'])
+            && !(me() in before.members)
+            && after.members == before.members.concat([me()])
+            && rolesChangedOnlyFor(me())
+            && after.roles.get(me(), '') == 'VISITOR';
+      }
+
+      // quitEvent (a member but the owner leaves) and kickMember (an ADMIN or above removes a
+      // member of a lower role). The member removed is the only one gone from `members`.
+      function isLeave() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let gone = before.members.removeAll(after.members);
+        return changesOnly(['members', 'roles'])
+            && gone.size() == 1
+            && after.members == before.members.removeAll(gone)
+            && rolesChangedOnlyFor(gone[0])
+            && !(gone[0] in after.roles)
+            && gone[0] != before.ownerId
+            && (gone[0] == me()
+                || (rankIn(before, me()) >= ADMIN()
+                    && rankIn(before, me()) > rankIn(before, gone[0])));
+      }
+
+      // changeRole: a STAFF_MANAGER or above changes the role of one member, whose role before and
+      // after are both below theirs. The member is not known by name, so no role at or above the
+      // rank of the actor may gain or lose a member.
+      function isRoleChange() {
+        let before = resource.data.roles;
+        let after = request.resource.data.roles;
+        let rank = rankIn(resource.data, me());
+        return changesOnly(['roles'])
+            && rank >= STAFF_MANAGER()
+            && after.diff(before).changedKeys().size() == 1
+            && after.diff(before).addedKeys().size() == 0
+            && after.diff(before).removedKeys().size() == 0
+            && countOf(before.values(), 'OWNER') == countOf(after.values(), 'OWNER')
+            && (rank > ADMIN()
+                || countOf(before.values(), 'ADMIN') == countOf(after.values(), 'ADMIN'))
+            && (rank > STAFF_MANAGER()
+                || countOf(before.values(), 'STAFF_MANAGER')
+                    == countOf(after.values(), 'STAFF_MANAGER'));
+      }
+    }
+
+    // ----------------------------------------------------------------- tasks
+    match /tasks/{taskId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+          && request.resource.data.taskId == taskId
+          && isValidTask(request.resource.data)
+          && myRank(request.resource.data.eventId) >= TEAM_LEAD();
+
+      allow delete: if signedIn() && myRank(resource.data.eventId) >= TEAM_LEAD();
+
+      allow update: if signedIn()
+          && request.resource.data.eventId == resource.data.eventId
+          && isValidTask(request.resource.data)
+          && (
+              changedKeys().size() == 0
+              || myRank(resource.data.eventId) >= TEAM_LEAD()
+              || isTake()
+              || isGiveBack()
+              || isMarkDone()
+          );
+
+      // The fields a task is stored with (Task.toStoredData), as the rules of Task hold them.
+      function isValidTask(d) {
+        return d.get('taskId', taskId) == taskId
+            && d.eventId is string
+            && isNonBlankString(d.title)
+            && d.description is string
+            && (d.startTime == null || d.startTime is string)
+            && (d.endTime == null || d.endTime is string)
+            && (d.estimatedTime == null || d.estimatedTime is int)
+            && (d.location == null || d.location is map)
+            && d.priority in ['NONE', 'LOW', 'MEDIUM', 'HIGH', 'URGENT']
+            && d.maxAssign is int && d.maxAssign >= 1
+            && d.assignees is list && noDuplicates(d.assignees)
+            && d.assignees.size() <= d.maxAssign
+            && d.takenAt is map
+            && (d.spot == null || d.spot is map)
+            && d.completed is bool
+            && d.ownerId is string
+            && (d.voiceNote == null || d.voiceNote is map);
+      }
+
+      // joinTask: a STAFF or above adds themselves to a task that is not done nor full.
+      function isTake() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return changesOnly(['assignees', 'takenAt'])
+            && myRank(before.eventId) >= STAFF()
+            && !before.get('completed', false)
+            && !(me() in before.assignees)
+            && before.assignees.size() < before.get('maxAssign', 1)
+            && after.assignees == before.assignees.concat([me()])
+            && after.takenAt.diff(before.get('takenAt', {})).affectedKeys().hasOnly([me()])
+            && after.takenAt[me()] is string;
+      }
+
+      // quitTask, and quitEvent once the member already left the event: anyone may remove
+      // themselves.
+      function isGiveBack() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return changesOnly(['assignees', 'takenAt'])
+            && me() in before.assignees
+            && after.assignees == before.assignees.removeAll([me()])
+            && after.takenAt.diff(before.get('takenAt', {})).affectedKeys().hasOnly([me()])
+            && !(me() in after.takenAt);
+      }
+
+      // markTaskDone: an assignee with CAN_MARK_TAKEN_TASK_DONE.
+      function isMarkDone() {
+        return changesOnly(['completed'])
+            && request.resource.data.completed == true
+            && me() in resource.data.assignees
+            && myRank(resource.data.eventId) >= STAFF();
+      }
+    }
+
+    // ----------------------------------------------------------------- users
+    match /users/{userId} {
+      // Members, assignees and authors are shown by their profile to the other users.
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+          && me() == userId
+          && isValidUser(request.resource.data)
+          && request.resource.data.get('joinedEvents', []).size() == 0
+          && request.resource.data.get('tasksAssigned', []).size() == 0;
+
+      // Never: an event that lists a deleted member cannot be read anymore.
+      allow delete: if false;
+
+      allow update: if signedIn()
+          && isValidUser(request.resource.data)
+          && (me() == userId || isIndexShrink() || isTaskAssigned());
+
+      // The fields a user is stored with (UsersRepositoryFirebase.toFirestoreData).
+      function isValidUser(d) {
+        return d.get('name', '') is string
+            && d.get('surname', '') is string
+            && d.get('email', '') is string
+            && (d.get('profilePictureUrl', null) == null || d.profilePictureUrl is string)
+            && d.get('joinedEvents', []) is list
+            && d.get('tasksAssigned', []) is list;
+      }
+
+      // Another user only changes the lists of events and tasks: deleting a task or an event,
+      // kicking a member or changing their role removes entries.
+      function isIndexShrink() {
+        return changesOnly(['joinedEvents', 'tasksAssigned'])
+            && resource.data.get('joinedEvents', []).toSet()
+                .hasAll(request.resource.data.joinedEvents)
+            && resource.data.get('tasksAssigned', []).toSet()
+                .hasAll(request.resource.data.tasksAssigned);
+      }
+
+      // addTask: whoever creates the task appends it to the tasks of its owner and assignees.
+      function isTaskAssigned() {
+        let before = resource.data.get('tasksAssigned', []);
+        let after = request.resource.data.tasksAssigned;
+        let task = get(/databases/$(database)/documents/tasks/$(after[after.size() - 1])).data;
+        return changesOnly(['tasksAssigned'])
+            && after.size() == before.size() + 1
+            && (before.size() == 0 || after[0:before.size()] == before)
+            && (task.ownerId == userId || userId in task.assignees)
+            && myRank(task.eventId) >= TEAM_LEAD();
+      }
+    }
+
+    // ----------------------------------------------------------------- chats
+    match /chats/{chatId} {
+      // Every member of the event, whatever their role: leaving an event queries its chats.
+      // A chat that does not exist yet is read by the transaction that creates it.
+      allow read: if signedIn() && (resource == null || myRank(resource.data.eventId) >= 0);
+
+      allow create: if signedIn()
+          && request.resource.data.chatId == chatId
+          && isValidChat(request.resource.data)
+          && myRank(request.resource.data.eventId) >= STAFF_MANAGER();
+
+      allow delete: if signedIn() && myRank(resource.data.eventId) >= STAFF_MANAGER();
+
+      allow update: if signedIn()
+          && request.resource.data.eventId == resource.data.eventId
+          && isValidChat(request.resource.data)
+          && (
+              changedKeys().size() == 0
+              || (changesOnly(['name', 'members'])
+                  && myRank(resource.data.eventId) >= STAFF_MANAGER())
+              || isMessagesChange()
+              || isLeaveChat()
+          );
+
+      // The fields a chat is stored with, as the rules of Chat hold them. A chat stored without a
+      // name is named "General".
+      function isValidChat(d) {
+        let name = d.get('name', 'General');
+        let members = d.get('members', []);
+        return d.get('chatId', chatId) == chatId
+            && d.eventId is string
+            && isNonBlankString(name) && name.size() <= 80
+            && members is list && noDuplicates(members)
+            && d.get('messages', []) is list;
+      }
+
+      // Sending or deleting a message. Who wrote the message cannot be checked in a list.
+      function isMessagesChange() {
+        return changesOnly(['messages'])
+            && myRank(resource.data.eventId) >= STAFF()
+            && (chatId == resource.data.eventId
+                || resource.data.get('members', []).size() == 0
+                || me() in resource.data.get('members', []));
+      }
+
+      // Leaving the event, once the member already left it: anyone may remove themselves.
+      function isLeaveChat() {
+        return changesOnly(['members'])
+            && me() in resource.data.members
+            && request.resource.data.members == resource.data.members.removeAll([me()]);
+      }
+    }
+
+    // ---------------------------------------------------- site areas and objects
+    match /mapContents/{eventId}/{kind}/{itemId} {
+      function isKnownKind() {
+        return kind in ['areas', 'objects'];
+      }
+
+      // An area (SiteArea.toMap) or an object (PlacedObject.toMap) of this event, under its own id.
+      function isValidItem(d) {
+        return d.eventId == eventId
+            && isNonBlankString(d.name) && d.name.size() <= 40
+            && ((kind == 'areas' && d.areaId == itemId)
+                || (kind == 'objects' && d.objectId == itemId));
+      }
+
+      // CAN_SEE_AR; a missing document is read by the transaction that creates it.
+      allow read: if signedIn() && isKnownKind() && myRank(eventId) >= STAFF();
+
+      // Editing the layout counts as editing the event (CAN_EDIT_EVENT).
+      allow create, update: if signedIn() && isKnownKind()
+          && isValidItem(request.resource.data)
+          && myRank(eventId) >= STAFF_MANAGER();
+
+      allow delete: if signedIn() && isKnownKind() && myRank(eventId) >= STAFF_MANAGER();
     }
   }
 }
