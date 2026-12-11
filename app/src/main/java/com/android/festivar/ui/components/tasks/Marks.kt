@@ -1,5 +1,6 @@
 // Written with the help of an AI coding assistant and reviewed line by line by the author.
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.tasks
 
 import androidx.compose.foundation.background
@@ -30,6 +31,27 @@ private const val CHIP_CORNER_RATIO = 7f / 24f
 /** The size of the mark on a pin chip as a share of the chip. */
 private const val CHIP_MARK_RATIO = 2f / 3f
 
+/** The default size of a task pin. */
+private val DefaultTaskPinSize = 24.dp
+
+/** The intrinsic width and height of the mark vectors. */
+private val MarkVectorSize = 24.dp
+
+/** The side of the square viewport in which the mark vectors are drawn. */
+private const val MARK_VIEWPORT_SIDE = 24f
+
+/** The stroke width of the check mark, in viewport units. */
+private const val CHECK_MARK_STROKE_WIDTH = 2.6f
+
+/** The stroke width of the pennant's pole, in viewport units. */
+private const val POLE_STROKE_WIDTH = 2.4f
+
+/** The stroke width of the outline of the pennant's flag, in viewport units. */
+private const val FLAG_STROKE_WIDTH = 1.2f
+
+/** The stroke width of the pennant's ground ring, in viewport units. */
+private const val RING_STROKE_WIDTH = 2.2f
+
 /**
  * Which pin this is, which decides its drawing and what a screen reader says for it. "Open" is the
  * bare pennant in `onSurface`. "Mine" (`onPrimary` on `primary`), "taken" (ink on amber) and "done"
@@ -50,7 +72,7 @@ enum class PinKind(val description: Int) {
 fun TaskPin(
     modifier: Modifier = Modifier,
     kind: PinKind = PinKind.STRUCTURE,
-    size: Dp = 24.dp,
+    size: Dp = DefaultTaskPinSize,
     contentDescription: String? = null,
 ) {
   val scheme = MaterialTheme.colorScheme
@@ -88,11 +110,17 @@ fun TaskPin(
 
 // A check mark for a done task. The black is a placeholder: Icon tints the whole vector.
 private val CheckMark: ImageVector =
-    ImageVector.Builder("CheckMark", 24.dp, 24.dp, 24f, 24f)
+    ImageVector.Builder(
+            "CheckMark",
+            MarkVectorSize,
+            MarkVectorSize,
+            MARK_VIEWPORT_SIDE,
+            MARK_VIEWPORT_SIDE,
+        )
         .apply {
           path(
               stroke = SolidColor(Color.Black),
-              strokeLineWidth = 2.6f,
+              strokeLineWidth = CHECK_MARK_STROKE_WIDTH,
               strokeLineCap = StrokeCap.Round,
               strokeLineJoin = StrokeJoin.Round,
           ) {
@@ -105,11 +133,17 @@ private val CheckMark: ImageVector =
 
 // Pole, flag and ground ring. The black is a placeholder: Icon tints the whole vector.
 private val Pennant: ImageVector =
-    ImageVector.Builder("Pennant", 24.dp, 24.dp, 24f, 24f)
+    ImageVector.Builder(
+            "Pennant",
+            MarkVectorSize,
+            MarkVectorSize,
+            MARK_VIEWPORT_SIDE,
+            MARK_VIEWPORT_SIDE,
+        )
         .apply {
           path(
               stroke = SolidColor(Color.Black),
-              strokeLineWidth = 2.4f,
+              strokeLineWidth = POLE_STROKE_WIDTH,
               strokeLineCap = StrokeCap.Round,
           ) {
             moveTo(9.2f, 3.2f)
@@ -118,7 +152,7 @@ private val Pennant: ImageVector =
           path(
               fill = SolidColor(Color.Black),
               stroke = SolidColor(Color.Black),
-              strokeLineWidth = 1.2f,
+              strokeLineWidth = FLAG_STROKE_WIDTH,
               strokeLineJoin = StrokeJoin.Round,
           ) {
             moveTo(9.2f, 3.2f)
@@ -126,7 +160,7 @@ private val Pennant: ImageVector =
             lineTo(9.2f, 12.6f)
             close()
           }
-          path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f) {
+          path(stroke = SolidColor(Color.Black), strokeLineWidth = RING_STROKE_WIDTH) {
             moveTo(4.6f, 19.6f)
             arcToRelative(4.6f, 2.3f, 0f, true, false, 9.2f, 0f)
             arcToRelative(4.6f, 2.3f, 0f, true, false, -9.2f, 0f)

@@ -23,22 +23,43 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 
+/** The corner radius of the dialog card. */
+private val DialogCornerRadius = 20.dp
+
+/** The padding of the dialog content on its start, top and bottom sides. */
+private val DialogContentPadding = 20.dp
+
+/** The padding of the dialog content on its end side, where the close button sits. */
+private val DialogContentEndPadding = 12.dp
+
+/** The size of the close button. */
+private val CloseButtonSize = 40.dp
+
 /** The rounded card of the custom dialogs, e.g. [MemberDialog] and [OptionPickerDialog]. */
 @Composable
 internal fun DialogSurface(modifier: Modifier, content: @Composable () -> Unit) {
   Surface(
       modifier = modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(20.dp),
+      shape = RoundedCornerShape(DialogCornerRadius),
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
   ) {
-    Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 12.dp, bottom = 20.dp)) { content() }
+    Column(
+        Modifier.padding(
+            start = DialogContentPadding,
+            top = DialogContentPadding,
+            end = DialogContentEndPadding,
+            bottom = DialogContentPadding,
+        )
+    ) {
+      content()
+    }
   }
 }
 
 /** The close button at the top right of the custom dialogs. */
 @Composable
 internal fun DialogCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-  IconButton(onClick = onClick, modifier = modifier.size(40.dp)) {
+  IconButton(onClick = onClick, modifier = modifier.size(CloseButtonSize)) {
     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
   }
 }

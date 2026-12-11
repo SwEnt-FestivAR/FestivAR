@@ -119,6 +119,36 @@ private val REMOVE_BADGE_OVERHANG = 8.dp
 private val REMOVE_BADGE_ICON_SIZE = 14.dp
 private const val DISABLED_CONTENT_ALPHA = 0.38f
 
+/** How long the screen stays open once the chat is unavailable, in milliseconds. */
+private const val UNAVAILABLE_CHAT_EXIT_DELAY_MS = 1_500L
+
+/** Horizontal padding of the error row, message list and composer. */
+private val EdgeHorizontalPadding = 16.dp
+
+/** Vertical padding of the error row, message list and composer. */
+private val EdgeVerticalPadding = 8.dp
+
+/** Space between the error text and the retry button. */
+private val ErrorRowSpacing = 12.dp
+
+/** Size of the loading indicator shown before the chat loads. */
+private val LoadingIndicatorSize = 32.dp
+
+/** Padding around the empty chat message. */
+private val EmptyStatePadding = 32.dp
+
+/** Space between two items of the message list. */
+private val MessageSpacing = 4.dp
+
+/** Vertical padding around a date header. */
+private val DateHeaderVerticalPadding = 12.dp
+
+/** Space between the composer's buttons and the input field. */
+private val ComposerButtonSpacing = 4.dp
+
+/** Corner radius of the message input field. */
+private val InputFieldCorner = 24.dp
+
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
   const val BACK_BUTTON = "chatScreenBackButton"
@@ -159,7 +189,7 @@ fun ChatScreen(
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopPolling() }
   LaunchedEffect(uiState.isChatUnavailable) {
     if (uiState.isChatUnavailable) {
-      delay(1_500)
+      delay(UNAVAILABLE_CHAT_EXIT_DELAY_MS)
       onBack()
     }
   }
@@ -503,8 +533,10 @@ private fun ChatErrorMessage(
 ) {
   errorMsg?.let { errorRes ->
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(horizontal = EdgeHorizontalPadding, vertical = EdgeVerticalPadding),
+        horizontalArrangement = Arrangement.spacedBy(ErrorRowSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -547,14 +579,14 @@ private fun ChatBodyContent(
         contentAlignment = Alignment.Center,
     ) {
       CircularProgressIndicator(
-          modifier = Modifier.size(32.dp).testTag(ChatScreenTestTags.LOADING),
+          modifier = Modifier.size(LoadingIndicatorSize).testTag(ChatScreenTestTags.LOADING),
       )
     }
   } else {
     state.chat?.let { chat ->
       if (chat.messages.isEmpty()) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
+            modifier = Modifier.fillMaxSize().padding(EmptyStatePadding),
             contentAlignment = Alignment.Center,
         ) {
           Text(
@@ -623,8 +655,9 @@ private fun ChatMessagesList(
                 if (heldMessageId != null) detectTapGestures { onHoldMessage(null) }
               }
               .testTag(ChatScreenTestTags.MESSAGE_LIST),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
+      contentPadding =
+          PaddingValues(horizontal = EdgeHorizontalPadding, vertical = EdgeVerticalPadding),
+      verticalArrangement = Arrangement.spacedBy(MessageSpacing),
   ) {
     groupedMessages.forEach { (date, messagesInDay) ->
       item(key = "date_$date") {
@@ -638,7 +671,7 @@ private fun ChatMessagesList(
             modifier =
                 fadedIfHolding
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp)
+                    .padding(vertical = DateHeaderVerticalPadding)
                     .testTag(ChatScreenTestTags.dateHeader(date.toString())),
             contentAlignment = Alignment.Center,
         ) {
@@ -777,7 +810,8 @@ private fun ChatInputBar(
       // The extra room lets the remove badge sit over the corner of the thumbnail
       Box(
           modifier =
-              Modifier.padding(horizontal = 16.dp).size(THUMBNAIL_SIZE + REMOVE_BADGE_OVERHANG),
+              Modifier.padding(horizontal = EdgeHorizontalPadding)
+                  .size(THUMBNAIL_SIZE + REMOVE_BADGE_OVERHANG),
       ) {
         GlideImage(
             model = selectedImageUri,
@@ -812,7 +846,9 @@ private fun ChatInputBar(
       }
     }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(horizontal = EdgeHorizontalPadding, vertical = EdgeVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       IconButton(
@@ -827,11 +863,11 @@ private fun ChatInputBar(
                 if (canAttach) {
                   MaterialTheme.colorScheme.primary
                 } else {
-                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_CONTENT_ALPHA)
                 },
         )
       }
-      Spacer(Modifier.width(4.dp))
+      Spacer(Modifier.width(ComposerButtonSpacing))
       IconButton(
           onClick = onMicClick,
           enabled = canRecord,
@@ -844,11 +880,11 @@ private fun ChatInputBar(
                 if (canRecord) {
                   MaterialTheme.colorScheme.primary
                 } else {
-                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                  MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_CONTENT_ALPHA)
                 },
         )
       }
-      Spacer(Modifier.width(4.dp))
+      Spacer(Modifier.width(ComposerButtonSpacing))
       OutlinedTextField(
           value = textInput,
           onValueChange = { onTextInputChange(it.take(CHAT_MESSAGE_MAX_LENGTH)) },
@@ -856,7 +892,7 @@ private fun ChatInputBar(
           placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.INPUT_FIELD),
-          shape = RoundedCornerShape(24.dp),
+          shape = RoundedCornerShape(InputFieldCorner),
           supportingText = {
             Text(
                 stringResource(

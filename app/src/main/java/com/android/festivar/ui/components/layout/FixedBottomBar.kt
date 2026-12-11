@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.layout
 
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,15 @@ import com.android.festivar.ui.theme.AppTheme
 /** The space on the left and on the right of the content of a [FixedBottomBar]. */
 private val FixedBottomBarHorizontalPadding = 20.dp
 
+/** The space above the content of a [FixedBottomBar]. */
+private val FixedBottomBarTopPadding = 8.dp
+
+/** The space below the content of a [FixedBottomBar]. */
+private val FixedBottomBarBottomPadding = 24.dp
+
+/** The gap between the items of the content of a [FixedBottomBar]. */
+private val FixedBottomBarSpacing = 8.dp
+
 /**
  * A bar fixed to the bottom of a screen, above the system navigation bar, holding [content]. The
  * space of [windowInsets] (the navigation bar by default) is kept free below the content. It keeps
@@ -40,11 +50,11 @@ fun FixedBottomBar(
         Modifier.windowInsetsPadding(windowInsets)
             .padding(
                 start = FixedBottomBarHorizontalPadding,
-                top = 8.dp,
+                top = FixedBottomBarTopPadding,
                 end = FixedBottomBarHorizontalPadding,
-                bottom = 24.dp,
+                bottom = FixedBottomBarBottomPadding,
             ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(FixedBottomBarSpacing),
         content = content,
     )
   }

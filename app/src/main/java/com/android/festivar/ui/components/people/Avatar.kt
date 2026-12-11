@@ -32,6 +32,18 @@ import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 
+/** The number of letters of the initials taken from a name alone or a surname alone. */
+private const val SINGLE_NAME_INITIALS = 2
+
+/** The default size of an avatar. */
+private val AvatarSize = 32.dp
+
+/** The width of the ring around an avatar. */
+private val AvatarBorderWidth = 2.dp
+
+/** The size of the person icon of an avatar without initials. */
+private val PersonIconSize = 20.dp
+
 object AvatarTestTags {
   const val PERSON_ICON = "avatarPersonIcon"
   const val PROFILE_PICTURE = "avatarProfilePicture"
@@ -50,8 +62,8 @@ internal fun initials(user: User): String? {
   val letters =
       when {
         name.isNotEmpty() && surname.isNotEmpty() -> "${name.first()}${surname.first()}"
-        name.isNotEmpty() -> name.take(2)
-        surname.isNotEmpty() -> surname.take(2)
+        name.isNotEmpty() -> name.take(SINGLE_NAME_INITIALS)
+        surname.isNotEmpty() -> surname.take(SINGLE_NAME_INITIALS)
         else -> null
       }
   return letters?.uppercase()
@@ -75,10 +87,14 @@ fun Avatar(user: User, modifier: Modifier = Modifier, onClick: (() -> Unit)? = n
       contentAlignment = Alignment.Center,
       modifier =
           modifier
-              .size(32.dp)
+              .size(AvatarSize)
               .clip(CircleShape)
               .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-              .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+              .border(
+                  AvatarBorderWidth,
+                  MaterialTheme.colorScheme.surfaceContainerLowest,
+                  CircleShape,
+              )
               .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
   ) {
     if (!profilePictureUrl.isNullOrBlank()) {
@@ -103,7 +119,7 @@ private fun AvatarFallback(initials: String?) {
         painter = painterResource(R.drawable.ic_person),
         contentDescription = "User avatar",
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp).testTag(AvatarTestTags.PERSON_ICON),
+        modifier = Modifier.size(PersonIconSize).testTag(AvatarTestTags.PERSON_ICON),
     )
   } else {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

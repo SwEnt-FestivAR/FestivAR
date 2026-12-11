@@ -59,6 +59,51 @@ import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.people.Avatar
 import com.android.festivar.ui.components.states.NoticeSnackbar
 
+/** Padding around the error snackbar. */
+private val SnackbarPadding = 16.dp
+
+/** Padding around the screen content. */
+private val ScreenPadding = 16.dp
+
+/** Space above the avatar. */
+private val AvatarTopSpacing = 16.dp
+
+/** Size of the profile avatar. */
+private val AvatarSize = 96.dp
+
+/** Size of the edit profile picture button. */
+private val EditPictureButtonSize = 28.dp
+
+/** Size of the icon inside the edit profile picture button. */
+private val EditPictureIconSize = 16.dp
+
+/** Space between the avatar and the email. */
+private val AvatarToEmailSpacing = 16.dp
+
+/** Space between the email and the name fields. */
+private val EmailToFieldsSpacing = 24.dp
+
+/** Vertical spacing between the name fields. */
+private val FieldSpacing = 12.dp
+
+/** Corner radius of the upgrade and sign out buttons. */
+private val ActionButtonCornerRadius = 12.dp
+
+/** Height of the upgrade, save and sign out buttons. */
+private val ActionButtonHeight = 48.dp
+
+/** Size of the loading indicator inside a button. */
+private val ButtonProgressSize = 16.dp
+
+/** Stroke width of the loading indicator inside a button. */
+private val ButtonProgressStrokeWidth = 2.dp
+
+/** Space between the fields and the save button. */
+private val FieldsToSaveSpacing = 16.dp
+
+/** Space between the save and sign out buttons. */
+private val SaveToSignOutSpacing = 12.dp
+
 /** Tags that the UI tests use to find the elements of the profile screen. */
 object ProfileScreenTestTags {
   const val TITLE = "profileTitle"
@@ -218,7 +263,7 @@ fun ProfileScreen(
       null -> {
         ProfileErrorSnackbar(
             snackbarHostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(SnackbarPadding),
         )
       }
     }
@@ -268,7 +313,7 @@ internal fun ProfileScreenContent(
     modifier: Modifier = Modifier,
 ) {
   Column(
-      modifier = modifier.fillMaxSize().padding(16.dp),
+      modifier = modifier.fillMaxSize().padding(ScreenPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     // Until the profile is loaded there is nothing to show or edit.
@@ -296,7 +341,7 @@ internal fun ProfileScreenContent(
         modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Spacer(modifier = Modifier.height(16.dp))
+      Spacer(modifier = Modifier.height(AvatarTopSpacing))
 
       // The avatar shows the saved user, so its initials only change once the changes are saved.
       // The email is shown under it and cannot be edited.
@@ -305,13 +350,14 @@ internal fun ProfileScreenContent(
             modifier = Modifier.testTag(ProfileScreenTestTags.AVATAR),
             contentAlignment = Alignment.BottomEnd,
         ) {
-          Avatar(user = user, modifier = Modifier.size(96.dp))
+          Avatar(user = user, modifier = Modifier.size(AvatarSize))
           IconButton(
               onClick = onEditProfilePictureClick,
               // Offline, a picture cannot be uploaded; the other fields can still be changed.
               enabled = !uiState.isSaving && LocalIsOnline.current,
               modifier =
-                  Modifier.size(28.dp).testTag(ProfileScreenTestTags.EDIT_PROFILE_PICTURE_BUTTON),
+                  Modifier.size(EditPictureButtonSize)
+                      .testTag(ProfileScreenTestTags.EDIT_PROFILE_PICTURE_BUTTON),
               colors =
                   androidx.compose.material3.IconButtonDefaults.iconButtonColors(
                       containerColor = MaterialTheme.colorScheme.primary,
@@ -321,11 +367,11 @@ internal fun ProfileScreenContent(
             Icon(
                 imageVector = Icons.Default.Create,
                 contentDescription = stringResource(R.string.profile_edit_picture),
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(EditPictureIconSize),
             )
           }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(AvatarToEmailSpacing))
         Text(
             text = user.email,
             style = MaterialTheme.typography.bodySmall,
@@ -334,7 +380,7 @@ internal fun ProfileScreenContent(
         )
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(EmailToFieldsSpacing))
 
       FestivarTextField(
           value = uiState.surname,
@@ -351,7 +397,7 @@ internal fun ProfileScreenContent(
         )
       }
 
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(FieldSpacing))
       FestivarTextField(
           value = uiState.name,
           onValueChange = onNameChange,
@@ -373,12 +419,17 @@ internal fun ProfileScreenContent(
       Button(
           onClick = onUpgradeClick,
           enabled = !uiState.isSaving,
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(ActionButtonCornerRadius),
           modifier =
-              Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.UPGRADE_BUTTON),
+              Modifier.fillMaxWidth()
+                  .height(ActionButtonHeight)
+                  .testTag(ProfileScreenTestTags.UPGRADE_BUTTON),
       ) {
         if (uiState.isLoading) {
-          CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+          CircularProgressIndicator(
+              modifier = Modifier.size(ButtonProgressSize),
+              strokeWidth = ButtonProgressStrokeWidth,
+          )
         } else {
           Text(
               text = stringResource(R.string.profile_anon_upgrade),
@@ -388,7 +439,7 @@ internal fun ProfileScreenContent(
       }
     }
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(FieldsToSaveSpacing))
 
     val guardedSave = rememberActionGuard(uiState.isSaving, onSaveClick)
     FestivarPrimaryButton(
@@ -399,9 +450,12 @@ internal fun ProfileScreenContent(
         onClick = guardedSave,
         enabled = uiState.canSave,
         isLoading = uiState.isSaving,
-        modifier = Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SAVE_BUTTON),
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(ActionButtonHeight)
+                .testTag(ProfileScreenTestTags.SAVE_BUTTON),
     )
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(SaveToSignOutSpacing))
 
     SignOutButton(
         onClick = onSignOutClick,
@@ -422,13 +476,18 @@ private fun SignOutButton(
   OutlinedButton(
       onClick = onClick,
       enabled = !isSigningOut && !signedOut && !isSaving,
-      shape = RoundedCornerShape(12.dp),
+      shape = RoundedCornerShape(ActionButtonCornerRadius),
       modifier =
-          Modifier.fillMaxWidth().height(48.dp).testTag(ProfileScreenTestTags.SIGN_OUT_BUTTON),
+          Modifier.fillMaxWidth()
+              .height(ActionButtonHeight)
+              .testTag(ProfileScreenTestTags.SIGN_OUT_BUTTON),
       colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
   ) {
     if (isSigningOut) {
-      CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+      CircularProgressIndicator(
+          modifier = Modifier.size(ButtonProgressSize),
+          strokeWidth = ButtonProgressStrokeWidth,
+      )
     } else {
       Text(text = stringResource(R.string.profile_sign_out))
     }

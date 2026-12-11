@@ -27,6 +27,21 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.theme.AppTheme
 
+/** The gap between an online-only control and the reason it is disabled. */
+private val ReasonTopPadding = 4.dp
+
+/** The horizontal padding of the offline banner. */
+private val BannerHorizontalPadding = 16.dp
+
+/** The vertical padding of the offline banner. */
+private val BannerVerticalPadding = 8.dp
+
+/** The gap between the icon and the text of the offline banner. */
+private val BannerSpacing = 8.dp
+
+/** The size of the icon of the offline banner. */
+private val BannerIconSize = 18.dp
+
 /**
  * Whether the app is online, provided once at the root of the app from the shared
  * [com.android.festivar.model.connectivity.ConnectivityRepository]. Online by default, so that the
@@ -85,7 +100,7 @@ fun OnlineOnly(
     if (!online && reason != null) {
       Text(
           stringResource(reason.message),
-          Modifier.padding(top = 4.dp).testTag(OfflineTestTags.reason(reason)),
+          Modifier.padding(top = ReasonTopPadding).testTag(OfflineTestTags.reason(reason)),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -109,11 +124,11 @@ fun OfflineBanner(modifier: Modifier = Modifier, isOnline: Boolean? = null) {
         modifier = Modifier.fillMaxWidth().testTag(OfflineTestTags.BANNER),
     ) {
       Row(
-          Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          Modifier.padding(horizontal = BannerHorizontalPadding, vertical = BannerVerticalPadding),
+          horizontalArrangement = Arrangement.spacedBy(BannerSpacing),
           verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(Icons.Outlined.CloudOff, contentDescription = null, Modifier.size(18.dp))
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, Modifier.size(BannerIconSize))
         Text(stringResource(R.string.offline_banner), style = MaterialTheme.typography.labelLarge)
       }
     }

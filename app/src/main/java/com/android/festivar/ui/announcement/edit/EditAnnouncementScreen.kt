@@ -43,6 +43,12 @@ import com.android.festivar.ui.theme.AppTheme
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
+/** Horizontal padding of the centred gone and load error messages. */
+private val MessageHorizontalPadding = 32.dp
+
+/** Space between a centred message and its button. */
+private val MessageButtonSpacing = 8.dp
+
 /**
  * Test tags of the Edit announcement screen. The form's nodes have their own tags here, not the
  * ones of the Create announcement screen, so a test of one screen never finds a node of the other.
@@ -220,9 +226,9 @@ private fun NoForm(onBack: () -> Unit, content: @Composable () -> Unit) {
 @Composable
 private fun Gone(onClose: () -> Unit) {
   Column(
-      modifier = Modifier.padding(horizontal = 32.dp),
+      modifier = Modifier.padding(horizontal = MessageHorizontalPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(MessageButtonSpacing),
   ) {
     Text(
         text = stringResource(R.string.edit_announcement_gone),
@@ -248,9 +254,9 @@ private fun Gone(onClose: () -> Unit) {
 @Composable
 private fun LoadError(@StringRes message: Int, onRetry: () -> Unit) {
   Column(
-      modifier = Modifier.padding(horizontal = 32.dp),
+      modifier = Modifier.padding(horizontal = MessageHorizontalPadding),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(MessageButtonSpacing),
   ) {
     Text(
         text = stringResource(message),

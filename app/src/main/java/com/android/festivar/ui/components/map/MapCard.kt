@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.map
 
 import androidx.compose.foundation.background
@@ -37,6 +38,15 @@ private val ExpandIconSize = 40.dp
 
 /** Height of the map card of the detail screens of an event and of a task, as in Figma. */
 internal val DetailMapCardHeight = 156.dp
+
+/** The gap between the expand button and the corner of the card. */
+private val ExpandIconMargin = 12.dp
+
+/** The border width of the expand button. */
+private val ExpandIconBorderWidth = 1.dp
+
+/** The padding between the edge of the expand button and its icon. */
+private val ExpandIconPadding = 10.dp
 
 /** Test tags of [MapCard]. */
 object MapCardTestTags {
@@ -101,11 +111,15 @@ fun MapCard(
           tint = MaterialTheme.colorScheme.onSurface,
           modifier =
               Modifier.align(Alignment.TopEnd)
-                  .padding(12.dp)
+                  .padding(ExpandIconMargin)
                   .size(ExpandIconSize)
                   .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
-                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                  .padding(10.dp)
+                  .border(
+                      ExpandIconBorderWidth,
+                      MaterialTheme.colorScheme.outlineVariant,
+                      CircleShape,
+                  )
+                  .padding(ExpandIconPadding)
                   .testTag(MapCardTestTags.OPEN_MAP),
       )
     }

@@ -56,6 +56,21 @@ import com.android.festivar.ui.components.tasks.TaskRow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+/** The space above the content, under the top bar. */
+private val ContentTopPadding = 4.dp
+
+/** The side padding of the search field and of the chip row. */
+private val ZoneHorizontalPadding = 20.dp
+
+/** The padding above and below the search field. */
+private val SearchVerticalPadding = 4.dp
+
+/** The space between the filter chips. */
+private val ChipSpacing = 8.dp
+
+/** The number of minutes in an hour, to split an estimate into hours and minutes. */
+private const val MINUTES_PER_HOUR = 60
+
 object TaskOverviewScreenTestTags {
   const val BACK = "overviewBack"
   const val TITLE = "overviewTitle"
@@ -158,7 +173,7 @@ fun TaskOverviewContent(
         )
       },
   ) { padding ->
-    Column(Modifier.fillMaxSize().padding(padding).padding(top = 4.dp)) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(top = ContentTopPadding)) {
       if (state.searchOpen) {
         OutlinedTextField(
             value = state.query,
@@ -168,15 +183,15 @@ fun TaskOverviewContent(
             shape = MaterialTheme.shapes.medium,
             modifier =
                 Modifier.fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .padding(horizontal = ZoneHorizontalPadding, vertical = SearchVerticalPadding)
                     .testTag(TaskOverviewScreenTestTags.SEARCH_FIELD),
         )
       }
       Row(
           Modifier.fillMaxWidth()
               .horizontalScroll(rememberScrollState())
-              .padding(horizontal = 20.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+              .padding(horizontal = ZoneHorizontalPadding),
+          horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
       ) {
         CHIPS.forEach { (filter, label, tag) ->
           FilterChip(
@@ -326,8 +341,8 @@ private fun OverviewRowUi.subtitle(): String {
       estimatedMinutes
           ?.takeIf { it > 0 }
           ?.let { total ->
-            val hours = total / 60
-            val minutes = total % 60
+            val hours = total / MINUTES_PER_HOUR
+            val minutes = total % MINUTES_PER_HOUR
             when {
               hours == 0 -> stringResource(R.string.overview_minutes, minutes)
               minutes == 0 -> stringResource(R.string.overview_hours, hours)

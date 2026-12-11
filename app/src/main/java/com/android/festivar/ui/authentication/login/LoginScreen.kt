@@ -72,6 +72,42 @@ import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.theme.AppTheme
 
+/** Horizontal padding around the screen content. */
+private val ScreenHorizontalPadding = 16.dp
+
+/** Vertical padding around the screen content. */
+private val ScreenVerticalPadding = 12.dp
+
+/** Vertical spacing between the screen sections. */
+private val ScreenSectionSpacing = 12.dp
+
+/** Size of the app logo. */
+private val LogoSize = 40.dp
+
+/** Space between the logo and the wordmark. */
+private val WordmarkStartPadding = 12.dp
+
+/** Space between the description and the login form. */
+private val DescriptionToFormSpacing = 20.dp
+
+/** Padding below the sign up row. */
+private val SignUpRowBottomPadding = 4.dp
+
+/** Vertical spacing between the login form elements. */
+private val FormFieldSpacing = 12.dp
+
+/** Height of the sign in buttons. */
+private val AuthButtonHeight = 44.dp
+
+/** Corner radius of the outlined sign in buttons. */
+private val SignInButtonCornerRadius = 16.dp
+
+/** Border width of the outlined sign in buttons. */
+private val SignInButtonBorderWidth = 1.dp
+
+/** Space before the label of the outlined sign in buttons. */
+private val SignInButtonLabelStartPadding = 8.dp
+
 internal object LoginScreenTestTags {
   const val TITLE = "loginTitle"
   const val LOGO = "loginLogo"
@@ -194,9 +230,9 @@ private fun LoginScreenContent(
           modifier
               .fillMaxSize()
               .background(MaterialTheme.colorScheme.surface)
-              .padding(horizontal = 16.dp, vertical = 12.dp)
+              .padding(horizontal = ScreenHorizontalPadding, vertical = ScreenVerticalPadding)
               .verticalScroll(rememberScrollState()),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(ScreenSectionSpacing),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Icon(
@@ -204,9 +240,9 @@ private fun LoginScreenContent(
           contentDescription = null,
           // The logo keeps its own colours (ink burst on the lime tile), in both themes.
           tint = Color.Unspecified,
-          modifier = Modifier.size(40.dp).testTag(LoginScreenTestTags.LOGO),
+          modifier = Modifier.size(LogoSize).testTag(LoginScreenTestTags.LOGO),
       )
-      Wordmark(Modifier.padding(start = 12.dp).testTag(LoginScreenTestTags.TITLE))
+      Wordmark(Modifier.padding(start = WordmarkStartPadding).testTag(LoginScreenTestTags.TITLE))
     }
 
     Text(
@@ -221,7 +257,7 @@ private fun LoginScreenContent(
         style = MaterialTheme.typography.bodyLarge,
     )
 
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(DescriptionToFormSpacing))
 
     EmailLoginForm(
         email = uiState.email,
@@ -269,7 +305,7 @@ private fun LoginScreenContent(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = SignUpRowBottomPadding),
     ) {
       Text(
           text = stringResource(R.string.login_new_here),
@@ -315,7 +351,7 @@ fun EmailLoginForm(
   val guardedLogin = rememberActionGuard(isLoading, onLoginClick)
   Column(
       modifier = modifier,
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      verticalArrangement = Arrangement.spacedBy(FormFieldSpacing),
   ) {
     FestivarTextField(
         value = email,
@@ -373,7 +409,7 @@ fun EmailLoginForm(
           onClick = guardedLogin,
           enabled = !isLoading && online,
           isLoading = isLoading,
-          modifier = Modifier.height(44.dp).testTag(LoginScreenTestTags.LOGIN_BUTTON),
+          modifier = Modifier.height(AuthButtonHeight).testTag(LoginScreenTestTags.LOGIN_BUTTON),
       )
     }
   }
@@ -390,15 +426,15 @@ fun SignInButton(
   Button(
       onClick = onClick,
       enabled = enabled,
-      shape = RoundedCornerShape(16.dp),
+      shape = RoundedCornerShape(SignInButtonCornerRadius),
       contentPadding = PaddingValues(0.dp),
       colors =
           ButtonDefaults.buttonColors(
               containerColor = MaterialTheme.colorScheme.surface,
               contentColor = MaterialTheme.colorScheme.onSurface,
           ),
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-      modifier = modifier.fillMaxWidth().height(44.dp),
+      border = BorderStroke(SignInButtonBorderWidth, MaterialTheme.colorScheme.outlineVariant),
+      modifier = modifier.fillMaxWidth().height(AuthButtonHeight),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (showGoogle) {
@@ -412,7 +448,7 @@ fun SignInButton(
           text = text,
           color = MaterialTheme.colorScheme.onSurface,
           style = MaterialTheme.typography.labelLarge,
-          modifier = Modifier.padding(start = 8.dp),
+          modifier = Modifier.padding(start = SignInButtonLabelStartPadding),
       )
     }
   }

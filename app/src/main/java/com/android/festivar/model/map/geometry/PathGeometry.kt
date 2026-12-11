@@ -1,5 +1,9 @@
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.map.geometry
+
+/** The fewest points a path needs to have one between its ends that could be removed. */
+private const val MIN_POINTS_TO_SIMPLIFY = 3
 
 /* What a walk recorded with the GPS goes through before it becomes an outline. */
 
@@ -16,7 +20,7 @@ package com.android.festivar.model.map.geometry
  */
 fun simplifyPath(points: List<LocalPosition>, toleranceMeters: Double): List<LocalPosition> {
   require(toleranceMeters >= 0.0) { "The tolerance cannot be negative." }
-  if (points.size < 3) return points
+  if (points.size < MIN_POINTS_TO_SIMPLIFY) return points
   val kept = BooleanArray(points.size)
   kept[0] = true
   kept[points.lastIndex] = true

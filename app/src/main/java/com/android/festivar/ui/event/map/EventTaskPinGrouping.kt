@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.event.map
 
 import com.android.festivar.model.map.geometry.GeoPosition
@@ -11,6 +12,9 @@ import kotlin.math.pow
 
 /** Metres covered by one dp at the equator when the whole world is shown, at zoom 0. */
 private const val METERS_PER_DP_AT_ZOOM_ZERO = 156_543.0
+
+/** How much each zoom level magnifies the map compared with the one below. */
+private const val ZOOM_LEVEL_SCALE = 2.0
 
 /** Pins drawn as one, at [position]. */
 internal data class TaskPinGroup(val position: GeoPosition, val pins: List<EventTaskPin>)
@@ -48,7 +52,8 @@ internal fun groupTaskPins(
     pinFootprint: PinFootprint,
 ): List<TaskPinGroup> {
   val metersPerDp =
-      METERS_PER_DP_AT_ZOOM_ZERO * cos(Math.toRadians(event.latitude)) / 2.0.pow(zoom.toDouble())
+      METERS_PER_DP_AT_ZOOM_ZERO * cos(Math.toRadians(event.latitude)) /
+          ZOOM_LEVEL_SCALE.pow(zoom.toDouble())
 
   val groups = mutableListOf<GroupBuilder>()
   pins.forEach { pin ->

@@ -76,6 +76,24 @@ private val PageSpacing = 8.dp
 /** The space around the page. */
 private val PagePadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
 
+/** Horizontal padding around the pin button. */
+private val PinBarHorizontalPadding = 16.dp
+
+/** Vertical padding around the pin button. */
+private val PinBarVerticalPadding = 8.dp
+
+/** Height of the pin button. */
+private val PinButtonHeight = 52.dp
+
+/** Vertical padding of a link row. */
+private val LinkVerticalPadding = 12.dp
+
+/** Space between a link's icon and its address. */
+private val LinkIconSpacing = 12.dp
+
+/** Size of a link's icon. */
+private val LinkIconSize = 20.dp
+
 object AnnouncementDetailsScreenTestTags {
   const val BACK_BUTTON = "announcementDetailsBackButton"
   const val EDIT_BUTTON = "announcementDetailsEditButton"
@@ -203,7 +221,12 @@ fun AnnouncementDetailsContent(
             ?.takeIf { state.permissions.canPin }
             ?.let { announcement ->
               OnlineOnly(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .padding(
+                              horizontal = PinBarHorizontalPadding,
+                              vertical = PinBarVerticalPadding,
+                          ),
                   reason = OfflineReason.NEEDS_SERVER,
               ) { online ->
                 OutlinedButton(
@@ -212,7 +235,7 @@ fun AnnouncementDetailsContent(
                     shape = MaterialTheme.shapes.medium,
                     modifier =
                         Modifier.fillMaxWidth()
-                            .height(52.dp)
+                            .height(PinButtonHeight)
                             .testTag(AnnouncementDetailsScreenTestTags.PIN_BUTTON),
                 ) {
                   Text(
@@ -337,15 +360,15 @@ private fun AnnouncementLink(url: String, onOpenLink: (String) -> Unit) {
           Modifier.fillMaxWidth()
               .clip(MaterialTheme.shapes.small)
               .clickable { onOpenLink(url) }
-              .padding(vertical = 12.dp)
+              .padding(vertical = LinkVerticalPadding)
               .testTag(AnnouncementDetailsScreenTestTags.link(url)),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(LinkIconSpacing),
   ) {
     Icon(
         imageVector = Icons.AutoMirrored.Filled.OpenInNew,
         contentDescription = stringResource(R.string.announcement_details_open_link),
-        modifier = Modifier.size(20.dp),
+        modifier = Modifier.size(LinkIconSize),
     )
     Text(
         text = url.removePrefix("https://").removePrefix("http://"),

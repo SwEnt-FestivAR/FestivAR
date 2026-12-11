@@ -16,6 +16,9 @@ import com.android.festivar.ui.components.dialogs.DialogButton
 import com.android.festivar.ui.theme.AppTheme
 import java.time.LocalTime
 
+/** The hour the dialog opens on when no time is given. */
+private const val DEFAULT_INITIAL_HOUR = 9
+
 /**
  * Dialog to pick a time on a 24-hour clock.
  *
@@ -30,7 +33,7 @@ fun FestivarTimePickerDialog(
     onConfirm: (LocalTime) -> Unit,
     onDismiss: () -> Unit,
 ) {
-  val start = initial ?: LocalTime.of(9, 0)
+  val start = initial ?: LocalTime.of(DEFAULT_INITIAL_HOUR, 0)
   val state =
       rememberTimePickerState(
           initialHour = start.hour,

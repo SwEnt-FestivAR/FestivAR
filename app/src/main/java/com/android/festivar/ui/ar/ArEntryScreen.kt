@@ -86,6 +86,18 @@ private const val NO_DIALOG_ANSWER_MS = 1000L
 /** The height of every button of the way into AR. */
 private val BUTTON_HEIGHT = 52.dp
 
+/** The space between the icon, the title and the body of a message. */
+private val MessageSpacing = 16.dp
+
+/** The space on each side of a message. */
+private val MessageHorizontalPadding = 32.dp
+
+/** The size of the round background of a message's icon. */
+private val MessageIconBackgroundSize = 88.dp
+
+/** The size of a message's icon. */
+private val MessageIconSize = 36.dp
+
 /** Test tags of the way into AR. */
 object ArEntryTestTags {
   const val BACK = "arEntryBack"
@@ -487,20 +499,20 @@ private fun ArEntryButton(
 internal fun ArEntryMessage(icon: ImageVector, title: String, body: String, titleTag: String) {
   Column(
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(16.dp),
-      modifier = Modifier.padding(horizontal = 32.dp),
+      verticalArrangement = Arrangement.spacedBy(MessageSpacing),
+      modifier = Modifier.padding(horizontal = MessageHorizontalPadding),
   ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier =
-            Modifier.size(88.dp)
+            Modifier.size(MessageIconBackgroundSize)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
     ) {
       Icon(
           icon,
           contentDescription = null,
           tint = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.size(36.dp),
+          modifier = Modifier.size(MessageIconSize),
       )
     }
     Text(
