@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -17,25 +19,34 @@ import androidx.compose.ui.unit.dp
 import com.android.festivar.model.audio.WAVEFORM_BAR_COUNT
 import com.android.festivar.model.audio.resampledTo
 import com.android.festivar.ui.theme.AppTheme
+import com.android.festivar.ui.theme.voiceNoteThumb
 
 internal val BAR_WIDTH = 3.dp
 internal val BAR_GAP = 3.dp
 internal val MAX_BAR_HEIGHT = 22.dp
+internal val THUMB_RADIUS = 6.dp
+internal val PRESSED_THUMB_RADIUS = 9.dp
 
 /**
  * The waveform of a voice note: as many bars as the width allows, centred vertically.
  *
  * @param bars The loudness of the note as bars between 0 and 1. The waveform is flat without any.
  * @param progress How much of the note was played, between 0 and 1. The bars played are darker.
+ * @param showThumb Whether a round thumb marks the [progress].
+ * @param isPressed Whether the user holds the thumb, which makes it bigger.
  */
 @Composable
 internal fun VoiceWaveform(
     bars: List<Float>,
     modifier: Modifier = Modifier,
     progress: Float = 0f,
+    showThumb: Boolean = false,
+    isPressed: Boolean = false,
 ) {
   val played = MaterialTheme.colorScheme.onSurface
   val remaining = MaterialTheme.colorScheme.onSurfaceVariant
+  val thumbRadius by
+      animateDpAsState(if (isPressed) PRESSED_THUMB_RADIUS else THUMB_RADIUS, label = "thumbRadius")
   Canvas(modifier.height(MAX_BAR_HEIGHT).progressSemantics(progress)) {
     val barWidth = BAR_WIDTH.toPx()
     val gap = BAR_GAP.toPx()
@@ -53,6 +64,10 @@ internal fun VoiceWaveform(
           cornerRadius = CornerRadius(barWidth / 2),
       )
     }
+    if (showThumb) {
+      val thumbX = progress.coerceIn(0f, 1f) * size.width
+      drawCircle(voiceNoteThumb, thumbRadius.toPx(), Offset(thumbX, size.height / 2))
+    }
   }
 }
 
@@ -63,6 +78,8 @@ internal fun VoiceWaveformPreview() {
     VoiceWaveform(
         bars = List(WAVEFORM_BAR_COUNT) { (it * 7 % 10 + 1) / 10f },
         modifier = Modifier.padding(20.dp).width(160.dp),
+        progress = 0.5f,
+        showThumb = true,
     )
   }
 }

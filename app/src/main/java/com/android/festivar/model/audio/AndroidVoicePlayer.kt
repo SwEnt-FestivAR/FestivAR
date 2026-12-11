@@ -96,6 +96,8 @@ class AndroidVoicePlayer(context: Context) : VoicePlayer {
     player.setOnPreparedListener {
       cancelLoadTimeout()
       current = Current.Ready(player)
+      // A seek asked while loading is applied now that the length of the note is known.
+      if (_position.value > Duration.ZERO) seekTo(_position.value)
       // Paused while loading: stay ready, and start when resume() is called.
       if (_state.value is PlayerState.Playing) {
         it.start()
@@ -148,6 +150,11 @@ class AndroidVoicePlayer(context: Context) : VoicePlayer {
           is PlayerState.Paused -> state.audioUrl
           else -> return
         }
+    // The length is not known yet: the position is kept, and applied once the note is ready.
+    if (current is Current.Loading) {
+      _position.value = if (position.isNegative) Duration.ZERO else position
+      return
+    }
     changePlayback(audioUrl, "The player refused to seek the voice note") {
       // A note of unknown length reports -1, and there is nothing to seek in.
       if (duration <= 0) return@changePlayback

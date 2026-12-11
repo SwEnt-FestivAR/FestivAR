@@ -103,6 +103,7 @@ import com.android.festivar.ui.voicenote.VoiceNoteRecordBar
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -192,6 +193,7 @@ fun ChatScreen(
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
       },
       onTogglePlay = viewModel::togglePlay,
+      onSeek = viewModel::seekTo,
       onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
       messageDraft = uiState.messageDraft,
@@ -222,6 +224,7 @@ internal fun rememberChatVoiceCallbacks(
   return remember(context, request) {
     VoiceNoteCallbacks(
         onTogglePlay = {},
+        onSeek = {},
         onDelete = {},
         onConfirmDelete = {},
         onDismissDelete = {},
@@ -261,6 +264,7 @@ private fun Context.openAppSettings() =
  * @param onBack Callback invoked on back button tap.
  * @param onSendMessage Callback invoked when the user sends a message.
  * @param onSendImageMessage Callback invoked when the user sends an image message with caption.
+ * @param onSeek Callback invoked to move the voice message at the given URL to a position.
  * @param onRetry Callback invoked to retry loading the chat.
  * @param clockToday Current date used for relative "TODAY" date headers.
  * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
@@ -277,6 +281,7 @@ fun ChatContent(
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
+    onSeek: (String, Duration) -> Unit = { _, _ -> },
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
@@ -467,6 +472,7 @@ fun ChatContent(
           heldMessageId = held?.messageId,
           onHoldMessage = { heldMessageId = it },
           onTogglePlay = onTogglePlay,
+          onSeek = onSeek,
       )
     }
   }
@@ -533,6 +539,7 @@ private fun ChatBodyContent(
     heldMessageId: String?,
     onHoldMessage: (String?) -> Unit,
     onTogglePlay: (String) -> Unit,
+    onSeek: (String, Duration) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
     Box(
@@ -568,6 +575,7 @@ private fun ChatBodyContent(
             heldMessageId = heldMessageId,
             onHoldMessage = onHoldMessage,
             onTogglePlay = onTogglePlay,
+            onSeek = onSeek,
         )
       }
     }
@@ -584,6 +592,7 @@ private fun ChatMessagesList(
     heldMessageId: String?,
     onHoldMessage: (String?) -> Unit,
     onTogglePlay: (String) -> Unit,
+    onSeek: (String, Duration) -> Unit,
 ) {
   val listState = rememberLazyListState()
   val groupedMessages =
@@ -656,13 +665,10 @@ private fun ChatMessagesList(
             }
         val formattedTime = formatTime(message.sentAt.toLocalTime())
         val voiceContent = message.content as? MessageContent.Voice
-        val isPlaying =
-            (voiceNoteState.player as? PlayerState.Playing)?.audioUrl ==
-                voiceContent?.voiceNote?.audioUrl
+        val audioUrl = voiceContent?.voiceNote?.audioUrl
+        val isPlaying = (voiceNoteState.player as? PlayerState.Playing)?.audioUrl == audioUrl
         // Only the voice message that plays or is paused shows how far it was played.
-        val isPaused =
-            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl ==
-                voiceContent?.voiceNote?.audioUrl
+        val isPaused = (voiceNoteState.player as? PlayerState.Paused)?.audioUrl == audioUrl
         val position =
             voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
@@ -686,7 +692,15 @@ private fun ChatMessagesList(
               if (heldMessageId != null) {
                 onHoldMessage(null)
               } else {
-                voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) }
+                audioUrl?.let { url -> onTogglePlay(url) }
+              }
+            },
+            onSeek = { to ->
+              // While a message is held, a tap on a waveform only closes the sheet, as on play.
+              if (heldMessageId != null) {
+                onHoldMessage(null)
+              } else {
+                audioUrl?.let { url -> onSeek(url, to) }
               }
             },
             position = position,

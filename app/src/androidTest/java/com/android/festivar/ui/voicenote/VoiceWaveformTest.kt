@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,16 +45,28 @@ class VoiceWaveformTest {
 
   /**
    * Draws [bars], [progress] of them played, on a white background in a waveform [width] pixels
-   * wide, and captures it.
+   * wide, and captures it. The thumb is drawn if [showThumb], held if [isPressed].
    */
-  private fun draw(bars: List<Float>, width: Int, progress: Float = 0f) {
+  private fun draw(
+      bars: List<Float>,
+      width: Int,
+      progress: Float = 0f,
+      showThumb: Boolean = false,
+      isPressed: Boolean = false,
+  ) {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f)) {
         AppTheme {
           played = MaterialTheme.colorScheme.onSurface
           remaining = MaterialTheme.colorScheme.onSurfaceVariant
           Box(Modifier.background(Color.White)) {
-            VoiceWaveform(bars, Modifier.width(width.dp).testTag(WAVEFORM), progress)
+            VoiceWaveform(
+                bars,
+                Modifier.width(width.dp).testTag(WAVEFORM),
+                progress,
+                showThumb = showThumb,
+                isPressed = isPressed,
+            )
           }
         }
       }
@@ -126,14 +139,18 @@ class VoiceWaveformTest {
     (0 until 40).forEach { assertEquals(remaining, colourOf(it)) }
   }
 
-  /** Breaks if the bars played are not darker, or if the limit is not at the position. */
+  /**
+   * Breaks if the bars played are not darker, if the limit is not at the position, or if a hidden
+   * thumb is drawn.
+   */
   @Test
-  fun halfPlayedDrawsTheFirstHalfDarker() {
+  fun halfPlayedWithoutThumbDrawsTheFirstHalfDarker() {
     draw(LOUD_BARS, width = widthFor(40), progress = 0.5f)
 
     assertTrue(played.luminance() < remaining.luminance())
     (0 until 20).forEach { assertEquals(played, colourOf(it)) }
     (20 until 40).forEach { assertEquals(remaining, colourOf(it)) }
+    assertFalse(isThumb(MIDDLE))
   }
 
   /** Breaks if the last bars stay light when the whole note was played. */
@@ -144,12 +161,36 @@ class VoiceWaveformTest {
     (0 until 40).forEach { assertEquals(played, colourOf(it)) }
   }
 
+  /** Whether the pixel at ([x], the middle line) is the blue of the thumb. */
+  private fun isThumb(x: Int) = pixels[x, pixels.height / 2].let { it.blue > 0.8f && it.red < 0.5f }
+
+  /** Breaks if the thumb is not drawn where the note is, or is already big while not held. */
+  @Test
+  fun shownThumbIsDrawnSmallAtTheProgress() {
+    draw(emptyList(), width = widthFor(40), progress = 0.5f, showThumb = true)
+
+    assertTrue(isThumb(MIDDLE))
+    assertFalse(isThumb(10))
+    assertFalse(isThumb(widthFor(40) - 10))
+    assertFalse(isThumb(JUST_OUTSIDE_THE_THUMB))
+  }
+
   /** Breaks if accessibility services cannot read how much of the note was played. */
   @Test
   fun progressIsGivenToAccessibilityServices() {
     draw(LOUD_BARS, width = widthFor(40), progress = 0.5f)
 
     composeTestRule.onNodeWithTag(WAVEFORM).assert(hasProgress(0.5f))
+  }
+
+  /** Breaks if the thumb does not grow while it is held. */
+  @Test
+  fun heldThumbIsBigger() {
+    draw(emptyList(), width = widthFor(40), progress = 0.5f, showThumb = true, isPressed = true)
+
+    // Outside the thumb when it is not held, but inside it once it is held.
+    assertTrue(JUST_OUTSIDE_THE_THUMB - MIDDLE < PRESSED_THUMB_RADIUS.value)
+    assertTrue(isThumb(JUST_OUTSIDE_THE_THUMB))
   }
 
   private companion object {
@@ -169,5 +210,10 @@ class VoiceWaveformTest {
 
     /** The width that holds exactly [bars] bars: the last bar has no gap after it. */
     fun widthFor(bars: Int) = bars * STEP - BAR_GAP.value.toInt()
+
+    /** The middle column of a waveform of 40 bars, where the thumb is at half of the note. */
+    val MIDDLE = widthFor(40) / 2
+    /** The first column right of the middle that a thumb not held does not cover. */
+    val JUST_OUTSIDE_THE_THUMB = MIDDLE + THUMB_RADIUS.value.toInt() + 1
   }
 }

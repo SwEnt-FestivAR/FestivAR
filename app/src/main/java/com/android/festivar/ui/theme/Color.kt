@@ -244,6 +244,9 @@ val onSurfaceMutedDark = Color(0xFFA9AD9C)
 val onSurfaceMutedDarkMediumContrast = Color(0xFFA9AD9C)
 val onSurfaceMutedDarkHighContrast = Color(0xFFA9AD9C)
 
+// Custom: thumb of the voice note waveform, the same blue in every theme
+val voiceNoteThumb = Color(0xFF34B7F1)
+
 // Fixed and shadow
 val shadowLight = Color(0xFF17180F)
 val shadowDark = Color(0xFF000000)
