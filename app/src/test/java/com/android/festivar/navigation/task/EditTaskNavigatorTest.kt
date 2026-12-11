@@ -35,4 +35,19 @@ class EditTaskNavigatorTest {
 
     verify(exactly = 0) { navController.popBackStack() }
   }
+
+  /**
+   * Breaks if a save that ends after the user left the form pops the task details now on top, or
+   * marks them as saved.
+   */
+  @Test
+  fun savedAfterTheFormWasLeftPopsNothing() {
+    val details = mockk<NavBackStackEntry>(relaxed = true)
+    every { navController.currentBackStackEntry } returns details
+
+    navigator.onSaved()
+
+    verify(exactly = 0) { navController.popBackStack() }
+    verify(exactly = 0) { details.savedStateHandle }
+  }
 }
