@@ -52,7 +52,7 @@ Only a place picked in the suggestions of an event or task form, or set on the p
 - `LocationScreen(viewModel: LocationViewModel, kind, onBack, onSaved, modifier)`: the screen of the places chosen on the map. A spinner, then an error with a retry if it cannot be loaded, otherwise `PlaceLocationScreen`. While saving, back does nothing, from the arrow or the system (`FormBackHandling`, see [[Form back handling]]). A `LocationScreenKind` holds what differs from one screen to another: title, hint, button text, pin and test tags. Each feature declares its own next to its screen.
 
 `app/src/main/java/com/android/festivar/ui/components/map/LocationViewModel.kt`
-- `LocationViewModel`: the abstract ViewModel of `LocationScreen`. It holds `uiState` and writes `placeAt` and `rename`, which are ignored while saving and once saved; a subclass writes `load` and `save` through the protected `_uiState`. `LocationUiState` is its state, whose `canSave` needs the permission, a pin and a name.
+- `LocationViewModel`: the abstract ViewModel of `LocationScreen`. It holds `uiState` and writes `placeAt` and `rename`, which are ignored while saving and once saved. `load` and `save` are its own too: `load` runs once, a failure leaving it free to run again, and `save` does nothing unless `canSave`. A subclass only reads where the map starts (`loadCameraCenter`, null when the user cannot set the place) and writes the place (`saveLocation`, which ends the save through the protected `_uiState`). `LocationUiState` is its state, whose `canSave` needs the permission, a pin and a name.
 
 `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`
 - `TaskLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member who can edit a task pins it: `LocationScreen` with `TaskLocationKind`, declared in the same file: the task title and hint, the task pin, the "Place here" button and the tags of `TaskLocationScreenTestTags`.
@@ -78,6 +78,8 @@ The shared composables are stateless and receive `GeoPosition` values. The full-
 
 `TaskLocationViewModel(taskId, userId, dataRepository)` starts the map on the location of the event, or on EPFL when it has none, and does not prefill a location the task already has. It checks `Event.canEditTask` when loading and again when saving; saving reads the latest task, changes only its location, and reads the task back when the write fails or takes more than 15 seconds.
 
+`EventLocationViewModel(eventId, userId, dataRepository)` starts the map on EPFL, even when the event already has a location, and does not prefill it. It checks `Permission.CAN_EDIT_EVENT` when loading and again when saving; saving reads the latest event, changes only its location, and reads the event back (`checkStoredEventOnSaveFailed`) when the save fails or a step takes more than 15 seconds.
+
 `LocationChoice(position, name)` (`LocationChoice.kt`) is the place being chosen, for a position screen to keep in its UI state: `placeAt` moves the pin, `rename` cuts the name at `PLACE_NAME_MAX_LENGTH` (200), and `location` is `null` until there is a position and a name which is not blank, then holds the trimmed name.
 
 ## Model
@@ -99,6 +101,7 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/LocationScreen.kt`, `LocationViewModel.kt`, `LocationChoice.kt`
 - `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`, `TaskLocationViewModel.kt`
+- `app/src/main/java/com/android/festivar/ui/event/location/EventLocationViewModel.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`

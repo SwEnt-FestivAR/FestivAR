@@ -78,7 +78,7 @@ Top-level helpers in the same file:
 
 - `validateEventName(name, edited)`: `FieldError.EMPTY_EVENT_NAME` if edited and blank, else `null`.
 - `isEventFormValid(isLoaded, name, startDateTime, endDateTime, nameError, endDateError)`: the validity rule above.
-- `checkStoredEventOnSaveFailed(eventId, eventsRepository, saveTimeoutMs, logTag, error)`: after a failed or timed-out save, reads the event back with `getEvent` under `withTimeout(saveTimeoutMs)`. Returns the stored event, or `null` when the read times out or fails. Cancellation is rethrown. Used by the create ViewModel; the edit ViewModel does its own read-back in a private `onSaveFailed`.
+- `checkStoredEventOnSaveFailed(eventId, eventsRepository, saveTimeoutMs, logTag, error)`: after a failed or timed-out save, reads the event back with `getEvent` under `withTimeout(saveTimeoutMs)`. Returns the stored event, or `null` when the read times out or fails. Cancellation is rethrown. Used by the create ViewModel, by the edit ViewModel in its private `onSaveFailed`, and by `EventLocationViewModel`.
 
 File `ui/event/EventImageHandler.kt`.
 
