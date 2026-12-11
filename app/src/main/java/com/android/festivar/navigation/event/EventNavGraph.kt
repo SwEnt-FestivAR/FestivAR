@@ -122,6 +122,7 @@ fun NavGraphBuilder.eventGraph(navController: NavHostController, dataRepository:
           onAnnouncementsClicked = { navigator.onAnnouncementsClicked(eventId) },
           onChatsClicked = { navigator.onChatsClicked(eventId) },
           onMapClicked = { navigator.onMapClicked(eventId) },
+          onSetPositionClicked = { navigator.onSetPositionClicked(eventId) },
           onEditClicked = { navigator.onEdit(eventId) },
           onEventDeleted = navigator.onEventDeleted,
           onKicked = navigator.onKicked,

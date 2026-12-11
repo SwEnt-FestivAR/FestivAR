@@ -79,6 +79,7 @@ import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.Hairline
 import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.states.EmptyStateCard
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
 import com.android.festivar.ui.components.states.page
@@ -200,6 +201,7 @@ class EventDetailsActions(
     val onAnnouncementsClicked: () -> Unit = {},
     val onChatsClicked: () -> Unit = {},
     val onMapClicked: () -> Unit = {},
+    val onSetPositionClicked: () -> Unit = {},
     val onArClicked: () -> Unit = {},
     val onEditClicked: () -> Unit = {},
     val onDeleteEvent: () -> Unit = {},
@@ -222,6 +224,8 @@ class EventDetailsActions(
  * @param onAnnouncementsClicked called when the "Announcements" row is clicked.
  * @param onChatsClicked called when the "Chats" row is clicked.
  * @param onMapClicked called when the map card is clicked, to open the full-screen map.
+ * @param onSetPositionClicked called when a member who can edit an event without a location asks to
+ *   place it on the map.
  * @param onEditClicked called when the organizer picks "Edit event" in the menu.
  * @param modifier modifier applied to the event content.
  * @param onEventDeleted called once the event is deleted, from this screen or elsewhere, to leave
@@ -243,6 +247,7 @@ fun EventDetailsScreen(
     onEditClicked: () -> Unit,
     modifier: Modifier = Modifier,
     onMapClicked: () -> Unit = {},
+    onSetPositionClicked: () -> Unit = {},
     onEventDeleted: () -> Unit = {},
     onKicked: () -> Unit = {},
     onArClicked: (title: String) -> Unit = {},
@@ -277,6 +282,7 @@ fun EventDetailsScreen(
               onAnnouncementsClicked = onAnnouncementsClicked,
               onChatsClicked = onChatsClicked,
               onMapClicked = onMapClicked,
+              onSetPositionClicked = onSetPositionClicked,
               onArClicked = { uiState.event?.let { onArClicked(it.title) } },
               onEditClicked = onEditClicked,
               onDeleteEvent = viewModel::deleteEvent,
@@ -448,11 +454,20 @@ private fun EventInfo(
 
     EventLinks(event = event, state = state, actions = actions)
 
-    event.location?.let {
+    val location = event.location
+    if (location != null) {
       EventLocationCard(
-          location = it.position,
+          location = location.position,
           taskPins = eventTaskPins(event.tasks, state.permissions.canSeeTasks),
           onClick = actions.onMapClicked,
+      )
+    } else if (state.permissions.canEditEvent) {
+      EmptyStateCard(
+          title = stringResource(R.string.event_details_position_title),
+          subtitle = stringResource(R.string.event_details_position_subtitle),
+          actionLabel = stringResource(R.string.event_details_position_action),
+          onAction = actions.onSetPositionClicked,
+          modifier = Modifier.fillMaxWidth(),
       )
     }
   }
@@ -872,6 +887,22 @@ internal fun OwnerEventDetailsPreview() {
   AppTheme {
     EventDetailsContent(
         state = EventDetailsUIState(event = previewEvent(), permissions = previewOwnerPermissions),
+        actions = EventDetailsActions(),
+    )
+  }
+}
+
+/** An event without a location, seen by its owner: the invitation to place it. */
+@Preview
+@Composable
+internal fun EventDetailsNoLocationPreview() {
+  AppTheme {
+    EventDetailsContent(
+        state =
+            EventDetailsUIState(
+                event = previewEvent().copy(location = null),
+                permissions = previewOwnerPermissions,
+            ),
         actions = EventDetailsActions(),
     )
   }

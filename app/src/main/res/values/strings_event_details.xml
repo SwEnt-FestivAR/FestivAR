@@ -54,6 +54,9 @@
     <string name="event_details_change_role_confirm_message_loses_tasks">%1$s will get the permissions of this role in %2$s and lose its tasks.</string>
     <string name="event_details_kick_confirm_title">Kick %1$s?</string>
     <string name="event_details_kick_confirm_message">They leave %1$s and lose its tasks. They can join again with the join code.</string>
+    <string name="event_details_position_title">Put the event on the map</string>
+    <string name="event_details_position_subtitle">Tasks can then be pinned to a place.</string>
+    <string name="event_details_position_action">Set position</string>
     <string name="event_details_leave_event">Leave event</string>
     <string name="event_details_leave_confirm_title">Leave %1$s?</string>
     <string name="event_details_leave_confirm_message">You lose your role and your tasks in this event. You can join again with the join code, as a visitor.</string>

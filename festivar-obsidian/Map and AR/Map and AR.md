@@ -10,7 +10,7 @@ area: Map and AR
 
 This area holds the shared Google map composables (a read-only map card with a pin on the details screens of an event and of a task, and a full-screen map), the search of a place by name through Nominatim for the location field of the forms, and the AR view of an event (ARCore through SceneView: ground detection and one anchor placed by a tap). Its model is the named place `Location`, the coordinate types `GeoPosition` and `LocalPosition`, a library of pure geometry functions, and the check of whether the phone can run AR.
 
-State of the code today: the maps show the stored `Location` of an event and of its tasks, and the position screens of an event and of a task place it by a tap (only the one of a task can be opened yet, by "Pin it" on the task details), no code reads the GPS or the gyroscope directly, and the app requests no location permission. The only sensor permission of this area is the camera, for AR. The AR view does not draw the event layout: it only places one ball on the ground.
+State of the code today: the maps show the stored `Location` of an event and of its tasks, and the position screens of an event and of a task place it by a tap (opened by "Pin it" on the task details and by "Set position" on the event details), no code reads the GPS or the gyroscope directly, and the app requests no location permission. The only sensor permission of this area is the camera, for AR. The AR view does not draw the event layout: it only places one ball on the ground.
 
 ## Notes
 

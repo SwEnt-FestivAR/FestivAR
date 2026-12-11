@@ -11,7 +11,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 
 ## Behaviour
 
-1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(location, taskPins, onClick)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp) and the task pins without their titles. When the event has no location, nothing is drawn. Tapping the card opens the full-screen map, where a task pin alone has its title at its right, on one line, cut with an ellipsis when long. Task pins that would overlap at the zoom of the map are one pin, labelled with their count on the full map; a task pin can cover the event pin, as the task pins are drawn above it (`zIndex`). Only the drawing changes, not the stored locations.
+1. Event details: when `event.location` is not `null`, `EventDetailsScreen` draws `EventLocationCard(location, taskPins, onClick)` after the links block. The card is 156 dp high (`DetailMapCardHeight`), full width, with the rounded corners of `MaterialTheme.shapes.large`, and shows the event pin (red flag, 56 dp) and the task pins without their titles. Tapping the card opens the full-screen map, where a task pin alone has its title at its right, on one line, cut with an ellipsis when long. Task pins that would overlap at the zoom of the map are one pin, labelled with their count on the full map; a task pin can cover the event pin, as the task pins are drawn above it (`zIndex`). Only the drawing changes, not the stored locations. When the event has no location, a member with `CAN_EDIT_EVENT` sees the invitation to set it (see [[Event details]]) and the others see nothing.
 2. Task details: when `task.location` is not `null`, `TaskDetailsScreen` draws `TaskMapCard(it.position, it.name)` after the voice note section. The card is a column with a 123 dp high map (task pin, lime flag, 40 dp) and, when the address is not blank, the name of the place under the map (`titleSmall`).
 3. Chips: under the back button of the full-screen map, `Open`, `My tasks` and `All` (selected at first), each with its number of tasks that have a location. `Open` keeps the tasks neither completed nor full, `My tasks` those assigned to the user. The event pin is always shown. There are no chips when the user cannot see the tasks or none has a location.
 4. Camera: the map looks at the `cameraCenter` it is given (here the location of the event or of the task, so the pin itself) at zoom level 16 (`MAP_ZOOM = 16f`). When `cameraCenter` changes (for example the event loads after the screen is shown), a `LaunchedEffect` moves the camera to the new center.
@@ -22,7 +22,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 9. No location permission is requested and the user's own position is never drawn (`FestivarMap` KDoc: "The map does not ask for the location permission"). No sensor is used.
 10. No loading, empty or error state is handled in these composables. The Google Maps SDK draws the tiles itself; the API key comes from the manifest meta-data `com.google.android.geo.API_KEY` = `${MAPS_API_KEY}` (filled by the secrets Gradle plugin from `local.properties`, with `local.defaults.properties` as fallback).
 
-Only a place picked in the suggestions of an event or task form, or set on the position screen of an event or of a task, has coordinates (see [[Location search]]). The one of a task is opened by "Pin it" on the details of a task without a location; nothing opens the one of an event yet. A location stored without a pick has no map card.
+Only a place picked in the suggestions of an event or task form, or set on the position screen of an event or of a task, has coordinates (see [[Location search]]). The one of a task is opened by "Pin it" on the details of a task without a location; the one of an event by the "Set position" button of the event details (see [[Event details]]). A location stored without a pick has no map card.
 
 ## Screen
 
@@ -92,7 +92,7 @@ The shared composables are stateless and receive `GeoPosition` values. The full-
 
 ## Navigation
 
-The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph, opened by the "Pin it" card of the task details. The one of an event is `"EventLocation/{eventId}"` (`AppScreens.eventLocation`) of the event graph; nothing opens it yet. Both are keyed by user.
+The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph, opened by the "Pin it" card of the task details. The one of an event is `"EventLocation/{eventId}"` (`AppScreens.eventLocation`) of the event graph, opened by `EventDetailsNavigator.onSetPositionClicked`. Both are keyed by user.
 
 ## Files
 
