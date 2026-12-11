@@ -24,8 +24,10 @@ import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.map.LocationChoice
+import com.android.festivar.ui.components.map.LocationContent
+import com.android.festivar.ui.components.map.LocationUiState
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
-import com.android.festivar.ui.components.map.PositionChoice
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -44,17 +46,18 @@ class TaskLocationScreenTest {
   private var retries = 0
 
   private val chosen =
-      TaskLocationUiState(
-          choice = PositionChoice(EPFL_LOCATION, "Stage"),
+      LocationUiState(
+          choice = LocationChoice(EPFL_LOCATION, "Stage"),
           cameraCenter = EPFL_LOCATION,
           isLoading = false,
       )
 
-  private fun setContent(state: TaskLocationUiState) {
+  private fun setContent(state: LocationUiState) {
     composeTestRule.setContent {
       AppTheme {
-        TaskLocationContent(
+        LocationContent(
             state = state,
+            kind = TaskLocationKind,
             onBack = {},
             onRetry = { retries++ },
             onMapClick = {},
@@ -70,7 +73,7 @@ class TaskLocationScreenTest {
   /** Breaks if a loading screen has no spinner, or already shows the sheet. */
   @Test
   fun whileLoading_showsASpinner() {
-    setContent(TaskLocationUiState())
+    setContent(LocationUiState())
 
     node(MapStateScreenTestTags.LOADING).assertIsDisplayed()
     node(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
@@ -79,7 +82,7 @@ class TaskLocationScreenTest {
   /** Breaks if a failed load offers no way to try again. */
   @Test
   fun afterAFailedLoad_retryLoadsAgain() {
-    setContent(TaskLocationUiState(isLoading = false))
+    setContent(LocationUiState(isLoading = false))
 
     node(MapStateScreenTestTags.RETRY).performClick()
 
@@ -89,7 +92,7 @@ class TaskLocationScreenTest {
   /** Breaks if "Place here" is offered before a place is chosen. */
   @Test
   fun withoutPlace_hasNoButton() {
-    setContent(chosen.copy(choice = PositionChoice()))
+    setContent(chosen.copy(choice = LocationChoice()))
 
     node(TaskLocationScreenTestTags.BACK).assertIsDisplayed()
     node(TaskLocationScreenTestTags.PLACE_HERE).assertDoesNotExist()
@@ -98,7 +101,7 @@ class TaskLocationScreenTest {
   /** Breaks if "Place here" can be pressed with a blank name. */
   @Test
   fun withABlankName_theButtonIsDisabled() {
-    setContent(chosen.copy(choice = PositionChoice(EPFL_LOCATION, " ")))
+    setContent(chosen.copy(choice = LocationChoice(EPFL_LOCATION, " ")))
 
     node(TaskLocationScreenTestTags.PLACE_HERE).assertIsNotEnabled()
   }

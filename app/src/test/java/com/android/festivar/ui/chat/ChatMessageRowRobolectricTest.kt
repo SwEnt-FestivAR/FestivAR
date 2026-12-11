@@ -14,9 +14,11 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.chat.ChatMessage
 import com.android.festivar.model.chat.MessageContent
@@ -28,6 +30,7 @@ import io.mockk.mockk
 import java.time.Duration
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -281,6 +284,30 @@ class ChatMessageRowRobolectricTest {
                 ProgressBarRangeInfo(0.5f, 0f..1f),
             )
         )
+  }
+
+  /** Breaks if tapping the waveform of a voice message does not move it to the place tapped. */
+  @Test
+  fun tappingTheWaveformOfAVoiceMessageMovesItThere() {
+    var seekedTo: Duration? = null
+    composeTestRule.setContent {
+      AppTheme {
+        ChatMessageRow(
+            message = voiceMessageWith(List(40) { 1f }),
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "14:00",
+            onSeek = { seekedTo = it },
+        )
+      }
+    }
+
+    composeTestRule
+        .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        .performTouchInput { click(center) }
+
+    assertEquals(Duration.ofSeconds(7), seekedTo)
   }
 
   /** A voice message whose note has the [bars] as its waveform. */

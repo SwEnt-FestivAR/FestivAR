@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -43,8 +42,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -65,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +103,7 @@ import com.android.festivar.ui.voicenote.VoiceNoteRecordBar
 import com.android.festivar.ui.voicenote.VoiceNoteUiState
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -111,6 +112,12 @@ import kotlinx.coroutines.delay
 /** How visible the other messages stay while one is held to be deleted. */
 private const val FADED_ALPHA = 0.35f
 private val HELD_HIGHLIGHT_CORNER = 12.dp
+private val THUMBNAIL_SIZE = 80.dp
+private val THUMBNAIL_CORNER = 12.dp
+private val REMOVE_BADGE_SIZE = 24.dp
+private val REMOVE_BADGE_OVERHANG = 8.dp
+private val REMOVE_BADGE_ICON_SIZE = 14.dp
+private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 object ChatScreenTestTags {
   const val SCREEN = "chatScreen"
@@ -186,6 +193,7 @@ fun ChatScreen(
         viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text)
       },
       onTogglePlay = viewModel::togglePlay,
+      onSeek = viewModel::seekTo,
       onRetry = viewModel::retry,
       launchPhotoPicker = launchPhotoPicker,
       messageDraft = uiState.messageDraft,
@@ -216,6 +224,7 @@ internal fun rememberChatVoiceCallbacks(
   return remember(context, request) {
     VoiceNoteCallbacks(
         onTogglePlay = {},
+        onSeek = {},
         onDelete = {},
         onConfirmDelete = {},
         onDismissDelete = {},
@@ -255,6 +264,7 @@ private fun Context.openAppSettings() =
  * @param onBack Callback invoked on back button tap.
  * @param onSendMessage Callback invoked when the user sends a message.
  * @param onSendImageMessage Callback invoked when the user sends an image message with caption.
+ * @param onSeek Callback invoked to move the voice message at the given URL to a position.
  * @param onRetry Callback invoked to retry loading the chat.
  * @param clockToday Current date used for relative "TODAY" date headers.
  * @param launchPhotoPicker Optional lambda for launching photo picker in tests.
@@ -271,6 +281,7 @@ fun ChatContent(
     onSendMessage: (String) -> Unit = {},
     onSendImageMessage: (Uri, String) -> Unit = { _, _ -> },
     onTogglePlay: (String) -> Unit = {},
+    onSeek: (String, Duration) -> Unit = { _, _ -> },
     onRetry: () -> Unit = {},
     clockToday: LocalDate = LocalDate.now(),
     launchPhotoPicker: ((String) -> Unit)? = null,
@@ -462,6 +473,7 @@ fun ChatContent(
           heldMessageId = held?.messageId,
           onHoldMessage = { heldMessageId = it },
           onTogglePlay = onTogglePlay,
+          onSeek = onSeek,
       )
     }
   }
@@ -532,6 +544,7 @@ private fun ChatBodyContent(
     heldMessageId: String?,
     onHoldMessage: (String?) -> Unit,
     onTogglePlay: (String) -> Unit,
+    onSeek: (String, Duration) -> Unit,
 ) {
   if (state.isLoading && (state.chat == null)) {
     Box(
@@ -567,6 +580,7 @@ private fun ChatBodyContent(
             heldMessageId = heldMessageId,
             onHoldMessage = onHoldMessage,
             onTogglePlay = onTogglePlay,
+            onSeek = onSeek,
         )
       }
     }
@@ -583,6 +597,7 @@ private fun ChatMessagesList(
     heldMessageId: String?,
     onHoldMessage: (String?) -> Unit,
     onTogglePlay: (String) -> Unit,
+    onSeek: (String, Duration) -> Unit,
 ) {
   val listState = rememberLazyListState()
   val groupedMessages =
@@ -655,13 +670,10 @@ private fun ChatMessagesList(
             }
         val formattedTime = formatTime(message.sentAt.toLocalTime())
         val voiceContent = message.content as? MessageContent.Voice
-        val isPlaying =
-            (voiceNoteState.player as? PlayerState.Playing)?.audioUrl ==
-                voiceContent?.voiceNote?.audioUrl
+        val audioUrl = voiceContent?.voiceNote?.audioUrl
+        val isPlaying = (voiceNoteState.player as? PlayerState.Playing)?.audioUrl == audioUrl
         // Only the voice message that plays or is paused shows how far it was played.
-        val isPaused =
-            (voiceNoteState.player as? PlayerState.Paused)?.audioUrl ==
-                voiceContent?.voiceNote?.audioUrl
+        val isPaused = (voiceNoteState.player as? PlayerState.Paused)?.audioUrl == audioUrl
         val position =
             voiceNoteState.position.takeIf { voiceContent != null && (isPlaying || isPaused) }
 
@@ -685,7 +697,15 @@ private fun ChatMessagesList(
               if (heldMessageId != null) {
                 onHoldMessage(null)
               } else {
-                voiceContent?.voiceNote?.audioUrl?.let { url -> onTogglePlay(url) }
+                audioUrl?.let { url -> onTogglePlay(url) }
+              }
+            },
+            onSeek = { to ->
+              // While a message is held, a tap on a waveform only closes the sheet, as on play.
+              if (heldMessageId != null) {
+                onHoldMessage(null)
+              } else {
+                audioUrl?.let { url -> onSeek(url, to) }
               }
             },
             position = position,
@@ -722,6 +742,7 @@ private suspend fun LazyListState.keepVisible(
  * Bottom bar component for entering and sending text messages or attaching/previewing images.
  *
  * @param canSend Whether sending messages is enabled in current state.
+ * @param isSending Whether a message is sending; the selected image cannot be removed then.
  * @param selectedImageUri Currently selected pending image URI, if any.
  * @param textInput Current message draft.
  * @param onTextInputChange Callback invoked when the draft text changes.
@@ -758,32 +779,39 @@ private fun ChatInputBar(
       modifier = Modifier.fillMaxWidth(),
   ) {
     if (selectedImageUri != null) {
+      // The extra room lets the remove badge sit over the corner of the thumbnail
       Box(
           modifier =
-              Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                  .size(80.dp)
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+              Modifier.padding(horizontal = 16.dp).size(THUMBNAIL_SIZE + REMOVE_BADGE_OVERHANG),
       ) {
         GlideImage(
             model = selectedImageUri,
             contentDescription = stringResource(R.string.chat_selected_image_description),
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        IconButton(
-            onClick = onRemoveSelectedImage,
             modifier =
-                Modifier.align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .size(24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                Modifier.align(Alignment.BottomStart)
+                    .size(THUMBNAIL_SIZE)
+                    .clip(RoundedCornerShape(THUMBNAIL_CORNER))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        )
+        FilledIconButton(
+            onClick = onRemoveSelectedImage,
+            enabled = !isSending,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    // Opaque, so the picture does not show through the greyed badge
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledContentColor =
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA),
+                ),
+            modifier = Modifier.align(Alignment.TopEnd).size(REMOVE_BADGE_SIZE),
         ) {
           Icon(
               imageVector = Icons.Default.Close,
               contentDescription = stringResource(R.string.action_close),
-              tint = Color.White,
-              modifier = Modifier.size(14.dp),
+              modifier = Modifier.size(REMOVE_BADGE_ICON_SIZE),
           )
         }
       }

@@ -209,7 +209,14 @@ class EndToEndArTest {
     while (true) {
       composeTestRule.mainClock.advanceTimeByFrame()
       val root = automation.rootInActiveWindow
-      val found = root?.let(find)
+      // A window that changes while it is read, as when the system dialog opens or closes, makes
+      // the framework throw a NullPointerException from the search itself: it is read again.
+      val found =
+          try {
+            root?.let(find)
+          } catch (_: NullPointerException) {
+            null
+          }
       if (found != null && found != false) return found
       if (SystemClock.uptimeMillis() > deadline) {
         throw AssertionError("Still waiting for $what after $TIMEOUT ms. In front:\n${dump(root)}")

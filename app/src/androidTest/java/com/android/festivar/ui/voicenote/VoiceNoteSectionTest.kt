@@ -12,11 +12,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,6 +63,7 @@ class VoiceNoteSectionTest {
   // JUnit creates a new instance of the class for every test, so these mocks start every test
   // without any call
   private val onTogglePlay = mockk<() -> Unit>(relaxed = true)
+  private val onSeek = mockk<(Duration) -> Unit>(relaxed = true)
   private val onDelete = mockk<() -> Unit>(relaxed = true)
   private val onConfirmDelete = mockk<() -> Unit>(relaxed = true)
   private val onDismissDelete = mockk<() -> Unit>(relaxed = true)
@@ -71,6 +74,7 @@ class VoiceNoteSectionTest {
       VoiceNoteCallbacks.NoOp.let {
         VoiceNoteCallbacks(
             onTogglePlay = onTogglePlay,
+            onSeek = onSeek,
             onDelete = onDelete,
             onConfirmDelete = onConfirmDelete,
             onDismissDelete = onDismissDelete,
@@ -88,6 +92,7 @@ class VoiceNoteSectionTest {
   private fun assertNoOtherCall() =
       confirmVerified(
           onTogglePlay,
+          onSeek,
           onDelete,
           onConfirmDelete,
           onDismissDelete,
@@ -221,6 +226,18 @@ class VoiceNoteSectionTest {
     show(VoiceNoteUiState(note = note, canManage = true))
     tag(VoiceNoteTestTags.VOICE_NOTE_PLAY).performClick()
     verify(exactly = 1) { onTogglePlay() }
+    assertNoOtherCall()
+  }
+
+  /** Breaks if tapping the waveform of a task does not ask to move the note there. */
+  @Test
+  fun tappingTheWaveformAsksToMoveTheNoteThere() {
+    show(VoiceNoteUiState(note = note))
+
+    waveform().performTouchInput { click(center) }
+
+    // The middle of a note of 14 s.
+    verify(exactly = 1) { onSeek(Duration.ofSeconds(7)) }
     assertNoOtherCall()
   }
 
