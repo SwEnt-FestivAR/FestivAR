@@ -11,15 +11,16 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.map.geometry.GeoPosition
+import com.android.festivar.ui.task.location.TaskLocationKind
 import com.android.festivar.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The taps on the map of the position content, which only a device can make. */
+/** The taps on the map of [PlaceLocationScreen], which only a device can make. */
 @RunWith(AndroidJUnit4::class)
-class PositionContentMapTest {
+class PlaceLocationScreenMapTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   /**
@@ -31,15 +32,14 @@ class PositionContentMapTest {
     var tapped: GeoPosition? = null
     composeTestRule.setContent {
       AppTheme {
-        PositionContent(
-            choice = PositionChoice(),
+        PlaceLocationScreen(
+            state = LocationUiState(isLoading = false),
             cameraCenter = EPFL_LOCATION,
-            pinKind = MapPinKind.EVENT,
-            title = "Title",
-            hint = "Hint",
+            kind = TaskLocationKind,
             onBack = {},
             onMapClick = { tapped = it },
             onNameChange = {},
+            onSave = {},
             modifier = Modifier.fillMaxSize(),
         )
       }
