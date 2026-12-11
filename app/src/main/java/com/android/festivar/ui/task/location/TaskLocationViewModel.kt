@@ -2,24 +2,19 @@
 package com.android.festivar.ui.task.location
 
 import android.util.Log
-import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.festivar.R
 import com.android.festivar.model.datarepository.DataRepository
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.canEditTask
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
-import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
-import com.android.festivar.ui.components.map.PositionChoice
+import com.android.festivar.ui.components.map.LocationUiState
+import com.android.festivar.ui.components.map.LocationViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -27,31 +22,6 @@ import kotlinx.coroutines.withTimeout
 private const val LOG_TAG = "TaskLocationViewModel"
 
 private const val SAVE_TIMEOUT_MS = 15_000L
-
-/**
- * UI state of the position screen of a task.
- *
- * @property choice The tapped position and the typed name.
- * @property cameraCenter Where the map starts, or null until the task is loaded.
- * @property isLoading True until the load ends, and again while a retry runs.
- * @property isSaving True while a save runs.
- * @property isSaved True once the place is stored; the screen then leaves.
- * @property canEdit False when the current user cannot edit the task, so the screen must leave.
- * @property errorMsg The string resource of the last failed save, or null.
- */
-data class TaskLocationUiState(
-    val choice: PositionChoice = PositionChoice(),
-    val cameraCenter: GeoPosition? = null,
-    val isLoading: Boolean = true,
-    val isSaving: Boolean = false,
-    val isSaved: Boolean = false,
-    val canEdit: Boolean = true,
-    @StringRes val errorMsg: Int? = null,
-) {
-  /** Whether "Place here" can be pressed. */
-  val canSave: Boolean
-    get() = canEdit && choice.location != null && !isSaving && !isSaved
-}
 
 /**
  * Holds the state of the position screen of a task, where a member who can edit it (see
@@ -67,14 +37,9 @@ class TaskLocationViewModel(
     private val userId: String,
     dataRepository: DataRepository,
     private val saveTimeoutMs: Long = SAVE_TIMEOUT_MS,
-) : ViewModel() {
+) : LocationViewModel() {
   private val tasksRepository = dataRepository.tasksRepository
   private val eventsRepository = dataRepository.eventsRepository
-
-  private val _uiState = MutableStateFlow(TaskLocationUiState())
-
-  /** The state of the screen. */
-  val uiState: StateFlow<TaskLocationUiState> = _uiState.asStateFlow()
 
   private var loadJob: Job? = null
 
@@ -83,7 +48,7 @@ class TaskLocationViewModel(
    * Does nothing once loaded or while a load runs, so a resume never moves the map. After a failure
    * it can be called again.
    */
-  fun load() {
+  override fun load() {
     if (loadJob?.isActive == true || _uiState.value.cameraCenter != null) return
     _uiState.update { it.copy(isLoading = true) }
     loadJob = viewModelScope.launch {
@@ -106,22 +71,12 @@ class TaskLocationViewModel(
     }
   }
 
-  /** Puts the pin on [position]. Ignored while a save runs and once it has succeeded. */
-  fun placeAt(position: GeoPosition) = edit { it.placeAt(position) }
-
-  /** Names the place [name]. Ignored while a save runs and once it has succeeded. */
-  fun rename(name: String) = edit { it.rename(name) }
-
-  private fun edit(change: (PositionChoice) -> PositionChoice) = _uiState.update {
-    if (it.isSaving || it.isSaved) it else it.copy(choice = change(it.choice))
-  }
-
   /**
    * Stores the chosen place as the location of the task. Does nothing unless
-   * [TaskLocationUiState.canSave]. Only the location of the latest stored task changes. A user who
-   * can no longer edit the task writes nothing and [TaskLocationUiState.canEdit] becomes false.
+   * [LocationUiState.canSave]. Only the location of the latest stored task changes. A user who can
+   * no longer edit the task writes nothing and [LocationUiState.canEdit] becomes false.
    */
-  fun save() {
+  override fun save() {
     val state = _uiState.value
     val location = state.choice.location?.takeIf { state.canSave } ?: return
     _uiState.update { it.copy(isSaving = true, errorMsg = null) }

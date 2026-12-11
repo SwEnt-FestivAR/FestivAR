@@ -133,6 +133,7 @@ private fun VoiceNoteRow(
         Modifier.fillMaxWidth(),
         waveform = note.waveform,
         position = state.playedPosition,
+        onSeek = callbacks.onSeek,
         trailing = if (state.canManage) ({ VoiceNoteDeleteButton(callbacks.onDelete) }) else null,
     )
   }

@@ -44,13 +44,18 @@ Only a place picked in the suggestions of an event or task form, or set on the p
 - Each of these files also holds internal previews: `FestivarMapPreview`, `MapCardPreview`, `MapPinImagePreview`, `MapPinPreview`, `FullScreenMapPreview` (and `TaskMapCardPreview` in `TaskMapCard.kt`).
 
 `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
-- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, contentPadding, onMapClick, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. The full-screen map of an event and `PositionContent` use it.
+- `FullScreenMap(cameraCenter, onBack: () -> Unit, modifier, contentPadding, onMapClick, content)`: a `FestivarMap` filling the box with `gesturesEnabled = true`, and a 48 dp round `OutlinedIconButton` at the top left (padding start 12 dp, top 8 dp), tag `FullScreenMapTestTags.BACK_BUTTON` (`"full_screen_map_back_button"`), content description "Navigate back" (`R.string.full_screen_map_back`). It adds no padding for system bars. The full-screen map of an event and `PlaceLocationScreen` use it.
 
-`app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`
-- `PositionContent(choice, cameraCenter, pinKind, title, hint, onBack, onMapClick, onNameChange, modifier, action)`: the stateless content of the position screens: a `FullScreenMap` with the pin of `choice`, and a `MapSheet` at the bottom. Without a position the sheet shows `title` and `hint`; with one, `title`, the name field (tag `PositionContentTestTags.NAME_FIELD`) and the `action` slot. The map is padded by the height of the sheet on top and bottom, so the Google credit stays visible and the camera center does not move. The position screen of a task uses it.
+`app/src/main/java/com/android/festivar/ui/components/map/LocationScreen.kt`
+- `PlaceLocationScreen(state, cameraCenter, kind, onBack, onMapClick, onNameChange, onSave, modifier)`: the stateless map of the position screens: a `FullScreenMap` with the pin of `state.choice`, and a `FestivarSheet` at the bottom. Without a position the sheet shows the title and the hint of `kind`; with one, the title, the name field (tag `PlaceLocationScreenTestTags.NAME_FIELD`) and the `FormSaveBar`, which shows a spinner while saving and the error of a failed save above the button. The map is padded by the height of the sheet on top and bottom, so the Google credit stays visible and the camera center does not move.
+
+- `LocationScreen(viewModel: LocationViewModel, kind, onBack, onSaved, modifier)`: the screen of the places chosen on the map. A spinner, then an error with a retry if it cannot be loaded, otherwise `PlaceLocationScreen`. While saving, back does nothing, from the arrow or the system (`FormBackHandling`, see [[Form back handling]]). A `LocationScreenKind` holds what differs from one screen to another: title, hint, button text, pin and test tags. Each feature declares its own next to its screen.
+
+`app/src/main/java/com/android/festivar/ui/components/map/LocationViewModel.kt`
+- `LocationViewModel`: the abstract ViewModel of `LocationScreen`. It holds `uiState` and writes `placeAt` and `rename`, which are ignored while saving and once saved; a subclass writes `load` and `save` through the protected `_uiState`. `LocationUiState` is its state, whose `canSave` needs the permission, a pin and a name.
 
 `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`
-- `TaskLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member who can edit a task pins it. A spinner, then an error with a retry if the task or its event cannot be loaded, otherwise `PositionContent` with a "Place here" button, which shows a spinner while saving, and the error of a failed save above it. While saving, back does nothing, from the arrow or the system (`FormBackHandling`, see [[Form back handling]]). Its tags are in `TaskLocationScreenTestTags`.
+- `TaskLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member who can edit a task pins it: `LocationScreen` with `TaskLocationKind`, declared in the same file: the task title and hint, the task pin, the "Place here" button and the tags of `TaskLocationScreenTestTags`.
 
 `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
 - `MapSheet(title, modifier, text: String? = null, content)`: the bottom sheet of the map screens, with a drag handle that is only drawn, a title, an optional line and a slot. It is not modal, and a touch on it does not reach the map. Tags `MapSheetTestTags.SHEET`, `TITLE` and `TEXT`.
@@ -73,7 +78,7 @@ The shared composables are stateless and receive `GeoPosition` values. The full-
 
 `TaskLocationViewModel(taskId, userId, dataRepository)` starts the map on the location of the event, or on EPFL when it has none, and does not prefill a location the task already has. It checks `Event.canEditTask` when loading and again when saving; saving reads the latest task, changes only its location, and reads the task back when the write fails or takes more than 15 seconds.
 
-`PositionChoice(position, name)` (`PositionChoice.kt`) is the place being chosen, for a position screen to keep in its UI state: `placeAt` moves the pin, `rename` cuts the name at `PLACE_NAME_MAX_LENGTH` (200), and `location` is `null` until there is a position and a name which is not blank, then holds the trimmed name.
+`LocationChoice(position, name)` (`LocationChoice.kt`) is the place being chosen, for a position screen to keep in its UI state: `placeAt` moves the pin, `rename` cuts the name at `PLACE_NAME_MAX_LENGTH` (200), and `location` is `null` until there is a position and a name which is not blank, then holds the trimmed name.
 
 ## Model
 
@@ -92,7 +97,7 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/java/com/android/festivar/ui/components/map/FullScreenMap.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
 - `app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
-- `app/src/main/java/com/android/festivar/ui/components/map/PositionContent.kt`, `PositionChoice.kt`
+- `app/src/main/java/com/android/festivar/ui/components/map/LocationScreen.kt`, `LocationViewModel.kt`, `LocationChoice.kt`
 - `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`, `TaskLocationViewModel.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`

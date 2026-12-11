@@ -24,7 +24,7 @@ class EditDeleteMenuTest {
   private var edits = 0
   private var deletes = 0
 
-  private fun setMenu(canDelete: Boolean = true) {
+  private fun setMenu(canDelete: Boolean = true, showEdit: Boolean = true) {
     composeTestRule.setContent {
       AppTheme {
         EditDeleteMenu(
@@ -33,6 +33,7 @@ class EditDeleteMenuTest {
             editLabel = "Edit thing",
             editTag = editTag,
             onEdit = { edits++ },
+            showEdit = showEdit,
             delete =
                 if (canDelete) {
                   DeleteMenuItem("Delete thing", deleteTag) { deletes++ }
@@ -78,6 +79,17 @@ class EditDeleteMenuTest {
 
     composeTestRule.onNodeWithTag(editTag).assertIsDisplayed()
     composeTestRule.onNodeWithTag(deleteTag).assertDoesNotExist()
+  }
+
+  /** Breaks if a menu told to hide its edit item still shows it. */
+  @Test
+  fun withoutEditOnlyTheRedItemAppears() {
+    setMenu(showEdit = false)
+
+    composeTestRule.onNodeWithTag(moreActionsTag).performClick()
+
+    composeTestRule.onNodeWithTag(deleteTag).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(editTag).assertDoesNotExist()
   }
 
   /** Breaks if the edit item calls the delete callback, or leaves the menu open. */

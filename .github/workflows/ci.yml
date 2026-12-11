@@ -167,6 +167,12 @@ jobs:
             fi
           done
 
+      # Some runs failed every test that calls Espresso, from the first test to the last, with
+      # "has-window-focus=false", while the Compose tests passed: a window above the app held the
+      # focus for the whole run (#622). A system error dialog ("isn't responding", or a crash) does
+      # that, since it cannot be cancelled. Before the tests, the script prints which window has
+      # the focus, closes any system dialog, and makes Android kill a stuck process instead of
+      # showing a dialog for it. The runner runs each line of the script as its own command.
       - name: run tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -176,7 +182,22 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest --parallel --build-cache
+          script: |
+            $ANDROID_HOME/platform-tools/adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+            $ANDROID_HOME/platform-tools/adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            $ANDROID_HOME/platform-tools/adb shell settings put global hide_error_dialogs 1
+            ./gradlew connectedDebugAndroidTest --parallel --build-cache
+
+      # The upload below runs only when the tests pass, so a failed run used to lose the logcat
+      # AGP writes for each test. Its name is unique per attempt, so a rerun does not collide with
+      # it, and it does not end in "-artifacts", so Sonar does not download it.
+      - name: Upload the outputs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: instrumented-failure-${{ github.run_attempt }}
+          path: app/build/outputs/androidTest-results
+          if-no-files-found: ignore
 
       - name: Upload instrumented build outputs
         uses: actions/upload-artifact@v6
