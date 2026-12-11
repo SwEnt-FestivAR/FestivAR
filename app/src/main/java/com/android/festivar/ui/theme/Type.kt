@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.android.festivar.R
 
-/** Optical size axis value applied to every Bricolage Grotesque weight, as set in Figma. */
+/** Optical size axis value applied to every Bricolage Grotesque weight. */
 private const val BRICOLAGE_OPTICAL_SIZE = 14f
 
 /**
