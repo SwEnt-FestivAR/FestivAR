@@ -40,6 +40,7 @@
     <string name="pin_mine">Vos tâches</string>
     <string name="pin_taken">Tâches prises</string>
     <string name="pin_done">Tâches finies</string>
+    <string name="task_details_saved">Tâche enregistrée</string>
     <string name="task_details_load_failed">Échec du chargement de la tâche</string>
     <string name="task_details_save_failed">Échec de la sauvegarde</string>
     <string name="task_details_task_changed">La tâche a changé entre-temps. Voici sa dernière version.</string>
