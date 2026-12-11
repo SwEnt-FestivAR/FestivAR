@@ -419,6 +419,7 @@ fun ChatContent(
       bottomBar = {
         if (held != null) {
           ChatDeleteSheet(
+              deleteEnabled = LocalIsOnline.current,
               onConfirm = {
                 heldMessageId = null
                 onDeleteMessage(held.messageId)
@@ -514,8 +515,12 @@ private fun ChatErrorMessage(
           modifier = Modifier.weight(1f).testTag(ChatScreenTestTags.ERROR),
       )
       RetryButton(
-          // Offline, an image cannot be uploaded: its send waits until back online.
-          enabled = selectedImageUri == null || LocalIsOnline.current,
+          // Offline, an image cannot be uploaded and a deletion needs the server: their Retry
+          // waits until back online. Any other Retry works offline (a load reads the cache, a
+          // text send is queued).
+          enabled =
+              LocalIsOnline.current ||
+                  (selectedImageUri == null && errorRes != R.string.chat_delete_message_failed),
           onClick = {
             if (selectedImageUri != null) {
               setPendingImageSend(true)

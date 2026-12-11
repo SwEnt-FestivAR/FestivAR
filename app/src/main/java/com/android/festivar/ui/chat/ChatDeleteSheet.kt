@@ -21,6 +21,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.festivar.R
 import com.android.festivar.ui.components.layout.FestivarSheet
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OnlineOnly
 import com.android.festivar.ui.theme.AppTheme
 
 private val BUTTON_GAP = 12.dp
@@ -33,11 +35,13 @@ object ChatDeleteSheetTestTags {
 /**
  * Asks whether to delete the held message, which stays highlighted in the list above the sheet.
  *
+ * @param deleteEnabled Whether "Delete" can be tapped; false while offline, since deleting needs
+ *   the server. Long press and "Keep" are never greyed.
  * @param onConfirm Called when the user deletes the message.
  * @param onKeep Called when the user keeps it.
  */
 @Composable
-internal fun ChatDeleteSheet(onConfirm: () -> Unit, onKeep: () -> Unit) {
+internal fun ChatDeleteSheet(deleteEnabled: Boolean, onConfirm: () -> Unit, onKeep: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val title = stringResource(R.string.chat_delete_confirm_title)
   FestivarSheet(
@@ -57,12 +61,15 @@ internal fun ChatDeleteSheet(onConfirm: () -> Unit, onKeep: () -> Unit) {
       ) {
         Text(stringResource(R.string.chat_delete_keep))
       }
-      OutlinedButton(
-          onClick = onConfirm,
-          colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-          modifier = Modifier.testTag(ChatDeleteSheetTestTags.CONFIRM),
-      ) {
-        Text(stringResource(R.string.chat_delete_confirm))
+      OnlineOnly(reason = OfflineReason.NEEDS_SERVER, isOnline = deleteEnabled) { enabled ->
+        OutlinedButton(
+            onClick = onConfirm,
+            enabled = enabled,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+            modifier = Modifier.testTag(ChatDeleteSheetTestTags.CONFIRM),
+        ) {
+          Text(stringResource(R.string.chat_delete_confirm))
+        }
       }
     }
   }
@@ -71,5 +78,5 @@ internal fun ChatDeleteSheet(onConfirm: () -> Unit, onKeep: () -> Unit) {
 @Preview
 @Composable
 internal fun ChatDeleteSheetPreview() {
-  AppTheme { ChatDeleteSheet(onConfirm = {}, onKeep = {}) }
+  AppTheme { ChatDeleteSheet(deleteEnabled = true, onConfirm = {}, onKeep = {}) }
 }

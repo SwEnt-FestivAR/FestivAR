@@ -42,7 +42,7 @@ The page of one task. A member of the task's event whose role has `Permission.CA
    - No code in this flow notifies the volunteers, despite the dialog text.
 8. A failed take, give back, mark done, delete or voice note deletion shows "Unable to save the change." with "Dismiss". A task that changed meanwhile shows its own message instead (see 6). A failed send of a voice note does not: it is shown in the voice note section as a failed send (see [[Task voice note]]). A reload on resume clears a load error but keeps a save error.
 
-The code has no offline handling.
+Offline, reads use the Firestore cache. A task never opened before throws `NotCachedException`, which `load()` turns into the load error with "Retry" (item 3). Taking, giving back and marking done are queued and replayed (#1294). The screen greys out little itself: the "Delete task" menu entry is greyed offline by the shared `EditDeleteMenu` / `DeleteMenuItem` with the `OfflineReason.DELETE` message (see [[Layout components]]), and the voice note's record bar and delete button are greyed offline (see [[Task voice note]]). Take, give back and mark done stay active.
 
 ## Screen
 

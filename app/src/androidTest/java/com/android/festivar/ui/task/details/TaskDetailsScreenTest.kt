@@ -28,12 +28,14 @@ import com.android.festivar.model.datarepository.DataRepositoryLocal
 import com.android.festivar.model.event.Event
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
+import com.android.festivar.model.firestore.NotCachedException
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.ui.components.people.PeopleCardTestTags
+import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
 import com.android.festivar.ui.theme.AppTheme
 import io.mockk.mockk
@@ -331,6 +333,39 @@ class TaskDetailsScreenTest {
         loads = { loads },
         setFails = { fails = it },
     )
+  }
+
+  /**
+   * Breaks if Task details loads forever, or offers no Retry, when the task was never cached
+   * offline.
+   */
+  @Test
+  fun neverCachedTaskShowsTheErrorWithRetry() {
+    var loads = 0
+    val stored = repository
+    val notCached =
+        object : TasksRepository by stored {
+          override suspend fun getTask(taskId: String): Task {
+            loads++
+            throw NotCachedException("task $taskId was never cached")
+          }
+        }
+    dataRepository =
+        DataRepositoryLocal(
+            authRepository = mockk(),
+            tasksRepository = notCached,
+            eventsRepository = dataRepository.eventsRepository,
+            usersRepository = dataRepository.usersRepository,
+        )
+    setScreen(sami)
+    composeTestRule.waitUntil(5_000) { exists(RefreshableListTestTags.ERROR_STATE) }
+
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.ERROR_STATE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).assertIsDisplayed()
+    assertFalse(exists(RefreshableListTestTags.LOADING))
+    val before = loads
+    composeTestRule.onNodeWithTag(RefreshableListTestTags.RETRY).performClick()
+    composeTestRule.waitUntil(5_000) { loads > before }
   }
 
   @Composable

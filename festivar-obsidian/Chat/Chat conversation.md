@@ -28,11 +28,14 @@ The conversation screen shows the messages of one chat, grouped by day, and lets
 10. **Errors.** An error is shown as a red line at the top of the body with the compact shared `RetryButton` ("Retry", `action_retry`):
     - load failure: "Could not load the chat. Try again." (`chat_load_failed`). If no chat was ever loaded, the body below the error is empty and sending is disabled. Retry loads again.
     - send failure: "Could not send the message. Try again." (`chat_send_failed`). The field was already cleared; Retry sends the failed content again (`retry()` uses `lastFailedMessage`).
+    - deletion failure: "Could not delete the message. Try again." (`chat_delete_message_failed`). Retry deletes the message again.
     - With an image still selected in the input bar, Retry sends the image again instead: see [[Chat image attachments]].
+    - Offline, Retry is greyed out for a deletion error or while an image is selected; it comes back by itself once online. Retry of any other error stays active (a load reads the cache, a text send is queued).
 11. **Sending not allowed.** If the chat has a non-empty member list that does not contain the user, the image button and the send icon are disabled; the text field still accepts text. No message explains why.
 12. The back arrow calls `onBack`.
+13. **Offline delete.** Holding one of my messages still opens the delete sheet offline. "Delete" is greyed out with "Needs a connection." (`offline_needs_server`, `OfflineReason.NEEDS_SERVER`) under it, and comes back by itself once online. "Keep" always works. Deleting is a Firestore transaction, so it needs the server.
 
-The list does not scroll to the newest message on its own: `ChatMessagesList` creates a `LazyListState` and never scrolls it. Messages cannot be deleted or edited from this screen. No offline handling is implemented.
+The list does not scroll to the newest message on its own: `ChatMessagesList` creates a `LazyListState` and never scrolls it. Own messages are deleted by holding them, through `ChatDeleteSheet` (see Screen); messages cannot be edited. Offline, the screen reads `LocalIsOnline` to grey out "Delete" and some Retry buttons.
 
 ## Screen
 
@@ -40,6 +43,7 @@ File `app/src/main/java/com/android/festivar/ui/chat/ChatScreen.kt`.
 
 - `ChatScreen(viewModel, modifier, onBack, chatTitle = stringResource(R.string.chat_default_title), launchPhotoPicker = null)`: collects `viewModel.uiState` with `collectAsStateWithLifecycle`, wires the two lifecycle effects, computes the title (`uiState.chat?.name?.ifBlank { chatTitle } ?: chatTitle`) and renders `ChatContent`. It passes `viewModel.currentUserId`, `onSendMessage = { viewModel.sendMessage(MessageContent.Text(it)) }`, `onSendImageMessage = { uri, text -> viewModel.sendImageMessage(uri, context.contentResolver, context.cacheDir, text) }` and `onRetry = viewModel::retry`. `launchPhotoPicker` replaces the system picker in tests.
 - `ChatContent(state, currentUserId, modifier, chatTitle, onBack, onSendMessage, onSendImageMessage, onRetry, clockToday = LocalDate.now(), launchPhotoPicker)`: a `Scaffold` with a `TopAppBar` (bold title, back arrow), the `ChatInputBar` as bottom bar, and a column with `ChatErrorMessage` then `ChatBodyContent`. State held here: `selectedImageUri`, `textInput`, `pendingImageSend`.
+- `ChatDeleteSheet(deleteEnabled, onConfirm, onKeep)` in `ui/chat/ChatDeleteSheet.kt`: the sheet shown when a message is held. `deleteEnabled` is `LocalIsOnline.current`; it greys out "Delete" (wrapped in `OnlineOnly`).
 - Private composables: `ChatErrorMessage`, `ChatBodyContent` (spinner, empty text or list), `ChatMessagesList` (a `LazyColumn`; messages grouped with `groupBy { it.sentAt.toLocalDate() }`, keys `"date_$date"` and `messageId`), `ChatInputBar`.
 - `ChatMessageRow(message, authorName, authorUser, isCurrentUser, formattedTime, modifier)` in `ui/chat/ChatMessageRow.kt` draws one message, using the private `MessageContentColumn`. `ImageChatMessageRow` in the same file has the same parameters and only calls `ChatMessageRow`; it is used only by previews.
 - Shared components used: `Avatar` (`ui/components/people`), `formatDate` and `formatTime` (`ui/components/datetime`). See [[Shared components]]. Images are drawn with Glide's `GlideImage`.
