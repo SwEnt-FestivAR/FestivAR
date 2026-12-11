@@ -19,7 +19,7 @@ private const val FULL_TURN_DEGREES = 360.0
  * The object is immutable. Rules, checked in `init`: [objectId], [eventId] and [name] are not
  * blank, [name] has at most [PLACED_OBJECT_NAME_MAX_LENGTH] characters, each size is finite,
  * greater than 0 and at most [PLACED_OBJECT_MAX_SIZE_METERS], and [rotationDegrees] is within 0
- * (included) and 360 (excluded).
+ * (included) and 360 (excluded), and [areaId] is null or not blank.
  *
  * A rotation is counted in degrees clockwise from north, as on a compass: at 90 the front of the
  * object faces east. The constructor rejects a rotation outside 0 to 360, so that [copy] stays
@@ -35,6 +35,8 @@ private const val FULL_TURN_DEGREES = 360.0
  * @property depthMeters Size of the object along its own y axis, in metres.
  * @property heightMeters Height of the object above the ground, in metres.
  * @property rotationDegrees Rotation of the object in degrees, clockwise from north.
+ * @property areaId The area of the event the object stands in, `null` for the default area: every
+ *   object stored before the event had areas belongs to it.
  */
 data class PlacedObject(
     val objectId: String,
@@ -46,6 +48,7 @@ data class PlacedObject(
     val depthMeters: Double,
     val heightMeters: Double,
     val rotationDegrees: Double,
+    val areaId: String? = null,
 ) {
   init {
     require(objectId.isNotBlank()) { "The objectId cannot be empty." }
@@ -60,12 +63,14 @@ data class PlacedObject(
     require(rotationDegrees >= 0.0 && rotationDegrees < FULL_TURN_DEGREES) {
       "The rotation must be within 0 and 360 degrees: use normalizeDegrees first."
     }
+    require(areaId == null || areaId.isNotBlank()) { "The areaId cannot be blank." }
   }
 
   /**
    * The object as a Firestore document: one entry per property, the position as its `x` and `y`,
-   * and the kind by its name, so that reordering the kinds does not change what is stored.
-   * [fromMap] reads it back.
+   * and the kind by its name, so that reordering the kinds does not change what is stored. The area
+   * is written only when there is one, so that an object of the default area is stored as before
+   * areas existed. [fromMap] reads it back.
    *
    * @return The fields of the document.
    */
@@ -81,7 +86,7 @@ data class PlacedObject(
           DEPTH to depthMeters,
           HEIGHT to heightMeters,
           ROTATION to rotationDegrees,
-      )
+      ) + listOfNotNull(areaId?.let { AREA_ID to it })
 
   companion object {
     private const val OBJECT_ID = "objectId"
@@ -95,9 +100,13 @@ data class PlacedObject(
     private const val HEIGHT = "heightMeters"
     private const val ROTATION = "rotationDegrees"
 
+    /** The field of the area, absent from the document of an object of the default area. */
+    const val AREA_ID = "areaId"
+
     /**
      * Reads an object as [toMap] stores it. A kind name this version does not know becomes
-     * [PlacedObjectKind.OTHER], since a newer version of the app may add kinds.
+     * [PlacedObjectKind.OTHER], since a newer version of the app may add kinds. A missing or null
+     * area is the default area.
      *
      * @param map The stored object.
      * @return The [PlacedObject] of [map], its rotation brought back within 0 and 360.
@@ -124,6 +133,10 @@ data class PlacedObject(
           depthMeters = number(DEPTH),
           heightMeters = number(HEIGHT),
           rotationDegrees = normalizeDegrees(number(ROTATION)),
+          areaId =
+              map[AREA_ID]?.let {
+                requireNotNull(it as? String) { "'$AREA_ID' must be a string." }
+              },
       )
     }
   }

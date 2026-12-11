@@ -97,10 +97,26 @@ class JoinEventViewModel(
   fun setCode(raw: String) {
     val code = raw.filter(::isCodeCharacter).uppercase().take(JOIN_CODE_LENGTH)
     val current = _uiState.value
-    // A join keeps its code, and a keystroke that filtering drops changes nothing, unless the
-    // last attempt failed: retyping the same code then retries.
-    if (current.isJoining || current.joinedEventId != null) return
+    // A keystroke that filtering drops changes nothing, unless the last attempt failed: retyping
+    // the same code then retries.
     if (code == current.code && current.errorRes == null) return
+    startLookUp(code)
+  }
+
+  /**
+   * Looks the typed code up again, even unchanged: the screen calls it when the connection comes
+   * back, since a lookup made offline only saw the events stored on the phone. Ignored, like
+   * [setCode], while a join runs or once one succeeded.
+   */
+  fun lookUpAgain() = startLookUp(_uiState.value.code)
+
+  /**
+   * Shows [code] with no result yet and, once complete, looks it up in place of the previous
+   * lookup. Ignored while a join runs or once one succeeded: a join keeps its code.
+   */
+  private fun startLookUp(code: String) {
+    val current = _uiState.value
+    if (current.isJoining || current.joinedEventId != null) return
     val isComplete = code.length == JOIN_CODE_LENGTH
     _uiState.update {
       it.copy(

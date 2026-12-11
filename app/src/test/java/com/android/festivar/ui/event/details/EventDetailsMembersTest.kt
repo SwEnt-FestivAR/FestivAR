@@ -4,6 +4,8 @@
 package com.android.festivar.ui.event.details
 
 import android.annotation.SuppressLint
+import android.app.Application
+import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.event.Event
@@ -37,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class EventDetailsMembersTest {
@@ -280,7 +284,7 @@ class EventDetailsMembersTest {
     tap(MemberDialogTestTags.action("Change role"))
     assertEquals(
         listOf("Change the role of Sara", "Admin", "Staff manager", "Team lead", "Staff", "Visitor")
-            .plus("Current"),
+            .plus(listOf("Current", "Learn what each role can do")),
         textsIn(OptionPickerDialogTestTags.DIALOG),
     )
     composeTestRule.onNodeWithText("Team lead").performClick()
@@ -312,6 +316,42 @@ class EventDetailsMembersTest {
     pickRole("Team lead")
 
     composeTestRule.onNodeWithText("$message.").assertIsDisplayed()
+  }
+
+  /**
+   * Breaks if the link of the role picker does not open the roles page, or picks a role or closes
+   * the picker.
+   */
+  @Test
+  fun theRolesLinkOpensTheRolesPageAndKeepsThePickerOpen() {
+    setContent(rolesEvent)
+    openMemberDialogOf(sara)
+    tap(MemberDialogTestTags.action("Change role"))
+
+    tap(EventDetailsScreenTestTags.ROLES_LINK)
+
+    val opened =
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+    assertEquals(Intent.ACTION_VIEW, opened.action)
+    assertEquals(ROLES_URL, opened.dataString)
+    composeTestRule.onNodeWithTag(OptionPickerDialogTestTags.DIALOG).assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithTag(EventDetailsScreenTestTags.CHANGE_ROLE_CONFIRM)
+        .assertCountEquals(0)
+  }
+
+  /** Breaks if the roles link crashes the app when no app can open it. */
+  @Test
+  fun theRolesLinkDoesNotCrashWhenNoAppCanOpenIt() {
+    // No app is installed to open the link, so starting one fails.
+    shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+    setContent(rolesEvent)
+    openMemberDialogOf(sara)
+    tap(MemberDialogTestTags.action("Change role"))
+
+    tap(EventDetailsScreenTestTags.ROLES_LINK)
+
+    composeTestRule.onNodeWithTag(OptionPickerDialogTestTags.DIALOG).assertIsDisplayed()
   }
 
   /** Picks [label] in the open role picker, which can share its text with a member's badge. */

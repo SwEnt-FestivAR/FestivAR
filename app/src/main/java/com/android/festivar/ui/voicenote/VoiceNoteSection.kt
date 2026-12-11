@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import com.android.festivar.model.voicenote.VoiceNote
 import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.FixedBottomBar
 import com.android.festivar.ui.components.layout.SectionLabel
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.theme.AppTheme
 import java.time.Clock
 import java.time.Duration
@@ -95,6 +97,8 @@ fun VoiceNoteSection(
         confirmModifier = Modifier.testTag(VoiceNoteTestTags.CONFIRM_SEND_BUTTON),
         dismissModifier = Modifier.testTag(VoiceNoteTestTags.CANCEL_SEND_BUTTON),
         destructive = false,
+        // Offline, the recording is kept but cannot be uploaded until back online.
+        confirmEnabled = LocalIsOnline.current,
     )
   }
 }

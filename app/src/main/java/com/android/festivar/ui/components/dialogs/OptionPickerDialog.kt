@@ -37,6 +37,7 @@ object OptionPickerDialogTestTags {
  * for the [current] one, marked with [currentLabel], and except while not [enabled].
  *
  * @param onDismiss Called by the close button or a tap outside the dialog.
+ * @param footer Drawn centered below the options, e.g. a link; nothing when null.
  */
 @Composable
 fun <T> OptionPickerDialog(
@@ -48,6 +49,7 @@ fun <T> OptionPickerDialog(
     current: T? = null,
     currentLabel: String = "",
     enabled: Boolean = true,
+    footer: (@Composable () -> Unit)? = null,
     option: @Composable (T) -> Unit,
 ) {
   Dialog(onDismissRequest = onDismiss) {
@@ -88,6 +90,14 @@ fun <T> OptionPickerDialog(
               Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
             }
           }
+        }
+      }
+      if (footer != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+          footer()
         }
       }
     }

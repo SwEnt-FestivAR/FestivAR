@@ -23,7 +23,7 @@
         <item name="android:textColorSecondary">@color/settings_on_surface_dark</item>
     </style>
 
-    <!-- System start screen, the app's only splash: the burst and the wordmark on the background,
+    <!-- System start screen, the app's only splash: the logo tile and the wordmark on the background,
          shown while the app starts, then Theme.AppTheme. The dark drawing is named here, by the theme,
          and not through night colours, see splash_icon.xml. -->
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">

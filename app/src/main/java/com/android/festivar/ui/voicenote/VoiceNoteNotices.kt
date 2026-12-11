@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.voicenote
 
 import androidx.annotation.StringRes
@@ -11,6 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.festivar.R
 import com.android.festivar.model.audio.PlayerState
 import com.android.festivar.ui.components.layout.FixedBottomBar
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.states.InfoNote
 import com.android.festivar.ui.components.states.InfoNoteButton
 import com.android.festivar.ui.components.states.NoticeSnackbar
@@ -26,6 +28,7 @@ internal fun ErrorNotice(
     tag: String,
     actionTag: String,
     @StringRes actionLabel: Int = R.string.action_retry,
+    actionEnabled: Boolean = true,
 ) {
   NoticeSnackbar(
       message = stringResource(message),
@@ -33,6 +36,7 @@ internal fun ErrorNotice(
       onAction = onAction,
       modifier = Modifier.testTag(tag),
       actionModifier = Modifier.testTag(actionTag),
+      actionEnabled = actionEnabled,
   )
 }
 
@@ -51,6 +55,8 @@ internal fun ColumnScope.VoiceNoteOwnerNotices(
         onAction = callbacks.onRetry,
         tag = VoiceNoteRecordTestTags.SEND_ERROR,
         actionTag = VoiceNoteRecordTestTags.SEND_RETRY,
+        // Offline, the recording cannot be uploaded: it is kept until back online.
+        actionEnabled = LocalIsOnline.current,
     )
   }
   if (state.recordingFailed) {

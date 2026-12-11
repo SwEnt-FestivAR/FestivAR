@@ -23,7 +23,7 @@ A form that adds a task to an event. Only a member of the event whose role has `
 6. If the save fails or exceeds 15 seconds, the ViewModel checks whether the task was stored anyway: it reads the task by id; if the stored task differs from the form's task it is overwritten with `editTask`; then the event and the owner are repaired if the task is missing from them. If all of that succeeds the task counts as created and the details open too. Otherwise "Unable to create the task." is shown and the user can tap again; the retry reuses the same task id, so a second task is not created.
 7. Going back with unsaved input asks "Discard this task?". Going back is ignored while a save runs.
 
-The text typed in the Location field is not saved: no place can be picked yet, so `location = null` (see [[Task form]]). The created task has no assignees.
+The place picked in the Location field is saved with its coordinates; a text typed without picking a place is not (`location = null`, see [[Task form]]). The created task has no assignees.
 
 The code has no offline handling beyond the 15-second timeout.
 
@@ -31,8 +31,8 @@ The code has no offline handling beyond the 15-second timeout.
 
 `ui/task/create/CreateTaskScreen.kt`
 
-- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in the shared `FormBackHandling(isSaving = { state.isSaving }, discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation })` and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
-- `CreateTaskContent(state: CreateTaskUiState, actions: TaskFormActions, modifier)`: stateless; draws `TaskFormContent` with the labels "Create task" and the state of the form.
+- `CreateTaskScreen(viewModel: CreateTaskViewModel, onBack, onTaskCreated: (taskId: String) -> Unit, modifier)`: collects `uiState` and `locationSuggestions`; a `LaunchedEffect(state.createdTaskId)` calls `onTaskCreated` with the id (through `rememberUpdatedState`); a `LaunchedEffect(canActTask)` calls `onBack` when it is false. It wraps `CreateTaskContent` in the shared `FormBackHandling(isSaving = { state.isSaving }, discard = taskDiscard(R.string.create_task_discard_title) { state.needsDiscardConfirmation })` and builds the actions with `taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask)`.
+- `CreateTaskContent(state: CreateTaskUiState, actions: TaskFormActions, modifier, locationSuggestions)`: stateless; draws `TaskFormContent` with the labels "Create task" and the state of the form.
 - `CreateTaskScreenTestTags`: the tag of the screen. The fields use `TaskFormTags`.
 - The layout is `TaskFormContent`, described in [[Task form]].
 - The file also holds four internal previews: `CreateTaskEmptyPreview`, `CreateTaskFilledPreview`, `CreateTaskErrorsPreview` and `CreateTaskDiscardDialogPreview`.

@@ -26,7 +26,6 @@ import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import com.android.festivar.ui.components.map.LocationChoice
 import com.android.festivar.ui.components.map.LocationContent
-import com.android.festivar.ui.components.map.LocationScreenKind
 import com.android.festivar.ui.components.map.LocationUiState
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
@@ -58,7 +57,7 @@ class TaskLocationScreenTest {
       AppTheme {
         LocationContent(
             state = state,
-            kind = LocationScreenKind.TASK,
+            kind = TaskLocationKind,
             onBack = {},
             onRetry = { retries++ },
             onMapClick = {},

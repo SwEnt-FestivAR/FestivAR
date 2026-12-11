@@ -49,6 +49,12 @@ class AppScreensTest {
     assertEquals("ChatsOverview/e1", AppScreens.chatsOverview("e1"))
   }
 
+  /** Breaks if the edit chat route drops the chat id or names another screen than the graph. */
+  @Test
+  fun editChatCarriesTheChatId() {
+    assertEquals("EditChat/c1", AppScreens.editChat("c1"))
+  }
+
   /** Breaks if the AR route loses the event or the title its view shows. */
   @Test
   fun arCarriesTheEventAndItsTitle() {

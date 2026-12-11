@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, authentication]
 area: Authentication
 ---
@@ -30,13 +31,17 @@ The "Create account" button is enabled only when `SignUpUIState.canSubmit` is tr
 - the password equals the confirmation;
 - no sign-up is running.
 
-No message explains an invalid email: the button just stays disabled. The Done key of the keyboard in the confirmation field has no action attached, so the form is submitted only with the button.
+No message explains an invalid email: the button just stays disabled. The Done key of the keyboard in the confirmation field submits the form when `canSubmit` is true and the app is online, like the button.
+
+**Offline**
+
+The screen reads `LocalIsOnline`. Offline, the "Create account" button is disabled with "Needs a connection." (`offline_needs_server`) under it, and the Done key does nothing. The "Sign in" button of the footer and the back arrow stay enabled, the typed text is kept, and the button is enabled again by itself when the connection is back. `canSubmit` does not depend on the connection.
 
 **Submitting**
 
 1. Tapping "Create account" calls `SignUpViewModel.signUp(uiState.email, uiState.password)`.
 2. The ViewModel checks the password length again. A password shorter than 8 characters sets the error "Password must be at least 8 characters." (not reachable from the button, which is disabled in that case).
-3. While the call runs, `isLoading` is true: the button is disabled and its text becomes "Signing up…".
+3. While the call runs, `isLoading` is true: the button is disabled and its text becomes "Signing up…". The three fields, the visibility toggles, the back arrow and the footer's "Sign in" button are disabled too, and system back does nothing (see [[Form back handling]]). After a failure everything is enabled again and the error is shown.
 4. The email is trimmed and `AuthRepository.signUpWithEmailAndPassword` is called.
 5. On success `isAuthenticated` becomes true and the screen calls `onSignUpSuccess`, which opens the events overview and clears the back stack. The user is signed in; there is no email verification step.
 6. On failure the snackbar shows the message of the exception as it is (`Throwable.message`, for example the Firebase message for an email already in use), or "Unable to sign up." when the exception has no message.
@@ -49,7 +54,7 @@ The two fallback messages ("Password must be at least 8 characters." and "Unable
 
 **Leaving**
 
-- The back arrow at the top (content description "Back") and the "Sign in" button of the footer ("Already have an account?") both return to [[Log in]].
+- The back arrow at the top (content description "Back") and the "Sign in" button of the footer ("Already have an account?") both return to [[Log in]], and so does system back. None of them works while a sign-up runs.
 
 **Terms**
 
@@ -59,7 +64,7 @@ The text "By continuing you accept the terms and the privacy notice. Your phone 
 
 File `app/src/main/java/com/android/festivar/ui/authentication/signup/SignUpScreen.kt`.
 
-- `SignUpScreen(modifier, viewModel, onSignInClick = {}, onBackClick = {}, onSignUpSuccess = {})`: collects `viewModel.uiState`, owns the `SnackbarHostState` and the `isPasswordVisible` flag (`remember`, so it is reset by a configuration change), and holds two `LaunchedEffect`s: one keyed on `uiState.errorMsg` (show the snackbar, then `clearError()`), one keyed on `uiState.isAuthenticated` (call `onSignUpSuccess()`).
+- `SignUpScreen(modifier, viewModel, onSignInClick = {}, onBackClick = {}, onSignUpSuccess = {})`: wraps its content in `FormBackHandling` (`isSaving` is `uiState.isLoading`, `onBack` is `onBackClick`, no discard dialog) and gives the top bar its `requestBack`. It disables the fields, toggles, back arrow and footer button while `isLoading`. It collects `viewModel.uiState`, owns the `SnackbarHostState` and the `isPasswordVisible` flag (`remember`, so it is reset by a configuration change), and holds two `LaunchedEffect`s: one keyed on `uiState.errorMsg` (show the snackbar, then `clearError()`), one keyed on `uiState.isAuthenticated` (call `onSignUpSuccess()`).
 - Layout: a `Scaffold` whose `bottomBar` is `SignUpFooter` and whose content is a vertically scrollable `Column` with 24 dp horizontal padding. From top to bottom:
   1. `SignUpTopBar`: the back `IconButton`;
   2. `SignUpHeader`: title and description;
@@ -137,3 +142,4 @@ The details are in [[Authentication model]].
 - [[Events]] (destination after sign-up)
 - [[Profile and users]] (the generated name and surname, upgrade of an anonymous account)
 - [[Shared components]]
+- [[Form back handling]]

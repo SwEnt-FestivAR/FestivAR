@@ -16,6 +16,7 @@ import com.android.festivar.model.task.TasksRepository
 import com.android.festivar.model.task.TasksRepositoryLocal
 import com.android.festivar.model.user.User
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,9 +36,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** A [TasksRepositoryLocal] which counts the writes and can make a read or a write fail or hang. */
+/**
+ * A [TasksRepositoryLocal] which counts the reads and writes and can make a read or a write fail or
+ * hang.
+ */
 private class ScriptedTasks(val local: TasksRepositoryLocal) : TasksRepository by local {
   var edits = 0
+  var reads = 0
 
   /** Thrown by [getTask] when not null. */
   var readFailure: Exception? = null
@@ -54,6 +59,7 @@ private class ScriptedTasks(val local: TasksRepositoryLocal) : TasksRepository b
   var landsFirst = false
 
   override suspend fun getTask(taskId: String): Task {
+    reads++
     readGate?.await()
     readFailure?.let { throw it }
     return local.getTask(taskId)
@@ -211,6 +217,62 @@ class TaskLocationViewModelTest {
     advanceUntilIdle()
 
     assertEquals(venue, viewModel.uiState.value.cameraCenter)
+  }
+
+  /** Breaks if a second resume starts another load while one runs. */
+  @Test
+  fun load_whileLoading_doesNotStartAgain() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    tasks.readGate = gate
+    val viewModel = viewModel()
+    viewModel.load()
+    runCurrent()
+
+    viewModel.load()
+    runCurrent()
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(1, tasks.reads)
+  }
+
+  /** Breaks if a cancelled load is handled as a failed one. */
+  @Test
+  fun load_whenCancelled_isNotHandledAsAFailure() = runTest {
+    tasks.readFailure = CancellationException("left")
+    val viewModel = viewModel()
+
+    viewModel.load()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isLoading)
+  }
+
+  /** Breaks if a place can be saved without a pin. */
+  @Test
+  fun save_withoutAPin_writesNothing() = runTest {
+    val viewModel = viewModel()
+    viewModel.load()
+    advanceUntilIdle()
+    viewModel.rename("Stage")
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if a member who cannot edit the task can still save a place for it. */
+  @Test
+  fun save_whenLoadedWithoutPermission_writesNothing() = runTest {
+    val viewModel = chosen("staff")
+    assertFalse(viewModel.uiState.value.canSave)
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
   }
 
   /** Breaks if the place can be saved without a pin or with a blank name. */
@@ -431,6 +493,63 @@ class TaskLocationViewModelTest {
     advanceUntilIdle()
 
     assertEquals(R.string.task_location_save_failed, viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isSaved)
+  }
+
+  /** Breaks if a save cancelled while reading shows an error. */
+  @Test
+  fun save_whenTheReadIsCancelled_showsNoError() = runTest {
+    val viewModel = chosen()
+    tasks.readFailure = CancellationException("left")
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertEquals(0, tasks.edits)
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a cancelled write is read back and handled as a failed one. */
+  @Test
+  fun save_whenTheWriteIsCancelled_doesNotCheckIt() = runTest {
+    tasks.landsFirst = true
+    tasks.editFailure = CancellationException("left")
+    val viewModel = chosen()
+
+    viewModel.save()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isSaved)
+    assertNull(viewModel.uiState.value.errorMsg)
+  }
+
+  /** Breaks if a check of a write which gets no answer keeps the spinner for ever. */
+  @Test
+  fun save_whenTheCheckTakesTooLong_showsTheError() = runTest {
+    val viewModel = chosen()
+    tasks.editGate = CompletableDeferred()
+    viewModel.save()
+    runCurrent()
+    tasks.readGate = CompletableDeferred()
+
+    advanceUntilIdle()
+
+    assertEquals(R.string.task_location_save_failed, viewModel.uiState.value.errorMsg)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  /** Breaks if a cancelled check of a write shows an error. */
+  @Test
+  fun save_whenTheCheckIsCancelled_showsNoError() = runTest {
+    val viewModel = chosen()
+    tasks.editGate = CompletableDeferred()
+    viewModel.save()
+    runCurrent()
+    tasks.readFailure = CancellationException("left")
+
+    advanceUntilIdle()
+
+    assertNull(viewModel.uiState.value.errorMsg)
     assertFalse(viewModel.uiState.value.isSaved)
   }
 }
