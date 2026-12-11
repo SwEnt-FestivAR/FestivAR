@@ -15,6 +15,7 @@ import com.android.festivar.model.task.Priority
 import com.android.festivar.ui.components.datetime.DateTimeRange
 import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.FormDiscardDialog
+import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.task.TaskFormActions
 import com.android.festivar.ui.task.TaskFormContent
 import com.android.festivar.ui.task.TaskFormLabels
@@ -42,6 +43,7 @@ fun CreateTaskScreen(
     modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsState()
+  val locationSuggestions by viewModel.locationSuggestions.collectAsState()
 
   // The latest callback is called, even if the caller passed a new one during the save.
   val currentOnTaskCreated by rememberUpdatedState(onTaskCreated)
@@ -63,16 +65,21 @@ fun CreateTaskScreen(
         actions =
             taskFormActions(viewModel, onBack = requestBack, onSubmit = viewModel::createTask),
         modifier = modifier,
+        locationSuggestions = locationSuggestions,
     )
   }
 }
 
-/** Stateless Create task screen: draws [state] and reports user input through [actions]. */
+/**
+ * Stateless Create task screen: draws [state] and [locationSuggestions] (the places listed under
+ * the location) and reports user input through [actions].
+ */
 @Composable
 fun CreateTaskContent(
     state: CreateTaskUiState,
     actions: TaskFormActions,
     modifier: Modifier = Modifier,
+    locationSuggestions: LocationSearchState = LocationSearchState.Idle,
 ) {
   TaskFormContent(
       state = state.form,
@@ -83,6 +90,7 @@ fun CreateTaskContent(
       isSaving = state.isSaving,
       errorMsg = state.errorMsg,
       maxAssignError = state.form.maxAssignError,
+      locationSuggestions = locationSuggestions,
   )
 }
 

@@ -48,6 +48,7 @@ File `ui/event/EventForm.kt`.
 
 - `EventFormTestTags`: the test tags of the event forms, the same on both screens: top bar, fields and their errors, places listed under the location, image area, delete-image and discard dialogs, button, spinner and save error. Each screen keeps only its own tags (`CreateEventScreenTestTags.SCREEN`; `EditEventScreenTestTags.SCREEN`, `LOADING`, `FETCH_ERROR`).
 - `EventFormLabels(title, back, submit)`: the texts that differ between the two forms.
+- `eventDiscard(title, needsConfirmation)`: the `FormDiscard` of the event forms for [[Form back handling]], with the given title and the discard tags of `EventFormTestTags`. Both screens pass it to `FormBackHandling`.
 - `EventFormTopBar(labels, onBack)`, `EventFormSaveBar(labels, canSubmit, isSaving, errorMsg, onSubmit)` (the error line above the button, which shows a spinner while saving) and `EventFormColumn(padding, content)` (the scrolling column of the fields). They hold only the event tags and the look of the event button; the bars themselves are the shared `FormTopBar`, `FormSaveBar` and `formColumn` of [[Form components]].
 
 File `ui/event/EventImage.kt`.
@@ -105,5 +106,6 @@ File `ui/event/EventImageState.kt`.
 
 - [[Events]]
 - [[Create event]], [[Edit event]]
+- [[Form back handling]]
 - [[Events model]]
 - [[Shared components]], [[Map and AR]], [[Profile and users]]

@@ -1,6 +1,7 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, profile-and-users]
 area: Profile and users
 ---
@@ -22,7 +23,7 @@ The signed-in user sees their avatar and email, edits their name and surname, ch
 
 **Editing the name and surname.** Typing updates `name` / `surname` in the state. Typing is ignored while loading, while signing out and after sign-out. A field is invalid when it contains any character other than a letter, a space, `-`, `'` or `’`, or when it contains no letter at all (so an empty field is invalid). An invalid field is drawn in error state with the message "Use at least one letter, and only letters, spaces, hyphens and apostrophes." (`profile_invalid_name_chars`) under it. There is no length limit.
 
-**Saving.** "Save changes" is enabled only when `canSave` is true: a user is loaded, no save is running, both fields are non-blank and valid, the trimmed name or the trimmed surname differs from the saved user, and the user is not signing out or signed out. Pressing it stores the trimmed values with `UsersRepository.editUser`, keeping every other field of the user. While saving, the button shows a small spinner and is disabled, and the picture button is disabled. On success the saved `user` in the state is replaced, so the button disables again and the avatar initials update. On failure the snackbar shows "Unable to update your profile." (`profile_save_failed`); the typed text is kept.
+**Saving.** "Save changes" is enabled only when `canSave` is true: a user is loaded, no save is running, both fields are non-blank and valid, the trimmed name or the trimmed surname differs from the saved user, and the user is not signing out or signed out. Pressing it stores the trimmed values with `UsersRepository.editUser`, keeping every other field of the user. While saving (a name save or a picture save), the button shows a small spinner and everything else is disabled too: the Surname and Name fields, the pencil, the upgrade button (guests), Sign out and the settings gear. System back does nothing until the save ends (see [[Form back handling]]). On success the saved `user` in the state is replaced, so the button disables again and the avatar initials update. On failure the snackbar shows "Unable to update your profile." (`profile_save_failed`); the typed text is kept and everything is enabled again.
 
 **Changing the profile picture.** The pencil button (content description "Edit profile picture") opens the system content picker (`ActivityResultContracts.GetContent`) with the MIME type `image/*`. If the user picks nothing, nothing happens. Otherwise:
 1. The content is copied to a temporary file `profile-picture-*.<ext>` in the app cache directory. The extension is derived from the content MIME type, `jpg` if unknown.
@@ -41,14 +42,14 @@ The "Save changes" spinner is shown during this operation too, because both use 
 **Guest: upgrading the account.** The "Upgrade to a full account" button (`profile_anon_upgrade`) is shown only when `isUserAnonymous` is true. It opens a modal bottom sheet (fully expanded, `skipPartiallyExpanded = true`) containing the email/password form shared with the login screen (`EmailLoginForm`, with the button text "Upgrade"), an "or" separator and a "Continue with Google" button.
 - **Email:** "Upgrade" calls `upgradeWithEmail()`, which returns at once if `isLoading` is true or the user is not anonymous. If the email or the password is blank, the snackbar shows "Unable to upgrade your profile." (`profile_anon_upgrade_failed`) and nothing is sent. No other validation is done in this ViewModel. Otherwise it calls `AuthRepository.signUpWithEmailAndPassword(email.trim(), password)`, which links the credential to the anonymous account.
 - **Google:** the button asks Credential Manager for a Google credential (`GetSignInWithGoogleOption` built with `R.string.default_web_client_id`) and passes it to `AuthRepository.signInWithGoogle(credential)`, which links it to the anonymous account. Any exception while getting the credential shows "Unable to upgrade your profile.".
-- While an upgrade runs, `isLoading` is true: the form and the Google button are disabled, and the profile body behind the sheet shows the loading spinner.
+- While an upgrade runs, `isLoading` is true: the email field, the password field, its visibility toggle, the "Upgrade" button and the Google button are disabled (the fields and the toggle come from `EmailLoginForm`, see [[Log in]]), and the profile body behind the sheet shows the loading spinner.
 - On success the state is updated with the new anonymous flag; if the account is no longer anonymous the sheet closes and the upgrade button disappears. The profile is then loaded again, so the screen shows the email and the name and surname that the authentication repository generated from the email (they replace "Unknown"; a name the guest had already typed and saved is kept).
 - On failure the snackbar shows "Unable to upgrade your profile." and the sheet stays open.
 - Dismissing the sheet clears the typed email and password. Typing in either field clears the current error.
 
 **Errors.** Every error is a string resource id in `ProfileUIState.errorMsg`. The screen shows it once in a snackbar (`NoticeSnackbar`, given an empty `actionLabel` and an `onAction` that does nothing) and then calls `clearErrorMsg()`. The snackbar host is drawn at the bottom of the screen when no dialog is open, and inside the bottom sheet when the upgrade sheet is open. It is not drawn while the sign-out warning dialog is open.
 
-**Top bar.** The back arrow calls `onBack` (pops the back stack). The gear icon (content description `title_activity_settings`, "Settings") calls `onSettingsClick`, which starts `SettingsActivity` (see [[Settings]]). The back arrow has the content description "Back" (`profile_back`).
+**Top bar.** There is no back arrow. The gear icon (content description `title_activity_settings`, "Settings") calls `onSettingsClick`, which starts `SettingsActivity` (see [[Settings]]); it is disabled while a save runs.
 
 **Offline.** The profile code has no offline handling of its own: a failed read or write ends in the error messages above.
 
@@ -56,12 +57,13 @@ The "Save changes" spinner is shown during this operation too, because both use 
 
 File `app/src/main/java/com/android/festivar/ui/profile/ProfileScreen.kt`.
 
-- `ProfileScreen(profileViewModel, onBack, onSignedOut, onSignOutStarted, onSettingsClick, credentialManager, launchPhotoPicker)`: the stateful entry point. `onSignOutStarted` is called just before the user's own sign-out starts (the Sign out button, or "Continue anyway" for a guest), so the route knows that this sign-out is expected. `credentialManager` and `launchPhotoPicker` are optional replacements for the real Credential Manager and the real picker launcher. It collects `uiState`, and holds locally: a `SnackbarHostState`, the picker launcher, the `SheetState` of the bottom sheet and the remembered `CredentialManager`. Whether a dialog is visible is not local state; it is `ProfileUIState.activeDialog`.
-  - `Scaffold` with a `TopAppBar`: title "Profile" (`profile_title`), back arrow as navigation icon, settings gear as action.
+- `ProfileScreen(profileViewModel, onSignedOut, onSignOutStarted, onSettingsClick, credentialManager, launchPhotoPicker)`: the stateful entry point. `onSignOutStarted` is called just before the user's own sign-out starts (the Sign out button, or "Continue anyway" for a guest), so the route knows that this sign-out is expected. `credentialManager` and `launchPhotoPicker` are optional replacements for the real Credential Manager and the real picker launcher. It collects `uiState`, and holds locally: a `SnackbarHostState`, the picker launcher, the `SheetState` of the bottom sheet and the remembered `CredentialManager`. Whether a dialog is visible is not local state; it is `ProfileUIState.activeDialog`.
+  - `SavingBackHandler(isSaving)` blocks system back while a save runs.
+  - `Scaffold` with a `TopAppBar`: title "Profile" (`profile_title`), settings gear as action, no navigation icon.
   - Body: `ProfileScreenContent`.
   - Over the scaffold, depending on `activeDialog`: `UpgradeBottomSheet`, the `FestivarConfirmDialog` sign-out warning, or (when `null`) `ProfileErrorSnackbar`.
   - `LaunchedEffect(errorMsg)` shows the snackbar; `LaunchedEffect(signedOut)` calls `onSignedOut`.
-- `ProfileScreenContent(uiState, onSurnameChange, onNameChange, onSaveClick, onEditProfilePictureClick, onSignOutClick, onRetryClick, onUpgradeClick, modifier)`: stateless body. Three branches: loading spinner; retry + sign-out when `user == null`; otherwise a scrollable column (avatar 96 dp with the 28 dp pencil `IconButton`, email, Surname field, Name field, each with its `FestivarFieldError`), followed by the fixed bottom buttons (upgrade for guests, save, sign out; each 48 dp high and full width).
+- `ProfileScreenContent(uiState, onSurnameChange, onNameChange, onSaveClick, onEditProfilePictureClick, onSignOutClick, onRetryClick, onUpgradeClick, modifier)`: stateless body. Three branches: loading spinner; retry + sign-out when `user == null`; otherwise a scrollable column (avatar 96 dp with the 28 dp pencil `IconButton`, email, Surname field, Name field, each with its `FestivarFieldError` and disabled while `isSaving`), followed by the fixed bottom buttons (upgrade for guests, save, sign out; each 48 dp high and full width).
 - `ProfileErrorSnackbar(snackbarHostState, modifier)`: a `SnackbarHost` that renders `NoticeSnackbar`.
 - `SignOutButton` (private): red outlined button with a spinner while signing out.
 - `ProfileScreenTestTags`: test tags of the screen (`TITLE`, `BACK`, `SETTINGS`, `LOADING`, `AVATAR`, `EDIT_PROFILE_PICTURE_BUTTON`, `SURNAME_FIELD`, `NAME_FIELD`, `EMAIL`, `SAVE_BUTTON`, `UPGRADE_BUTTON`, `UPGRADE_SHEET`, `SIGN_OUT_BUTTON`, `ERROR_MESSAGE`, `SURNAME_ERROR`, `NAME_ERROR`).

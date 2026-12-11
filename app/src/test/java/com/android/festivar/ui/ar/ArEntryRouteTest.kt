@@ -30,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.ar.ArAvailability
 import com.android.festivar.model.ar.ArSupport
+import com.android.festivar.model.event.EventsRepositoryLocal
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -64,7 +65,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aCameraRefusedForGoodOpensTheSettings() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     viewModel.onCameraAnswered(
         granted = false,
         rationaleBefore = true,
@@ -87,7 +88,7 @@ class ArEntryRouteTest {
   fun theInstallButtonStartsTheInstallAndChecksAgain() {
     var checks = 0
     val viewModel =
-        ArEntryViewModel(
+        arEntry(
             ArSupport {
               checks++
               ArAvailability.NEEDS_INSTALL
@@ -110,7 +111,7 @@ class ArEntryRouteTest {
   fun tryAgainRunsTheCheckAgain() {
     var checks = 0
     val viewModel =
-        ArEntryViewModel(
+        arEntry(
             ArSupport {
               checks++
               ArAvailability.UNKNOWN
@@ -131,7 +132,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aCameraRefusedOnceDoesNotOpenTheSettings() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     viewModel.onCameraAnswered(
         granted = false,
         rationaleBefore = false,
@@ -189,7 +190,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aRefusalWithNoDialogSendsTheNextTapToTheSettingsOfTheApp() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteAsInTheApp(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
@@ -211,7 +212,7 @@ class ArEntryRouteTest {
   fun aRefusalTheSystemAsksAboutAgainIsNotSentToTheSettings() {
     shadowOf(application.packageManager)
         .setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteAsInTheApp(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
@@ -227,7 +228,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aRefusalThatTookItsTimeIsNotSentToTheSettings() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteAsInTheApp(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
@@ -246,7 +247,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aSecondTapOnAllowCameraDoesNotAskAgainUntilTheAnswerCame() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteAsInTheApp(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
@@ -264,7 +265,7 @@ class ArEntryRouteTest {
   /** Breaks if a camera granted in the system dialog does not go on to the AR view. */
   @Test
   fun grantingTheCameraInTheDialogShowsTheArView() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteAsInTheApp(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
@@ -282,7 +283,7 @@ class ArEntryRouteTest {
   fun anInstallThatCannotStartKeepsTheScreenAndChecksAgain() {
     var checks = 0
     val viewModel =
-        ArEntryViewModel(
+        arEntry(
             ArSupport {
               checks++
               ArAvailability.NEEDS_INSTALL
@@ -299,18 +300,18 @@ class ArEntryRouteTest {
   }
 
   /**
-   * Breaks if a route opened without a view model, which is how the app opens it, builds a new one
-   * each time instead of taking the one its owner keeps: the answer of the check would be lost at
-   * each rotation. It also breaks if the back arrow of that route is dead.
+   * Breaks if the view model the app gives the route builds a new one each time instead of taking
+   * the one its owner keeps: the answer of the check would be lost at each rotation. It also breaks
+   * if the back arrow of that route is dead.
    */
   @Test
-  fun aRouteOpenedWithoutAViewModelTakesTheOneOfItsOwner() {
+  fun theViewModelOfTheAppIsTheOneOfItsOwner() {
     val owner =
         object : ViewModelStoreOwner {
           override val viewModelStore = ViewModelStore()
         }
     val factory = viewModelFactory {
-      initializer { ArEntryViewModel(ArSupport { ArAvailability.UNSUPPORTED }) }
+      initializer { arEntry(ArSupport { ArAvailability.UNSUPPORTED }) }
     }
     ViewModelProvider(owner, factory)[ArEntryViewModel::class.java]
     var backs = 0
@@ -321,6 +322,8 @@ class ArEntryRouteTest {
             onOpenMap = null,
             onBack = { backs++ },
             ready = {},
+            // A new one would find no event here, and leave.
+            viewModel = arEntryViewModel(AR_EVENT, AR_USER, EventsRepositoryLocal()),
         )
       }
     }
@@ -363,7 +366,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aRequestWithNoAnswerCanBeMadeAgainOnceTheUserIsBack() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteOnItsLifecycle(viewModel)
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
 
@@ -392,7 +395,7 @@ class ArEntryRouteTest {
    */
   @Test
   fun aCameraGrantedInTheSettingsIsNoticedOnTheWayBack() {
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     setRouteOnItsLifecycle(viewModel)
     assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
 
@@ -404,6 +407,31 @@ class ArEntryRouteTest {
   }
 
   /**
+   * Breaks if a camera taken away in the settings while the AR view shows is not noticed when the
+   * user comes back: the AR view would stay without a camera instead of asking for it again. It
+   * also breaks if the camera given back after that does not bring the AR view back.
+   */
+  @Test
+  fun aCameraTakenAwayWhileArShowsIsAskedForAgainOnTheWayBack() {
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
+    setRouteOnItsLifecycle(viewModel)
+    composeTestRule.onNodeWithTag(READY).assertExists()
+
+    shadowOf(application).denyPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
+    assertEquals(ArEntryUiState.NeedsCamera(refusedForGood = false), viewModel.uiState.value)
+    composeTestRule.onNodeWithTag(READY).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).assertExists()
+
+    shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+    leaveAndComeBack()
+
+    composeTestRule.onNodeWithTag(READY).assertExists()
+  }
+
+  /**
    * Breaks if AR is not checked again when the user comes back from the Play Store, where the AR
    * services were just installed, or if it is checked more than once.
    */
@@ -411,7 +439,7 @@ class ArEntryRouteTest {
   fun comingBackFromTheInstallChecksArOnceMore() {
     var checks = 0
     val viewModel =
-        ArEntryViewModel(
+        arEntry(
             ArSupport {
               checks++
               ArAvailability.NEEDS_INSTALL
@@ -433,7 +461,7 @@ class ArEntryRouteTest {
   fun comingBackToAnotherStateDoesNotCheckArAgain() {
     var checks = 0
     val viewModel =
-        ArEntryViewModel(
+        arEntry(
             ArSupport {
               checks++
               ArAvailability.SUPPORTED
@@ -474,7 +502,7 @@ class ArEntryRouteTest {
   fun theRationaleOfARequestSurvivesARebuildOfTheActivity() {
     shadowOf(application.packageManager)
         .setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     val tester = setRouteThatCanBeRebuilt(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()
@@ -498,7 +526,7 @@ class ArEntryRouteTest {
   fun theTimeOfARequestSurvivesARebuildOfTheActivity() {
     // Far enough from zero that a lost time cannot pass for an answer at once.
     ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
-    val viewModel = ArEntryViewModel(ArSupport { ArAvailability.SUPPORTED })
+    val viewModel = arEntry(ArSupport { ArAvailability.SUPPORTED })
     val tester = setRouteThatCanBeRebuilt(viewModel)
 
     composeTestRule.onNodeWithTag(ArEntryTestTags.ALLOW_CAMERA).performClick()

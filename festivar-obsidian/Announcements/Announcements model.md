@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -109,7 +110,7 @@ Keeps the events in a `MutableList`. `addAnnouncement`, `editAnnouncement` and `
 
 ### Offline
 
-The announcement code has no cache of its own and no offline branch. A failed read or write surfaces as the error string of the screen.
+The announcement code has no cache of its own and no offline branch. A failed read or write surfaces as the error string of the screen. The screens grey out every write while the app is offline: see [[Announcement feed]], [[Announcement details]] and [[Announcement form]].
 
 ## Providers / dependency injection
 

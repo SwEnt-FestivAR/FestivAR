@@ -2,14 +2,19 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.chat.overview
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -28,6 +33,9 @@ import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.user.User
 import com.android.festivar.model.user.UsersRepositoryLocal
 import com.android.festivar.model.voicenote.VoiceNote
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
@@ -38,6 +46,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -108,20 +117,23 @@ class ChatsOverviewScreenTest {
 
   /** Shows [ChatsOverviewContent] with the state held by the returned setter, relative to today. */
   private fun setContent(
-      initial: ChatsOverviewUIState
+      initial: ChatsOverviewUIState,
+      online: State<Boolean> = mutableStateOf(true),
   ): Pair<Callbacks, (ChatsOverviewUIState) -> Unit> {
     val callbacks = Callbacks()
     var uiState by mutableStateOf(initial)
     composeTestRule.setContent {
-      AppTheme {
-        ChatsOverviewContent(
-            uiState = uiState,
-            today = today,
-            onRefresh = { callbacks.refreshes++ },
-            onBack = { callbacks.backs++ },
-            onCreateChat = { callbacks.creates++ },
-            onSelectChat = { callbacks.selected += it },
-        )
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          ChatsOverviewContent(
+              uiState = uiState,
+              today = today,
+              onRefresh = { callbacks.refreshes++ },
+              onBack = { callbacks.backs++ },
+              onCreateChat = { callbacks.creates++ },
+              onSelectChat = { callbacks.selected += it },
+          )
+        }
       }
     }
     return callbacks to { uiState = it }
@@ -250,6 +262,7 @@ class ChatsOverviewScreenTest {
       chats: ChatRepository,
       userId: String = MEMBER_ID,
       wrapEvents: (EventsRepository) -> EventsRepository = { it },
+      online: State<Boolean> = mutableStateOf(true),
   ): Pair<MutableList<String>, AtomicInteger> {
     val event =
         Event(
@@ -277,13 +290,15 @@ class ChatsOverviewScreenTest {
     val selected = mutableListOf<String>()
     val backs = AtomicInteger()
     composeTestRule.setContent {
-      AppTheme {
-        ChatsOverviewScreen(
-            viewModel = viewModel,
-            onBack = { backs.incrementAndGet() },
-            onCreateChat = {},
-            onSelectChat = { selected += it },
-        )
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          ChatsOverviewScreen(
+              viewModel = viewModel,
+              onBack = { backs.incrementAndGet() },
+              onCreateChat = {},
+              onSelectChat = { selected += it },
+          )
+        }
       }
     }
     return selected to backs
@@ -358,5 +373,72 @@ class ChatsOverviewScreenTest {
         loads = { loads.get() },
         setFails = { fails = it },
     )
+  }
+
+  /**
+   * Breaks if, offline, "New chat" can be tapped or is not reported as disabled, a message is shown
+   * under it, the chat rows stop opening their chat, or "New chat" stays disabled once back online.
+   */
+  @Test
+  fun offlineNewChatIsGreyedOutUntilBackOnline() {
+    val online = mutableStateOf(false)
+    val (callbacks) = setContent(loaded, online = online)
+    val tags = ChatsOverviewScreenTestTags
+
+    val button = composeTestRule.onNodeWithTag(tags.CREATE_CHAT_FAB)
+    button.assertIsDisplayed().assertIsNotEnabled().performClick()
+    assertEquals(0, callbacks.creates)
+    composeTestRule.onNodeWithTag(tags.chatRow("bar")).performClick()
+    assertEquals(listOf("bar"), callbacks.selected)
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+
+    online.value = true
+    button.assertIsEnabled().performClick()
+    assertEquals(1, callbacks.creates)
+  }
+
+  /**
+   * Breaks if the overview does not fetch its chats again when the connection comes back, or
+   * fetches them when it drops or twice on opening.
+   */
+  @Test
+  fun theChatsAreFetchedAgainWhenTheConnectionComesBack() {
+    val loads = AtomicInteger()
+    val chats =
+        ChatRepositoryLocal(listOf(Chat("bar", EVENT_ID, "Bar team", members = listOf(MEMBER_ID))))
+    val online = mutableStateOf(true)
+    setScreen(
+        chats,
+        wrapEvents = { events ->
+          object : EventsRepository by events {
+            override suspend fun getEvent(eventId: String): Event {
+              loads.incrementAndGet()
+              return events.getEvent(eventId)
+            }
+          }
+        },
+        online = online,
+    )
+    val chatRow = ChatsOverviewScreenTestTags.chatRow("bar")
+    waitForTag(chatRow)
+    assertEquals(1, loads.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, loads.get())
+    runBlocking {
+      chats.editChat("bar", Chat("bar", EVENT_ID, "Bar crew", members = listOf(MEMBER_ID)))
+    }
+
+    online.value = true
+    composeTestRule.waitUntil {
+      composeTestRule
+          .onAllNodes(hasTestTag(chatRow).and(hasText("Bar crew", substring = true)))
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    assertEquals(2, loads.get())
   }
 }

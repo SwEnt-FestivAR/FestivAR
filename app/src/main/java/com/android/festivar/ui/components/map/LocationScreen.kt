@@ -30,12 +30,13 @@ import com.android.festivar.ui.components.forms.FestivarTextField
 import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.forms.FormBarTags
 import com.android.festivar.ui.components.forms.FormSaveBar
-import com.android.festivar.ui.event.location.EventLocationScreenTestTags
-import com.android.festivar.ui.task.location.TaskLocationScreenTestTags
+import com.android.festivar.ui.components.layout.FestivarSheet
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.theme.AppTheme
 
 /**
- * Which place a position screen is for, with what differs from one screen to another.
+ * Which place a position screen is for, with what differs from one screen to another. Each feature
+ * declares its own.
  *
  * @property title What the screen asks.
  * @property hint How to choose, shown while there is no place.
@@ -45,7 +46,7 @@ import com.android.festivar.ui.theme.AppTheme
  * @property savingIndicatorTag The test tag of the spinner shown while saving.
  * @property saveErrorTag The test tag of the error of a failed save.
  */
-enum class LocationScreenKind(
+data class LocationScreenKind(
     @param:StringRes val title: Int,
     @param:StringRes val hint: Int,
     @param:StringRes val save: Int,
@@ -53,28 +54,7 @@ enum class LocationScreenKind(
     val saveTag: String,
     val savingIndicatorTag: String,
     val saveErrorTag: String,
-) {
-  /** The position screen of an event. */
-  EVENT(
-      title = R.string.event_location_title,
-      hint = R.string.event_location_hint,
-      save = R.string.event_location_save,
-      pinKind = MapPinKind.EVENT,
-      saveTag = EventLocationScreenTestTags.SAVE_POSITION,
-      savingIndicatorTag = EventLocationScreenTestTags.SAVING_INDICATOR,
-      saveErrorTag = EventLocationScreenTestTags.SAVE_ERROR,
-  ),
-  /** The position screen of a task. */
-  TASK(
-      title = R.string.task_location_title,
-      hint = R.string.task_location_hint,
-      save = R.string.task_location_save,
-      pinKind = MapPinKind.TASK,
-      saveTag = TaskLocationScreenTestTags.PLACE_HERE,
-      savingIndicatorTag = TaskLocationScreenTestTags.SAVING_INDICATOR,
-      saveErrorTag = TaskLocationScreenTestTags.SAVE_ERROR,
-  ),
-}
+)
 
 /**
  * A screen where a place is chosen on the map and saved.
@@ -183,17 +163,17 @@ internal fun PreviewLocationScreen(kind: LocationScreenKind, initialState: Locat
 
 /**
  * Test tags of [PlaceLocationScreen]. The back button, the sheet and the pin have those of
- * [FullScreenMapTestTags], [MapSheetTestTags] and [MapPinKind.testTag].
+ * [FullScreenMapTestTags], [FestivarSheetTestTags] and [MapPinKind.testTag].
  */
 object PlaceLocationScreenTestTags {
   const val NAME_FIELD = "location_name_field"
 }
 
 /**
- * The map of a position screen: a [FullScreenMap] that is tapped to put the pin, and a [MapSheet]
- * over it. Until a place is chosen, the sheet shows the title and the hint of the screen. Then it
- * shows the title, a field for the name of the place and the button which saves it, with the error
- * of a failed save above.
+ * The map of a position screen: a [FullScreenMap] that is tapped to put the pin, and a
+ * [FestivarSheet] over it. Until a place is chosen, the sheet shows the title and the hint of the
+ * screen. Then it shows the title, a field for the name of the place and the button which saves it,
+ * with the error of a failed save above.
  *
  * It keeps no state of its own: the screen gives the [state] and updates it from the callbacks.
  *
@@ -232,7 +212,7 @@ fun PlaceLocationScreen(
     ) {
       choice.position?.let { MapPin(it, kind.pinKind, centersOnTap = false) }
     }
-    MapSheet(
+    FestivarSheet(
         title = stringResource(kind.title),
         modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetHeight = it.height },
         text = stringResource(kind.hint).takeIf { choice.position == null },
@@ -252,7 +232,7 @@ fun PlaceLocationScreen(
             // The save bar reads no title or back button tag: the map has its own.
             tags =
                 FormBarTags(
-                    title = MapSheetTestTags.TITLE,
+                    title = FestivarSheetTestTags.TITLE,
                     backButton = FullScreenMapTestTags.BACK_BUTTON,
                     submitButton = kind.saveTag,
                     saveError = kind.saveErrorTag,
@@ -267,6 +247,18 @@ fun PlaceLocationScreen(
     }
   }
 }
+
+/** A kind of no screen in particular, for the previews: a screen declares its own. */
+private val previewKind =
+    LocationScreenKind(
+        title = R.string.task_location_title,
+        hint = R.string.task_location_hint,
+        save = R.string.task_location_save,
+        pinKind = MapPinKind.TASK,
+        saveTag = "location_preview_save",
+        savingIndicatorTag = "location_preview_saving_indicator",
+        saveErrorTag = "location_preview_save_error",
+    )
 
 /** Preview before a place is chosen: use "Run Preview on Device" to see the map. */
 @Preview(showBackground = true)
@@ -292,7 +284,7 @@ private fun PreviewPlaceLocationScreen(initialChoice: LocationChoice) {
     PlaceLocationScreen(
         state = state,
         cameraCenter = EPFL_LOCATION,
-        kind = LocationScreenKind.TASK,
+        kind = previewKind,
         onBack = {},
         onMapClick = { state = state.copy(choice = state.choice.placeAt(it)) },
         onNameChange = { state = state.copy(choice = state.choice.rename(it)) },

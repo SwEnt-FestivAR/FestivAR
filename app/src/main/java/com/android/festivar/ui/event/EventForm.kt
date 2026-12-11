@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.festivar.ui.components.forms.DiscardDialogTags
 import com.android.festivar.ui.components.forms.FormBarTags
+import com.android.festivar.ui.components.forms.FormDiscard
 import com.android.festivar.ui.components.forms.FormSaveBar
 import com.android.festivar.ui.components.forms.FormTopBar
 import com.android.festivar.ui.components.forms.formColumn
@@ -47,6 +49,24 @@ object EventFormTestTags {
   const val DISCARD_BUTTON = "eventFormDiscardButton"
   const val KEEP_EDITING_BUTTON = "eventFormKeepEditingButton"
 }
+
+/**
+ * The discard dialog of the event forms, shown when going back from a form with entered details.
+ *
+ * @param title The question asked.
+ * @param needsConfirmation Gives whether leaving would lose something.
+ */
+internal fun eventDiscard(@StringRes title: Int, needsConfirmation: () -> Boolean) =
+    FormDiscard(
+        needsConfirmation = needsConfirmation,
+        title = title,
+        tags =
+            DiscardDialogTags(
+                dialog = EventFormTestTags.DISCARD_DIALOG,
+                discardButton = EventFormTestTags.DISCARD_BUTTON,
+                keepEditingButton = EventFormTestTags.KEEP_EDITING_BUTTON,
+            ),
+    )
 
 /**
  * The texts that differ between the event forms.

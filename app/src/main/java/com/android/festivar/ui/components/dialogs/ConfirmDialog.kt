@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.ui.components.dialogs
 
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import com.android.festivar.ui.theme.AppTheme
  * @param destructive Whether the confirm button does something that cannot be undone. It is then
  *   drawn in the error color, as in the Figma dialogs, and in `primary` otherwise. The dismiss
  *   button is always drawn in `onSurfaceVariant`.
+ * @param confirmEnabled Whether the confirm button can be tapped; the dismiss button always can.
  */
 @Composable
 fun FestivarConfirmDialog(
@@ -40,6 +42,7 @@ fun FestivarConfirmDialog(
     confirmModifier: Modifier = Modifier,
     dismissModifier: Modifier = Modifier,
     destructive: Boolean = true,
+    confirmEnabled: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   AlertDialog(
@@ -52,6 +55,7 @@ fun FestivarConfirmDialog(
             text = confirmText,
             onClick = onConfirm,
             modifier = confirmModifier,
+            enabled = confirmEnabled,
             contentColor = if (destructive) colors.error else colors.primary,
         )
       },

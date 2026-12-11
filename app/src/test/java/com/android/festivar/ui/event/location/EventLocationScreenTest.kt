@@ -25,11 +25,10 @@ import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.role.Role
 import com.android.festivar.model.map.geometry.EPFL_LOCATION
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.layout.FestivarSheetTestTags
 import com.android.festivar.ui.components.map.LocationChoice
 import com.android.festivar.ui.components.map.LocationContent
-import com.android.festivar.ui.components.map.LocationScreenKind
 import com.android.festivar.ui.components.map.LocationUiState
-import com.android.festivar.ui.components.map.MapSheetTestTags
 import com.android.festivar.ui.components.map.MapStateScreenTestTags
 import com.android.festivar.ui.theme.AppTheme
 import java.time.ZonedDateTime
@@ -59,7 +58,7 @@ class EventLocationScreenTest {
       AppTheme {
         LocationContent(
             state = state,
-            kind = LocationScreenKind.EVENT,
+            kind = EventLocationKind,
             onBack = {},
             onRetry = { retries++ },
             onMapClick = {},
@@ -101,8 +100,10 @@ class EventLocationScreenTest {
 
     val context = ApplicationProvider.getApplicationContext<Context>()
 
-    node(MapSheetTestTags.TITLE).assertTextEquals(context.getString(R.string.event_location_title))
-    node(MapSheetTestTags.TEXT).assertTextEquals(context.getString(R.string.event_location_hint))
+    node(FestivarSheetTestTags.TITLE)
+        .assertTextEquals(context.getString(R.string.event_location_title))
+    node(FestivarSheetTestTags.TEXT)
+        .assertTextEquals(context.getString(R.string.event_location_hint))
     node(EventLocationScreenTestTags.BACK).assertIsDisplayed()
     node(EventLocationScreenTestTags.SAVE_POSITION).assertDoesNotExist()
   }

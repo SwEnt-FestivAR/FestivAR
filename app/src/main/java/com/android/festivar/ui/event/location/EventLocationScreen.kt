@@ -11,6 +11,7 @@ import com.android.festivar.ui.components.map.LocationChoice
 import com.android.festivar.ui.components.map.LocationScreen
 import com.android.festivar.ui.components.map.LocationScreenKind
 import com.android.festivar.ui.components.map.LocationUiState
+import com.android.festivar.ui.components.map.MapPinKind
 import com.android.festivar.ui.components.map.PlaceLocationScreenTestTags
 import com.android.festivar.ui.components.map.PreviewLocationScreen
 
@@ -22,6 +23,18 @@ object EventLocationScreenTestTags {
   const val SAVING_INDICATOR = "event_location_saving_indicator"
   const val SAVE_ERROR = "event_location_save_error"
 }
+
+/** What the position screen of an event shows. */
+val EventLocationKind =
+    LocationScreenKind(
+        title = R.string.event_location_title,
+        hint = R.string.event_location_hint,
+        save = R.string.event_location_save,
+        pinKind = MapPinKind.EVENT,
+        saveTag = EventLocationScreenTestTags.SAVE_POSITION,
+        savingIndicatorTag = EventLocationScreenTestTags.SAVING_INDICATOR,
+        saveErrorTag = EventLocationScreenTestTags.SAVE_ERROR,
+    )
 
 /**
  * The screen where a member sets the position of an event on the map.
@@ -37,7 +50,7 @@ fun EventLocationScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
-) = LocationScreen(viewModel, LocationScreenKind.EVENT, onBack, onSaved, modifier)
+) = LocationScreen(viewModel, EventLocationKind, onBack, onSaved, modifier)
 
 /** A loaded screen with a chosen place, for the previews. */
 private val previewState =
@@ -54,21 +67,21 @@ private val previewState =
 @Preview(showBackground = true)
 @Composable
 internal fun EventLocationContentPreview() {
-  PreviewLocationScreen(LocationScreenKind.EVENT, previewState)
+  PreviewLocationScreen(EventLocationKind, previewState)
 }
 
 /** Preview while the event loads. */
 @Preview(showBackground = true)
 @Composable
 internal fun EventLocationLoadingPreview() {
-  PreviewLocationScreen(LocationScreenKind.EVENT, LocationUiState())
+  PreviewLocationScreen(EventLocationKind, LocationUiState())
 }
 
 /** Preview of a failed load, which offers a retry. */
 @Preview(showBackground = true)
 @Composable
 internal fun EventLocationLoadErrorPreview() {
-  PreviewLocationScreen(LocationScreenKind.EVENT, LocationUiState(isLoading = false))
+  PreviewLocationScreen(EventLocationKind, LocationUiState(isLoading = false))
 }
 
 /** Preview of a failed save: the chosen place stays, with the error above the button. */
@@ -76,7 +89,7 @@ internal fun EventLocationLoadErrorPreview() {
 @Composable
 internal fun EventLocationSaveErrorPreview() {
   PreviewLocationScreen(
-      LocationScreenKind.EVENT,
+      EventLocationKind,
       previewState.copy(errorMsg = R.string.event_location_save_failed),
   )
 }

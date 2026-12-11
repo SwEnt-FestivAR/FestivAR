@@ -1,6 +1,8 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -26,20 +28,20 @@ The form that publishes a new announcement in an event: a title, a description a
 
 An event can hold at most 100 announcements (`MAX_ANNOUNCEMENTS_PER_EVENT`). Adding one more is refused by the repository and ends as "Unable to publish the announcement." A title over 80 or a description over 500 characters cannot even be built (`Announcement.init`), and the form never offers one (`isValid`).
 
-There is no offline handling in this code beyond the timeout above.
+Offline, saving is greyed out and the typed text is kept: see [[Announcement form]].
 
 ## Screen
 
 File `ui/announcement/create/CreateAnnouncementScreen.kt`.
 
-- `CreateAnnouncementScreen(viewModel, onBack, onPublished, modifier)`: collects `viewModel.uiState`; calls the latest `onPublished` (`rememberUpdatedState`) from a `LaunchedEffect` when `state.isPublished`; calls `onBack()` from a `LaunchedEffect` when `state.canCreateAnnouncement` is false; wraps the content in `AnnouncementFormBackHandling` with `dialogTitle = R.string.create_announcement_discard_title`; wires `AnnouncementFormActions` to `viewModel::updateTitle`, `updateContent`, `updatePriority` and `publish`.
+- `CreateAnnouncementScreen(viewModel, onBack, onPublished, modifier)`: collects `viewModel.uiState`; calls the latest `onPublished` (`rememberUpdatedState`) from a `LaunchedEffect` when `state.isPublished`; calls `onBack()` from a `LaunchedEffect` when `state.canCreateAnnouncement` is false; wraps the content in `FormBackHandling` with `discard = announcementDiscard(R.string.create_announcement_discard_title, ...)`; wires `AnnouncementFormActions` to `viewModel::updateTitle`, `updateContent`, `updatePriority` and `publish`.
 - `CreateAnnouncementContent(state, actions, modifier)`: stateless, draws `AnnouncementFormContent` with `form = state.form`, `isSaving`, `isEditable`, `canSubmit = state.canPublish`, `errorMsg`, the labels `createAnnouncementLabels` ("Create announcement", "Publish", "Publishing") and the tags `createAnnouncementTags`.
 
 Layout and shared components: see [[Announcement form]].
 
 Test tags: `CreateAnnouncementScreenTestTags` (`BACK_BUTTON`, `TITLE`, `TITLE_FIELD`, `TITLE_ERROR`, `DESCRIPTION_FIELD`, `DESCRIPTION_ERROR`, `PRIORITY_LABEL`, `SAVE_ERROR`, `PUBLISH_BUTTON`, `SAVING_INDICATOR`, `DISCARD_DIALOG`, `KEEP_EDITING_BUTTON`, `DISCARD_BUTTON`, `priorityChip(priority)`).
 
-The only state held in composables is the `askToDiscard` flag of `AnnouncementFormBackHandling`.
+The only state held in composables is the `askToDiscard` flag of `FormBackHandling`.
 
 ## ViewModel
 

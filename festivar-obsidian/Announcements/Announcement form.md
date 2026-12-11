@@ -1,5 +1,6 @@
 ---
 co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 tags: [festivar, announcements]
 area: Announcements
 ---
@@ -18,7 +19,7 @@ Text typed or pasted past a limit is cut off by the text field. A text the field
 
 Validation:
 - An error appears under a field only after that field was edited and is now blank: "Give the announcement a title" under the title, "Write the announcement" under the description.
-- The form is valid (`isValid`) when the title and the description are both not blank and, once trimmed, within the limits. The submit button is enabled only when the screen's own conditions also hold.
+- The form is valid (`isValid`) when the title and the description are both not blank and, once trimmed, within the limits. The submit button is enabled only when the screen's own conditions also hold and the app is online.
 - The title and the description are saved trimmed.
 
 Bottom bar: when a save failed, the error of the screen is shown above the button. While a save runs, the button shows a spinner instead of its text, and the inputs are disabled.
@@ -34,8 +35,8 @@ Going back (system back or the arrow of the top bar):
 
 - `AnnouncementFormContent(form, isSaving, isEditable, canSubmit, errorMsg, actions, labels, tags, modifier)`: the stateless form. A `Scaffold` with, from top to bottom: `AnnouncementFormTopBar`, a scrollable column with the title field, the description field and the priority chips, and `AnnouncementFormSubmitBar` as bottom bar.
 - `AnnouncementFormTopBar(title, onBack, tags)` (`internal`): a `TopAppBar` with the back arrow (content description "Back") and the title. The edit screen also uses it alone for its loading and error states.
-- `AnnouncementFormSubmitBar` (`private`): the optional save error (`FestivarFieldError`) above a full-width `Button`, 52 dp high. When disabled the button uses `surfaceContainerHighest` with `onSurface` text. While `isSaving` it shows a 16 dp `CircularProgressIndicator` whose content description is `labels.submitting`.
-- `AnnouncementFormBackHandling(isSaving, needsConfirmation, onBack, dialogTitle, tags, dialogMessage, content)` (`internal`): installs a `BackHandler`, gives `content` a `requestBack` callback for the top bar arrow, and shows `FestivarDiscardDialog`. `isSaving` and `needsConfirmation` are lambdas read when back is pressed, not at composition. The only state held is `askToDiscard` (`rememberSaveable`), so the dialog survives rotation.
+- `AnnouncementFormSubmitBar` (`private`): the optional save error (`FestivarFieldError`) above an `OnlineOnly` (`NEEDS_SERVER`, which carries the outer padding and shows "Needs a connection." under the button while offline) around a full-width `Button`, 52 dp high, enabled by `canSubmit && online`. Going offline only disables the button: the form state and the typed text are kept, and the button enables itself again once back online. When disabled the button uses `surfaceContainerHighest` with `onSurface` text. While `isSaving` it shows a 16 dp `CircularProgressIndicator` whose content description is `labels.submitting`.
+- `announcementDiscard(title, tags, message, needsConfirmation = { true })` (`internal`): the `FormDiscard` of the announcement forms, with the test tags of `tags`. The screens pass it to the shared `FormBackHandling`, which installs the `BackHandler`, gives `content` a `requestBack` callback for the top bar arrow, and shows `FestivarDiscardDialog`. `isSaving` and `needsConfirmation` are lambdas read when back is pressed, not at composition. See [[Form back handling]].
 - `AnnouncementFormActions`: the callbacks of the form: `onBack`, `onTitleChange`, `onContentChange`, `onPriorityChange`, `onSubmit` (all default to no-ops).
 - `AnnouncementFormLabels`: the string resources that differ per screen: `title` (top bar), `submit` (button), `submitting` (spinner description).
 - `AnnouncementFormTags`: the test tags of every node of the form. Each screen passes its own set.

@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -75,6 +76,7 @@ import com.android.festivar.ui.components.dialogs.FestivarConfirmDialog
 import com.android.festivar.ui.components.layout.DeleteMenuItem
 import com.android.festivar.ui.components.layout.EditDeleteMenu
 import com.android.festivar.ui.components.layout.Hairline
+import com.android.festivar.ui.components.offline.LocalIsOnline
 import com.android.festivar.ui.components.states.EmptyStateCard
 import com.android.festivar.ui.components.states.NoticeSnackbar
 import com.android.festivar.ui.components.states.RefreshableStateList
@@ -114,6 +116,7 @@ object EventDetailsScreenTestTags {
   const val ACTION_ERROR = "eventDetailsActionError"
   const val CHANGE_ROLE_CONFIRM = "changeRoleConfirmButton"
   const val KICK_CONFIRM = "kickConfirmButton"
+  const val ROLES_LINK = "rolesLink"
 }
 
 /** Callbacks handled by the Event Details screen. */
@@ -394,8 +397,9 @@ private fun OpenTasksStat(event: Event) {
 
 /**
  * The card under the join code, as in Figma: the "Announcements" row, the "Chats" row if the
- * current user can see the chats, the "AR view" row, then the [MembersEntry] row if they can see
- * the members.
+ * current user can see the chats, the "AR view" row if they can see the AR view, then the
+ * [MembersEntry] row if they can see the members. The "AR view" row is greyed out while the app is
+ * offline, as the AR screens need a connection.
  */
 @Composable
 private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventDetailsActions) {
@@ -420,14 +424,18 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
           onClick = actions.onChatsClicked,
       )
     }
-    Hairline(modifier = Modifier.padding(start = 68.dp))
-    EventLinkRow(
-        // The design has no icon for AR yet: this one comes from the Material icons.
-        icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
-        textRes = R.string.event_details_ar,
-        tag = EventDetailsScreenTestTags.AR_ROW,
-        onClick = actions.onArClicked,
-    )
+    if (state.permissions.canSeeAr) {
+      Hairline(modifier = Modifier.padding(start = 68.dp))
+      EventLinkRow(
+          // The design has no icon for AR yet: this one comes from the Material icons.
+          icon = rememberVectorPainter(Icons.Outlined.ViewInAr),
+          textRes = R.string.event_details_ar,
+          tag = EventDetailsScreenTestTags.AR_ROW,
+          onClick = actions.onArClicked,
+          // The AR view needs a connection; a row has no room for the message.
+          enabled = LocalIsOnline.current,
+      )
+    }
     if (state.permissions.canSeeMembers) {
       Hairline(modifier = Modifier.padding(start = 68.dp))
       MembersEntry(event = event, state = state, actions = actions)
@@ -443,6 +451,7 @@ private fun EventLinks(event: Event, state: EventDetailsUIState, actions: EventD
  * @param textRes the label of the row.
  * @param tag the test tag of the row.
  * @param onClick called when the row is clicked.
+ * @param enabled false greys the row out and ignores taps.
  */
 @Composable
 private fun EventLinkRow(
@@ -450,12 +459,15 @@ private fun EventLinkRow(
     @StringRes textRes: Int,
     tag: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
   Row(
       modifier =
           Modifier.fillMaxWidth()
-              .clickable(onClick = onClick)
+              .clickable(enabled = enabled, onClick = onClick)
               .padding(horizontal = 16.dp, vertical = 12.dp)
+              // 0.38 is the opacity Material gives to disabled content.
+              .alpha(if (enabled) 1f else 0.38f)
               .testTag(tag),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -681,6 +693,7 @@ private val previewOwnerPermissions =
         canSeeMembers = true,
         canSeeTasks = true,
         canManageRoles = true,
+        canSeeAr = true,
     )
 
 private fun previewEvent(): Event {

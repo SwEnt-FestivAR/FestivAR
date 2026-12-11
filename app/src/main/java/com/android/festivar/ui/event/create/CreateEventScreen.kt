@@ -9,7 +9,6 @@ package com.android.festivar.ui.event.create
 // Co-authored-by: Gemini <noreply@google.com>
 // Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -20,13 +19,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.festivar.R
 import com.android.festivar.model.map.Location
 import com.android.festivar.ui.components.datetime.DateTimeRange
-import com.android.festivar.ui.components.dialogs.FestivarDiscardDialog
+import com.android.festivar.ui.components.forms.FormBackHandling
 import com.android.festivar.ui.components.map.LocationSearchState
 import com.android.festivar.ui.event.EVENT_IMAGE_MIME_TYPE
 import com.android.festivar.ui.event.EventFields
@@ -37,6 +35,7 @@ import com.android.festivar.ui.event.EventFormLabels
 import com.android.festivar.ui.event.EventFormSaveBar
 import com.android.festivar.ui.event.EventFormTestTags
 import com.android.festivar.ui.event.EventFormTopBar
+import com.android.festivar.ui.event.eventDiscard
 import com.android.festivar.ui.event.rememberEventImagePicker
 import com.android.festivar.ui.theme.AppTheme
 
@@ -81,40 +80,38 @@ fun CreateEventScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val locationSuggestions by viewModel.locationSuggestions.collectAsState()
-  LaunchedEffect(uiState.isDiscarded) { if (uiState.isDiscarded) onBack() }
   LaunchedEffect(uiState.createdEventId) { uiState.createdEventId?.let(onCreated) }
-  BackHandler(onBack = viewModel::requestDiscard)
   LaunchedEffect(uiState.canCreateEvent) { if (!uiState.canCreateEvent) onBack() }
 
   val launchPicker = rememberEventImagePicker(viewModel, launchPhotoPicker)
 
-  CreateEventContent(
-      state = uiState,
-      locationSuggestions = locationSuggestions,
-      actions =
-          CreateEventActions(
-              onBack = viewModel::requestDiscard,
-              onNameChange = viewModel::updateName,
-              onRangeChange = viewModel::updateRange,
-              onLocationChange = viewModel::updateLocation,
-              onLocationSelect = viewModel::selectLocation,
-              onLocationFocusLost = viewModel::onLocationFocusLost,
-              onNotesChange = viewModel::updateNotes,
-              onCreate = viewModel::createEvent,
-              onDeleteImageClick = viewModel::requestDeleteImage,
-          ),
-      modifier = modifier,
-      launchPicker = launchPicker,
-  )
-
-  if (uiState.showDiscardConfirmation) {
-    FestivarDiscardDialog(
-        title = stringResource(R.string.create_event_discard_title),
-        onConfirm = viewModel::confirmDiscard,
-        onDismiss = viewModel::cancelDiscard,
-        modifier = Modifier.testTag(EventFormTestTags.DISCARD_DIALOG),
-        confirmModifier = Modifier.testTag(EventFormTestTags.DISCARD_BUTTON),
-        dismissModifier = Modifier.testTag(EventFormTestTags.KEEP_EDITING_BUTTON),
+  // A created event also blocks back: the screen is already leaving through onCreated.
+  FormBackHandling(
+      isSaving = { viewModel.isSavingEvent || uiState.createdEventId != null },
+      onBack = {
+        viewModel.discardUploadedImage()
+        onBack()
+      },
+      discard =
+          eventDiscard(R.string.create_event_discard_title) { viewModel.needsDiscardConfirmation },
+  ) { requestBack ->
+    CreateEventContent(
+        state = uiState,
+        locationSuggestions = locationSuggestions,
+        actions =
+            CreateEventActions(
+                onBack = requestBack,
+                onNameChange = viewModel::updateName,
+                onRangeChange = viewModel::updateRange,
+                onLocationChange = viewModel::updateLocation,
+                onLocationSelect = viewModel::selectLocation,
+                onLocationFocusLost = viewModel::onLocationFocusLost,
+                onNotesChange = viewModel::updateNotes,
+                onCreate = viewModel::createEvent,
+                onDeleteImageClick = viewModel::requestDeleteImage,
+            ),
+        modifier = modifier,
+        launchPicker = launchPicker,
     )
   }
 

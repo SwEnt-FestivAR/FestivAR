@@ -1,6 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.datarepository
 
+import com.android.festivar.model.audio.AudioRepositoryLocal
+import com.android.festivar.model.audio.AudioRepositoryProvider
 import com.android.festivar.model.authentication.AuthRepository
 import com.android.festivar.model.chat.ChatRepository
 import com.android.festivar.model.chat.ChatRepositoryProvider
@@ -8,6 +11,8 @@ import com.android.festivar.model.connectivity.ConnectivityRepositoryLocal
 import com.android.festivar.model.connectivity.ConnectivityRepositoryProvider
 import com.android.festivar.model.event.EventsRepositoryLocal
 import com.android.festivar.model.event.EventsRepositoryProvider
+import com.android.festivar.model.map.area.SiteAreasRepositoryLocal
+import com.android.festivar.model.map.area.SiteAreasRepositoryProvider
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryLocal
 import com.android.festivar.model.map.placedobject.PlacedObjectsRepositoryProvider
 import com.android.festivar.model.offline.PendingChangesStore
@@ -39,6 +44,8 @@ class DataRepositoryFirebaseTest {
     UsersRepositoryProvider.reset()
     ChatRepositoryProvider.reset()
     PlacedObjectsRepositoryProvider.reset()
+    SiteAreasRepositoryProvider.reset()
+    AudioRepositoryProvider.reset()
     PendingChangesStoreProvider.reset()
     ConnectivityRepositoryProvider.reset()
   }
@@ -61,6 +68,10 @@ class DataRepositoryFirebaseTest {
     ChatRepositoryProvider.repository = chats
     val placedObjects = PlacedObjectsRepositoryLocal()
     PlacedObjectsRepositoryProvider.repository = placedObjects
+    val areas = SiteAreasRepositoryLocal()
+    SiteAreasRepositoryProvider.repository = areas
+    val audio = AudioRepositoryLocal()
+    AudioRepositoryProvider.repository = audio
     // The default AuthRepositoryFirebase needs Firebase.auth, which is unavailable here.
     val auth = mockk<AuthRepository>()
 
@@ -72,6 +83,8 @@ class DataRepositoryFirebaseTest {
     assertSame(users, repository.usersRepository)
     assertSame(chats, repository.chatRepository)
     assertSame(placedObjects, repository.placedObjectsRepository)
+    assertSame(areas, repository.siteAreasRepository)
+    assertSame(audio, repository.audioRepository)
   }
 
   /**
@@ -89,6 +102,8 @@ class DataRepositoryFirebaseTest {
     UsersRepositoryProvider.repository = UsersRepositoryLocal()
     ChatRepositoryProvider.repository = mockk()
     PlacedObjectsRepositoryProvider.repository = PlacedObjectsRepositoryLocal()
+    SiteAreasRepositoryProvider.repository = SiteAreasRepositoryLocal()
+    AudioRepositoryProvider.repository = AudioRepositoryLocal()
 
     val repository = DataRepositoryFirebase(authRepository = mockk())
 

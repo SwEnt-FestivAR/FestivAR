@@ -9,7 +9,7 @@ Before the AR camera opens, the app checks that the phone can run AR (ARCore), t
 
 ## Behaviour
 
-Entry: the "AR view" row (`R.string.event_details_ar`) of the event details screen navigates to the `Ar` route, which shows `ArRoute`. `ArRoute` wraps `ArEntryRoute`, which shows one of these states, each with a back arrow in a top bar (content description "Back"):
+Entry: the "AR view" row (`R.string.event_details_ar`) of the event details screen navigates to the `Ar` route, which shows `ArRoute`. While the app is offline the row is greyed out and cannot be tapped (no message), so the checks are not reached. `ArRoute` wraps `ArEntryRoute`, which shows one of these states, each with a back arrow in a top bar (content description "Back"):
 
 1. **Checking** (`ArEntryUiState.Checking`): a centred `CircularProgressIndicator` with content description "Checking whether this phone can show AR". Shown until both the ARCore answer and the camera permission state are known.
 2. **Needs install** (`NeedsInstall`): icon `GetApp`, title "Google Play Services for AR is needed", body "AR runs on Google Play Services for AR, which is missing or out of date on this phone.", button "Install or update". The button calls `ArCoreApk.getInstance().requestInstall(activity, true)` (failures are caught and logged with tag `ArEntryScreen`) and then immediately `viewModel.retry()`, because the Play Store does not always open (for instance when the services turn out to be there). The check also runs again on `ON_RESUME` while the state is `NeedsInstall` (return from the Play Store). The camera is asked for only after this step.

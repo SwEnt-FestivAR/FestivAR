@@ -4,15 +4,21 @@
 package com.android.festivar.ui.event.overview
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,6 +40,9 @@ import com.android.festivar.model.map.Location
 import com.android.festivar.model.map.geometry.GeoPosition
 import com.android.festivar.model.task.Task
 import com.android.festivar.model.user.User
+import com.android.festivar.ui.components.offline.LocalIsOnline
+import com.android.festivar.ui.components.offline.OfflineReason
+import com.android.festivar.ui.components.offline.OfflineTestTags
 import com.android.festivar.ui.components.states.EmptyStateTestTags
 import com.android.festivar.ui.components.states.RefreshableListTestTags
 import com.android.festivar.ui.components.states.assertFailedReloadKeeps
@@ -161,11 +170,13 @@ class EventsOverviewScreenTest {
       onAddEvent: () -> Unit = {},
       viewModel: EventsOverviewViewModel = createViewModel(withRepository),
       lifecycleOwner: LifecycleOwner? = null,
+      online: State<Boolean> = mutableStateOf(true),
   ): EventsOverviewViewModel {
     composeTestRule.setContent {
       // Without a lifecycleOwner, the screen follows the activity of the test, already resumed
       CompositionLocalProvider(
-          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+          LocalIsOnline provides online.value,
       ) {
         AppTheme {
           EventsOverviewScreen(
@@ -181,8 +192,23 @@ class EventsOverviewScreenTest {
   }
 
   /** Shows [EventsOverviewContent] alone, with the given [uiState]. */
-  private fun setContent(uiState: EventsOverviewUIState) {
-    composeTestRule.setContent { AppTheme { EventsOverviewContent(uiState = uiState) } }
+  private fun setContent(
+      uiState: EventsOverviewUIState,
+      onJoinEvent: () -> Unit = {},
+      onAddEvent: () -> Unit = {},
+      online: State<Boolean> = mutableStateOf(true),
+  ) {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalIsOnline provides online.value) {
+        AppTheme {
+          EventsOverviewContent(
+              uiState = uiState,
+              onJoinEvent = onJoinEvent,
+              onAddEvent = onAddEvent,
+          )
+        }
+      }
+    }
   }
 
   /** Asserts that neither the "Join" nor the "Create" button is in the screen. */
@@ -759,5 +785,95 @@ class EventsOverviewScreenTest {
         loads = { repository.fetches.get() },
         setFails = { repository.error = if (it) RuntimeException("Network down") else null },
     )
+  }
+
+  /**
+   * Breaks if, offline, the empty state's Join can be tapped or has no message, Create is greyed
+   * out, or Join stays disabled once back online.
+   */
+  @Test
+  fun offlineTheEmptyStateJoinIsGreyedOutWithItsMessageUntilBackOnline() {
+    var joins = 0
+    var adds = 0
+    val online = mutableStateOf(false)
+    setContent(
+        EventsOverviewUIState(),
+        onJoinEvent = { joins++ },
+        onAddEvent = { adds++ },
+        online = online,
+    )
+    val join = composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON)
+    val create = composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
+    val message = OfflineTestTags.reason(OfflineReason.NEEDS_SERVER)
+
+    join.assertIsNotEnabled().performClick()
+    assertEquals(0, joins)
+    composeTestRule.onAllNodesWithTag(message).assertCountEquals(1)
+    composeTestRule.onNodeWithTag(message).assertIsDisplayed()
+    create.assertIsEnabled().performClick()
+    assertEquals(1, adds)
+
+    online.value = true
+    composeTestRule.onNodeWithTag(message).assertDoesNotExist()
+    join.assertIsEnabled().performClick()
+    assertEquals(1, joins)
+  }
+
+  /**
+   * Breaks if, offline, the floating menu's Join can be tapped or is not reported as disabled,
+   * Create or the round button are greyed out, or Join stays disabled once back online.
+   */
+  @Test
+  fun offlineTheFloatingMenuJoinIsGreyedOutUntilBackOnline() {
+    var joins = 0
+    val online = mutableStateOf(false)
+    setContent(
+        EventsOverviewUIState(ongoingEvents = listOf(ongoingEvent)),
+        onJoinEvent = { joins++ },
+        online = online,
+    )
+
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.EVENT_ACTIONS_BUTTON)
+        .assertIsEnabled()
+        .performClick()
+    val join = composeTestRule.onNodeWithTag(EventsOverviewScreenTestTags.JOIN_EVENT_BUTTON)
+    join.assertIsNotEnabled().performClick()
+    assertEquals(0, joins)
+    join.assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(OfflineTestTags.reason(OfflineReason.NEEDS_SERVER))
+        .assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(EventsOverviewScreenTestTags.CREATE_EVENT_BUTTON)
+        .assertIsEnabled()
+
+    online.value = true
+    join.assertIsEnabled().performClick()
+    assertEquals(1, joins)
+  }
+
+  /**
+   * Breaks if the overview does not fetch its events again when the connection comes back, or
+   * fetches them when it drops or twice on opening.
+   */
+  @Test
+  fun theEventsAreFetchedAgainWhenTheConnectionComesBack() {
+    val repository = EventsRepositoryImpl(listOf(ongoingEvent))
+    val online = mutableStateOf(true)
+    setContent(withRepository = repository, online = online)
+    onEventItem(ongoingEvent, hasText(ongoingEvent.title))
+    assertEquals(1, repository.fetches.get())
+
+    online.value = false
+    composeTestRule.waitForIdle()
+    assertEquals(1, repository.fetches.get())
+    runBlocking { repository.addEvent(upcomingEvent) }
+
+    online.value = true
+    composeTestRule
+        .onNode(hasTestTag(EventsOverviewScreenTestTags.UPCOMING_CHIP).and(hasText("1")))
+        .assertIsDisplayed()
+    assertEquals(2, repository.fetches.get())
   }
 }

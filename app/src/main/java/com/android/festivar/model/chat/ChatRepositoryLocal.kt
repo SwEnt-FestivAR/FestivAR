@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.android.festivar.model.chat
 
 import java.util.UUID
@@ -45,7 +46,7 @@ class ChatRepositoryLocal(initialChats: List<Chat> = emptyList()) : ChatReposito
 
     val index = chats.indexOfFirst { it.chatId == chatId }
     if (index != -1) {
-      chats[index] = newValue
+      chats[index] = chats[index].copy(name = newValue.name, members = newValue.members)
     } else {
       throw NoSuchElementException("ChatRepositoryLocal: Chat $chatId not found")
     }
@@ -61,22 +62,23 @@ class ChatRepositoryLocal(initialChats: List<Chat> = emptyList()) : ChatReposito
   }
 
   override suspend fun addMessage(chatId: String, message: ChatMessage) {
-    val chat = getChat(chatId)
-    editChat(chatId, chat.addMessage(message))
+    replace(getChat(chatId).addMessage(message))
   }
 
   override suspend fun deleteMessage(chatId: String, messageId: String) {
-    val chat = getChat(chatId)
-    editChat(chatId, chat.deleteMessage(messageId))
+    replace(getChat(chatId).deleteMessage(messageId))
   }
 
   override suspend fun addMember(chatId: String, userId: String) {
-    val chat = getChat(chatId)
-    editChat(chatId, chat.addMember(userId))
+    replace(getChat(chatId).addMember(userId))
   }
 
   override suspend fun removeMember(chatId: String, userId: String) {
-    val chat = getChat(chatId)
-    editChat(chatId, chat.removeMember(userId))
+    replace(getChat(chatId).removeMember(userId))
+  }
+
+  /** Stores [chat] in place of the stored chat with its id, messages included. */
+  private fun replace(chat: Chat) {
+    chats[chats.indexOfFirst { it.chatId == chat.chatId }] = chat
   }
 }
