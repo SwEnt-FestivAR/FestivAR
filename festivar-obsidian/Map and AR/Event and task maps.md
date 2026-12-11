@@ -22,7 +22,7 @@ Any signed-in user who can open the details of an event or of a task sees a smal
 9. No location permission is requested and the user's own position is never drawn (`FestivarMap` KDoc: "The map does not ask for the location permission"). No sensor is used.
 10. No loading, empty or error state is handled in these composables. The Google Maps SDK draws the tiles itself; the API key comes from the manifest meta-data `com.google.android.geo.API_KEY` = `${MAPS_API_KEY}` (filled by the secrets Gradle plugin from `local.properties`, with `local.defaults.properties` as fallback).
 
-Only a place picked in the suggestions of an event or task form, or set on the position screen of a task, has coordinates (see [[Location search]]). That screen is opened by "Pin it" on the details of a task without a location. A location stored without a pick has no map card.
+Only a place picked in the suggestions of an event or task form, or set on the position screen of an event or of a task, has coordinates (see [[Location search]]). The one of a task is opened by "Pin it" on the details of a task without a location; nothing opens the one of an event yet. A location stored without a pick has no map card.
 
 ## Screen
 
@@ -57,6 +57,9 @@ Only a place picked in the suggestions of an event or task form, or set on the p
 `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`
 - `TaskLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member who can edit a task pins it: `LocationScreen` with `TaskLocationKind`, declared in the same file: the task title and hint, the task pin, the "Place here" button and the tags of `TaskLocationScreenTestTags`.
 
+`app/src/main/java/com/android/festivar/ui/event/location/EventLocationScreen.kt`
+- `EventLocationScreen(viewModel, onBack, onSaved, modifier)`: the screen where a member with `CAN_EDIT_EVENT` places the event: `LocationScreen` with `EventLocationKind`, declared in the same file: the title "Where is the event?", the event pin, the "Save position" button and the tags of `EventLocationScreenTestTags`.
+
 `app/src/main/java/com/android/festivar/ui/components/map/MapSheet.kt`
 - `MapSheet(title, modifier, text: String? = null, content)`: the bottom sheet of the map screens, with a drag handle that is only drawn, a title, an optional line and a slot. It is not modal, and a touch on it does not reach the map. Tags `MapSheetTestTags.SHEET`, `TITLE` and `TEXT`.
 
@@ -89,7 +92,7 @@ The shared composables are stateless and receive `GeoPosition` values. The full-
 
 ## Navigation
 
-The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph, opened by the "Pin it" card of the task details.
+The shared composables have no route. The full-screen map of an event is the route `"EventMap/{eventId}"` of the event graph, whose ViewModel is keyed by event and user. The position screen of a task is the route `"TaskLocation/{taskId}"` (`AppScreens.taskLocation`) of the task graph, opened by the "Pin it" card of the task details. The one of an event is `"EventLocation/{eventId}"` (`AppScreens.eventLocation`) of the event graph; nothing opens it yet. Both are keyed by user.
 
 ## Files
 
@@ -101,7 +104,7 @@ The shared composables have no route. The full-screen map of an event is the rou
 - `app/src/main/java/com/android/festivar/ui/event/map/TaskSheet.kt`
 - `app/src/main/java/com/android/festivar/ui/components/map/LocationScreen.kt`, `LocationViewModel.kt`, `LocationChoice.kt`
 - `app/src/main/java/com/android/festivar/ui/task/location/TaskLocationScreen.kt`, `TaskLocationViewModel.kt`
-- `app/src/main/java/com/android/festivar/ui/event/location/EventLocationViewModel.kt`
+- `app/src/main/java/com/android/festivar/ui/event/location/EventLocationScreen.kt`, `EventLocationViewModel.kt`
 - `app/src/main/res/raw/map_style_dark.json`
 - `app/src/main/res/drawable/ic_map_pin_event.xml`, `app/src/main/res/drawable/ic_map_pin_task.xml`
 - `app/src/main/res/values/strings_map.xml`, `app/src/main/res/values-fr/strings_map.xml`

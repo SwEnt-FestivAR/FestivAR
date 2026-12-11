@@ -34,5 +34,8 @@
     <string name="task_location_hint">Touchez la carte là où se fait la tâche.</string>
     <string name="task_location_save">Placer ici</string>
     <string name="task_location_save_failed">Impossible d\'enregistrer le lieu. Réessayez.</string>
+    <string name="event_location_title">Où a lieu l\'événement ?</string>
+    <string name="event_location_hint">Touchez la carte pour choisir le lieu.</string>
+    <string name="event_location_save">Enregistrer la position</string>
     <string name="event_location_save_failed">Impossible d\'enregistrer le lieu. Réessayez.</string>
 </resources>

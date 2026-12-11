@@ -11,13 +11,13 @@ The app uses Navigation Compose with string routes. There is one `NavHost`, in t
 
 ## `AppScreens`
 
-`AppScreens` is an enum with 26 entries: `Login`, `ForgotPassword`, `SignUp`, `TaskOverview`, `EventsOverview`, `Profile`, `JoinEvent`, `EventDetails`, `EditEvent`, `EventMap`, `CreateEvent`, `CreateTask`, `CreateAnnouncement`, `AnnouncementDetails`, `EditAnnouncement`, `AnnouncementFeed`, `TaskDetails`, `EditTask`, `TaskMap`, `TaskLocation`, `MyTasks`, `ChatsOverview`, `Chat`, `CreateChat`, `MyChats`, `Ar`.
+`AppScreens` is an enum with 27 entries: `Login`, `ForgotPassword`, `SignUp`, `TaskOverview`, `EventsOverview`, `Profile`, `JoinEvent`, `EventDetails`, `EditEvent`, `EventMap`, `EventLocation`, `CreateEvent`, `CreateTask`, `CreateAnnouncement`, `AnnouncementDetails`, `EditAnnouncement`, `AnnouncementFeed`, `TaskDetails`, `EditTask`, `TaskMap`, `TaskLocation`, `MyTasks`, `ChatsOverview`, `Chat`, `CreateChat`, `MyChats`, `Ar`.
 
 - A route without arguments is the entry's `name` (for example `"Login"`).
 - A route with arguments is built by a function of the companion object, for example `AppScreens.eventDetails(eventId)` returns `"EventDetails/$eventId"`. The route pattern with placeholders is written again in the feature graph (`"${AppScreens.EventDetails.name}/{eventId}"`).
 - `AppScreens.taskDetails(taskId, from = TaskOrigin.EVENT)` returns `"TaskDetails/$taskId?from=${from.name}"`. `TaskOrigin` (`EVENT`, `MY_TASKS`) says where the details were opened from and is read only by the bottom bar (see [[Bottom bar]]).
 - `AppScreens.ar(eventId, title)` returns `"Ar/$eventId?title=<encoded title>"`. The title is encoded with `URLEncoder.encode(title, "UTF-8")` and each `+` is replaced by `%20`.
-- The comment above the enum says that screens without a real implementation show a placeholder in the graph. This is no longer true: all 26 entries have a destination with a real screen.
+- The comment above the enum says that screens without a real implementation show a placeholder in the graph. This is no longer true: all 27 entries have a destination with a real screen.
 
 ## How the graphs are registered
 
@@ -58,6 +58,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 | `JoinEvent` | none | `JoinEventScreen` (`JoinEventViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onJoinEvent` |
 | `EventDetails/{eventId}` | `eventId` | `EventDetailsScreen` (`EventDetailsViewModel`) | `eventGraph` | yes | `EventsOverviewNavigator.onSelectEvent`; `JoinEventNavigator.onOpenEvent`; `CreateEventNavigator.onCreated` |
 | `EditEvent/{eventId}` | `eventId` | `EditEventScreen` (`EditEventViewModel`) | `eventGraph` | yes | `EventDetailsNavigator.onEdit` |
+| `EventLocation/{eventId}` | `eventId` | `EventLocationScreen` (`EventLocationViewModel`) | `eventGraph` | yes | Nothing yet: the "Set position" button of the event details is still to come |
 | `Ar/{eventId}?title={title}` | `eventId`; `title`, default `""` | `ArRoute` (no ViewModel created in the graph) | `eventGraph` | yes | `EventDetailsNavigator.onArClicked` |
 | `TaskOverview/{eventId}` | `eventId` | `TaskOverviewScreen` (`TaskOverviewViewModel`) | `taskGraph` | yes | `EventDetailsNavigator.onTasksButtonClicked` |
 | `CreateTask/{eventId}` | `eventId` | `CreateTaskScreen` (`CreateTaskViewModel`) | `taskGraph` | yes | `TaskOverviewNavigator.onAddTask` |
@@ -82,6 +83,7 @@ All arguments are `NavType.StringType`. "Gate" says whether the destination is w
 The checks differ from one destination to the next:
 
 - `EventDetails`, `EditEvent`, `Ar`: a missing `eventId` becomes `""`, then `require(eventId.isNotBlank())` throws `IllegalArgumentException`. `EventDetails` writes the check inline, `EditEvent` and `Ar` call `navigation.event.requireEventId`, and `Ar` reads its two arguments with the helper `Bundle?.textArgument(name)` (`this?.getString(name).orEmpty()`), defined in `EventNavGraph.kt`. In `Ar` the `eventId` is only validated; it is not passed to `ArRoute`, which receives `title`, `onBack` and `onOpenMap = null` (code comment: the event has no map screen to open yet).
+- `EventLocation`: `requireEventId` is called inside `RequireSignedIn`, so a signed-out user on a blank route still reaches the login.
 - `TaskOverview`, `EditTask`, `TaskLocation`: `requireNotNull` and `isNotBlank` are checked inside `RequireSignedIn`, so a signed-out user on a blank route still reaches the login.
 - `CreateTask`: `requireNotNull` only, no blank check.
 - `TaskDetails`: a missing `taskId` becomes `""` and no check is made in the graph.
@@ -105,7 +107,7 @@ There are two different functions named `requireEventId`: `navigation.event.requ
 | `EventDetailsNavigator` | `onEventDeleted`, `onEventLeft`, `onKicked`, `onEventGone` | `popBackStack("EventsOverview", inclusive = false)`. `onKicked` and `onEventGone`, only if the pop returned true, also set `EVENTS_OVERVIEW_NOTICE_KEY` in the saved state of the overview entry to `EventsOverviewNotice.REMOVED_FROM_EVENT` or `EventsOverviewNotice.EVENT_GONE`. |
 | `EditEventNavigator` | `onBack`, `onSaved` | `popBackStack(AppScreens.eventDetails(eventId), inclusive = false)`. |
 | `JoinEventNavigator` | `onOpenEvent` | Navigates to the event details with `popUpTo("JoinEvent") { inclusive = true }`, so back from the event skips the join screen. |
-| `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateAnnouncement` and `Chat`. |
+| `EventMapsNavigator`, `TaskMapsNavigator`, `ArNavigator`, `AnnouncementFeedNavigator`, `EditAnnouncementNavigator`, `ChatsOverviewNavigator`, `CreateChatNavigator` | `onBack` (and `onSaved`, `onChatCreated`) | `popBackStack()` only if `navController.currentBackStackEntry == backStackEntry`. The comments explain why: the back arrow still takes taps during the exit transition, so only the screen's own entry may pop itself, and only once. The same guard is written inline for `CreateAnnouncement` and `Chat`. |
 | `CreateTaskNavigator` | `onBack`, `onTaskCreated(taskId)` | `onBack`: guarded as above, `popBackStack(AppScreens.taskOverview(eventId), inclusive = false)`, so back from a form opened twice also lands on the overview. `onTaskCreated`: guarded the same way, navigates to `AppScreens.taskDetails(taskId)` with `popUpTo(AppScreens.taskOverview(eventId))` (not inclusive), so back from the details returns to the task overview and no form is left. |
 | `ChatsOverviewNavigator` | `onCreateChat`, `onSelectChat` | Navigate only while the overview is the current entry. |
 | `MyChatsNavigator` | `onSelectEvent(eventId)` | Navigates to `AppScreens.chatsOverview(eventId)` only while My chats is the current entry. |
