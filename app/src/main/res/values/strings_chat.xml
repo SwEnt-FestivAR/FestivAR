@@ -31,5 +31,6 @@
     <string name="chat_delete_confirm">Delete</string>
     <string name="chat_voice_send_title">Send this voice message?</string>
     <string name="chat_voice_send_body">Everyone in the chat will be able to listen to it.</string>
+    <string name="chat_close_image">Close full screen image</string>
 </resources>
 
