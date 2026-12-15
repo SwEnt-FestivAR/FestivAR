@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.festivar.model.chat.ChatMessage
@@ -375,5 +377,29 @@ class ChatMessageRowRobolectricTest {
     composeTestRule.onNodeWithText("MANON · 06:07").assertIsDisplayed()
     composeTestRule.onNodeWithText("Chaque table à sa place !").assertIsDisplayed()
     composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).assertIsDisplayed()
+  }
+
+  /** Breaks if invoking the long click accessibility action on a message does not call onHold. */
+  @Test
+  fun messageRowLongClickAccessibilityActionTriggersOnHold() {
+    var held = false
+    composeTestRule.setContent {
+      AppTheme {
+        ChatMessageRow(
+            message = incomingTextMessage,
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "13:58",
+            onHold = { held = true },
+        )
+      }
+    }
+
+    composeTestRule
+        .onNodeWithText("On se retrouve à 18 h pour installer les tables ?")
+        .performSemanticsAction(SemanticsActions.OnLongClick)
+
+    assertTrue(held)
   }
 }

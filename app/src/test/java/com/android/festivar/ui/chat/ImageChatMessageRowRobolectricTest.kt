@@ -320,4 +320,49 @@ class ImageChatMessageRowRobolectricTest {
         .onNodeWithTag(ChatMessageTestTags.FULL_SCREEN_IMAGE, useUnmergedTree = true)
         .assertDoesNotExist()
   }
+
+  /**
+   * Breaks if opening full screen for an image message with a failing image URL does not display
+   * the image failure placeholder in full screen.
+   */
+  @Test
+  fun displaysFullScreenImageFailurePlaceholderWhenImageLoadFails() {
+    val failingImageMessage =
+        ChatMessage(
+            messageId = "m_fail_fullscreen",
+            authorId = "u1",
+            sentAt = ZonedDateTime.of(2026, 10, 17, 14, 10, 0, 0, ZoneOffset.UTC),
+            content =
+                MessageContent.Text(
+                    text = "Image loading failed",
+                    imageUrl = "invalid://failing-url-fullscreen",
+                ),
+        )
+
+    composeTestRule.setContent {
+      AppTheme {
+        ImageChatMessageRow(
+            message = failingImageMessage,
+            authorName = "Camille",
+            authorUser = userCamille,
+            isCurrentUser = false,
+            formattedTime = "14:10",
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag(ChatMessageTestTags.MESSAGE_IMAGE).performClick()
+
+    shadowOf(Looper.getMainLooper()).idle()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(ChatMessageTestTags.MESSAGE_IMAGE_FAILURE, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .size >= 2
+    }
+
+    composeTestRule
+        .onNodeWithTag(ChatMessageTestTags.FULL_SCREEN_IMAGE, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
 }
