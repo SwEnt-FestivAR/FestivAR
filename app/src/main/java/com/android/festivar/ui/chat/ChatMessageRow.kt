@@ -352,7 +352,6 @@ private fun MessageContentColumn(
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 private fun FullScreenImage(imageUrl: String, onClose: () -> Unit) {
-  val isPreview = LocalInspectionMode.current
   Dialog(
       onDismissRequest = onClose,
       properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -362,7 +361,6 @@ private fun FullScreenImage(imageUrl: String, onClose: () -> Unit) {
           model = imageUrl,
           contentDescription = stringResource(R.string.chat_image_content_description),
           contentScale = ContentScale.Fit,
-          loading = if (isPreview) placeholder(R.drawable.app_logo) else null,
           failure =
               placeholder {
                 Box(
